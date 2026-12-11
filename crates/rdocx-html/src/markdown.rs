@@ -1048,6 +1048,13 @@ fn reference_text(content: &RunContent) -> Cow<'_, str> {
     match content {
         RunContent::Text(text) | RunContent::DeletedText(text) => Cow::Borrowed(&text.text),
         RunContent::Field(field) => field.effective_display(),
+        RunContent::Ruby(ruby) => Cow::Owned(
+            ruby.base_runs()
+                .iter()
+                .flat_map(|run| &run.content)
+                .map(reference_text)
+                .collect::<String>(),
+        ),
         RunContent::Tab | RunContent::SpecialCharacter(SpecialCharacter::PositionalTab { .. }) => {
             Cow::Borrowed("\t")
         }
@@ -1098,7 +1105,7 @@ fn collect_run_segments<'a>(
     if !run
         .content
         .iter()
-        .any(|content| matches!(content, RunContent::Field(_)))
+        .any(|content| matches!(content, RunContent::Field(_) | RunContent::Ruby(_)))
     {
         let mut pieces = Vec::new();
         if prepared_fields
@@ -1131,7 +1138,25 @@ fn collect_run_segments<'a>(
             continue;
         }
         let ahead = reference_ahead(run.content[index + 1..].iter(), following);
-        if let RunContent::Field(field) = content {
+        if let RunContent::Ruby(ruby) = content {
+            for (base_index, base) in ruby.base_runs().iter().enumerate() {
+                let base_ahead = reference_ahead(
+                    ruby.base_runs()[base_index + 1..]
+                        .iter()
+                        .flat_map(|run| &run.content),
+                    &ahead,
+                );
+                segments.append(&mut collect_run_segments(
+                    base,
+                    styles,
+                    hyperlink_urls,
+                    images,
+                    &base_ahead,
+                    marks,
+                    prepared_fields,
+                ));
+            }
+        } else if let RunContent::Field(field) = content {
             let prepared = (!prepared_fields)
                 .then(|| crate::emitter::prepare_field_display(field))
                 .flatten();
@@ -1318,6 +1343,29 @@ fn collect_run_pieces(
                 | RunContent::SpecialCharacter(SpecialCharacter::CarriageReturn) => raw.push(' '),
                 RunContent::SpecialCharacter(SpecialCharacter::NoBreakHyphen) => raw.push('-'),
                 RunContent::SpecialCharacter(SpecialCharacter::SoftHyphen) => raw.push('\u{00ad}'),
+                RunContent::Ruby(ruby) => {
+                    push_piece(
+                        pieces,
+                        &std::mem::take(&mut raw),
+                        Marks {
+                            code: true,
+                            ..marks
+                        },
+                    );
+                    for base in ruby.base_runs() {
+                        collect_run_pieces(
+                            base,
+                            styles,
+                            images,
+                            pieces,
+                            following,
+                            Marks {
+                                code: true,
+                                ..marks
+                            },
+                        );
+                    }
+                }
                 _ => {}
             }
         }
@@ -1398,6 +1446,19 @@ fn collect_run_pieces(
                 SpecialCharacter::SoftHyphen => raw.push('\u{00ad}'),
                 SpecialCharacter::PositionalTab { .. } => raw.push('\t'),
             },
+            RunContent::Ruby(ruby) => {
+                push_piece(pieces, &std::mem::take(&mut raw), marks);
+                let ahead = reference_ahead(run.content[index + 1..].iter(), following);
+                for (base_index, base) in ruby.base_runs().iter().enumerate() {
+                    let base_ahead = reference_ahead(
+                        ruby.base_runs()[base_index + 1..]
+                            .iter()
+                            .flat_map(|r| &r.content),
+                        &ahead,
+                    );
+                    collect_run_pieces(base, styles, images, pieces, &base_ahead, marks);
+                }
+            }
             // A symbol is font-encoded rather than Unicode, so there is no
             // portable Markdown spelling for it.
             RunContent::Symbol { .. }

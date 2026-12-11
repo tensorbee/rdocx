@@ -32,7 +32,7 @@
 | F-X352 | Render nested template ranges whose inner array is empty | S | pending | - |
 | F-X346 | Expand template ranges that hold legacy form fields | S | pending | - |
 | F-X350 | Render templates that hold argument-free complex and simple fields | S | pending | - |
-| F-X358 | Place ruby under its actual run owner and retain its imported base text | L | pending | - |
+| F-X358 | Place ruby under its actual run owner and retain its imported base text | L | done |  |
 | F-X345 | Write ruby text in Markdown conversion | S | pending | - |
 | F-X374 | Preserve companion ownership in Native document insertion | L | pending | - |
 | F-X387 | Track supported run formatting changes within protected owners | L | done |  |

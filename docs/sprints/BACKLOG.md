@@ -937,7 +937,7 @@ HLD14 contract before adopting contributor changes.
 | F-X355 | Give retained-content publication the final modeled-owner namespace scope | S96.2 | M | pending |
 | F-X356 | Make closed-stdout CLI checks wait for a pipe with no reader | S96.1 | S | done |
 | F-X357 | Write full styles parts without redundant generated namespace declarations | S96.1 | M | done |
-| F-X358 | Place ruby under its actual run owner and retain its imported base text | S96.2 | L | pending |
+| F-X358 | Place ruby under its actual run owner and retain its imported base text | S96.2 | L | done |
 | F-X359 | Reuse exact surviving heading-fragment bookmarks on repeated TOC rebuild | S96.1 | M | done |
 | F-X360 | Preserve unquoted UNC hyperlink locations during copied-reference remapping | S96.1 | S | done |
 | F-X361 | Reuse template Source buffers for byte-identical edit plans | S96.1 | S | done |

@@ -11098,7 +11098,6 @@ fn paragraph_is_plain(paragraph: &CT_P) -> bool {
         && paragraph.hyperlinks.is_empty()
         && paragraph.revisions.is_empty()
         && paragraph.equations.is_empty()
-        && paragraph.rubies.is_empty()
         && paragraph.extra_xml.is_empty()
         && paragraph.bookmark_markers.is_empty()
         && paragraph.runs.iter().all(|run| {
@@ -11115,6 +11114,609 @@ fn paragraph_is_plain(paragraph: &CT_P) -> bool {
                     )
                 })
         })
+}
+
+fn ruby_pr_has_required_fields(properties: &rdocx_oxml::ruby::CT_RubyPr) -> bool {
+    properties.align.is_some()
+        && properties.hps.is_some()
+        && properties.hps_raise.is_some()
+        && properties.hps_base_text.is_some()
+        && properties.language.is_some()
+}
+
+pub(crate) fn runs_need_ruby_completion(runs: &[CT_R]) -> bool {
+    runs.iter().any(run_needs_ruby_completion)
+}
+
+fn run_needs_ruby_completion(run: &CT_R) -> bool {
+    run.content.iter().any(|content| match content {
+        RunContent::Ruby(ruby) => {
+            ruby.needs_property_completion()
+                || runs_need_ruby_completion(ruby.ruby_text())
+                || runs_need_ruby_completion(ruby.base_runs())
+        }
+        RunContent::Field(field) => {
+            let mut idx = 0usize;
+            while let Some((ruby, _)) = field.cached_ruby_with_outer_chain(idx) {
+                if ruby.needs_property_completion()
+                    || runs_need_ruby_completion(ruby.ruby_text())
+                    || runs_need_ruby_completion(ruby.base_runs())
+                {
+                    return true;
+                }
+                idx += 1;
+            }
+            false
+        }
+        _ => false,
+    })
+}
+
+fn paragraph_needs_ruby_completion(paragraph: &CT_P) -> bool {
+    paragraph
+        .accepted_run_paths()
+        .iter()
+        .filter_map(|path| paragraph.accepted_run(path))
+        .any(run_needs_ruby_completion)
+        || runs_need_ruby_completion(&paragraph.runs)
+}
+
+fn table_needs_ruby_completion(table: &CT_Tbl) -> bool {
+    table.rows.iter().any(|row| {
+        row.cells.iter().any(|cell| {
+            cell.content.iter().any(|item| match item {
+                CellContent::Paragraph(paragraph) => paragraph_needs_ruby_completion(paragraph),
+                CellContent::Table(nested) => table_needs_ruby_completion(nested),
+                CellContent::ContentControl(control) => control_needs_ruby_completion(control),
+            })
+        })
+    })
+}
+
+fn control_needs_ruby_completion(control: &rdocx_oxml::content_control::CT_Sdt) -> bool {
+    control.content.iter().any(|item| match item {
+        SdtContent::Paragraph(paragraph) => paragraph_needs_ruby_completion(paragraph),
+        SdtContent::Table(table) => table_needs_ruby_completion(table),
+        SdtContent::Row(row) => row.cells.iter().any(|cell| {
+            cell.content.iter().any(|child| match child {
+                CellContent::Paragraph(paragraph) => paragraph_needs_ruby_completion(paragraph),
+                CellContent::Table(nested) => table_needs_ruby_completion(nested),
+                CellContent::ContentControl(inner) => control_needs_ruby_completion(inner),
+            })
+        }),
+        SdtContent::Cell(cell) => cell.content.iter().any(|child| match child {
+            CellContent::Paragraph(paragraph) => paragraph_needs_ruby_completion(paragraph),
+            CellContent::Table(nested) => table_needs_ruby_completion(nested),
+            CellContent::ContentControl(inner) => control_needs_ruby_completion(inner),
+        }),
+        SdtContent::Run(run) => run_needs_ruby_completion(run),
+        SdtContent::ContentControl(inner) => control_needs_ruby_completion(inner),
+        SdtContent::RawXml(_) => false,
+    })
+}
+
+fn body_content_needs_ruby_completion(content: &BodyContent) -> bool {
+    match content {
+        BodyContent::Paragraph(paragraph) => paragraph_needs_ruby_completion(paragraph),
+        BodyContent::Table(table) => table_needs_ruby_completion(table),
+        BodyContent::ContentControl(control) => control_needs_ruby_completion(control),
+        BodyContent::RawXml(_) => false,
+    }
+}
+
+fn merge_outer_run_chain(
+    chain: &[rdocx_oxml::properties::CT_RPr],
+    styles: &CT_Styles,
+) -> Option<rdocx_oxml::properties::CT_RPr> {
+    if chain.is_empty() {
+        return None;
+    }
+    if chain.len() == 1 {
+        return Some(chain[0].clone());
+    }
+    let mut merged = rdocx_oxml::properties::CT_RPr::default();
+    for rpr in chain {
+        if let Some(style_id) = rpr.style_id.as_deref() {
+            let mut style_chain = Vec::new();
+            let mut visited = HashSet::new();
+            let mut current = style_id;
+            while visited.insert(current) {
+                let Some(style) = styles.get_by_id(current) else {
+                    break;
+                };
+                style_chain.push(style);
+                let Some(base) = style.based_on.as_deref() else {
+                    break;
+                };
+                current = base;
+            }
+            for style in style_chain.iter().rev() {
+                if let Some(style_rpr) = &style.rpr {
+                    merged.merge_from(style_rpr);
+                }
+            }
+        }
+        merged.merge_from(rpr);
+    }
+    merged.style_id = None;
+    Some(merged)
+}
+
+fn resolve_table_style_rpr(
+    table: &CT_Tbl,
+    styles: &CT_Styles,
+) -> Option<rdocx_oxml::properties::CT_RPr> {
+    let mut style_id = table
+        .properties
+        .as_ref()
+        .and_then(|p| p.style_id.as_deref())
+        .or_else(|| {
+            styles
+                .get_default(rdocx_oxml::styles::StyleType::Table)
+                .map(|style| style.style_id.as_str())
+        })?;
+    let mut chain = Vec::new();
+    let mut visited = HashSet::new();
+    while visited.insert(style_id) {
+        let Some(style) = styles.get_by_id(style_id) else {
+            break;
+        };
+        chain.push(style);
+        let Some(base) = style.based_on.as_deref() else {
+            break;
+        };
+        style_id = base;
+    }
+    let mut resolved: Option<rdocx_oxml::properties::CT_RPr> = None;
+    for style in chain.iter().rev() {
+        if let Some(rpr) = &style.rpr {
+            resolved
+                .get_or_insert_with(rdocx_oxml::properties::CT_RPr::default)
+                .merge_from(rpr);
+        }
+    }
+    resolved
+}
+
+fn find_nth_cell_table_rpr(
+    table: &CT_Tbl,
+    cell_index: &mut usize,
+    styles: &CT_Styles,
+) -> Option<rdocx_oxml::properties::CT_RPr> {
+    let table_rpr = resolve_table_style_rpr(table, styles);
+    for row in &table.rows {
+        for cell in &row.cells {
+            if *cell_index == 0 {
+                return table_rpr;
+            }
+            *cell_index -= 1;
+            for item in &cell.content {
+                match item {
+                    CellContent::Table(nested) => {
+                        if let Some(found) = find_nth_cell_table_rpr(nested, cell_index, styles) {
+                            return Some(found);
+                        }
+                    }
+                    CellContent::ContentControl(control) => {
+                        if let Some(found) = find_nth_cell_control_rpr(control, cell_index, styles)
+                        {
+                            return Some(found);
+                        }
+                    }
+                    CellContent::Paragraph(_) => {}
+                }
+            }
+        }
+    }
+    None
+}
+
+fn find_nth_cell_control_rpr(
+    control: &rdocx_oxml::content_control::CT_Sdt,
+    cell_index: &mut usize,
+    styles: &CT_Styles,
+) -> Option<rdocx_oxml::properties::CT_RPr> {
+    for item in &control.content {
+        match item {
+            SdtContent::Table(table) => {
+                if let Some(found) = find_nth_cell_table_rpr(table, cell_index, styles) {
+                    return Some(found);
+                }
+            }
+            SdtContent::ContentControl(inner) => {
+                if let Some(found) = find_nth_cell_control_rpr(inner, cell_index, styles) {
+                    return Some(found);
+                }
+            }
+            _ => {}
+        }
+    }
+    None
+}
+
+fn complete_runs_rubies_in(
+    runs: &mut [CT_R],
+    styles: &CT_Styles,
+    theme: Option<&rdocx_oxml::theme::Theme>,
+    paragraph_style_id: Option<&str>,
+    table_run_properties: Option<&rdocx_oxml::properties::CT_RPr>,
+    outer_chain: &mut Vec<rdocx_oxml::properties::CT_RPr>,
+    fonts: &mut oxml_layout::FontManager,
+) -> Result<bool> {
+    let mut changed = false;
+    for run in runs {
+        if !run_needs_ruby_completion(run) {
+            continue;
+        }
+        let pushed = if let Some(properties) = &run.properties {
+            outer_chain.push(properties.clone());
+            true
+        } else {
+            false
+        };
+        for content in &mut run.content {
+            match content {
+                RunContent::Ruby(ruby) => {
+                    if runs_need_ruby_completion(ruby.ruby_text()) {
+                        changed |= complete_runs_rubies_in(
+                            ruby.ruby_text_mut(),
+                            styles,
+                            theme,
+                            paragraph_style_id,
+                            table_run_properties,
+                            outer_chain,
+                            fonts,
+                        )?;
+                    }
+                    if runs_need_ruby_completion(ruby.base_runs()) {
+                        changed |= complete_runs_rubies_in(
+                            ruby.base_runs_mut(),
+                            styles,
+                            theme,
+                            paragraph_style_id,
+                            table_run_properties,
+                            outer_chain,
+                            fonts,
+                        )?;
+                    }
+                    if ruby.needs_property_completion() {
+                        let merged_outer = merge_outer_run_chain(outer_chain, styles);
+                        let completed = rdocx_layout::engine::complete_ruby_properties(
+                            ruby,
+                            styles,
+                            theme,
+                            paragraph_style_id,
+                            table_run_properties,
+                            merged_outer.as_ref(),
+                            fonts,
+                        )
+                        .map_err(|error| Error::Other(error.to_string()))?;
+                        *ruby.properties_mut() = Some(completed);
+                        changed = true;
+                    }
+                }
+                RunContent::Field(field) => {
+                    let mut idx = 0usize;
+                    while let Some((ruby, inner_chain)) = field.cached_ruby_with_outer_chain(idx) {
+                        if ruby.needs_property_completion() {
+                            let mut combined = outer_chain.clone();
+                            combined.extend(inner_chain);
+                            let merged_outer = merge_outer_run_chain(&combined, styles);
+                            let completed = rdocx_layout::engine::complete_ruby_properties(
+                                ruby,
+                                styles,
+                                theme,
+                                paragraph_style_id,
+                                table_run_properties,
+                                merged_outer.as_ref(),
+                                fonts,
+                            )
+                            .map_err(|error| Error::Other(error.to_string()))?;
+                            field.set_cached_ruby_properties(idx, completed)?;
+                            changed = true;
+                        }
+                        idx += 1;
+                    }
+                }
+                _ => {}
+            }
+        }
+        if pushed {
+            outer_chain.pop();
+        }
+    }
+    Ok(changed)
+}
+
+fn complete_paragraph_rubies_in(
+    paragraph: &mut CT_P,
+    styles: &CT_Styles,
+    theme: Option<&rdocx_oxml::theme::Theme>,
+    table_run_properties: Option<&rdocx_oxml::properties::CT_RPr>,
+    fonts: &mut oxml_layout::FontManager,
+) -> Result<bool> {
+    if !paragraph_needs_ruby_completion(paragraph) {
+        return Ok(false);
+    }
+    let para_style_id = paragraph
+        .properties
+        .as_ref()
+        .and_then(|p| p.style_id.as_deref())
+        .map(str::to_owned);
+    let mut changed = false;
+    let paths = paragraph.accepted_run_paths();
+    for path in paths {
+        let Some(existing) = paragraph.accepted_run(&path) else {
+            continue;
+        };
+        if !run_needs_ruby_completion(existing) {
+            continue;
+        }
+        let mut replacement = existing.clone();
+        let mut outer_chain = Vec::new();
+        if complete_runs_rubies_in(
+            std::slice::from_mut(&mut replacement),
+            styles,
+            theme,
+            para_style_id.as_deref(),
+            table_run_properties,
+            &mut outer_chain,
+            fonts,
+        )? {
+            paragraph.replace_accepted_run(&path, replacement)?;
+            changed = true;
+        }
+    }
+    Ok(changed)
+}
+
+fn complete_table_rubies_in(
+    table: &mut CT_Tbl,
+    styles: &CT_Styles,
+    theme: Option<&rdocx_oxml::theme::Theme>,
+    fonts: &mut oxml_layout::FontManager,
+) -> Result<bool> {
+    if !table_needs_ruby_completion(table) {
+        return Ok(false);
+    }
+    let table_rpr = resolve_table_style_rpr(table, styles);
+    let mut changed = false;
+    for row in &mut table.rows {
+        for cell in &mut row.cells {
+            for item in &mut cell.content {
+                match item {
+                    CellContent::Paragraph(paragraph) => {
+                        changed |= complete_paragraph_rubies_in(
+                            paragraph,
+                            styles,
+                            theme,
+                            table_rpr.as_ref(),
+                            fonts,
+                        )?;
+                    }
+                    CellContent::Table(nested) => {
+                        changed |= complete_table_rubies_in(nested, styles, theme, fonts)?;
+                    }
+                    CellContent::ContentControl(control) => {
+                        changed |= complete_control_rubies_in(
+                            control,
+                            styles,
+                            theme,
+                            table_rpr.as_ref(),
+                            fonts,
+                        )?;
+                    }
+                }
+            }
+        }
+    }
+    Ok(changed)
+}
+
+fn complete_control_rubies_in(
+    control: &mut rdocx_oxml::content_control::CT_Sdt,
+    styles: &CT_Styles,
+    theme: Option<&rdocx_oxml::theme::Theme>,
+    table_run_properties: Option<&rdocx_oxml::properties::CT_RPr>,
+    fonts: &mut oxml_layout::FontManager,
+) -> Result<bool> {
+    if !control_needs_ruby_completion(control) {
+        return Ok(false);
+    }
+    let mut changed = false;
+    for item in &mut control.content {
+        match item {
+            SdtContent::Paragraph(paragraph) => {
+                changed |= complete_paragraph_rubies_in(
+                    paragraph,
+                    styles,
+                    theme,
+                    table_run_properties,
+                    fonts,
+                )?;
+            }
+            SdtContent::Table(table) => {
+                changed |= complete_table_rubies_in(table, styles, theme, fonts)?;
+            }
+            SdtContent::Row(row) => {
+                for cell in &mut row.cells {
+                    for child in &mut cell.content {
+                        match child {
+                            CellContent::Paragraph(paragraph) => {
+                                changed |= complete_paragraph_rubies_in(
+                                    paragraph,
+                                    styles,
+                                    theme,
+                                    table_run_properties,
+                                    fonts,
+                                )?;
+                            }
+                            CellContent::Table(nested) => {
+                                changed |= complete_table_rubies_in(nested, styles, theme, fonts)?;
+                            }
+                            CellContent::ContentControl(inner) => {
+                                changed |= complete_control_rubies_in(
+                                    inner,
+                                    styles,
+                                    theme,
+                                    table_run_properties,
+                                    fonts,
+                                )?;
+                            }
+                        }
+                    }
+                }
+            }
+            SdtContent::Cell(cell) => {
+                for child in &mut cell.content {
+                    match child {
+                        CellContent::Paragraph(paragraph) => {
+                            changed |= complete_paragraph_rubies_in(
+                                paragraph,
+                                styles,
+                                theme,
+                                table_run_properties,
+                                fonts,
+                            )?;
+                        }
+                        CellContent::Table(nested) => {
+                            changed |= complete_table_rubies_in(nested, styles, theme, fonts)?;
+                        }
+                        CellContent::ContentControl(inner) => {
+                            changed |= complete_control_rubies_in(
+                                inner,
+                                styles,
+                                theme,
+                                table_run_properties,
+                                fonts,
+                            )?;
+                        }
+                    }
+                }
+            }
+            SdtContent::Run(run) => {
+                let mut outer_chain = Vec::new();
+                changed |= complete_runs_rubies_in(
+                    std::slice::from_mut(run),
+                    styles,
+                    theme,
+                    None,
+                    table_run_properties,
+                    &mut outer_chain,
+                    fonts,
+                )?;
+            }
+            SdtContent::ContentControl(inner) => {
+                changed |=
+                    complete_control_rubies_in(inner, styles, theme, table_run_properties, fonts)?;
+            }
+            SdtContent::RawXml(_) => {}
+        }
+    }
+    Ok(changed)
+}
+
+fn complete_body_content_rubies_in(
+    content: &mut BodyContent,
+    styles: &CT_Styles,
+    theme: Option<&rdocx_oxml::theme::Theme>,
+    table_run_properties: Option<&rdocx_oxml::properties::CT_RPr>,
+    fonts: &mut oxml_layout::FontManager,
+) -> Result<bool> {
+    match content {
+        BodyContent::Paragraph(paragraph) => {
+            complete_paragraph_rubies_in(paragraph, styles, theme, table_run_properties, fonts)
+        }
+        BodyContent::Table(table) => complete_table_rubies_in(table, styles, theme, fonts),
+        BodyContent::ContentControl(control) => {
+            complete_control_rubies_in(control, styles, theme, table_run_properties, fonts)
+        }
+        BodyContent::RawXml(_) => Ok(false),
+    }
+}
+
+fn compute_ruby_property_update(
+    document: &Document,
+    paragraph: &CT_P,
+    table_run_properties: Option<&rdocx_oxml::properties::CT_RPr>,
+    field_index: Option<usize>,
+    ruby_index: usize,
+    properties: Option<rdocx_oxml::ruby::CT_RubyPr>,
+    styles: &CT_Styles,
+    theme: Option<&rdocx_oxml::theme::Theme>,
+) -> Result<Option<rdocx_oxml::ruby::CT_RubyPr>> {
+    let (selected_ruby, outer_chain) = match field_index {
+        None => paragraph
+            .accepted_ruby_with_outer_chain(ruby_index)
+            .ok_or_else(|| Error::Other("paragraph ruby index is out of range".into()))?,
+        Some(fidx) => {
+            let (field, mut field_outer, enclosing_locked) = paragraph
+                .current_field_with_outer_chain(fidx)
+                .ok_or_else(|| Error::Other("paragraph field index is out of range".into()))?;
+            if enclosing_locked || field.locked() == Some(true) {
+                return Err(Error::Other(
+                    "a locked field or enclosing locked field cannot modify cached ruby properties"
+                        .into(),
+                ));
+            }
+            let (ruby, inner_outer) =
+                field
+                    .cached_ruby_with_outer_chain(ruby_index)
+                    .ok_or_else(|| {
+                        Error::Other("field cached ruby index is out of range or hidden".into())
+                    })?;
+            field_outer.extend(inner_outer);
+            (ruby, field_outer)
+        }
+    };
+
+    // An explicit complete Some request that matches an already-settled owner
+    // takes the no-op/source-preservation path with zero font loading.
+    // A None request always requests contextual recompletion, even if the
+    // baseline properties are already None.
+    if let Some(requested) = &properties
+        && ruby_pr_has_required_fields(requested)
+        && selected_ruby.properties() == Some(requested)
+        && !selected_ruby.needs_property_completion()
+    {
+        return Ok(None);
+    }
+
+    if properties.as_ref().is_some_and(ruby_pr_has_required_fields) {
+        return Ok(properties);
+    }
+    let mut detached = selected_ruby.clone();
+    *detached.properties_mut() = properties;
+    let para_style_id = paragraph
+        .properties
+        .as_ref()
+        .and_then(|p| p.style_id.as_deref());
+    let merged_outer = merge_outer_run_chain(&outer_chain, styles);
+    let mut fonts = document.create_ruby_completion_font_manager()?;
+    let completed = rdocx_layout::engine::complete_ruby_properties(
+        &detached,
+        styles,
+        theme,
+        para_style_id,
+        table_run_properties,
+        merged_outer.as_ref(),
+        &mut fonts,
+    )
+    .map_err(|error| Error::Other(error.to_string()))?;
+    Ok(Some(completed))
+}
+
+fn install_ruby_property_update(
+    paragraph: &mut CT_P,
+    field_index: Option<usize>,
+    ruby_index: usize,
+    properties: rdocx_oxml::ruby::CT_RubyPr,
+) -> Result<()> {
+    match field_index {
+        None => paragraph.set_accepted_ruby_properties(ruby_index, properties)?,
+        Some(fidx) => paragraph.set_current_field_ruby_properties(fidx, ruby_index, properties)?,
+    }
+    Ok(())
 }
 
 // The finite ordinary value language excludes private read identities.
@@ -15262,7 +15864,6 @@ fn plain_picture_free_paragraph(paragraph: &CT_P) -> bool {
         || !paragraph.content_controls.is_empty()
         || !paragraph.revisions.is_empty()
         || !paragraph.equations.is_empty()
-        || !paragraph.rubies.is_empty()
         || paragraph.properties.as_ref().is_some_and(|p| {
             p.tabs.is_some()
                 || p.change.is_some()
@@ -19862,13 +20463,14 @@ fn validate_element_owner_relationships(
                         pending.push(WordXmlOwner::Paragraph(paragraph));
                     }
                 }
-                for ruby in &paragraph.rubies {
-                    pending.extend(ruby.ruby_text.iter().map(WordXmlOwner::Run));
-                }
             }
             WordXmlOwner::Run(run) => {
                 for content in &run.content {
                     match content {
+                        RunContent::Ruby(ruby) => {
+                            pending.extend(ruby.ruby_text().iter().map(WordXmlOwner::Run));
+                            pending.extend(ruby.base_runs().iter().map(WordXmlOwner::Run));
+                        }
                         RunContent::Field(field) => {
                             field.validate_for_attachment()?;
                             // A new whole raw owner has no retained-program authority.
@@ -35265,6 +35867,286 @@ impl Document {
         Ok(changed)
     }
 
+    fn resolve_ruby_completion_theme(&self) -> Option<rdocx_oxml::theme::Theme> {
+        let chart_theme = {
+            self.package
+                .get_part_rels(&self.doc_part_name)
+                .and_then(|relationships| {
+                    relationships.items.iter().rev().find(|relationship| {
+                        relationship.rel_type == rel_types::THEME
+                            && relationship_is_internal(relationship)
+                    })
+                })
+                .map(|relationship| {
+                    OpcPackage::resolve_rel_target(&self.doc_part_name, &relationship.target)
+                })
+                .as_deref()
+                .and_then(|part_name| self.package.get_part(part_name))
+                .and_then(|xml| oxml_drawing::theme::CT_OfficeStyleSheet::from_xml(xml).ok())
+                .or_else(|| self.theme.as_deref().cloned())
+        }
+        .unwrap_or_else(oxml_drawing::theme::CT_OfficeStyleSheet::office_default);
+        Some(rdocx_oxml::theme::Theme::from(&chart_theme))
+    }
+
+    fn create_ruby_completion_font_manager(&self) -> Result<oxml_layout::FontManager> {
+        let mut manager = oxml_layout::FontManager::new_deterministic()
+            .map_err(|error| Error::Other(error.to_string()))?;
+        let embedded = self.extract_embedded_fonts()?;
+        if !embedded.is_empty() {
+            manager
+                .load_embedded_fonts(&embedded)
+                .map_err(|error| Error::Other(error.to_string()))?;
+        }
+        Ok(manager)
+    }
+
+    pub(crate) fn complete_runs_rubies(
+        &self,
+        runs: &mut [CT_R],
+        paragraph_style_id: Option<&str>,
+        table_run_properties: Option<&rdocx_oxml::properties::CT_RPr>,
+    ) -> Result<bool> {
+        if !runs_need_ruby_completion(runs) {
+            return Ok(false);
+        }
+        let styles = &self.styles;
+        let theme = self.resolve_ruby_completion_theme();
+        let mut fonts = self.create_ruby_completion_font_manager()?;
+        let mut outer_chain = Vec::new();
+        complete_runs_rubies_in(
+            runs,
+            styles,
+            theme.as_ref(),
+            paragraph_style_id,
+            table_run_properties,
+            &mut outer_chain,
+            &mut fonts,
+        )
+    }
+
+    fn complete_paragraphs_rubies(&self, paragraphs: &mut [CT_P]) -> Result<bool> {
+        if !paragraphs.iter().any(paragraph_needs_ruby_completion) {
+            return Ok(false);
+        }
+        let styles = &self.styles;
+        let theme = self.resolve_ruby_completion_theme();
+        let mut fonts = self.create_ruby_completion_font_manager()?;
+        let mut changed = false;
+        for paragraph in paragraphs {
+            changed |=
+                complete_paragraph_rubies_in(paragraph, styles, theme.as_ref(), None, &mut fonts)?;
+        }
+        Ok(changed)
+    }
+
+    pub(crate) fn complete_document_rubies_for_publication(&mut self) -> Result<bool> {
+        let body_needs = self
+            .document
+            .body
+            .content
+            .iter()
+            .any(|item| body_content_needs_ruby_completion(item));
+        let footnotes_needs = self
+            .footnotes
+            .footnotes
+            .iter()
+            .any(|note| note.paragraphs.iter().any(paragraph_needs_ruby_completion));
+        let comments_needs = self.comments.as_ref().is_some_and(|comments| {
+            comments.comments.iter().any(|comment| {
+                comment
+                    .paragraphs
+                    .iter()
+                    .any(paragraph_needs_ruby_completion)
+            })
+        });
+        let glossary_needs = self.glossary.as_ref().is_some_and(|glossary| {
+            glossary.doc_parts.iter().any(|part| {
+                part.body
+                    .content
+                    .iter()
+                    .any(|item| body_content_needs_ruby_completion(item))
+            })
+        });
+        if !body_needs && !footnotes_needs && !comments_needs && !glossary_needs {
+            return Ok(false);
+        }
+
+        let styles = Arc::clone(&self.styles);
+        let theme = self.resolve_ruby_completion_theme();
+        let mut fonts = self.create_ruby_completion_font_manager()?;
+        let mut changed = false;
+
+        if body_needs {
+            for item in &mut self.document.body.content {
+                if !body_content_needs_ruby_completion(item) {
+                    continue;
+                }
+                changed |= complete_body_content_rubies_in(
+                    Arc::make_mut(item),
+                    &styles,
+                    theme.as_ref(),
+                    None,
+                    &mut fonts,
+                )?;
+            }
+        }
+        if footnotes_needs {
+            let footnotes = Arc::make_mut(&mut self.footnotes);
+            let mut footnotes_changed = false;
+            for note in &mut footnotes.footnotes {
+                for paragraph in &mut note.paragraphs {
+                    footnotes_changed |= complete_paragraph_rubies_in(
+                        paragraph,
+                        &styles,
+                        theme.as_ref(),
+                        None,
+                        &mut fonts,
+                    )?;
+                }
+            }
+            if footnotes_changed {
+                self.footnotes_dirty = true;
+                changed = true;
+            }
+        }
+        if comments_needs && let Some(comments_arc) = self.comments.as_mut() {
+            let comments = Arc::make_mut(comments_arc);
+            let mut comments_changed = false;
+            for comment in &mut comments.comments {
+                for paragraph in &mut comment.paragraphs {
+                    comments_changed |= complete_paragraph_rubies_in(
+                        paragraph,
+                        &styles,
+                        theme.as_ref(),
+                        None,
+                        &mut fonts,
+                    )?;
+                }
+            }
+            if comments_changed {
+                self.comments_dirty = true;
+                changed = true;
+            }
+        }
+        if glossary_needs && let Some(glossary_arc) = self.glossary.as_mut() {
+            let glossary = Arc::make_mut(glossary_arc);
+            let mut glossary_changed = false;
+            for part in &mut glossary.doc_parts {
+                for item in &mut part.body.content {
+                    if !body_content_needs_ruby_completion(item) {
+                        continue;
+                    }
+                    glossary_changed |= complete_body_content_rubies_in(
+                        Arc::make_mut(item),
+                        &styles,
+                        theme.as_ref(),
+                        None,
+                        &mut fonts,
+                    )?;
+                }
+            }
+            if glossary_changed {
+                self.glossary_dirty = true;
+                changed = true;
+            }
+        }
+        Ok(changed)
+    }
+
+    pub(crate) fn table_run_properties_for_location(
+        &self,
+        location: &ContentLocation,
+    ) -> Option<rdocx_oxml::properties::CT_RPr> {
+        if location.story.kind != StoryKind::TableCell
+            || location.story.part_name != self.doc_part_name
+        {
+            return None;
+        }
+        let (source, owner) = self.story_source_and_owner(&location.story).ok()?;
+        let (content_index, mut cell_index) =
+            modeled_main_cell_route(source.xml.as_ref(), &owner, None, None).ok()?;
+        let content = self.document.body.content.get(content_index)?;
+        match content.as_ref() {
+            BodyContent::Table(table) => {
+                find_nth_cell_table_rpr(table, &mut cell_index, &self.styles)
+            }
+            BodyContent::ContentControl(control) => {
+                find_nth_cell_control_rpr(control, &mut cell_index, &self.styles)
+            }
+            BodyContent::Paragraph(_) | BodyContent::RawXml(_) => None,
+        }
+    }
+
+    /// Update or contextually reset the properties of one selected ruby.
+    ///
+    /// With `field_index == None`, `ruby_index` selects the ordinal ruby in the
+    /// paragraph's current accepted view (stopping at fields). With
+    /// `field_index == Some(index)`, `index` selects the current field in
+    /// preorder and `ruby_index` selects the ordinal ruby in that field's
+    /// currently selected cached result. Passing `properties == None` resets
+    /// all required properties from the current style, table, outer-run, and
+    /// deterministic font context; passing partial `Some` preserves explicit
+    /// fields and completes missing required fields. Any failure leaves this
+    /// document unchanged.
+    pub fn set_ruby_properties(
+        &mut self,
+        paragraph: &ContentLocation,
+        field_index: Option<usize>,
+        ruby_index: usize,
+        properties: Option<rdocx_oxml::ruby::CT_RubyPr>,
+    ) -> Result<()> {
+        if paragraph.item_kind != StoryItemKind::Paragraph {
+            return Err(Error::Other(
+                "ruby property update requires a paragraph location".into(),
+            ));
+        }
+        let mut candidate = self.clone_for_staging();
+        let styles = Arc::clone(&candidate.styles);
+        let theme = candidate.resolve_ruby_completion_theme();
+
+        let table_rpr = if paragraph.story.part_name == candidate.doc_part_name {
+            candidate.flush_to_package(None)?;
+            candidate.table_run_properties_for_location(paragraph)
+        } else {
+            candidate.flush_dirty_related_story_models()?;
+            None
+        };
+        let (source, item) = candidate.story_range_paragraph_source(paragraph)?;
+        if item.kind != StoryItemKind::Paragraph {
+            return Err(Error::Other(
+                "ruby property update requires a paragraph location".into(),
+            ));
+        }
+        let part_name = source.part_name.clone();
+        let mut xml = source.xml.into_owned();
+        let scope = story_namespace_scope_at(&xml, item.full.start)?;
+        let closed = close_content_fragment_namespaces(&xml[item.full.clone()], &scope)?;
+        let mut target = CT_P::from_xml_fragment(&closed)?;
+        let Some(final_pr) = compute_ruby_property_update(
+            &candidate,
+            &target,
+            table_rpr.as_ref(),
+            field_index,
+            ruby_index,
+            properties,
+            &styles,
+            theme.as_ref(),
+        )?
+        else {
+            return Ok(());
+        };
+        install_ruby_property_update(&mut target, field_index, ruby_index, final_pr)?;
+        let replacement = serialize_content_fragment(BodyContent::Paragraph(Box::new(target)))?;
+        let replacement = place_content_fragment_namespaces(&xml, item.full.start, &replacement)?;
+        xml.splice(item.full, replacement);
+        set_story_source_xml(&mut candidate, &part_name, xml)?;
+        candidate.invalidate_layout();
+        let reopened = candidate.prepare_and_reopen_staged()?;
+        self.commit_staged_mutation(reopened);
+        Ok(())
+    }
+
     fn staged_current_output(
         &self,
         read_receipts: Option<&mut SavePartReadReceipts>,
@@ -35478,6 +36360,8 @@ impl Document {
         if let Some((_, lineage, _)) = &mut template {
             lineage.finish_preparation();
         }
+        let rubies_completed = self.complete_document_rubies_for_publication()?;
+        let normalized = normalized || rubies_completed;
         self.ensure_referenced_hyperlink_style()?;
         #[cfg(test)]
         eprintln!("FX211_PREPARE_STAGE preflight-before");
@@ -35937,6 +36821,17 @@ impl Document {
         #[cfg(test)]
         a9_lookup_candidate("writer.resource_validation");
         self.document.validate_resource_limits()?;
+        if self
+            .document
+            .body
+            .content
+            .iter()
+            .any(|item| body_content_needs_ruby_completion(item))
+        {
+            let mut staged = self.clone_for_staging();
+            staged.complete_document_rubies_for_publication()?;
+            return staged.serialized_main_part_with_order(template, reusable_xml, ordinary_docx);
+        }
         let mut scans = self
             .main_body_scans
             .lock()
@@ -36870,6 +37765,7 @@ impl Document {
         mut read_receipts: Option<&mut SavePartReadReceipts>,
         ordinary_docx: bool,
     ) -> Result<()> {
+        self.complete_document_rubies_for_publication()?;
         let (abstract_map, instance_map) =
             self.flush_numbering_emission(template.as_deref_mut(), ordinary_docx)?;
 
@@ -39287,6 +40183,62 @@ impl Document {
         let scope = story_namespace_scope_at(&xml, item.full.start)?;
         let closed = close_content_fragment_namespaces(&xml[item.full.clone()], &scope)?;
         let mut paragraph = CT_P::from_xml_fragment(&closed)?;
+        paragraph
+            .insert_accepted_run(position.run_index, run)
+            .map_err(|error| Error::Other(format!("field insertion boundary: {error}")))?;
+        let replacement = serialize_content_fragment(BodyContent::Paragraph(Box::new(paragraph)))?;
+        let replacement = place_content_fragment_namespaces(&xml, item.full.start, &replacement)?;
+        xml.splice(item.full, replacement);
+        set_story_source_xml(self, &part_name, xml)
+    }
+
+    /// Resolve destination context, complete any missing ruby properties in
+    /// `cached_runs`, construct and attach the field at `position` on this
+    /// staged candidate.
+    pub(crate) fn insert_field_with_cached_runs_staged(
+        &mut self,
+        position: &crate::StoryRunPosition,
+        instruction: rdocx_oxml::text::FieldInstruction,
+        form: rdocx_oxml::text::FieldForm,
+        mut cached_runs: Vec<CT_R>,
+    ) -> Result<()> {
+        let (source, item) = self.story_range_paragraph_source(&position.location)?;
+        if item.kind != StoryItemKind::Paragraph {
+            return Err(Error::Other(
+                "field insertion needs a paragraph location".into(),
+            ));
+        }
+        let part_name = source.part_name.clone();
+        let mut xml = source.xml.into_owned();
+        let scope = story_namespace_scope_at(&xml, item.full.start)?;
+        let closed = close_content_fragment_namespaces(&xml[item.full.clone()], &scope)?;
+        let mut paragraph = CT_P::from_xml_fragment(&closed)?;
+        let accepted_len = paragraph.accepted_run_paths().len();
+        if position.run_index > accepted_len {
+            return Err(Error::Other(format!(
+                "field insertion boundary: run index {} out of bounds (len {accepted_len})",
+                position.run_index
+            )));
+        }
+        if runs_need_ruby_completion(&cached_runs) {
+            let para_style_id = paragraph
+                .properties
+                .as_ref()
+                .and_then(|p| p.style_id.as_deref())
+                .map(str::to_owned);
+            let table_rpr = self.table_run_properties_for_location(&position.location);
+            self.complete_runs_rubies(
+                &mut cached_runs,
+                para_style_id.as_deref(),
+                table_rpr.as_ref(),
+            )?;
+        }
+        let field = rdocx_oxml::text::Field::from_instruction(instruction, form, cached_runs)?;
+        field
+            .validate_for_attachment()
+            .map_err(|error| Error::Other(error.to_string()))?;
+        let mut run = CT_R::new("");
+        run.content = vec![RunContent::Field(field)];
         paragraph
             .insert_accepted_run(position.run_index, run)
             .map_err(|error| Error::Other(format!("field insertion boundary: {error}")))?;
@@ -50188,7 +51140,7 @@ impl Document {
 
     fn try_set_header_footer_paragraphs(
         &mut self,
-        paragraphs: Vec<CT_P>,
+        mut paragraphs: Vec<CT_P>,
         is_header: bool,
         hdr_type: HdrFtrType,
         first_page: bool,
@@ -50198,6 +51150,7 @@ impl Document {
         if first_page {
             candidate.set_different_first_page(true);
         }
+        candidate.complete_paragraphs_rubies(&mut paragraphs)?;
         candidate.set_header_footer_paragraphs_part(paragraphs, is_header, hdr_type)?;
         candidate.reconcile_comment_removal(self)?;
         candidate.clone_for_staging().prepare_and_reopen_staged()?;
@@ -61067,7 +62020,6 @@ impl Document {
                 content_controls,
                 revisions,
                 equations,
-                rubies,
             } = paragraph.as_ref();
             if properties.is_some()
                 || !hyperlinks.is_empty()
@@ -61077,7 +62029,6 @@ impl Document {
                 || !content_controls.is_empty()
                 || !revisions.is_empty()
                 || !equations.is_empty()
-                || !rubies.is_empty()
             {
                 return false;
             }

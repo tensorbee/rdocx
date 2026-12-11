@@ -1112,13 +1112,24 @@ fn text_stretches(para: &CT_P, walk: &TextWalk) -> Vec<String> {
             previous = Some(run.stretch);
         }
         if let (Some(text), Some(run)) = (texts.last_mut(), text_run(para, &walk.wrappers, run)) {
-            text.extend(run.content.iter().filter_map(|content| match content {
-                RunContent::Text(t) => Some(t.text.as_str()),
-                _ => None,
-            }));
+            append_replaceable_run_text(run, text);
         }
     }
     texts
+}
+
+fn append_replaceable_run_text(run: &CT_R, output: &mut String) {
+    for content in &run.content {
+        match content {
+            RunContent::Text(t) => output.push_str(&t.text),
+            RunContent::Ruby(ruby) => {
+                for base in ruby.base_runs() {
+                    append_replaceable_run_text(base, output);
+                }
+            }
+            _ => {}
+        }
+    }
 }
 
 pub(crate) fn template_replaceable_texts_in(
@@ -1157,23 +1168,36 @@ fn select_walk_words(
     for item in &walk.runs {
         if let Some(run) = text_run(paragraph, &walk.wrappers, item) {
             for (content, value) in run.content.iter().enumerate() {
-                if let RunContent::Text(text) = value {
-                    if item.wrapper.is_some()
-                        && let Some(event) =
-                            nested_wrappers.get(&(std::ptr::from_ref(text) as usize))
-                    {
-                        word.work
-                            .select_word(event.origin.clone(), event.decoded.clone())?;
-                        continue;
+                match value {
+                    RunContent::Text(text) => {
+                        if item.wrapper.is_some()
+                            && let Some(event) =
+                                nested_wrappers.get(&(std::ptr::from_ref(text) as usize))
+                        {
+                            word.work
+                                .select_word(event.origin.clone(), event.decoded.clone())?;
+                            continue;
+                        }
+                        word.select(
+                            &item.path,
+                            item.wrapper,
+                            item.wrapper
+                                .and_then(|index| walk.wrappers[index].word_facts.as_ref()),
+                            content,
+                            text,
+                        )?;
                     }
-                    word.select(
-                        &item.path,
-                        item.wrapper,
-                        item.wrapper
-                            .and_then(|index| walk.wrappers[index].word_facts.as_ref()),
-                        content,
-                        text,
-                    )?;
+                    RunContent::Ruby(ruby) => {
+                        word.select_ruby_base(
+                            &item.path,
+                            item.wrapper,
+                            item.wrapper
+                                .and_then(|index| walk.wrappers[index].word_facts.as_ref()),
+                            content,
+                            ruby,
+                        )?;
+                    }
+                    _ => {}
                 }
             }
         }
@@ -1227,14 +1251,44 @@ fn owned_walk_stretches(
                 *output = std::mem::take(text);
                 continue;
             }
-            if let Some(run) = text_run(paragraph, &walk.wrappers, item)
-                && let Some(RunContent::Text(text)) = run.content.get(content)
-                && let Err(error) = word.append(output, &text.text)
-            {
-                if let Some(moved) = moved.as_deref() {
-                    restore_walk_texts(paragraph, walk, &mut texts, moved);
+            if let Some(run) = text_run(paragraph, &walk.wrappers, item) {
+                match run.content.get(content) {
+                    Some(RunContent::Text(text)) => {
+                        if let Err(error) = word.append(output, &text.text) {
+                            if let Some(moved) = moved.as_deref() {
+                                restore_walk_texts(paragraph, walk, &mut texts, moved);
+                            }
+                            return Err(error);
+                        }
+                    }
+                    Some(RunContent::Ruby(ruby)) => {
+                        fn append_ruby_base(
+                            ruby: &crate::ruby::CT_Ruby,
+                            output: &mut String,
+                            word: &mut crate::document::TemplateWordRead<'_>,
+                        ) -> crate::Result<()> {
+                            for base in ruby.base_runs() {
+                                for item in &base.content {
+                                    match item {
+                                        RunContent::Text(t) => word.append(output, &t.text)?,
+                                        RunContent::Ruby(nested) => {
+                                            append_ruby_base(nested, output, word)?
+                                        }
+                                        _ => {}
+                                    }
+                                }
+                            }
+                            Ok(())
+                        }
+                        if let Err(error) = append_ruby_base(ruby, output, word) {
+                            if let Some(moved) = moved.as_deref() {
+                                restore_walk_texts(paragraph, walk, &mut texts, moved);
+                            }
+                            return Err(error);
+                        }
+                    }
+                    _ => {}
                 }
-                return Err(error);
             }
         }
         *visits
@@ -6149,7 +6203,7 @@ mod tests {
     #[test]
     fn removing_emptied_runs_keeps_later_anchors_in_place() {
         let source = format!(
-            r#"<w:p xmlns:w="{W_NS}"><w:r><w:t>{{{{na</w:t></w:r><w:r><w:t>me}}}}</w:t></w:r><w:bookmarkStart w:id="1" w:name="mark"/><w:commentRangeStart w:id="2"/><w:sdt><w:sdtPr><w:tag w:val="kept"/></w:sdtPr><w:sdtContent><w:r><w:t>control</w:t></w:r></w:sdtContent></w:sdt><w:proofErr w:type="spellStart"/><w:ruby><w:rt><w:r><w:t>ann</w:t></w:r></w:rt><w:rubyBase><w:r><w:t>BASE</w:t></w:r></w:rubyBase></w:ruby><w:r><w:t>x</w:t></w:r><w:bookmarkEnd w:id="1"/><w:commentRangeEnd w:id="2"/></w:p>"#
+            r#"<w:p xmlns:w="{W_NS}"><w:r><w:t>{{{{na</w:t></w:r><w:r><w:t>me}}}}</w:t></w:r><w:bookmarkStart w:id="1" w:name="mark"/><w:commentRangeStart w:id="2"/><w:sdt><w:sdtPr><w:tag w:val="kept"/></w:sdtPr><w:sdtContent><w:r><w:t>control</w:t></w:r></w:sdtContent></w:sdt><w:proofErr w:type="spellStart"/><w:r><w:ruby><w:rt><w:r><w:t>ann</w:t></w:r></w:rt><w:rubyBase><w:r><w:t>BASE</w:t></w:r></w:rubyBase></w:ruby></w:r><w:r><w:t>x</w:t></w:r><w:bookmarkEnd w:id="1"/><w:commentRangeEnd w:id="2"/></w:p>"#
         );
         let re = regex::Regex::new(r"\{\{name\}\}").unwrap();
         for regex in [false, true] {

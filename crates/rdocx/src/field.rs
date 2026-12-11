@@ -662,6 +662,33 @@ impl Document {
         Ok(())
     }
 
+    /// Construct and insert a field with owned cached runs at one checked
+    /// physical run boundary, completing any missing required ruby properties
+    /// from the destination style, table, and deterministic font context.
+    ///
+    /// Validation proceeds in order: structured instruction and form checks
+    /// first, destination location and boundary checks second, contextual ruby
+    /// property completion third, and complete-cache attachment checks fourth.
+    /// Complete explicit inputs take the zero-font path. Any failure leaves
+    /// this document unchanged.
+    pub fn insert_field_with_cached_runs(
+        &mut self,
+        position: &crate::StoryRunPosition,
+        instruction: FieldInstruction,
+        form: rdocx_oxml::text::FieldForm,
+        cached_runs: Vec<CT_R>,
+    ) -> Result<()> {
+        // 1. Validate structured instruction and field form first.
+        let _ = Field::from_instruction(instruction.clone(), form, Vec::new())?;
+        // 2-4. Stage destination validation, contextual ruby completion, and attachment.
+        let mut candidate = self.clone_for_staging();
+        candidate.flush_to_package(None)?;
+        candidate.insert_field_with_cached_runs_staged(position, instruction, form, cached_runs)?;
+        let reopened = candidate.prepare_and_reopen_staged()?;
+        self.commit_staged_mutation(reopened);
+        Ok(())
+    }
+
     /// Insert a caption and allocate separate whole, label and number targets.
     pub fn insert_caption(
         &mut self,
@@ -4414,6 +4441,9 @@ impl Document {
                     }
                 }
             }
+            if crate::document::runs_need_ruby_completion(&runs) {
+                self.complete_runs_rubies(&mut runs, source.paragraph_style_id.as_deref(), None)?;
+            }
             let mut candidate = source.field.clone();
             candidate.set_cached_runs_with_comment_ranges(runs.clone(), comment_ranges.clone())?;
             update.cached_result = candidate.cached_result;
@@ -4522,6 +4552,7 @@ impl Document {
         if updated == 0 {
             return Ok(0);
         }
+        self.complete_document_rubies_for_publication()?;
         let package_before = self.package.clone();
         let mut update_index = 0;
         let main_source = self.updated_main_field_source(updates, &mut update_index)?;
@@ -25032,6 +25063,7 @@ struct RefCopyField {
     locked: bool,
     generated: bool,
     suppress_copied_references: bool,
+    paragraph_style_id: Option<String>,
 }
 
 fn collect_ref_copy_fields(
@@ -25039,6 +25071,7 @@ fn collect_ref_copy_fields(
     inherited_lock: bool,
     generated: bool,
     suppress_copied_references: bool,
+    paragraph_style_id: Option<&str>,
     fields: &mut Vec<RefCopyField>,
 ) {
     let locked = inherited_lock || field.locked() == Some(true);
@@ -25047,12 +25080,27 @@ fn collect_ref_copy_fields(
         locked,
         generated,
         suppress_copied_references,
+        paragraph_style_id: paragraph_style_id.map(str::to_owned),
     });
     for child in field.nested_fields_in_source_order() {
-        collect_ref_copy_fields(child, locked, generated, suppress_copied_references, fields);
+        collect_ref_copy_fields(
+            child,
+            locked,
+            generated,
+            suppress_copied_references,
+            paragraph_style_id,
+            fields,
+        );
     }
     for child in field.cached_fields_in_source_order() {
-        collect_ref_copy_fields(child, locked, true, suppress_copied_references, fields);
+        collect_ref_copy_fields(
+            child,
+            locked,
+            true,
+            suppress_copied_references,
+            paragraph_style_id,
+            fields,
+        );
     }
 }
 
@@ -25061,12 +25109,23 @@ fn append_ref_copy_paragraph(
     suppress_copied_references: bool,
     fields: &mut Vec<RefCopyField>,
 ) {
+    let para_style_id = paragraph
+        .properties
+        .as_ref()
+        .and_then(|properties| properties.style_id.as_deref());
     for content in accepted_toc_runs(paragraph)
         .into_iter()
         .flat_map(|run| &run.run.content)
     {
         if let RunContent::Field(field) = content {
-            collect_ref_copy_fields(field, false, false, suppress_copied_references, fields);
+            collect_ref_copy_fields(
+                field,
+                false,
+                false,
+                suppress_copied_references,
+                para_style_id,
+                fields,
+            );
         }
     }
 }
@@ -47580,7 +47639,7 @@ pub(crate) fn update_bibliography_caches(
                 paragraph.extend_from_slice(b"</w:p>");
                 let previous = CT_P::from_xml_fragment(&paragraph)?;
                 let properties = previous.runs.first().and_then(|run| run.properties.as_ref());
-                if previous.runs.is_empty() || !previous.extra_xml.is_empty() || !previous.hyperlinks.is_empty() || !previous.comment_ranges.is_empty() || !previous.bookmark_markers.is_empty() || !previous.content_controls.is_empty() || !previous.revisions.is_empty() || !previous.equations.is_empty() || !previous.rubies.is_empty() || previous.runs.iter().any(|run|
+                if previous.runs.is_empty() || !previous.extra_xml.is_empty() || !previous.hyperlinks.is_empty() || !previous.comment_ranges.is_empty() || !previous.bookmark_markers.is_empty() || !previous.content_controls.is_empty() || !previous.revisions.is_empty() || !previous.equations.is_empty() || previous.runs.iter().any(|run|
                     !run.extra_xml.is_empty() || run.properties.as_ref() != properties
                     || run.content.iter().any(|content| !matches!(content, RunContent::Text(_))))
                     || runs.windows(2).any(|pair| pair[0].properties != pair[1].properties)

@@ -44912,9 +44912,9 @@ mod f266b_ruby_and_emphasis_regressions {
             let mut paragraph = document.add_paragraph("");
             paragraph.add_run("Zephyrine ");
             let index = paragraph.add_ruby(RUBY_BASE, RUBY_TEXT);
-            paragraph.ruby_mut(index).unwrap().properties = Some(rdocx::CT_RubyPr {
+            *paragraph.ruby_mut(index).unwrap().properties_mut() = Some(rdocx::CT_RubyPr {
                 hps: Some(HalfPoint(10)),
-                hps_raise: Some(HalfPoint(22)),
+                hps_raise: Some(22),
                 ..Default::default()
             });
             paragraph.add_run(" Quarkite");
@@ -44942,7 +44942,7 @@ mod f266b_ruby_and_emphasis_regressions {
         assert_eq!(paragraphs[0].text(), expected);
         assert!(!paragraphs[0].text().contains(RUBY_TEXT));
         assert_eq!(
-            paragraphs[0].ruby(0).map(|ruby| ruby.ruby_text[0].text()),
+            paragraphs[0].ruby(0).map(|ruby| ruby.ruby_text()[0].text()),
             Some(RUBY_TEXT.to_owned()),
             "the phonetic line is still reachable through the typed model"
         );
@@ -44966,7 +44966,7 @@ mod f266b_ruby_and_emphasis_regressions {
             "the ruby base line is untouched"
         );
         assert_eq!(
-            paragraphs[0].ruby(0).map(|ruby| ruby.ruby_text[0].text()),
+            paragraphs[0].ruby(0).map(|ruby| ruby.ruby_text()[0].text()),
             Some(RUBY_TEXT.to_owned()),
             "the phonetic line is untouched"
         );
@@ -44980,13 +44980,20 @@ mod f266b_ruby_and_emphasis_regressions {
         let mut document = ruby_document();
         {
             let mut paragraph = document.paragraph_mut(0).expect("the paragraph exists");
-            assert_eq!(paragraph.ruby(0).unwrap().base_range(), 1..2);
-            paragraph.split_run(0, 4).expect("the leading run splits");
+            let before = paragraph.ruby_position(0).expect("ruby position before");
             assert_eq!(
-                paragraph.ruby(0).unwrap().base_range(),
-                2..3,
-                "the span moved with its base run"
+                before.run_path.segments(),
+                &[rdocx_oxml::text::AcceptedRunPathSegment::Run(1)]
             );
+            assert_eq!(before.content_index, 0);
+            paragraph.split_run(0, 4).expect("the leading run splits");
+            let after = paragraph.ruby_position(0).expect("ruby position after");
+            assert_eq!(
+                after.run_path.segments(),
+                &[rdocx_oxml::text::AcceptedRunPathSegment::Run(2)],
+                "the ruby moved with its owning run"
+            );
+            assert_eq!(after.content_index, 0);
         }
 
         let package =
@@ -45045,6 +45052,713 @@ mod f266b_ruby_and_emphasis_regressions {
             advances(Some(ST_Em::UnderDot)),
             plain,
             "a marked run keeps the unmarked run's advances"
+        );
+    }
+
+    #[test]
+    fn fx358_run_owned_ruby_keeps_physical_items_and_base_edits() {
+        use rdocx::{HeaderFooterBuilder, RunItemRef};
+        use rdocx_oxml::text::AcceptedRunPathSegment;
+
+        // 1. Fresh add_ruby emits <w:r><w:ruby>... under w:r and retains base text on reopen.
+        let mut doc = Document::new();
+        {
+            let mut p = doc.add_paragraph("");
+            p.add_run("Left ");
+            p.add_ruby("東京", "とうきょう");
+            p.add_run(" Right");
+        }
+        let saved = doc.to_bytes().expect("fresh ruby saves");
+        let pkg = oxml_opc::OpcPackage::from_reader(std::io::Cursor::new(&saved)).unwrap();
+        let xml = String::from_utf8(pkg.get_part("/word/document.xml").unwrap().to_vec()).unwrap();
+        assert!(
+            xml.contains("<w:r><w:ruby><w:rubyPr>"),
+            "ruby must be owned directly by w:r: {xml}"
+        );
+        assert!(
+            !xml.contains("<w:p><w:ruby"),
+            "ruby must never be written directly under w:p: {xml}"
+        );
+        let reopened = Document::from_bytes(&saved).unwrap();
+        assert_eq!(reopened.paragraphs()[0].text(), "Left 東京 Right");
+
+        // 2. Imported run-owned ruby with raw foreign child BEFORE ruby + two rubies in one run
+        //    proves content_index != Run::items() index, outer rPr stays intact, and base edits
+        //    target only the selected base run without disturbing annotation or siblings.
+        let mixed_xml = concat!(
+            r#"<w:p>"#,
+            r#"<w:r><w:t>L-</w:t></w:r>"#,
+            r#"<w:r><w:rPr><w:b/></w:rPr>"#,
+            r#"<w:producerBefore/>"#,
+            r#"<w:ruby><w:rubyPr><w:rubyAlign w:val="center"/><w:hps w:val="10"/><w:hpsRaise w:val="22"/><w:hpsBaseText w:val="22"/><w:lid w:val="ja-JP"/></w:rubyPr>"#,
+            r#"<w:rt><w:r><w:t>とうきょう</w:t></w:r></w:rt>"#,
+            r#"<w:rubyBase><w:r><w:t>東京駅</w:t></w:r></w:rubyBase></w:ruby>"#,
+            r#"<w:t>-</w:t>"#,
+            r#"<w:ruby><w:rubyPr><w:rubyAlign w:val="center"/><w:hps w:val="10"/><w:hpsRaise w:val="22"/><w:hpsBaseText w:val="22"/><w:lid w:val="ja-JP"/></w:rubyPr>"#,
+            r#"<w:rt><w:r><w:t>おおさか</w:t></w:r></w:rt>"#,
+            r#"<w:rubyBase><w:r><w:t>大阪</w:t></w:r></w:rubyBase></w:ruby>"#,
+            r#"</w:r>"#,
+            r#"<w:r><w:t>-R</w:t></w:r>"#,
+            r#"</w:p>"#,
+        );
+        let raw_docx = {
+            let mut base_doc = Document::new();
+            let base_bytes = base_doc.to_bytes().unwrap();
+            let mut pkg =
+                oxml_opc::OpcPackage::from_reader(std::io::Cursor::new(base_bytes)).unwrap();
+            let doc_xml = format!(
+                r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>{mixed_xml}<w:sectPr/></w:body></w:document>"#
+            );
+            pkg.set_part("/word/document.xml", doc_xml.into_bytes());
+            let mut out = std::io::Cursor::new(Vec::new());
+            pkg.write_to_buffer(&mut out).unwrap();
+            out.into_inner()
+        };
+        let mut imported = Document::from_bytes(&raw_docx).unwrap();
+        assert_eq!(imported.paragraphs()[0].text(), "L-東京駅-大阪-R");
+        {
+            let p = &imported.paragraphs()[0];
+            assert_eq!(p.rubies().count(), 2);
+            let pos0 = p.ruby_position(0).expect("ruby 0 position");
+            let pos1 = p.ruby_position(1).expect("ruby 1 position");
+            assert_eq!(pos0.run_path.segments(), &[AcceptedRunPathSegment::Run(1)]);
+            assert_eq!(pos0.content_index, 0);
+            assert_eq!(pos1.run_path.segments(), &[AcceptedRunPathSegment::Run(1)]);
+            assert_eq!(pos1.content_index, 2);
+
+            let run1 = p.runs().nth(1).expect("run 1");
+            assert!(run1.is_bold(), "outer run bold preserved");
+            let items: Vec<_> = run1.items().collect();
+            // Item 0 is UnsupportedXml(<w:producerBefore/>), Item 1 is Ruby with content_index=0!
+            assert!(matches!(items[0], RunItemRef::UnsupportedXml(_)));
+            assert!(matches!(
+                items[1],
+                RunItemRef::Ruby {
+                    content_index: 0,
+                    ..
+                }
+            ));
+            assert!(matches!(
+                items[3],
+                RunItemRef::Ruby {
+                    content_index: 2,
+                    ..
+                }
+            ));
+            assert_eq!(
+                run1.ruby_base_run(pos0.content_index, 0).unwrap().text(),
+                "東京駅"
+            );
+            assert!(
+                run1.ruby_base_run(1, 0).is_none(),
+                "non-ruby content index returns None"
+            );
+            assert!(
+                run1.ruby_base_run(0, 5).is_none(),
+                "out-of-range base index returns None"
+            );
+        }
+
+        // 3. Checked base split (0, interior Unicode char boundary, end, out-of-range atomic)
+        //    and targeted base run mutation without disturbing annotation or sibling ruby.
+        {
+            let mut p = imported.paragraph_mut(0).unwrap();
+            let pos0 = p.ruby_position(0).unwrap();
+            assert_eq!(p.split_ruby_base_run(&pos0, 0, 0).unwrap(), 0);
+            assert_eq!(p.split_ruby_base_run(&pos0, 0, 3).unwrap(), 1);
+            assert!(
+                p.split_ruby_base_run(&pos0, 0, 99).is_err(),
+                "out-of-range split must fail atomically"
+            );
+            assert_eq!(p.ruby(0).unwrap().base_runs().len(), 1);
+
+            let split_idx = p.split_ruby_base_run(&pos0, 0, 2).unwrap();
+            assert_eq!(split_idx, 1);
+            assert_eq!(p.ruby(0).unwrap().base_runs().len(), 2);
+            assert_eq!(p.ruby(0).unwrap().base_runs()[0].text(), "東京");
+            assert_eq!(p.ruby(0).unwrap().base_runs()[1].text(), "駅");
+
+            p.run_mut(1)
+                .unwrap()
+                .ruby_base_run_mut(pos0.content_index, 1)
+                .unwrap()
+                .set_text("都");
+            assert_eq!(p.ruby(0).unwrap().ruby_text()[0].text(), "とうきょう");
+            assert_eq!(p.ruby(1).unwrap().base_runs()[0].text(), "大阪");
+        }
+        let saved_mixed = imported.to_bytes().unwrap();
+        let reopened_mixed = Document::from_bytes(&saved_mixed).unwrap();
+        assert_eq!(reopened_mixed.paragraphs()[0].text(), "L-東京都-大阪-R");
+        assert!(
+            reopened_mixed.paragraphs()[0]
+                .runs()
+                .nth(1)
+                .unwrap()
+                .is_bold()
+        );
+
+        // 4. Legacy <w:p><w:ruby> is preserved verbatim as raw XML on no-op save without silent migration.
+        let legacy_docx = {
+            let mut base_doc = Document::new();
+            let base_bytes = base_doc.to_bytes().unwrap();
+            let mut pkg =
+                oxml_opc::OpcPackage::from_reader(std::io::Cursor::new(base_bytes)).unwrap();
+            let doc_xml = concat!(
+                r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?>"#,
+                r#"<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>"#,
+                r#"<w:p><w:ruby><w:rt><w:r><w:t>よみ</w:t></w:r></w:rt><w:rubyBase><w:r><w:t>旧</w:t></w:r></w:rubyBase></w:ruby></w:p>"#,
+                r#"<w:sectPr/></w:body></w:document>"#,
+            );
+            pkg.set_part("/word/document.xml", doc_xml.as_bytes().to_vec());
+            let mut out = std::io::Cursor::new(Vec::new());
+            pkg.write_to_buffer(&mut out).unwrap();
+            out.into_inner()
+        };
+        let mut legacy = Document::from_bytes(&legacy_docx).unwrap();
+        assert_eq!(
+            legacy.paragraphs()[0].rubies().count(),
+            0,
+            "legacy p-owned ruby is not silently modeled"
+        );
+        let legacy_saved = legacy.to_bytes().unwrap();
+        let legacy_pkg =
+            oxml_opc::OpcPackage::from_reader(std::io::Cursor::new(&legacy_saved)).unwrap();
+        let legacy_xml =
+            String::from_utf8(legacy_pkg.get_part("/word/document.xml").unwrap().to_vec()).unwrap();
+        assert!(
+            legacy_xml.contains("<w:p><w:ruby>"),
+            "legacy p-owned ruby stays verbatim in raw XML: {legacy_xml}"
+        );
+
+        // 5. Nested owners: table cell, header, hyperlink, w:ins vs w:del, w:sdt.
+        let mut owners = Document::new();
+        {
+            {
+                let mut tbl = owners.add_table(1, 1);
+                tbl.cell(0, 0)
+                    .unwrap()
+                    .paragraph_mut(0)
+                    .unwrap()
+                    .add_ruby("表", "ひょう");
+            }
+            let mut hdr = HeaderFooterBuilder::new();
+            hdr.add_paragraph("").add_ruby("頭", "あたま");
+            owners.set_header_paragraphs(hdr).unwrap();
+        }
+        let owners_bytes = owners.to_bytes().unwrap();
+        let owners_reopened = Document::from_bytes(&owners_bytes).unwrap();
+        assert_eq!(owners_reopened.tables()[0].cell(0, 0).unwrap().text(), "表");
+        assert_eq!(owners_reopened.header_text().as_deref(), Some("頭"));
+
+        // Imported w:ins (accepted) vs w:del (excluded) + w:hyperlink + w:sdt.
+        let wrapped_docx = {
+            let mut base_doc = Document::new();
+            let base_bytes = base_doc.to_bytes().unwrap();
+            let mut pkg =
+                oxml_opc::OpcPackage::from_reader(std::io::Cursor::new(base_bytes)).unwrap();
+            let doc_xml = concat!(
+                r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?>"#,
+                r#"<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body><w:p>"#,
+                r#"<w:hyperlink w:anchor="top"><w:r><w:ruby><w:rubyPr><w:rubyAlign w:val="center"/><w:hps w:val="10"/><w:hpsRaise w:val="22"/><w:hpsBaseText w:val="22"/><w:lid w:val="ja-JP"/></w:rubyPr><w:rt><w:r><w:t>りんく</w:t></w:r></w:rt><w:rubyBase><w:r><w:t>Link</w:t></w:r></w:rubyBase></w:ruby></w:r></w:hyperlink>"#,
+                r#"<w:ins w:id="1" w:author="a"><w:r><w:ruby><w:rubyPr><w:rubyAlign w:val="center"/><w:hps w:val="10"/><w:hpsRaise w:val="22"/><w:hpsBaseText w:val="22"/><w:lid w:val="ja-JP"/></w:rubyPr><w:rt><w:r><w:t>いん</w:t></w:r></w:rt><w:rubyBase><w:r><w:t>Ins</w:t></w:r></w:rubyBase></w:ruby></w:r></w:ins>"#,
+                r#"<w:del w:id="2" w:author="a"><w:r><w:ruby><w:rubyPr><w:rubyAlign w:val="center"/><w:hps w:val="10"/><w:hpsRaise w:val="22"/><w:hpsBaseText w:val="22"/><w:lid w:val="ja-JP"/></w:rubyPr><w:rt><w:r><w:t>でる</w:t></w:r></w:rt><w:rubyBase><w:r><w:t>Del</w:t></w:r></w:rubyBase></w:ruby></w:r></w:del>"#,
+                r#"<w:sdt><w:sdtContent><w:r><w:ruby><w:rubyPr><w:rubyAlign w:val="center"/><w:hps w:val="10"/><w:hpsRaise w:val="22"/><w:hpsBaseText w:val="22"/><w:lid w:val="ja-JP"/></w:rubyPr><w:rt><w:r><w:t>えす</w:t></w:r></w:rt><w:rubyBase><w:r><w:t>Sdt</w:t></w:r></w:rubyBase></w:ruby></w:r></w:sdtContent></w:sdt>"#,
+                r#"</w:p><w:sectPr/></w:body></w:document>"#,
+            );
+            pkg.set_part("/word/document.xml", doc_xml.as_bytes().to_vec());
+            let mut out = std::io::Cursor::new(Vec::new());
+            pkg.write_to_buffer(&mut out).unwrap();
+            out.into_inner()
+        };
+        let wrapped = Document::from_bytes(&wrapped_docx).unwrap();
+        assert_eq!(wrapped.paragraphs()[0].text(), "LinkInsSdt");
+        assert!(wrapped.paragraphs()[0].ruby(0).is_some());
+
+        // Outer bold run with ruby does not double-wrap <strong> around <ruby> in HTML,
+        // and inner explicit bold=false overrides outer bold cleanly.
+        let mut bold_ruby = Document::new();
+        {
+            let mut p = bold_ruby.add_paragraph("");
+            let idx = p.add_ruby("漢字", "かんじ");
+            p.run_mut(0).unwrap().set_bold(true);
+            p.ruby_mut(idx).unwrap().base_runs_mut()[0]
+                .properties
+                .get_or_insert_default()
+                .bold = Some(false);
+        }
+        let bold_html = bold_ruby.to_html();
+        assert!(
+            !bold_html.contains("<strong><ruby><strong>"),
+            "HTML must not double-wrap outer bold around ruby: {bold_html}"
+        );
+        assert!(
+            bold_html.contains("<ruby>漢字<rt><strong>かんじ</strong></rt></ruby>"),
+            "inner base bold=false overrides outer bold while annotation inherits bold: {bold_html}"
+        );
+    }
+
+    #[test]
+    fn fx358_ruby_publication_completes_required_current_properties() {
+        use rdocx::{ContentLocation, StoryId, StoryItemKind, StoryRunPosition};
+        use rdocx_oxml::properties::CT_RPr;
+        use rdocx_oxml::ruby::{CT_Ruby, CT_RubyPr, ST_RubyAlign};
+        use rdocx_oxml::text::{CT_R, FieldForm, FieldInstruction, RunContent};
+
+        // 1. Fresh add_ruby completes all 5 required w:rubyPr children in schema order
+        //    with exact HalfPoint truncation (13.5pt = 27hp -> half 6.75pt -> 13hp = 6.5pt).
+        let mut doc = Document::new();
+        {
+            let mut p = doc.add_paragraph("");
+            let idx = p.add_ruby("東京", "とうきょう");
+            let ruby = p.ruby_mut(idx).unwrap();
+            ruby.base_runs_mut()[0].properties = Some(CT_RPr {
+                sz: Some(HalfPoint(27)),
+                font_east_asia: Some("Noto Sans JP".to_owned()),
+                language_east_asia: Some("ja-JP".to_owned()),
+                ..Default::default()
+            });
+            ruby.ruby_text_mut()[0].properties = Some(CT_RPr {
+                font_east_asia: Some("Noto Sans JP".to_owned()),
+                language_east_asia: Some("ja-JP".to_owned()),
+                ..Default::default()
+            });
+        }
+        let saved = doc.to_bytes().expect("fresh ruby completes and saves");
+        let pkg = oxml_opc::OpcPackage::from_reader(std::io::Cursor::new(&saved)).unwrap();
+        let xml = String::from_utf8(pkg.get_part("/word/document.xml").unwrap().to_vec()).unwrap();
+        let align_pos = xml.find("<w:rubyAlign ").expect("rubyAlign emitted");
+        let hps_pos = xml.find("<w:hps ").expect("hps emitted");
+        let raise_pos = xml.find("<w:hpsRaise ").expect("hpsRaise emitted");
+        let base_pos = xml.find("<w:hpsBaseText ").expect("hpsBaseText emitted");
+        let lid_pos = xml.find("<w:lid ").expect("lid emitted");
+        assert!(
+            align_pos < hps_pos
+                && hps_pos < raise_pos
+                && raise_pos < base_pos
+                && base_pos < lid_pos,
+            "required rubyPr children must follow xsd:sequence order: {xml}"
+        );
+        let reopened = Document::from_bytes(&saved).unwrap();
+        let reopened_paras = reopened.paragraphs();
+        let pr = reopened_paras[0]
+            .ruby(0)
+            .unwrap()
+            .properties()
+            .expect("completed properties persisted");
+        assert_eq!(pr.align, Some(ST_RubyAlign::Center));
+        assert_eq!(pr.hps_base_text, Some(HalfPoint(27)));
+        assert_eq!(pr.hps, Some(HalfPoint(13)));
+        assert_eq!(pr.language.as_deref(), Some("ja-JP"));
+        assert!(pr.hps_raise.is_some_and(|r| (0..=32767).contains(&r)));
+
+        // 2. Document::set_ruby_properties: partial Some preserves explicit fields,
+        //    explicit None resets even when imported baseline was None, out-of-range refuses atomically.
+        let mut editable = Document::from_bytes(&saved).unwrap();
+        let body_story = editable.stories().unwrap()[0].clone();
+        let loc0 = editable.story_items(&body_story).unwrap()[0]
+            .location()
+            .clone();
+        // Unfingerprinted StoryId::body() is rejected as stale.
+        let stale_loc = ContentLocation::new(StoryId::body(), StoryItemKind::Paragraph, vec![0]);
+        assert!(
+            editable
+                .set_ruby_properties(&stale_loc, None, 0, None)
+                .is_err()
+        );
+        editable
+            .set_ruby_properties(
+                &loc0,
+                None,
+                0,
+                Some(CT_RubyPr {
+                    align: Some(ST_RubyAlign::Right),
+                    hps_raise: Some(-16),
+                    ..Default::default()
+                }),
+            )
+            .expect("partial set_ruby_properties completes missing fields");
+        let editable_paras = editable.paragraphs();
+        let pr_partial = editable_paras[0]
+            .ruby(0)
+            .unwrap()
+            .properties()
+            .unwrap()
+            .clone();
+        drop(editable_paras);
+        assert_eq!(pr_partial.align, Some(ST_RubyAlign::Right));
+        assert_eq!(pr_partial.hps_raise, Some(-16));
+        assert_eq!(pr_partial.hps_base_text, Some(HalfPoint(27)));
+        assert_eq!(pr_partial.hps, Some(HalfPoint(13)));
+        assert_eq!(pr_partial.language.as_deref(), Some("ja-JP"));
+
+        // Out-of-range index refuses atomically without mutating live document.
+        let editable_story2 = editable.stories().unwrap()[0].clone();
+        let editable_loc2 = editable.story_items(&editable_story2).unwrap()[0]
+            .location()
+            .clone();
+        assert!(
+            editable
+                .set_ruby_properties(&editable_loc2, None, 9, None)
+                .is_err()
+        );
+        assert_eq!(
+            editable.paragraphs()[0]
+                .ruby(0)
+                .unwrap()
+                .properties()
+                .unwrap()
+                .hps_raise,
+            Some(-16)
+        );
+
+        // Explicit None resets all fields from current context (even on baseline-None imported ruby!).
+        let baseline_none_docx = {
+            let mut base_doc = Document::new();
+            let base_bytes = base_doc.to_bytes().unwrap();
+            let mut pkg =
+                oxml_opc::OpcPackage::from_reader(std::io::Cursor::new(base_bytes)).unwrap();
+            let doc_xml = concat!(
+                r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?>"#,
+                r#"<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>"#,
+                r#"<w:p><w:r><w:ruby><w:rt><w:r><w:t>よみ</w:t></w:r></w:rt><w:rubyBase><w:r><w:rPr><w:sz w:val="48"/></w:rPr><w:t>大</w:t></w:r></w:rubyBase></w:ruby></w:r></w:p>"#,
+                r#"<w:sectPr/></w:body></w:document>"#,
+            );
+            pkg.set_part("/word/document.xml", doc_xml.as_bytes().to_vec());
+            let mut out = std::io::Cursor::new(Vec::new());
+            pkg.write_to_buffer(&mut out).unwrap();
+            out.into_inner()
+        };
+        let mut reset_doc = Document::from_bytes(&baseline_none_docx).unwrap();
+        assert!(
+            reset_doc.paragraphs()[0]
+                .ruby(0)
+                .unwrap()
+                .properties()
+                .is_none()
+        );
+        let reset_story = reset_doc.stories().unwrap()[0].clone();
+        let reset_loc = reset_doc.story_items(&reset_story).unwrap()[0]
+            .location()
+            .clone();
+        reset_doc
+            .set_ruby_properties(&reset_loc, None, 0, None)
+            .expect("explicit None recomputes even when baseline is None");
+        let reset_paras = reset_doc.paragraphs();
+        let reset_pr = reset_paras[0]
+            .ruby(0)
+            .unwrap()
+            .properties()
+            .expect("baseline-None ruby now has completed properties")
+            .clone();
+        drop(reset_paras);
+        assert_eq!(reset_pr.hps_base_text, Some(HalfPoint(48)));
+        assert_eq!(reset_pr.hps, Some(HalfPoint(24)));
+        assert_eq!(reset_pr.language.as_deref(), Some("und"));
+
+        // 3. Document::insert_field_with_cached_runs (Simple + Complex) + Field set_ruby_properties
+        //    + error order (instruction first, destination second, attachment checks).
+        let mut field_doc = Document::new();
+        field_doc.add_paragraph("Prefix ");
+        let field_story = field_doc.stories().unwrap()[0].clone();
+        let field_loc = field_doc.story_items(&field_story).unwrap()[0]
+            .location()
+            .clone();
+        let pos = StoryRunPosition {
+            location: field_loc,
+            run_index: 1,
+        };
+        let make_incomplete_ruby_run = || {
+            let mut base = CT_R::new("漢字");
+            base.properties = Some(CT_RPr {
+                sz: Some(HalfPoint(24)),
+                language_east_asia: Some("ja-JP".to_owned()),
+                ..Default::default()
+            });
+            let ruby = CT_Ruby::from_parts(None, vec![CT_R::new("かんじ")], vec![base]);
+            let mut run = CT_R::new("");
+            run.content = vec![RunContent::Ruby(ruby)];
+            run
+        };
+        let instr = FieldInstruction::new("REF", Vec::new(), Vec::new()).unwrap();
+        field_doc
+            .insert_field_with_cached_runs(
+                &pos,
+                instr.clone(),
+                FieldForm::Complex,
+                vec![make_incomplete_ruby_run()],
+            )
+            .expect("complex field with incomplete ruby completes and attaches");
+        assert_eq!(field_doc.paragraphs()[0].text(), "Prefix 漢字");
+
+        // Update cached ruby inside Field via set_ruby_properties(Some(0), 0, ...).
+        let field_story2 = field_doc.stories().unwrap()[0].clone();
+        let field_loc2 = field_doc.story_items(&field_story2).unwrap()[0]
+            .location()
+            .clone();
+        field_doc
+            .set_ruby_properties(
+                &field_loc2,
+                Some(0),
+                0,
+                Some(CT_RubyPr {
+                    align: Some(ST_RubyAlign::DistributeLetter),
+                    hps: Some(HalfPoint(12)),
+                    hps_raise: Some(26),
+                    hps_base_text: Some(HalfPoint(24)),
+                    language: Some("ja-JP".to_owned()),
+                    dirty: None,
+                    raw_xml: Vec::new(),
+                }),
+            )
+            .expect("field cached ruby property update succeeds");
+        let field_bytes = field_doc.to_bytes().unwrap();
+        let field_pkg =
+            oxml_opc::OpcPackage::from_reader(std::io::Cursor::new(&field_bytes)).unwrap();
+        let field_xml =
+            String::from_utf8(field_pkg.get_part("/word/document.xml").unwrap().to_vec()).unwrap();
+        assert!(
+            field_xml.contains(r#"w:val="distributeLetter""#),
+            "field cached ruby update persisted: {field_xml}"
+        );
+
+        // Simple outer field with incomplete ruby also succeeds.
+        let field_story3 = field_doc.stories().unwrap()[0].clone();
+        let field_loc3 = field_doc.story_items(&field_story3).unwrap()[0]
+            .location()
+            .clone();
+        let pos_simple = StoryRunPosition {
+            location: field_loc3,
+            run_index: 0,
+        };
+        field_doc
+            .insert_field_with_cached_runs(
+                &pos_simple,
+                FieldInstruction::new("AUTHOR", Vec::new(), Vec::new()).unwrap(),
+                FieldForm::Simple,
+                vec![make_incomplete_ruby_run()],
+            )
+            .expect("simple outer field with incomplete ruby succeeds");
+
+        // Invalid destination refuses cleanly without mutating live document.
+        let field_story4 = field_doc.stories().unwrap()[0].clone();
+        let bad_loc = ContentLocation::new(field_story4, StoryItemKind::Paragraph, vec![99]);
+        let bad_pos = StoryRunPosition {
+            location: bad_loc,
+            run_index: 0,
+        };
+        assert!(
+            field_doc
+                .insert_field_with_cached_runs(
+                    &bad_pos,
+                    instr,
+                    FieldForm::Complex,
+                    vec![make_incomplete_ruby_run()],
+                )
+                .is_err()
+        );
+
+        // 4. Exports: HTML emits semantic <ruby>...<rt>...</rt></ruby>; Markdown, RTF, ODT,
+        //    and EPUB emit base text once without concatenating the annotation.
+        let html = reopened.to_html();
+        assert!(
+            html.contains("<ruby>")
+                && html.contains("東京")
+                && html.contains("<rt>")
+                && html.contains("とうきょう")
+                && html.contains("</rt></ruby>"),
+            "HTML export must emit semantic ruby/rt: {html}"
+        );
+        let markdown = reopened.to_markdown();
+        assert!(
+            markdown.contains("東京") && !markdown.contains("とうきょう"),
+            "Markdown export remains base-only in F-X358: {markdown}"
+        );
+        let rtf_bytes = reopened.to_rtf_bytes().expect("rtf export");
+        let rtf = String::from_utf8_lossy(&rtf_bytes.bytes);
+        assert!(
+            !rtf.contains("とうきょう"),
+            "RTF export must not concatenate annotation: {rtf}"
+        );
+        let odt = reopened.to_odt_bytes().expect("odt export");
+        assert!(
+            !odt.bytes.is_empty(),
+            "ODT export succeeds for ruby document"
+        );
+        let epub = reopened.to_epub_bytes().expect("epub export");
+        assert!(
+            !epub.bytes.is_empty(),
+            "EPUB export succeeds for ruby document"
+        );
+
+        // 5. Legacy hpsRaise > 32767: unchanged no-op save and equal-value set_ruby_properties
+        //    succeed without schema rejection, while material edit refuses until reassigned to i16.
+        let legacy_raise_docx = {
+            let mut base_doc = Document::new();
+            let base_bytes = base_doc.to_bytes().unwrap();
+            let mut pkg =
+                oxml_opc::OpcPackage::from_reader(std::io::Cursor::new(base_bytes)).unwrap();
+            let doc_xml = concat!(
+                r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?>"#,
+                r#"<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>"#,
+                r#"<w:p><w:r><w:ruby><w:rubyPr><w:rubyAlign w:val="center"/><w:hps w:val="10"/><w:hpsRaise w:val="40000"/><w:hpsBaseText w:val="22"/><w:lid w:val="ja-JP"/></w:rubyPr><w:rt><w:r><w:t>よみ</w:t></w:r></w:rt><w:rubyBase><w:r><w:t>旧</w:t></w:r></w:rubyBase></w:ruby></w:r></w:p>"#,
+                r#"<w:sectPr/></w:body></w:document>"#,
+            );
+            pkg.set_part("/word/document.xml", doc_xml.as_bytes().to_vec());
+            let mut out = std::io::Cursor::new(Vec::new());
+            pkg.write_to_buffer(&mut out).unwrap();
+            out.into_inner()
+        };
+        let mut legacy_doc = Document::from_bytes(&legacy_raise_docx).unwrap();
+        let legacy_noop_bytes = legacy_doc.to_bytes().expect("legacy hpsRaise no-op saves");
+        assert_eq!(
+            Document::from_bytes(&legacy_noop_bytes)
+                .unwrap()
+                .paragraphs()[0]
+                .ruby(0)
+                .unwrap()
+                .properties()
+                .unwrap()
+                .hps_raise,
+            Some(40000)
+        );
+        let legacy_story = legacy_doc.stories().unwrap()[0].clone();
+        let legacy_loc = legacy_doc.story_items(&legacy_story).unwrap()[0]
+            .location()
+            .clone();
+        let legacy_same = legacy_doc.paragraphs()[0]
+            .ruby(0)
+            .unwrap()
+            .properties()
+            .unwrap()
+            .clone();
+        legacy_doc
+            .set_ruby_properties(&legacy_loc, None, 0, Some(legacy_same.clone()))
+            .expect("equal-value legacy set_ruby_properties takes no-op path");
+        let mut legacy_changed = legacy_same;
+        legacy_changed.align = Some(ST_RubyAlign::Left);
+        assert!(
+            legacy_doc
+                .set_ruby_properties(&legacy_loc, None, 0, Some(legacy_changed))
+                .is_err(),
+            "material edit keeping hpsRaise > 32767 must refuse atomically"
+        );
+
+        // 6. Direct and enclosing locked-field refusal in Document::set_ruby_properties.
+        let locked_field_docx = {
+            let mut base_doc = Document::new();
+            let base_bytes = base_doc.to_bytes().unwrap();
+            let mut pkg =
+                oxml_opc::OpcPackage::from_reader(std::io::Cursor::new(base_bytes)).unwrap();
+            let doc_xml = concat!(
+                r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?>"#,
+                r#"<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body><w:p>"#,
+                r#"<w:r><w:fldChar w:fldCharType="begin" w:fldLock="true"/></w:r>"#,
+                r#"<w:r><w:instrText xml:space="preserve"> QUOTE "</w:instrText></w:r>"#,
+                r#"<w:r><w:fldChar w:fldCharType="begin"/></w:r><w:r><w:instrText xml:space="preserve"> AUTHOR </w:instrText></w:r><w:r><w:fldChar w:fldCharType="separate"/></w:r>"#,
+                r#"<w:r><w:ruby><w:rubyPr><w:rubyAlign w:val="center"/><w:hps w:val="10"/><w:hpsRaise w:val="22"/><w:hpsBaseText w:val="22"/><w:lid w:val="ja-JP"/></w:rubyPr><w:rt><w:r><w:t>いん</w:t></w:r></w:rt><w:rubyBase><w:r><w:t>内</w:t></w:r></w:rubyBase></w:ruby></w:r>"#,
+                r#"<w:r><w:fldChar w:fldCharType="end"/></w:r>"#,
+                r#"<w:r><w:instrText xml:space="preserve">" </w:instrText></w:r>"#,
+                r#"<w:r><w:fldChar w:fldCharType="separate"/></w:r>"#,
+                r#"<w:r><w:ruby><w:rubyPr><w:rubyAlign w:val="center"/><w:hps w:val="10"/><w:hpsRaise w:val="22"/><w:hpsBaseText w:val="22"/><w:lid w:val="ja-JP"/></w:rubyPr><w:rt><w:r><w:t>そと</w:t></w:r></w:rt><w:rubyBase><w:r><w:t>外</w:t></w:r></w:rubyBase></w:ruby></w:r>"#,
+                r#"<w:r><w:fldChar w:fldCharType="end"/></w:r>"#,
+                r#"</w:p><w:sectPr/></w:body></w:document>"#,
+            );
+            pkg.set_part("/word/document.xml", doc_xml.as_bytes().to_vec());
+            let mut out = std::io::Cursor::new(Vec::new());
+            pkg.write_to_buffer(&mut out).unwrap();
+            out.into_inner()
+        };
+        let mut locked_doc = Document::from_bytes(&locked_field_docx).unwrap();
+        let locked_story = locked_doc.stories().unwrap()[0].clone();
+        let locked_loc = locked_doc.story_items(&locked_story).unwrap()[0]
+            .location()
+            .clone();
+        assert!(
+            locked_doc
+                .set_ruby_properties(&locked_loc, Some(0), 0, None)
+                .is_err(),
+            "direct locked field must refuse set_ruby_properties"
+        );
+        let same_pr = CT_RubyPr {
+            align: Some(ST_RubyAlign::Center),
+            hps: Some(HalfPoint(10)),
+            hps_raise: Some(22),
+            hps_base_text: Some(HalfPoint(22)),
+            language: Some("ja-JP".to_owned()),
+            dirty: None,
+            raw_xml: Vec::new(),
+        };
+        assert!(
+            locked_doc
+                .set_ruby_properties(&locked_loc, Some(1), 0, Some(same_pr))
+                .is_err(),
+            "enclosing locked field must refuse even equal-value set_ruby_properties"
+        );
+
+        // 7. REF \f bookmark copy of a freshly authored incomplete ruby completes properties
+        // in the destination paragraph's style context before installing the field cache.
+        let mut ref_doc = Document::new();
+        {
+            let mut p0 = ref_doc.add_paragraph("");
+            p0.add_bookmark_start(1, "ruby_bm").unwrap();
+            p0.add_ruby("京都", "きょうと");
+            p0.add_bookmark_end(1).unwrap();
+            let mut p1 = ref_doc.add_paragraph("");
+            p1.set_style("Heading1");
+            p1.add_run("")
+                .add_field(r#" REF ruby_bm \f "#, "stale")
+                .unwrap();
+        }
+        let ref_updated = ref_doc
+            .update_fields(&rdocx::FieldEvaluationContext::default())
+            .expect("REF \\f updates with ruby completion");
+        assert_eq!(ref_updated, 1);
+        assert_eq!(ref_doc.paragraphs()[1].text(), "京都");
+        let ref_saved = ref_doc
+            .to_bytes()
+            .expect("updated REF \\f ruby document saves");
+        let ref_reopened = Document::from_bytes(&ref_saved).unwrap();
+        assert_eq!(ref_reopened.paragraphs()[1].text(), "京都");
+        let ref_pkg = oxml_opc::OpcPackage::from_reader(std::io::Cursor::new(&ref_saved)).unwrap();
+        let ref_xml = ref_pkg.get_part("/word/document.xml").unwrap();
+        let ref_ct = rdocx_oxml::document::CT_Document::from_xml(ref_xml).unwrap();
+        let body_paras: Vec<_> = ref_ct
+            .body
+            .content
+            .iter()
+            .filter_map(|item| match item.as_ref() {
+                rdocx_oxml::document::BodyContent::Paragraph(p) => Some(p),
+                _ => None,
+            })
+            .collect();
+        let src_hps = body_paras[0]
+            .runs
+            .iter()
+            .flat_map(|run| &run.content)
+            .find_map(|content| match content {
+                rdocx_oxml::text::RunContent::Ruby(ruby) => ruby
+                    .properties()
+                    .and_then(|pr| pr.hps_base_text)
+                    .map(|h| h.0),
+                _ => None,
+            })
+            .expect("source ruby has completed hps_base_text");
+        let dst_hps = body_paras[1]
+            .runs
+            .iter()
+            .flat_map(|run| &run.content)
+            .find_map(|content| match content {
+                rdocx_oxml::text::RunContent::Field(field) => field
+                    .cached_ruby_with_outer_chain(0)
+                    .and_then(|(ruby, _)| ruby.properties())
+                    .and_then(|pr| pr.hps_base_text)
+                    .map(|h| h.0),
+                _ => None,
+            })
+            .expect("copied REF \\f ruby has completed hps_base_text");
+        assert!(
+            dst_hps > src_hps,
+            "destination Heading1 REF \\f ruby ({dst_hps}) must reflect destination style rather than Normal source ({src_hps})"
         );
     }
 }

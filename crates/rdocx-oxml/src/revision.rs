@@ -4689,7 +4689,6 @@ mod tests {
                 (Some(a), Some(b)) => {
                     pairs.insert((Arc::as_ptr(a) as usize, Arc::as_ptr(b) as usize));
                     assert!(a.content_controls.is_empty() && b.content_controls.is_empty());
-                    assert!(a.rubies.is_empty() && b.rubies.is_empty());
                     assert_eq!(a.revisions.len(), b.revisions.len());
                     for ((_, _, a), (_, _, b)) in a.revisions.iter().zip(&b.revisions) {
                         pending.push((a, b));

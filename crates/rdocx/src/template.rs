@@ -464,6 +464,17 @@ impl<'current, 'frozen> TemplateWordInputs<'current, 'frozen> {
                         self.raw.push((current, frozen));
                     }
                 }
+                (RunContent::Ruby(current), RunContent::Ruby(frozen)) => {
+                    for (current, frozen) in current.raw_xml().iter().zip(frozen.raw_xml()) {
+                        self.raw.push((current, frozen));
+                    }
+                    for (current, frozen) in current.ruby_text().iter().zip(frozen.ruby_text()) {
+                        self.run(current, frozen);
+                    }
+                    for (current, frozen) in current.base_runs().iter().zip(frozen.base_runs()) {
+                        self.run(current, frozen);
+                    }
+                }
                 _ => {}
             }
         }
@@ -894,12 +905,6 @@ impl<'a> TemplateWordLineage<'a> {
                 ) => {
                     // These direct slots remain actual clone/preparation
                     // handbacks even when another retained owner is opaque.
-                    // Retained ruby children remain actual clone pairs.
-                    for (current, frozen) in current.rubies.iter().zip(&frozen.rubies) {
-                        for (current, frozen) in current.raw_xml.iter().zip(&frozen.raw_xml) {
-                            inputs.raw.push((current, frozen));
-                        }
-                    }
                     for (current, frozen) in current.runs.iter().zip(&frozen.runs) {
                         inputs.run(current, frozen);
                     }

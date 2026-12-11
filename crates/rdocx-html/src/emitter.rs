@@ -407,10 +407,46 @@ fn emit_run(
             }
             continue;
         }
+        if let RunContent::Ruby(ruby) = content {
+            if let Some((tags, has_style)) = wrappers.take() {
+                emit_run_end(out, tags, has_style);
+            }
+            out.push_str("<ruby>");
+            let child_context = FieldContext {
+                properties: Some(&properties),
+                ..context
+            };
+            for base in ruby.base_runs() {
+                emit_run(
+                    out,
+                    base,
+                    styles,
+                    images,
+                    hyperlink_urls,
+                    options,
+                    child_context,
+                );
+            }
+            out.push_str("<rt>");
+            for annotation in ruby.ruby_text() {
+                emit_run(
+                    out,
+                    annotation,
+                    styles,
+                    images,
+                    hyperlink_urls,
+                    options,
+                    child_context,
+                );
+            }
+            out.push_str("</rt></ruby>");
+            continue;
+        }
         if wrappers.is_none() {
             wrappers = Some(emit_run_start(out, Some(&properties)));
         }
         match content {
+            RunContent::Ruby(_) => unreachable!("Ruby dispatched before run wrappers"),
             RunContent::DeletedText(_) if context.prepared => {}
             RunContent::Text(t) | RunContent::DeletedText(t) => {
                 if context.prepared {

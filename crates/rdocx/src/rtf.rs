@@ -1253,6 +1253,18 @@ impl<'a> RtfWriter<'a> {
                 }
                 Ok(())
             }
+            RunContent::Ruby(ruby) => {
+                self.diagnose(
+                    location,
+                    "ruby annotation was flattened to base text during RTF export",
+                );
+                for base_run in ruby.base_runs() {
+                    for child in &base_run.content {
+                        self.write_run_content(output, child, location)?;
+                    }
+                }
+                Ok(())
+            }
             RunContent::FootnoteRef { .. } => {
                 self.diagnose(location, "footnote reference was dropped during RTF export");
                 Ok(())

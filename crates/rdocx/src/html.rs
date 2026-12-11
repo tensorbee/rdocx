@@ -1470,7 +1470,8 @@ fn run_mhtml_losses(
             RunItemRef::Text(_)
             | RunItemRef::Tab
             | RunItemRef::Break(_)
-            | RunItemRef::SpecialCharacter(_) => continue,
+            | RunItemRef::SpecialCharacter(_)
+            | RunItemRef::Ruby { .. } => continue,
             // A producer hint, not content, so nothing is lost by omitting it.
             RunItemRef::LastRenderedPageBreak(_) => continue,
             RunItemRef::Symbol { .. } => "dropped Word symbol character",

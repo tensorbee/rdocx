@@ -1495,30 +1495,16 @@ pub(crate) fn admitted_word_child(parent: &[u8], child: &[u8]) -> bool {
         b"tr" => matches!(child, b"tc" | b"sdt"),
         b"p" => matches!(
             child,
-            b"r" | b"sdt"
-                | b"hyperlink"
-                | b"fldSimple"
-                | b"ruby"
-                | b"ins"
-                | b"del"
-                | b"moveFrom"
-                | b"moveTo"
+            b"r" | b"sdt" | b"hyperlink" | b"fldSimple" | b"ins" | b"del" | b"moveFrom" | b"moveTo"
         ),
-        b"r" => matches!(child, b"drawing" | b"pict" | b"object"),
+        b"r" => matches!(child, b"drawing" | b"pict" | b"object" | b"ruby"),
         b"sdt" => child == b"sdtContent",
         // The actual owner-specific SdtOwner predicate decides content below.
         b"sdtContent" => true,
         b"hyperlink" => matches!(child, b"r" | b"ins" | b"del" | b"moveFrom" | b"moveTo"),
         b"fldSimple" => matches!(
             child,
-            b"r" | b"fldSimple"
-                | b"hyperlink"
-                | b"sdt"
-                | b"ins"
-                | b"del"
-                | b"moveFrom"
-                | b"moveTo"
-                | b"ruby"
+            b"r" | b"fldSimple" | b"hyperlink" | b"sdt" | b"ins" | b"del" | b"moveFrom" | b"moveTo"
         ),
         b"rt" | b"rubyBase" => child == b"r",
         b"ruby" => matches!(child, b"rt" | b"rubyBase"),
@@ -1638,17 +1624,20 @@ impl<'a> WordOwner<'a> {
                 for (_, _, revision) in &p.revisions {
                     push(WordOwner::Revision(revision));
                 }
-                for ruby in &p.rubies {
-                    for run in &ruby.ruby_text {
-                        push(WordOwner::Run(run));
-                    }
-                }
             }
             WordOwner::Run(run) => {
                 for child in &run.content {
                     match child {
                         RunContent::Drawing(d) => push(WordOwner::Drawing(d)),
                         RunContent::Field(f) => push(WordOwner::Field(f)),
+                        RunContent::Ruby(ruby) => {
+                            for child_run in ruby.ruby_text() {
+                                push(WordOwner::Run(child_run));
+                            }
+                            for child_run in ruby.base_runs() {
+                                push(WordOwner::Run(child_run));
+                            }
+                        }
                         _ => {}
                     }
                 }
@@ -1973,17 +1962,20 @@ pub(crate) fn admit_word_model_reference(root: WordOwner<'_>) -> Result<()> {
                 for (_, _, revision) in &p.revisions {
                     push(WordOwner::Revision(revision));
                 }
-                for ruby in &p.rubies {
-                    for run in &ruby.ruby_text {
-                        push(WordOwner::Run(run));
-                    }
-                }
             }
             WordOwner::Run(run) => {
                 for child in &run.content {
                     match child {
                         RunContent::Drawing(d) => push(WordOwner::Drawing(d)),
                         RunContent::Field(f) => push(WordOwner::Field(f)),
+                        RunContent::Ruby(ruby) => {
+                            for child_run in ruby.ruby_text() {
+                                push(WordOwner::Run(child_run));
+                            }
+                            for child_run in ruby.base_runs() {
+                                push(WordOwner::Run(child_run));
+                            }
+                        }
                         _ => {}
                     }
                 }
@@ -3864,7 +3856,6 @@ fn paragraph_constructor_kind(local: &[u8], empty: bool) -> ConstructorKind {
         b"r" => K::Run,
         b"hyperlink" => K::Hyperlink,
         b"fldSimple" => K::SimpleFieldUnknown,
-        b"ruby" if !empty => K::Ruby,
         b"ins" | b"del" | b"moveFrom" | b"moveTo" => K::Revision(false),
         b"pPr" if !empty => K::ParagraphProperties,
         b"sdt" if !empty => K::Control(SdtOwner::Inline),
@@ -4107,6 +4098,7 @@ fn constructor_child_kind(
         K::CellProperties if local == b"tcMar" && !empty => K::TableMargins,
         K::Run if !empty && matches!(local, b"t" | b"delText") => K::RunText,
         K::Run if local == b"drawing" && !empty => K::Drawing,
+        K::Run if local == b"ruby" && !empty => K::Ruby,
         K::Run | K::ParagraphProperties if local == b"rPr" && !empty => K::RunProperties,
         K::ParagraphProperties if local == b"sectPr" && !empty => K::SectionProperties,
         K::ParagraphProperties if local == b"pBdr" && !empty => K::ParagraphBorders,
@@ -4536,6 +4528,7 @@ fn qualify_constructor_failures(
                                         | crate::text::RunChildAction::Properties
                                         | crate::text::RunChildAction::Text
                                         | crate::text::RunChildAction::DeletedText
+                                        | crate::text::RunChildAction::Ruby
                                 );
                             let comment_raw = action
                                 == crate::text::RunChildAction::CommentReference
@@ -5699,8 +5692,19 @@ pub(crate) fn template_paragraph_clone_pairs<'b, 'c>(
         match (old, new) {
             (WordOwner::Run(old), WordOwner::Run(new)) => {
                 for (old, new) in old.content.iter().zip(&new.content) {
-                    if let (RunContent::Text(old), RunContent::Text(new)) = (old, new) {
-                        texts.push((new, old));
+                    match (old, new) {
+                        (RunContent::Text(old), RunContent::Text(new)) => {
+                            texts.push((new, old));
+                        }
+                        (RunContent::Ruby(old), RunContent::Ruby(new)) => {
+                            raws.extend(
+                                new.raw_xml()
+                                    .iter()
+                                    .zip(old.raw_xml())
+                                    .map(|(new, old)| (new.as_slice(), old.as_slice())),
+                            );
+                        }
+                        _ => {}
                     }
                 }
                 raws.extend(
@@ -5717,14 +5721,6 @@ pub(crate) fn template_paragraph_clone_pairs<'b, 'c>(
                         .zip(&old.extra_xml)
                         .map(|(new, old)| (new.1.as_slice(), old.1.as_slice())),
                 );
-                for (old, new) in old.rubies.iter().zip(&new.rubies) {
-                    raws.extend(
-                        new.raw_xml
-                            .iter()
-                            .zip(&old.raw_xml)
-                            .map(|(new, old)| (new.as_slice(), old.as_slice())),
-                    );
-                }
             }
             (WordOwner::Control(old), WordOwner::Control(new)) => {
                 for ((old_index, old), (new_index, new)) in old
@@ -5821,6 +5817,26 @@ fn returned_run_inputs<'b>(
                     && raw.len() == map.len()
                 {
                     raws.push((raw.as_slice(), map.clone()));
+                }
+            }
+            continue;
+        }
+        if let Some(ruby_facts) = &parsed.ruby
+            && let Some(crate::text::RunContent::Ruby(ruby)) = run.content.get(parsed.content)
+        {
+            if ruby.ruby_text().len() == ruby_facts.rt_texts.len() {
+                for (child_run, child_facts) in ruby.ruby_text().iter().zip(&ruby_facts.rt_texts) {
+                    if let Some(child_facts) = child_facts {
+                        returned_run_inputs(child_run, child_facts, map, output, raws)?;
+                    }
+                }
+            }
+            if ruby.base_runs().len() == ruby_facts.base_texts.len() {
+                for (child_run, child_facts) in ruby.base_runs().iter().zip(&ruby_facts.base_texts)
+                {
+                    if let Some(child_facts) = child_facts {
+                        returned_run_inputs(child_run, child_facts, map, output, raws)?;
+                    }
                 }
             }
             continue;
@@ -6349,6 +6365,75 @@ impl TemplateWordRead<'_> {
         Ok(())
     }
 
+    pub(crate) fn select_ruby_base(
+        &mut self,
+        path: &crate::text::AcceptedRunPath,
+        wrapper: Option<usize>,
+        wrapped: Option<&crate::text::WordParagraphReadFacts>,
+        content: usize,
+        ruby: &crate::ruby::CT_Ruby,
+    ) -> Result<()> {
+        if self.work.refused {
+            return Err(OxmlError::InvalidValue(
+                "template text copy exceeds selected input work".into(),
+            ));
+        }
+        let facts = if wrapper.is_some() {
+            wrapped.map(|facts| (&facts.texts, facts.source_map.as_ref()))
+        } else {
+            Some((self.texts, self.map))
+        };
+        if let Some((texts, map)) = facts
+            && let [crate::text::AcceptedRunPathSegment::Run(index)] = path.segments()
+            && let Some(Some(run_facts)) = texts.get(*index)
+            && let Some(ruby_facts) = run_facts
+                .texts
+                .iter()
+                .find(|entry| entry.content == content)
+                .and_then(|entry| entry.ruby.as_ref())
+        {
+            let outer_map = run_facts.source_map.as_deref().unwrap_or(map);
+            Self::select_ruby_base_runs(self.work, outer_map, ruby, ruby_facts)?;
+        }
+        Ok(())
+    }
+
+    fn select_ruby_base_runs(
+        work: &mut TemplateCopyWork,
+        outer_map: &WordSourceMap,
+        ruby: &crate::ruby::CT_Ruby,
+        ruby_facts: &crate::text::ParsedWordRubyFacts,
+    ) -> Result<()> {
+        if ruby.base_runs().len() != ruby_facts.base_texts.len() {
+            return Ok(());
+        }
+        for (base_run, base_facts) in ruby.base_runs().iter().zip(&ruby_facts.base_texts) {
+            let Some(base_facts) = base_facts else {
+                continue;
+            };
+            let run_map = base_facts.source_map.as_deref().unwrap_or(outer_map);
+            for (slot, item) in base_run.content.iter().enumerate() {
+                match item {
+                    crate::text::RunContent::Text(text) => {
+                        Self::select_run_input(work, run_map, base_facts, slot, text)?;
+                    }
+                    crate::text::RunContent::Ruby(nested) => {
+                        if let Some(nested_facts) = base_facts
+                            .texts
+                            .iter()
+                            .find(|entry| entry.content == slot)
+                            .and_then(|entry| entry.ruby.as_ref())
+                        {
+                            Self::select_ruby_base_runs(work, run_map, nested, nested_facts)?;
+                        }
+                    }
+                    _ => {}
+                }
+            }
+        }
+        Ok(())
+    }
+
     pub(crate) fn select_run(
         &mut self,
         run: &crate::text::ParsedWordRunTexts,
@@ -6644,15 +6729,18 @@ impl<'a> ScopedWordOperation<'a> {
                     self.current_paragraphs
                         .insert(std::ptr::from_ref(paragraph) as usize, paragraph);
                     records.extend(paragraph.extra_xml.iter().map(|(_, raw)| raw.as_slice()));
-                    for ruby in &paragraph.rubies {
-                        records.extend(ruby.raw_xml.iter().map(Vec::as_slice));
-                    }
                 }
                 WordOwner::Run(run) => {
                     for content in &run.content {
-                        if let RunContent::Text(text) | RunContent::DeletedText(text) = content {
-                            self.current_texts
-                                .insert(std::ptr::from_ref(text) as usize, text);
+                        match content {
+                            RunContent::Text(text) | RunContent::DeletedText(text) => {
+                                self.current_texts
+                                    .insert(std::ptr::from_ref(text) as usize, text);
+                            }
+                            RunContent::Ruby(ruby) => {
+                                records.extend(ruby.raw_xml().iter().map(Vec::as_slice));
+                            }
+                            _ => {}
                         }
                     }
                     records.extend(run.extra_xml.iter().map(Vec::as_slice));
@@ -10947,11 +11035,6 @@ impl BodyContent {
                     for (_, _, revision) in &paragraph.revisions {
                         pending.push(WordOwner::Revision(revision));
                     }
-                    for ruby in &paragraph.rubies {
-                        for run in &ruby.ruby_text {
-                            pending.push(WordOwner::Run(run));
-                        }
-                    }
                 }
                 WordOwner::Run(run) => {
                     for child in &run.content {
@@ -10960,6 +11043,14 @@ impl BodyContent {
                                 pending.push(WordOwner::Drawing(drawing))
                             }
                             RunContent::Field(_) => return false,
+                            RunContent::Ruby(ruby) => {
+                                for child_run in ruby.ruby_text() {
+                                    pending.push(WordOwner::Run(child_run));
+                                }
+                                for child_run in ruby.base_runs() {
+                                    pending.push(WordOwner::Run(child_run));
+                                }
+                            }
                             _ => {}
                         }
                     }
@@ -25135,7 +25226,7 @@ mod tests {
     fn fx211_ruby_and_vml_owner_resource_routes() {
         let anchor = "<w:drawing><wp:anchor><wp:docPr id=\"1\"/><w:txbxContent><w:p><w:r><w:t>box</w:t></w:r></w:p></w:txbxContent></wp:anchor></w:drawing>";
         let ruby = format!(
-            "<w:p><w:ruby><w:rt><w:r>{anchor}</w:r></w:rt><w:rubyBase><w:r><w:t>base</w:t></w:r></w:rubyBase></w:ruby></w:p>"
+            "<w:p><w:r><w:ruby><w:rt><w:r>{anchor}</w:r></w:rt><w:rubyBase><w:r><w:t>base</w:t></w:r></w:rubyBase></w:ruby></w:r></w:p>"
         );
         let vml = "<w:p><w:r><w:pict><v:rect><v:textbox><w:txbxContent><w:p><w:r><w:t>VML</w:t></w:r></w:p></w:txbxContent></v:textbox></v:rect></w:pict></w:r></w:p>";
         let wrap = |payload: &str, controls: usize| {
@@ -25152,12 +25243,14 @@ mod tests {
         }
         let parsed = super::CT_Document::from_xml(wrap(&ruby, 0).as_bytes()).unwrap();
         let paragraph = parsed.body.paragraphs().next().unwrap();
-        assert_eq!(paragraph.rubies.len(), 1);
+        let crate::text::RunContent::Ruby(parsed_ruby) = &paragraph.runs[0].content[0] else {
+            panic!("expected run-owned typed ruby");
+        };
         assert!(
-            matches!(&paragraph.rubies[0].ruby_text[0].content[0], crate::text::RunContent::Drawing(d) if d.anchor.as_ref().unwrap().shape.as_ref().unwrap().text_body.is_some())
+            matches!(&parsed_ruby.ruby_text()[0].content[0], crate::text::RunContent::Drawing(d) if d.anchor.as_ref().unwrap().shape.as_ref().unwrap().text_body.is_some())
         );
         let opaque = format!(
-            "<w:p><w:ruby x:opaque=\"kept\"><w:rt><w:r><w:drawing><wp:anchor><wp:docPr id=\"1\"/><w:txbxContent>{}</w:txbxContent></wp:anchor></w:drawing></w:r></w:rt><w:rubyBase><w:r><w:t>base</w:t></w:r></w:rubyBase></w:ruby></w:p>",
+            "<w:p><w:r><w:ruby x:opaque=\"kept\"><w:rt><w:r><w:drawing><wp:anchor><wp:docPr id=\"1\"/><w:txbxContent>{}</w:txbxContent></wp:anchor></w:drawing></w:r></w:rt><w:rubyBase><w:r><w:t>base</w:t></w:r></w:rubyBase></w:ruby></w:r></w:p>",
             fx211_control_xml(257)
         );
         let parsed = super::CT_Document::from_xml(wrap(&opaque, 0).as_bytes()).unwrap();
@@ -29052,7 +29145,7 @@ mod tests {
         );
         assert_eq!(crate::text::PARSED_RUN_CONSTRUCTIONS.get(), 1);
         let source = format!(
-            "<w:document xmlns:w=\"{word}\"><w:body><w:p>{ruby}</w:p></w:body></w:document>"
+            "<w:document xmlns:w=\"{word}\"><w:body><w:p><w:r>{ruby}</w:r></w:p></w:body></w:document>"
         );
         super::CT_Document::from_xml(source.as_bytes()).unwrap();
         let typed = source.replace("<w:rubyPr>BAD</w:rubyPr>", "<w:rubyPr/>");
@@ -29060,7 +29153,7 @@ mod tests {
         let earlier_error = ruby.replace("<w:t>prefix</w:t>", "<w:commentReference w:id=\"bad\"/>");
         assert!(crate::ruby::CT_Ruby::from_raw(earlier_error.as_bytes(), &[]).is_err());
         let outer = format!(
-            "<w:sdt xmlns:w=\"{word}\"><w:sdtContent><w:p>{earlier_error}</w:p></w:sdtContent></w:sdt>"
+            "<w:sdt xmlns:w=\"{word}\"><w:sdtContent><w:p><w:r>{earlier_error}</w:r></w:p></w:sdtContent></w:sdt>"
         );
         let admitted = super::admit_word_source(
             outer.as_bytes(),
@@ -29096,12 +29189,12 @@ mod tests {
             );
             let reached = crate::text::PARSED_RUN_CONSTRUCTIONS.get();
             let source = format!(
-                r#"<w:document xmlns:w="{word}"><w:body><w:p>{ruby}</w:p></w:body></w:document>"#
+                r#"<w:document xmlns:w="{word}"><w:body><w:p><w:r>{ruby}</w:r></w:p></w:body></w:document>"#
             );
             crate::text::PARSED_RUN_CONSTRUCTIONS.set(0);
             let parsed = super::CT_Document::from_xml(source.as_bytes())
                 .expect("all successful run prefixes preserve the actual later None");
-            assert_eq!(crate::text::PARSED_RUN_CONSTRUCTIONS.get(), reached);
+            assert_eq!(crate::text::PARSED_RUN_CONSTRUCTIONS.get(), reached + 1);
             assert!(
                 parsed
                     .to_xml()
@@ -29148,7 +29241,7 @@ mod tests {
                 "property descendants are captured, not constructed as runs"
             );
             let source = format!(
-                r#"<w:document xmlns:w="{word}"><w:body><w:p>{ruby}</w:p></w:body></w:document>"#
+                r#"<w:document xmlns:w="{word}"><w:body><w:p><w:r>{ruby}</w:r></w:p></w:body></w:document>"#
             );
             let parsed = super::CT_Document::from_xml(source.as_bytes())
                 .expect("started property capture precedes the actual later None");
@@ -29195,7 +29288,7 @@ mod tests {
                 );
                 assert_eq!(crate::text::PARSED_RUN_CONSTRUCTIONS.get(), 0);
                 let source = format!(
-                    r#"<w:document xmlns:w="{word}"><w:body><w:p>{ruby}</w:p></w:body></w:document>"#
+                    r#"<w:document xmlns:w="{word}"><w:body><w:p><w:r>{ruby}</w:r></w:p></w:body></w:document>"#
                 );
                 let parsed = super::CT_Document::from_xml(source.as_bytes())
                     .expect("captured raw prefix does not run success-only completion before None");
@@ -29227,9 +29320,10 @@ mod tests {
         crate::text::PARSED_RUN_CONSTRUCTIONS.set(0);
         assert!(crate::ruby::CT_Ruby::from_raw(&ruby, &[]).is_err());
         assert_eq!(crate::text::PARSED_RUN_CONSTRUCTIONS.get(), 0);
-        let mut source = format!(r#"<w:sdt xmlns:w="{word}"><w:sdtContent><w:p>"#).into_bytes();
+        let mut source =
+            format!(r#"<w:sdt xmlns:w="{word}"><w:sdtContent><w:p><w:r>"#).into_bytes();
         source.extend_from_slice(&ruby);
-        source.extend_from_slice(b"</w:p></w:sdtContent></w:sdt>");
+        source.extend_from_slice(b"</w:r></w:p></w:sdtContent></w:sdt>");
         let admitted = super::admit_word_source(
             &source,
             &[],
@@ -29288,7 +29382,7 @@ mod tests {
             assert_eq!(crate::ruby::RUBY_PROPERTY_LANGUAGE_BYTES.get(), value.len());
             crate::ruby::RUBY_PROPERTY_READS.set(0);
             crate::ruby::RUBY_PROPERTY_LANGUAGE_BYTES.set(0);
-            let source = format!(r#"<w:p xmlns:w="{word}">{ruby}"#);
+            let source = format!(r#"<w:p xmlns:w="{word}"><w:r>{ruby}"#);
             let mut pool = super::CaptureDeclarations::default();
             let _ = super::qualify_constructor_failures(
                 super::WordXmlInput::Contiguous(source.as_bytes()),
@@ -29339,7 +29433,7 @@ mod tests {
         for property in [
             "<w:hps/>",
             r#"<w:hps w:val="bad"/>"#,
-            r#"<w:hpsRaise w:val="-2"/>"#,
+            r#"<w:hpsRaise w:val="-40000"/>"#,
             "<x:opaque/>",
             "<w:lid/>",
         ] {
@@ -29354,7 +29448,7 @@ mod tests {
             );
             assert_eq!(crate::text::PARSED_RUN_CONSTRUCTIONS.get(), 1);
             let source = format!(
-                r#"<w:document xmlns:w="{word}"><w:body><w:p>{ruby}</w:p></w:body></w:document>"#
+                r#"<w:document xmlns:w="{word}"><w:body><w:p><w:r>{ruby}</w:r></w:p></w:body></w:document>"#
             );
             let parsed = super::CT_Document::from_xml(source.as_bytes());
             outcomes.push(parsed.is_ok());
@@ -29381,9 +29475,10 @@ mod tests {
                 .unwrap();
             earlier_error.splice(offset..offset + 7, [0xff]);
             assert!(crate::ruby::CT_Ruby::from_raw(&earlier_error, &[]).is_err());
-            let mut outer = format!(r#"<w:sdt xmlns:w="{word}"><w:sdtContent><w:p>"#).into_bytes();
+            let mut outer =
+                format!(r#"<w:sdt xmlns:w="{word}"><w:sdtContent><w:p><w:r>"#).into_bytes();
             outer.extend_from_slice(&earlier_error);
-            outer.extend_from_slice(b"</w:p></w:sdtContent></w:sdt>");
+            outer.extend_from_slice(b"</w:r></w:p></w:sdtContent></w:sdt>");
             let admitted = super::admit_word_source(
                 &outer,
                 &[],
@@ -29457,13 +29552,13 @@ mod tests {
             );
             assert_eq!(crate::text::PARSED_RUN_CONSTRUCTIONS.get(), 1);
             let source = format!(
-                r#"<w:document xmlns:w="{word}"><w:body><w:p>{ruby}</w:p></w:body></w:document>"#
+                r#"<w:document xmlns:w="{word}"><w:body><w:p><w:r>{ruby}</w:r></w:p></w:body></w:document>"#
             );
             crate::text::PARSED_RUN_CONSTRUCTIONS.set(0);
             let parsed = super::CT_Document::from_xml(source.as_bytes());
             outcomes.push(parsed.is_ok());
             if let Ok(parsed) = parsed {
-                assert_eq!(crate::text::PARSED_RUN_CONSTRUCTIONS.get(), 1);
+                assert_eq!(crate::text::PARSED_RUN_CONSTRUCTIONS.get(), 2);
                 assert!(
                     parsed
                         .to_xml()
@@ -29478,7 +29573,7 @@ mod tests {
                 ruby.replace("<w:t>prefix</w:t>", r#"<w:commentReference w:id="bad"/>"#);
             assert!(crate::ruby::CT_Ruby::from_raw(earlier_error.as_bytes(), &[]).is_err());
             let outer = format!(
-                r#"<w:sdt xmlns:w="{word}"><w:sdtContent><w:p>{earlier_error}</w:p></w:sdtContent></w:sdt>"#
+                r#"<w:sdt xmlns:w="{word}"><w:sdtContent><w:p><w:r>{earlier_error}</w:r></w:p></w:sdtContent></w:sdt>"#
             );
             let admitted = super::admit_word_source(
                 outer.as_bytes(),
@@ -29517,7 +29612,7 @@ mod tests {
             );
             assert_eq!(crate::text::PARSED_RUN_CONSTRUCTIONS.get(), 1);
             let source = format!(
-                r#"<w:document xmlns:w="{word}"><w:body><w:p>{ruby}</w:p></w:body></w:document>"#
+                r#"<w:document xmlns:w="{word}"><w:body><w:p><w:r>{ruby}</w:r></w:p></w:body></w:document>"#
             );
             outcomes.push(super::CT_Document::from_xml(source.as_bytes()).is_ok());
             let typed = source.replace("<w:rubyPr>BAD</w:rubyPr>", "<w:rubyPr/>");
@@ -29525,7 +29620,7 @@ mod tests {
             let earlier_error = ruby.replace("</w:rPr>", r#"<w:sz w:val="bad"/></w:rPr>"#);
             assert!(crate::ruby::CT_Ruby::from_raw(earlier_error.as_bytes(), &[]).is_err());
             let outer = format!(
-                r#"<w:sdt xmlns:w="{word}"><w:sdtContent><w:p>{earlier_error}</w:p></w:sdtContent></w:sdt>"#
+                r#"<w:sdt xmlns:w="{word}"><w:sdtContent><w:p><w:r>{earlier_error}</w:r></w:p></w:sdtContent></w:sdt>"#
             );
             let admitted = super::admit_word_source(
                 outer.as_bytes(),
@@ -29598,7 +29693,7 @@ mod tests {
             assert_eq!(ordinary.is_none(), raw);
             assert_eq!(crate::text::PARSED_RUN_CONSTRUCTIONS.get(), 201);
             let source = format!(
-                "<w:document xmlns:w=\"{word}\"><w:body><w:p>{ruby}</w:p></w:body></w:document>"
+                "<w:document xmlns:w=\"{word}\"><w:body><w:p><w:r>{ruby}</w:r></w:p></w:body></w:document>"
             );
             assert!(
                 super::admit_word_xml(source.as_bytes(), &[], None)
@@ -29662,7 +29757,7 @@ mod tests {
             "<w:r><w:rPr><w:r><x:child/></w:r></w:rPr></w:r>",
             "<w:pPr><x:box><w:r><x:child/></w:r></x:box></w:pPr>",
             "<w:r><w:rPr><w:ins w:id=\"1\"><w:r><x:child/></w:r></w:ins></w:rPr></w:r>",
-            "<w:ruby w:mark=\"1\"><w:rt><w:r><x:child/></w:r></w:rt><w:rubyBase><w:r><w:t>b</w:t></w:r></w:rubyBase></w:ruby>",
+            "<w:r><w:ruby w:mark=\"1\"><w:rt><w:r><x:child/></w:r></w:rt><w:rubyBase><w:r><w:t>b</w:t></w:r></w:rubyBase></w:ruby></w:r>",
         ] {
             super::admit_word_xml(
                 capture_document(&decls, &child.repeat(160)).as_bytes(),
@@ -29676,7 +29771,7 @@ mod tests {
         for child in [
             "<w:r><w:rPr><w:ins w:id=\"1\" w:author=\"a\"><w:r><x:child/></w:r></w:ins></w:rPr></w:r>",
             "<w:ins w:id=\"1\"><w:r><x:child/></w:r></w:ins>",
-            "<w:ruby><w:rt><w:r><x:child/></w:r></w:rt><w:rubyBase><w:r><w:t>b</w:t></w:r></w:rubyBase></w:ruby>",
+            "<w:r><w:ruby><w:rt><w:r><x:child/></w:r></w:rt><w:rubyBase><w:r><w:t>b</w:t></w:r></w:rubyBase></w:ruby></w:r>",
         ] {
             let error = super::admit_word_xml(
                 capture_document(&decls, &child.repeat(160)).as_bytes(),
@@ -34579,10 +34674,13 @@ mod tests {
         else {
             unreachable!()
         };
-        paragraph.rubies.push(crate::ruby::CT_Ruby {
-            ruby_text: vec![CT_R::new("guide")],
-            ..Default::default()
-        });
+        let mut ruby_run = CT_R::new("");
+        ruby_run.content = vec![RunContent::Ruby(crate::ruby::CT_Ruby::from_parts(
+            None,
+            vec![CT_R::new("guide")],
+            vec![CT_R::new("base")],
+        ))];
+        paragraph.runs.push(ruby_run);
         let super::BodyContent::Paragraph(paragraph) = document.body.content[0].as_ref() else {
             unreachable!()
         };
@@ -34600,7 +34698,10 @@ mod tests {
         let RunContent::Text(stored_text) = &run.content[0] else {
             unreachable!()
         };
-        let RunContent::Text(ruby_text) = &paragraph.rubies[0].ruby_text[0].content[0] else {
+        let RunContent::Ruby(parsed_ruby) = &paragraph.runs[1].content[0] else {
+            unreachable!()
+        };
+        let RunContent::Text(ruby_text) = &parsed_ruby.ruby_text()[0].content[0] else {
             unreachable!()
         };
         assert_eq!(paragraph.revisions.len(), 1);
@@ -34884,7 +34985,7 @@ mod tests {
     #[test]
     fn scoped_template_word_ruby_base_companions_exclude_phonetic_and_late_none() {
         let xml = format!(
-            r#"<q:p xmlns:q="{}" xmlns:w="urn:opaque"><q:ruby><q:rt><q:r><q:t>phonetic</q:t></q:r></q:rt><q:rubyBase><q:r><q:t>base&amp;</q:t></q:r><q:r/><q:r><q:t>tail</q:t></q:r></q:rubyBase></q:ruby><q:ruby><q:rt><q:r><q:t>ignored</q:t></q:r></q:rt><q:rubyBase><q:r><q:t>unselected</q:t></q:r><q:bad/></q:rubyBase></q:ruby></q:p>"#,
+            r#"<q:p xmlns:q="{}" xmlns:w="urn:opaque"><q:r><q:ruby><q:rt><q:r><q:t>phonetic</q:t></q:r></q:rt><q:rubyBase><q:r><q:t>base&amp;</q:t></q:r><q:r/><q:r><q:t>tail</q:t></q:r></q:rubyBase></q:ruby></q:r><q:r><q:ruby><q:rt><q:r><q:t>ignored</q:t></q:r></q:rt><q:rubyBase><q:r><q:t>unselected</q:t></q:r><q:bad/></q:rubyBase></q:ruby></q:r></q:p>"#,
             crate::namespace::W_NS
         );
         let mut operation = super::ScopedWordOperation::new(xml.as_bytes());
@@ -42444,7 +42545,7 @@ mod tests {
             }
             match owner {
                 WordOwner::Paragraph(paragraph) => {
-                    assert!(paragraph.content_controls.is_empty() && paragraph.rubies.is_empty());
+                    assert!(paragraph.content_controls.is_empty());
                     for run in &paragraph.runs {
                         record(WordOwner::Run(run), keys, aliases);
                     }
@@ -42658,13 +42759,13 @@ mod tests {
                     .len()
         );
         let mut ruby = crate::text::CT_P::new();
-        ruby.runs.push(CT_R::new("base"));
-        ruby.rubies.push(crate::ruby::CT_Ruby {
-            ruby_text: f367_field_paragraph(Field::new("DATE", "same")).runs,
-            base_start: 0,
-            base_end: 1,
-            ..Default::default()
-        });
+        let mut ruby_run = CT_R::new("");
+        ruby_run.content = vec![RunContent::Ruby(crate::ruby::CT_Ruby::from_parts(
+            None,
+            f367_field_paragraph(Field::new("DATE", "same")).runs,
+            vec![CT_R::new("base")],
+        ))];
+        ruby.runs.push(ruby_run);
         f367_original_query(
             "ruby_annotation_field",
             &BodyContent::Paragraph(Box::new(ruby)),
@@ -42742,7 +42843,6 @@ mod tests {
         paragraph.revisions.clear();
         paragraph.content_controls.clear();
         paragraph.bookmark_markers.clear();
-        paragraph.rubies.clear();
         paragraph.properties = None;
         f367_original_query(
             "cleared_canonical_projection",

@@ -1170,7 +1170,11 @@ fn capture_move_drawing_sources(
             || !paragraph.bookmark_markers.is_empty()
             || !paragraph.comment_ranges.is_empty()
             || !paragraph.equations.is_empty()
-            || !paragraph.rubies.is_empty()
+            || paragraph.runs.iter().any(|run| {
+                run.content
+                    .iter()
+                    .any(|content| matches!(content, RunContent::Ruby(_)))
+            })
             || paragraph
                 .extra_xml
                 .iter()
@@ -13894,8 +13898,13 @@ fn bookmark_source_records(
         || !paragraph.content_controls.is_empty()
         || !paragraph.revisions.is_empty()
         || !paragraph.equations.is_empty()
-        || !paragraph.rubies.is_empty()
-        || paragraph.runs.iter().any(run_is_field)
+        || paragraph.runs.iter().any(|run| {
+            run_is_field(run)
+                || run
+                    .content
+                    .iter()
+                    .any(|content| matches!(content, RunContent::Ruby(_)))
+        })
     {
         return Ok(None);
     }
@@ -20277,7 +20286,6 @@ fn protected_paragraph_property_spelling_equal(
             content_controls,
             revisions,
             equations,
-            rubies,
         } = paragraph;
         (
             runs,
@@ -20288,7 +20296,6 @@ fn protected_paragraph_property_spelling_equal(
             content_controls,
             revisions,
             equations,
-            rubies,
         )
     });
     if left_fields != right_fields {
@@ -21262,7 +21269,11 @@ fn textbox_identity_model(paragraph: &CT_P) -> Option<TextboxIdentityModel<'_>> 
             && paragraph.content_controls.is_empty()
             && paragraph.revisions.is_empty()
             && paragraph.equations.is_empty()
-            && paragraph.rubies.is_empty()
+            && paragraph.runs.iter().all(|run| {
+                !run.content
+                    .iter()
+                    .any(|content| matches!(content, RunContent::Ruby(_)))
+            })
             && paragraph
                 .extra_xml
                 .iter()
@@ -21778,7 +21789,11 @@ fn projected_main_textbox_model(run: &CT_R) -> Option<TextboxIdentityModel<'_>> 
             && paragraph.content_controls.is_empty()
             && paragraph.revisions.is_empty()
             && paragraph.equations.is_empty()
-            && paragraph.rubies.is_empty()
+            && paragraph.runs.iter().all(|run| {
+                !run.content
+                    .iter()
+                    .any(|content| matches!(content, RunContent::Ruby(_)))
+            })
             && paragraph
                 .extra_xml
                 .iter()

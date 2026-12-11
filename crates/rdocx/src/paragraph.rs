@@ -18,6 +18,39 @@ use crate::run::{Run, RunRef};
 use crate::table::TableConditionalFormatting;
 use crate::{ContentControlRef, Length, RevisionRef};
 
+/// Descriptive current coordinates of one ruby annotation inside a paragraph.
+///
+/// `content_index` is the typed `CT_R::content` slot, not the enumeration index
+/// of [`RunRef::items`], which interleaves raw XML items. Coordinates are
+/// descriptive only and are invalidated by structural edits.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct RubyPosition {
+    pub run_path: AcceptedRunPath,
+    pub content_index: usize,
+}
+
+fn direct_ruby_position(paragraph: &CT_P, ruby_index: usize) -> Option<RubyPosition> {
+    let mut seen = 0usize;
+    for (run_index, run) in paragraph.runs.iter().enumerate() {
+        for (content_index, content) in run.content.iter().enumerate() {
+            if matches!(content, RunContent::Ruby(_)) {
+                if seen == ruby_index {
+                    let run_path = paragraph
+                        .accepted_run_paths()
+                        .into_iter()
+                        .find(|path| path.segments() == [AcceptedRunPathSegment::Run(run_index)])?;
+                    return Some(RubyPosition {
+                        run_path,
+                        content_index,
+                    });
+                }
+                seen += 1;
+            }
+        }
+    }
+    None
+}
+
 /// Paragraph alignment options.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Alignment {
@@ -1072,38 +1105,99 @@ impl<'a> Paragraph<'a> {
         }
     }
 
-    /// Add a ruby phonetic guide and return its index in this paragraph.
+    /// Add a ruby phonetic guide in its own run and return its direct-ruby
+    /// ordinal in this paragraph.
     ///
-    /// The base text becomes an ordinary paragraph run, so [`Self::text`]
-    /// returns it. The phonetic text stays inside the annotation and no text
-    /// extraction returns it. Use [`Self::ruby_mut`] to set the geometry in
-    /// `w:rubyPr`.
+    /// The base text lives inside `w:rubyBase` owned by the new run, so
+    /// [`Self::text`] returns it once in reading order while the phonetic text
+    /// stays in `w:rt` and is excluded from ordinary text extraction. Use
+    /// [`Self::ruby_mut`] to set explicit geometry in `w:rubyPr`.
     pub fn add_ruby(&mut self, base: &str, phonetic: &str) -> usize {
-        let base_start = self.inner.runs.len();
-        self.inner.runs.push(CT_R::new(base));
-        self.inner.rubies.push(CT_Ruby {
-            properties: None,
-            ruby_text: vec![CT_R::new(phonetic)],
-            base_start,
-            base_end: base_start + 1,
-            raw_xml: Vec::new(),
-        });
-        self.inner.rubies.len() - 1
+        let mut run = CT_R::new("");
+        run.content = vec![RunContent::Ruby(CT_Ruby::from_parts(
+            None,
+            vec![CT_R::new(phonetic)],
+            vec![CT_R::new(base)],
+        ))];
+        self.inner.runs.push(run);
+        self.rubies().count() - 1
     }
 
-    /// Iterate over the paragraph's ruby annotations in source order.
+    /// Iterate over the paragraph's direct run-owned ruby annotations in
+    /// run/content order.
     pub fn rubies(&self) -> impl Iterator<Item = &CT_Ruby> {
-        self.inner.rubies.iter()
+        self.inner.runs.iter().flat_map(|run| {
+            run.content.iter().filter_map(|content| match content {
+                RunContent::Ruby(ruby) => Some(ruby),
+                _ => None,
+            })
+        })
     }
 
-    /// Get one ruby annotation by index.
+    /// Get one direct ruby annotation by ordinal.
     pub fn ruby(&self, index: usize) -> Option<&CT_Ruby> {
-        self.inner.rubies.get(index)
+        self.rubies().nth(index)
     }
 
-    /// Get one ruby annotation mutably by index.
+    /// Get one direct ruby annotation mutably by ordinal.
     pub fn ruby_mut(&mut self, index: usize) -> Option<&mut CT_Ruby> {
-        self.inner.rubies.get_mut(index)
+        self.inner
+            .runs
+            .iter_mut()
+            .flat_map(|run| {
+                run.content.iter_mut().filter_map(|content| match content {
+                    RunContent::Ruby(ruby) => Some(ruby),
+                    _ => None,
+                })
+            })
+            .nth(index)
+    }
+
+    /// Descriptive coordinates of the `ruby_index`-th direct ruby annotation.
+    pub fn ruby_position(&self, ruby_index: usize) -> Option<RubyPosition> {
+        direct_ruby_position(self.inner, ruby_index)
+    }
+
+    /// Split one base run inside the ruby located at `position` at a Unicode
+    /// scalar offset of its literal text.
+    ///
+    /// Validates the path, ruby slot, base index, and offset on a cloned
+    /// candidate run and commits atomically on success. Zero and end return a
+    /// base-run boundary without splitting; an interior offset inserts one base
+    /// run while preserving annotation runs and neighboring items.
+    pub fn split_ruby_base_run(
+        &mut self,
+        position: &RubyPosition,
+        base_index: usize,
+        literal_offset: usize,
+    ) -> crate::Result<usize> {
+        let Some(run) = self.inner.accepted_run(&position.run_path) else {
+            return Err(crate::Error::Other(
+                "ruby position does not name an accepted run in this paragraph".into(),
+            ));
+        };
+        if !matches!(
+            run.content.get(position.content_index),
+            Some(RunContent::Ruby(_))
+        ) {
+            return Err(crate::Error::Other(format!(
+                "content slot {} is not a ruby annotation",
+                position.content_index
+            )));
+        }
+        let mut candidate = run.clone();
+        let boundary = candidate
+            .split_ruby_base_run(position.content_index, base_index, literal_offset)
+            .map_err(|error| crate::Error::Other(error.to_string()))?;
+        if !self
+            .inner
+            .replace_accepted_run(&position.run_path, candidate)?
+        {
+            return Err(crate::Error::Other(
+                "ruby owner run disappeared before commit".into(),
+            ));
+        }
+        Ok(boundary)
     }
 
     /// Add a run that clones the paragraph mark's direct run properties.
@@ -3246,14 +3340,25 @@ impl<'a> ParagraphRef<'a> {
             .map(|inner| RunRef { inner })
     }
 
-    /// Iterate over the paragraph's ruby annotations in source order.
+    /// Iterate over the paragraph's direct run-owned ruby annotations in
+    /// run/content order.
     pub fn rubies(&self) -> impl Iterator<Item = &CT_Ruby> {
-        self.inner.rubies.iter()
+        self.inner.runs.iter().flat_map(|run| {
+            run.content.iter().filter_map(|content| match content {
+                RunContent::Ruby(ruby) => Some(ruby),
+                _ => None,
+            })
+        })
     }
 
-    /// Get one ruby annotation by index.
+    /// Get one direct ruby annotation by ordinal.
     pub fn ruby(&self, index: usize) -> Option<&CT_Ruby> {
-        self.inner.rubies.get(index)
+        self.rubies().nth(index)
+    }
+
+    /// Descriptive coordinates of the `ruby_index`-th direct ruby annotation.
+    pub fn ruby_position(&self, ruby_index: usize) -> Option<RubyPosition> {
+        direct_ruby_position(self.inner, ruby_index)
     }
 
     /// Check if paragraph has borders.

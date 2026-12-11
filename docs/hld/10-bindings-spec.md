@@ -6395,3 +6395,28 @@ and `rdocx render --grid COLSxROWS` render Word documents into one or more
 labelled PNG contact sheets using deterministic bundled fonts by default. The
 Python binding exposes `Document.render_thumbnail_grid(cols=3, rows=3, dpi=150.0, *, pages=None, fonts=None, font_dir=None, font_dirs=None, system_fonts=False, revision_view="accepted", revision_style="plain") -> list[bytes]`
 with matching typing stubs in `_rdocx.pyi`.
+
+## Word ruby model and export policy
+
+`RunContent` includes the exhaustive `Ruby(CT_Ruby)` variant, `CT_P` no longer
+carries a `rubies` side vector, `CT_Ruby` removes `base_start`, `base_end` and
+`base_range` in favor of private copy-on-write state accessed via `properties`,
+`ruby_text`, `base_runs`, `properties_mut`, `ruby_text_mut`, `base_runs_mut`
+and doc-hidden `raw_xml` and `raw_xml_mut`, and `CT_RubyPr.hps_raise` changes
+from `Option<HalfPoint>` to signed `Option<i64>`. Existing `Paragraph::add_ruby`,
+`rubies`, `ruby`, `ruby_mut` and `ParagraphRef::rubies` and `ruby` keep their
+signatures over direct physical run-owned ruby items.
+
+Descriptive base coordinates and editing expose `RubyPosition { run_path, content_index }`,
+`Paragraph::ruby_position`, `ParagraphRef::ruby_position`,
+`RunRef::ruby_base_run`, `Run::ruby_base_run_mut`,
+`Paragraph::split_ruby_base_run` and `RunItemRef::Ruby { content_index, ruby }`.
+Contextual ruby property updates and field-cached ruby authoring expose
+`Document::set_ruby_properties`, doc-hidden `Field::set_cached_ruby_properties`,
+`Document::insert_field_with_cached_runs` and doc-hidden
+`rdocx_layout::engine::complete_ruby_properties`. HTML export emits semantic
+`<ruby>` with escaped base runs and `<rt>` annotation runs preserving child
+formatting. Markdown, RTF, ODT, EPUB and ordinary text extraction remain
+base-only in reading order, leaving CommonMark `BASE (ANNOTATION)` notation to
+F-X345. Python, WASM and CLI expose no new ruby classes or methods and
+delegate through the updated native facade.

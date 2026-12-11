@@ -2311,13 +2311,6 @@ pub(crate) fn discard_checked_paragraph(paragraph: CT_P) {
                         .into_iter()
                         .map(|(_, _, revision)| CheckedDiscard::Revision(Box::new(revision))),
                 );
-                for ruby in paragraph.rubies {
-                    pending.extend(
-                        ruby.ruby_text
-                            .into_iter()
-                            .map(|run| CheckedDiscard::Run(Box::new(run))),
-                    );
-                }
             }
             CheckedDiscard::Run(run) => {
                 if let Some(properties) = run.properties {
@@ -2330,6 +2323,13 @@ pub(crate) fn discard_checked_paragraph(paragraph: CT_P) {
                         }
                         RunContent::Drawing(drawing) => {
                             pending.push(CheckedDiscard::Drawing(Box::new(drawing)))
+                        }
+                        RunContent::Ruby(ruby) => {
+                            pending.extend(
+                                ruby.into_discard_runs()
+                                    .into_iter()
+                                    .map(|run| CheckedDiscard::Run(Box::new(run))),
+                            );
                         }
                         _ => {}
                     }
@@ -3545,9 +3545,16 @@ pub(crate) enum TemplateWordOrigin {
     CachedResult(usize),
 }
 
+#[derive(Clone, Debug, Default)]
+pub(crate) struct ParsedWordRubyFacts {
+    pub(crate) rt_texts: WordParagraphTextFacts,
+    pub(crate) base_texts: WordParagraphTextFacts,
+}
+
 #[derive(Clone, Debug)]
 pub(crate) struct ParsedWordText {
     pub(crate) drawing: Option<crate::drawing::DrawingSourceMaps>,
+    pub(crate) ruby: Option<ParsedWordRubyFacts>,
     pub(crate) content: usize,
     pub(crate) encoded: std::ops::Range<usize>,
 }
@@ -7055,6 +7062,113 @@ impl Field {
         Ok(())
     }
 
+    fn current_typed_cached_runs(&self) -> Option<&[CT_R]> {
+        let runs = self
+            .typed_cache()
+            .or(self.simple_cached_runs.as_deref())
+            .or(self.parsed_cached_runs.as_deref())
+            .or(match self.source.as_ref() {
+                FieldSource::New {
+                    cached_runs: Some(runs),
+                    ..
+                } => Some(runs.as_slice()),
+                _ => None,
+            })?;
+        cached_runs_display_eq(runs, &self.cached_result).then_some(runs)
+    }
+
+    /// Update the properties of the `ruby_index`-th ruby in this field's
+    /// currently selected cached result atomically.
+    #[doc(hidden)]
+    pub fn set_cached_ruby_properties(
+        &mut self,
+        ruby_index: usize,
+        properties: crate::ruby::CT_RubyPr,
+    ) -> Result<()> {
+        if self.locked == Some(true) {
+            return Err(OxmlError::InvalidValue(
+                "a locked field cannot modify its cached ruby properties".into(),
+            ));
+        }
+        properties.validate_for_publication()?;
+        crate::document::admit_word_model(crate::document::WordOwner::Field(self))?;
+        self.normalization_work_budget()?;
+        if self.ordered_result.is_some() {
+            if self.cached_result != self.derived_parent_cache {
+                return Err(OxmlError::InvalidValue(
+                    "cached ruby is hidden behind a scalar field override".into(),
+                ));
+            }
+            let mut work = WordOperationWork::model_field(self)?;
+            let mut candidate = self.clone();
+            let owner = candidate.ordered_result.as_mut().expect("retained result");
+            let paragraph = Arc::make_mut(&mut owner.paragraph);
+            paragraph.set_accepted_ruby_properties(ruby_index, properties)?;
+            let accepted_runs = paragraph
+                .accepted_run_paths()
+                .iter()
+                .filter_map(|path| paragraph.accepted_run(path).cloned())
+                .collect::<Vec<_>>();
+            let source_bytes = validate_cached_field_runs(&accepted_runs)?;
+            owner.pending = true;
+            owner.pending_payload = true;
+            owner.pending_payload_source_bytes = source_bytes;
+            candidate.cached_result = field_result_paragraph_text(&owner.paragraph);
+            candidate
+                .derived_parent_cache
+                .clone_from(&candidate.cached_result);
+            candidate.normalize_cached_result_owner_in(&mut work)?;
+            *self = candidate;
+            return Ok(());
+        }
+        let Some(runs) = self
+            .typed_cache()
+            .or(self.simple_cached_runs.as_deref())
+            .or(self.parsed_cached_runs.as_deref())
+            .or(match self.source.as_ref() {
+                FieldSource::New {
+                    cached_runs: Some(runs),
+                    ..
+                } => Some(runs.as_slice()),
+                _ => None,
+            })
+        else {
+            return Err(OxmlError::InvalidValue(
+                "field has no typed cached runs containing ruby".into(),
+            ));
+        };
+        if !cached_runs_display_eq(runs, &self.cached_result) {
+            return Err(OxmlError::InvalidValue(
+                "cached ruby is hidden behind a scalar field override".into(),
+            ));
+        }
+        let mut updated_runs = runs.to_vec();
+        if !set_ruby_properties_in_runs(&mut updated_runs, ruby_index, properties) {
+            return Err(OxmlError::InvalidValue(
+                "field cached ruby index is out of range".into(),
+            ));
+        }
+        let ranges = self.cached_result_comment_ranges().to_vec();
+        self.set_cached_runs_with_comment_ranges(updated_runs, ranges)
+    }
+
+    /// Borrow the `ruby_index`-th ruby in this field's currently selected
+    /// result together with its enclosing outer run property chain.
+    #[doc(hidden)]
+    pub fn cached_ruby_with_outer_chain(
+        &self,
+        ruby_index: usize,
+    ) -> Option<(&CT_Ruby, Vec<CT_RPr>)> {
+        if let Some(owner) = &self.ordered_result {
+            if self.cached_result != self.derived_parent_cache {
+                return None;
+            }
+            return owner.paragraph.accepted_ruby_with_outer_chain(ruby_index);
+        }
+        let runs = self.current_typed_cached_runs()?;
+        find_ruby_in_runs_with_outer_chain(runs, ruby_index)
+    }
+
     /// Replace a checked result and its sibling annotation range markers atomically.
     #[doc(hidden)]
     pub fn set_cached_runs_with_comment_ranges(
@@ -8678,20 +8792,9 @@ impl Field {
                 .iter()
                 .filter_map(|path| owner.paragraph.accepted_run(path))
                 .flat_map(|run| {
-                    run.content.iter().flat_map(|content| match content {
-                        RunContent::Field(child) => child.cached_display_field_segments(),
-                        RunContent::Break(BreakType::Page) => {
-                            vec![("\u{000c}", run.properties.as_ref(), self)]
-                        }
-                        RunContent::Break(BreakType::Column) => {
-                            vec![("\u{000b}", run.properties.as_ref(), self)]
-                        }
-                        _ => vec![(
-                            field_result_content_text(content),
-                            run.properties.as_ref(),
-                            self,
-                        )],
-                    })
+                    let mut segments = Vec::new();
+                    append_cached_display_run_segments(run, self, &mut segments);
+                    segments
                 })
                 .collect();
         }
@@ -8723,20 +8826,9 @@ impl Field {
                 return runs
                     .iter()
                     .flat_map(|run| {
-                        run.content.iter().flat_map(|content| match content {
-                            RunContent::Field(child) => child.cached_display_field_segments(),
-                            RunContent::Break(BreakType::Page) => {
-                                vec![("\u{000c}", run.properties.as_ref(), self)]
-                            }
-                            RunContent::Break(BreakType::Column) => {
-                                vec![("\u{000b}", run.properties.as_ref(), self)]
-                            }
-                            _ => vec![(
-                                field_result_content_text(content),
-                                run.properties.as_ref(),
-                                self,
-                            )],
-                        })
+                        let mut segments = Vec::new();
+                        append_cached_display_run_segments(run, self, &mut segments);
+                        segments
                     })
                     .collect();
             }
@@ -9045,28 +9137,7 @@ impl Field {
                 let Some(run) = owner.paragraph.accepted_run(&path) else {
                     continue;
                 };
-                for content in &run.content {
-                    match content {
-                        RunContent::Field(child) => {
-                            segments.extend(child.effective_display_field_segments())
-                        }
-                        RunContent::Break(BreakType::Page) => segments.push((
-                            Cow::Borrowed("\u{000c}"),
-                            run.properties.as_ref(),
-                            self,
-                        )),
-                        RunContent::Break(BreakType::Column) => segments.push((
-                            Cow::Borrowed("\u{000b}"),
-                            run.properties.as_ref(),
-                            self,
-                        )),
-                        other => segments.push((
-                            Cow::Borrowed(field_result_content_text(other)),
-                            run.properties.as_ref(),
-                            self,
-                        )),
-                    }
-                }
+                append_nested_effective_run_segments(run, self, &mut segments);
             }
             return Some(segments);
         }
@@ -9082,43 +9153,11 @@ impl Field {
                 _ => None,
             });
         if let Some(runs) = runs {
-            let has_field = runs.iter().any(|run| {
-                run.content
-                    .iter()
-                    .any(|content| matches!(content, RunContent::Field(_)))
-            });
-            if has_field {
+            let has_structured = runs.iter().any(run_has_field_or_ruby);
+            if has_structured {
                 let mut segments = Vec::new();
                 for run in runs {
-                    for content in &run.content {
-                        match content {
-                            RunContent::Field(child) => {
-                                segments.extend(child.effective_display_field_segments());
-                            }
-                            RunContent::Break(BreakType::Page) => {
-                                segments.push((
-                                    std::borrow::Cow::Borrowed("\u{000c}"),
-                                    run.properties.as_ref(),
-                                    self,
-                                ));
-                            }
-                            RunContent::Break(BreakType::Column) => {
-                                segments.push((
-                                    std::borrow::Cow::Borrowed("\u{000b}"),
-                                    run.properties.as_ref(),
-                                    self,
-                                ));
-                            }
-                            other => {
-                                let text = field_result_content_text(other);
-                                segments.push((
-                                    std::borrow::Cow::Borrowed(text),
-                                    run.properties.as_ref(),
-                                    self,
-                                ));
-                            }
-                        }
-                    }
+                    append_nested_effective_run_segments(run, self, &mut segments);
                 }
                 return Some(segments);
             }
@@ -9444,18 +9483,105 @@ fn note_nested_effective_projection() {
     }
 }
 
+fn run_has_field_or_ruby(run: &CT_R) -> bool {
+    run.content
+        .iter()
+        .any(|content| matches!(content, RunContent::Field(_) | RunContent::Ruby(_)))
+}
+
+fn append_cached_display_run_segments<'a>(
+    run: &'a CT_R,
+    owner: &'a Field,
+    segments: &mut Vec<(&'a str, Option<&'a CT_RPr>, &'a Field)>,
+) {
+    for content in &run.content {
+        match content {
+            RunContent::Field(child) => segments.extend(child.cached_display_field_segments()),
+            RunContent::Ruby(ruby) => {
+                for base in ruby.base_runs() {
+                    append_cached_display_run_segments(base, owner, segments);
+                }
+            }
+            RunContent::Break(BreakType::Page) => {
+                segments.push(("\u{000c}", run.properties.as_ref(), owner));
+            }
+            RunContent::Break(BreakType::Column) => {
+                segments.push(("\u{000b}", run.properties.as_ref(), owner));
+            }
+            _ => {
+                segments.push((
+                    field_result_content_text(content),
+                    run.properties.as_ref(),
+                    owner,
+                ));
+            }
+        }
+    }
+}
+
+fn append_nested_effective_run_segments<'a>(
+    run: &'a CT_R,
+    owner: &'a Field,
+    segments: &mut Vec<NestedEffectiveSegment<'a>>,
+) {
+    for content in &run.content {
+        match content {
+            RunContent::Field(child) => {
+                segments.extend(child.effective_display_field_segments());
+            }
+            RunContent::Ruby(ruby) => {
+                for base in ruby.base_runs() {
+                    append_nested_effective_run_segments(base, owner, segments);
+                }
+            }
+            RunContent::Break(BreakType::Page) => {
+                segments.push((Cow::Borrowed("\u{000c}"), run.properties.as_ref(), owner));
+            }
+            RunContent::Break(BreakType::Column) => {
+                segments.push((Cow::Borrowed("\u{000b}"), run.properties.as_ref(), owner));
+            }
+            other => {
+                segments.push((
+                    Cow::Borrowed(field_result_content_text(other)),
+                    run.properties.as_ref(),
+                    owner,
+                ));
+            }
+        }
+    }
+}
+
+fn strip_cached_run_display<'a>(run: &CT_R, mut remaining: &'a str) -> Option<&'a str> {
+    for content in &run.content {
+        match content {
+            RunContent::Field(field) => {
+                remaining = remaining.strip_prefix(field.cached_result.as_str())?;
+            }
+            RunContent::Ruby(ruby) => {
+                for base in ruby.base_runs() {
+                    remaining = strip_cached_run_display(base, remaining)?;
+                }
+            }
+            RunContent::Break(BreakType::Page) => {
+                remaining = remaining.strip_prefix("\u{000c}")?;
+            }
+            RunContent::Break(BreakType::Column) => {
+                remaining = remaining.strip_prefix("\u{000b}")?;
+            }
+            _ => {
+                remaining = remaining.strip_prefix(field_result_content_text(content))?;
+            }
+        }
+    }
+    Some(remaining)
+}
+
 // Same result projection as cached_run_display, compared without constructing
 // a second display string during source selection.
 fn cached_runs_display_eq(runs: &[CT_R], expected: &str) -> bool {
     let mut remaining = expected;
-    for content in runs.iter().flat_map(|run| &run.content) {
-        let piece = match content {
-            RunContent::Field(field) => field.cached_result.as_str(),
-            RunContent::Break(BreakType::Page) => "\u{000c}",
-            RunContent::Break(BreakType::Column) => "\u{000b}",
-            _ => field_result_content_text(content),
-        };
-        let Some(tail) = remaining.strip_prefix(piece) else {
+    for run in runs {
+        let Some(tail) = strip_cached_run_display(run, remaining) else {
             return false;
         };
         remaining = tail;
@@ -9472,16 +9598,787 @@ fn field_result_content_text(content: &RunContent) -> &str {
     }
 }
 
+fn append_cached_run_display(run: &CT_R, output: &mut String) {
+    for content in &run.content {
+        match content {
+            RunContent::Field(field) => output.push_str(&field.cached_result),
+            RunContent::Ruby(ruby) => {
+                for base in ruby.base_runs() {
+                    append_cached_run_display(base, output);
+                }
+            }
+            RunContent::Break(BreakType::Page) => output.push('\u{000c}'),
+            RunContent::Break(BreakType::Column) => output.push('\u{000b}'),
+            _ => output.push_str(field_result_content_text(content)),
+        }
+    }
+}
+
 fn cached_run_display(run: &CT_R) -> String {
-    run.content
-        .iter()
-        .map(|content| match content {
-            RunContent::Field(field) => field.cached_result.clone(),
-            RunContent::Break(BreakType::Page) => "\u{000c}".into(),
-            RunContent::Break(BreakType::Column) => "\u{000b}".into(),
-            _ => field_result_content_text(content).to_owned(),
+    let mut output = String::new();
+    append_cached_run_display(run, &mut output);
+    output
+}
+
+fn append_ruby_base_text(ruby: &CT_Ruby, output: &mut String) {
+    for base in ruby.base_runs() {
+        for content in &base.content {
+            append_run_content_text(content, output);
+        }
+    }
+}
+
+fn append_run_content_text(content: &RunContent, output: &mut String) {
+    match content {
+        RunContent::Field(field) => {
+            if let Some(projected) = field.effective_projected_text() {
+                output.push_str(&projected);
+            }
+        }
+        RunContent::Ruby(ruby) => append_ruby_base_text(ruby, output),
+        other => output.push_str(CT_R::content_text(other)),
+    }
+}
+
+fn ruby_contains_locked_descendant_field(ruby: &CT_Ruby) -> bool {
+    fn check_runs(runs: &[CT_R]) -> bool {
+        for run in runs {
+            for content in &run.content {
+                match content {
+                    RunContent::Field(field) => {
+                        if field.locked() == Some(true) || field_contains_locked_descendant(field) {
+                            return true;
+                        }
+                    }
+                    RunContent::Ruby(nested) if ruby_contains_locked_descendant_field(nested) => {
+                        return true;
+                    }
+                    _ => {}
+                }
+            }
+        }
+        false
+    }
+
+    fn field_contains_locked_descendant(field: &Field) -> bool {
+        if let Some(owner) = &field.ordered_result
+            && field.cached_result == field.derived_parent_cache
+        {
+            for path in owner.paragraph.accepted_run_paths() {
+                if let Some(run) = owner.paragraph.accepted_run(&path)
+                    && check_runs(std::slice::from_ref(run))
+                {
+                    return true;
+                }
+            }
+            return false;
+        }
+        if field.nested_cached_projection().as_deref() == Some(field.cached_result.as_str()) {
+            let runs = field
+                .typed_cache()
+                .or(field.simple_cached_runs.as_deref())
+                .or(field.parsed_cached_child_runs())
+                .or(match field.source.as_ref() {
+                    FieldSource::New {
+                        cached_runs: Some(runs),
+                        ..
+                    } => Some(runs.as_slice()),
+                    _ => None,
+                });
+            if let Some(runs) = runs {
+                return check_runs(runs);
+            }
+            for (_, child) in &field.cached_fields {
+                if child.locked() == Some(true) || field_contains_locked_descendant(child) {
+                    return true;
+                }
+            }
+        }
+        false
+    }
+
+    // Physical rt before base, matching physical rubyPr / rt / rubyBase order.
+    check_runs(ruby.ruby_text()) || check_runs(ruby.base_runs())
+}
+
+fn cached_display_segments_eq(
+    left: &[CachedDisplaySegment],
+    right: &[CachedDisplaySegment],
+) -> bool {
+    left.len() == right.len()
+        && left.iter().zip(right).all(|(l, r)| {
+            l.run_index == r.run_index && l.text == r.text && l.properties == r.properties
         })
-        .collect()
+}
+
+fn ruby_opt_runs_source_eq(left: Option<&[CT_R]>, right: Option<&[CT_R]>) -> bool {
+    match (left, right) {
+        (None, None) => true,
+        (Some(l), Some(r)) => {
+            l.len() == r.len()
+                && l.iter()
+                    .zip(r)
+                    .all(|(lr, rr)| ruby_run_source_state_eq(lr, rr))
+        }
+        _ => false,
+    }
+}
+
+fn ruby_field_source_eq(left: &FieldSource, right: &FieldSource) -> bool {
+    match (left, right) {
+        (
+            FieldSource::New {
+                original_instruction: li,
+                form: lf,
+                cached_runs: lc,
+                original_cached_result: lr,
+                cached_segments: ls,
+            },
+            FieldSource::New {
+                original_instruction: ri,
+                form: rf,
+                cached_runs: rc,
+                original_cached_result: rr,
+                cached_segments: rs,
+            },
+        ) => {
+            lf == rf
+                && lr == rr
+                && instruction_structure_eq(li, ri)
+                && cached_display_segments_eq(ls, rs)
+                && ruby_opt_runs_source_eq(lc.as_deref(), rc.as_deref())
+        }
+        (
+            FieldSource::Parsed {
+                source_id: lsid,
+                owner_id: loid,
+                form: lf,
+                raw_xml: lraw,
+                publication_owned: lpo,
+                original_instruction: li,
+                original_cached_result: lr,
+                cached_segments: ls,
+                original_dirty: ld,
+                original_locked: ll,
+                original_legacy_form: llf,
+                original_result_published: lrp,
+                word_prefixes: lp,
+            },
+            FieldSource::Parsed {
+                source_id: rsid,
+                owner_id: roid,
+                form: rf,
+                raw_xml: rraw,
+                publication_owned: rpo,
+                original_instruction: ri,
+                original_cached_result: rr,
+                cached_segments: rs,
+                original_dirty: rd,
+                original_locked: rl,
+                original_legacy_form: rlf,
+                original_result_published: rrp,
+                word_prefixes: rp,
+            },
+        ) => {
+            lsid == rsid
+                && loid == roid
+                && lf == rf
+                && lraw == rraw
+                && lpo == rpo
+                && instruction_structure_eq(li, ri)
+                && lr == rr
+                && cached_display_segments_eq(ls, rs)
+                && ld == rd
+                && ll == rl
+                && llf == rlf
+                && lrp == rrp
+                && lp == rp
+        }
+        _ => false,
+    }
+}
+
+fn ruby_field_source_state_eq(left: &Field, right: &Field) -> bool {
+    if std::ptr::eq(left, right) {
+        return true;
+    }
+    let ordered_eq = match (&left.ordered_result, &right.ordered_result) {
+        (None, None) => true,
+        (Some(l), Some(r)) => {
+            l.source_range == r.source_range
+                && l.normalized_xml == r.normalized_xml
+                && l.normalized_cache == r.normalized_cache
+                && l.pending == r.pending
+                && l.pending_payload == r.pending_payload
+                && l.pending_payload_source_bytes == r.pending_payload_source_bytes
+                && (Arc::ptr_eq(&l.paragraph, &r.paragraph)
+                    || (l.paragraph.properties == r.paragraph.properties
+                        && l.paragraph.extra_xml == r.paragraph.extra_xml
+                        && l.paragraph.hyperlinks == r.paragraph.hyperlinks
+                        && l.paragraph.comment_ranges == r.paragraph.comment_ranges
+                        && l.paragraph.bookmark_markers == r.paragraph.bookmark_markers
+                        && l.paragraph.content_controls == r.paragraph.content_controls
+                        && l.paragraph.revisions == r.paragraph.revisions
+                        && l.paragraph.equations == r.paragraph.equations
+                        && ruby_opt_runs_source_eq(
+                            Some(&l.paragraph.runs),
+                            Some(&r.paragraph.runs),
+                        )))
+        }
+        _ => false,
+    };
+    let span_eq = match (&left.span, &right.span) {
+        (None, None) => true,
+        (Some(l), Some(r)) => {
+            Arc::ptr_eq(l, r)
+                || (l.position == r.position && l.field_index == r.field_index && l.runs == r.runs)
+        }
+        _ => false,
+    };
+    instruction_structure_eq(&left.instruction, &right.instruction)
+        && left.cached_result == right.cached_result
+        && left.dirty == right.dirty
+        && left.locked == right.locked
+        && left.legacy_form == right.legacy_form
+        && left.legacy_form_parse_error == right.legacy_form_parse_error
+        && left.legacy_reset_default == right.legacy_reset_default
+        && left.legacy_text_default == right.legacy_text_default
+        && left.legacy_result_published == right.legacy_result_published
+        && left.derived_parent_cache == right.derived_parent_cache
+        && left.legacy_author == right.legacy_author
+        && left.nested_order == right.nested_order
+        && left.cached_fields.len() == right.cached_fields.len()
+        && left
+            .cached_fields
+            .iter()
+            .zip(&right.cached_fields)
+            .all(|((lr, lf), (rr, rf))| lr == rr && ruby_field_source_state_eq(lf, rf))
+        && ruby_opt_runs_source_eq(
+            left.simple_cached_runs.as_deref(),
+            right.simple_cached_runs.as_deref(),
+        )
+        && ruby_opt_runs_source_eq(
+            left.typed_cached_runs.as_deref(),
+            right.typed_cached_runs.as_deref(),
+        )
+        && left.checked_payload_source_bytes == right.checked_payload_source_bytes
+        && left.typed_cached_comment_ranges == right.typed_cached_comment_ranges
+        && left.parsed_cached_comment_ranges == right.parsed_cached_comment_ranges
+        && ruby_opt_runs_source_eq(
+            left.parsed_cached_runs.as_deref(),
+            right.parsed_cached_runs.as_deref(),
+        )
+        && ordered_eq
+        && (Arc::ptr_eq(&left.source, &right.source)
+            || ruby_field_source_eq(left.source.as_ref(), right.source.as_ref()))
+        && span_eq
+}
+
+/// Exact run and nested-source comparison used by [`CT_Ruby`] COW replay.
+pub(crate) fn ruby_run_source_state_eq(left: &CT_R, right: &CT_R) -> bool {
+    if std::ptr::eq(left, right) {
+        return true;
+    }
+    if left.properties != right.properties
+        || left.extra_xml != right.extra_xml
+        || left.extra_xml_positions != right.extra_xml_positions
+        || left.alt_drawings != right.alt_drawings
+        || left.content.len() != right.content.len()
+    {
+        return false;
+    }
+    left.content
+        .iter()
+        .zip(&right.content)
+        .all(|(l, r)| match (l, r) {
+            (RunContent::Ruby(lr), RunContent::Ruby(rr)) => lr.source_state_eq(rr),
+            (RunContent::Field(lf), RunContent::Field(rf)) => ruby_field_source_state_eq(lf, rf),
+            (l, r) => l == r,
+        })
+}
+
+/// Validate a typed field authored or attached inside `w:rt` or `w:rubyBase`.
+///
+/// Only complex fields whose selected emitted sequence remains container-only
+/// runs are admitted inside `w:ruby`.
+pub(crate) fn validate_ruby_inner_field(field: &Field) -> Result<()> {
+    field.validate_for_attachment()?;
+    if !field.is_complex() {
+        return Err(OxmlError::InvalidValue(
+            "w:rt and w:rubyBase only admit complex fields, not simple fields".into(),
+        ));
+    }
+    if let Some(runs) = field.cached_result_runs() {
+        for run in runs {
+            for content in &run.content {
+                match content {
+                    RunContent::Field(nested) => validate_ruby_inner_field(nested)?,
+                    RunContent::Ruby(nested) => nested.validate_for_publication()?,
+                    _ => {}
+                }
+            }
+        }
+    }
+    Ok(())
+}
+
+/// Write the runs of a `w:rt` or `w:rubyBase` container, handling both
+/// ordinary runs and complex fields while rejecting simple fields.
+pub(crate) fn write_ruby_container_runs<W: std::io::Write>(
+    writer: &mut Writer<W>,
+    runs: &[CT_R],
+    role: XmlWriteRole,
+    source_context: Option<&[(&str, &str)]>,
+    emission: Option<&FieldXmlEmission>,
+    word_capture: Option<&Arc<std::sync::Mutex<TemplateWordCapture>>>,
+) -> Result<()> {
+    for run in runs {
+        if let [RunContent::Field(field)] = run.content.as_slice() {
+            validate_ruby_inner_field(field)?;
+            let mut work = WordOperationWork::model_field(field)?;
+            write_field_with_result_properties(
+                writer,
+                field,
+                None,
+                run.properties.as_ref(),
+                None,
+                source_context,
+                &mut work,
+            )?;
+        } else if run
+            .content
+            .iter()
+            .any(|content| matches!(content, RunContent::Field(_)))
+        {
+            let fields = run
+                .content
+                .iter()
+                .filter_map(|content| match content {
+                    RunContent::Field(field) => Some(field),
+                    _ => None,
+                })
+                .collect::<Vec<_>>();
+            for field in &fields {
+                validate_ruby_inner_field(field)?;
+            }
+            let mut work = WordOperationWork::model_fields(fields)?;
+            write_mixed_field_run(writer, run, None, None, source_context, &mut work, emission)?;
+        } else {
+            run.write_xml_role(writer, None, role, source_context, emission, word_capture)?;
+        }
+    }
+    Ok(())
+}
+
+/// Project complete complex `w:fldChar` sequences within `w:rt` or `w:rubyBase`
+/// using the exact same `project_complex_fields` projector used for paragraphs.
+pub(crate) fn project_ruby_complex_fields(
+    runs: &mut Vec<CT_R>,
+    run_sources: &mut Vec<Option<Vec<u8>>>,
+    word_prefixes: &[String],
+    text_facts: Option<&mut WordParagraphTextFacts>,
+) -> Result<()> {
+    let mut extra_xml = Vec::new();
+    let mut comment_ranges = Vec::new();
+    let mut bookmark_markers = Vec::new();
+    let mut content_controls = Vec::new();
+    let mut revisions = Vec::new();
+    let mut hyperlinks = Vec::new();
+    let run_projection_ends = (0..runs.len())
+        .map(|index| (index, index + 1, index + 1))
+        .collect::<Vec<_>>();
+    let mut maps = text_facts.as_ref().map(|facts| {
+        let mut maps = WordProjectionSourceMaps::new(
+            Arc::new(std::sync::Mutex::new(FieldOriginRegistry::default())),
+            true,
+            false,
+        );
+        maps.runs = vec![None; runs.len()];
+        maps.texts = (*facts).clone();
+        maps
+    });
+    project_complex_fields(ComplexFieldProjection {
+        source_maps: maps.as_mut(),
+        inline_complete_only: true,
+        legacy_consumed_owner: false,
+        run_coverage: None,
+        runs,
+        run_sources,
+        simple_field_summaries: &[],
+        extra_xml: &mut extra_xml,
+        comment_ranges: &mut comment_ranges,
+        comment_sources: &[],
+        control_sources: &[],
+        hyperlink_sources: &[],
+        run_projection_ends: &run_projection_ends,
+        bookmark_markers: &mut bookmark_markers,
+        content_controls: &mut content_controls,
+        revisions: &mut revisions,
+        hyperlinks: &mut hyperlinks,
+        word_prefixes,
+    })?;
+    if let (Some(output), Some(maps)) = (text_facts, maps) {
+        *output = maps.texts;
+    }
+    Ok(())
+}
+
+fn find_ruby_in_runs_with_outer_chain_inner<'a>(
+    runs: &'a [CT_R],
+    remaining: &mut usize,
+    chain: &mut Vec<CT_RPr>,
+) -> Option<(&'a CT_Ruby, Vec<CT_RPr>)> {
+    for run in runs {
+        let pushed = if let Some(props) = &run.properties {
+            chain.push(props.clone());
+            true
+        } else {
+            false
+        };
+        for content in &run.content {
+            match content {
+                RunContent::Ruby(ruby) => {
+                    if *remaining == 0 {
+                        return Some((ruby, chain.clone()));
+                    }
+                    *remaining -= 1;
+                    if let Some(found) =
+                        find_ruby_in_runs_with_outer_chain_inner(ruby.ruby_text(), remaining, chain)
+                    {
+                        return Some(found);
+                    }
+                    if let Some(found) =
+                        find_ruby_in_runs_with_outer_chain_inner(ruby.base_runs(), remaining, chain)
+                    {
+                        return Some(found);
+                    }
+                }
+                RunContent::Field(_) => {}
+                _ => {}
+            }
+        }
+        if pushed {
+            chain.pop();
+        }
+    }
+    None
+}
+
+fn find_ruby_in_runs_with_outer_chain(
+    runs: &[CT_R],
+    ruby_index: usize,
+) -> Option<(&CT_Ruby, Vec<CT_RPr>)> {
+    let mut remaining = ruby_index;
+    let mut chain = Vec::new();
+    find_ruby_in_runs_with_outer_chain_inner(runs, &mut remaining, &mut chain)
+}
+
+fn set_ruby_properties_in_runs_inner(
+    runs: &mut [CT_R],
+    remaining: &mut usize,
+    properties: &mut Option<crate::ruby::CT_RubyPr>,
+) -> bool {
+    for run in runs {
+        for content in &mut run.content {
+            if let RunContent::Ruby(ruby) = content {
+                if *remaining == 0 {
+                    *ruby.properties_mut() = properties.take();
+                    return true;
+                }
+                *remaining -= 1;
+                if set_ruby_properties_in_runs_inner(ruby.ruby_text_mut(), remaining, properties) {
+                    return true;
+                }
+                if set_ruby_properties_in_runs_inner(ruby.base_runs_mut(), remaining, properties) {
+                    return true;
+                }
+            }
+        }
+    }
+    false
+}
+
+fn set_ruby_properties_in_runs(
+    runs: &mut [CT_R],
+    ruby_index: usize,
+    properties: crate::ruby::CT_RubyPr,
+) -> bool {
+    let mut remaining = ruby_index;
+    let mut properties = Some(properties);
+    set_ruby_properties_in_runs_inner(runs, &mut remaining, &mut properties)
+}
+
+fn find_current_field_in_runs_inner<'a>(
+    runs: &'a [CT_R],
+    remaining: &mut usize,
+    chain: &mut Vec<CT_RPr>,
+    enclosing_locked: bool,
+) -> Option<(&'a Field, Vec<CT_RPr>, bool)> {
+    for run in runs {
+        let pushed = if let Some(props) = &run.properties {
+            chain.push(props.clone());
+            true
+        } else {
+            false
+        };
+        for content in &run.content {
+            match content {
+                RunContent::Field(field) => {
+                    if let Some(found) =
+                        find_current_field_recursive(field, remaining, chain, enclosing_locked)
+                    {
+                        return Some(found);
+                    }
+                }
+                RunContent::Ruby(ruby) => {
+                    if let Some(found) = find_current_field_in_runs_inner(
+                        ruby.ruby_text(),
+                        remaining,
+                        chain,
+                        enclosing_locked,
+                    ) {
+                        return Some(found);
+                    }
+                    if let Some(found) = find_current_field_in_runs_inner(
+                        ruby.base_runs(),
+                        remaining,
+                        chain,
+                        enclosing_locked,
+                    ) {
+                        return Some(found);
+                    }
+                }
+                _ => {}
+            }
+        }
+        if pushed {
+            chain.pop();
+        }
+    }
+    None
+}
+
+fn find_current_field_recursive<'a>(
+    field: &'a Field,
+    remaining: &mut usize,
+    chain: &mut Vec<CT_RPr>,
+    enclosing_locked: bool,
+) -> Option<(&'a Field, Vec<CT_RPr>, bool)> {
+    if *remaining == 0 {
+        return Some((field, chain.clone(), enclosing_locked));
+    }
+    *remaining -= 1;
+    let locked_parent = enclosing_locked || field.locked == Some(true);
+    for arg in field.instruction.arguments.iter().chain(
+        field
+            .instruction
+            .switches
+            .iter()
+            .filter_map(|switch| switch.argument.as_ref()),
+    ) {
+        if let FieldArgument::Nested(nested) = arg
+            && let Some(found) =
+                find_current_field_recursive(nested, remaining, chain, locked_parent)
+        {
+            return Some(found);
+        }
+    }
+    if let Some(owner) = &field.ordered_result {
+        if field.cached_result == field.derived_parent_cache {
+            for path in owner.paragraph.accepted_run_paths() {
+                if let Some(run) = owner.paragraph.accepted_run(&path)
+                    && let Some(found) = find_current_field_in_runs_inner(
+                        std::slice::from_ref(run),
+                        remaining,
+                        chain,
+                        locked_parent,
+                    )
+                {
+                    return Some(found);
+                }
+            }
+        }
+        return None;
+    }
+    if let Some(runs) = field.current_typed_cached_runs() {
+        return find_current_field_in_runs_inner(runs, remaining, chain, locked_parent);
+    }
+    if field.nested_cached_projection().as_deref() == Some(field.cached_result.as_str()) {
+        for (_, child) in &field.cached_fields {
+            if let Some(found) =
+                find_current_field_recursive(child, remaining, chain, locked_parent)
+            {
+                return Some(found);
+            }
+        }
+    }
+    None
+}
+
+fn runs_contain_field(runs: &[CT_R]) -> bool {
+    runs.iter().any(|run| {
+        run.content.iter().any(|content| match content {
+            RunContent::Field(_) => true,
+            RunContent::Ruby(ruby) => {
+                runs_contain_field(ruby.ruby_text()) || runs_contain_field(ruby.base_runs())
+            }
+            _ => false,
+        })
+    })
+}
+
+fn set_current_field_ruby_in_runs_inner(
+    runs: &mut [CT_R],
+    remaining: &mut usize,
+    ruby_index: usize,
+    enclosing_locked: bool,
+    properties: &mut Option<crate::ruby::CT_RubyPr>,
+) -> Result<bool> {
+    for run in runs {
+        for content in &mut run.content {
+            match content {
+                RunContent::Field(field) => {
+                    if set_current_field_ruby_recursive(
+                        field,
+                        remaining,
+                        ruby_index,
+                        enclosing_locked,
+                        properties,
+                    )? {
+                        return Ok(true);
+                    }
+                }
+                RunContent::Ruby(ruby) => {
+                    if runs_contain_field(ruby.ruby_text())
+                        && set_current_field_ruby_in_runs_inner(
+                            ruby.ruby_text_mut(),
+                            remaining,
+                            ruby_index,
+                            enclosing_locked,
+                            properties,
+                        )?
+                    {
+                        return Ok(true);
+                    }
+                    if runs_contain_field(ruby.base_runs())
+                        && set_current_field_ruby_in_runs_inner(
+                            ruby.base_runs_mut(),
+                            remaining,
+                            ruby_index,
+                            enclosing_locked,
+                            properties,
+                        )?
+                    {
+                        return Ok(true);
+                    }
+                }
+                _ => {}
+            }
+        }
+    }
+    Ok(false)
+}
+
+fn set_current_field_ruby_recursive(
+    field: &mut Field,
+    remaining: &mut usize,
+    ruby_index: usize,
+    enclosing_locked: bool,
+    properties: &mut Option<crate::ruby::CT_RubyPr>,
+) -> Result<bool> {
+    if *remaining == 0 {
+        if enclosing_locked {
+            return Err(OxmlError::InvalidValue(
+                "enclosing locked field prevents modifying nested ruby properties".into(),
+            ));
+        }
+        let props = properties.take().expect("ruby properties");
+        field.set_cached_ruby_properties(ruby_index, props)?;
+        return Ok(true);
+    }
+    *remaining -= 1;
+    let locked_parent = enclosing_locked || field.locked == Some(true);
+    for arg in field.instruction.arguments.iter_mut().chain(
+        field
+            .instruction
+            .switches
+            .iter_mut()
+            .filter_map(|switch| switch.argument.as_mut()),
+    ) {
+        if let FieldArgument::Nested(nested) = arg
+            && set_current_field_ruby_recursive(
+                nested,
+                remaining,
+                ruby_index,
+                locked_parent,
+                properties,
+            )?
+        {
+            return Ok(true);
+        }
+    }
+    if field.ordered_result.is_some() {
+        if field.cached_result == field.derived_parent_cache {
+            let mut work = WordOperationWork::model_field(field)?;
+            let mut candidate = field.clone();
+            let owner = candidate.ordered_result.as_mut().expect("retained result");
+            let paragraph = Arc::make_mut(&mut owner.paragraph);
+            let mut updated = false;
+            for path in paragraph.accepted_run_paths() {
+                let Some(mut run) = paragraph.accepted_run(&path).cloned() else {
+                    continue;
+                };
+                if set_current_field_ruby_in_runs_inner(
+                    std::slice::from_mut(&mut run),
+                    remaining,
+                    ruby_index,
+                    locked_parent,
+                    properties,
+                )? {
+                    paragraph.replace_accepted_run(&path, run)?;
+                    updated = true;
+                    break;
+                }
+            }
+            if updated {
+                owner.pending = true;
+                owner.pending_payload = true;
+                candidate.normalize_cached_result_owner_in(&mut work)?;
+                *field = candidate;
+                return Ok(true);
+            }
+        }
+        return Ok(false);
+    }
+    if let Some(runs) = field.current_typed_cached_runs() {
+        let mut updated_runs = runs.to_vec();
+        if set_current_field_ruby_in_runs_inner(
+            &mut updated_runs,
+            remaining,
+            ruby_index,
+            locked_parent,
+            properties,
+        )? {
+            let ranges = field.cached_result_comment_ranges().to_vec();
+            field.set_cached_runs_with_comment_ranges(updated_runs, ranges)?;
+            return Ok(true);
+        }
+        return Ok(false);
+    }
+    if field.nested_cached_projection().as_deref() == Some(field.cached_result.as_str()) {
+        for (_, child) in &mut field.cached_fields {
+            if set_current_field_ruby_recursive(
+                child,
+                remaining,
+                ruby_index,
+                locked_parent,
+                properties,
+            )? {
+                return Ok(true);
+            }
+        }
+    }
+    Ok(false)
 }
 
 const FIELD_CACHE_VALIDATION_SCOPE: &[u8] = concat!(
@@ -9509,6 +10406,7 @@ fn validate_cached_field_runs(runs: &[CT_R]) -> Result<usize> {
                     oxml_core::xml::reject_non_xml_characters("field result", &text.text)?
                 }
                 RunContent::Field(field) => field.validate_for_attachment()?,
+                RunContent::Ruby(ruby) => ruby.validate_for_publication()?,
                 _ => {}
             }
         }
@@ -9682,6 +10580,8 @@ pub enum RunContent {
     },
     /// One of the Word special characters that carries no text of its own.
     SpecialCharacter(SpecialCharacter),
+    /// A ruby phonetic guide (`w:ruby`) owned by this run.
+    Ruby(CT_Ruby),
 }
 
 /// A Word special character run child.
@@ -9807,6 +10707,7 @@ pub(crate) enum RunChildAction {
     FootnoteReference,
     EndnoteReference,
     Special,
+    Ruby,
 }
 
 impl RunChildAction {
@@ -9837,6 +10738,7 @@ impl RunChildAction {
                 b"drawing" => A::Drawing,
                 b"commentReference" => A::CommentReference,
                 b"pict" => A::Pict,
+                b"ruby" => A::Ruby,
                 _ => A::Raw,
             }
         }
@@ -10513,19 +11415,12 @@ impl CT_R {
     pub fn text(&self) -> String {
         let mut text = String::new();
         for content in &self.content {
-            match content {
-                RunContent::Field(field) => {
-                    if let Some(projected) = field.effective_projected_text() {
-                        text.push_str(&projected);
-                    }
-                }
-                other => text.push_str(Self::content_text(other)),
-            }
+            append_run_content_text(content, &mut text);
         }
         text
     }
 
-    /// The text one content item contributes to [`Self::text`].
+    /// The text one scalar content item contributes to [`Self::text`].
     fn content_text(content: &RunContent) -> &str {
         match content {
             RunContent::Text(t) | RunContent::DeletedText(t) => &t.text,
@@ -10541,6 +11436,9 @@ impl CT_R {
             RunContent::Symbol { .. } => "",
             RunContent::SpecialCharacter(SpecialCharacter::CarriageReturn) => "\n",
             RunContent::SpecialCharacter(_) => "",
+            // Ruby base text can span multiple runs and is expanded structurally
+            // by `append_ruby_base_text` and the Field/exporter projections.
+            RunContent::Ruby(_) => "",
         }
     }
 
@@ -10556,8 +11454,56 @@ impl CT_R {
             | RunContent::EndnoteRef { .. }
             | RunContent::CommentReference { .. }
             | RunContent::Symbol { .. }
-            | RunContent::SpecialCharacter(_) => "",
+            | RunContent::SpecialCharacter(_)
+            | RunContent::Ruby(_) => "",
         }
+    }
+
+    /// Split one base run inside a ruby at `content_index` at a Unicode scalar
+    /// offset of its literal text.
+    ///
+    /// Returns the base-run index of the boundary after the split (zero returns
+    /// `base_index`, end returns `base_index + 1` without splitting, interior
+    /// splits into two base runs and returns `base_index + 1`).
+    #[doc(hidden)]
+    pub fn split_ruby_base_run(
+        &mut self,
+        content_index: usize,
+        base_index: usize,
+        literal_offset: usize,
+    ) -> std::result::Result<usize, RunSplitError> {
+        let Some(RunContent::Ruby(ruby)) = self.content.get_mut(content_index) else {
+            return Err(RunSplitError::RunOutOfRange {
+                run_index: content_index,
+                run_count: self.content.len(),
+            });
+        };
+        let base_count = ruby.base_runs().len();
+        if base_index >= base_count {
+            return Err(RunSplitError::RunOutOfRange {
+                run_index: base_index,
+                run_count: base_count,
+            });
+        }
+        let len = ruby.base_runs()[base_index].literal_len();
+        if literal_offset > len {
+            return Err(RunSplitError::OffsetOutOfRange {
+                offset: literal_offset,
+                len,
+            });
+        }
+        if literal_offset == 0 {
+            return Ok(base_index);
+        }
+        if literal_offset == len {
+            return Ok(base_index + 1);
+        }
+        let mut head = ruby.base_runs()[base_index].clone();
+        let tail = head.split_off_at(literal_offset)?;
+        let base_runs = ruby.base_runs_mut();
+        base_runs[base_index] = head;
+        base_runs.insert(base_index + 1, tail);
+        Ok(base_index + 1)
     }
 
     fn literal_len(&self) -> usize {
@@ -10866,7 +11812,8 @@ impl CT_R {
         let mut modeled_children = 0usize;
         let mut buf = Vec::new();
         loop {
-            let event_start = ordinary.as_ref().map(|_| reader.buffer_position());
+            let event_start =
+                (ordinary.is_some() || text_facts.is_some()).then(|| reader.buffer_position());
             match reader.read_event_into(&mut buf) {
                 Ok(Event::Start(ref e)) => {
                     let name = e.name();
@@ -10925,6 +11872,7 @@ impl CT_R {
                                 if let Some(facts) = &mut text_facts {
                                     facts.push(ParsedWordText {
                                         drawing: None,
+                                        ruby: None,
                                         content: content.len(),
                                         encoded: encoded_range,
                                     });
@@ -10963,10 +11911,46 @@ impl CT_R {
                                 content: content.len(),
                                 encoded: 0..0,
                                 drawing: Some(drawing_maps),
+                                ruby: None,
                             });
                         }
                         content.push(RunContent::Drawing(drawing));
                         modeled_children += 1;
+                    } else if action == RunChildAction::Ruby {
+                        let (raw, mapped) =
+                            if let (Some(cursor), Some(start)) = (cursor, event_start) {
+                                cursor.capture_element(reader, e, start)?
+                            } else {
+                                (capture_element(reader, e)?, None)
+                            };
+                        let mut ruby_facts = ParsedWordRubyFacts::default();
+                        match crate::ruby::CT_Ruby::from_captured_with_texts(
+                            raw,
+                            &prefixes,
+                            mapped.as_ref(),
+                            text_facts.as_ref().map(|_| &mut ruby_facts),
+                        )? {
+                            crate::ruby::RubyRead::Typed(ruby) => {
+                                if let Some(facts) = &mut text_facts {
+                                    facts.push(ParsedWordText {
+                                        drawing: None,
+                                        ruby: Some(ruby_facts),
+                                        content: content.len(),
+                                        encoded: 0..0,
+                                    });
+                                }
+                                content.push(RunContent::Ruby(ruby));
+                                modeled_children += 1;
+                            }
+                            crate::ruby::RubyRead::Raw(raw) => {
+                                extra_xml.push(raw);
+                                extra_xml_positions.push(Self::encode_raw_child_position(
+                                    modeled_children,
+                                    false,
+                                    false,
+                                ));
+                            }
+                        }
                     } else if action == RunChildAction::CommentReference {
                         let raw = capture_element(reader, e)?;
                         let mut source = Reader::from_reader(raw.as_slice());
@@ -11481,7 +12465,10 @@ impl CT_R {
                     )?;
                 }
                 RunContent::Field(_) => {
-                    // Field runs are serialized at the paragraph level as <w:fldSimple>
+                    // Field runs are serialized at the paragraph or ruby-container level.
+                }
+                RunContent::Ruby(ruby) => {
+                    ruby.write_xml_role(writer, role, child_context, emission, word_capture)?;
                 }
                 RunContent::FootnoteRef { id, custom_mark } => {
                     let mut buf = itoa::Buffer::new();
@@ -12508,7 +13495,17 @@ fn parse_simple_field_body(
                         None,
                         child_input.as_ref(),
                     )?;
-                    if let Some(text) = simple_result_run_display(&run_raw, &child_prefixes)? {
+                    let run_display = if run
+                        .content
+                        .iter()
+                        .any(|content| matches!(content, RunContent::Ruby(_)))
+                    {
+                        let text = cached_run_display(&run);
+                        (!text.is_empty()).then_some(text)
+                    } else {
+                        simple_result_run_display(&run_raw, &child_prefixes)?
+                    };
+                    if let Some(text) = run_display {
                         cached_result.push_str(&text);
                         cached_segments.push(CachedDisplaySegment {
                             run_index: result_run_index,
@@ -12953,6 +13950,29 @@ fn replace_ordered_result_text(
                     child.normalize_cached_result_owner_in(work)?;
                     written = true;
                     next.push(RunContent::Field(child));
+                }
+                RunContent::Ruby(ruby) => {
+                    if ruby_contains_locked_descendant_field(&ruby) {
+                        return Err(OxmlError::InvalidValue(
+                            "ordered text override reaches a locked nested field owner".into(),
+                        ));
+                    }
+                    if !written {
+                        let start = next.len();
+                        next.extend(replacement.iter().cloned());
+                        if let [AcceptedRunPathSegment::Run(index)] = path.segments()
+                            && let Some(produced) = produced.as_deref_mut()
+                        {
+                            for (slot, origin) in &replacement_inputs {
+                                produced.push(TemplateProducedText {
+                                    run: *index,
+                                    content: start + slot,
+                                    origin: origin.clone(),
+                                });
+                            }
+                        }
+                        written = true;
+                    }
                 }
                 other => next.push(other),
             }
@@ -14460,7 +15480,8 @@ fn complex_field_events(
         let name = root.name();
         let properties = !empty && is_word_element(name.as_ref(), b"rPr", &prefixes);
         let text = !empty && is_word_element(name.as_ref(), b"t", &prefixes);
-        let modeled = properties
+        let is_ruby = !empty && is_word_element(name.as_ref(), b"ruby", &prefixes);
+        let mut modeled = properties
             || text
             || (!empty
                 && [b"delText".as_slice(), b"drawing", b"commentReference"]
@@ -14481,6 +15502,25 @@ fn complex_field_events(
             let value = crate::xml_text::read_element_text(&mut reader, root.name());
             note_mark_empty = value.is_empty();
         } else {
+            if !empty {
+                reader.read_to_end_into(root.name(), &mut Vec::new())?;
+            }
+            if is_ruby {
+                let end = reader.buffer_position() as usize;
+                let slice = &raw[before..end];
+                let retained_raw =
+                    run.extra_xml
+                        .iter()
+                        .zip(&run.extra_xml_positions)
+                        .any(|(extra, at)| {
+                            !CT_R::raw_child_is_root_attributes(*at)
+                                && CT_R::raw_child_position(*at) == ordinal
+                                && extra.as_slice() == slice
+                        });
+                if !retained_raw && matches!(run.content.get(typed), Some(RunContent::Ruby(_))) {
+                    modeled = true;
+                }
+            }
             if modeled && !properties {
                 typed += 1;
                 note_mark_empty = empty
@@ -14488,9 +15528,6 @@ fn complex_field_events(
                         || is_word_element(name.as_ref(), b"endnoteReference", &prefixes))
                     && optional_word_attribute(&root, b"customMarkFollows", &prefixes)
                         .is_some_and(|value| matches!(value.as_str(), "1" | "true"));
-            }
-            if !empty {
-                reader.read_to_end_into(root.name(), &mut Vec::new())?;
             }
         }
         if let Some(sources) = &mut sources {
@@ -14735,7 +15772,6 @@ fn complete_complex_result_geometry(
         content_controls,
         revisions,
         hyperlinks,
-        rubies,
         ..
     } = projection;
     let FieldSource::Parsed {
@@ -14809,9 +15845,6 @@ fn complete_complex_result_geometry(
                             && !(link.run_start > *separate && link.run_end <= end)
                             && !(link.run_start <= start && link.run_end > end)
                     })
-                    || rubies
-                        .iter()
-                        .any(|ruby| ruby.base_start <= end && ruby.base_end > start)
                     || bookmark_markers.iter().any(|marker| {
                         if marker.run_index <= start || marker.run_index > end {
                             return false;
@@ -15541,7 +16574,6 @@ pub(crate) fn inline_field_paragraph_from_facts(
         content_controls: &mut paragraph.content_controls,
         revisions: &mut paragraph.revisions,
         hyperlinks: &mut paragraph.hyperlinks,
-        rubies: &mut paragraph.rubies,
         word_prefixes: prefixes,
         inline_complete_only: complete_only,
         run_coverage: Some(&mut run_coverage),
@@ -15770,7 +16802,6 @@ struct ComplexFieldProjection<'a> {
     content_controls: &'a mut Vec<(usize, usize, usize, CT_Sdt)>,
     revisions: &'a mut Vec<(usize, usize, CT_Revision)>,
     hyperlinks: &'a mut Vec<HyperlinkSpan>,
-    rubies: &'a mut Vec<CT_Ruby>,
     word_prefixes: &'a [String],
 }
 
@@ -15793,7 +16824,6 @@ fn project_complex_fields(projection: ComplexFieldProjection<'_>) -> Result<bool
         content_controls,
         revisions,
         hyperlinks,
-        rubies,
         word_prefixes,
     } = projection;
     if runs.len() != run_sources.len() {
@@ -15979,21 +17009,28 @@ fn project_complex_fields(projection: ComplexFieldProjection<'_>) -> Result<bool
                 }
                 ComplexFieldEvent::Result(content_index) => {
                     let content = &runs[run_index].content[content_index];
-                    let display = match content {
+                    let display: Cow<'_, str> = match content {
                         // The old field scanner does not publish unwrapped
                         // deletion text as a stored field display.
-                        RunContent::DeletedText(_) => "",
-                        RunContent::Break(BreakType::Page) => "\u{000c}",
-                        RunContent::Break(BreakType::Column) => "\u{000b}",
-                        _ => field_result_content_text(content),
+                        RunContent::DeletedText(_) => Cow::Borrowed(""),
+                        RunContent::Break(BreakType::Page) => Cow::Borrowed("\u{000c}"),
+                        RunContent::Break(BreakType::Column) => Cow::Borrowed("\u{000b}"),
+                        RunContent::Ruby(ruby) => {
+                            let mut text = String::new();
+                            for base in ruby.base_runs() {
+                                append_cached_run_display(base, &mut text);
+                            }
+                            Cow::Owned(text)
+                        }
+                        _ => Cow::Borrowed(field_result_content_text(content)),
                     };
                     for field in &mut stack {
                         if field.separate_run.is_some() {
-                            field.cached_result.push_str(display);
+                            field.cached_result.push_str(&display);
                             push_cached_display_segment(
                                 &mut field.cached_segments,
                                 run_index,
-                                display,
+                                &display,
                                 runs[run_index].properties.as_ref(),
                             );
                         }
@@ -16462,7 +17499,12 @@ fn project_complex_fields(projection: ComplexFieldProjection<'_>) -> Result<bool
                     .any(|link| link.run_start > start && link.run_end <= end)
                 || bookmark_markers
                     .iter()
-                    .any(|marker| marker.run_index > start && marker.run_index <= end));
+                    .any(|marker| marker.run_index > start && marker.run_index <= end)
+                || runs[start..=end].iter().any(|run| {
+                    run.content
+                        .iter()
+                        .any(|content| matches!(content, RunContent::Ruby(_)))
+                }));
         let mut owner_projection = ComplexFieldProjection {
             source_maps: source_maps.as_deref_mut(),
             inline_complete_only,
@@ -16481,7 +17523,6 @@ fn project_complex_fields(projection: ComplexFieldProjection<'_>) -> Result<bool
             content_controls,
             revisions,
             hyperlinks,
-            rubies,
             word_prefixes,
         };
         let owns_current_result = needs_current_owner
@@ -16701,7 +17742,6 @@ fn project_complex_fields(projection: ComplexFieldProjection<'_>) -> Result<bool
                 content_controls,
                 revisions,
                 hyperlinks,
-                rubies,
             },
         );
     }
@@ -17737,7 +18777,6 @@ struct ComplexFieldBoundariesMut<'a> {
     content_controls: &'a mut [(usize, usize, usize, CT_Sdt)],
     revisions: &'a mut [(usize, usize, CT_Revision)],
     hyperlinks: &'a mut [HyperlinkSpan],
-    rubies: &'a mut [CT_Ruby],
 }
 
 fn remap_complex_field_boundaries(
@@ -17753,7 +18792,6 @@ fn remap_complex_field_boundaries(
         content_controls,
         revisions,
         hyperlinks,
-        rubies,
     } = boundaries;
     let source_count = end - start + 1;
     let remap = |at: &mut usize| {
@@ -17797,10 +18835,6 @@ fn remap_complex_field_boundaries(
     }
     for (at, _, _) in revisions {
         remap(at);
-    }
-    for ruby in rubies {
-        remap(&mut ruby.base_start);
-        remap(&mut ruby.base_end);
     }
     for hyperlink in hyperlinks {
         let old_start = hyperlink.run_start;
@@ -17911,13 +18945,6 @@ pub struct CT_P {
     pub revisions: Vec<(usize, usize, CT_Revision)>,
     /// Typed OfficeMath projections keyed by `(run boundary, raw child slot)`.
     pub equations: Vec<(usize, usize, OfficeMath)>,
-    /// Ruby phonetic guides over half-open spans of [`Self::runs`].
-    ///
-    /// The base runs are ordinary paragraph runs, so text extraction, search
-    /// and redaction see them without knowing about ruby. The phonetic runs
-    /// stay inside the annotation, which is what keeps them out of every
-    /// text projection.
-    pub rubies: Vec<CT_Ruby>,
 }
 
 #[cfg(debug_assertions)]
@@ -17934,7 +18961,6 @@ impl Clone for CT_P {
             content_controls: self.content_controls.clone(),
             revisions: self.revisions.clone(),
             equations: self.equations.clone(),
-            rubies: self.rubies.clone(),
         };
         crate::document::note_model_clone(3, true, 0, 0);
         cloned
@@ -18459,6 +19485,11 @@ fn append_current_run_text(run: &CT_R, output: &mut String, field_result: bool) 
                 RunContent::Field(field) => {
                     if let Some(text) = field.effective_projected_text() {
                         output.push_str(&text);
+                    }
+                }
+                RunContent::Ruby(ruby) => {
+                    for base in ruby.base_runs() {
+                        append_current_run_text(base, output, true);
                     }
                 }
                 other => output.push_str(field_result_content_text(other)),
@@ -19229,7 +20260,6 @@ impl CT_P {
             content_controls: Vec::new(),
             revisions: Vec::new(),
             equations: Vec::new(),
-            rubies: Vec::new(),
         }
     }
 
@@ -19804,18 +20834,6 @@ impl CT_P {
                     );
                 }
                 let mut replacement = replacement;
-                // A zero logical payload must retain the last physical base of
-                // an excluded Ruby owner at its original anchor.
-                if replacement.is_empty()
-                    && self
-                        .rubies
-                        .iter()
-                        .any(|ruby| ruby.base_start == index && ruby.base_end == index + 1)
-                {
-                    let mut residual = self.runs[index].clone();
-                    residual.replace_content(Vec::new());
-                    return self.replace_accepted_run_segments(path, residual);
-                }
                 let count = replacement.len();
                 let new_len = self
                     .runs
@@ -19833,13 +20851,6 @@ impl CT_P {
                         OxmlError::InvalidValue("ordered owner boundary overflow".into())
                     })
                 };
-                for ruby in &self.rubies {
-                    if shifted(ruby.base_start)? >= shifted(ruby.base_end)? {
-                        return Err(OxmlError::InvalidValue(
-                            "ordered replacement collapsed Ruby base".into(),
-                        ));
-                    }
-                }
                 for hyperlink in &self.hyperlinks {
                     shifted(hyperlink.run_start)?;
                     shifted(hyperlink.run_end)?;
@@ -19850,11 +20861,6 @@ impl CT_P {
                     }
                 }
                 let hyperlinks = self.hyperlinks.clone();
-                let mut rubies = std::mem::take(&mut self.rubies);
-                for ruby in &mut rubies {
-                    ruby.base_start = shifted(ruby.base_start)?;
-                    ruby.base_end = shifted(ruby.base_end)?;
-                }
                 let revision_slots = self
                     .revisions
                     .iter()
@@ -19868,7 +20874,6 @@ impl CT_P {
                 let mut removed = vec![false; self.runs.len()];
                 removed[index + count] = true;
                 self.remove_runs_core(&removed, source_context)?;
-                self.rubies = rubies;
                 // Every boundary was checked against the prospective length above.
                 let shifted = |at: usize| if at > index { at - 1 + count } else { at };
                 self.hyperlinks = hyperlinks
@@ -20371,6 +21376,127 @@ impl CT_P {
         }
     }
 
+    /// Borrow the `ruby_index`-th ruby in this paragraph's accepted view
+    /// (preorder across accepted runs, descending into `rt` then `rubyBase`,
+    /// stopping at `Field`), along with its enclosing outer run property chain.
+    #[doc(hidden)]
+    pub fn accepted_ruby_with_outer_chain(
+        &self,
+        ruby_index: usize,
+    ) -> Option<(&CT_Ruby, Vec<CT_RPr>)> {
+        let mut remaining = ruby_index;
+        let mut chain = Vec::new();
+        for path in self.accepted_run_paths() {
+            let Some(run) = self.accepted_run(&path) else {
+                continue;
+            };
+            if let Some(found) = find_ruby_in_runs_with_outer_chain_inner(
+                std::slice::from_ref(run),
+                &mut remaining,
+                &mut chain,
+            ) {
+                return Some(found);
+            }
+        }
+        None
+    }
+
+    /// Update the properties of the `ruby_index`-th ruby in this paragraph's
+    /// accepted view using the exact same traversal order as
+    /// [`Self::accepted_ruby_with_outer_chain`].
+    #[doc(hidden)]
+    pub fn set_accepted_ruby_properties(
+        &mut self,
+        ruby_index: usize,
+        properties: crate::ruby::CT_RubyPr,
+    ) -> Result<()> {
+        properties.validate_for_publication()?;
+        let mut remaining = ruby_index;
+        let mut props = Some(properties);
+        for path in self.accepted_run_paths() {
+            let Some(mut run) = self.accepted_run(&path).cloned() else {
+                continue;
+            };
+            if set_ruby_properties_in_runs_inner(
+                std::slice::from_mut(&mut run),
+                &mut remaining,
+                &mut props,
+            ) {
+                if !self.replace_accepted_run(&path, run)? {
+                    return Err(OxmlError::InvalidValue(
+                        "accepted ruby owner path disappeared".into(),
+                    ));
+                }
+                return Ok(());
+            }
+        }
+        Err(OxmlError::InvalidValue(
+            "paragraph ruby index is out of range".into(),
+        ))
+    }
+
+    /// Borrow the `field_index`-th current field in this paragraph's preorder
+    /// field inventory, along with its enclosing outer run property chain and
+    /// whether any enclosing ancestor field is locked.
+    #[doc(hidden)]
+    pub fn current_field_with_outer_chain(
+        &self,
+        field_index: usize,
+    ) -> Option<(&Field, Vec<CT_RPr>, bool)> {
+        let mut remaining = field_index;
+        let mut chain = Vec::new();
+        for path in self.accepted_run_paths() {
+            let Some(run) = self.accepted_run(&path) else {
+                continue;
+            };
+            if let Some(found) = find_current_field_in_runs_inner(
+                std::slice::from_ref(run),
+                &mut remaining,
+                &mut chain,
+                false,
+            ) {
+                return Some(found);
+            }
+        }
+        None
+    }
+
+    /// Update the properties of the `ruby_index`-th ruby inside the
+    /// `field_index`-th current field of this paragraph.
+    #[doc(hidden)]
+    pub fn set_current_field_ruby_properties(
+        &mut self,
+        field_index: usize,
+        ruby_index: usize,
+        properties: crate::ruby::CT_RubyPr,
+    ) -> Result<()> {
+        properties.validate_for_publication()?;
+        let mut remaining = field_index;
+        let mut props = Some(properties);
+        for path in self.accepted_run_paths() {
+            let Some(mut run) = self.accepted_run(&path).cloned() else {
+                continue;
+            };
+            if set_current_field_ruby_in_runs_inner(
+                std::slice::from_mut(&mut run),
+                &mut remaining,
+                ruby_index,
+                false,
+                &mut props,
+            )? {
+                if !self.replace_accepted_run(&path, run)? {
+                    return Err(OxmlError::InvalidValue(
+                        "current field owner path disappeared".into(),
+                    ));
+                }
+                return Ok(());
+            }
+        }
+        Err(OxmlError::InvalidValue(
+            "paragraph field index is out of range".into(),
+        ))
+    }
+
     /// Whether the paragraph has no child at all, attributes aside.
     pub(crate) fn has_no_children(&self) -> bool {
         self.runs.is_empty()
@@ -20380,7 +21506,6 @@ impl CT_P {
             && self.content_controls.is_empty()
             && self.revisions.is_empty()
             && self.equations.is_empty()
-            && self.rubies.is_empty()
             && self
                 .extra_xml
                 .iter()
@@ -20572,7 +21697,6 @@ impl CT_P {
             let new_index = suffix.filter(|_| *at > run_index).unwrap_or(*prefix);
             *slot = hyperlink_revision_slot(new_index);
         }
-        self.shift_ruby_spans_for_insert(run_index);
         self.runs.insert(run_index, run);
         self.refresh_bookmark_projection()
     }
@@ -20633,7 +21757,6 @@ impl CT_P {
                 hyperlink.run_end += 1;
             }
         }
-        self.shift_ruby_spans_for_insert(inserted);
         self.runs.insert(inserted, tail);
         if self.refresh_bookmark_projection() {
             Ok(inserted)
@@ -20646,22 +21769,6 @@ impl CT_P {
     ///
     /// Hyperlink spans are left to the caller, which decides whether the new
     /// run joins or splits them.
-    /// Move every ruby span across one run inserted at `inserted`.
-    ///
-    /// A span that starts at or after the insertion point moves whole, and a
-    /// span that already contains the point grows by one run, which is the
-    /// rule `w:hyperlink` spans follow beside this call.
-    fn shift_ruby_spans_for_insert(&mut self, inserted: usize) {
-        for ruby in &mut self.rubies {
-            if ruby.base_start >= inserted {
-                ruby.base_start += 1;
-                ruby.base_end += 1;
-            } else if ruby.base_end >= inserted {
-                ruby.base_end += 1;
-            }
-        }
-    }
-
     fn shift_run_boundaries_from(&mut self, run_index: usize) {
         for marker in &mut self.comment_ranges {
             match marker {
@@ -21203,12 +22310,6 @@ impl CT_P {
             *position = boundary_map[old_boundary];
             *raw_before = raw_prefixes[old_boundary] + (*raw_before).min(raw_counts[old_boundary]);
         }
-        for ruby in &mut self.rubies {
-            ruby.base_start = boundary_map[ruby.base_start.min(old_run_count)];
-            ruby.base_end = boundary_map[ruby.base_end.min(old_run_count)];
-        }
-        // An annotation over no base run is not written, so drop it.
-        self.rubies.retain(|ruby| ruby.base_start < ruby.base_end);
         let old_hyperlinks = std::mem::take(&mut self.hyperlinks);
         let mut hyperlink_map = vec![None; old_hyperlinks.len()];
         for (old_index, mut hyperlink) in old_hyperlinks.into_iter().enumerate() {
@@ -21988,6 +23089,17 @@ impl CT_P {
 
     /// The bookmark markers a reparse of this paragraph's own XML reads.
     fn bookmark_projection(&self) -> Option<Vec<BookmarkMarker>> {
+        if self.bookmark_markers.is_empty()
+            && self.extra_xml.is_empty()
+            && self.content_controls.is_empty()
+            && self.revisions.is_empty()
+            && self
+                .hyperlinks
+                .iter()
+                .all(|hyperlink| hyperlink.extra_xml.is_empty())
+        {
+            return Some(Vec::new());
+        }
         let mut word_prefixes = vec![
             "w".to_owned(),
             format!("\0r\0{R_NS}"),
@@ -22011,7 +23123,29 @@ impl CT_P {
         }
         let mut raw = Vec::new();
         if self.to_xml(&mut Writer::new(&mut raw)).is_err() {
-            return None;
+            // An unsaved newly authored ruby may still have pending default
+            // properties until staged publication. Replacing only those
+            // incomplete ruby items inside a shadow copy preserves run count
+            // and bookmark boundaries without mutating the live paragraph.
+            let mut shadow = self.clone();
+            let mut substituted = false;
+            for run in &mut shadow.runs {
+                for content in &mut run.content {
+                    if let RunContent::Ruby(ruby) = content
+                        && ruby.needs_property_completion()
+                    {
+                        *content = RunContent::Text(CT_Text::new(""));
+                        substituted = true;
+                    }
+                }
+            }
+            if !substituted {
+                return None;
+            }
+            raw.clear();
+            if shadow.to_xml(&mut Writer::new(&mut raw)).is_err() {
+                return None;
+            }
         }
         let mut reader = Reader::from_reader(raw.as_slice());
         reader.config_mut().trim_text(false);
@@ -22330,7 +23464,6 @@ impl CT_P {
         let mut retain_wrapper_frame = false;
         let mut content_controls = Vec::new();
         let mut revisions = Vec::new();
-        let mut rubies = Vec::new();
         let mut projected_run_count = 0usize;
         let mut tracked_run_count = 0usize;
         let mut buf = Vec::new();
@@ -22641,42 +23774,6 @@ impl CT_P {
                             if preserved_raw_before.is_some() {
                                 extra_xml.push((run_start, raw));
                             }
-                        }
-                    } else if is_word_element(name.as_ref(), b"ruby", &prefixes) {
-                        let raw = capture_element(reader, e)?;
-                        let mut base_texts = Vec::new();
-                        let parsed = if text_facts.is_some() {
-                            let mapped = control_facts.as_deref().and_then(|facts| {
-                                facts.field_input(
-                                    reader,
-                                    event_start..reader.buffer_position(),
-                                    &raw,
-                                )
-                            });
-                            CT_Ruby::from_raw_with_texts(
-                                &raw,
-                                &prefixes,
-                                mapped.as_ref(),
-                                Some(&mut base_texts),
-                            )?
-                        } else {
-                            CT_Ruby::from_raw(&raw, &prefixes)?
-                        };
-                        if let Some((mut ruby, base_runs)) = parsed {
-                            if let Some(maps) = &mut projection_maps
-                                && maps.text_facts_enabled
-                            {
-                                maps.texts.extend(base_texts);
-                            }
-                            ruby.base_start = runs.len();
-                            ruby.base_end = runs.len() + base_runs.len();
-                            projected_run_count += base_runs.len();
-                            tracked_run_count += base_runs.len();
-                            run_sources.extend(base_runs.iter().map(|_| None));
-                            runs.extend(base_runs);
-                            rubies.push(ruby);
-                        } else {
-                            extra_xml.push((runs.len(), raw));
                         }
                     } else if is_word_element(name.as_ref(), b"fldSimple", &prefixes) {
                         let prepared_header = if source_facts.is_none() {
@@ -23031,7 +24128,6 @@ impl CT_P {
             content_controls: &mut content_controls,
             revisions: &mut revisions,
             hyperlinks: &mut hyperlinks,
-            rubies: &mut rubies,
             word_prefixes,
         })?;
         if let (Some(output), Some(maps)) = (nested_maps, projection_maps.as_ref())
@@ -23190,7 +24286,6 @@ impl CT_P {
             content_controls,
             revisions,
             equations,
-            rubies,
         })
     }
 
@@ -23464,8 +24559,6 @@ impl CT_P {
 
         let mut current_hyperlink: Option<usize> = None;
         let mut hyperlink_scope: Option<(RootBindingScope, GeneratedWordName<'_>)> = None;
-        let mut current_ruby: Option<usize> = None;
-        let mut ruby_scope = None;
         let mut written_field_owner = None;
         let mut written_span_end = 0;
         for (run_idx, run) in self.runs.iter().enumerate() {
@@ -23473,16 +24566,6 @@ impl CT_P {
                 continue;
             }
             let in_hl = hyperlink_runs.get(&run_idx).copied();
-
-            // A ruby annotation wraps its base runs, so it closes before any
-            // paragraph boundary content that sits between two runs.
-            if let Some(ruby_index) = current_ruby
-                && self.rubies[ruby_index].base_end == run_idx
-            {
-                self.rubies[ruby_index].write_end(writer, role, source_context, emission)?;
-                current_ruby = None;
-                ruby_scope = None;
-            }
 
             // Paragraph boundary content is a sibling of the hyperlink.
             if current_hyperlink.is_some() && current_hyperlink != in_hl {
@@ -23734,21 +24817,6 @@ impl CT_P {
 
             written_field_owner = None;
 
-            if current_ruby.is_none()
-                && let Some(ruby_index) = self
-                    .rubies
-                    .iter()
-                    .position(|ruby| ruby.base_start == run_idx && ruby.base_end > run_idx)
-            {
-                ruby_scope = Some(self.rubies[ruby_index].write_start(
-                    writer,
-                    role,
-                    source_context,
-                    emission,
-                )?);
-                current_ruby = Some(ruby_index);
-            }
-
             if let Some(hyperlink_index) = current_hyperlink {
                 run.write_xml_role(
                     writer,
@@ -23770,11 +24838,6 @@ impl CT_P {
             }
         }
 
-        if let Some(ruby_index) = current_ruby {
-            self.rubies[ruby_index].write_end(writer, role, source_context, emission)?;
-        }
-
-        drop(ruby_scope);
         // Close any remaining open hyperlink
         if let Some(hyperlink_index) = current_hyperlink {
             write_hyperlink_boundary(
@@ -24034,10 +25097,6 @@ impl CT_P {
                 &self.hyperlinks,
             ) || self.extra_xml.iter().any(|(at, _)| inside(*at))
                 || self.equations.iter().any(|(at, _, _)| inside(*at))
-                || self
-                    .rubies
-                    .iter()
-                    .any(|ruby| ruby.base_start < end && ruby.base_end > run_idx)
                 || self.hyperlinks.iter().any(|hyperlink| {
                     hyperlink
                         .extra_xml
@@ -27194,6 +28253,38 @@ fn update_simple_field_source<'a>(
                 } else if cached_changed
                     && depth == 2
                     && parent_is_word_run
+                    && is_word_element(element.name().as_ref(), b"ruby", &prefixes)
+                {
+                    let ruby_raw = capture_element(&mut reader, &element)?;
+                    match crate::ruby::CT_Ruby::from_captured_with_texts(
+                        ruby_raw, &prefixes, None, None,
+                    )? {
+                        crate::ruby::RubyRead::Typed(ruby) => {
+                            if ruby_contains_locked_descendant_field(&ruby) {
+                                return Err(OxmlError::InvalidValue(
+                                    "scalar field override reaches a locked nested field owner"
+                                        .into(),
+                                ));
+                            }
+                            if !wrote_result {
+                                write_field_result_content_with_binding(
+                                    &mut writer,
+                                    &field.cached_result,
+                                    !inherited.iter().any(|prefix| prefix == "w"),
+                                    work,
+                                )?;
+                                wrote_result = true;
+                            }
+                        }
+                        crate::ruby::RubyRead::Raw(ruby_raw) => {
+                            if source_plan.is_none() {
+                                std::io::Write::write_all(writer.get_mut(), &ruby_raw)?;
+                            }
+                        }
+                    }
+                } else if cached_changed
+                    && depth == 2
+                    && parent_is_word_run
                     && (is_word_element(element.name().as_ref(), b"tab", &prefixes)
                         || is_word_element(element.name().as_ref(), b"br", &prefixes))
                 {
@@ -27847,6 +28938,7 @@ fn cached_runs_need_typed_projection(runs: &[CT_R]) -> bool {
                         | RunContent::EndnoteRef { .. }
                         | RunContent::CommentReference { .. }
                         | RunContent::Field(_)
+                        | RunContent::Ruby(_)
                         | RunContent::SpecialCharacter(_)
                 )
             })
@@ -36624,13 +37716,21 @@ mod tests {
         }
         let mut paragraph = super::CT_P::new();
         if route == "ruby" {
-            paragraph.runs.push(super::CT_R::new("base"));
-            paragraph.rubies.push(crate::ruby::CT_Ruby {
-                ruby_text: vec![run],
-                base_start: 0,
-                base_end: 1,
-                ..Default::default()
-            });
+            let mut outer = super::CT_R::new("");
+            outer.content = vec![super::RunContent::Ruby(crate::ruby::CT_Ruby::from_parts(
+                Some(crate::ruby::CT_RubyPr {
+                    align: Some(crate::ruby::ST_RubyAlign::Center),
+                    hps: Some(crate::units::HalfPoint(10)),
+                    hps_raise: Some(22),
+                    hps_base_text: Some(crate::units::HalfPoint(22)),
+                    language: Some("ja-JP".to_owned()),
+                    dirty: None,
+                    raw_xml: Vec::new(),
+                }),
+                vec![run],
+                vec![super::CT_R::new("base")],
+            ))];
+            paragraph.runs.push(outer);
             return paragraph;
         }
         let mut inner = empty_control();
@@ -36818,10 +37918,47 @@ mod tests {
                 super::CT_P::new()
             };
             if route == "ruby" {
-                paragraph.rubies[0].properties = Some(crate::ruby::CT_RubyPr {
+                let props = crate::ruby::CT_RubyPr {
                     language: Some(value.clone()),
                     ..Default::default()
-                });
+                };
+                for role in [
+                    super::XmlWriteRole::Source,
+                    super::XmlWriteRole::Publication,
+                ] {
+                    let context = [("w", "urn:foreign"), ("q", crate::namespace::W_NS)];
+                    let scope = (role == super::XmlWriteRole::Source).then_some(context.as_slice());
+                    let mut reference = quick_xml::Writer::new(Vec::new());
+                    props.to_xml(&mut reference, role, scope, None).unwrap();
+                    let expected = reference.into_inner();
+                    let full = super::WordOperationWork::model_field(&field).unwrap();
+                    let emission = full.field_xml_emission();
+                    let mut output = quick_xml::Writer::new(full.normalized_output(None));
+                    props
+                        .to_xml(&mut output, role, scope, Some(&emission))
+                        .unwrap();
+                    let actual = output.into_inner().into_mapped_parts().0;
+                    assert_eq!(actual, expected);
+                    let encoded = quick_xml::escape::escape(&value);
+                    let first_escaped = actual
+                        .windows(encoded.len())
+                        .position(|bytes| bytes == encoded.as_bytes())
+                        .unwrap();
+                    let bounded = super::WordOperationWork::model_field(&field).unwrap();
+                    bounded.normalized_output.lock().unwrap().allowance =
+                        first_escaped + encoded.len() - 1;
+                    let emission = bounded.field_xml_emission();
+                    super::WORD_LARGE_EVENT_ATTRIBUTE_MATERIALIZATIONS.set(0);
+                    let mut output = quick_xml::Writer::new(bounded.normalized_output(None));
+                    assert!(
+                        props
+                            .to_xml(&mut output, role, scope, Some(&emission))
+                            .is_err()
+                    );
+                    assert!(bounded.resource_refused());
+                    assert_eq!(super::WORD_LARGE_EVENT_ATTRIBUTE_MATERIALIZATIONS.get(), 0);
+                }
+                continue;
             } else if matches!(route, "font" | "font_raw" | "lang") {
                 let mut run = super::CT_R::new("leaf");
                 run.properties = Some(super::CT_RPr {
@@ -44851,14 +45988,18 @@ mod tests {
     #[test]
     fn ruby_mutation_source_round_trips_under_explicit_context() {
         let xml = format!(
-            r#"<w:p xmlns:w="{w}"><w:r><w:t>base</w:t></w:r><w:ruby><w:rubyPr><w:rubyAlign w:val="center"/></w:rubyPr><w:rt><w:r><w:t>read</w:t></w:r></w:rt><w:rubyBase><w:r><w:t>base</w:t></w:r></w:rubyBase></w:ruby></w:p>"#,
+            r#"<w:p xmlns:w="{w}"><w:r><w:t>base</w:t></w:r><w:r><w:ruby><w:rubyPr><w:rubyAlign w:val="center"/><w:hps w:val="10"/><w:hpsRaise w:val="22"/><w:hpsBaseText w:val="22"/><w:lid w:val="ja-JP"/></w:rubyPr><w:rt><w:r><w:t>read</w:t></w:r></w:rt><w:rubyBase><w:r><w:t>base</w:t></w:r></w:rubyBase></w:ruby></w:r></w:p>"#,
             w = crate::namespace::W_NS
         );
         let mut paragraph = CT_P::from_xml_fragment_checked(xml.as_bytes()).unwrap();
-        let ruby = paragraph.rubies.first_mut().expect("ruby annotation");
-        ruby.ruby_text = vec![CT_R::new("changed")];
-        ruby.properties.as_mut().expect("ruby properties").align =
-            Some(crate::ruby::ST_RubyAlign::DistributeSpace);
+        let RunContent::Ruby(ruby) = &mut paragraph.runs[1].content[0] else {
+            panic!("ruby annotation");
+        };
+        *ruby.ruby_text_mut() = vec![CT_R::new("changed")];
+        ruby.properties_mut()
+            .as_mut()
+            .expect("ruby properties")
+            .align = Some(crate::ruby::ST_RubyAlign::DistributeSpace);
         let context = [("w", crate::namespace::W_NS)];
         let mut output = Vec::new();
         paragraph
@@ -44887,13 +46028,15 @@ mod tests {
             .as_bytes(),
         )
         .unwrap();
-        let ruby = reopened.rubies.first().expect("reopened ruby annotation");
+        let RunContent::Ruby(ruby) = &reopened.runs[1].content[0] else {
+            panic!("reopened ruby annotation");
+        };
         assert_eq!(
-            ruby.ruby_text.iter().map(CT_R::text).collect::<String>(),
+            ruby.ruby_text().iter().map(CT_R::text).collect::<String>(),
             "changed"
         );
         assert_eq!(
-            ruby.properties.as_ref().expect("reopened properties").align,
+            ruby.properties().expect("reopened properties").align,
             Some(crate::ruby::ST_RubyAlign::DistributeSpace)
         );
         let mut second = Vec::new();
@@ -47915,10 +49058,13 @@ mod tests {
         ] {
             for default in [None, Some("urn:changed-default")] {
                 let xml = format!(
-                    r#"<a:p xmlns:a="{word}"{outer}><a:ruby{ruby_scope}><a:rubyPr{property_scope}><producerOnly{child_scope}/></a:rubyPr><a:rt><a:r><a:t>read</a:t></a:r></a:rt><a:rubyBase><a:r><a:t>base</a:t></a:r></a:rubyBase><producerTail{child_scope}/></a:ruby></a:p>"#
+                    r#"<a:p xmlns:a="{word}"{outer}><a:r><a:ruby{ruby_scope}><a:rubyPr{property_scope}><producerOnly{child_scope}/></a:rubyPr><a:rt><a:r><a:t>read</a:t></a:r></a:rt><a:rubyBase><a:r><a:t>base</a:t></a:r></a:rubyBase><producerTail{child_scope}/></a:ruby></a:r></a:p>"#
                 );
                 let paragraph = CT_P::from_xml_fragment_checked(xml.as_bytes()).unwrap();
-                assert_eq!(paragraph.rubies.len(), 1);
+                assert!(matches!(
+                    paragraph.runs[0].content.as_slice(),
+                    [RunContent::Ruby(_)]
+                ));
                 let original = paragraph.clone();
                 let mut document = crate::document::CT_Document::new();
                 if let Some(default) = default {
@@ -47946,7 +49092,7 @@ mod tests {
             }
         }
         let xml = format!(
-            r#"<a:p xmlns:a="{word}" xmlns:q="urn:outer"><a:ruby><a:rubyPr xmlns:q="urn:property" xmlns:w="urn:foreign"><q:producerOnly/><w:producerOnly/></a:rubyPr><a:rt><a:r><a:t>read</a:t></a:r></a:rt><a:rubyBase><a:r><a:t>base</a:t></a:r></a:rubyBase><q:producerTail/></a:ruby></a:p>"#
+            r#"<a:p xmlns:a="{word}" xmlns:q="urn:outer"><a:r><a:ruby><a:rubyPr xmlns:q="urn:property" xmlns:w="urn:foreign"><q:producerOnly/><w:producerOnly/></a:rubyPr><a:rt><a:r><a:t>read</a:t></a:r></a:rt><a:rubyBase><a:r><a:t>base</a:t></a:r></a:rubyBase><q:producerTail/></a:ruby></a:r></a:p>"#
         );
         let paragraph = CT_P::from_xml_fragment_checked(xml.as_bytes()).unwrap();
         let mut document = crate::document::CT_Document::new();
@@ -47961,21 +49107,24 @@ mod tests {
             raw_names(&document.to_xml().unwrap())
         );
         let xml = format!(
-            r#"<w:p xmlns:w="{word}"><w:ruby><w:rubyPr><w:producerOnly w:val="1"/></w:rubyPr><w:rt><w:r><w:t>read</w:t></w:r></w:rt><w:rubyBase><w:r><w:t>base</w:t></w:r></w:rubyBase><w:producerTail/></w:ruby></w:p>"#
+            r#"<w:p xmlns:w="{word}"><w:r><w:ruby><w:rubyPr><w:producerOnly w:val="1"/></w:rubyPr><w:rt><w:r><w:t>read</w:t></w:r></w:rt><w:rubyBase><w:r><w:t>base</w:t></w:r></w:rubyBase><w:producerTail/></w:ruby></w:r></w:p>"#
         );
         let paragraph = CT_P::from_xml_fragment_checked(xml.as_bytes()).unwrap();
+        let RunContent::Ruby(parsed_ruby) = &paragraph.runs[0].content[0] else {
+            panic!("run-owned ruby")
+        };
         assert_eq!(
-            paragraph.rubies[0].properties.as_ref().unwrap().raw_xml[0],
+            parsed_ruby.properties().unwrap().raw_xml[0],
             br#"<w:producerOnly w:val="1"/>"#
         );
-        assert_eq!(paragraph.rubies[0].raw_xml[0], b"<w:producerTail/>");
-        // Ruby-only results retain the existing flat/opaque cache contract.
+        assert_eq!(parsed_ruby.raw_xml()[0], b"<w:producerTail/>");
+        // Run-owned ruby inside a simple field result retires on scalar override.
         let xml = format!(
-            r#"<w:p xmlns:w="{word}"><w:fldSimple w:instr="PRODUCER"><w:ruby><w:rubyPr><producerOnly/></w:rubyPr><w:rt><w:r><w:t>read</w:t></w:r></w:rt><w:rubyBase><w:r><w:t>base</w:t></w:r></w:rubyBase></w:ruby></w:fldSimple></w:p>"#
+            r#"<w:p xmlns:w="{word}"><w:fldSimple w:instr="PRODUCER"><w:r><w:ruby><w:rubyPr><producerOnly/></w:rubyPr><w:rt><w:r><w:t>read</w:t></w:r></w:rt><w:rubyBase><w:r><w:t>base</w:t></w:r></w:rubyBase></w:ruby></w:r></w:fldSimple></w:p>"#
         );
         let mut paragraph = CT_P::from_xml_fragment_checked(xml.as_bytes()).unwrap();
         let field = parsed_field(&paragraph, 0);
-        assert!(field.cached_result_owner_projection().unwrap().is_none());
+        assert_eq!(field.cached_result, "base");
         let original_id = field.source_owner_id();
         let original_pair = field.source_replacement().unwrap().unwrap();
         assert_eq!(original_pair.0, original_pair.1);
@@ -47998,27 +49147,20 @@ mod tests {
             crate::document::BodyContent::Paragraph(Box::new(paragraph)),
         ));
         let output = document.to_xml().unwrap();
-        assert_eq!(raw_names(&output), vec![(b"producerOnly".to_vec(), None)]);
         let reopened = crate::document::CT_Document::from_xml(&output).unwrap();
         let crate::document::BodyContent::Paragraph(paragraph) = reopened.body.content[0].as_ref()
         else {
             panic!("paragraph")
         };
         assert_eq!(parsed_field(paragraph, 0).cached_result, "NEW");
-        assert!(
-            parsed_field(paragraph, 0)
-                .cached_result_owner_projection()
-                .unwrap()
-                .is_none()
-        );
-        assert!(String::from_utf8_lossy(&output).contains("<w:ruby>"));
 
-        // A prior deletion is an existing ordered-result trigger, retained
-        // outside the accepted scalar path while Ruby's base text changes.
+        // A prior deletion is an existing ordered-result trigger; scalar
+        // override retires the whole selected run-owned Ruby while preserving
+        // the deletion wrapper.
         let deletion =
             r#"<w:del w:id="40" w:author="Prior"><w:r><w:delText>hidden</w:delText></w:r></w:del>"#;
         let xml = format!(
-            r#"<w:p xmlns:w="{word}"><w:fldSimple w:instr="PRODUCER"><w:ruby><w:rubyPr><producerOnly/></w:rubyPr><w:rt><w:r><w:t>read</w:t></w:r></w:rt><w:rubyBase><w:r><w:t>base</w:t></w:r></w:rubyBase></w:ruby>{deletion}</w:fldSimple></w:p>"#
+            r#"<w:p xmlns:w="{word}"><w:fldSimple w:instr="PRODUCER"><w:r><w:ruby><w:rubyPr><producerOnly/></w:rubyPr><w:rt><w:r><w:t>read</w:t></w:r></w:rt><w:rubyBase><w:r><w:t>base</w:t></w:r></w:rubyBase></w:ruby></w:r>{deletion}</w:fldSimple></w:p>"#
         );
         let mut paragraph = CT_P::from_xml_fragment_checked(xml.as_bytes()).unwrap();
         let field = parsed_field(&paragraph, 0);
@@ -48027,7 +49169,10 @@ mod tests {
             .cached_result_owner_projection()
             .unwrap()
             .expect("existing deletion selects ordered cache");
-        assert_eq!(owner.rubies.len(), 1);
+        assert!(matches!(
+            owner.runs[0].content.as_slice(),
+            [RunContent::Ruby(_)]
+        ));
         assert_eq!(owner.revisions[0].2.id(), 40);
         assert_eq!(owner.revisions[0].2.author(), "Prior");
         let id = field.source_owner_id();
@@ -48044,6 +49189,7 @@ mod tests {
         assert_eq!(pair.0, original);
         assert_ne!(pair.0, pair.1);
         assert!(String::from_utf8_lossy(&pair.1).contains(deletion));
+        assert!(!String::from_utf8_lossy(&pair.1).contains("<w:ruby"));
         let mut document = crate::document::CT_Document::new();
         document
             .extra_namespaces
@@ -48052,7 +49198,6 @@ mod tests {
             crate::document::BodyContent::Paragraph(Box::new(paragraph)),
         ));
         let output = document.to_xml().unwrap();
-        assert_eq!(raw_names(&output), vec![(b"producerOnly".to_vec(), None)]);
         assert!(String::from_utf8_lossy(&output).contains(deletion));
         let reopened = crate::document::CT_Document::from_xml(&output).unwrap();
         let crate::document::BodyContent::Paragraph(paragraph) = reopened.body.content[0].as_ref()
@@ -48065,7 +49210,13 @@ mod tests {
             .cached_result_owner_projection()
             .unwrap()
             .expect("retained deletion keeps ordered cache");
-        assert_eq!(owner.rubies.len(), 1);
+        assert!(
+            !owner
+                .runs
+                .iter()
+                .flat_map(|r| &r.content)
+                .any(|c| matches!(c, RunContent::Ruby(_)))
+        );
         assert_eq!(owner.revisions[0].2.id(), 40);
         assert_eq!(owner.revisions[0].2.author(), "Prior");
         // Only complete roots establish empty-default knowledge.
@@ -48360,16 +49511,21 @@ mod tests {
         let mut raw_vectors = Vec::new();
         for namespace in [word, "urn:producer"] {
             let xml = format!(
-                r#"<a:p xmlns:a="{word}"><a:ruby xmlns:q="{namespace}"><a:rubyPr><q:producerOnly/></a:rubyPr><a:rt><a:r><a:t>read</a:t></a:r></a:rt><a:rubyBase><a:r><a:t>base</a:t></a:r></a:rubyBase></a:ruby></a:p>"#
+                r#"<a:p xmlns:a="{word}"><a:r><a:ruby xmlns:q="{namespace}"><a:rubyPr><q:producerOnly/></a:rubyPr><a:rt><a:r><a:t>read</a:t></a:r></a:rt><a:rubyBase><a:r><a:t>base</a:t></a:r></a:rubyBase></a:ruby></a:r></a:p>"#
             );
             let paragraph = CT_P::from_xml_fragment_checked(xml.as_bytes()).unwrap();
-            assert_eq!(paragraph.rubies.len(), 1);
-            let raw = &paragraph.rubies[0].properties.as_ref().unwrap().raw_xml[0];
+            let RunContent::Ruby(parsed_ruby) = &paragraph.runs[0].content[0] else {
+                panic!("run-owned ruby");
+            };
+            let raw = &parsed_ruby.properties().unwrap().raw_xml[0];
             assert!(String::from_utf8_lossy(raw).contains(&format!("xmlns:q=\"{namespace}\"")));
             raw_vectors.push(raw.clone());
             let before = paragraph.clone();
             let output = owner_bytes(&paragraph, XmlWriteRole::Publication);
-            assert_eq!(checked_owner(&output).rubies.len(), 1);
+            assert!(matches!(
+                checked_owner(&output).runs[0].content.as_slice(),
+                [RunContent::Ruby(_)]
+            ));
             assert_eq!(paragraph, before);
             assert_eq!(output, owner_bytes(&paragraph, XmlWriteRole::Publication));
         }

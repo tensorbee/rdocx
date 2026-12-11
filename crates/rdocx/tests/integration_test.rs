@@ -23084,20 +23084,21 @@ mod f266b_ruby_and_emphasis_typography {
         let mut annotated = document.add_paragraph("");
         {
             let index = annotated.add_ruby(RUBY_BASE, RUBY_TEXT);
-            {
-                let mut base = annotated
-                    .run_mut(0)
-                    .expect("the base run is a paragraph run");
-                base.set_slot_font(RunFontSlot::EastAsia, Some("Noto Sans JP"));
-                base.set_language_east_asia_value(Some("ja-JP"));
-                base.set_kern_value(Some(0.0));
-            }
             let ruby = annotated.ruby_mut(index).expect("the ruby was just added");
-            east_asian_run(&mut ruby.ruby_text[0].properties, "Noto Sans JP", "ja-JP");
-            ruby.properties = Some(rdocx::CT_RubyPr {
+            east_asian_run(
+                &mut ruby.base_runs_mut()[0].properties,
+                "Noto Sans JP",
+                "ja-JP",
+            );
+            east_asian_run(
+                &mut ruby.ruby_text_mut()[0].properties,
+                "Noto Sans JP",
+                "ja-JP",
+            );
+            *ruby.properties_mut() = Some(rdocx::CT_RubyPr {
                 align: Some(ST_RubyAlign::DistributeSpace),
                 hps: Some(HalfPoint(10)),
-                hps_raise: Some(HalfPoint(24)),
+                hps_raise: Some(24),
                 hps_base_text: Some(HalfPoint(22)),
                 language: Some("ja-JP".to_owned()),
                 dirty: None,
@@ -23317,10 +23318,10 @@ mod f266b_ruby_and_emphasis_typography {
             let mut paragraph = document.add_paragraph("");
             paragraph.add_run("before ");
             let index = paragraph.add_ruby(RUBY_BASE, RUBY_TEXT);
-            paragraph.ruby_mut(index).unwrap().properties = Some(rdocx::CT_RubyPr {
+            *paragraph.ruby_mut(index).unwrap().properties_mut() = Some(rdocx::CT_RubyPr {
                 align: Some(ST_RubyAlign::Center),
                 hps: Some(HalfPoint(10)),
-                hps_raise: Some(HalfPoint(22)),
+                hps_raise: Some(22),
                 hps_base_text: Some(HalfPoint(21)),
                 language: Some("ja-JP".to_owned()),
                 dirty: Some(false),
@@ -23332,44 +23333,62 @@ mod f266b_ruby_and_emphasis_typography {
         let xml = saved_document_xml(&saved);
         assert!(
             xml.contains(concat!(
-                r#"<w:ruby><w:rubyPr><w:rubyAlign w:val="center"/><w:hps w:val="10"/>"#,
+                r#"<w:r><w:ruby><w:rubyPr><w:rubyAlign w:val="center"/><w:hps w:val="10"/>"#,
                 r#"<w:hpsRaise w:val="22"/><w:hpsBaseText w:val="21"/><w:lid w:val="ja-JP"/>"#,
                 r#"<w:dirty w:val="false"/></w:rubyPr><w:rt><w:r><w:t>かんじ</w:t></w:r></w:rt>"#,
-                r#"<w:rubyBase><w:r><w:t>漢字</w:t></w:r></w:rubyBase></w:ruby>"#,
+                r#"<w:rubyBase><w:r><w:t>漢字</w:t></w:r></w:rubyBase></w:ruby></w:r>"#,
             )),
-            "the ruby writes in schema order with the fixed prefix: {xml}"
+            "the ruby writes under w:r in schema order with the fixed prefix: {xml}"
         );
 
         let reopened = Document::from_bytes(&saved).unwrap();
         let paragraphs = reopened.paragraphs();
         let ruby = paragraphs[0].ruby(0).expect("the ruby reopens typed");
-        assert_eq!(ruby.ruby_text.len(), 1);
-        assert_eq!(ruby.ruby_text[0].text(), RUBY_TEXT);
-        assert_eq!(ruby.base_range(), 1..2);
+        assert_eq!(ruby.ruby_text().len(), 1);
+        assert_eq!(ruby.ruby_text()[0].text(), RUBY_TEXT);
+        assert_eq!(ruby.base_runs().len(), 1);
+        assert_eq!(ruby.base_runs()[0].text(), RUBY_BASE);
+        let position = paragraphs[0].ruby_position(0).expect("ruby position");
         assert_eq!(
-            ruby.properties.as_ref().and_then(|p| p.hps_raise),
-            Some(HalfPoint(22))
+            position.run_path.segments(),
+            &[rdocx_oxml::text::AcceptedRunPathSegment::Run(1)]
         );
+        assert_eq!(position.content_index, 0);
+        assert_eq!(ruby.properties().and_then(|p| p.hps_raise), Some(22));
         assert_eq!(paragraphs[0].text(), format!("before {RUBY_BASE} after"));
 
-        // The same ruby behind a producer alias reads through that alias. A
-        // typed main-part edit then writes it back with the fixed `w:` prefix.
+        // The same ruby behind a producer alias reads through that alias under
+        // its actual Word run parent. A typed edit then writes it back with the
+        // fixed `w:` prefix.
         let aliased = producer_document(concat!(
-            r#"<w:p><q:ruby xmlns:q="http://schemas.openxmlformats.org/wordprocessingml/2006/main">"#,
+            r#"<w:p><w:r><q:ruby xmlns:q="http://schemas.openxmlformats.org/wordprocessingml/2006/main">"#,
+            r#"<q:rubyPr><q:rubyAlign w:val="center"/><q:hps w:val="10"/>"#,
+            r#"<q:hpsRaise w:val="22"/><q:hpsBaseText w:val="21"/><q:lid w:val="ja-JP"/></q:rubyPr>"#,
             r#"<q:rt><q:r><q:t>かんじ</q:t></q:r></q:rt>"#,
-            r#"<q:rubyBase><q:r><q:t>漢字</q:t></q:r></q:rubyBase></q:ruby></w:p>"#,
+            r#"<q:rubyBase><q:r><q:t>漢字</q:t></q:r></q:rubyBase></q:ruby></w:r></w:p>"#,
         ));
         let mut document = Document::from_bytes(&aliased).unwrap();
-        document
-            .paragraph_mut(0)
-            .expect("aliased ruby paragraph")
-            .add_run(" edited");
+        assert_eq!(document.paragraphs()[0].text(), RUBY_BASE);
+        {
+            let mut paragraph = document.paragraph_mut(0).expect("aliased ruby paragraph");
+            paragraph
+                .ruby_mut(0)
+                .expect("aliased ruby")
+                .properties_mut()
+                .as_mut()
+                .unwrap()
+                .align = Some(ST_RubyAlign::Left);
+            paragraph.add_run(" edited");
+        }
         let xml = saved_document_xml(&document.to_bytes().unwrap());
         assert!(
-            xml.contains(
-                r#"<w:ruby><w:rt><w:r><w:t>かんじ</w:t></w:r></w:rt><w:rubyBase><w:r><w:t>漢字</w:t></w:r></w:rubyBase></w:ruby>"#
-            ),
-            "an aliased producer ruby writes back with the fixed prefix: {xml}"
+            xml.contains(concat!(
+                r#"<w:r><w:ruby><w:rubyPr><w:rubyAlign w:val="left"/><w:hps w:val="10"/>"#,
+                r#"<w:hpsRaise w:val="22"/><w:hpsBaseText w:val="21"/><w:lid w:val="ja-JP"/></w:rubyPr>"#,
+                r#"<w:rt><w:r><w:t>かんじ</w:t></w:r></w:rt>"#,
+                r#"<w:rubyBase><w:r><w:t>漢字</w:t></w:r></w:rubyBase></w:ruby></w:r>"#,
+            )),
+            "an edited aliased producer ruby writes back with the fixed prefix under w:r: {xml}"
         );
     }
 
@@ -23377,12 +23396,13 @@ mod f266b_ruby_and_emphasis_typography {
     #[test]
     fn unmodelled_ruby_properties_survive_a_noop_save() {
         let source = producer_document(concat!(
-            r#"<w:p><w:ruby><w:rubyPr><w:hps w:val="10"/>"#,
+            r#"<w:p><w:r><w:ruby><w:rubyPr><w:hps w:val="10"/>"#,
             r#"<w:producerOnly w:val="1"/></w:rubyPr>"#,
-            r#"<w:rt><w:r><w:t>かんじ</w:t></w:r></w:rt>"#,
-            r#"<w:rubyBase><w:r><w:t>漢字</w:t></w:r></w:rubyBase></w:ruby></w:p>"#,
+            r#"<w:rt><w:r><q:t xmlns:q="http://schemas.openxmlformats.org/wordprocessingml/2006/main">かんじ</q:t></w:r></w:rt>"#,
+            r#"<w:rubyBase><w:r><w:t>漢字</w:t></w:r></w:rubyBase></w:ruby></w:r></w:p>"#,
         ));
         let mut document = Document::from_bytes(&source).unwrap();
+        assert_eq!(document.paragraphs()[0].text(), RUBY_BASE);
         let xml = saved_document_xml(&document.to_bytes().unwrap());
         assert!(
             xml.contains(r#"<w:producerOnly w:val="1"/>"#),
@@ -23400,9 +23420,9 @@ mod f266b_ruby_and_emphasis_typography {
                 let mut paragraph = document.add_paragraph("");
                 if with_ruby {
                     let index = paragraph.add_ruby(RUBY_BASE, RUBY_TEXT);
-                    paragraph.ruby_mut(index).unwrap().properties = Some(rdocx::CT_RubyPr {
+                    *paragraph.ruby_mut(index).unwrap().properties_mut() = Some(rdocx::CT_RubyPr {
                         hps: Some(HalfPoint(22)),
-                        hps_raise: Some(HalfPoint(120)),
+                        hps_raise: Some(120),
                         ..Default::default()
                     });
                 } else {
