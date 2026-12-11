@@ -1974,6 +1974,17 @@ pub struct ParagraphBlock {
     /// (`beforeAutospacing`, `afterAutospacing`, `contextualSpacing` and
     /// canonical resolved paragraph style ID).
     pub(crate) spacing_context: ParagraphSpacingContext,
+    /// Comment anchors recorded within this paragraph in tracked view.
+    pub(crate) comment_anchors: Vec<CommentAnchor>,
+}
+
+/// A comment anchor recorded within a paragraph during tracked layout.
+#[derive(Debug, Clone, PartialEq)]
+pub(crate) struct CommentAnchor {
+    pub id: i32,
+    pub line_index: usize,
+    pub start_x: f64,
+    pub end_x: f64,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -2234,6 +2245,7 @@ pub fn build_paragraph_block(
         reflow: None,
         content_offset_top: 0.0,
         spacing_context: ParagraphSpacingContext::default(),
+        comment_anchors: Vec::new(),
     };
     block.add_border_padding();
     block
@@ -2292,6 +2304,7 @@ mod tests {
             reflow: None,
             content_offset_top: 0.0,
             spacing_context: ParagraphSpacingContext::default(),
+            comment_anchors: Vec::new(),
         };
         assert!((block.content_height() - 26.0).abs() < 0.01);
         assert!((block.total_height() - 40.0).abs() < 0.01);

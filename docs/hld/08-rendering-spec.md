@@ -2193,13 +2193,29 @@ while retaining inherited decorations. This paint never changes stored XML.
 A legal paragraph change bar takes the first visible revision colour, then a
 revised paragraph mark, with property-only changes using black. Empty revision
 runs do not choose the bar. `ParagraphBlock::change_bar` stores its optional
-colour. `NoteLayout::revision_ranges` retains range and colour pairs through
+colour. Revision change bars render in the left margin at `0.72 pt` width
+(`min(margin_left / 2, 36 pt)` on margins of at least `12 pt`), matching Word
+All Markup. `NoteLayout::revision_ranges` retains range and colour pairs through
 note continuation splitting. Render-context, paragraph, table and field
 substitution identities include the style, so plain and legal warm results
 match fresh layout across body and related stories and caller font paths.
 Double underline uses two strokes of width `font_size / 24`, with centre
 offset `max(font_size / 12, 1.5)` in points. Body, notes and annotation text
 share this geometry.
+
+In `RevisionView::Tracked`, when the document holds active referenced comments
+(matched in `word/comments.xml` via `Engine::set_comments`), layout reserves a
+right-hand Word markup margin after pagination and field substitution. Every
+page uniformly scales its existing body elements into a top-level group
+preserving exact unscaled pagination (`scale = (page_width - 10 pt) /
+(max(page_width - margin_right, 0.5 * page_width) + 9 pt + 257.2 pt)`, centered
+vertically), paints a `#F2F2F2` right markup band behind the scaled page, draws
+`0.18 pt` author-accent anchor brackets and dashed connector lines, and stacks
+non-overlapping bordered comment cards (`Commented [InitialsN]:` for top-level
+comments and `Commented [InitialsNRm]:` for `commentsExtended.xml` replies,
+dimmed to `#BFBFBF` when resolved). Clean documents, `RevisionView::Accepted`
+layouts and documents with only unreferenced comments remain completely
+unscaled.
 
 In the accepted view, a body paragraph whose mark is deleted or moved away
 joins the next direct body paragraph when no section break or intervening

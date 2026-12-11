@@ -34727,6 +34727,7 @@ impl Document {
             .unwrap_or_else(std::sync::PoisonError::into_inner);
         let engine = engine.get_or_insert_with(rdocx_layout::engine::Engine::new);
         engine.set_word_open_type_pair_permission(self.word_open_type_pair_permission());
+        engine.set_comments(self.comments.clone(), self.comments_extended.clone());
         let mut layout = rdocx_layout::layout_document_with_reusable_engine(engine, &input)?;
         annotate_undrawable_images(&mut layout, &input);
         let layout = Arc::new(layout);
@@ -34792,6 +34793,7 @@ impl Document {
             }
         };
         engine.set_word_open_type_pair_permission(self.word_open_type_pair_permission());
+        engine.set_comments(self.comments.clone(), self.comments_extended.clone());
         let mut layout = rdocx_layout::layout_document_with_reusable_engine(&mut engine, &input)?;
         annotate_undrawable_images(&mut layout, &input);
         let layout = Arc::new(layout);
@@ -34861,6 +34863,7 @@ impl Document {
         let mut layout = if deterministic {
             let mut engine = rdocx_layout::engine::Engine::new_deterministic()?;
             engine.set_word_open_type_pair_permission(self.word_open_type_pair_permission());
+            engine.set_comments(self.comments.clone(), self.comments_extended.clone());
             rdocx_layout::layout_document_with_reusable_engine(&mut engine, &input)?
         } else {
             let mut engine = self
@@ -34869,6 +34872,7 @@ impl Document {
                 .unwrap_or_else(std::sync::PoisonError::into_inner);
             let engine = engine.get_or_insert_with(rdocx_layout::engine::Engine::new);
             engine.set_word_open_type_pair_permission(self.word_open_type_pair_permission());
+            engine.set_comments(self.comments.clone(), self.comments_extended.clone());
             rdocx_layout::layout_document_with_reusable_engine(engine, &input)?
         };
         annotate_undrawable_images(&mut layout, &input);
@@ -61024,6 +61028,7 @@ impl Document {
         record_layout_invocation();
         let mut engine = rdocx_layout::engine::Engine::new_with_caller_fonts();
         engine.set_word_open_type_pair_permission(self.word_open_type_pair_permission());
+        engine.set_comments(self.comments.clone(), self.comments_extended.clone());
         let mut layout = rdocx_layout::layout_document_with_reusable_engine(&mut engine, &input)?;
         annotate_undrawable_images(&mut layout, &input);
         Ok(layout)
@@ -61064,6 +61069,7 @@ impl Document {
         };
         engine.set_caller_font_aliases(&[]);
         engine.set_word_open_type_pair_permission(self.word_open_type_pair_permission());
+        engine.set_comments(self.comments.clone(), self.comments_extended.clone());
         let mut layout = rdocx_layout::layout_document_with_reusable_engine(engine, &input)?;
         annotate_undrawable_images(&mut layout, &input);
         Ok(layout)
@@ -61106,6 +61112,7 @@ impl Document {
         };
         engine.set_caller_font_aliases(&font_aliases);
         engine.set_word_open_type_pair_permission(self.word_open_type_pair_permission());
+        engine.set_comments(self.comments.clone(), self.comments_extended.clone());
         let mut layout = rdocx_layout::layout_document_with_reusable_engine(engine, &input)?;
         annotate_undrawable_images(&mut layout, &input);
         Ok(layout)
@@ -61214,6 +61221,7 @@ impl Document {
         record_layout_invocation();
         let mut engine = rdocx_layout::engine::Engine::new();
         engine.set_word_open_type_pair_permission(self.word_open_type_pair_permission());
+        engine.set_comments(self.comments.clone(), self.comments_extended.clone());
         let mut layout = rdocx_layout::layout_document_with_reusable_engine(&mut engine, &input)?;
         annotate_undrawable_images(&mut layout, &input);
         Ok(layout)
