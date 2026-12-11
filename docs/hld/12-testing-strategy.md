@@ -6578,3 +6578,43 @@ is dominated by bundled substitute glyph-outline `color_sim` differences rather
 than deterministic layout placement. Deterministic bundled font mode remains
 mandatory for all workspace hash and golden PNG baselines, and every temporary
 benchmark PDF or rasterized PNG is deleted immediately on scope exit.
+
+## External Word redline and hostile comparison qualification
+
+CLI comparison and revision commands (`rdocx compare`, `rdocx revision accept`,
+`rdocx revision reject` and `rdocx revision list`) enforce
+`DocumentAdmissionLimits::CLI_DEFAULT` across every input operand before DOM
+construction, including `reject_doctype` (refusing `<!DOCTYPE` declarations in
+any XML part), `max_xml_depth` (`128`), `max_sections` (`1,000`), and
+`max_attributes_per_element` (`2,000`), alongside the archive and structural
+caps from `F-X413b`. Strict XML-custody comparison remains the default for
+`Document::compare`, `Document::compare_with_options` and `rdocx compare`,
+while `Document::compare_best_effort` and `rdocx compare --best-effort` attempt
+strict comparison after accepting pre-existing revisions on private copies and
+fall back to monotonic Word-compatible body and table diffing for arbitrary
+cross-document pairs (including mismatched related-story shells, pre-existing
+tracked changes, tables and Strict OOXML sources).
+
+Upstream `neurotic_docx_bench` edition 2026-12 CLI invocation contract:
+
+- Redline generation:
+  `rdocx compare <base> <next> --author Bench --timestamp 2026-12-11T00:00:00Z --granularity word --best-effort -o <out>`
+- Revision resolution:
+  `rdocx revision accept <redline> -o <accepted>` and
+  `rdocx revision reject <redline> -o <rejected>`
+
+Measured local qualification against pinned `neurotic_docx_bench` edition
+2026-12 (`redline_1000.csv`, fixtures revision
+`7c3cf6dafd6b94f60cf4289da86db696b568893b`, and `bombs_2612` manifest):
+
+- `bombs_2612` redline (`48` public hostile cases x `2` directions = `96`
+  public cells, `110` total hostile cells plus `C0`/`C1` controls): `100.00%`
+  public and `100.00%` all hostile cells, `0` crashes, `0` timeouts, `0`
+  leaks, `0` expanded entities, `0.731s` maximum wall time.
+- `redline_1000` (`1,000` pairs, `11` blind pairs excluded, `n = 989` scored):
+  `998/1000` (`99.80%`) generated cleanly, neutral `docx-revisions` functional
+  lens `99.1%` accept (`980/989`), `98.3%` reject (`972/989`), `98.0%` both ok
+  (`969/989`), `97.9%` both strict (`968/989`) and `0` machinery errors, plus
+  `rdocx revision accept`/`reject` parity `98.8%` accept (`977/989`), `99.2%`
+  reject (`981/989`) and `98.5%` both ok (`974/989`). Temporary redline DOCX
+  outputs were deleted immediately after scoring.

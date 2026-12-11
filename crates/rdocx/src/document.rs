@@ -33897,8 +33897,14 @@ pub struct DocumentAdmissionLimits {
     pub package: PackageReadLimits,
     /// Maximum total XML open/empty elements across all XML parts in the package.
     pub max_total_xml_elements: usize,
+    /// Maximum XML element nesting depth within any XML part.
+    pub max_xml_depth: usize,
+    /// Maximum attribute count on any single XML start or empty element.
+    pub max_attributes_per_element: usize,
     /// Maximum total paragraph (`w:p`) elements across all XML parts.
     pub max_paragraphs: usize,
+    /// Maximum total section (`w:sectPr`) elements across all XML parts.
+    pub max_sections: usize,
     /// Maximum total table row (`w:tr`) elements across all XML parts.
     pub max_table_rows: usize,
     /// Maximum concurrent complex-field nesting depth (`fldCharType="begin"` without `"end"`).
@@ -33907,6 +33913,8 @@ pub struct DocumentAdmissionLimits {
     pub max_grid_span: u32,
     /// Maximum total `w:commentReference` elements across all XML parts.
     pub max_comment_references: usize,
+    /// Reject any XML part containing a `<!DOCTYPE` declaration (blocks DTD/entity attacks).
+    pub reject_doctype: bool,
 }
 
 impl DocumentAdmissionLimits {
@@ -33914,11 +33922,15 @@ impl DocumentAdmissionLimits {
     pub const UNBOUNDED: Self = Self {
         package: PackageReadLimits::UNBOUNDED,
         max_total_xml_elements: usize::MAX,
+        max_xml_depth: usize::MAX,
+        max_attributes_per_element: usize::MAX,
         max_paragraphs: usize::MAX,
+        max_sections: usize::MAX,
         max_table_rows: usize::MAX,
         max_complex_field_depth: usize::MAX,
         max_grid_span: u32::MAX,
         max_comment_references: usize::MAX,
+        reject_doctype: false,
     };
 
     /// Bounded default profile for untrusted CLI inputs with >10x headroom over real Word documents.
@@ -33929,11 +33941,15 @@ impl DocumentAdmissionLimits {
             max_total_uncompressed_bytes: 128 * 1024 * 1024,
         },
         max_total_xml_elements: 500_000,
+        max_xml_depth: 128,
+        max_attributes_per_element: 2_000,
         max_paragraphs: 50_000,
+        max_sections: 1_000,
         max_table_rows: 50_000,
         max_complex_field_depth: 64,
         max_grid_span: 1_000,
         max_comment_references: 50_000,
+        reject_doctype: true,
     };
 }
 
@@ -33946,6 +33962,7 @@ fn validate_package_xml_admission(
     }
     let mut total_elements = 0usize;
     let mut paragraphs = 0usize;
+    let mut sections = 0usize;
     let mut table_rows = 0usize;
     let mut comment_references = 0usize;
     let mut buf = Vec::new();
@@ -33955,96 +33972,141 @@ fn validate_package_xml_admission(
         }
         let mut reader = quick_xml::Reader::from_reader(bytes.as_slice());
         reader.config_mut().check_end_names = false;
+        let mut xml_depth = 0usize;
         let mut field_depth = 0usize;
         loop {
             buf.clear();
-            match reader.read_event_into(&mut buf) {
-                Ok(Event::Start(ref e)) | Ok(Event::Empty(ref e)) => {
-                    total_elements += 1;
-                    if total_elements > limits.max_total_xml_elements {
+            let event = reader.read_event_into(&mut buf);
+            let (e, is_start) = match event {
+                Ok(Event::DocType(_)) if limits.reject_doctype => {
+                    return Err(Error::Other(format!(
+                        "input limit exceeded: XML DOCTYPE declaration in {part_name} is refused"
+                    )));
+                }
+                Ok(Event::Start(e)) => (e, true),
+                Ok(Event::Empty(e)) => (e, false),
+                Ok(Event::End(_)) => {
+                    xml_depth = xml_depth.saturating_sub(1);
+                    continue;
+                }
+                Ok(Event::Eof) | Err(_) => break,
+                _ => continue,
+            };
+            if is_start {
+                xml_depth += 1;
+                if xml_depth > limits.max_xml_depth {
+                    return Err(Error::Other(format!(
+                        "input limit exceeded: XML nesting depth exceeds limit {}",
+                        limits.max_xml_depth
+                    )));
+                }
+            } else if xml_depth.saturating_add(1) > limits.max_xml_depth {
+                return Err(Error::Other(format!(
+                    "input limit exceeded: XML nesting depth exceeds limit {}",
+                    limits.max_xml_depth
+                )));
+            }
+            total_elements += 1;
+            if total_elements > limits.max_total_xml_elements {
+                return Err(Error::Other(format!(
+                    "input limit exceeded: XML element count exceeds limit {}",
+                    limits.max_total_xml_elements
+                )));
+            }
+            if limits.max_attributes_per_element < usize::MAX {
+                let mut attr_count = 0usize;
+                for _ in e.attributes().with_checks(false) {
+                    attr_count += 1;
+                    if attr_count > limits.max_attributes_per_element {
                         return Err(Error::Other(format!(
-                            "input limit exceeded: XML element count exceeds limit {}",
-                            limits.max_total_xml_elements
+                            "input limit exceeded: XML element attribute count exceeds limit {}",
+                            limits.max_attributes_per_element
                         )));
                     }
-                    let local = e.local_name();
-                    match local.as_ref() {
-                        b"p" => {
-                            paragraphs += 1;
-                            if paragraphs > limits.max_paragraphs {
-                                return Err(Error::Other(format!(
-                                    "input limit exceeded: paragraph count exceeds limit {}",
-                                    limits.max_paragraphs
-                                )));
-                            }
-                        }
-                        b"tr" => {
-                            table_rows += 1;
-                            if table_rows > limits.max_table_rows {
-                                return Err(Error::Other(format!(
-                                    "input limit exceeded: table row count exceeds limit {}",
-                                    limits.max_table_rows
-                                )));
-                            }
-                        }
-                        b"commentReference" => {
-                            comment_references += 1;
-                            if comment_references > limits.max_comment_references {
-                                return Err(Error::Other(format!(
-                                    "input limit exceeded: comment reference count exceeds limit {}",
-                                    limits.max_comment_references
-                                )));
-                            }
-                        }
-                        b"fldChar" => {
-                            for attr in e.attributes().flatten() {
-                                let key = attr.key.as_ref();
-                                let attr_local = oxml_core::xml::local_name(key);
-                                if attr_local == b"fldCharType" {
-                                    match attr.value.as_ref() {
-                                        b"begin" => {
-                                            field_depth += 1;
-                                            if field_depth > limits.max_complex_field_depth {
-                                                return Err(Error::Other(format!(
-                                                    "input limit exceeded: field nesting depth exceeds limit {}",
-                                                    limits.max_complex_field_depth
-                                                )));
-                                            }
-                                        }
-                                        b"end" => {
-                                            field_depth = field_depth.saturating_sub(1);
-                                        }
-                                        _ => {}
-                                    }
-                                    break;
-                                }
-                            }
-                        }
-                        b"gridSpan" => {
-                            for attr in e.attributes().flatten() {
-                                let key = attr.key.as_ref();
-                                let attr_local = oxml_core::xml::local_name(key);
-                                if attr_local == b"val" {
-                                    if let Ok(raw) = std::str::from_utf8(attr.value.as_ref()) {
-                                        let trimmed = raw.trim();
-                                        if let Ok(span) = trimmed.parse::<i64>()
-                                            && (span < 0 || span > i64::from(limits.max_grid_span))
-                                        {
-                                            return Err(Error::Other(format!(
-                                                "input limit exceeded: gridSpan {span} exceeds limit {}",
-                                                limits.max_grid_span
-                                            )));
-                                        }
-                                    }
-                                    break;
-                                }
-                            }
-                        }
-                        _ => {}
+                }
+            }
+            let local = e.local_name();
+            match local.as_ref() {
+                b"p" => {
+                    paragraphs += 1;
+                    if paragraphs > limits.max_paragraphs {
+                        return Err(Error::Other(format!(
+                            "input limit exceeded: paragraph count exceeds limit {}",
+                            limits.max_paragraphs
+                        )));
                     }
                 }
-                Ok(Event::Eof) => break,
-                Err(_) => break,
+                b"sectPr" => {
+                    sections += 1;
+                    if sections > limits.max_sections {
+                        return Err(Error::Other(format!(
+                            "input limit exceeded: section count exceeds limit {}",
+                            limits.max_sections
+                        )));
+                    }
+                }
+                b"tr" => {
+                    table_rows += 1;
+                    if table_rows > limits.max_table_rows {
+                        return Err(Error::Other(format!(
+                            "input limit exceeded: table row count exceeds limit {}",
+                            limits.max_table_rows
+                        )));
+                    }
+                }
+                b"commentReference" => {
+                    comment_references += 1;
+                    if comment_references > limits.max_comment_references {
+                        return Err(Error::Other(format!(
+                            "input limit exceeded: comment reference count exceeds limit {}",
+                            limits.max_comment_references
+                        )));
+                    }
+                }
+                b"fldChar" => {
+                    for attr in e.attributes().with_checks(false).flatten() {
+                        let key = attr.key.as_ref();
+                        let attr_local = oxml_core::xml::local_name(key);
+                        if attr_local == b"fldCharType" {
+                            match attr.value.as_ref() {
+                                b"begin" => {
+                                    field_depth += 1;
+                                    if field_depth > limits.max_complex_field_depth {
+                                        return Err(Error::Other(format!(
+                                            "input limit exceeded: field nesting depth exceeds limit {}",
+                                            limits.max_complex_field_depth
+                                        )));
+                                    }
+                                }
+                                b"end" => {
+                                    field_depth = field_depth.saturating_sub(1);
+                                }
+                                _ => {}
+                            }
+                            break;
+                        }
+                    }
+                }
+                b"gridSpan" => {
+                    for attr in e.attributes().with_checks(false).flatten() {
+                        let key = attr.key.as_ref();
+                        let attr_local = oxml_core::xml::local_name(key);
+                        if attr_local == b"val" {
+                            if let Ok(raw) = std::str::from_utf8(attr.value.as_ref()) {
+                                let trimmed = raw.trim();
+                                if let Ok(span) = trimmed.parse::<i64>()
+                                    && (span < 0 || span > i64::from(limits.max_grid_span))
+                                {
+                                    return Err(Error::Other(format!(
+                                        "input limit exceeded: gridSpan {span} exceeds limit {}",
+                                        limits.max_grid_span
+                                    )));
+                                }
+                            }
+                            break;
+                        }
+                    }
+                }
                 _ => {}
             }
         }
@@ -35272,7 +35334,7 @@ impl Document {
                 });
         if carries_vba && !target.is_macro_enabled() {
             return Err(Error::Other(format!(
-                "cannot save {}: the document carries a VBA project and the extension names a macro-free class, save it as .docm or .dotm",
+                "cannot save {}: refused because the document carries a VBA project and the extension names a macro-free class, save it as .docm or .dotm",
                 path.display()
             )));
         }

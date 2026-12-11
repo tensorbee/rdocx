@@ -429108,3 +429108,247 @@ fn fx338_a4_a5_a8_object_and_table_cell_boxes_formatter_locations_relationships_
         vec!["Link|k1|k2", "Link|k1|k2"]
     );
 }
+
+#[test]
+fn fx413e_admission_limits_refuse_doctype_depth_sections_and_attribute_flood() {
+    let build_docx = |part_name: &str, xml: &str| -> Vec<u8> {
+        let mut pkg = oxml_opc::OpcPackage::from_reader(std::io::Cursor::new(
+            Document::new().to_bytes().unwrap(),
+        ))
+        .unwrap();
+        pkg.set_part(part_name, xml.as_bytes().to_vec());
+        let mut out = Vec::new();
+        pkg.write_to(std::io::Cursor::new(&mut out)).unwrap();
+        out
+    };
+
+    // 1. DOCTYPE in any XML part (including customXml and styles) is refused under CLI_DEFAULT.
+    let dtd_custom = r#"<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE foo [<!ENTITY x "EXPANDED">]>
+<root>&x;</root>"#;
+    let dtd_bytes = build_docx("/customXml/item1.xml", dtd_custom);
+    let err = Document::from_bytes_with_admission_limits(
+        &dtd_bytes,
+        rdocx::DocumentAdmissionLimits::CLI_DEFAULT,
+    )
+    .err()
+    .expect("DOCTYPE in customXml must be refused under CLI_DEFAULT");
+    assert!(
+        err.to_string().contains("DOCTYPE"),
+        "expected DOCTYPE refusal, got: {err}"
+    );
+    // Benign customXml without DOCTYPE is admitted cleanly.
+    let benign_custom = build_docx(
+        "/customXml/item1.xml",
+        r#"<?xml version="1.0"?><root>ok</root>"#,
+    );
+    assert!(
+        Document::from_bytes_with_admission_limits(
+            &benign_custom,
+            rdocx::DocumentAdmissionLimits::CLI_DEFAULT,
+        )
+        .is_ok(),
+        "benign customXml without DOCTYPE must be accepted"
+    );
+
+    // 2. Deep XML nesting (> 128 levels, such as D_sdt200) is refused early.
+    let mut deep = String::from(
+        r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>"#,
+    );
+    for _ in 0..140 {
+        deep.push_str("<w:sdt><w:sdtContent>");
+    }
+    deep.push_str("<w:p><w:r><w:t>deep</w:t></w:r></w:p>");
+    for _ in 0..140 {
+        deep.push_str("</w:sdtContent></w:sdt>");
+    }
+    deep.push_str("</w:body></w:document>");
+    let deep_bytes = build_docx("/word/document.xml", &deep);
+    let err = Document::from_bytes_with_admission_limits(
+        &deep_bytes,
+        rdocx::DocumentAdmissionLimits::CLI_DEFAULT,
+    )
+    .err()
+    .expect("XML depth > 128 must be refused under CLI_DEFAULT");
+    assert!(
+        err.to_string().contains("XML nesting depth"),
+        "expected depth limit diagnostic, got: {err}"
+    );
+
+    // 3. Section flood (> 1000 w:sectPr, such as S8) is refused early.
+    let mut sections = String::from(
+        r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>"#,
+    );
+    for _ in 0..1005 {
+        sections.push_str("<w:p><w:pPr><w:sectPr/></w:pPr><w:r><w:t>s</w:t></w:r></w:p>");
+    }
+    sections.push_str("<w:sectPr/></w:body></w:document>");
+    let sect_bytes = build_docx("/word/document.xml", &sections);
+    let err = Document::from_bytes_with_admission_limits(
+        &sect_bytes,
+        rdocx::DocumentAdmissionLimits::CLI_DEFAULT,
+    )
+    .err()
+    .expect("section count > 1000 must be refused under CLI_DEFAULT");
+    assert!(
+        err.to_string().contains("section count"),
+        "expected section count limit diagnostic, got: {err}"
+    );
+
+    // 4. Attribute flood (> 2000 attributes on one element, such as B3) is refused early.
+    let mut attr_flood = String::from(
+        r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body><w:p"#,
+    );
+    for i in 0..2005 {
+        attr_flood.push_str(&format!(" a{i}=\"1\""));
+    }
+    attr_flood.push_str("><w:r><w:t>x</w:t></w:r></w:p><w:sectPr/></w:body></w:document>");
+    let attr_bytes = build_docx("/word/document.xml", &attr_flood);
+    let err = Document::from_bytes_with_admission_limits(
+        &attr_bytes,
+        rdocx::DocumentAdmissionLimits::CLI_DEFAULT,
+    )
+    .err()
+    .expect("attribute count > 2000 must be refused under CLI_DEFAULT");
+    assert!(
+        err.to_string().contains("attribute count"),
+        "expected attribute count limit diagnostic, got: {err}"
+    );
+}
+
+#[test]
+fn fx413e_compare_best_effort_handles_mismatched_stories_tables_strict_ooxml_and_revisions() {
+    let opts = rdocx::ComparisonOptions {
+        granularity: rdocx::ComparisonGranularity::Word,
+        ..rdocx::ComparisonOptions::default()
+    };
+
+    let assert_accept_reject_parity =
+        |redline: &mut Document, expected_base: &str, expected_next: &str, label: &str| {
+            let bytes = redline.to_bytes().unwrap();
+            let mut accepted = Document::from_bytes(&bytes).unwrap();
+            accepted.accept_all().unwrap_or_else(|e| {
+                panic!("{label}: accept_all must succeed without paragraph-mark error: {e}")
+            });
+            let mut rejected = Document::from_bytes(&bytes).unwrap();
+            rejected.reject_all().unwrap_or_else(|e| {
+                panic!("{label}: reject_all must succeed without paragraph-mark error: {e}")
+            });
+            let collapse = |d: &Document| -> String {
+                let mut parts = Vec::new();
+                for p in d.paragraphs() {
+                    let t = p.text();
+                    if !t.trim().is_empty() {
+                        parts.push(t);
+                    }
+                }
+                for tbl in d.tables() {
+                    for ri in 0..tbl.row_count() {
+                        if let Some(r) = tbl.row(ri) {
+                            for ci in 0..r.cell_count() {
+                                if let Some(c) = r.cell(ci) {
+                                    let t = c.text();
+                                    if !t.trim().is_empty() {
+                                        parts.push(t);
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+                parts
+                    .join(" ")
+                    .split_whitespace()
+                    .collect::<Vec<_>>()
+                    .join(" ")
+            };
+            assert_eq!(
+                collapse(&accepted),
+                expected_next,
+                "{label}: accepted mismatch"
+            );
+            assert_eq!(
+                collapse(&rejected),
+                expected_base,
+                "{label}: rejected mismatch"
+            );
+        };
+
+    // 1. Mismatched related-story shells (header on base and footer on edited) + monotonic
+    //    multi-paragraph hunk where later paragraphs share tokens while earlier ones do not.
+    let mut base = Document::new();
+    base.set_header("Original Base Header");
+    base.add_paragraph("file_139.docx");
+    base.add_paragraph("Heading 3 Style Demo");
+    base.add_paragraph("This document demonstrates Heading 3 paragraph style.");
+    base.add_paragraph("Heading 3 provides a third level.");
+
+    let mut edited = Document::new();
+    edited.set_footer("Only in edited footer");
+    edited.add_paragraph("file_140.docx");
+    edited.add_paragraph("Font Size 12 Demo");
+    edited.add_paragraph("This document demonstrates font size 12 point text.");
+    edited.add_paragraph("Size 12 is readable.");
+
+    assert!(
+        base.compare_with_options(&edited, "Bench", "2026-12-11T00:00:00Z", &opts)
+            .is_err(),
+        "strict compare keeps its related-story shell refusal"
+    );
+    let diags = base
+        .compare_best_effort(&edited, "Bench", "2026-12-11T00:00:00Z", &opts)
+        .unwrap();
+    assert!(
+        !diags.is_empty(),
+        "best-effort fallback must emit diagnostic"
+    );
+    assert_eq!(
+        base.header_text().as_deref(),
+        Some("Original Base Header"),
+        "unserialized in-memory base header must survive best-effort fallback"
+    );
+    assert_accept_reject_parity(
+        &mut base,
+        "file_139.docx Heading 3 Style Demo This document demonstrates Heading 3 paragraph style. Heading 3 provides a third level.",
+        "file_140.docx Font Size 12 Demo This document demonstrates font size 12 point text. Size 12 is readable.",
+        "mismatched-header-monotonic-order",
+    );
+
+    // 2. Pre-existing tracked insertions on base & edited + tables + XML entities (&amp;).
+    let raw_tracked_base = r#"<w:p><w:r><w:t>Policy &amp; SLA: </w:t></w:r><w:ins w:id="9" w:author="Old" w:date="2026-01-01T00:00:00Z"><w:r><w:t>4-hour</w:t></w:r></w:ins><w:del w:id="10" w:author="Old" w:date="2026-01-01T00:00:00Z"><w:r><w:delText>8-hour</w:delText></w:r></w:del></w:p><w:tbl><w:tblPr/><w:tblGrid><w:gridCol w:w="4000"/><w:gridCol w:w="4000"/></w:tblGrid><w:tr><w:tc><w:p><w:r><w:t>Alpha</w:t></w:r></w:p></w:tc><w:tc><w:p><w:r><w:t>OldVal</w:t></w:r></w:p></w:tc></w:tr></w:tbl>"#;
+    let raw_tracked_next = r#"<w:p><w:r><w:t>Policy &amp; SLA: 2-hour</w:t></w:r></w:p><w:tbl><w:tblPr/><w:tblGrid><w:gridCol w:w="4000"/><w:gridCol w:w="4000"/></w:tblGrid><w:tr><w:tc><w:p><w:r><w:t>Alpha</w:t></w:r></w:p></w:tc><w:tc><w:p><w:r><w:t>NewVal</w:t></w:r></w:p></w:tc></w:tr><w:tr><w:tc><w:p><w:r><w:t>Beta</w:t></w:r></w:p></w:tc><w:tc><w:p><w:r><w:t>Added</w:t></w:r></w:p></w:tc></w:tr></w:tbl>"#;
+    let mut tb = fx384_doc_with_ns(raw_tracked_base, None);
+    let tn = fx384_doc_with_ns(raw_tracked_next, None);
+    tb.compare_best_effort(&tn, "Bench", "2026-12-11T00:00:00Z", &opts)
+        .unwrap();
+    assert_accept_reject_parity(
+        &mut tb,
+        "Policy & SLA: 4-hour Alpha OldVal",
+        "Policy & SLA: 2-hour Alpha NewVal Beta Added",
+        "preexisting-revisions-and-tables",
+    );
+
+    // 3. Strict OOXML namespace input normalizes cleanly to Transitional OOXML redline.
+    let mut strict_pkg = oxml_opc::OpcPackage::from_reader(std::io::Cursor::new(
+        Document::new().to_bytes().unwrap(),
+    ))
+    .unwrap();
+    let strict_xml = r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document xmlns:w="http://purl.oclc.org/ooxml/wordprocessingml/main"><w:body><w:p><w:r><w:t>Strict original text.</w:t></w:r></w:p><w:sectPr/></w:body></w:document>"#;
+    strict_pkg.set_part("/word/document.xml", strict_xml.as_bytes().to_vec());
+    let mut strict_bytes = Vec::new();
+    strict_pkg
+        .write_to(std::io::Cursor::new(&mut strict_bytes))
+        .unwrap();
+    let mut strict_base = Document::from_bytes(&strict_bytes).unwrap();
+    let mut trans_next = Document::new();
+    trans_next.add_paragraph("Strict revised text.");
+    strict_base
+        .compare_best_effort(&trans_next, "Bench", "2026-12-11T00:00:00Z", &opts)
+        .unwrap();
+    assert_accept_reject_parity(
+        &mut strict_base,
+        "Strict original text.",
+        "Strict revised text.",
+        "strict-ooxml-to-transitional",
+    );
+}

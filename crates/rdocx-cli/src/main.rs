@@ -350,6 +350,9 @@ enum Command {
         /// Output DOCX file
         #[arg(long, short = 'o')]
         output: PathBuf,
+        /// Fall back to Word-compatible body-level comparison when strict XML custody refuses
+        #[arg(long)]
+        best_effort: bool,
         /// Output the operation record as JSON
         #[arg(long)]
         json: bool,
@@ -1072,6 +1075,7 @@ fn run_cli() {
             ignore_comments,
             ignore_stories,
             output,
+            best_effort,
             json,
         } => commands::compare(
             &original,
@@ -1086,6 +1090,7 @@ fn run_cli() {
                 ignore_comments,
                 ignored_stories: ignore_stories,
             },
+            best_effort,
             &output,
             json,
         ),

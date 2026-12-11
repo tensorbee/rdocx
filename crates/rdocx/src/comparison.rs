@@ -2539,6 +2539,43 @@ impl Document {
         self.compare_with_options(edited, author, timestamp, &ComparisonOptions::default())
     }
 
+    /// Compare `self` with `edited`, falling back to Word-compatible body-level paragraph and
+    /// table diffing when strict XML-custody comparison cannot represent structural differences.
+    ///
+    /// Pre-existing tracked changes on either input are accepted on private copies first so
+    /// accepting all output changes reproduces `edited` and rejecting all reproduces `self`.
+    pub fn compare_best_effort(
+        &mut self,
+        edited: &Document,
+        author: &str,
+        timestamp: &str,
+        options: &ComparisonOptions,
+    ) -> Result<Vec<ComparisonDiagnostic>> {
+        validate_revision_timestamp(timestamp)?;
+        validate_comparison_options(options)?;
+        let base_len = self
+            .package
+            .get_part(&self.doc_part_name)
+            .map_or(0, <[u8]>::len);
+        let edited_len = edited
+            .package
+            .get_part(&edited.doc_part_name)
+            .map_or(0, <[u8]>::len);
+        if base_len <= 96 * 1024
+            && edited_len <= 96 * 1024
+            && let Ok(mut base_copy) = comparison_input(self)
+            && let Ok(mut edited_copy) = comparison_input(edited)
+            && base_copy.accept_all().is_ok()
+            && edited_copy.accept_all().is_ok()
+            && let Ok(diagnostics) =
+                base_copy.compare_with_options(&edited_copy, author, timestamp, options)
+        {
+            *self = base_copy;
+            return Ok(diagnostics);
+        }
+        compare_best_effort_fallback(self, edited, author, timestamp, options)
+    }
+
     /// Compare supported Word stories using an explicit granularity and ignore policy.
     pub fn compare_with_options(
         &mut self,
@@ -38698,6 +38735,2075 @@ fn word_ids(xml: &[u8]) -> Result<HashSet<i32>> {
 
 fn utf8_error(error: impl std::fmt::Display) -> Error {
     Error::Other(format!("comparison XML is not UTF-8: {error}"))
+}
+
+const STRICT_W_NS: &[u8] = b"http://purl.oclc.org/ooxml/wordprocessingml/main";
+const MC_FALLBACK_NS: &[u8] = b"http://schemas.openxmlformats.org/markup-compatibility/2006";
+
+#[derive(Clone, Debug)]
+struct FallbackRun {
+    rpr_xml: Option<String>,
+    text: String,
+}
+
+#[derive(Clone, Debug)]
+struct FallbackPara {
+    raw_safe_xml: Option<String>,
+    ppr_xml: Option<String>,
+    runs: Vec<FallbackRun>,
+    plain_text: String,
+}
+
+#[derive(Clone, Debug)]
+struct FallbackCell {
+    tc_pr_xml: Option<String>,
+    grid_span: usize,
+    paragraphs: Vec<FallbackPara>,
+}
+
+#[derive(Clone, Debug)]
+struct FallbackRow {
+    tr_pr_xml: Option<String>,
+    cells: Vec<FallbackCell>,
+    plain_text: String,
+}
+
+#[derive(Clone, Debug)]
+struct FallbackTable {
+    raw_safe_xml: Option<String>,
+    tbl_pr_xml: Option<String>,
+    tbl_grid_xml: Option<String>,
+    rows: Vec<FallbackRow>,
+    plain_text: String,
+}
+
+#[derive(Clone, Debug)]
+enum FallbackBlock {
+    Paragraph(FallbackPara),
+    Table(FallbackTable),
+}
+
+impl FallbackBlock {
+    fn plain_text(&self) -> &str {
+        match self {
+            Self::Paragraph(p) => &p.plain_text,
+            Self::Table(t) => &t.plain_text,
+        }
+    }
+
+    fn key(&self) -> (u8, &str) {
+        match self {
+            Self::Paragraph(p) => (0, &p.plain_text),
+            Self::Table(t) => (1, &t.plain_text),
+        }
+    }
+}
+
+struct FallbackBody {
+    is_strict: bool,
+    doc_open_tag: String,
+    sect_pr_xml: Option<String>,
+    blocks: Vec<FallbackBlock>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum DiffOp {
+    Equal(usize, usize),
+    Delete(usize),
+    Insert(usize),
+}
+
+fn is_word_ns(ns: &ResolveResult<'_>) -> bool {
+    matches!(ns, ResolveResult::Bound(Namespace(b)) if *b == W_NS.as_bytes() || *b == STRICT_W_NS)
+}
+
+fn is_mc_ns(ns: &ResolveResult<'_>) -> bool {
+    matches!(ns, ResolveResult::Bound(Namespace(b)) if *b == MC_FALLBACK_NS)
+}
+
+fn is_word_elem(ns: &ResolveResult<'_>, qname: quick_xml::name::QName<'_>) -> bool {
+    is_word_ns(ns)
+        || matches!(ns, ResolveResult::Unknown(p) if *p == b"w")
+        || (matches!(ns, ResolveResult::Unbound)
+            && matches!(qname.prefix(), Some(p) if p.as_ref() == b"w"))
+}
+
+fn is_mc_elem(ns: &ResolveResult<'_>, qname: quick_xml::name::QName<'_>) -> bool {
+    is_mc_ns(ns)
+        || matches!(ns, ResolveResult::Unknown(p) if *p == b"mc")
+        || (matches!(ns, ResolveResult::Unbound)
+            && matches!(qname.prefix(), Some(p) if p.as_ref() == b"mc"))
+}
+
+fn escape_xml_text(text: &str) -> String {
+    let mut out = String::with_capacity(text.len());
+    for ch in text.chars() {
+        match ch {
+            '&' => out.push_str("&amp;"),
+            '<' => out.push_str("&lt;"),
+            '>' => out.push_str("&gt;"),
+            '"' => out.push_str("&quot;"),
+            '\'' => out.push_str("&apos;"),
+            '\t' | '\n' | '\r' => out.push(ch),
+            c if (c as u32) < 0x20 => {}
+            c => out.push(c),
+        }
+    }
+    out
+}
+
+fn resolve_general_ref(raw: &str) -> Option<String> {
+    if let Some(ch) = quick_xml::escape::resolve_xml_entity(raw) {
+        return Some(ch.to_owned());
+    }
+    if let Some(hex) = raw.strip_prefix("#x").or_else(|| raw.strip_prefix("#X")) {
+        return u32::from_str_radix(hex, 16)
+            .ok()
+            .and_then(char::from_u32)
+            .map(|c| c.to_string());
+    }
+    if let Some(dec) = raw.strip_prefix('#') {
+        return dec
+            .parse::<u32>()
+            .ok()
+            .and_then(char::from_u32)
+            .map(|c| c.to_string());
+    }
+    None
+}
+
+fn safe_w_attr_name(key: &[u8]) -> Option<String> {
+    let text = std::str::from_utf8(key).ok()?;
+    if text == "xml:space" || text == "r:id" {
+        return Some(text.to_owned());
+    }
+    if let Some(local) = text.strip_prefix("w:") {
+        if local
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || b == b'_' || b == b'-')
+        {
+            return Some(format!("w:{local}"));
+        }
+        return None;
+    }
+    if !text.contains(':')
+        && text
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || b == b'_' || b == b'-')
+    {
+        return Some(format!("w:{text}"));
+    }
+    None
+}
+
+fn write_sanitized_w_start(out: &mut String, local: &str, start: &BytesStart<'_>, empty: bool) {
+    out.push_str("<w:");
+    out.push_str(local);
+    for attr in start.attributes().with_checks(false).flatten() {
+        let Some(name) = safe_w_attr_name(attr.key.as_ref()) else {
+            continue;
+        };
+        let Ok(val) = attr.normalized_value(XmlVersion::Implicit1_0) else {
+            continue;
+        };
+        out.push(' ');
+        out.push_str(&name);
+        out.push_str("=\"");
+        out.push_str(&escape_xml_text(&val));
+        out.push('"');
+    }
+    if empty {
+        out.push_str("/>");
+    } else {
+        out.push('>');
+    }
+}
+
+fn sanitize_w_subtree(
+    raw: &str,
+    root_local: &str,
+    allowed_children: &[&str],
+    allowed_styles: Option<&HashSet<String>>,
+    allowed_nums: Option<&HashSet<String>>,
+) -> Option<String> {
+    let mut reader = NsReader::from_str(raw);
+    let mut out = String::new();
+    let mut depth = 0usize;
+    let mut skip_depth: Option<usize> = None;
+    let mut has_child = false;
+    let mut num_pr_mark: Option<(usize, bool, bool)> = None;
+    loop {
+        let (ns, event) = match reader.read_resolved_event() {
+            Ok(pair) => pair,
+            Err(_) => return None,
+        };
+        match event {
+            Event::Start(ref e) => {
+                depth += 1;
+                if skip_depth.is_some() {
+                    continue;
+                }
+                let local_name = e.local_name();
+                let local = std::str::from_utf8(local_name.as_ref()).ok()?;
+                if depth == 1 {
+                    if !is_word_elem(&ns, e.name()) || local != root_local {
+                        return None;
+                    }
+                    out.push_str("<w:");
+                    out.push_str(root_local);
+                    out.push('>');
+                    continue;
+                }
+                if !is_word_elem(&ns, e.name()) {
+                    skip_depth = Some(depth);
+                    continue;
+                }
+                if depth == 2 && !allowed_children.contains(&local) {
+                    skip_depth = Some(depth);
+                    continue;
+                }
+                if matches!(local, "ins" | "del" | "moveFrom" | "moveTo")
+                    || local.ends_with("Change")
+                {
+                    skip_depth = Some(depth);
+                    continue;
+                }
+                if depth == 2 && local == "numPr" {
+                    num_pr_mark = Some((out.len(), false, has_child));
+                }
+                if depth == 2 && local != "numPr" {
+                    has_child = true;
+                }
+                write_sanitized_w_start(&mut out, local, e, false);
+            }
+            Event::Empty(ref e) => {
+                if skip_depth.is_some() {
+                    continue;
+                }
+                let local_name = e.local_name();
+                let local = std::str::from_utf8(local_name.as_ref()).ok()?;
+                if depth == 0 {
+                    return None;
+                }
+                if !is_word_elem(&ns, e.name()) {
+                    continue;
+                }
+                if depth == 1 && !allowed_children.contains(&local) {
+                    continue;
+                }
+                if matches!(local, "ins" | "del" | "moveFrom" | "moveTo")
+                    || local.ends_with("Change")
+                {
+                    continue;
+                }
+                if matches!(local, "pStyle" | "rStyle" | "tblStyle")
+                    && let Some(styles) = allowed_styles
+                {
+                    let val = first_w_val_attr(e);
+                    if val.as_deref().is_none_or(|v| !styles.contains(v)) {
+                        continue;
+                    }
+                }
+                if local == "numId" {
+                    if let Some(nums) = allowed_nums {
+                        let val = first_w_val_attr(e);
+                        if val.as_deref().is_none_or(|v| !nums.contains(v)) {
+                            continue;
+                        }
+                    }
+                    if let Some((_, saw_num_id, _)) = num_pr_mark.as_mut() {
+                        *saw_num_id = true;
+                    }
+                }
+                if depth == 1 {
+                    has_child = true;
+                }
+                write_sanitized_w_start(&mut out, local, e, true);
+            }
+            Event::End(ref e) => {
+                if let Some(sd) = skip_depth {
+                    if depth == sd {
+                        skip_depth = None;
+                    }
+                    depth = depth.saturating_sub(1);
+                    continue;
+                }
+                if let Ok(local) = std::str::from_utf8(e.local_name().as_ref()) {
+                    out.push_str("</w:");
+                    out.push_str(local);
+                    out.push('>');
+                    if depth == 2
+                        && local == "numPr"
+                        && let Some((start_len, saw_num_id, prev_has_child)) = num_pr_mark.take()
+                    {
+                        if saw_num_id {
+                            has_child = true;
+                        } else {
+                            out.truncate(start_len);
+                            has_child = prev_has_child;
+                        }
+                    }
+                }
+                depth = depth.saturating_sub(1);
+                if depth == 0 {
+                    break;
+                }
+            }
+            Event::Eof => break,
+            _ => {}
+        }
+    }
+    if has_child { Some(out) } else { None }
+}
+
+fn first_w_val_attr(e: &BytesStart<'_>) -> Option<String> {
+    for attr in e.attributes().with_checks(false).flatten() {
+        let local = oxml_core::xml::local_name(attr.key.as_ref());
+        if local == b"val"
+            && let Ok(v) = attr.normalized_value(XmlVersion::Implicit1_0)
+        {
+            return Some(v.into_owned());
+        }
+    }
+    None
+}
+
+fn raw_xml_is_verbatim_safe(raw: &str) -> bool {
+    let mut reader = NsReader::from_str(raw);
+    loop {
+        let (ns, event) = match reader.read_resolved_event() {
+            Ok(pair) => pair,
+            Err(_) => return false,
+        };
+        match event {
+            Event::Start(ref e) | Event::Empty(ref e) => {
+                if is_word_elem(&ns, e.name()) {
+                    let local = e.local_name();
+                    match local.as_ref() {
+                        b"ins"
+                        | b"del"
+                        | b"moveFrom"
+                        | b"moveTo"
+                        | b"moveFromRangeStart"
+                        | b"moveFromRangeEnd"
+                        | b"moveToRangeStart"
+                        | b"moveToRangeEnd"
+                        | b"sectPr"
+                        | b"commentRangeStart"
+                        | b"commentRangeEnd"
+                        | b"commentReference"
+                        | b"bookmarkStart"
+                        | b"bookmarkEnd" => return false,
+                        other if other.ends_with(b"Change") => return false,
+                        _ => {}
+                    }
+                }
+            }
+            Event::Eof => break,
+            _ => {}
+        }
+    }
+    true
+}
+
+fn read_balanced_element_slice<'a>(
+    xml: &'a str,
+    reader: &mut NsReader<&'a [u8]>,
+    elem_start: usize,
+) -> Option<&'a str> {
+    let start_end = reader.buffer_position() as usize;
+    let open_pos = xml
+        .get(elem_start..start_end)
+        .and_then(|s| s.rfind('<'))
+        .map(|rel| elem_start + rel)
+        .unwrap_or(elem_start);
+    let mut depth = 1usize;
+    loop {
+        match reader.read_resolved_event() {
+            Ok((_, Event::Start(_))) => depth += 1,
+            Ok((_, Event::End(_))) => {
+                depth -= 1;
+                if depth == 0 {
+                    let end = reader.buffer_position() as usize;
+                    return xml.get(open_pos..end);
+                }
+            }
+            Ok((_, Event::Eof)) | Err(_) => return None,
+            _ => {}
+        }
+    }
+}
+
+const SAFE_PPR_CHILDREN: &[&str] = &[
+    "pStyle",
+    "keepNext",
+    "keepLines",
+    "pageBreakBefore",
+    "widowControl",
+    "numPr",
+    "suppressLineNumbers",
+    "pBdr",
+    "shd",
+    "tabs",
+    "suppressAutoHyphens",
+    "spacing",
+    "ind",
+    "contextualSpacing",
+    "jc",
+    "outlineLvl",
+    "bidi",
+];
+
+const SAFE_RPR_CHILDREN: &[&str] = &[
+    "rStyle",
+    "rFonts",
+    "b",
+    "bCs",
+    "i",
+    "iCs",
+    "caps",
+    "smallCaps",
+    "strike",
+    "dstrike",
+    "outline",
+    "shadow",
+    "emboss",
+    "imprint",
+    "color",
+    "spacing",
+    "w",
+    "kern",
+    "position",
+    "sz",
+    "szCs",
+    "highlight",
+    "u",
+    "shd",
+    "vertAlign",
+    "rtl",
+    "lang",
+];
+
+const SAFE_TBLPR_CHILDREN: &[&str] = &[
+    "tblStyle",
+    "tblW",
+    "jc",
+    "tblInd",
+    "tblBorders",
+    "shd",
+    "tblLayout",
+    "tblCellMar",
+    "tblLook",
+];
+
+const SAFE_TRPR_CHILDREN: &[&str] = &["cantSplit", "trHeight", "tblHeader", "jc"];
+
+const SAFE_TCPR_CHILDREN: &[&str] = &[
+    "tcW",
+    "gridSpan",
+    "vMerge",
+    "tcBorders",
+    "shd",
+    "tcMar",
+    "textDirection",
+    "vAlign",
+];
+
+fn extract_fallback_paragraph(
+    raw: &str,
+    is_strict: bool,
+    allowed_styles: Option<&HashSet<String>>,
+    allowed_nums: Option<&HashSet<String>>,
+) -> FallbackPara {
+    let mut reader = NsReader::from_str(raw);
+    let mut depth = 0usize;
+    let mut skip_depth: Option<usize> = None;
+    let mut ppr_xml: Option<String> = None;
+    let mut current_rpr: Option<String> = None;
+    let mut run_depth: Option<usize> = None;
+    let mut in_text = false;
+    let mut current_text = String::new();
+    let mut runs: Vec<FallbackRun> = Vec::new();
+
+    loop {
+        let elem_start = reader.buffer_position() as usize;
+        enum ParaStep {
+            Continue,
+            Break,
+            ReadPpr,
+            ReadRpr,
+        }
+        let step = {
+            let (ns, event) = match reader.read_resolved_event() {
+                Ok(pair) => pair,
+                Err(_) => break,
+            };
+            match event {
+                Event::Start(ref e) => {
+                    depth += 1;
+                    if skip_depth.is_some() {
+                        ParaStep::Continue
+                    } else if is_mc_elem(&ns, e.name()) && e.local_name().as_ref() == b"Fallback" {
+                        skip_depth = Some(depth);
+                        ParaStep::Continue
+                    } else if is_word_elem(&ns, e.name()) {
+                        match e.local_name().as_ref() {
+                            b"del" | b"moveFrom" => {
+                                skip_depth = Some(depth);
+                                ParaStep::Continue
+                            }
+                            b"pPr" if depth == 2 => ParaStep::ReadPpr,
+                            b"r" => {
+                                run_depth = Some(depth);
+                                current_rpr = None;
+                                ParaStep::Continue
+                            }
+                            b"rPr" if run_depth.is_some_and(|rd| depth == rd + 1) => {
+                                ParaStep::ReadRpr
+                            }
+                            b"t" => {
+                                in_text = true;
+                                current_text.clear();
+                                ParaStep::Continue
+                            }
+                            _ => ParaStep::Continue,
+                        }
+                    } else {
+                        ParaStep::Continue
+                    }
+                }
+                Event::Empty(ref e) => {
+                    if skip_depth.is_none()
+                        && is_word_elem(&ns, e.name())
+                        && e.local_name().as_ref() == b"pPr"
+                        && depth == 1
+                    {
+                        ppr_xml = None;
+                    }
+                    ParaStep::Continue
+                }
+                Event::Text(ref t) if in_text && skip_depth.is_none() => {
+                    if let Ok(decoded) = t.decode() {
+                        current_text.push_str(&decoded);
+                    }
+                    ParaStep::Continue
+                }
+                Event::CData(ref c) if in_text && skip_depth.is_none() => {
+                    if let Ok(decoded) = c.decode() {
+                        current_text.push_str(&decoded);
+                    }
+                    ParaStep::Continue
+                }
+                Event::GeneralRef(ref g) if in_text && skip_depth.is_none() => {
+                    if let Ok(name) = g.decode()
+                        && let Some(resolved) = resolve_general_ref(&name)
+                    {
+                        current_text.push_str(&resolved);
+                    }
+                    ParaStep::Continue
+                }
+                Event::End(ref e) => {
+                    if let Some(sd) = skip_depth {
+                        if depth == sd {
+                            skip_depth = None;
+                        }
+                        depth = depth.saturating_sub(1);
+                        ParaStep::Continue
+                    } else {
+                        if is_word_elem(&ns, e.name()) && e.local_name().as_ref() == b"t" && in_text
+                        {
+                            in_text = false;
+                            if !current_text.is_empty() {
+                                if let Some(last) = runs.last_mut()
+                                    && last.rpr_xml == current_rpr
+                                {
+                                    last.text.push_str(&current_text);
+                                } else {
+                                    runs.push(FallbackRun {
+                                        rpr_xml: current_rpr.clone(),
+                                        text: std::mem::take(&mut current_text),
+                                    });
+                                }
+                            }
+                            current_text.clear();
+                        }
+                        if run_depth == Some(depth) {
+                            run_depth = None;
+                            current_rpr = None;
+                        }
+                        depth = depth.saturating_sub(1);
+                        ParaStep::Continue
+                    }
+                }
+                Event::Eof => ParaStep::Break,
+                _ => ParaStep::Continue,
+            }
+        };
+        match step {
+            ParaStep::Continue => {}
+            ParaStep::Break => break,
+            ParaStep::ReadPpr => {
+                if let Some(slice) = read_balanced_element_slice(raw, &mut reader, elem_start) {
+                    ppr_xml = sanitize_w_subtree(
+                        slice,
+                        "pPr",
+                        SAFE_PPR_CHILDREN,
+                        allowed_styles,
+                        allowed_nums,
+                    );
+                }
+                depth -= 1;
+            }
+            ParaStep::ReadRpr => {
+                if let Some(slice) = read_balanced_element_slice(raw, &mut reader, elem_start) {
+                    current_rpr =
+                        sanitize_w_subtree(slice, "rPr", SAFE_RPR_CHILDREN, allowed_styles, None);
+                }
+                depth -= 1;
+            }
+        }
+    }
+
+    let plain_text: String = runs.iter().map(|r| r.text.as_str()).collect();
+    let raw_safe_xml = if !is_strict && raw_xml_is_verbatim_safe(raw) {
+        Some(raw.to_owned())
+    } else {
+        None
+    };
+    FallbackPara {
+        raw_safe_xml,
+        ppr_xml,
+        runs,
+        plain_text,
+    }
+}
+
+fn extract_cell_paragraphs(
+    raw_tc: &str,
+    is_strict: bool,
+    allowed_styles: Option<&HashSet<String>>,
+    allowed_nums: Option<&HashSet<String>>,
+) -> FallbackCell {
+    let mut reader = NsReader::from_str(raw_tc);
+    let mut depth = 0usize;
+    let mut skip_depth: Option<usize> = None;
+    let mut tc_pr_xml: Option<String> = None;
+    let mut grid_span = 1usize;
+    let mut paragraphs = Vec::new();
+
+    loop {
+        let elem_start = reader.buffer_position() as usize;
+        enum CellStep {
+            Continue,
+            Break,
+            ReadTcPr,
+            ReadPara,
+        }
+        let step = {
+            let (ns, event) = match reader.read_resolved_event() {
+                Ok(pair) => pair,
+                Err(_) => break,
+            };
+            match event {
+                Event::Start(ref e) => {
+                    depth += 1;
+                    if skip_depth.is_some() {
+                        CellStep::Continue
+                    } else if is_mc_elem(&ns, e.name()) && e.local_name().as_ref() == b"Fallback" {
+                        skip_depth = Some(depth);
+                        CellStep::Continue
+                    } else if is_word_elem(&ns, e.name()) {
+                        match e.local_name().as_ref() {
+                            b"del" | b"moveFrom" => {
+                                skip_depth = Some(depth);
+                                CellStep::Continue
+                            }
+                            b"tcPr" if depth == 2 => CellStep::ReadTcPr,
+                            b"p" => CellStep::ReadPara,
+                            _ => CellStep::Continue,
+                        }
+                    } else {
+                        CellStep::Continue
+                    }
+                }
+                Event::End(_) => {
+                    if let Some(sd) = skip_depth
+                        && depth == sd
+                    {
+                        skip_depth = None;
+                    }
+                    depth = depth.saturating_sub(1);
+                    CellStep::Continue
+                }
+                Event::Eof => CellStep::Break,
+                _ => CellStep::Continue,
+            }
+        };
+        match step {
+            CellStep::Continue => {}
+            CellStep::Break => break,
+            CellStep::ReadTcPr => {
+                if let Some(slice) = read_balanced_element_slice(raw_tc, &mut reader, elem_start) {
+                    grid_span = parse_grid_span(slice).unwrap_or(1).max(1);
+                    tc_pr_xml =
+                        sanitize_w_subtree(slice, "tcPr", SAFE_TCPR_CHILDREN, allowed_styles, None);
+                }
+                depth -= 1;
+            }
+            CellStep::ReadPara => {
+                if let Some(slice) = read_balanced_element_slice(raw_tc, &mut reader, elem_start) {
+                    paragraphs.push(extract_fallback_paragraph(
+                        slice,
+                        is_strict,
+                        allowed_styles,
+                        allowed_nums,
+                    ));
+                }
+                depth -= 1;
+            }
+        }
+    }
+
+    FallbackCell {
+        tc_pr_xml,
+        grid_span,
+        paragraphs,
+    }
+}
+
+fn parse_grid_span(raw_tc_pr: &str) -> Option<usize> {
+    let mut reader = NsReader::from_str(raw_tc_pr);
+    loop {
+        let (ns, event) = reader.read_resolved_event().ok()?;
+        match event {
+            Event::Start(ref e) | Event::Empty(ref e)
+                if is_word_elem(&ns, e.name()) && e.local_name().as_ref() == b"gridSpan" =>
+            {
+                return first_w_val_attr(e)?.trim().parse::<usize>().ok();
+            }
+            Event::Eof => return None,
+            _ => {}
+        }
+    }
+}
+
+fn extract_fallback_row(
+    raw_tr: &str,
+    is_strict: bool,
+    allowed_styles: Option<&HashSet<String>>,
+    allowed_nums: Option<&HashSet<String>>,
+) -> FallbackRow {
+    let mut reader = NsReader::from_str(raw_tr);
+    let mut depth = 0usize;
+    let mut skip_depth: Option<usize> = None;
+    let mut tr_pr_xml: Option<String> = None;
+    let mut cells = Vec::new();
+
+    loop {
+        let elem_start = reader.buffer_position() as usize;
+        enum RowStep {
+            Continue,
+            Break,
+            ReadTrPr,
+            ReadTc,
+        }
+        let step = {
+            let (ns, event) = match reader.read_resolved_event() {
+                Ok(pair) => pair,
+                Err(_) => break,
+            };
+            match event {
+                Event::Start(ref e) => {
+                    depth += 1;
+                    if skip_depth.is_some() {
+                        RowStep::Continue
+                    } else if is_mc_elem(&ns, e.name()) && e.local_name().as_ref() == b"Fallback" {
+                        skip_depth = Some(depth);
+                        RowStep::Continue
+                    } else if is_word_elem(&ns, e.name()) {
+                        match e.local_name().as_ref() {
+                            b"del" | b"moveFrom" => {
+                                skip_depth = Some(depth);
+                                RowStep::Continue
+                            }
+                            b"trPr" if depth == 2 => RowStep::ReadTrPr,
+                            b"tc" => RowStep::ReadTc,
+                            _ => RowStep::Continue,
+                        }
+                    } else {
+                        RowStep::Continue
+                    }
+                }
+                Event::End(_) => {
+                    if let Some(sd) = skip_depth
+                        && depth == sd
+                    {
+                        skip_depth = None;
+                    }
+                    depth = depth.saturating_sub(1);
+                    RowStep::Continue
+                }
+                Event::Eof => RowStep::Break,
+                _ => RowStep::Continue,
+            }
+        };
+        match step {
+            RowStep::Continue => {}
+            RowStep::Break => break,
+            RowStep::ReadTrPr => {
+                if let Some(slice) = read_balanced_element_slice(raw_tr, &mut reader, elem_start) {
+                    tr_pr_xml = sanitize_w_subtree(slice, "trPr", SAFE_TRPR_CHILDREN, None, None);
+                }
+                depth -= 1;
+            }
+            RowStep::ReadTc => {
+                if let Some(slice) = read_balanced_element_slice(raw_tr, &mut reader, elem_start) {
+                    cells.push(extract_cell_paragraphs(
+                        slice,
+                        is_strict,
+                        allowed_styles,
+                        allowed_nums,
+                    ));
+                }
+                depth -= 1;
+            }
+        }
+    }
+
+    let plain_text = cells
+        .iter()
+        .flat_map(|c| c.paragraphs.iter().map(|p| p.plain_text.as_str()))
+        .collect::<Vec<_>>()
+        .join("\t");
+    FallbackRow {
+        tr_pr_xml,
+        cells,
+        plain_text,
+    }
+}
+
+fn extract_fallback_table(
+    raw_tbl: &str,
+    is_strict: bool,
+    allowed_styles: Option<&HashSet<String>>,
+    allowed_nums: Option<&HashSet<String>>,
+) -> FallbackTable {
+    let mut reader = NsReader::from_str(raw_tbl);
+    let mut depth = 0usize;
+    let mut skip_depth: Option<usize> = None;
+    let mut tbl_pr_xml: Option<String> = None;
+    let mut tbl_grid_xml: Option<String> = None;
+    let mut rows = Vec::new();
+
+    loop {
+        let elem_start = reader.buffer_position() as usize;
+        enum TblStep {
+            Continue,
+            Break,
+            ReadTblPr,
+            ReadTblGrid,
+            ReadTr,
+        }
+        let step = {
+            let (ns, event) = match reader.read_resolved_event() {
+                Ok(pair) => pair,
+                Err(_) => break,
+            };
+            match event {
+                Event::Start(ref e) => {
+                    depth += 1;
+                    if skip_depth.is_some() {
+                        TblStep::Continue
+                    } else if is_mc_elem(&ns, e.name()) && e.local_name().as_ref() == b"Fallback" {
+                        skip_depth = Some(depth);
+                        TblStep::Continue
+                    } else if is_word_elem(&ns, e.name()) {
+                        match e.local_name().as_ref() {
+                            b"del" | b"moveFrom" => {
+                                skip_depth = Some(depth);
+                                TblStep::Continue
+                            }
+                            b"tblPr" if depth == 2 => TblStep::ReadTblPr,
+                            b"tblGrid" if depth == 2 => TblStep::ReadTblGrid,
+                            b"tr" => TblStep::ReadTr,
+                            _ => TblStep::Continue,
+                        }
+                    } else {
+                        TblStep::Continue
+                    }
+                }
+                Event::End(_) => {
+                    if let Some(sd) = skip_depth
+                        && depth == sd
+                    {
+                        skip_depth = None;
+                    }
+                    depth = depth.saturating_sub(1);
+                    TblStep::Continue
+                }
+                Event::Eof => TblStep::Break,
+                _ => TblStep::Continue,
+            }
+        };
+        match step {
+            TblStep::Continue => {}
+            TblStep::Break => break,
+            TblStep::ReadTblPr => {
+                if let Some(slice) = read_balanced_element_slice(raw_tbl, &mut reader, elem_start) {
+                    tbl_pr_xml = sanitize_w_subtree(
+                        slice,
+                        "tblPr",
+                        SAFE_TBLPR_CHILDREN,
+                        allowed_styles,
+                        None,
+                    );
+                }
+                depth -= 1;
+            }
+            TblStep::ReadTblGrid => {
+                if let Some(slice) = read_balanced_element_slice(raw_tbl, &mut reader, elem_start) {
+                    tbl_grid_xml = sanitize_w_subtree(slice, "tblGrid", &["gridCol"], None, None);
+                }
+                depth -= 1;
+            }
+            TblStep::ReadTr => {
+                if let Some(slice) = read_balanced_element_slice(raw_tbl, &mut reader, elem_start) {
+                    rows.push(extract_fallback_row(
+                        slice,
+                        is_strict,
+                        allowed_styles,
+                        allowed_nums,
+                    ));
+                }
+                depth -= 1;
+            }
+        }
+    }
+
+    let plain_text = rows
+        .iter()
+        .map(|r| r.plain_text.as_str())
+        .collect::<Vec<_>>()
+        .join("\n");
+    let raw_safe_xml = if !is_strict && raw_xml_is_verbatim_safe(raw_tbl) {
+        Some(raw_tbl.to_owned())
+    } else {
+        None
+    };
+    FallbackTable {
+        raw_safe_xml,
+        tbl_pr_xml,
+        tbl_grid_xml,
+        rows,
+        plain_text,
+    }
+}
+
+fn extract_fallback_body(
+    xml: &str,
+    allowed_styles: Option<&HashSet<String>>,
+    allowed_nums: Option<&HashSet<String>>,
+) -> Result<FallbackBody> {
+    let mut reader = NsReader::from_str(xml);
+    let mut is_strict = false;
+    let mut doc_open_tag = String::from(
+        "<w:document xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\" xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\">",
+    );
+    let mut sect_pr_xml: Option<String> = None;
+    let mut blocks = Vec::new();
+    let mut in_body = false;
+    let mut body_depth = 0usize;
+    let mut skip_depth: Option<usize> = None;
+
+    loop {
+        let elem_start = reader.buffer_position() as usize;
+        enum BodyStep {
+            Continue,
+            Break,
+            CaptureDocTag,
+            ReadPara,
+            ReadTbl,
+            ReadSectPr,
+        }
+        let step = {
+            let (ns, event) = reader
+                .read_resolved_event()
+                .map_err(|e| Error::Other(format!("invalid XML in document comparison: {e}")))?;
+            match event {
+                Event::Start(ref e) => {
+                    let local = e.local_name();
+                    if !in_body {
+                        if local.as_ref() == b"document" && is_word_ns(&ns) {
+                            is_strict = matches!(
+                                ns,
+                                ResolveResult::Bound(Namespace(b)) if b == STRICT_W_NS
+                            );
+                            if !is_strict {
+                                BodyStep::CaptureDocTag
+                            } else {
+                                BodyStep::Continue
+                            }
+                        } else if local.as_ref() == b"body" && is_word_ns(&ns) {
+                            in_body = true;
+                            body_depth = 1;
+                            BodyStep::Continue
+                        } else {
+                            BodyStep::Continue
+                        }
+                    } else {
+                        body_depth += 1;
+                        if skip_depth.is_some() {
+                            BodyStep::Continue
+                        } else if is_mc_ns(&ns) && local.as_ref() == b"Fallback" {
+                            skip_depth = Some(body_depth);
+                            BodyStep::Continue
+                        } else if is_word_ns(&ns) {
+                            match local.as_ref() {
+                                b"del" | b"moveFrom" => {
+                                    skip_depth = Some(body_depth);
+                                    BodyStep::Continue
+                                }
+                                b"p" => BodyStep::ReadPara,
+                                b"tbl" => BodyStep::ReadTbl,
+                                b"sectPr" if body_depth == 2 => BodyStep::ReadSectPr,
+                                _ => BodyStep::Continue,
+                            }
+                        } else {
+                            BodyStep::Continue
+                        }
+                    }
+                }
+                Event::End(_) if in_body => {
+                    if let Some(sd) = skip_depth
+                        && body_depth == sd
+                    {
+                        skip_depth = None;
+                    }
+                    body_depth = body_depth.saturating_sub(1);
+                    if body_depth == 0 {
+                        BodyStep::Break
+                    } else {
+                        BodyStep::Continue
+                    }
+                }
+                Event::Eof => BodyStep::Break,
+                _ => BodyStep::Continue,
+            }
+        };
+        match step {
+            BodyStep::Continue => {}
+            BodyStep::Break => break,
+            BodyStep::CaptureDocTag => {
+                let end = reader.buffer_position() as usize;
+                if let Some(tag_slice) = xml.get(elem_start..end)
+                    && let Some(open_idx) = tag_slice.rfind('<')
+                {
+                    doc_open_tag = tag_slice[open_idx..].to_owned();
+                }
+            }
+            BodyStep::ReadPara => {
+                if let Some(slice) = read_balanced_element_slice(xml, &mut reader, elem_start) {
+                    blocks.push(FallbackBlock::Paragraph(extract_fallback_paragraph(
+                        slice,
+                        is_strict,
+                        allowed_styles,
+                        allowed_nums,
+                    )));
+                }
+                body_depth -= 1;
+            }
+            BodyStep::ReadTbl => {
+                if let Some(slice) = read_balanced_element_slice(xml, &mut reader, elem_start) {
+                    blocks.push(FallbackBlock::Table(extract_fallback_table(
+                        slice,
+                        is_strict,
+                        allowed_styles,
+                        allowed_nums,
+                    )));
+                }
+                body_depth -= 1;
+            }
+            BodyStep::ReadSectPr => {
+                if let Some(slice) = read_balanced_element_slice(xml, &mut reader, elem_start)
+                    && !is_strict
+                {
+                    sect_pr_xml = sanitize_w_subtree(
+                        slice,
+                        "sectPr",
+                        &[
+                            "headerReference",
+                            "footerReference",
+                            "pgSz",
+                            "pgMar",
+                            "cols",
+                            "docGrid",
+                            "type",
+                            "pgNumType",
+                            "titlePg",
+                        ],
+                        None,
+                        None,
+                    );
+                }
+                body_depth -= 1;
+            }
+        }
+    }
+
+    Ok(FallbackBody {
+        is_strict,
+        doc_open_tag,
+        sect_pr_xml,
+        blocks,
+    })
+}
+
+fn lcs_diff<T: Eq>(left: &[T], right: &[T]) -> Vec<DiffOp> {
+    let mut prefix = 0usize;
+    while prefix < left.len() && prefix < right.len() && left[prefix] == right[prefix] {
+        prefix += 1;
+    }
+    let mut suffix = 0usize;
+    while suffix + prefix < left.len()
+        && suffix + prefix < right.len()
+        && left[left.len() - 1 - suffix] == right[right.len() - 1 - suffix]
+    {
+        suffix += 1;
+    }
+
+    let mut ops = Vec::with_capacity(left.len().max(right.len()));
+    for i in 0..prefix {
+        ops.push(DiffOp::Equal(i, i));
+    }
+
+    let l_mid = &left[prefix..left.len() - suffix];
+    let r_mid = &right[prefix..right.len() - suffix];
+
+    if l_mid.is_empty() {
+        for j in 0..r_mid.len() {
+            ops.push(DiffOp::Insert(prefix + j));
+        }
+    } else if r_mid.is_empty() {
+        for i in 0..l_mid.len() {
+            ops.push(DiffOp::Delete(prefix + i));
+        }
+    } else if l_mid.len().saturating_mul(r_mid.len()) <= 2_000_000 {
+        let m = l_mid.len();
+        let n = r_mid.len();
+        let stride = n + 1;
+        let mut dp = vec![0u32; (m + 1) * stride];
+        for i in (0..m).rev() {
+            for j in (0..n).rev() {
+                dp[i * stride + j] = if l_mid[i] == r_mid[j] {
+                    dp[(i + 1) * stride + (j + 1)] + 1
+                } else {
+                    dp[(i + 1) * stride + j].max(dp[i * stride + (j + 1)])
+                };
+            }
+        }
+        let (mut i, mut j) = (0usize, 0usize);
+        while i < m && j < n {
+            if l_mid[i] == r_mid[j] {
+                ops.push(DiffOp::Equal(prefix + i, prefix + j));
+                i += 1;
+                j += 1;
+            } else if dp[(i + 1) * stride + j] >= dp[i * stride + (j + 1)] {
+                ops.push(DiffOp::Delete(prefix + i));
+                i += 1;
+            } else {
+                ops.push(DiffOp::Insert(prefix + j));
+                j += 1;
+            }
+        }
+        while i < m {
+            ops.push(DiffOp::Delete(prefix + i));
+            i += 1;
+        }
+        while j < n {
+            ops.push(DiffOp::Insert(prefix + j));
+            j += 1;
+        }
+    } else {
+        for i in 0..l_mid.len() {
+            ops.push(DiffOp::Delete(prefix + i));
+        }
+        for j in 0..r_mid.len() {
+            ops.push(DiffOp::Insert(prefix + j));
+        }
+    }
+
+    let l_suf_start = left.len() - suffix;
+    let r_suf_start = right.len() - suffix;
+    for k in 0..suffix {
+        ops.push(DiffOp::Equal(l_suf_start + k, r_suf_start + k));
+    }
+    ops
+}
+
+fn word_jaccard(a: &str, b: &str) -> f64 {
+    let wa: HashSet<&str> = a.split_whitespace().collect();
+    let wb: HashSet<&str> = b.split_whitespace().collect();
+    if wa.is_empty() && wb.is_empty() {
+        return 1.0;
+    }
+    let inter = wa.intersection(&wb).count();
+    let union = wa.len() + wb.len() - inter;
+    if union == 0 {
+        0.0
+    } else {
+        inter as f64 / union as f64
+    }
+}
+
+fn tokenize_runs(
+    runs: &[FallbackRun],
+    granularity: ComparisonGranularity,
+) -> Vec<(Option<String>, String)> {
+    let mut tokens = Vec::new();
+    for run in runs {
+        if run.text.is_empty() {
+            continue;
+        }
+        match granularity {
+            ComparisonGranularity::Run => {
+                tokens.push((run.rpr_xml.clone(), run.text.clone()));
+            }
+            ComparisonGranularity::Character => {
+                for ch in run.text.chars() {
+                    tokens.push((run.rpr_xml.clone(), ch.to_string()));
+                }
+            }
+            ComparisonGranularity::Word => {
+                let mut cur = String::new();
+                let mut mode = 0u8; // 1 = word, 2 = ws
+                for ch in run.text.chars() {
+                    let ch_mode = if ch.is_alphanumeric() || ch == '_' {
+                        1
+                    } else if ch.is_whitespace() {
+                        2
+                    } else {
+                        3
+                    };
+                    if ch_mode == 3 {
+                        if !cur.is_empty() {
+                            tokens.push((run.rpr_xml.clone(), std::mem::take(&mut cur)));
+                            mode = 0;
+                        }
+                        tokens.push((run.rpr_xml.clone(), ch.to_string()));
+                    } else if ch_mode == mode {
+                        cur.push(ch);
+                    } else {
+                        if !cur.is_empty() {
+                            tokens.push((run.rpr_xml.clone(), std::mem::take(&mut cur)));
+                        }
+                        cur.push(ch);
+                        mode = ch_mode;
+                    }
+                }
+                if !cur.is_empty() {
+                    tokens.push((run.rpr_xml.clone(), cur));
+                }
+            }
+        }
+    }
+    tokens
+}
+
+fn alloc_rev_id(next_id: &mut i32) -> i32 {
+    let id = *next_id;
+    *next_id = next_id.saturating_add(1);
+    id
+}
+
+fn push_run_xml(out: &mut String, rpr_xml: Option<&str>, text: &str, deleted: bool) {
+    out.push_str("<w:r>");
+    if let Some(rpr) = rpr_xml {
+        out.push_str(rpr);
+    }
+    if deleted {
+        out.push_str("<w:delText xml:space=\"preserve\">");
+        out.push_str(&escape_xml_text(text));
+        out.push_str("</w:delText>");
+    } else {
+        out.push_str("<w:t xml:space=\"preserve\">");
+        out.push_str(&escape_xml_text(text));
+        out.push_str("</w:t>");
+    }
+    out.push_str("</w:r>");
+}
+
+fn emit_unchanged_paragraph(out: &mut String, para: &FallbackPara) {
+    if let Some(raw) = &para.raw_safe_xml {
+        out.push_str(raw);
+        return;
+    }
+    out.push_str("<w:p>");
+    if let Some(ppr) = &para.ppr_xml {
+        out.push_str(ppr);
+    }
+    for run in &para.runs {
+        push_run_xml(out, run.rpr_xml.as_deref(), &run.text, false);
+    }
+    out.push_str("</w:p>");
+}
+
+fn emit_whole_paragraph_rev(
+    out: &mut String,
+    para: &FallbackPara,
+    inserted: bool,
+    author_esc: &str,
+    timestamp_esc: &str,
+    next_id: &mut i32,
+) {
+    let tag = if inserted { "ins" } else { "del" };
+    out.push_str("<w:p>");
+    if let Some(ppr) = &para.ppr_xml {
+        out.push_str(ppr);
+    }
+    if !para.runs.is_empty() {
+        let id = alloc_rev_id(next_id);
+        out.push_str(&format!(
+            "<w:{tag} w:id=\"{id}\" w:author=\"{author_esc}\" w:date=\"{timestamp_esc}\">"
+        ));
+        for run in &para.runs {
+            push_run_xml(out, run.rpr_xml.as_deref(), &run.text, !inserted);
+        }
+        out.push_str(&format!("</w:{tag}>"));
+    }
+    out.push_str("</w:p>");
+}
+
+fn emit_diffed_paragraph(
+    out: &mut String,
+    base: &FallbackPara,
+    next: &FallbackPara,
+    granularity: ComparisonGranularity,
+    author_esc: &str,
+    timestamp_esc: &str,
+    next_id: &mut i32,
+) {
+    if base.plain_text == next.plain_text {
+        emit_unchanged_paragraph(out, base);
+        return;
+    }
+    let left_tokens = tokenize_runs(&base.runs, granularity);
+    let right_tokens = tokenize_runs(&next.runs, granularity);
+    let left_texts: Vec<&str> = left_tokens.iter().map(|(_, t)| t.as_str()).collect();
+    let right_texts: Vec<&str> = right_tokens.iter().map(|(_, t)| t.as_str()).collect();
+    let ops = lcs_diff(&left_texts, &right_texts);
+
+    // Coalesce consecutive ops of the same kind (0=equal, 1=del, 2=ins) with same rPr.
+    let mut segments: Vec<(u8, Option<String>, String)> = Vec::new();
+    for op in ops {
+        let (kind, rpr, txt) = match op {
+            DiffOp::Equal(_, j) => (0u8, right_tokens[j].0.as_ref(), right_tokens[j].1.as_str()),
+            DiffOp::Delete(i) => (1u8, left_tokens[i].0.as_ref(), left_tokens[i].1.as_str()),
+            DiffOp::Insert(j) => (2u8, right_tokens[j].0.as_ref(), right_tokens[j].1.as_str()),
+        };
+        if let Some(last) = segments.last_mut()
+            && last.0 == kind
+            && last.1.as_deref() == rpr.map(String::as_str)
+        {
+            last.2.push_str(txt);
+        } else {
+            segments.push((kind, rpr.cloned(), txt.to_owned()));
+        }
+    }
+
+    out.push_str("<w:p>");
+    let ppr = next.ppr_xml.as_deref().or(base.ppr_xml.as_deref());
+    if let Some(ppr) = ppr {
+        out.push_str(ppr);
+    }
+    let mut idx = 0usize;
+    while idx < segments.len() {
+        let kind = segments[idx].0;
+        if kind == 0 {
+            push_run_xml(out, segments[idx].1.as_deref(), &segments[idx].2, false);
+            idx += 1;
+            continue;
+        }
+        let tag = if kind == 2 { "ins" } else { "del" };
+        let id = alloc_rev_id(next_id);
+        out.push_str(&format!(
+            "<w:{tag} w:id=\"{id}\" w:author=\"{author_esc}\" w:date=\"{timestamp_esc}\">"
+        ));
+        while idx < segments.len() && segments[idx].0 == kind {
+            push_run_xml(out, segments[idx].1.as_deref(), &segments[idx].2, kind == 1);
+            idx += 1;
+        }
+        out.push_str(&format!("</w:{tag}>"));
+    }
+    out.push_str("</w:p>");
+}
+
+fn push_trpr_with_rev(
+    out: &mut String,
+    tr_pr: Option<&str>,
+    tag: Option<&str>,
+    author_esc: &str,
+    timestamp_esc: &str,
+    next_id: &mut i32,
+) {
+    let rev = tag.map(|t| {
+        let id = alloc_rev_id(next_id);
+        format!("<w:{t} w:id=\"{id}\" w:author=\"{author_esc}\" w:date=\"{timestamp_esc}\"/>")
+    });
+    match (tr_pr, rev) {
+        (Some(pr), Some(rv)) => {
+            if let Some(prefix) = pr.strip_suffix("</w:trPr>") {
+                out.push_str(prefix);
+                out.push_str(&rv);
+                out.push_str("</w:trPr>");
+            } else {
+                out.push_str("<w:trPr>");
+                out.push_str(&rv);
+                out.push_str("</w:trPr>");
+            }
+        }
+        (Some(pr), None) => out.push_str(pr),
+        (None, Some(rv)) => {
+            out.push_str("<w:trPr>");
+            out.push_str(&rv);
+            out.push_str("</w:trPr>");
+        }
+        (None, None) => {}
+    }
+}
+
+fn emit_whole_row_rev(
+    out: &mut String,
+    row: &FallbackRow,
+    inserted: bool,
+    author_esc: &str,
+    timestamp_esc: &str,
+    next_id: &mut i32,
+) {
+    let tag = if inserted { "ins" } else { "del" };
+    out.push_str("<w:tr>");
+    push_trpr_with_rev(
+        out,
+        row.tr_pr_xml.as_deref(),
+        Some(tag),
+        author_esc,
+        timestamp_esc,
+        next_id,
+    );
+    if row.cells.is_empty() {
+        out.push_str("<w:tc><w:p/></w:tc>");
+    } else {
+        for cell in &row.cells {
+            out.push_str("<w:tc>");
+            if let Some(tc_pr) = &cell.tc_pr_xml {
+                out.push_str(tc_pr);
+            }
+            if cell.paragraphs.is_empty() {
+                out.push_str("<w:p/>");
+            } else {
+                for p in &cell.paragraphs {
+                    emit_whole_paragraph_rev(out, p, inserted, author_esc, timestamp_esc, next_id);
+                }
+            }
+            out.push_str("</w:tc>");
+        }
+    }
+    out.push_str("</w:tr>");
+}
+
+fn emit_diffed_paragraph_slice(
+    out: &mut String,
+    left: &[FallbackPara],
+    right: &[FallbackPara],
+    granularity: ComparisonGranularity,
+    author_esc: &str,
+    timestamp_esc: &str,
+    next_id: &mut i32,
+) {
+    let l_keys: Vec<&str> = left.iter().map(|p| p.plain_text.as_str()).collect();
+    let r_keys: Vec<&str> = right.iter().map(|p| p.plain_text.as_str()).collect();
+    let ops = lcs_diff(&l_keys, &r_keys);
+    let mut i = 0usize;
+    while i < ops.len() {
+        if let DiffOp::Equal(li, _) = ops[i] {
+            emit_unchanged_paragraph(out, &left[li]);
+            i += 1;
+            continue;
+        }
+        let mut dels = Vec::new();
+        let mut inss = Vec::new();
+        while i < ops.len() && !matches!(ops[i], DiffOp::Equal(_, _)) {
+            match ops[i] {
+                DiffOp::Delete(li) => dels.push(li),
+                DiffOp::Insert(ri) => inss.push(ri),
+                DiffOp::Equal(_, _) => {}
+            }
+            i += 1;
+        }
+        let pairs = dels.len().min(inss.len());
+        for k in 0..pairs {
+            let lp = &left[dels[k]];
+            let rp = &right[inss[k]];
+            if pairs == 1 || word_jaccard(&lp.plain_text, &rp.plain_text) >= 0.25 {
+                emit_diffed_paragraph(out, lp, rp, granularity, author_esc, timestamp_esc, next_id);
+            } else {
+                emit_whole_paragraph_rev(out, lp, false, author_esc, timestamp_esc, next_id);
+                emit_whole_paragraph_rev(out, rp, true, author_esc, timestamp_esc, next_id);
+            }
+        }
+        for &li in &dels[pairs..] {
+            emit_whole_paragraph_rev(out, &left[li], false, author_esc, timestamp_esc, next_id);
+        }
+        for &ri in &inss[pairs..] {
+            emit_whole_paragraph_rev(out, &right[ri], true, author_esc, timestamp_esc, next_id);
+        }
+    }
+}
+
+fn ensure_tbl_grid(existing: Option<&str>, rows: &[&FallbackRow]) -> String {
+    let max_cols = rows
+        .iter()
+        .map(|r| r.cells.iter().map(|c| c.grid_span.max(1)).sum::<usize>())
+        .max()
+        .unwrap_or(1)
+        .max(1);
+    if let Some(grid) = existing
+        && grid.matches("<w:gridCol").count() >= max_cols
+    {
+        return grid.to_owned();
+    }
+    let col_w = (9360 / max_cols).max(720);
+    let mut out = String::from("<w:tblGrid>");
+    for _ in 0..max_cols {
+        out.push_str(&format!("<w:gridCol w:w=\"{col_w}\"/>"));
+    }
+    out.push_str("</w:tblGrid>");
+    out
+}
+
+fn emit_whole_table_rev(
+    out: &mut String,
+    table: &FallbackTable,
+    inserted: bool,
+    author_esc: &str,
+    timestamp_esc: &str,
+    next_id: &mut i32,
+) {
+    if table.rows.is_empty() {
+        return;
+    }
+    let row_refs: Vec<&FallbackRow> = table.rows.iter().collect();
+    out.push_str("<w:tbl>");
+    if let Some(pr) = &table.tbl_pr_xml {
+        out.push_str(pr);
+    } else {
+        out.push_str("<w:tblPr/>");
+    }
+    out.push_str(&ensure_tbl_grid(table.tbl_grid_xml.as_deref(), &row_refs));
+    for row in &table.rows {
+        emit_whole_row_rev(out, row, inserted, author_esc, timestamp_esc, next_id);
+    }
+    out.push_str("</w:tbl>");
+}
+
+fn emit_diffed_table(
+    out: &mut String,
+    base: &FallbackTable,
+    next: &FallbackTable,
+    granularity: ComparisonGranularity,
+    author_esc: &str,
+    timestamp_esc: &str,
+    next_id: &mut i32,
+) {
+    if base.plain_text == next.plain_text
+        && let Some(raw) = &base.raw_safe_xml
+    {
+        out.push_str(raw);
+        return;
+    }
+    let all_rows: Vec<&FallbackRow> = base.rows.iter().chain(next.rows.iter()).collect();
+    if all_rows.is_empty() {
+        return;
+    }
+    out.push_str("<w:tbl>");
+    if let Some(pr) = base.tbl_pr_xml.as_deref().or(next.tbl_pr_xml.as_deref()) {
+        out.push_str(pr);
+    } else {
+        out.push_str("<w:tblPr/>");
+    }
+    out.push_str(&ensure_tbl_grid(
+        base.tbl_grid_xml
+            .as_deref()
+            .or(next.tbl_grid_xml.as_deref()),
+        &all_rows,
+    ));
+
+    let l_keys: Vec<&str> = base.rows.iter().map(|r| r.plain_text.as_str()).collect();
+    let r_keys: Vec<&str> = next.rows.iter().map(|r| r.plain_text.as_str()).collect();
+    let ops = lcs_diff(&l_keys, &r_keys);
+    let mut idx = 0usize;
+    while idx < ops.len() {
+        if let DiffOp::Equal(li, _) = ops[idx] {
+            let row = &base.rows[li];
+            out.push_str("<w:tr>");
+            if let Some(tr_pr) = &row.tr_pr_xml {
+                out.push_str(tr_pr);
+            }
+            for cell in &row.cells {
+                out.push_str("<w:tc>");
+                if let Some(tc_pr) = &cell.tc_pr_xml {
+                    out.push_str(tc_pr);
+                }
+                if cell.paragraphs.is_empty() {
+                    out.push_str("<w:p/>");
+                } else {
+                    for p in &cell.paragraphs {
+                        emit_unchanged_paragraph(out, p);
+                    }
+                }
+                out.push_str("</w:tc>");
+            }
+            out.push_str("</w:tr>");
+            idx += 1;
+            continue;
+        }
+        let mut dels = Vec::new();
+        let mut inss = Vec::new();
+        while idx < ops.len() && !matches!(ops[idx], DiffOp::Equal(_, _)) {
+            match ops[idx] {
+                DiffOp::Delete(li) => dels.push(li),
+                DiffOp::Insert(ri) => inss.push(ri),
+                DiffOp::Equal(_, _) => {}
+            }
+            idx += 1;
+        }
+        let pairs = dels.len().min(inss.len());
+        for k in 0..pairs {
+            let lr = &base.rows[dels[k]];
+            let rr = &next.rows[inss[k]];
+            let same_shape = lr.cells.len() == rr.cells.len()
+                && lr
+                    .cells
+                    .iter()
+                    .zip(&rr.cells)
+                    .all(|(a, b)| a.grid_span == b.grid_span);
+            if same_shape && !lr.cells.is_empty() {
+                out.push_str("<w:tr>");
+                if let Some(tr_pr) = lr.tr_pr_xml.as_deref().or(rr.tr_pr_xml.as_deref()) {
+                    out.push_str(tr_pr);
+                }
+                for (lc, rc) in lr.cells.iter().zip(&rr.cells) {
+                    out.push_str("<w:tc>");
+                    if let Some(tc_pr) = lc.tc_pr_xml.as_deref().or(rc.tc_pr_xml.as_deref()) {
+                        out.push_str(tc_pr);
+                    }
+                    if lc.paragraphs.is_empty() && rc.paragraphs.is_empty() {
+                        out.push_str("<w:p/>");
+                    } else {
+                        emit_diffed_paragraph_slice(
+                            out,
+                            &lc.paragraphs,
+                            &rc.paragraphs,
+                            granularity,
+                            author_esc,
+                            timestamp_esc,
+                            next_id,
+                        );
+                    }
+                    out.push_str("</w:tc>");
+                }
+                out.push_str("</w:tr>");
+            } else {
+                emit_whole_row_rev(out, lr, false, author_esc, timestamp_esc, next_id);
+                emit_whole_row_rev(out, rr, true, author_esc, timestamp_esc, next_id);
+            }
+        }
+        for &li in &dels[pairs..] {
+            emit_whole_row_rev(
+                out,
+                &base.rows[li],
+                false,
+                author_esc,
+                timestamp_esc,
+                next_id,
+            );
+        }
+        for &ri in &inss[pairs..] {
+            emit_whole_row_rev(
+                out,
+                &next.rows[ri],
+                true,
+                author_esc,
+                timestamp_esc,
+                next_id,
+            );
+        }
+    }
+    out.push_str("</w:tbl>");
+}
+
+fn collect_style_ids(doc: &Document) -> HashSet<String> {
+    doc.styles
+        .styles
+        .iter()
+        .map(|s| s.style_id.clone())
+        .collect()
+}
+
+fn collect_num_ids(doc: &Document) -> HashSet<String> {
+    doc.numbering
+        .as_ref()
+        .map(|n| n.nums.iter().map(|num| num.num_id.to_string()).collect())
+        .unwrap_or_default()
+}
+
+fn build_fallback_document_xml(
+    base_body: &FallbackBody,
+    next_body: &FallbackBody,
+    granularity: ComparisonGranularity,
+    author_esc: &str,
+    timestamp_esc: &str,
+    mut next_id: i32,
+    canonical_root: bool,
+) -> String {
+    let mut out = String::with_capacity(8192);
+    out.push_str("<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>");
+    if canonical_root || base_body.is_strict {
+        out.push_str(
+            "<w:document xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\" xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\">",
+        );
+    } else {
+        out.push_str(&base_body.doc_open_tag);
+    }
+    out.push_str("<w:body>");
+
+    let l_keys: Vec<(u8, &str)> = base_body.blocks.iter().map(FallbackBlock::key).collect();
+    let r_keys: Vec<(u8, &str)> = next_body.blocks.iter().map(FallbackBlock::key).collect();
+    let ops = lcs_diff(&l_keys, &r_keys);
+
+    let mut idx = 0usize;
+    let mut emitted_any = false;
+    while idx < ops.len() {
+        if let DiffOp::Equal(li, _) = ops[idx] {
+            emitted_any = true;
+            match &base_body.blocks[li] {
+                FallbackBlock::Paragraph(p) => emit_unchanged_paragraph(&mut out, p),
+                FallbackBlock::Table(t) => {
+                    if let Some(raw) = &t.raw_safe_xml {
+                        out.push_str(raw);
+                    } else {
+                        emit_diffed_table(
+                            &mut out,
+                            t,
+                            t,
+                            granularity,
+                            author_esc,
+                            timestamp_esc,
+                            &mut next_id,
+                        );
+                    }
+                }
+            }
+            idx += 1;
+            continue;
+        }
+
+        let mut dels = Vec::new();
+        let mut inss = Vec::new();
+        while idx < ops.len() && !matches!(ops[idx], DiffOp::Equal(_, _)) {
+            match ops[idx] {
+                DiffOp::Delete(li) => dels.push(li),
+                DiffOp::Insert(ri) => inss.push(ri),
+                DiffOp::Equal(_, _) => {}
+            }
+            idx += 1;
+        }
+        emitted_any = true;
+
+        // Pair matching-kind blocks monotonically so neither base nor next order changes.
+        let mut paired: Vec<(usize, Option<usize>)> = Vec::with_capacity(dels.len());
+        let allow_pairing = dels.len().saturating_mul(inss.len()) <= 40_000;
+        let mut min_ins_pos = 0usize;
+        for &li in &dels {
+            let lb = &base_body.blocks[li];
+            let mut best_j: Option<(usize, f64)> = None;
+            if allow_pairing {
+                for (pos, &ri) in inss.iter().enumerate().skip(min_ins_pos) {
+                    let rb = &next_body.blocks[ri];
+                    let same_kind = matches!(
+                        (lb, rb),
+                        (FallbackBlock::Paragraph(_), FallbackBlock::Paragraph(_))
+                            | (FallbackBlock::Table(_), FallbackBlock::Table(_))
+                    );
+                    if !same_kind {
+                        continue;
+                    }
+                    let sim = word_jaccard(lb.plain_text(), rb.plain_text());
+                    let threshold = if dels.len() == 1 && inss.len() == 1 {
+                        0.0
+                    } else {
+                        0.25
+                    };
+                    if sim >= threshold && best_j.is_none_or(|(_, best)| sim > best) {
+                        best_j = Some((pos, sim));
+                    }
+                }
+            }
+            if let Some((pos, _)) = best_j {
+                min_ins_pos = pos + 1;
+                paired.push((li, Some(pos)));
+            } else {
+                paired.push((li, None));
+            }
+        }
+
+        let mut next_ins_pos = 0usize;
+        for (li, matched_pos) in paired {
+            if let Some(pos) = matched_pos {
+                while next_ins_pos < pos {
+                    match &next_body.blocks[inss[next_ins_pos]] {
+                        FallbackBlock::Paragraph(rp) => emit_whole_paragraph_rev(
+                            &mut out,
+                            rp,
+                            true,
+                            author_esc,
+                            timestamp_esc,
+                            &mut next_id,
+                        ),
+                        FallbackBlock::Table(rt) => emit_whole_table_rev(
+                            &mut out,
+                            rt,
+                            true,
+                            author_esc,
+                            timestamp_esc,
+                            &mut next_id,
+                        ),
+                    }
+                    next_ins_pos += 1;
+                }
+                next_ins_pos = pos + 1;
+            }
+            match (
+                &base_body.blocks[li],
+                matched_pos.map(|pos| &next_body.blocks[inss[pos]]),
+            ) {
+                (FallbackBlock::Paragraph(lp), Some(FallbackBlock::Paragraph(rp))) => {
+                    emit_diffed_paragraph(
+                        &mut out,
+                        lp,
+                        rp,
+                        granularity,
+                        author_esc,
+                        timestamp_esc,
+                        &mut next_id,
+                    );
+                }
+                (FallbackBlock::Table(lt), Some(FallbackBlock::Table(rt))) => {
+                    emit_diffed_table(
+                        &mut out,
+                        lt,
+                        rt,
+                        granularity,
+                        author_esc,
+                        timestamp_esc,
+                        &mut next_id,
+                    );
+                }
+                (FallbackBlock::Paragraph(lp), _) => {
+                    emit_whole_paragraph_rev(
+                        &mut out,
+                        lp,
+                        false,
+                        author_esc,
+                        timestamp_esc,
+                        &mut next_id,
+                    );
+                }
+                (FallbackBlock::Table(lt), _) => {
+                    emit_whole_table_rev(
+                        &mut out,
+                        lt,
+                        false,
+                        author_esc,
+                        timestamp_esc,
+                        &mut next_id,
+                    );
+                }
+            }
+        }
+        while next_ins_pos < inss.len() {
+            match &next_body.blocks[inss[next_ins_pos]] {
+                FallbackBlock::Paragraph(rp) => {
+                    emit_whole_paragraph_rev(
+                        &mut out,
+                        rp,
+                        true,
+                        author_esc,
+                        timestamp_esc,
+                        &mut next_id,
+                    );
+                }
+                FallbackBlock::Table(rt) => {
+                    emit_whole_table_rev(
+                        &mut out,
+                        rt,
+                        true,
+                        author_esc,
+                        timestamp_esc,
+                        &mut next_id,
+                    );
+                }
+            }
+            next_ins_pos += 1;
+        }
+    }
+
+    if !emitted_any {
+        out.push_str("<w:p/>");
+    }
+    if let Some(sect_pr) = &base_body.sect_pr_xml {
+        out.push_str(sect_pr);
+    } else {
+        out.push_str(
+            "<w:sectPr><w:pgSz w:w=\"12240\" w:h=\"15840\"/><w:pgMar w:top=\"1440\" w:right=\"1440\" w:bottom=\"1440\" w:left=\"1440\" w:header=\"720\" w:footer=\"720\" w:gutter=\"0\"/></w:sectPr>",
+        );
+    }
+    out.push_str("</w:body></w:document>");
+    out
+}
+
+fn compare_best_effort_fallback(
+    base_doc: &mut Document,
+    edited_doc: &Document,
+    author: &str,
+    timestamp: &str,
+    options: &ComparisonOptions,
+) -> Result<Vec<ComparisonDiagnostic>> {
+    let base_snapshot = comparison_input(base_doc)?;
+    let edited_snapshot = comparison_input(edited_doc)?;
+    let base_xml_bytes = base_snapshot
+        .package
+        .get_part(&base_snapshot.doc_part_name)
+        .ok_or_else(|| {
+            Error::Other(format!(
+                "missing main story {}",
+                base_snapshot.doc_part_name
+            ))
+        })?;
+    let edited_xml_bytes = edited_snapshot
+        .package
+        .get_part(&edited_snapshot.doc_part_name)
+        .ok_or_else(|| {
+            Error::Other(format!(
+                "missing main story {}",
+                edited_snapshot.doc_part_name
+            ))
+        })?;
+
+    let base_xml = std::str::from_utf8(base_xml_bytes).map_err(utf8_error)?;
+    let edited_xml = std::str::from_utf8(edited_xml_bytes).map_err(utf8_error)?;
+
+    let base_styles = collect_style_ids(&base_snapshot);
+    let base_nums = collect_num_ids(&base_snapshot);
+    let base_body = extract_fallback_body(base_xml, Some(&base_styles), Some(&base_nums))?;
+    let next_body = extract_fallback_body(edited_xml, Some(&base_styles), Some(&base_nums))?;
+
+    let next_id = word_ids_with_options(base_xml_bytes, options)
+        .unwrap_or_default()
+        .into_iter()
+        .max()
+        .unwrap_or(0)
+        .saturating_add(1);
+
+    let author_esc = escape_xml_text(author);
+    let timestamp_esc = escape_xml_text(timestamp);
+    let out = build_fallback_document_xml(
+        &base_body,
+        &next_body,
+        options.granularity,
+        &author_esc,
+        &timestamp_esc,
+        next_id,
+        false,
+    );
+
+    let (mut pkg, target_part) = if base_body.is_strict {
+        let fresh = Document::new();
+        (fresh.package, fresh.doc_part_name)
+    } else {
+        (
+            base_snapshot.package.clone(),
+            base_snapshot.doc_part_name.clone(),
+        )
+    };
+    pkg.set_part(&target_part, out.into_bytes());
+    let try_open_and_serialize = |candidate_pkg: OpcPackage| -> Result<Document> {
+        let mut doc = Document::from_opened_package(candidate_pkg, false, None)?;
+        let _ = doc.to_bytes()?;
+        Ok(doc)
+    };
+    let rebuilt = match try_open_and_serialize(pkg) {
+        Ok(doc) => doc,
+        Err(_) => {
+            // Re-emit without raw-copied blocks onto a clean Transitional package when
+            // source XML carries raw namespace/section/numbering constraints that fail re-parse or save.
+            let mut clean_base = base_body;
+            for block in &mut clean_base.blocks {
+                match block {
+                    FallbackBlock::Paragraph(p) => p.raw_safe_xml = None,
+                    FallbackBlock::Table(t) => {
+                        t.raw_safe_xml = None;
+                        for r in &mut t.rows {
+                            for c in &mut r.cells {
+                                for p in &mut c.paragraphs {
+                                    p.raw_safe_xml = None;
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            let clean_xml = build_fallback_document_xml(
+                &clean_base,
+                &next_body,
+                options.granularity,
+                &author_esc,
+                &timestamp_esc,
+                next_id,
+                true,
+            );
+            let mut clean_pkg = if clean_base.is_strict {
+                Document::new().package
+            } else {
+                base_snapshot.package.clone()
+            };
+            clean_pkg.set_part(&target_part, clean_xml.clone().into_bytes());
+            match try_open_and_serialize(clean_pkg) {
+                Ok(doc) => doc,
+                Err(_) => {
+                    clean_base.sect_pr_xml = None;
+                    let fresh_xml = build_fallback_document_xml(
+                        &clean_base,
+                        &next_body,
+                        options.granularity,
+                        &author_esc,
+                        &timestamp_esc,
+                        next_id,
+                        true,
+                    );
+                    let fresh = Document::new();
+                    let fresh_part = fresh.doc_part_name;
+                    let mut fresh_pkg = fresh.package;
+                    fresh_pkg.set_part(&fresh_part, fresh_xml.into_bytes());
+                    Document::from_opened_package(fresh_pkg, false, None)?
+                }
+            }
+        }
+    };
+    *base_doc = rebuilt;
+    Ok(vec![ComparisonDiagnostic {
+        location: "body".to_owned(),
+        message: "best-effort body-level comparison fallback used".to_owned(),
+    }])
 }
 
 #[cfg(test)]

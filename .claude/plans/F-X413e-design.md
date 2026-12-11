@@ -92,11 +92,11 @@ Expected to be unchanged across all 49 entries.
 
 ## Implementation checklist
 
-- [ ] Ensure `rdocx-cli compare`, `accept` and `reject` apply `F-X413b` bounded admission limits to all input operands.
-- [ ] Run `redline_1000` and `bombs_2612` redline locally (cleaning up intermediate outputs after each pass).
-- [ ] Fix discovered generation, semantic accept/reject and visual comparison defects with synthetic in-code regressions.
-- [ ] Document upstream lane CLI spec and evidence in `docs/hld/12-testing-strategy.md`.
-- [ ] Run `/microscope F-X413e --working` (including `hygiene`) and `/verify --scoped F-X413e`.
+- [x] Ensure `rdocx-cli compare`, `accept` and `reject` apply `F-X413b` bounded admission limits to all input operands.
+- [x] Run `redline_1000` and `bombs_2612` redline locally (cleaning up intermediate outputs after each pass).
+- [x] Fix discovered generation, semantic accept/reject and visual comparison defects with synthetic in-code regressions.
+- [x] Document upstream lane CLI spec and evidence in `docs/hld/12-testing-strategy.md`.
+- [x] Run `/microscope F-X413e --working` (including `hygiene`) and `/verify --scoped F-X413e`.
 
 ## Open questions
 
