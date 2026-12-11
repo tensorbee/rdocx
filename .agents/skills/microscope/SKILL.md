@@ -7,6 +7,6 @@ description: "Adversarially review one feature's diff. Records findings, changes
 
 Canonical source: `.claude/commands/microscope.md`.
 
-Source SHA-256: `2e131f65f14adb65686b10be39fc1e1c61f0e23f7b64feaa638624d546e9401a`.
+Source SHA-256: `61776fd2f73673054bc26b1f6b88612b70a4609adefce91f6d680e68743d99a8`.
 
 Read the canonical source in full before acting, and follow it with whatever tools this host provides. Treat any invocation arguments as arguments to that workflow. Where it names another slash command, follow the repository skill of the same name. Where it says to ask with `AskUserQuestion`, ask through this host's own question mechanism. `.claude/WORKFLOW.md` wins on any process question. Do not edit this generated adapter.

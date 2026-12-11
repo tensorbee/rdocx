@@ -30,6 +30,7 @@ Without it, review the F-ID's commits on the sprint branch.
    | `ooxml` | Schema child order, namespace prefixes, whitespace preservation, unmodelled subtrees dropped rather than captured |
    | `tests` | Does the test gate actually prove the story. Would it fail if the code were reverted |
    | `structure` | The rules in `AGENTS.md`. New traits, generics, wrappers without a second implementer today |
+   | `hygiene` | Ad hoc, temporary, benchmark or large untracked/scratch files left on disk in the worktree, `.claude/scratch/`, `/tmp` or sibling temp paths, and code or tests that write temp files without cleaning them up |
 
 4. **Challenge the acceptance evidence.** For every changed semantic rule,
    trace the consumer map through actual callers. Look for duplicated policy
@@ -86,6 +87,21 @@ Without it, review the F-ID's commits on the sprint branch.
    equivalent content represented by different event variants. State the paths
    examined and exclusions. Do not close a fault class solely because every
    supplied regression passed.
+
+   Check disk and ad hoc file hygiene on every pass. Inspect untracked files in
+   the worktree, feature-created files in `.claude/scratch/`, `/tmp` or sibling
+   directories (such as downloaded benchmark corpora, rendered PDFs or PNGs,
+   scratch scripts, diagnostic dumps, tarballs or stale temporary target trees),
+   and every new test or helper in the diff that writes to disk. Record a
+   **Defect** (citing the exact file path or `path:line`) for any leftover ad
+   hoc artifact not required as active sprint state or approved evidence, and
+   for any test or script that creates temporary files without guaranteed
+   cleanup (such as RAII temp directories). Do not delete files during
+   `/microscope` itself, because review passes remain strictly read-only outside
+   `.claude/reviews/`. Remediation must remove every flagged ad hoc artifact and
+   fix leaky temp-file paths before the next pass. Preserve required tracked
+   plans, reviews, `SNN-run.json`, active `F-XXX-progress.md` checkpoints and
+   any retained evidence explicitly required by an open gate.
 
 5. **Classify every finding.**
 

@@ -193,6 +193,14 @@ Alias and local-shadow controls must preserve compatible edits and opaque
 metadata as well as prove refusal. Record this trigger with the B2 amendment.
 Instruction changes do not qualify repaired source or its installed artifacts.
 
+Repeated host disk-space pressure prompted a mandatory `hygiene` check in
+`/microscope` on 2026-12-11. Every microscope pass audits untracked worktree
+files, feature-created ad hoc artifacts in `.claude/scratch/`, `/tmp` or
+sibling directories, and any new test or helper that writes temporary files
+without guaranteed cleanup, flagging leftovers as defects for remediation to
+remove before completion. Record this trigger in the next AS_BUILT entry's
+Notes for future sessions.
+
 ### External CI source availability
 
 When an approved feature requires actual external CI execution of its new
