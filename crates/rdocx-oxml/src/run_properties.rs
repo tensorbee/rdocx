@@ -3287,28 +3287,24 @@ impl CT_RPr {
         if other.style_id.is_some() {
             self.style_id = other.style_id.clone();
         }
-        if other.font_ascii.is_some() {
+        // Each font slot (`ascii`, `hAnsi`, `eastAsia`, `cs`) is a single
+        // logical property expressed either explicitly or via a theme
+        // reference. Setting either form in an overriding layer replaces both
+        // inherited fields for that slot, matching `color`/`color_theme`.
+        if other.font_ascii.is_some() || other.font_ascii_theme.is_some() {
             self.font_ascii = other.font_ascii.clone();
-        }
-        if other.font_hansi.is_some() {
-            self.font_hansi = other.font_hansi.clone();
-        }
-        if other.font_east_asia.is_some() {
-            self.font_east_asia = other.font_east_asia.clone();
-        }
-        if other.font_cs.is_some() {
-            self.font_cs = other.font_cs.clone();
-        }
-        if other.font_ascii_theme.is_some() {
             self.font_ascii_theme = other.font_ascii_theme.clone();
         }
-        if other.font_hansi_theme.is_some() {
+        if other.font_hansi.is_some() || other.font_hansi_theme.is_some() {
+            self.font_hansi = other.font_hansi.clone();
             self.font_hansi_theme = other.font_hansi_theme.clone();
         }
-        if other.font_east_asia_theme.is_some() {
+        if other.font_east_asia.is_some() || other.font_east_asia_theme.is_some() {
+            self.font_east_asia = other.font_east_asia.clone();
             self.font_east_asia_theme = other.font_east_asia_theme.clone();
         }
-        if other.font_cs_theme.is_some() {
+        if other.font_cs.is_some() || other.font_cs_theme.is_some() {
+            self.font_cs = other.font_cs.clone();
             self.font_cs_theme = other.font_cs_theme.clone();
         }
         if other.font_hint.is_some() {
@@ -5409,5 +5405,40 @@ mod tests {
         let mut bytes = Vec::new();
         replaced.to_xml(&mut Writer::new(&mut bytes)).unwrap();
         assert!(bytes.is_empty() || !String::from_utf8(bytes).unwrap().contains("flag"));
+    }
+
+    #[test]
+    fn fx413c_merge_from_clears_inherited_font_on_theme_override() {
+        let mut base = CT_RPr {
+            font_ascii: Some("Arial".to_owned()),
+            font_hansi: Some("Arial".to_owned()),
+            font_east_asia: Some("SimSun".to_owned()),
+            font_cs: Some("Arial".to_owned()),
+            ..CT_RPr::default()
+        };
+        let theme_override = CT_RPr {
+            font_ascii_theme: Some("minorHAnsi".to_owned()),
+            font_hansi_theme: Some("minorHAnsi".to_owned()),
+            font_east_asia_theme: Some("minorEastAsia".to_owned()),
+            font_cs_theme: Some("minorBidi".to_owned()),
+            ..CT_RPr::default()
+        };
+        base.merge_from(&theme_override);
+        assert_eq!(base.font_ascii, None);
+        assert_eq!(base.font_ascii_theme.as_deref(), Some("minorHAnsi"));
+        assert_eq!(base.font_hansi, None);
+        assert_eq!(base.font_hansi_theme.as_deref(), Some("minorHAnsi"));
+        assert_eq!(base.font_east_asia, None);
+        assert_eq!(base.font_east_asia_theme.as_deref(), Some("minorEastAsia"));
+        assert_eq!(base.font_cs, None);
+        assert_eq!(base.font_cs_theme.as_deref(), Some("minorBidi"));
+
+        let literal_override = CT_RPr {
+            font_ascii: Some("Times New Roman".to_owned()),
+            ..CT_RPr::default()
+        };
+        base.merge_from(&literal_override);
+        assert_eq!(base.font_ascii.as_deref(), Some("Times New Roman"));
+        assert_eq!(base.font_ascii_theme, None);
     }
 }

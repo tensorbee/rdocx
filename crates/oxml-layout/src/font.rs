@@ -4421,6 +4421,21 @@ fn multilingual_break_opportunities(text: &str) -> HashSet<usize> {
             opportunities.insert(offset);
         }
     }
+    // UAX #14 LB25 forbids breaking after ASCII hyphen before a digit
+    // (`HY x NU`), but Word allows breaking hyphenated numeric identifiers
+    // such as `0000-0002-8431-6613` after a medial hyphen. Keep leading
+    // minus signs (`-5`) intact by requiring an alphanumeric before `-`.
+    let bytes = text.as_bytes();
+    for (idx, &byte) in bytes.iter().enumerate() {
+        if byte == b'-'
+            && idx > 0
+            && idx + 1 < bytes.len()
+            && bytes[idx - 1].is_ascii_alphanumeric()
+            && bytes[idx + 1].is_ascii_digit()
+        {
+            opportunities.insert(idx + 1);
+        }
+    }
     opportunities.retain(|offset| {
         let before = text[..*offset].chars().next_back();
         let after = text[*offset..].chars().next();
@@ -4644,27 +4659,40 @@ fn cache_file_font_bytes(
 /// Carlito is metric-compatible with Calibri, Caladea with Cambria,
 /// Liberation Sans/Serif/Mono with Arial/Times New Roman/Courier New.
 fn map_font_name(name: &str) -> &[&str] {
-    match name {
-        "Calibri" => &["Calibri", "Carlito"],
-        "Calibri Light" => &["Calibri Light", "Carlito"],
-        "Cambria" => &["Cambria", "Caladea"],
-        "Cambria Math" => &["Cambria Math", "Cambria", "Caladea"],
-        "Arial" => &["Arial", "Liberation Sans", "Helvetica"],
-        "Times New Roman" => &["Times New Roman", "Liberation Serif", "Times"],
-        "Courier New" => &["Courier New", "Liberation Mono", "Courier"],
-        "Consolas" => &["Consolas", "Liberation Mono", "DejaVu Sans Mono"],
-        "Segoe UI" => &["Segoe UI", "Selawik", "Carlito", "Liberation Sans"],
-        "Tahoma" => &["Tahoma", "Liberation Sans", "Helvetica"],
-        "Verdana" => &["Verdana", "Liberation Sans", "DejaVu Sans"],
-        "Georgia" => &["Georgia", "Gelasio", "Caladea", "Liberation Serif"],
-        "Palatino Linotype" => &["Palatino Linotype", "Palatino", "Liberation Serif"],
-        "Book Antiqua" => &["Book Antiqua", "Palatino", "Liberation Serif"],
-        "Garamond" => &["Garamond", "Caladea", "Liberation Serif"],
-        "Trebuchet MS" => &["Trebuchet MS", "Liberation Sans", "DejaVu Sans"],
-        "Impact" => &["Impact", "Liberation Sans", "Arial"],
-        "Comic Sans MS" => &["Comic Sans MS", "Liberation Sans", "DejaVu Sans"],
-        "Symbol" => &["Symbol", "DejaVu Sans"],
-        "Wingdings" => &["Wingdings", "Symbol"],
+    match name.trim().to_ascii_lowercase().as_str() {
+        "calibri" => &["Calibri", "Carlito"],
+        "calibri light" => &["Calibri Light", "Carlito"],
+        "aptos" => &["Aptos", "Carlito", "Liberation Sans"],
+        "aptos display" => &["Aptos Display", "Aptos", "Carlito", "Liberation Sans"],
+        "aptos narrow" => &["Aptos Narrow", "Aptos", "Carlito", "Liberation Sans"],
+        "cambria" => &["Cambria", "Caladea", "Liberation Serif"],
+        "cambria math" => &["Cambria Math", "Cambria", "Caladea", "Liberation Serif"],
+        "constantia" => &["Constantia", "Caladea", "Liberation Serif"],
+        "corbel" => &["Corbel", "Carlito", "Liberation Sans"],
+        "candara" => &["Candara", "Carlito", "Liberation Sans"],
+        "arial" => &["Arial", "Liberation Sans", "Helvetica"],
+        "arial narrow" => &["Arial Narrow", "Carlito", "Liberation Sans"],
+        "helvetica" => &["Helvetica", "Liberation Sans", "Arial"],
+        "times new roman" => &["Times New Roman", "Liberation Serif", "Times"],
+        "times" => &["Times", "Liberation Serif", "Times New Roman"],
+        "courier new" => &["Courier New", "Liberation Mono", "Courier"],
+        "courier" => &["Courier", "Liberation Mono", "Courier New"],
+        "consolas" => &["Consolas", "Liberation Mono", "DejaVu Sans Mono"],
+        "segoe ui" => &["Segoe UI", "Selawik", "Carlito", "Liberation Sans"],
+        "tahoma" => &["Tahoma", "Liberation Sans", "Helvetica"],
+        "verdana" => &["Verdana", "Liberation Sans", "DejaVu Sans"],
+        "georgia" => &["Georgia", "Gelasio", "Caladea", "Liberation Serif"],
+        "palatino linotype" => &["Palatino Linotype", "Palatino", "Liberation Serif"],
+        "palatino" => &["Palatino", "Liberation Serif", "Caladea"],
+        "book antiqua" => &["Book Antiqua", "Palatino", "Liberation Serif"],
+        "bookman old style" => &["Bookman Old Style", "Liberation Serif", "Caladea"],
+        "garamond" => &["Garamond", "Caladea", "Liberation Serif"],
+        "eb garamond" => &["EB Garamond", "Caladea", "Liberation Serif"],
+        "trebuchet ms" => &["Trebuchet MS", "Liberation Sans", "DejaVu Sans"],
+        "impact" => &["Impact", "Liberation Sans", "Arial"],
+        "comic sans ms" => &["Comic Sans MS", "Liberation Sans", "DejaVu Sans"],
+        "symbol" => &["Symbol", "DejaVu Sans"],
+        "wingdings" => &["Wingdings", "Symbol"],
         _ => &[],
     }
 }
@@ -9568,5 +9596,32 @@ for feature in ['smcp=0','smcp=1']:
         assert!(fonts.physical_requested_family_matches(index, "Caladea"));
         assert!(!fonts.physical_requested_family_matches(index, "Carlito"));
         assert!(!fonts.physical_requested_family_matches(usize::MAX, "Carlito"));
+    }
+
+    #[test]
+    fn fx413c_map_font_name_case_insensitive_and_cyrillic_serif_fallback() {
+        assert_eq!(map_font_name("CALIBRI"), &["Calibri", "Carlito"]);
+        assert_eq!(
+            map_font_name("  Aptos Display "),
+            &["Aptos Display", "Aptos", "Carlito", "Liberation Sans"]
+        );
+        assert!(map_font_name("Cambria").contains(&"Liberation Serif"));
+        assert!(map_font_name("Bookman Old Style").contains(&"Liberation Serif"));
+    }
+
+    #[test]
+    fn fx413c_medial_hyphen_breaks_before_digits_but_not_leading_minus() {
+        let orcid = "0000-0002-8431-6613";
+        let breaks = multilingual_break_opportunities(orcid);
+        assert!(
+            breaks.contains(&5) && breaks.contains(&10) && breaks.contains(&15),
+            "expected break offsets after medial hyphens before digits, got {breaks:?}"
+        );
+        let negative = "value -5";
+        let neg_breaks = multilingual_break_opportunities(negative);
+        assert!(
+            !neg_breaks.contains(&7),
+            "leading minus before digit must not break: {neg_breaks:?}"
+        );
     }
 }

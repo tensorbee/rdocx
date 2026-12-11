@@ -6240,7 +6240,7 @@ mod tests {
             ),
             (
                 "unit",
-                r#"<w:tr><w:tc><w:tcPr><w:tcW w:w="2cm" w:type="dxa"/></w:tcPr><w:p/></w:tc></w:tr>"#,
+                r#"<w:tr><w:tc><w:tcPr><w:tcW w:w="2px" w:type="dxa"/></w:tcPr><w:p/></w:tc></w:tr>"#,
             ),
             (
                 "malformed",

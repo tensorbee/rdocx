@@ -6541,3 +6541,22 @@ collector attempt and requires zero duplicate property queries. A qualified
 marker beside distinct property slots protects ordinal provenance. A real
 malformed property preserves the original first error before projection.
 Physical pending and separately reopened settled packages protect Run parity.
+
+## External Word render fidelity evidence
+
+Clean-document Word layout parity is verified both by deterministic synthetic
+unit regressions (theme-vs-literal font overrides, case-insensitive font
+substitution and Cyrillic serif fallback, medial hyphen breaking before digits,
+TIFF LZW/Deflate image decoding, Word HTML paragraph auto-spacing, contextual
+spacing collapse, list-marker run-property cascade with Symbol metrics, pure
+superscript/whitespace paragraph-mark line height, inline textbox rendering
+with stroke and field stripping, floating multi-page table splitting and table
+row-height/overwide geometry) and by full `neurotic_docx_bench` edition 2026-12
+`convert_1000` clean-subset scoring (`442/442` converted, ITT mean improving
+from `55.97` in `rdocx 0.17.0` to `62.09` in deterministic bundled font mode,
+with `188` documents gaining more than `2.0` points and up to `+63.7` points on
+individual multi-page documents). Remaining gap to native host-font renderers
+is dominated by bundled substitute glyph-outline `color_sim` differences rather
+than deterministic layout placement. Deterministic bundled font mode remains
+mandatory for all workspace hash and golden PNG baselines, and every temporary
+benchmark PDF or rasterized PNG is deleted immediately on scope exit.
