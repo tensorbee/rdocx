@@ -92,10 +92,10 @@ Expected to produce intentional, reviewed deltas on Word rendering baselines if 
 
 ## Implementation checklist
 
-- [ ] Run stratified gap decomposition on `F-X413a` post-fix `convert_1000` clean and diff-page documents.
-- [ ] Implement highest-leverage general Word layout, font-metric, spacing, table and pagination fixes with synthetic in-code regressions.
-- [ ] Review and declare any intentional hash-harness / golden-PNG deltas in dedicated labelled commits.
-- [ ] Re-measure `convert_1000`, delete temporary PDFs/PNGs, update HLDs, run `/microscope F-X413c --working` (including `hygiene`) and `/verify --scoped F-X413c`.
+- [x] Run stratified gap decomposition on `F-X413a` post-fix `convert_1000` clean and diff-page documents.
+- [x] Implement highest-leverage general Word layout, font-metric, spacing, table and pagination fixes with synthetic in-code regressions.
+- [x] Review and declare any intentional hash-harness / golden-PNG deltas in dedicated labelled commits.
+- [x] Re-measure `convert_1000`, delete temporary PDFs/PNGs, update HLDs, run `/microscope F-X413c --working` (including `hygiene`) and `/verify --scoped F-X413c`.
 
 ## Open questions
 

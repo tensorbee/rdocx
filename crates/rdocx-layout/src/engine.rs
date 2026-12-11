@@ -12728,9 +12728,38 @@ fn layout_paragraph_with_source_and_table(
         );
     }
 
-    // Convert paragraph properties to layout values
-    let space_before = effective_ppr.space_before.map(|t| t.to_pt()).unwrap_or(0.0);
-    let space_after = effective_ppr.space_after.map(|t| t.to_pt()).unwrap_or(0.0);
+    // Convert paragraph properties to layout values.
+    // Word HTML paragraph auto-spacing (`beforeAutospacing` / `afterAutospacing`)
+    // resolves to 14 pt (280 twips) in modern mode and 5 pt (100 twips) when
+    // `doNotUseHTMLParagraphAutoSpacing` is enabled, overriding explicit
+    // `w:before` / `w:after` values.
+    const HTML_AUTO_SPACING_PT: f64 = 14.0;
+    const LEGACY_AUTO_SPACING_PT: f64 = 5.0;
+    let before_autospacing = effective_ppr.before_autospacing == Some(true);
+    let after_autospacing = effective_ppr.after_autospacing == Some(true);
+    let auto_spacing_pt = if input.do_not_use_html_paragraph_auto_spacing {
+        LEGACY_AUTO_SPACING_PT
+    } else {
+        HTML_AUTO_SPACING_PT
+    };
+    let space_before = if before_autospacing {
+        auto_spacing_pt
+    } else {
+        effective_ppr.space_before.map(|t| t.to_pt()).unwrap_or(0.0)
+    };
+    let space_after = if after_autospacing {
+        auto_spacing_pt
+    } else {
+        effective_ppr.space_after.map(|t| t.to_pt()).unwrap_or(0.0)
+    };
+    let contextual_spacing = effective_ppr.contextual_spacing == Some(true);
+    let resolved_style_id = para_style_id
+        .or_else(|| {
+            styles
+                .get_default(rdocx_oxml::styles::StyleType::Paragraph)
+                .map(|style| style.style_id.as_str())
+        })
+        .map(str::to_owned);
     let base_direction = match effective_ppr.bidi {
         Some(true) => TextDirection::RightToLeft,
         Some(false) => TextDirection::LeftToRight,
@@ -12804,22 +12833,26 @@ fn layout_paragraph_with_source_and_table(
                     num_state.record_bookmark(name, source_node, &marker);
                 }
             }
-            // Shape the marker text
-            let marker_rpr = marker.marker_rpr;
-            let marker_font_size = marker_rpr.sz.map(|hp| hp.to_pt()).unwrap_or_else(|| {
-                style_resolver::resolve_run_properties(
-                    para_style_id,
-                    None,
-                    styles,
-                    table_run_properties,
-                )
-                .sz
-                .map(|hp| hp.to_pt())
-                .unwrap_or(11.0)
-            });
+            // Shape the marker text. Word cascades numbering marker formatting
+            // from paragraph style + table run defaults, then paragraph-mark
+            // `w:pPr/w:rPr`, then the numbering level's own `w:lvl/w:rPr`.
+            let marker_lvl_vanish = marker.marker_rpr.vanish == Some(true);
+            let mut marker_rpr = style_resolver::resolve_run_properties(
+                para_style_id,
+                None,
+                styles,
+                table_run_properties,
+            );
+            if let Some(ppr_rpr) = para.properties.as_ref().and_then(|ppr| ppr.rpr.as_ref()) {
+                marker_rpr.merge_from(ppr_rpr);
+            }
+            marker_rpr.merge_from(&marker.marker_rpr);
+            let marker_font_size = marker_rpr.sz.map(|hp| hp.to_pt()).unwrap_or(11.0);
             let marker_bold = marker_rpr.bold.unwrap_or(false);
             let marker_italic = marker_rpr.italic.unwrap_or(false);
-            let marker_font_family = marker_rpr.font_ascii.as_deref();
+            let marker_font_family_owned =
+                resolve_font_family(&marker_rpr, input.theme.as_ref(), WordFontSlot::Ascii);
+            let marker_font_family = marker_font_family_owned.as_deref();
 
             // Bullet glyphs are not in every font either, so the marker gets
             // the same coverage check as body text.
@@ -12854,7 +12887,12 @@ fn layout_paragraph_with_source_and_table(
                         .is_some_and(|threshold| threshold.to_pt() <= marker_font_size),
                 )
             {
-                let metrics = fm.metrics(font_id, marker_font_size)?;
+                let mut metrics = fm.metrics(font_id, marker_font_size)?;
+                if marker_font_family.is_some_and(|family| family.eq_ignore_ascii_case("symbol")) {
+                    // Windows Symbol.ttf OS/2 usWinAscent=2059, usWinDescent=450 (upem=2048).
+                    metrics.ascent = marker_font_size * (2059.0 / 2048.0);
+                    metrics.descent = marker_font_size * (450.0 / 2048.0);
+                }
                 for message in fm.unknown_word_symbol_diagnostics(
                     font_id,
                     marker_font_family,
@@ -12873,7 +12911,7 @@ fn layout_paragraph_with_source_and_table(
                 // The level's run properties affect numbering ink, not the
                 // counter or paragraph heading. The suffix keeps its normal
                 // layout policy independently of hidden marker glyphs.
-                if marker_rpr.vanish != Some(true) {
+                if !marker_lvl_vanish {
                     multilingual_styles.insert(
                         inline_items.len(),
                         WordMultilingualStyle {
@@ -13685,48 +13723,18 @@ fn layout_paragraph_with_source_and_table(
                     BreakType::Column => inline_items.push(InlineItem::ColumnBreak),
                 },
                 RunContent::Drawing(drawing) => {
-                    if let Some(ref inline) = drawing.inline {
-                        let width = inline.extent_cx.to_pt();
-                        let height = inline.extent_cy.to_pt();
-                        let item = if let Some(relationship_id) = inline.chart_rel_id.as_deref() {
-                            InlineItem::Group {
-                                width,
-                                height,
-                                baseline: None,
-                                group: render_word_chart(
-                                    relationship_id,
-                                    width,
-                                    height,
-                                    input,
-                                    fm,
-                                    diagnostics,
-                                )?,
-                            }
-                        } else {
-                            media.record_picture_draw_owner(&inline.embed_id);
-                            InlineItem::Image {
-                                width,
-                                height,
-                                media_id: media.id_for_relationship_with_diagnostic(
-                                    &inline.embed_id,
-                                    diagnostics,
-                                ),
-                            }
-                        };
-                        if let Some(alternate_text) = inline
-                            .description
-                            .as_deref()
-                            .map(str::trim)
-                            .filter(|text| !text.is_empty())
-                        {
-                            inline_items.push(InlineItem::Figure {
-                                item: Box::new(item),
-                                alternate_text: alternate_text.to_owned(),
-                                structure_id: None,
-                            });
-                        } else {
-                            inline_items.push(item);
-                        }
+                    if let Some(ref inline) = drawing.inline
+                        && let Some(item) = layout_inline_drawing(
+                            inline,
+                            styles,
+                            input,
+                            media,
+                            fm,
+                            num_state,
+                            diagnostics,
+                        )?
+                    {
+                        inline_items.push(item);
                     }
                 }
                 RunContent::Field(field) => {
@@ -14148,6 +14156,14 @@ fn layout_paragraph_with_source_and_table(
                 RunContent::CommentReference { .. } => {}
             }
         }
+        for drawing in &run.alt_drawings {
+            if let Some(ref inline) = drawing.inline
+                && let Some(item) =
+                    layout_inline_drawing(inline, styles, input, media, fm, num_state, diagnostics)?
+            {
+                inline_items.push(item);
+            }
+        }
         for index in run_inline_start..inline_items.len() {
             multilingual_styles
                 .entry(index)
@@ -14534,6 +14550,16 @@ fn layout_paragraph_with_source_and_table(
     result.heading_text = heading_level.map(|_| heading_text);
     result.change_bar = change_bar_color(para, input);
     result.list = list_num_id.map(|num_id| (num_id, list_ilvl.min(8) as u8));
+    result.spacing_context = block::ParagraphSpacingContext {
+        before_autospacing,
+        after_autospacing,
+        contextual_spacing,
+        style_id: resolved_style_id,
+        multiple_line_spacing: matches!(
+            line_params.line_spacing,
+            oxml_layout::LineSpacing::Multiple(factor) if factor > 1.0
+        ) && grid_line_pitch_pt.is_none(),
+    };
     let mut ranges = Vec::new();
     let (anchored, anchors) = if joined.is_some() {
         let mut anchored = Vec::new();
@@ -15811,6 +15837,266 @@ fn render_word_chart(
 /// them here is not possible: a paragraph-relative offset needs the laid-out
 /// position of the paragraph, which only the paginator knows.
 ///
+const MAX_INLINE_SHAPE_DEPTH: usize = 4;
+
+thread_local! {
+    static INLINE_SHAPE_DEPTH: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+
+struct InlineShapeDepthGuard;
+
+impl InlineShapeDepthGuard {
+    fn enter() -> Option<Self> {
+        INLINE_SHAPE_DEPTH.with(|depth| {
+            let current = depth.get();
+            if current >= MAX_INLINE_SHAPE_DEPTH {
+                return None;
+            }
+            depth.set(current + 1);
+            Some(Self)
+        })
+    }
+}
+
+impl Drop for InlineShapeDepthGuard {
+    fn drop(&mut self) {
+        INLINE_SHAPE_DEPTH.with(|depth| {
+            depth.set(depth.get().saturating_sub(1));
+        });
+    }
+}
+
+fn clear_positioned_field_markers(elements: &mut [PositionedElement]) {
+    for element in elements {
+        match element {
+            PositionedElement::Text(run) => {
+                run.field_kind = None;
+                run.field_source = None;
+            }
+            PositionedElement::MultilingualText(run) => {
+                run.field_kind = None;
+                run.field_source = None;
+            }
+            PositionedElement::Group(group) => {
+                clear_positioned_field_markers(&mut group.children);
+            }
+            PositionedElement::MarkedContent { children, .. } => {
+                clear_positioned_field_markers(children);
+            }
+            _ => {}
+        }
+    }
+}
+
+#[allow(clippy::too_many_arguments)]
+fn layout_inline_drawing(
+    inline: &rdocx_oxml::drawing::CT_Inline,
+    styles: &CT_Styles,
+    input: &LayoutInput,
+    media: &MediaRegistry,
+    fm: &mut FontManager,
+    num_state: &mut NumberingState,
+    diagnostics: &mut Vec<Diagnostic>,
+) -> Result<Option<InlineItem>> {
+    let width = inline.extent_cx.to_pt();
+    let height = inline.extent_cy.to_pt();
+    let item = if let Some(relationship_id) = inline.chart_rel_id.as_deref() {
+        InlineItem::Group {
+            width,
+            height,
+            baseline: None,
+            group: render_word_chart(relationship_id, width, height, input, fm, diagnostics)?,
+        }
+    } else if !inline.embed_id.is_empty() {
+        media.record_picture_draw_owner(&inline.embed_id);
+        InlineItem::Image {
+            width,
+            height,
+            media_id: media.id_for_relationship_with_diagnostic(&inline.embed_id, diagnostics),
+        }
+    } else if let Some(shape) = inline.shape.as_ref() {
+        let Some(_depth_guard) = InlineShapeDepthGuard::enter() else {
+            return Ok(None);
+        };
+        let mut text = Vec::new();
+        let mut paragraph_paints = Vec::new();
+        let content_width = width.max(1.0);
+        if let Some(body) = shape.text_body.as_ref() {
+            for item in body_layout_items(body) {
+                match item {
+                    MainStoryLayoutItem::Paragraph(paragraph, _) => {
+                        let (block, _, paint) = layout_paragraph_with_source_and_direction(
+                            paragraph,
+                            content_width,
+                            styles,
+                            input,
+                            media,
+                            fm,
+                            num_state,
+                            diagnostics,
+                            None,
+                            None,
+                            None,
+                        )?;
+                        text.push(block);
+                        paragraph_paints.push(paint);
+                    }
+                    MainStoryLayoutItem::Table(table, path) => {
+                        let (table, semantics) = table::layout_table_with_provenance(
+                            table,
+                            content_width,
+                            styles,
+                            input,
+                            media,
+                            fm,
+                            num_state,
+                            diagnostics,
+                            None,
+                            &WordStory::Document,
+                            &path,
+                            None,
+                        )?;
+                        let geometry = PageGeometry {
+                            page_width: content_width,
+                            page_height: height.max(1.0),
+                            ..PageGeometry::default()
+                        };
+                        for (block, paint) in paginator::story_table_rows(
+                            &table,
+                            &semantics,
+                            &geometry,
+                            media.media(),
+                        )? {
+                            text.push(block);
+                            paragraph_paints.push(paint);
+                        }
+                    }
+                }
+            }
+        } else {
+            for p in &shape.text {
+                let (block, _, paint) = layout_paragraph_with_source_and_direction(
+                    p,
+                    content_width,
+                    styles,
+                    input,
+                    media,
+                    fm,
+                    num_state,
+                    diagnostics,
+                    None,
+                    None,
+                    None,
+                )?;
+                text.push(block);
+                paragraph_paints.push(paint);
+            }
+        }
+        let shape_geometry = PageGeometry {
+            page_width: content_width,
+            page_height: height.max(1.0),
+            margin_top: 0.0,
+            margin_bottom: 0.0,
+            margin_left: 0.0,
+            margin_right: 0.0,
+            ..PageGeometry::default()
+        };
+        let rect = Rect {
+            x: 0.0,
+            y: 0.0,
+            width,
+            height,
+        };
+        let mut children = Vec::new();
+        let preset = block::ShapePreset::from_prst(shape.preset.as_deref());
+        if let (block::ShapePreset::Rect, Some(fill_hex)) = (preset, shape.solid_fill.as_deref()) {
+            children.push(PositionedElement::FilledRect {
+                rect,
+                color: Color::from_hex(fill_hex),
+            });
+        }
+        if let (block::ShapePreset::Rect, Some(stroke_hex)) =
+            (preset, shape.stroke_color.as_deref())
+        {
+            let stroke_width = shape
+                .stroke_width_emu
+                .map(|emu| emu as f64 / 12_700.0)
+                .unwrap_or(0.75)
+                .max(0.25);
+            let stroke_color = Color::from_hex(stroke_hex);
+            let x0 = rect.x;
+            let y0 = rect.y;
+            let x1 = rect.x + rect.width;
+            let y1 = rect.y + rect.height;
+            for (start, end) in [
+                (
+                    oxml_layout::Point { x: x0, y: y0 },
+                    oxml_layout::Point { x: x1, y: y0 },
+                ),
+                (
+                    oxml_layout::Point { x: x1, y: y0 },
+                    oxml_layout::Point { x: x1, y: y1 },
+                ),
+                (
+                    oxml_layout::Point { x: x1, y: y1 },
+                    oxml_layout::Point { x: x0, y: y1 },
+                ),
+                (
+                    oxml_layout::Point { x: x0, y: y1 },
+                    oxml_layout::Point { x: x0, y: y0 },
+                ),
+            ] {
+                children.push(PositionedElement::Line {
+                    start,
+                    end,
+                    width: stroke_width,
+                    color: stroke_color,
+                    dash_pattern: None,
+                });
+            }
+        }
+        let painted = paginator::render_shape_text(
+            &text,
+            Some(&paragraph_paints),
+            &shape_geometry,
+            rect,
+            media.media(),
+        )?;
+        let (mut text_elements, _) = painted.into_parts()?;
+        clear_positioned_field_markers(&mut text_elements);
+        children.extend(text_elements);
+        InlineItem::Group {
+            width,
+            height,
+            baseline: None,
+            group: GroupElement {
+                transform: Transform::IDENTITY,
+                clip: None,
+                opacity: 1.0,
+                effects: Vec::new(),
+                children,
+            },
+        }
+    } else {
+        return Ok(None);
+    };
+
+    if let Some(alternate_text) = inline
+        .description
+        .as_deref()
+        .map(str::trim)
+        .filter(|text| !text.is_empty())
+    {
+        Ok(Some(InlineItem::Figure {
+            item: Box::new(item),
+            alternate_text: alternate_text.to_owned(),
+            structure_id: None,
+        }))
+    } else {
+        Ok(Some(item))
+    }
+}
+
 /// A shape's text box is laid out here rather than later, because breaking it
 /// into lines needs the font manager.
 #[allow(clippy::too_many_arguments)]
@@ -15983,9 +16269,18 @@ fn collect_anchored_drawings(
                         content_paint = WordAnchorPaint::Shape {
                             paragraphs: paragraph_paints,
                         };
+                        let stroke = shape.stroke_color.as_deref().map(|hex| {
+                            let width_pt = shape
+                                .stroke_width_emu
+                                .map(|emu| emu as f64 / 12_700.0)
+                                .unwrap_or(0.75)
+                                .max(0.25);
+                            (Color::from_hex(hex), width_pt)
+                        });
                         block::AnchoredContent::Shape {
                             preset: block::ShapePreset::from_prst(shape.preset.as_deref()),
                             fill: shape.solid_fill.as_deref().map(Color::from_hex),
+                            stroke,
                             text,
                         }
                     }
@@ -16078,6 +16373,15 @@ fn merge_direct_ppr(effective: &mut CT_PPr, direct: &CT_PPr) {
     }
     if direct.space_after.is_some() {
         effective.space_after = direct.space_after;
+    }
+    if direct.before_autospacing.is_some() {
+        effective.before_autospacing = direct.before_autospacing;
+    }
+    if direct.after_autospacing.is_some() {
+        effective.after_autospacing = direct.after_autospacing;
+    }
+    if direct.contextual_spacing.is_some() {
+        effective.contextual_spacing = direct.contextual_spacing;
     }
     if direct.line_spacing.is_some() {
         effective.line_spacing = direct.line_spacing;
@@ -17191,7 +17495,19 @@ fn layout_header_footer_variant_uncached(
         })
         .collect::<Vec<_>>();
     let groups = block::paragraph_border_groups(&ordinary);
+    let contextual = block::paragraph_contextual_spacing(&ordinary);
+    for (index, (suppress_before, suppress_after)) in contextual.into_iter().enumerate() {
+        if suppress_before {
+            blocks[index].space_before = 0.0;
+            blocks[index].spacing_context.before_autospacing = false;
+        }
+        if suppress_after {
+            blocks[index].space_after = 0.0;
+            blocks[index].spacing_context.after_autospacing = false;
+        }
+    }
     let mut after: f64 = 0.0;
+    let mut first_flow = true;
     for index in 0..blocks.len() {
         let flow = matches!(
             &directions[index].placement,
@@ -17200,10 +17516,15 @@ fn layout_header_footer_variant_uncached(
         if !flow {
             continue;
         }
-        let gap = if input.do_not_use_html_paragraph_auto_spacing {
-            after + blocks[index].space_before
+        let before = if first_flow && blocks[index].spacing_context.before_autospacing {
+            0.0
         } else {
-            after.max(blocks[index].space_before)
+            blocks[index].space_before
+        };
+        let gap = if input.do_not_use_html_paragraph_auto_spacing {
+            after + before
+        } else {
+            after.max(before)
         };
         directions[index].flow_gap = gap;
         if matches!(
@@ -17214,6 +17535,7 @@ fn layout_header_footer_variant_uncached(
             blocks[index].remove_group_border_edges(groups[index].0, groups[index].1);
         }
         after = blocks[index].space_after;
+        first_flow = false;
     }
     Ok(HeaderFooterVariantContent {
         blocks,
@@ -17228,12 +17550,29 @@ fn price_furniture_paragraphs(
     additive: bool,
 ) {
     let groups = block::paragraph_border_groups(&blocks.iter().map(Some).collect::<Vec<_>>());
+    let contextual =
+        block::paragraph_contextual_spacing(&blocks.iter().map(Some).collect::<Vec<_>>());
+    for (block, (suppress_before, suppress_after)) in blocks.iter_mut().zip(contextual) {
+        if suppress_before {
+            block.space_before = 0.0;
+            block.spacing_context.before_autospacing = false;
+        }
+        if suppress_after {
+            block.space_after = 0.0;
+            block.spacing_context.after_autospacing = false;
+        }
+    }
     let mut after: f64 = 0.0;
     for (index, block) in blocks.iter_mut().enumerate() {
-        let gap = if additive {
-            after + block.space_before
+        let before = if index == 0 && block.spacing_context.before_autospacing {
+            0.0
         } else {
-            after.max(block.space_before)
+            block.space_before
+        };
+        let gap = if additive {
+            after + before
+        } else {
+            after.max(before)
         };
         facts[index].flow_gap = gap;
         facts[index].border_gap = if groups[index].0 { gap } else { 0.0 };
@@ -41855,5 +42194,185 @@ mod tests {
         eprintln!(
             "F395_JOINED_DRAWING actualA/B/C/textboxorigins/receiverNavigation/fragments/wrap/warmFresh/noMutation qualified"
         );
+    }
+
+    #[test]
+    fn fx413c_clean_word_layout_regressions() {
+        use rdocx_oxml::document::{BodyContent, CT_Document};
+        use rdocx_oxml::properties::{CT_PPr, CT_RPr};
+        use rdocx_oxml::text::{CT_P, CT_R};
+        use rdocx_oxml::units::{HalfPoint, Twips};
+
+        let make_input = |document: CT_Document| -> LayoutInput {
+            let mut input = make_input_with_text("");
+            input.document = document;
+            input
+        };
+        let find_y = |elements: &[PositionedElement], needle: &str| -> f64 {
+            let mut found = None;
+            oxml_layout::walk(elements, &mut |el, tf| match el {
+                PositionedElement::Text(t) if t.text.contains(needle) => {
+                    found.get_or_insert(tf.apply(t.origin).y);
+                }
+                PositionedElement::MultilingualText(t) if t.logical_text.contains(needle) => {
+                    found.get_or_insert(tf.apply(t.origin).y);
+                }
+                _ => {}
+            });
+            found.unwrap_or_else(|| panic!("missing text {needle:?}"))
+        };
+
+        // 1. Page 1 preserves explicit space_before, while HTML beforeAutospacing is suppressed at page top.
+        let mut doc = CT_Document::new();
+        let mut p1 = CT_P::new();
+        p1.properties = Some(CT_PPr {
+            space_before: Some(Twips(480)), // 24pt
+            ..CT_PPr::default()
+        });
+        p1.runs.push(CT_R::new("ExplicitBefore"));
+        doc.body
+            .content
+            .push(std::sync::Arc::new(BodyContent::Paragraph(Box::new(p1))));
+        let input = make_input(doc);
+        let layout = crate::layout_document_deterministic(&input).unwrap();
+        let explicit_y = find_y(&layout.pages[0].elements, "ExplicitBefore");
+        assert!(
+            explicit_y > 96.0,
+            "Page 1 explicit space_before must apply: y={explicit_y}"
+        );
+
+        let mut auto_doc = CT_Document::new();
+        let mut p_auto = CT_P::new();
+        p_auto.properties = Some(CT_PPr {
+            before_autospacing: Some(true),
+            after_autospacing: Some(true),
+            ..CT_PPr::default()
+        });
+        p_auto.runs.push(CT_R::new("AutoTop"));
+        let mut p_next = CT_P::new();
+        p_next.properties = Some(CT_PPr {
+            before_autospacing: Some(true),
+            ..CT_PPr::default()
+        });
+        p_next.runs.push(CT_R::new("AutoSecond"));
+        auto_doc
+            .body
+            .content
+            .push(std::sync::Arc::new(BodyContent::Paragraph(Box::new(
+                p_auto,
+            ))));
+        auto_doc
+            .body
+            .content
+            .push(std::sync::Arc::new(BodyContent::Paragraph(Box::new(
+                p_next,
+            ))));
+        let auto_layout = crate::layout_document_deterministic(&make_input(auto_doc)).unwrap();
+        let y0 = find_y(&auto_layout.pages[0].elements, "AutoTop");
+        let y1 = find_y(&auto_layout.pages[0].elements, "AutoSecond");
+        assert!(
+            y0 < 90.0,
+            "beforeAutospacing suppressed at page top: y0={y0}"
+        );
+        assert!(
+            y1 - y0 > 24.0,
+            "HTML autospacing applies between paragraphs: dy={}",
+            y1 - y0
+        );
+
+        // 2. Pure superscript paragraphs retain unscaled paragraph-mark line height.
+        let mut sup_doc = CT_Document::new();
+        for text in ["SupOne", "SupTwo"] {
+            let mut p = CT_P::new();
+            p.properties = Some(CT_PPr {
+                rpr: Some(CT_RPr {
+                    sz: Some(HalfPoint(24)), // 12pt mark
+                    ..CT_RPr::default()
+                }),
+                ..CT_PPr::default()
+            });
+            let mut r = CT_R::new(text);
+            r.properties = Some(CT_RPr {
+                sz: Some(HalfPoint(24)),
+                vert_align: Some("superscript".to_owned()),
+                ..CT_RPr::default()
+            });
+            p.runs.push(r);
+            sup_doc
+                .body
+                .content
+                .push(std::sync::Arc::new(BodyContent::Paragraph(Box::new(p))));
+        }
+        let sup_layout = crate::layout_document_deterministic(&make_input(sup_doc)).unwrap();
+        let sy0 = find_y(&sup_layout.pages[0].elements, "SupOne");
+        let sy1 = find_y(&sup_layout.pages[0].elements, "SupTwo");
+        assert!(
+            sy1 - sy0 > 13.5,
+            "pure superscript lines must keep unscaled 12pt mark advance: dy={}",
+            sy1 - sy0
+        );
+
+        // 3. Inline wps:wsp textbox with stroke renders its text and 4 border lines.
+        let inline_txbx = CT_P::from_xml_fragment(
+            br#"<w:p xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:wps="http://schemas.microsoft.com/office/word/2010/wordprocessingShape"><w:r><w:drawing><wp:inline><wp:extent cx="1828800" cy="914400"/><wp:docPr id="1" name="Box 1"/><a:graphic><a:graphicData uri="http://schemas.microsoft.com/office/word/2010/wordprocessingShape"><wps:wsp><wps:spPr><a:prstGeom prst="rect"><a:avLst/></a:prstGeom><a:ln w="12700"><a:solidFill><a:srgbClr val="112233"/></a:solidFill></a:ln></wps:spPr><wps:txbx><w:txbxContent><w:p><w:r><w:t>InlineBoxText</w:t></w:r></w:p></w:txbxContent></wps:txbx></wps:wsp></a:graphicData></a:graphic></wp:inline></w:drawing></w:r></w:p>"#,
+        )
+        .unwrap();
+        let mut box_doc = CT_Document::new();
+        box_doc
+            .body
+            .content
+            .push(std::sync::Arc::new(BodyContent::Paragraph(Box::new(
+                inline_txbx,
+            ))));
+        let box_layout = crate::layout_document_deterministic(&make_input(box_doc)).unwrap();
+        let mut saw_text = false;
+        let mut line_count = 0usize;
+        oxml_layout::walk(&box_layout.pages[0].elements, &mut |el, _| match el {
+            PositionedElement::Text(t) if t.text.contains("InlineBoxText") => saw_text = true,
+            PositionedElement::MultilingualText(t) if t.logical_text.contains("InlineBoxText") => {
+                saw_text = true
+            }
+            PositionedElement::Line { .. } => line_count += 1,
+            _ => {}
+        });
+        assert!(saw_text, "inline wps:wsp textbox text must render");
+        assert!(
+            line_count >= 4,
+            "inline textbox stroke must emit 4 lines, got {line_count}"
+        );
+
+        // 4. Inline wps:wsp textbox containing a PAGE field renders cleanly without field paint-ownership failure.
+        let inline_field_txbx = CT_P::from_xml_fragment(
+            br#"<w:p xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:wps="http://schemas.microsoft.com/office/word/2010/wordprocessingShape"><w:r><w:drawing><wp:inline><wp:extent cx="914400" cy="457200"/><wp:docPr id="2" name="PageBox"/><a:graphic><a:graphicData uri="http://schemas.microsoft.com/office/word/2010/wordprocessingShape"><wps:wsp><wps:spPr><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></wps:spPr><wps:txbx><w:txbxContent><w:p><w:r><w:fldChar w:fldCharType="begin"/></w:r><w:r><w:instrText xml:space="preserve"> PAGE </w:instrText></w:r><w:r><w:fldChar w:fldCharType="separate"/></w:r><w:r><w:t>1</w:t></w:r><w:r><w:fldChar w:fldCharType="end"/></w:r></w:p></w:txbxContent></wps:txbx></wps:wsp></a:graphicData></a:graphic></wp:inline></w:drawing></w:r></w:p>"#,
+        )
+        .unwrap();
+        let mut field_box_doc = CT_Document::new();
+        field_box_doc
+            .body
+            .content
+            .push(std::sync::Arc::new(BodyContent::Paragraph(Box::new(
+                inline_field_txbx,
+            ))));
+        let field_box_layout =
+            crate::layout_document_deterministic(&make_input(field_box_doc)).unwrap();
+        assert_eq!(field_box_layout.pages.len(), 1);
+
+        // 5. Deeply nested inline wps:wsp textboxes terminate cleanly under the depth bound.
+        let mut nested_xml = String::from("<w:p><w:r><w:t>Leaf</w:t></w:r></w:p>");
+        for depth in 0..8 {
+            nested_xml = format!(
+                r#"<w:p xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:wps="http://schemas.microsoft.com/office/word/2010/wordprocessingShape"><w:r><w:drawing><wp:inline><wp:extent cx="914400" cy="457200"/><wp:docPr id="{depth}" name="Nest{depth}"/><a:graphic><a:graphicData uri="http://schemas.microsoft.com/office/word/2010/wordprocessingShape"><wps:wsp><wps:spPr><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></wps:spPr><wps:txbx><w:txbxContent>{nested_xml}</w:txbxContent></wps:txbx></wps:wsp></a:graphicData></a:graphic></wp:inline></w:drawing></w:r></w:p>"#
+            );
+        }
+        let nested_p = CT_P::from_xml_fragment(nested_xml.as_bytes()).unwrap();
+        let mut nested_doc = CT_Document::new();
+        nested_doc
+            .body
+            .content
+            .push(std::sync::Arc::new(BodyContent::Paragraph(Box::new(
+                nested_p,
+            ))));
+        let nested_layout = crate::layout_document_deterministic(&make_input(nested_doc)).unwrap();
+        assert_eq!(nested_layout.pages.len(), 1);
     }
 }

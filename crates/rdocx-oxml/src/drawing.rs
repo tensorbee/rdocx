@@ -488,6 +488,11 @@ pub struct CT_Shape {
     /// outline. `None` covers both `a:noFill` and a fill we cannot resolve,
     /// such as a theme colour.
     pub solid_fill: Option<String>,
+    /// Solid outline stroke colour as RRGGBB from `a:ln/a:solidFill/a:srgbClr`.
+    pub stroke_color: Option<String>,
+    /// Outline stroke width in EMUs from `a:ln/@w` (default 9525 = 0.75 pt when
+    /// stroke_color is present).
+    pub stroke_width_emu: Option<i64>,
     /// Paragraphs of the shape's text box, from `wps:txbx/w:txbxContent`.
     pub text: Vec<crate::text::CT_P>,
     /// Authoritative parsed block body, including tables and modeled controls.
@@ -659,12 +664,15 @@ pub(crate) fn parse_alternate_content_admitted(
 /// The fill has to be told apart from the outline colour. Both are written as
 /// `a:srgbClr`, and the outline sits inside `a:ln`, so anything at or below an
 /// `a:ln` is skipped.
-fn parse_shape_props(raw: &[u8]) -> (Option<String>, Option<String>) {
+fn parse_shape_props(raw: &[u8]) -> (Option<String>, Option<String>, Option<String>, Option<i64>) {
     let mut reader = Reader::from_reader(raw);
     reader.config_mut().trim_text(true);
     let mut buf = Vec::new();
     let mut preset = None;
     let mut fill = None;
+    let mut stroke_color = None;
+    let mut stroke_width_emu = None;
+    let mut stroke_no_fill = false;
     let mut ln_depth = 0usize;
     let mut in_solid_fill = false;
 
@@ -678,25 +686,35 @@ fn parse_shape_props(raw: &[u8]) -> (Option<String>, Option<String>) {
                 let local = name.as_ref();
                 if matches_local_name(local, b"ln") {
                     ln_depth += 1;
+                    if ln_depth == 1 {
+                        for attr in e.attributes().flatten() {
+                            if attr.key.as_ref() == b"w" {
+                                stroke_width_emu = std::str::from_utf8(&attr.value)
+                                    .ok()
+                                    .and_then(|s| s.parse::<i64>().ok());
+                            }
+                        }
+                    }
                 } else if matches_local_name(local, b"solidFill") {
                     in_solid_fill = true;
+                } else if matches_local_name(local, b"noFill") && ln_depth > 0 {
+                    stroke_no_fill = true;
                 } else if matches_local_name(local, b"prstGeom") {
                     for attr in e.attributes().flatten() {
                         if attr.key.as_ref() == b"prst" {
                             preset = std::str::from_utf8(&attr.value).ok().map(str::to_string);
                         }
                     }
-                } else if matches_local_name(local, b"srgbClr")
-                    && in_solid_fill
-                    && ln_depth == 0
-                    && fill.is_none()
-                {
-                    // srgbClr can carry children such as a:alpha, so it turns
-                    // up as a Start as well as an Empty.
-                    for attr in e.attributes().flatten() {
-                        if attr.key.as_ref() == b"val" {
-                            fill = std::str::from_utf8(&attr.value).ok().map(str::to_string);
-                        }
+                } else if matches_local_name(local, b"srgbClr") && in_solid_fill {
+                    let val = e.attributes().flatten().find_map(|attr| {
+                        (attr.key.as_ref() == b"val")
+                            .then(|| std::str::from_utf8(&attr.value).ok().map(str::to_string))
+                            .flatten()
+                    });
+                    if ln_depth == 0 && fill.is_none() {
+                        fill = val;
+                    } else if ln_depth == 1 && !stroke_no_fill && stroke_color.is_none() {
+                        stroke_color = val;
                     }
                 }
             }
@@ -709,15 +727,18 @@ fn parse_shape_props(raw: &[u8]) -> (Option<String>, Option<String>) {
                             preset = std::str::from_utf8(&attr.value).ok().map(str::to_string);
                         }
                     }
-                } else if matches_local_name(local, b"srgbClr")
-                    && in_solid_fill
-                    && ln_depth == 0
-                    && fill.is_none()
-                {
-                    for attr in e.attributes().flatten() {
-                        if attr.key.as_ref() == b"val" {
-                            fill = std::str::from_utf8(&attr.value).ok().map(str::to_string);
-                        }
+                } else if matches_local_name(local, b"noFill") && ln_depth > 0 {
+                    stroke_no_fill = true;
+                } else if matches_local_name(local, b"srgbClr") && in_solid_fill {
+                    let val = e.attributes().flatten().find_map(|attr| {
+                        (attr.key.as_ref() == b"val")
+                            .then(|| std::str::from_utf8(&attr.value).ok().map(str::to_string))
+                            .flatten()
+                    });
+                    if ln_depth == 0 && fill.is_none() {
+                        fill = val;
+                    } else if ln_depth == 1 && !stroke_no_fill && stroke_color.is_none() {
+                        stroke_color = val;
                     }
                 }
             }
@@ -737,7 +758,11 @@ fn parse_shape_props(raw: &[u8]) -> (Option<String>, Option<String>) {
         buf.clear();
     }
 
-    (preset, fill)
+    if stroke_no_fill {
+        stroke_color = None;
+        stroke_width_emu = None;
+    }
+    (preset, fill, stroke_color, stroke_width_emu)
 }
 
 impl CT_Anchor {
@@ -1186,10 +1211,13 @@ impl CT_Anchor {
                         // fill out of them separately, so the fill colour is
                         // not confused with the outline colour.
                         let raw = capture_ns_element(reader, e)?;
-                        let (preset, solid_fill) = parse_shape_props(&raw);
+                        let (preset, solid_fill, stroke_color, stroke_width_emu) =
+                            parse_shape_props(&raw);
                         let s = shape.get_or_insert_with(CT_Shape::default);
                         s.preset = preset;
                         s.solid_fill = solid_fill;
+                        s.stroke_color = stroke_color;
+                        s.stroke_width_emu = stroke_width_emu;
                     } else if action == DrawingChildAction::TextBox {
                         let body = text_box_body(reader, e, cursor.as_ref(), event_start)?;
                         let shape = shape.get_or_insert_with(CT_Shape::default);
@@ -1426,6 +1454,8 @@ pub struct CT_Inline {
     /// Raw XML bytes for the entire wp:inline element (used for round-trip preservation).
     /// When present, to_xml uses this instead of structured serialization.
     pub raw_xml: Option<Vec<u8>>,
+    /// Shape content, when the inline drawing holds a `wps:wsp` rather than a picture.
+    pub shape: Option<CT_Shape>,
 }
 
 impl CT_Inline {
@@ -1443,6 +1473,7 @@ impl CT_Inline {
             name: None,
             source_rect: None,
             raw_xml: None,
+            shape: None,
         }
     }
 
@@ -1461,6 +1492,7 @@ impl CT_Inline {
             name: Some("Chart".to_owned()),
             source_rect: None,
             raw_xml: None,
+            shape: None,
         }
     }
 
@@ -1489,9 +1521,11 @@ impl CT_Inline {
         let mut name = None;
         let mut source_rect = None;
         let mut doc_pr_id = None;
+        let mut shape: Option<CT_Shape> = None;
         let mut buf = Vec::new();
 
         loop {
+            let event_start = reader.buffer_position();
             match reader.read_event_into(&mut buf) {
                 Ok(Event::Empty(ref e)) => {
                     let ename = e.name();
@@ -1527,16 +1561,34 @@ impl CT_Inline {
                 }
                 Ok(Event::Start(ref e)) => {
                     let ename = e.name();
+                    let is_word_text_box = {
+                        let (namespace, local) = reader.resolver().resolve_element(e.name());
+                        namespace_matches(&namespace, crate::namespace::W_NS, b"w")
+                            && local.as_ref() == b"txbxContent"
+                    };
                     let action = DrawingChildAction::for_name(
                         DrawingContainerKind::Inline,
                         ename.as_ref(),
                         false,
                         canonical_wp_element(reader, e, b"docPr"),
-                        false,
+                        is_word_text_box,
                     );
                     if action == DrawingChildAction::SourceRect {
                         source_rect = Some(parse_source_rect(e)?);
                         reader.read_to_end_into(ename, &mut Vec::new())?;
+                    } else if action == DrawingChildAction::ShapeProperties {
+                        let raw = capture_ns_element(reader, e)?;
+                        let (preset, solid_fill, stroke_color, stroke_width_emu) =
+                            parse_shape_props(&raw);
+                        let s = shape.get_or_insert_with(CT_Shape::default);
+                        s.preset = preset;
+                        s.solid_fill = solid_fill;
+                        s.stroke_color = stroke_color;
+                        s.stroke_width_emu = stroke_width_emu;
+                    } else if action == DrawingChildAction::TextBox {
+                        let body = text_box_body(reader, e, None, event_start)?;
+                        let s = shape.get_or_insert_with(CT_Shape::default);
+                        s.text_body = Some(body);
                     } else if action == DrawingChildAction::Blip {
                         reader.read_to_end_into(ename, &mut Vec::new())?;
                     } else if action == DrawingChildAction::DocPr {
@@ -1587,6 +1639,7 @@ impl CT_Inline {
             name,
             source_rect,
             raw_xml: None, // Will be set by CT_Drawing::from_xml
+            shape,
         })
     }
 
@@ -2287,6 +2340,10 @@ impl DrawingChildAction {
             } else {
                 Self::Walk
             }
+        } else if matches_local_name(name, b"spPr") {
+            Self::ShapeProperties
+        } else if word_text_box {
+            Self::TextBox
         } else if matches_local_name(name, b"blip") {
             Self::Blip
         } else if doc_pr {
@@ -2934,6 +2991,7 @@ mod tests {
                 bottom: 0,
             }),
             raw_xml: None,
+            shape: None,
         };
 
         let drawing = CT_Drawing::inline(inline);

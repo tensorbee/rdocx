@@ -2026,16 +2026,40 @@ fn split_text_at_break_opportunities(seg: &TextSegment) -> Vec<TextBreakInfo> {
     let mut breaks = Vec::new();
     let mut last_start = 0;
 
-    for (byte_pos, opportunity) in linebreaks(text) {
-        if byte_pos == 0 {
-            continue;
+    let mut break_positions: Vec<(usize, bool)> = linebreaks(text)
+        .filter(|(byte_pos, _)| *byte_pos > 0)
+        .map(|(byte_pos, opportunity)| {
+            (
+                byte_pos,
+                matches!(
+                    opportunity,
+                    BreakOpportunity::Allowed | BreakOpportunity::Mandatory
+                ),
+            )
+        })
+        .collect();
+
+    // Match Word's break opportunity after a medial ASCII hyphen before a
+    // digit (e.g. `0000-0002-8431-6613`) without splitting leading `-5`.
+    let bytes = text.as_bytes();
+    let mut added_hyphen_break = false;
+    for (idx, &byte) in bytes.iter().enumerate() {
+        if byte == b'-'
+            && idx > 0
+            && idx + 1 < bytes.len()
+            && bytes[idx - 1].is_ascii_alphanumeric()
+            && bytes[idx + 1].is_ascii_digit()
+            && !break_positions.iter().any(|(pos, _)| *pos == idx + 1)
+        {
+            break_positions.push((idx + 1, true));
+            added_hyphen_break = true;
         }
+    }
+    if added_hyphen_break {
+        break_positions.sort_unstable_by_key(|(pos, _)| *pos);
+    }
 
-        let is_break = matches!(
-            opportunity,
-            BreakOpportunity::Allowed | BreakOpportunity::Mandatory
-        );
-
+    for (byte_pos, is_break) in break_positions {
         breaks.push(TextBreakInfo {
             start: last_start,
             end: byte_pos,

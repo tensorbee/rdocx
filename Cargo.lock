@@ -2228,8 +2228,10 @@ version = "0.11.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "b63feaf3343d35b6ca4d50483f94843803b0f51634937cc2ec519fc32232bc52"
 dependencies = [
+ "flate2",
  "half",
  "quick-error",
+ "weezl 0.1.12",
 ]
 
 [[package]]

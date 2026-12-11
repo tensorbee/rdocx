@@ -31,7 +31,7 @@ pub enum ImageDrawClass {
 pub fn classify_image_draw(data: &[u8], content_type: &str) -> ImageDrawClass {
     use ImageDrawClass::*;
     match ImageFormat::sniff(data) {
-        Some(ImageFormat::Png | ImageFormat::Jpeg) => {
+        Some(ImageFormat::Png | ImageFormat::Jpeg | ImageFormat::Tiff) => {
             if decode_image(data, content_type).is_some() {
                 Drawn
             } else {
@@ -68,19 +68,24 @@ pub(crate) fn decode_image(data: &[u8], content_type: &str) -> Option<DecodedIma
 pub(crate) enum ImageDecodeRoute {
     Png,
     Jpeg,
+    Tiff,
     Emf,
     Other,
 }
 
-/// Sniffed bytes override the declared MIME for PNG, JPEG and EMF. Otherwise
-/// a case-sensitive jpeg or jpg MIME selects JPEG.
+/// Sniffed bytes override the declared MIME for PNG, JPEG, TIFF and EMF.
+/// Otherwise a case-sensitive jpeg/jpg or tiff/tif MIME selects that route.
 pub(crate) fn image_decode_route(data: &[u8], content_type: &str) -> ImageDecodeRoute {
     match ImageFormat::sniff(data) {
         Some(ImageFormat::Png) => ImageDecodeRoute::Png,
         Some(ImageFormat::Jpeg) => ImageDecodeRoute::Jpeg,
+        Some(ImageFormat::Tiff) => ImageDecodeRoute::Tiff,
         Some(ImageFormat::Emf) => ImageDecodeRoute::Emf,
         _ if content_type.contains("jpeg") || content_type.contains("jpg") => {
             ImageDecodeRoute::Jpeg
+        }
+        _ if content_type.contains("tiff") || content_type.contains("tif") => {
+            ImageDecodeRoute::Tiff
         }
         _ => ImageDecodeRoute::Other,
     }
@@ -91,8 +96,152 @@ pub(crate) fn decode_selected_image(data: &[u8], route: ImageDecodeRoute) -> Opt
     match route {
         ImageDecodeRoute::Png => decode_png(data),
         ImageDecodeRoute::Jpeg => decode_jpeg(data),
+        ImageDecodeRoute::Tiff => decode_tiff(data),
         ImageDecodeRoute::Emf => decode_emf(data),
         ImageDecodeRoute::Other => decode_png_or_other(data),
+    }
+}
+
+/// Maximum pixel count accepted by `decode_tiff` (16 megapixels = 64 MiB at 4 bpp).
+const MAX_TIFF_PIXELS: usize = 16 * 1024 * 1024;
+/// Maximum internal buffer size configured on the `tiff` decoder (64 MiB).
+const MAX_TIFF_BUFFER_BYTES: usize = 64 * 1024 * 1024;
+
+/// Decode a single- or multi-page TIFF (first IFD) into raw RGB/Gray + alpha.
+fn decode_tiff(data: &[u8]) -> Option<DecodedImage> {
+    let mut limits = tiff::decoder::Limits::default();
+    limits.decoding_buffer_size = MAX_TIFF_BUFFER_BYTES;
+    limits.intermediate_buffer_size = MAX_TIFF_BUFFER_BYTES;
+    limits.ifd_value_size = 1024 * 1024;
+    let mut decoder = tiff::decoder::Decoder::new(std::io::Cursor::new(data))
+        .ok()?
+        .with_limits(limits);
+    let (width, height) = decoder.dimensions().ok()?;
+    if width == 0 || height == 0 {
+        return None;
+    }
+    let pixel_count = (width as usize).checked_mul(height as usize)?;
+    if pixel_count > MAX_TIFF_PIXELS {
+        return None;
+    }
+    let colortype = decoder.colortype().ok()?;
+    let decoded = decoder.read_image().ok()?;
+    let samples_u8: Vec<u8> = match decoded {
+        tiff::decoder::DecodingResult::U8(v) => v,
+        tiff::decoder::DecodingResult::U16(v) => v.into_iter().map(|s| (s >> 8) as u8).collect(),
+        _ => return None,
+    };
+    match colortype {
+        tiff::ColorType::RGB(8) | tiff::ColorType::RGB(16) => {
+            if samples_u8.len() < pixel_count.checked_mul(3)? {
+                return None;
+            }
+            Some(DecodedImage {
+                data: samples_u8[..pixel_count * 3].to_vec(),
+                alpha: None,
+                width,
+                height,
+                color_space: "DeviceRGB",
+                is_jpeg: false,
+            })
+        }
+        tiff::ColorType::RGBA(8) | tiff::ColorType::RGBA(16) => {
+            if samples_u8.len() < pixel_count.checked_mul(4)? {
+                return None;
+            }
+            let mut rgb = Vec::with_capacity(pixel_count * 3);
+            let mut alpha = Vec::with_capacity(pixel_count);
+            for chunk in samples_u8[..pixel_count * 4].chunks_exact(4) {
+                rgb.extend_from_slice(&chunk[..3]);
+                alpha.push(chunk[3]);
+            }
+            Some(DecodedImage {
+                data: rgb,
+                alpha: Some(alpha),
+                width,
+                height,
+                color_space: "DeviceRGB",
+                is_jpeg: false,
+            })
+        }
+        tiff::ColorType::Gray(8) | tiff::ColorType::Gray(16) => {
+            if samples_u8.len() < pixel_count {
+                return None;
+            }
+            Some(DecodedImage {
+                data: samples_u8[..pixel_count].to_vec(),
+                alpha: None,
+                width,
+                height,
+                color_space: "DeviceGray",
+                is_jpeg: false,
+            })
+        }
+        tiff::ColorType::GrayA(8) | tiff::ColorType::GrayA(16) => {
+            if samples_u8.len() < pixel_count.checked_mul(2)? {
+                return None;
+            }
+            let mut gray = Vec::with_capacity(pixel_count);
+            let mut alpha = Vec::with_capacity(pixel_count);
+            for chunk in samples_u8[..pixel_count * 2].chunks_exact(2) {
+                gray.push(chunk[0]);
+                alpha.push(chunk[1]);
+            }
+            Some(DecodedImage {
+                data: gray,
+                alpha: Some(alpha),
+                width,
+                height,
+                color_space: "DeviceGray",
+                is_jpeg: false,
+            })
+        }
+        tiff::ColorType::CMYK(8) | tiff::ColorType::CMYK(16) => {
+            if samples_u8.len() < pixel_count.checked_mul(4)? {
+                return None;
+            }
+            let mut rgb = Vec::with_capacity(pixel_count * 3);
+            for chunk in samples_u8[..pixel_count * 4].chunks_exact(4) {
+                let c = f32::from(chunk[0]) / 255.0;
+                let m = f32::from(chunk[1]) / 255.0;
+                let y = f32::from(chunk[2]) / 255.0;
+                let k = f32::from(chunk[3]) / 255.0;
+                rgb.push(((1.0 - c) * (1.0 - k) * 255.0).round() as u8);
+                rgb.push(((1.0 - m) * (1.0 - k) * 255.0).round() as u8);
+                rgb.push(((1.0 - y) * (1.0 - k) * 255.0).round() as u8);
+            }
+            Some(DecodedImage {
+                data: rgb,
+                alpha: None,
+                width,
+                height,
+                color_space: "DeviceRGB",
+                is_jpeg: false,
+            })
+        }
+        tiff::ColorType::Gray(1) => {
+            let row_bytes = (width as usize).div_ceil(8);
+            if samples_u8.len() < row_bytes.checked_mul(height as usize)? {
+                return None;
+            }
+            let mut gray = Vec::with_capacity(pixel_count);
+            for row in 0..height as usize {
+                let row_slice = &samples_u8[row * row_bytes..(row + 1) * row_bytes];
+                for col in 0..width as usize {
+                    let bit = (row_slice[col / 8] >> (7 - (col % 8))) & 1;
+                    gray.push(if bit != 0 { 255 } else { 0 });
+                }
+            }
+            Some(DecodedImage {
+                data: gray,
+                alpha: None,
+                width,
+                height,
+                color_space: "DeviceGray",
+                is_jpeg: false,
+            })
+        }
+        _ => None,
     }
 }
 
@@ -3375,5 +3524,29 @@ pub(crate) mod tests {
             ],
             [255, 0, 0]
         );
+    }
+
+    #[test]
+    fn fx413c_decode_tiff_rgb_and_classify_drawn() {
+        let mut cursor = std::io::Cursor::new(Vec::new());
+        {
+            let mut encoder =
+                tiff::encoder::TiffEncoder::new(&mut cursor).expect("create TIFF encoder");
+            let pixels: [u8; 12] = [255, 0, 0, 0, 255, 0, 0, 0, 255, 10, 20, 30];
+            encoder
+                .write_image::<tiff::encoder::colortype::RGB8>(2, 2, &pixels)
+                .expect("encode 2x2 RGB TIFF");
+        }
+        let bytes = cursor.into_inner();
+        assert_eq!(
+            classify_image_draw(&bytes, "image/tiff"),
+            ImageDrawClass::Drawn
+        );
+        let decoded = decode_image(&bytes, "image/tiff").expect("TIFF decodes");
+        assert_eq!((decoded.width, decoded.height), (2, 2));
+        assert_eq!(decoded.color_space, "DeviceRGB");
+        assert_eq!(&decoded.data[..6], &[255, 0, 0, 0, 255, 0]);
+        // Truncated/invalid TIFF bytes must safely return None without panicking.
+        assert!(decode_image(b"II*\0\x08\0\0\0", "image/tiff").is_none());
     }
 }

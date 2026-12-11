@@ -73,6 +73,8 @@ pub enum AnchoredContent {
         /// Fill colour, or `None` for `a:noFill` and for fills we cannot
         /// resolve. An unfilled shape draws no body, only its text.
         fill: Option<Color>,
+        /// Outline stroke colour and width in points from `a:ln`.
+        stroke: Option<(Color, f64)>,
         /// Laid-out paragraphs of the shape's text box.
         text: Vec<ParagraphBlock>,
     },
@@ -1968,6 +1970,22 @@ pub struct ParagraphBlock {
     /// Vertical space kept clear above the first line, for a drawing this
     /// paragraph must clear rather than flow beside.
     pub content_offset_top: f64,
+    /// Word paragraph spacing metadata used across adjacent paragraphs
+    /// (`beforeAutospacing`, `afterAutospacing`, `contextualSpacing` and
+    /// canonical resolved paragraph style ID).
+    pub(crate) spacing_context: ParagraphSpacingContext,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub(crate) struct ParagraphSpacingContext {
+    pub before_autospacing: bool,
+    pub after_autospacing: bool,
+    pub contextual_spacing: bool,
+    pub style_id: Option<String>,
+    /// True when `lineRule="auto"` has a multiplier > 1.0 (ungridded), so
+    /// trailing inter-line leading sits below the last line on a page and does
+    /// not push that line onto the next page.
+    pub multiple_line_spacing: bool,
 }
 
 /// Complete painted width of a supported paragraph border edge.
@@ -2012,38 +2030,108 @@ pub(crate) fn paragraph_border_groups(paragraphs: &[Option<&ParagraphBlock>]) ->
         .collect()
 }
 
+/// Suppress spacing between adjacent paragraphs of the same style when
+/// `w:contextualSpacing` is active (ECMA-376 §17.3.1.9).
+///
+/// Returns `(suppress_before, suppress_after)` for each entry.
+pub(crate) fn paragraph_contextual_spacing(
+    paragraphs: &[Option<&ParagraphBlock>],
+) -> Vec<(bool, bool)> {
+    let same_style = |left: Option<&ParagraphBlock>, right: Option<&ParagraphBlock>| {
+        matches!(
+            (left, right),
+            (Some(left), Some(right))
+                if !right.page_break_before
+                    && left.spacing_context.style_id == right.spacing_context.style_id
+        )
+    };
+    (0..paragraphs.len())
+        .map(|index| {
+            let cur = paragraphs[index];
+            let suppress_before = index > 0
+                && cur.is_some_and(|p| p.spacing_context.contextual_spacing)
+                && same_style(paragraphs[index - 1], cur);
+            let suppress_after = index + 1 < paragraphs.len()
+                && cur.is_some_and(|p| p.spacing_context.contextual_spacing)
+                && same_style(cur, paragraphs[index + 1]);
+            (suppress_before, suppress_after)
+        })
+        .collect()
+}
+
 pub(crate) fn collapse_shared_border_groups(blocks: &mut [SharedLayoutBlock]) {
-    if !blocks.iter().any(|block| {
+    let has_borders = blocks.iter().any(|block| {
         block
             .paragraph()
             .is_some_and(|paragraph| paragraph.borders.is_some())
-    }) {
+    });
+    let has_contextual = blocks.iter().any(|block| {
+        block
+            .paragraph()
+            .is_some_and(|paragraph| paragraph.spacing_context.contextual_spacing)
+    });
+    if !has_borders && !has_contextual {
         return;
     }
     let paragraphs = blocks
         .iter()
         .map(|block| block.paragraph().map(|paragraph| paragraph.block))
         .collect::<Vec<_>>();
-    let groups = paragraph_border_groups(&paragraphs);
-    for (block, (top, bottom)) in blocks.iter_mut().zip(groups) {
-        if !top && !bottom {
+    let groups = if has_borders {
+        paragraph_border_groups(&paragraphs)
+    } else {
+        vec![(false, false); paragraphs.len()]
+    };
+    let contextual = if has_contextual {
+        paragraph_contextual_spacing(&paragraphs)
+    } else {
+        vec![(false, false); paragraphs.len()]
+    };
+    for ((block, (top, bottom)), (suppress_before, suppress_after)) in
+        blocks.iter_mut().zip(groups).zip(contextual)
+    {
+        if !top && !bottom && !suppress_before && !suppress_after {
             continue;
         }
         match block {
             SharedLayoutBlock::Paragraph {
                 block, semantics, ..
             } => {
-                semantics.border_group_before = top;
-                Arc::make_mut(block).remove_group_border_edges(top, bottom)
+                if top || bottom {
+                    semantics.border_group_before = top;
+                    Arc::make_mut(block).remove_group_border_edges(top, bottom);
+                }
+                if suppress_before {
+                    let para = Arc::make_mut(block);
+                    para.space_before = 0.0;
+                    para.spacing_context.before_autospacing = false;
+                }
+                if suppress_after {
+                    let para = Arc::make_mut(block);
+                    para.space_after = 0.0;
+                    para.spacing_context.after_autospacing = false;
+                }
             }
             SharedLayoutBlock::Owned {
                 block,
                 border_group_before,
                 ..
             } => {
-                *border_group_before = top;
+                if top || bottom {
+                    *border_group_before = top;
+                }
                 if let LayoutBlock::Paragraph(paragraph) = block.as_mut() {
-                    paragraph.remove_group_border_edges(top, bottom);
+                    if top || bottom {
+                        paragraph.remove_group_border_edges(top, bottom);
+                    }
+                    if suppress_before {
+                        paragraph.space_before = 0.0;
+                        paragraph.spacing_context.before_autospacing = false;
+                    }
+                    if suppress_after {
+                        paragraph.space_after = 0.0;
+                        paragraph.spacing_context.after_autospacing = false;
+                    }
                 }
             }
             SharedLayoutBlock::Table { .. } => {}
@@ -2145,6 +2233,7 @@ pub fn build_paragraph_block(
         structure_id: None,
         reflow: None,
         content_offset_top: 0.0,
+        spacing_context: ParagraphSpacingContext::default(),
     };
     block.add_border_padding();
     block
@@ -2202,6 +2291,7 @@ mod tests {
             structure_id: None,
             reflow: None,
             content_offset_top: 0.0,
+            spacing_context: ParagraphSpacingContext::default(),
         };
         assert!((block.content_height() - 26.0).abs() < 0.01);
         assert!((block.total_height() - 40.0).abs() < 0.01);

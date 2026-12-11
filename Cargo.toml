@@ -136,7 +136,7 @@ tiny-skia = "0.12"
 gif = "0.14.2"
 zune-jpeg = { version = "=0.5.15", default-features = false, features = ["std"] }
 jpeg-encoder = { version = "=0.6.0", default-features = false }
-tiff = { version = "0.11.3", default-features = false }
+tiff = { version = "0.11.3", default-features = false, features = ["lzw", "deflate"] }
 wasm-bindgen = "0.2.126"
 wasm-bindgen-test = "=0.3.76"
 js-sys = "0.3.103"

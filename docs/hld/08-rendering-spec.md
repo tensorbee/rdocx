@@ -3613,3 +3613,45 @@ and bold-italic selection in our renderer or caller overrides.
 
 Font names reach resolution decoded, so
 `w:rFonts w:ascii="Courier&#32;New"` resolves as `Courier New`.
+
+## Word layout compatibility rules
+
+Run-property merging clears an inherited literal font slot when an overriding
+theme font is specified for that slot, and clears an inherited theme font when
+an explicit literal font overrides it. Built-in font mapping matches requested
+family names case-insensitively, maps Office 2024 and Microsoft core faces
+(`Aptos`, `Constantia`, `Corbel`, `Candara`, `Helvetica`, `Times`, `Arial
+Narrow`, `Bookman Old Style`, `EB Garamond`, `Palatino`, `Courier`) to metric
+substitutes, and includes `Liberation Serif` behind `Caladea` for `Cambria` so
+Cyrillic and Greek runs retain serif fallback.
+
+Explicit paragraph `space_before` applies on Page 1 and after explicit page or
+section breaks, and collapses only at the top of soft-wrapped continuation
+pages and columns. HTML auto-spacing (`beforeAutospacing` and
+`afterAutospacing`) resolves to 14 pt in modern compatibility mode and 5 pt in
+legacy mode, suppresses before-spacing at the top of a page or table cell, and
+suppresses after-spacing at the bottom of a table cell. Adjacent paragraphs
+sharing a resolved style with `w:contextualSpacing` collapse inter-paragraph
+spacing across body, table-cell and header/footer flows.
+
+List numbering markers cascade formatting from paragraph style and table run
+defaults through `w:pPr/w:rPr` to `w:lvl/w:rPr` with theme font resolution.
+When a `Symbol` list marker renders through a bundled substitute face, its
+vertical line extent uses Windows `Symbol` OS/2 metrics (`2059/2048` em ascent
+and `450/2048` em descent). Lines whose text runs are all superscript/subscript
+or whitespace-only retain at least the unscaled paragraph-mark line height.
+Medial ASCII hyphens between an alphanumeric character and a digit expose a
+line-break opportunity while preserving leading minus signs intact. On
+ungridded multiple-line-spacing paragraphs (`factor > 1.0`), trailing
+inter-line leading below the last line's descent does not force a page break.
+
+Non-exact `w:trHeight` minimums add vertical cell margins, and interior
+horizontal border bands are absorbed when vertical cell margins are non-zero.
+Tables with fixed layout, explicit `dxa` table width, or explicit `dxa` cell
+widths retain their declared grid widths without shrinking to the text column,
+and centered or right-aligned overwide tables overhang symmetrically into the
+page margins. Multi-page floating `w:tblpPr` tables split across pages and
+repeat header rows on continuation pages. Inline `wps:wsp` textboxes render
+text, fills and `<a:ln>` strokes, with picture `embed_id` taking precedence
+over `pic:spPr`. The shared PDF image decoder supports TIFF rasters (RGB, RGBA,
+grayscale, CMYK and 1-bit, including LZW and Deflate compression).
