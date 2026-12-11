@@ -5950,7 +5950,6 @@ fn pure_primitive_block(block: &rdocx_oxml::BodyContent) -> bool {
         content_controls,
         revisions,
         equations,
-        rubies,
     } = paragraph;
     properties.is_none()
         && hyperlinks.is_empty()
@@ -5960,7 +5959,6 @@ fn pure_primitive_block(block: &rdocx_oxml::BodyContent) -> bool {
         && content_controls.is_empty()
         && revisions.is_empty()
         && equations.is_empty()
-        && rubies.is_empty()
         && runs.iter().all(|run| {
             note_word_piece_pointer_work(1);
             let CT_R {
@@ -5993,7 +5991,8 @@ fn pure_primitive_block(block: &rdocx_oxml::BodyContent) -> bool {
                         | RunContent::Field(_)
                         | RunContent::FootnoteRef { .. }
                         | RunContent::EndnoteRef { .. }
-                        | RunContent::CommentReference { .. } => false,
+                        | RunContent::CommentReference { .. }
+                        | RunContent::Ruby(_) => false,
                     }
                 })
         })

@@ -6387,3 +6387,28 @@ The private debug transaction provenance map reports actual ScopeGeneration crea
 Debug transaction output rows allphase.modeled_namespace_scope_copies count actual deep vector copies and the UTF8 name/URI payload bytes copied, excluding allocator/container overhead. They follow the existing staging reference pause and introduce no pause. It is a diagnostic only. The former allphase.word_piece_model_clones row is retired, because a body piece now holds its current slot and copies no block model. Modeled owner scanning shares immutable namespace vectors without skipping attributes, declarations or any parser/source/resource check. No stable Python export or stub changes.
 
 The Word facade exposes `HeaderFooterBuilder` alongside `Document::set_header_paragraphs`, `set_first_page_header_paragraphs`, `set_footer_paragraphs` and `set_first_page_footer_paragraphs` for multi-run and field-bearing headers and footers, `Paragraph::add_bookmark_start`, `add_bookmark_end`, `add_field_char_begin`, `add_field_instr`, `add_field_char_separate` and `add_field_char_end` for low-level bookmark and complex-field construction, `Paragraph::border_left`, `border_left_with_space`, `set_border_left` and `set_border_left_with_space` preserving sibling border edges, `Paragraph::section_landscape_with_size` and `set_section_landscape_with_size` alongside US Letter `section_landscape`, `Document::set_doc_defaults_font` and `set_doc_defaults_spacing` for `styles.xml` `docDefaults`, an opt-in `Document::ensure_hyperlink_style` helper, and a `set_style` hint when `Document::add_style` rejects an existing style ID.
+
+## Word ruby model and export policy
+
+`RunContent` includes the exhaustive `Ruby(CT_Ruby)` variant, `CT_P` no longer
+carries a `rubies` side vector, `CT_Ruby` removes `base_start`, `base_end` and
+`base_range` in favor of private copy-on-write state accessed via `properties`,
+`ruby_text`, `base_runs`, `properties_mut`, `ruby_text_mut`, `base_runs_mut`
+and doc-hidden `raw_xml` and `raw_xml_mut`, and `CT_RubyPr.hps_raise` changes
+from `Option<HalfPoint>` to signed `Option<i64>`. Existing `Paragraph::add_ruby`,
+`rubies`, `ruby`, `ruby_mut` and `ParagraphRef::rubies` and `ruby` keep their
+signatures over direct physical run-owned ruby items.
+
+Descriptive base coordinates and editing expose `RubyPosition { run_path, content_index }`,
+`Paragraph::ruby_position`, `ParagraphRef::ruby_position`,
+`RunRef::ruby_base_run`, `Run::ruby_base_run_mut`,
+`Paragraph::split_ruby_base_run` and `RunItemRef::Ruby { content_index, ruby }`.
+Contextual ruby property updates and field-cached ruby authoring expose
+`Document::set_ruby_properties`, doc-hidden `Field::set_cached_ruby_properties`,
+`Document::insert_field_with_cached_runs` and doc-hidden
+`rdocx_layout::engine::complete_ruby_properties`. HTML export emits semantic
+`<ruby>` with escaped base runs and `<rt>` annotation runs preserving child
+formatting. Markdown, RTF, ODT, EPUB and ordinary text extraction remain
+base-only in reading order, leaving CommonMark `BASE (ANNOTATION)` notation to
+F-X345. Python, WASM and CLI expose no new ruby classes or methods and
+delegate through the updated native facade.

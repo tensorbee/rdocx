@@ -21,7 +21,7 @@ use rdocx_oxml::header_footer::{HdrFtrType, VmlWatermark};
 use rdocx_oxml::numbering::{ST_LvlSuffix, ST_NumberFormat};
 use rdocx_oxml::properties::{CT_EastAsianLayout, CT_PPr, CT_RPr, CT_Shd, ST_Em};
 use rdocx_oxml::revision::{CT_Revision, RevisionContent, RevisionKind};
-use rdocx_oxml::ruby::{CT_Ruby, ST_RubyAlign};
+use rdocx_oxml::ruby::{CT_Ruby, CT_RubyPr, ST_RubyAlign};
 use rdocx_oxml::shared::ST_HighlightColor;
 use rdocx_oxml::styles::CT_Styles;
 use rdocx_oxml::table::{CT_Row, CT_Tbl, CT_Tc, CellContent, ST_VerticalJc};
@@ -29,6 +29,8 @@ use rdocx_oxml::text::{
     BookmarkMarker, BreakType, CT_P, CT_R, FieldArgument, FieldInstruction, RunContent,
     SpecialCharacter, hyperlink_revision_index,
 };
+use rdocx_oxml::theme::Theme;
+use rdocx_oxml::units::HalfPoint;
 
 use crate::block::{
     self, CellBlockSemantics, FieldPaintOwner, LayoutBlock, LayoutBlockLike, PaintPolicies,
@@ -2570,7 +2572,8 @@ fn accepted_paragraph_is_blank(para: &CT_P) -> bool {
                         | RunContent::FootnoteRef { .. }
                         | RunContent::EndnoteRef { .. }
                         | RunContent::Symbol { .. }
-                        | RunContent::SpecialCharacter(_) => false,
+                        | RunContent::SpecialCharacter(_)
+                        | RunContent::Ruby(_) => false,
                     })
             })
 }
@@ -2938,6 +2941,11 @@ fn projected_content_char_starts(run: &CT_R) -> Vec<usize> {
             | RunContent::EndnoteRef { custom_mark, .. } => {
                 custom_mark.as_ref().map_or(0, |mark| mark.chars().count())
             }
+            RunContent::Ruby(ruby) => ruby
+                .base_runs()
+                .iter()
+                .map(|base| base.text().chars().count())
+                .sum(),
             RunContent::Drawing(_)
             | RunContent::CommentReference { .. }
             | RunContent::Symbol { .. }
@@ -3056,7 +3064,8 @@ fn run_has_visible_content(run: &CT_R) -> bool {
         | RunContent::FootnoteRef { .. }
         | RunContent::EndnoteRef { .. }
         | RunContent::Symbol { .. }
-        | RunContent::SpecialCharacter(_) => true,
+        | RunContent::SpecialCharacter(_)
+        | RunContent::Ruby(_) => true,
     })
 }
 
@@ -3978,7 +3987,6 @@ fn restart_owner_is_plain(content: &BodyContent) -> bool {
             content_controls,
             revisions,
             equations,
-            rubies,
         } = value;
         properties.is_none()
             && hyperlinks.is_empty()
@@ -3988,7 +3996,6 @@ fn restart_owner_is_plain(content: &BodyContent) -> bool {
             && content_controls.is_empty()
             && revisions.is_empty()
             && equations.is_empty()
-            && rubies.is_empty()
             && runs.iter().all(run)
     }
     fn cell(value: &CT_Tc) -> bool {
@@ -8682,7 +8689,8 @@ fn paragraph_key_retained_bytes(paragraph: &CT_P) -> usize {
                                     | RunContent::FootnoteRef { .. }
                                     | RunContent::EndnoteRef { .. }
                                     | RunContent::CommentReference { .. }
-                                    | RunContent::SpecialCharacter(_) => 0,
+                                    | RunContent::SpecialCharacter(_)
+                                    | RunContent::Ruby(_) => 0,
                                 })
                                 .fold(0usize, usize::saturating_add),
                         )
@@ -10244,67 +10252,96 @@ impl StableFingerprint {
     }
 }
 
+fn fingerprint_run_content(run: &CT_R, fingerprint: &mut StableFingerprint) {
+    fingerprint.write_tag(u8::from(run.properties.is_some()));
+    fingerprint.write_usize(run.content.len());
+    for content in &run.content {
+        match content {
+            RunContent::Text(text) => {
+                fingerprint.write_tag(0);
+                fingerprint.write_bytes(text.text.as_bytes());
+                fingerprint.write_tag(u8::from(text.preserve_space));
+            }
+            RunContent::DeletedText(text) => {
+                fingerprint.write_tag(1);
+                fingerprint.write_bytes(text.text.as_bytes());
+                fingerprint.write_tag(u8::from(text.preserve_space));
+            }
+            RunContent::Tab => fingerprint.write_tag(2),
+            RunContent::Break(kind) => {
+                fingerprint.write_tag(3);
+                fingerprint.write_tag(match kind {
+                    BreakType::Line => 0,
+                    BreakType::Page => 1,
+                    BreakType::Column => 2,
+                });
+            }
+            RunContent::Symbol { font, char_code } => {
+                fingerprint.write_tag(5);
+                fingerprint.write_bytes(font.as_bytes());
+                fingerprint.write_usize(usize::from(*char_code));
+            }
+            RunContent::SpecialCharacter(character) => {
+                fingerprint.write_tag(6);
+                fingerprint.write_tag(match character {
+                    SpecialCharacter::CarriageReturn => 0,
+                    SpecialCharacter::NoBreakHyphen => 1,
+                    SpecialCharacter::SoftHyphen => 2,
+                    SpecialCharacter::PositionalTab { .. } => 3,
+                });
+            }
+            RunContent::Ruby(ruby) => {
+                fingerprint.write_tag(7);
+                if let Some(props) = ruby.properties() {
+                    fingerprint.write_tag(1);
+                    if let Some(align) = &props.align {
+                        fingerprint.write_tag(1);
+                        fingerprint.write_bytes(align.as_str().as_bytes());
+                    } else {
+                        fingerprint.write_tag(0);
+                    }
+                    fingerprint.write_usize(props.hps.map_or(usize::MAX, |v| v.0 as usize));
+                    fingerprint.write_bytes(&props.hps_raise.unwrap_or(i64::MIN).to_le_bytes());
+                    fingerprint
+                        .write_usize(props.hps_base_text.map_or(usize::MAX, |v| v.0 as usize));
+                    if let Some(lang) = &props.language {
+                        fingerprint.write_tag(1);
+                        fingerprint.write_bytes(lang.as_bytes());
+                    } else {
+                        fingerprint.write_tag(0);
+                    }
+                    fingerprint.write_tag(match props.dirty {
+                        None => 0,
+                        Some(false) => 1,
+                        Some(true) => 2,
+                    });
+                } else {
+                    fingerprint.write_tag(0);
+                }
+                fingerprint.write_usize(ruby.ruby_text().len());
+                for child in ruby.ruby_text() {
+                    fingerprint_run_content(child, fingerprint);
+                }
+                fingerprint.write_usize(ruby.base_runs().len());
+                for child in ruby.base_runs() {
+                    fingerprint_run_content(child, fingerprint);
+                }
+            }
+            RunContent::Drawing(_)
+            | RunContent::Field(_)
+            | RunContent::FootnoteRef { .. }
+            | RunContent::EndnoteRef { .. }
+            | RunContent::CommentReference { .. } => fingerprint.write_tag(4),
+        }
+    }
+}
+
 fn paragraph_fingerprint(paragraph: &CT_P) -> u64 {
     let mut fingerprint = StableFingerprint::new();
     fingerprint.write_usize(paragraph.runs.len());
     fingerprint.write_tag(u8::from(paragraph.properties.is_some()));
-    // A ruby annotation changes the painted page without changing any run,
-    // so a paragraph that carries one must not collide with the same runs
-    // unannotated. Nothing is written when there is none, which keeps every
-    // existing fingerprint where it was.
-    for ruby in &paragraph.rubies {
-        fingerprint.write_tag(7);
-        fingerprint.write_usize(ruby.base_start);
-        fingerprint.write_usize(ruby.base_end);
-        for run in &ruby.ruby_text {
-            fingerprint.write_bytes(run.text().as_bytes());
-        }
-    }
     for run in &paragraph.runs {
-        fingerprint.write_tag(u8::from(run.properties.is_some()));
-        fingerprint.write_usize(run.content.len());
-        for content in &run.content {
-            match content {
-                RunContent::Text(text) => {
-                    fingerprint.write_tag(0);
-                    fingerprint.write_bytes(text.text.as_bytes());
-                    fingerprint.write_tag(u8::from(text.preserve_space));
-                }
-                RunContent::DeletedText(text) => {
-                    fingerprint.write_tag(1);
-                    fingerprint.write_bytes(text.text.as_bytes());
-                    fingerprint.write_tag(u8::from(text.preserve_space));
-                }
-                RunContent::Tab => fingerprint.write_tag(2),
-                RunContent::Break(kind) => {
-                    fingerprint.write_tag(3);
-                    fingerprint.write_tag(match kind {
-                        BreakType::Line => 0,
-                        BreakType::Page => 1,
-                        BreakType::Column => 2,
-                    });
-                }
-                RunContent::Symbol { font, char_code } => {
-                    fingerprint.write_tag(5);
-                    fingerprint.write_bytes(font.as_bytes());
-                    fingerprint.write_usize(usize::from(*char_code));
-                }
-                RunContent::SpecialCharacter(character) => {
-                    fingerprint.write_tag(6);
-                    fingerprint.write_tag(match character {
-                        SpecialCharacter::CarriageReturn => 0,
-                        SpecialCharacter::NoBreakHyphen => 1,
-                        SpecialCharacter::SoftHyphen => 2,
-                        SpecialCharacter::PositionalTab { .. } => 3,
-                    });
-                }
-                RunContent::Drawing(_)
-                | RunContent::Field(_)
-                | RunContent::FootnoteRef { .. }
-                | RunContent::EndnoteRef { .. }
-                | RunContent::CommentReference { .. } => fingerprint.write_tag(4),
-            }
-        }
+        fingerprint_run_content(run, &mut fingerprint);
     }
     fingerprint.0
 }
@@ -12427,7 +12464,6 @@ fn singleton_script_body_paragraph(input: &LayoutInput) -> Option<&CT_P> {
         content_controls,
         revisions,
         equations,
-        rubies,
     } = paragraph.as_ref();
     if properties.is_some()
         || !hyperlinks.is_empty()
@@ -12437,7 +12473,9 @@ fn singleton_script_body_paragraph(input: &LayoutInput) -> Option<&CT_P> {
         || !content_controls.is_empty()
         || !revisions.is_empty()
         || !equations.is_empty()
-        || !rubies.is_empty()
+        || runs
+            .iter()
+            .any(|run| run.content.iter().any(|c| matches!(c, RunContent::Ruby(_))))
         || !input.headers.is_empty()
         || !input.footers.is_empty()
         || !input.story_bodies.is_empty()
@@ -13369,38 +13407,14 @@ fn layout_paragraph_with_source_and_table(
             )?;
         }
 
-        // A ruby annotation owns its base runs, so the span is laid out once
-        // at its first run and the rest of the span is skipped rather than
-        // painted a second time on the ordinary run path.
-        if let Some(run_index) = projected.ordinary_run_index
-            && let Some(ruby) = origin
-                .paragraph
-                .rubies
-                .iter()
-                .find(|ruby| ruby.base_range().contains(&run_index))
-        {
-            if ruby.base_start == run_index
-                && let Some(base_runs) = origin.paragraph.runs.get(ruby.base_range())
-                && let Some(item) = ruby_inline_item(
-                    ruby,
-                    base_runs,
-                    &AnnotationContext {
-                        styles,
-                        input,
-                        para_style_id,
-                        table_run_properties,
-                        automatic_color,
-                    },
-                    fm,
-                )?
-            {
-                inline_items.push(item);
-            }
-            continue;
-        }
-
-        // Skip hidden text
-        if effective_rpr.vanish == Some(true) {
+        // Skip hidden text unless the run carries a ruby whose base runs may
+        // explicitly override vanish=false.
+        let run_has_ruby = run
+            .content
+            .iter()
+            .any(|content| matches!(content, RunContent::Ruby(_)));
+        let outer_vanished = effective_rpr.vanish == Some(true);
+        if outer_vanished && !run_has_ruby {
             continue;
         }
 
@@ -13570,6 +13584,9 @@ fn layout_paragraph_with_source_and_table(
             let Some(content) = content else {
                 break;
             };
+            if outer_vanished && !matches!(content, RunContent::Ruby(_)) {
+                continue;
+            }
             let content_char_start = projected_run_start + content_char_starts[content_index];
             match content {
                 RunContent::Text(ct_text) | RunContent::DeletedText(ct_text) => {
@@ -14194,6 +14211,24 @@ fn layout_paragraph_with_source_and_table(
                         inline_items.push(InlineItem::Tab);
                     }
                 },
+                RunContent::Ruby(ruby) => {
+                    let outer_slot = run.properties.as_ref().map(|props| [props]);
+                    let outer_chain = outer_slot.as_ref().map_or(&[][..], |s| s.as_slice());
+                    if let Some(item) = ruby_inline_item(
+                        ruby,
+                        &AnnotationContext {
+                            styles,
+                            theme: input.theme.as_ref(),
+                            para_style_id,
+                            table_run_properties,
+                            outer_run_properties: outer_chain,
+                            automatic_color,
+                        },
+                        fm,
+                    )? {
+                        inline_items.push(item);
+                    }
+                }
                 RunContent::CommentReference { .. } => {}
             }
         }
@@ -18741,26 +18776,260 @@ fn push_emphasis_marked_text(
     Ok(true)
 }
 
-/// One measured annotation line, with its glyph runs laid out from x = 0 on
-/// a baseline at y = 0.
+enum AnnotationPiece {
+    Text(GlyphRun),
+    Group {
+        origin: Point,
+        width: f64,
+        baseline: f64,
+        group: GroupElement,
+    },
+}
+
+/// One measured annotation line, with its glyph runs and nested groups laid out
+/// from x = 0 on a baseline at y = 0.
 struct AnnotationLine {
     width: f64,
     ascent: f64,
     descent: f64,
-    /// The size the first painted run resolved to, which is what a ruby
-    /// annotation halves when `w:hps` is absent.
-    primary_font_size: f64,
-    runs: Vec<GlyphRun>,
+    pieces: Vec<AnnotationPiece>,
 }
 
-/// The paragraph context an annotation resolves its runs against.
+/// The paragraph and outer-run context an annotation resolves its runs against.
 struct AnnotationContext<'a> {
     styles: &'a CT_Styles,
-    input: &'a LayoutInput,
+    theme: Option<&'a Theme>,
     para_style_id: Option<&'a str>,
     table_run_properties: Option<&'a CT_RPr>,
+    outer_run_properties: &'a [&'a CT_RPr],
     /// The colour of text in the automatic colour, black or white.
     automatic_color: Color,
+}
+
+fn resolve_annotation_run_rpr(run: Option<&CT_R>, context: &AnnotationContext<'_>) -> CT_RPr {
+    let mut effective = style_resolver::resolve_run_properties(
+        context.para_style_id,
+        None,
+        context.styles,
+        context.table_run_properties,
+    );
+    for outer in context.outer_run_properties {
+        style_resolver::apply_run_properties(&mut effective, outer, context.styles);
+    }
+    if let Some(direct) = run.and_then(|r| r.properties.as_ref()) {
+        style_resolver::apply_run_properties(&mut effective, direct, context.styles);
+    }
+    effective
+}
+
+fn resolve_metrics_only_ascent_descent(
+    effective_rpr: &CT_RPr,
+    sample_text: &str,
+    font_size: f64,
+    theme: Option<&Theme>,
+    fm: &mut FontManager,
+) -> Result<(f64, f64)> {
+    let bold = effective_rpr.bold.unwrap_or(false);
+    let italic = effective_rpr.italic.unwrap_or(false);
+    let probe = if sample_text.is_empty() {
+        " "
+    } else {
+        sample_text
+    };
+    let family = resolve_font_family(
+        effective_rpr,
+        theme,
+        word_font_slot_for_text(probe, effective_rpr.font_hint.as_deref()),
+    );
+    let font_id = fm.resolve_font_for_text(family.as_deref(), bold, italic, probe)?;
+    let metrics = fm.metrics(font_id, font_size)?;
+    Ok((metrics.ascent.max(0.0), metrics.descent.max(0.0)))
+}
+
+fn select_primary_ruby_run_context(
+    runs: &[CT_R],
+    context: &AnnotationContext<'_>,
+) -> (CT_RPr, String) {
+    for run in runs {
+        let effective = resolve_annotation_run_rpr(Some(run), context);
+        if effective.vanish == Some(true) {
+            continue;
+        }
+        let text = run.text();
+        if !text.is_empty() {
+            return (effective, text);
+        }
+    }
+    let fallback = resolve_annotation_run_rpr(runs.first(), context);
+    (fallback, String::new())
+}
+
+fn quantize_positive_half_point(pt: f64, label: &str) -> Result<HalfPoint> {
+    if !pt.is_finite() || pt <= 0.0 {
+        return Err(LayoutError::Layout(format!(
+            "ruby {label} size {pt}pt is not a finite positive size"
+        )));
+    }
+    let truncated = (pt * 2.0).trunc();
+    if !truncated.is_finite() || truncated < 1.0 || truncated > u32::MAX as f64 {
+        return Err(LayoutError::Layout(format!(
+            "ruby {label} size {pt}pt truncates outside 1..={} half-points",
+            u32::MAX
+        )));
+    }
+    Ok(HalfPoint(truncated as u32))
+}
+
+fn quantize_generated_raise(pt: f64) -> Result<i64> {
+    if !pt.is_finite() || pt < 0.0 {
+        return Err(LayoutError::Layout(format!(
+            "generated ruby raise {pt}pt is not finite and nonnegative"
+        )));
+    }
+    let truncated = (pt * 2.0).trunc();
+    if !truncated.is_finite() || !(0.0..=32767.0).contains(&truncated) {
+        return Err(LayoutError::Layout(format!(
+            "generated ruby raise {pt}pt truncates outside 0..=32767 half-points"
+        )));
+    }
+    Ok(truncated as i64)
+}
+
+fn resolve_ruby_language(effective_rpr: &CT_RPr, sample_text: &str) -> Result<String> {
+    let slot = word_font_slot_for_text(sample_text, effective_rpr.font_hint.as_deref());
+    let selected = match slot {
+        WordFontSlot::EastAsia => effective_rpr
+            .language_east_asia
+            .as_deref()
+            .or(effective_rpr.language.as_deref()),
+        WordFontSlot::ComplexScript => effective_rpr
+            .language_bidi
+            .as_deref()
+            .or(effective_rpr.language.as_deref()),
+        WordFontSlot::Ascii | WordFontSlot::HighAnsi => effective_rpr.language.as_deref(),
+    };
+    match selected {
+        Some(lang) if !lang.is_empty() => {
+            let xml_safe = lang.chars().all(|c| {
+                matches!(
+                    c,
+                    '\u{9}'
+                        | '\u{A}'
+                        | '\u{D}'
+                        | '\u{20}'..='\u{D7FF}'
+                        | '\u{E000}'..='\u{FFFD}'
+                        | '\u{10000}'..='\u{10FFFF}'
+                )
+            });
+            if !xml_safe {
+                return Err(LayoutError::Layout(
+                    "resolved ruby language contains illegal XML 1.0 character".into(),
+                ));
+            }
+            if lang.chars().count() > 84 {
+                return Err(LayoutError::Layout(
+                    "resolved ruby language exceeds 84-character schema limit".into(),
+                ));
+            }
+            Ok(lang.to_owned())
+        }
+        _ => Ok("und".to_owned()),
+    }
+}
+
+/// Complete missing required `w:rubyPr` properties from the current style,
+/// theme, table, outer-run, and deterministic font context.
+///
+/// Explicit stored fields are preserved unchanged. Only missing required fields
+/// (`align`, `hpsBaseText`, `hps`, `hpsRaise`, `language`) are computed.
+#[doc(hidden)]
+pub fn complete_ruby_properties(
+    ruby: &CT_Ruby,
+    styles: &CT_Styles,
+    theme: Option<&Theme>,
+    paragraph_style_id: Option<&str>,
+    table_run_properties: Option<&CT_RPr>,
+    outer_run_properties: Option<&CT_RPr>,
+    fonts: &mut FontManager,
+) -> oxml_layout::Result<CT_RubyPr> {
+    let outer_slot = outer_run_properties.map(|props| [props]);
+    let outer_chain = outer_slot.as_ref().map_or(&[][..], |s| s.as_slice());
+    let context = AnnotationContext {
+        styles,
+        theme,
+        para_style_id: paragraph_style_id,
+        table_run_properties,
+        outer_run_properties: outer_chain,
+        automatic_color: Color::BLACK,
+    };
+    complete_ruby_properties_in_context(ruby, &context, fonts)
+}
+
+fn complete_ruby_properties_in_context(
+    ruby: &CT_Ruby,
+    context: &AnnotationContext<'_>,
+    fm: &mut FontManager,
+) -> Result<CT_RubyPr> {
+    let mut properties = ruby.properties().cloned().unwrap_or_default();
+    if properties.align.is_none() {
+        properties.align = Some(ST_RubyAlign::Center);
+    }
+
+    let (base_rpr, base_sample) = select_primary_ruby_run_context(ruby.base_runs(), context);
+
+    if properties.hps_base_text.is_none() {
+        let base_pt = base_rpr.sz.map(|hp| hp.to_pt()).unwrap_or(11.0);
+        properties.hps_base_text = Some(quantize_positive_half_point(base_pt, "base")?);
+    }
+
+    let completed_base_pt = properties
+        .hps_base_text
+        .expect("base size completed")
+        .to_pt();
+    if properties.hps.is_none() {
+        let phonetic_pt = completed_base_pt / 2.0;
+        properties.hps = Some(quantize_positive_half_point(phonetic_pt, "annotation")?);
+    }
+
+    if properties.hps_raise.is_none() {
+        let completed_hps_pt = properties.hps.expect("annotation size completed").to_pt();
+        let base_line =
+            measure_annotation_line(ruby.base_runs(), context, fm, Some(completed_base_pt))?;
+        let base_ascent = if base_line.pieces.is_empty() {
+            resolve_metrics_only_ascent_descent(
+                &base_rpr,
+                &base_sample,
+                completed_base_pt,
+                context.theme,
+                fm,
+            )?
+            .0
+        } else {
+            base_line.ascent
+        };
+        let phonetic_line =
+            measure_annotation_line(ruby.ruby_text(), context, fm, Some(completed_hps_pt))?;
+        let phonetic_descent = if phonetic_line.pieces.is_empty() {
+            let (rt_rpr, rt_sample) = select_primary_ruby_run_context(ruby.ruby_text(), context);
+            resolve_metrics_only_ascent_descent(
+                &rt_rpr,
+                &rt_sample,
+                completed_hps_pt,
+                context.theme,
+                fm,
+            )?
+            .1
+        } else {
+            phonetic_line.descent
+        };
+        properties.hps_raise = Some(quantize_generated_raise(base_ascent + phonetic_descent)?);
+    }
+
+    if properties.language.is_none() {
+        properties.language = Some(resolve_ruby_language(&base_rpr, &base_sample)?);
+    }
+
+    Ok(properties)
 }
 
 /// Shape a sequence of runs onto one baseline.
@@ -18777,77 +19046,154 @@ fn measure_annotation_line(
         width: 0.0,
         ascent: 0.0,
         descent: 0.0,
-        primary_font_size: size_override.unwrap_or(0.0),
-        runs: Vec::new(),
+        pieces: Vec::new(),
     };
     for run in runs {
-        let run_style_id = run.properties.as_ref().and_then(|p| p.style_id.as_deref());
-        let mut effective_rpr = style_resolver::resolve_run_properties(
-            context.para_style_id,
-            run_style_id,
-            context.styles,
-            context.table_run_properties,
-        );
-        if let Some(ref direct_rpr) = run.properties {
-            effective_rpr.merge_from(direct_rpr);
-        }
-        if effective_rpr.vanish == Some(true) {
+        let effective_rpr = resolve_annotation_run_rpr(Some(run), context);
+        let run_has_ruby = run
+            .content
+            .iter()
+            .any(|content| matches!(content, RunContent::Ruby(_)));
+        let run_vanished = effective_rpr.vanish == Some(true);
+        if run_vanished && !run_has_ruby {
             continue;
         }
-        let text = run.text();
-        if text.is_empty() {
-            continue;
-        }
-        let font_size =
-            size_override.unwrap_or_else(|| effective_rpr.sz.map(|hp| hp.to_pt()).unwrap_or(11.0));
-        let bold = effective_rpr.bold.unwrap_or(false);
-        let italic = effective_rpr.italic.unwrap_or(false);
-        let family = resolve_font_family(
-            &effective_rpr,
-            context.input.theme.as_ref(),
-            word_font_slot_for_text(&text, effective_rpr.font_hint.as_deref()),
-        );
-        let font_id = fm.resolve_font_for_text(family.as_deref(), bold, italic, &text)?;
-        let shaped = fm.shape_text_with_kerning(
-            font_id,
-            &text,
-            font_size,
-            style_resolver::word_kerning_enabled(&effective_rpr),
-        )?;
-        let metrics = fm.metrics(font_id, font_size)?;
-        fm.record_font_contribution(font_id, family.as_deref(), &text)?;
-        if line.runs.is_empty() {
-            line.primary_font_size = font_size;
-        }
-        line.ascent = line.ascent.max(metrics.ascent.max(0.0));
-        line.descent = line.descent.max(metrics.descent.max(0.0));
-        line.runs.push(GlyphRun {
-            origin: Point {
-                x: line.width,
-                y: 0.0,
-            },
-            font_id,
-            font_size,
-            glyph_ids: shaped.glyph_ids,
-            advances: shaped.advances,
-            text,
-            source: None,
-            color: resolve_run_color(
+        if !run_has_ruby {
+            let text = run.text();
+            if text.is_empty() {
+                continue;
+            }
+            push_annotation_text_piece(
+                &mut line,
+                text,
                 &effective_rpr,
-                context.input.theme.as_ref(),
-                context.automatic_color,
-            ),
-            bold,
-            italic,
-            field_kind: None,
-            field_source: None,
-            note: None,
-            note_reference_source: None,
-            tab_aligned: None,
-        });
-        line.width += shaped.width;
+                context,
+                fm,
+                size_override,
+            )?;
+            continue;
+        }
+        let mut pending_text = String::new();
+        for content in &run.content {
+            match content {
+                RunContent::Ruby(nested) => {
+                    if !pending_text.is_empty() {
+                        push_annotation_text_piece(
+                            &mut line,
+                            std::mem::take(&mut pending_text),
+                            &effective_rpr,
+                            context,
+                            fm,
+                            size_override,
+                        )?;
+                    }
+                    let mut nested_outer = context.outer_run_properties.to_vec();
+                    if let Some(direct) = run.properties.as_ref() {
+                        nested_outer.push(direct);
+                    }
+                    let nested_ctx = AnnotationContext {
+                        styles: context.styles,
+                        theme: context.theme,
+                        para_style_id: context.para_style_id,
+                        table_run_properties: context.table_run_properties,
+                        outer_run_properties: &nested_outer,
+                        automatic_color: context.automatic_color,
+                    };
+                    if let Some(InlineItem::Group {
+                        width,
+                        height,
+                        baseline,
+                        group,
+                    }) = ruby_inline_item(nested, &nested_ctx, fm)?
+                    {
+                        let base = baseline.unwrap_or(height);
+                        let descent = (height - base).max(0.0);
+                        line.ascent = line.ascent.max(base.max(0.0));
+                        line.descent = line.descent.max(descent);
+                        line.pieces.push(AnnotationPiece::Group {
+                            origin: Point {
+                                x: line.width,
+                                y: 0.0,
+                            },
+                            width,
+                            baseline: base,
+                            group,
+                        });
+                        line.width += width;
+                    }
+                }
+                _ if !run_vanished => {
+                    let mut single = CT_R::new("");
+                    single.content = vec![content.clone()];
+                    pending_text.push_str(&single.text());
+                }
+                _ => {}
+            }
+        }
+        if !pending_text.is_empty() {
+            push_annotation_text_piece(
+                &mut line,
+                pending_text,
+                &effective_rpr,
+                context,
+                fm,
+                size_override,
+            )?;
+        }
     }
     Ok(line)
+}
+
+fn push_annotation_text_piece(
+    line: &mut AnnotationLine,
+    text: String,
+    effective_rpr: &CT_RPr,
+    context: &AnnotationContext<'_>,
+    fm: &mut FontManager,
+    size_override: Option<f64>,
+) -> Result<()> {
+    let font_size =
+        size_override.unwrap_or_else(|| effective_rpr.sz.map(|hp| hp.to_pt()).unwrap_or(11.0));
+    let bold = effective_rpr.bold.unwrap_or(false);
+    let italic = effective_rpr.italic.unwrap_or(false);
+    let family = resolve_font_family(
+        effective_rpr,
+        context.theme,
+        word_font_slot_for_text(&text, effective_rpr.font_hint.as_deref()),
+    );
+    let font_id = fm.resolve_font_for_text(family.as_deref(), bold, italic, &text)?;
+    let shaped = fm.shape_text_with_kerning(
+        font_id,
+        &text,
+        font_size,
+        style_resolver::word_kerning_enabled(effective_rpr),
+    )?;
+    let metrics = fm.metrics(font_id, font_size)?;
+    fm.record_font_contribution(font_id, family.as_deref(), &text)?;
+    line.ascent = line.ascent.max(metrics.ascent.max(0.0));
+    line.descent = line.descent.max(metrics.descent.max(0.0));
+    line.pieces.push(AnnotationPiece::Text(GlyphRun {
+        origin: Point {
+            x: line.width,
+            y: 0.0,
+        },
+        font_id,
+        font_size,
+        glyph_ids: shaped.glyph_ids,
+        advances: shaped.advances,
+        text,
+        source: None,
+        color: resolve_run_color(effective_rpr, context.theme, context.automatic_color),
+        bold,
+        italic,
+        field_kind: None,
+        field_source: None,
+        note: None,
+        note_reference_source: None,
+        tab_aligned: None,
+    }));
+    line.width += shaped.width;
+    Ok(())
 }
 
 /// Distribute a phonetic line over the base width per `w:rubyAlign`.
@@ -18861,9 +19207,12 @@ fn distribute_ruby_line(line: &mut AnnotationLine, align: Option<&ST_RubyAlign>,
         return;
     }
     let glyphs = line
-        .runs
+        .pieces
         .iter()
-        .map(|run| run.advances.len())
+        .map(|piece| match piece {
+            AnnotationPiece::Text(run) => run.advances.len(),
+            AnnotationPiece::Group { .. } => 1,
+        })
         .sum::<usize>();
     let (start, gap) = match align.unwrap_or(&ST_RubyAlign::Center) {
         ST_RubyAlign::Left => (0.0, 0.0),
@@ -18879,14 +19228,26 @@ fn distribute_ruby_line(line: &mut AnnotationLine, align: Option<&ST_RubyAlign>,
     };
     let mut x = start;
     let mut remaining = glyphs;
-    for run in &mut line.runs {
-        run.origin.x = x;
-        for advance in &mut run.advances {
-            remaining -= 1;
-            if remaining > 0 {
-                *advance += gap;
+    for piece in &mut line.pieces {
+        match piece {
+            AnnotationPiece::Text(run) => {
+                run.origin.x = x;
+                for advance in &mut run.advances {
+                    remaining -= 1;
+                    if remaining > 0 {
+                        *advance += gap;
+                    }
+                    x += *advance;
+                }
             }
-            x += *advance;
+            AnnotationPiece::Group { origin, width, .. } => {
+                origin.x = x;
+                remaining -= 1;
+                x += *width;
+                if remaining > 0 {
+                    x += gap;
+                }
+            }
         }
     }
     line.width = width;
@@ -18894,59 +19255,104 @@ fn distribute_ruby_line(line: &mut AnnotationLine, align: Option<&ST_RubyAlign>,
 
 /// Project one ruby annotation into an inline item.
 ///
-/// The base line and the phonetic line are measured independently, the
-/// phonetic line is placed above the base at `w:hpsRaise` in the `w:hps`
-/// size, and the annotation's ascent carries both, which is what makes a
-/// ruby-bearing line taller for the paginator.
+/// Missing required geometry properties are completed from the current style
+/// and font context so fresh layout matches saved/reopened deterministic
+/// layout. Signed `w:hpsRaise` values place the phonetic line above or below
+/// the base baseline and expand top/bottom extents accordingly.
 fn ruby_inline_item(
     ruby: &CT_Ruby,
-    base_runs: &[CT_R],
     context: &AnnotationContext<'_>,
     fm: &mut FontManager,
 ) -> Result<Option<InlineItem>> {
-    let properties = ruby.properties.as_ref();
-    let base_override = properties
-        .and_then(|properties| properties.hps_base_text)
-        .map(|size| size.to_pt());
-    let mut base = measure_annotation_line(base_runs, context, fm, base_override)?;
-    if base.runs.is_empty() {
+    let completed;
+    let properties = match ruby.properties() {
+        Some(props)
+            if props.align.is_some()
+                && props.hps.is_some()
+                && props.hps_raise.is_some()
+                && props.hps_base_text.is_some() =>
+        {
+            props
+        }
+        _ => {
+            completed = complete_ruby_properties_in_context(ruby, context, fm)?;
+            &completed
+        }
+    };
+    let base_override = properties.hps_base_text.map(|size| size.to_pt());
+    let mut base = measure_annotation_line(ruby.base_runs(), context, fm, base_override)?;
+    if base.pieces.is_empty() {
         return Ok(None);
     }
-    let phonetic_size = properties
-        .and_then(|properties| properties.hps)
-        .map(|size| size.to_pt())
-        .unwrap_or(base.primary_font_size / 2.0);
-    let mut phonetic = measure_annotation_line(&ruby.ruby_text, context, fm, Some(phonetic_size))?;
+    let phonetic_size = properties.hps.map(|size| size.to_pt());
+    let mut phonetic = measure_annotation_line(ruby.ruby_text(), context, fm, phonetic_size)?;
 
     let width = base.width.max(phonetic.width);
     let raise = properties
-        .and_then(|properties| properties.hps_raise)
-        .map(|size| size.to_pt())
+        .hps_raise
+        .map(|hp| hp as f64 / 2.0)
         .unwrap_or(base.ascent + phonetic.descent);
-    let group_ascent = base.ascent.max(raise + phonetic.ascent);
-    let group_descent = base.descent;
+    let top = base.ascent.max(raise + phonetic.ascent).max(0.0);
+    let bottom = base.descent.max(phonetic.descent - raise).max(0.0);
+    let height = top + bottom;
 
     distribute_ruby_line(&mut base, Some(&ST_RubyAlign::Center), width);
-    distribute_ruby_line(
-        &mut phonetic,
-        properties.and_then(|properties| properties.align.as_ref()),
-        width,
-    );
+    distribute_ruby_line(&mut phonetic, properties.align.as_ref(), width);
 
     let mut children = Vec::new();
-    for mut run in base.runs {
-        run.origin.y = group_ascent;
-        children.push(PositionedElement::Text(run));
+    for piece in base.pieces {
+        match piece {
+            AnnotationPiece::Text(mut run) => {
+                run.origin.y = top;
+                children.push(PositionedElement::Text(run));
+            }
+            AnnotationPiece::Group {
+                origin,
+                baseline,
+                mut group,
+                ..
+            } => {
+                group.transform = Transform {
+                    a: 1.0,
+                    b: 0.0,
+                    c: 0.0,
+                    d: 1.0,
+                    e: origin.x,
+                    f: top - baseline,
+                };
+                children.push(PositionedElement::Group(group));
+            }
+        }
     }
-    for mut run in phonetic.runs {
-        run.origin.y = group_ascent - raise;
-        children.push(PositionedElement::Text(run));
+    for piece in phonetic.pieces {
+        match piece {
+            AnnotationPiece::Text(mut run) => {
+                run.origin.y = top - raise;
+                children.push(PositionedElement::Text(run));
+            }
+            AnnotationPiece::Group {
+                origin,
+                baseline,
+                mut group,
+                ..
+            } => {
+                group.transform = Transform {
+                    a: 1.0,
+                    b: 0.0,
+                    c: 0.0,
+                    d: 1.0,
+                    e: origin.x,
+                    f: (top - raise) - baseline,
+                };
+                children.push(PositionedElement::Group(group));
+            }
+        }
     }
 
     Ok(Some(InlineItem::Group {
         width,
-        height: group_ascent + group_descent,
-        baseline: Some(group_ascent),
+        height,
+        baseline: Some(top),
         group: GroupElement {
             transform: Transform::IDENTITY,
             clip: None,
@@ -33579,12 +33985,19 @@ mod tests {
     #[test]
     fn fx195_cache_trace_final_symbol_marker_field_and_ruby_requests() {
         let mut input = make_input_with_text("");
-        input.document = CT_Document::from_xml(br#"<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body><w:p><w:pPr><w:numPr><w:ilvl w:val="0"/><w:numId w:val="1"/></w:numPr></w:pPr><w:r><w:rPr><w:rFonts w:ascii="Body Requested" w:hAnsi="Body Requested"/></w:rPr><w:t>item</w:t></w:r><w:r><w:sym w:font="Symbol Requested" w:char="0041"/></w:r><w:fldSimple w:instr="FOO"><w:r><w:rPr><w:rFonts w:ascii="Field Requested" w:hAnsi="Field Requested"/></w:rPr><w:t>field</w:t></w:r></w:fldSimple><w:ruby><w:rubyPr/><w:rt><w:r><w:rPr><w:rFonts w:ascii="Ruby Requested" w:hAnsi="Ruby Requested"/></w:rPr><w:t>ruby</w:t></w:r></w:rt><w:rubyBase><w:r><w:rPr><w:rFonts w:ascii="Base Requested" w:hAnsi="Base Requested"/></w:rPr><w:t>base</w:t></w:r></w:rubyBase></w:ruby></w:p></w:body></w:document>"#).unwrap();
+        input.document = CT_Document::from_xml(br#"<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body><w:p><w:pPr><w:numPr><w:ilvl w:val="0"/><w:numId w:val="1"/></w:numPr></w:pPr><w:r><w:rPr><w:rFonts w:ascii="Body Requested" w:hAnsi="Body Requested"/></w:rPr><w:t>item</w:t></w:r><w:r><w:sym w:font="Symbol Requested" w:char="0041"/></w:r><w:fldSimple w:instr="FOO"><w:r><w:rPr><w:rFonts w:ascii="Field Requested" w:hAnsi="Field Requested"/></w:rPr><w:t>field</w:t></w:r></w:fldSimple><w:r><w:ruby><w:rubyPr/><w:rt><w:r><w:rPr><w:rFonts w:ascii="Ruby Requested" w:hAnsi="Ruby Requested"/></w:rPr><w:t>ruby</w:t></w:r></w:rt><w:rubyBase><w:r><w:rPr><w:rFonts w:ascii="Base Requested" w:hAnsi="Base Requested"/></w:rPr><w:t>base</w:t></w:r></w:rubyBase></w:ruby></w:r></w:p></w:body></w:document>"#).unwrap();
         input.numbering = Some(rdocx_oxml::numbering::CT_Numbering::from_xml(br#"<w:numbering xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:abstractNum w:abstractNumId="1"><w:lvl w:ilvl="0"><w:start w:val="1"/><w:numFmt w:val="decimal"/><w:lvlText w:val="%1."/><w:rPr><w:rFonts w:ascii="Marker Requested" w:hAnsi="Marker Requested"/></w:rPr></w:lvl></w:abstractNum><w:num w:numId="1"><w:abstractNumId w:val="1"/></w:num></w:numbering>"#).unwrap());
         let BodyContent::Paragraph(paragraph) = input.document.body.content[0].as_ref() else {
             unreachable!()
         };
-        assert_eq!(paragraph.rubies.len(), 1, "genuine typed ruby owner");
+        assert!(
+            paragraph
+                .runs
+                .iter()
+                .flat_map(|run| &run.content)
+                .any(|content| matches!(content, RunContent::Ruby(_))),
+            "genuine typed ruby owner"
+        );
         assert!(
             paragraph
                 .runs
@@ -43181,5 +43594,193 @@ mod tests {
             ))));
         let nested_layout = crate::layout_document_deterministic(&make_input(nested_doc)).unwrap();
         assert_eq!(nested_layout.pages.len(), 1);
+    }
+
+    #[test]
+    fn fx358_ruby_property_completion_signed_geometry_and_fingerprint() {
+        use rdocx_oxml::document::{BodyContent, CT_Document};
+        use rdocx_oxml::properties::CT_RPr;
+        use rdocx_oxml::ruby::{CT_Ruby, CT_RubyPr, ST_RubyAlign};
+        use rdocx_oxml::styles::CT_Styles;
+        use rdocx_oxml::text::{CT_P, CT_R, RunContent};
+        use rdocx_oxml::units::HalfPoint;
+
+        let make_input = |document: CT_Document| -> LayoutInput {
+            let mut input = make_input_with_text("");
+            input.document = document;
+            input
+        };
+
+        let styles = CT_Styles::default();
+        let mut fonts = FontManager::new_deterministic().expect("bundled fonts load");
+
+        // 1. Exact HalfPoint truncation at 11pt, 13.5pt (27 -> half 6.75pt -> 13 = 6.5pt, NOT 7pt), and 24pt.
+        for (base_hp, expected_base_hp, expected_rt_hp) in
+            [(22, 22, 11), (27, 27, 13), (48, 48, 24)]
+        {
+            let mut base_run = CT_R::new("漢字");
+            base_run.properties = Some(CT_RPr {
+                sz: Some(HalfPoint(base_hp)),
+                font_east_asia: Some("Noto Sans JP".to_owned()),
+                language_east_asia: Some("ja-JP".to_owned()),
+                ..Default::default()
+            });
+            let mut rt_run = CT_R::new("かんじ");
+            rt_run.properties = Some(CT_RPr {
+                font_east_asia: Some("Noto Sans JP".to_owned()),
+                language_east_asia: Some("ja-JP".to_owned()),
+                ..Default::default()
+            });
+            let ruby = CT_Ruby::from_parts(None, vec![rt_run], vec![base_run]);
+            let completed =
+                complete_ruby_properties(&ruby, &styles, None, None, None, None, &mut fonts)
+                    .expect("ruby properties complete");
+            assert_eq!(completed.align, Some(ST_RubyAlign::Center));
+            assert_eq!(completed.hps_base_text, Some(HalfPoint(expected_base_hp)));
+            assert_eq!(completed.hps, Some(HalfPoint(expected_rt_hp)));
+            assert_eq!(completed.language.as_deref(), Some("ja-JP"));
+            assert!(
+                completed
+                    .hps_raise
+                    .is_some_and(|raise| (0..=32767).contains(&raise))
+            );
+        }
+
+        // 2. Explicit empty language on base shadows outer language and yields "und".
+        let outer = CT_RPr {
+            language: Some("en-US".to_owned()),
+            sz: Some(HalfPoint(24)),
+            ..Default::default()
+        };
+        let mut base_empty_lang = CT_R::new("word");
+        base_empty_lang.properties = Some(CT_RPr {
+            language: Some(String::new()),
+            ..Default::default()
+        });
+        let ruby_empty = CT_Ruby::from_parts(None, vec![CT_R::new("ann")], vec![base_empty_lang]);
+        let completed_empty = complete_ruby_properties(
+            &ruby_empty,
+            &styles,
+            None,
+            None,
+            None,
+            Some(&outer),
+            &mut fonts,
+        )
+        .expect("empty language shadows to und");
+        assert_eq!(completed_empty.language.as_deref(), Some("und"));
+        assert_eq!(
+            completed_empty.hps_base_text,
+            Some(HalfPoint(24)),
+            "outer run size inherits into base"
+        );
+
+        // 3. Signed negative hps_raise places annotation below base and expands line height.
+        let make_para = |raise_hp: i64| {
+            let mut base_run = CT_R::new("漢字");
+            base_run.properties = Some(CT_RPr {
+                font_east_asia: Some("Noto Sans JP".to_owned()),
+                language_east_asia: Some("ja-JP".to_owned()),
+                ..Default::default()
+            });
+            let mut rt_run = CT_R::new("かんじ");
+            rt_run.properties = Some(CT_RPr {
+                font_east_asia: Some("Noto Sans JP".to_owned()),
+                language_east_asia: Some("ja-JP".to_owned()),
+                ..Default::default()
+            });
+            let ruby = CT_Ruby::from_parts(
+                Some(CT_RubyPr {
+                    align: Some(ST_RubyAlign::Center),
+                    hps: Some(HalfPoint(12)),
+                    hps_raise: Some(raise_hp),
+                    hps_base_text: Some(HalfPoint(22)),
+                    language: Some("ja-JP".to_owned()),
+                    dirty: None,
+                    raw_xml: Vec::new(),
+                }),
+                vec![rt_run],
+                vec![base_run],
+            );
+            let mut run = CT_R::new("");
+            run.content = vec![RunContent::Ruby(ruby)];
+            let mut p = CT_P::new();
+            p.runs.push(run);
+            p
+        };
+        let pos_para = make_para(24);
+        let neg_para = make_para(-30);
+        let mut doc_pos = CT_Document::new();
+        doc_pos
+            .body
+            .content
+            .push(std::sync::Arc::new(BodyContent::Paragraph(Box::new(
+                pos_para.clone(),
+            ))));
+        let mut doc_neg = CT_Document::new();
+        doc_neg
+            .body
+            .content
+            .push(std::sync::Arc::new(BodyContent::Paragraph(Box::new(
+                neg_para.clone(),
+            ))));
+
+        let pos_layout = crate::layout_document_deterministic(&make_input(doc_pos)).unwrap();
+        let neg_layout = crate::layout_document_deterministic(&make_input(doc_neg)).unwrap();
+
+        let text_ys = |layout: &oxml_layout::LayoutResult| {
+            let mut base_y = None;
+            let mut rt_y = None;
+            oxml_layout::walk(&layout.pages[0].elements, &mut |el, t| {
+                let (txt, y) = match el {
+                    PositionedElement::Text(r) => (r.text.as_str(), t.apply(r.origin).y),
+                    PositionedElement::MultilingualText(r) => {
+                        (r.logical_text.as_str(), t.apply(r.origin).y)
+                    }
+                    _ => return,
+                };
+                if txt == "漢字" {
+                    base_y = Some(y);
+                } else if txt == "かんじ" {
+                    rt_y = Some(y);
+                }
+            });
+            (base_y.expect("base painted"), rt_y.expect("rt painted"))
+        };
+        let (pos_base_y, pos_rt_y) = text_ys(&pos_layout);
+        let (neg_base_y, neg_rt_y) = text_ys(&neg_layout);
+        assert!(
+            pos_rt_y < pos_base_y,
+            "positive raise places annotation above base ({pos_rt_y} < {pos_base_y})"
+        );
+        assert!(
+            neg_rt_y > neg_base_y,
+            "negative raise places annotation below base ({neg_rt_y} > {neg_base_y})"
+        );
+
+        // 4. Paragraph fingerprint changes on property, base, or annotation edit.
+        let fp_pos = paragraph_fingerprint(&pos_para);
+        let fp_neg = paragraph_fingerprint(&neg_para);
+        assert_ne!(fp_pos, fp_neg, "property edit must invalidate fingerprint");
+
+        let mut edited_rt = pos_para.clone();
+        if let RunContent::Ruby(ruby) = &mut edited_rt.runs[0].content[0] {
+            ruby.ruby_text_mut()[0] = CT_R::new("よみ");
+        }
+        assert_ne!(
+            fp_pos,
+            paragraph_fingerprint(&edited_rt),
+            "annotation edit must invalidate fingerprint"
+        );
+
+        let mut edited_base = pos_para.clone();
+        if let RunContent::Ruby(ruby) = &mut edited_base.runs[0].content[0] {
+            ruby.base_runs_mut()[0] = CT_R::new("東京");
+        }
+        assert_ne!(
+            fp_pos,
+            paragraph_fingerprint(&edited_base),
+            "base edit must invalidate fingerprint"
+        );
     }
 }

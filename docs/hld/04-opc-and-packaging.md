@@ -2022,25 +2022,39 @@ required attributes, and a `w:cr`, `w:noBreakHyphen`, or `w:softHyphen`
 carrying any attribute stay in positioned raw capture, because a partial
 projection would drop bytes a no-op save must return.
 
-`w:ruby` is a paragraph-content sibling of `w:r` rather than a run child. The
-paragraph reader accepts any prefix bound to the WordprocessingML namespace on
-`w:ruby`, `w:rubyPr`, `w:rt` and `w:rubyBase`, including a binding declared on
-the `w:ruby` element itself, and the writer emits the fixed `w` prefix at each
-child's `xsd:sequence` position. The base runs are spliced into the paragraph's
-own run list and the annotation records the half-open span they occupy, which
-is what `w:hyperlink` already does, so every run index the paragraph maintains
-across a split, an insertion, or a complex-field collapse moves the span with
-it. The phonetic runs stay inside the annotation.
+`w:ruby` is a child of `w:r` modeled as `RunContent::Ruby(CT_Ruby)`. The run
+reader accepts any prefix bound to the WordprocessingML namespace on `w:ruby`,
+`w:rubyPr`, `w:rt` and `w:rubyBase`, including a binding declared on the
+`w:ruby` element itself, and the writer emits the fixed `w` prefix in schema
+`xsd:sequence` order (`w:rubyPr`, `w:rt`, `w:rubyBase`). Each `CT_Ruby` owns
+both its `ruby_text` (`w:rt`) and `base_runs` (`w:rubyBase`) in private
+copy-on-write state alongside a private retained source fact for exact no-op
+replay. Legacy paragraph-owned `<w:p><w:ruby>` is not promoted into the typed
+model and stays in raw paragraph capture on no-op save without silent
+migration.
 
-The typed ruby model admits only what it can write back exactly. A `w:ruby`
+Fresh or materially edited `w:ruby` publication requires all five schema
+`w:rubyPr` children in sequence (`w:rubyAlign`, `w:hps`, `w:hpsRaise`,
+`w:hpsBaseText`, `w:lid`), with `w:dirty` optional. `CT_RubyPr.hps_raise`
+stores signed half-points as `Option<i64>`, accepting schema-valid `-32768`
+through `32767` for fresh and edited output while preserving legacy imported
+unsigned `32768..=u32::MAX` values on unchanged no-op save and refusing
+material edits until assigned a valid signed `i16` value. Complete complex
+fields inside `w:rt` and `w:rubyBase` project through the shared field
+projector, while authored inner `FieldForm::Simple` fields inside ruby content
+are refused at publication. On explicit scalar field override,
+`replace_ordered_result_text` retires the whole selected `RunContent::Ruby`
+item after checking selected descendant field locks.
+
+The typed ruby model admits only what it can write back accurately. A `w:ruby`
 carrying an attribute, a `w:rt` or `w:rubyBase` child that is not a run,
 non-whitespace character data between children, or an empty base line stays in
 positioned raw capture instead, for the same reason a partial `w:sym`
 projection does. Whitespace between children is this crate's own indentation
 and is read and dropped. Inside `w:rubyPr`, a child outside the six modeled
 ones is retained and written after them, and a modeled child missing its
-required `w:val` is retained rather than normalized into an empty slot, which
-is the rule `w:kern` already follows.
+required `w:val` or carrying an out-of-range value is retained raw rather than
+normalized into an empty slot, which is the rule `w:kern` already follows.
 
 Section property readers select every modeled `w:sectPr` child by its bound
 WordprocessingML namespace and replay each retained raw child at its recorded
@@ -3740,9 +3754,11 @@ affected-source accounting policy. Borrowed physical-root planning checks total
 required declaration and escaping growth before expanded output construction.
 The allowance comes from actual original source, original scope and current
 model values, never from predicted expansion. Existing raw capture allocations
-remain part of parsing work. Needed Ruby capture declarations intentionally
-change those public retained vectors without adding public struct state. Unknown
-QNames, existing attributes and descendant payload bytes keep their identity.
+remain part of parsing work. Imported `CT_Ruby` shares its immutable parsed
+state across clones until mutated, compares against its retained baseline for
+exact source-backed no-op replay, and never grants origin authority from
+private source facts alone. Unknown QNames, existing attributes and descendant
+payload bytes keep their identity.
 
 Missing destination default knowledge remains unknown. Complete actual part
 and fixed validation roots record an empty default internally when no default

@@ -654,12 +654,12 @@ Q-F358-1a physical/accepted/raw coordinates, Q-F358-3a outer-aware metrics conte
 
 ## Implementation checklist
 
-- [ ] INT adopts/revises exact compatibility, API, numeric/default and exporter recommendations, with all consumers acknowledged.
-- [ ] Coordinated source lease and authenticated exclusive prototype tree/target, actual representative B1-B4 proof and expected intentional deltas.
-- [ ] Independent contract review by another actual author, then INT approval. This designer cannot independently review its own F358 plan.
-- [ ] Actual normal claim/start/source policy, real Base semantic RED/control outcomes and exact current source/configuration pins.
-- [ ] Reviewed existing-file implementation, all affected parser/writer/consumer/source/binding matches and explicit migration tests, listed HLD updates.
-- [ ] Scoped GREEN, meaningful mutants/restoration, external Rust client and independent code microscope until0defects0smells0nitpicks.
+- [x] INT adopts/revises exact compatibility, API, numeric/default and exporter recommendations, with all consumers acknowledged.
+- [x] Coordinated source lease and authenticated exclusive prototype tree/target, actual representative B1-B4 proof and expected intentional deltas.
+- [x] Independent contract review by another actual author, then INT approval. This designer cannot independently review its own F358 plan.
+- [x] Actual normal claim/start/source policy, real Base semantic RED/control outcomes and exact current source/configuration pins.
+- [x] Reviewed existing-file implementation, all affected parser/writer/consumer/source/binding matches and explicit migration tests, listed HLD updates.
+- [x] Scoped GREEN, meaningful mutants/restoration, external Rust client and independent code microscope until0defects0smells0nitpicks.
 - [ ] Formal genuine LOCAL integration checkpoint if earned, unblocking F345 only through actual source ancestry.
 - [ ] Final F286/source/Native/Python/Word/WASM/font/hash/CI/three-host union and final delivery ledgers. No release, push or baseline shortcut.
 

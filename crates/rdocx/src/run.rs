@@ -358,6 +358,14 @@ pub enum RunItemRef<'a> {
     /// Read only. It is never authored, and it stays in positioned raw
     /// capture so a no-op save writes back exactly what was read.
     LastRenderedPageBreak(&'a [u8]),
+    /// A ruby phonetic guide (`w:ruby`) at `content_index` in `CT_R::content`.
+    ///
+    /// `content_index` is the typed `CT_R::content` slot, not the enumeration
+    /// index of [`RunRef::items`], which interleaves raw XML items.
+    Ruby {
+        content_index: usize,
+        ruby: &'a rdocx_oxml::ruby::CT_Ruby,
+    },
     /// A preserved run child that rdocx does not model.
     UnsupportedXml(&'a [u8]),
 }
@@ -471,6 +479,24 @@ impl<'a> Run<'a> {
     pub fn set_text(&mut self, text: &str) {
         self.inner
             .replace_content(vec![RunContent::Text(CT_Text::new(text))]);
+    }
+
+    /// Mutably borrow one base run inside the ruby at `content_index` in
+    /// `CT_R::content`.
+    pub fn ruby_base_run_mut(
+        &mut self,
+        content_index: usize,
+        base_index: usize,
+    ) -> Option<Run<'_>> {
+        let RunContent::Ruby(ruby) = self.inner.content.get_mut(content_index)? else {
+            return None;
+        };
+        if base_index >= ruby.base_runs().len() {
+            return None;
+        }
+        ruby.base_runs_mut()
+            .get_mut(base_index)
+            .map(|inner| Run { inner })
     }
 
     /// Add text to this run.
@@ -1301,6 +1327,10 @@ impl<'a> RunRef<'a> {
                     RunContent::SpecialCharacter(character) => {
                         RunItemRef::SpecialCharacter(*character)
                     }
+                    RunContent::Ruby(ruby) => RunItemRef::Ruby {
+                        content_index: index,
+                        ruby,
+                    },
                 });
             }
         }
@@ -1314,6 +1344,16 @@ impl<'a> RunRef<'a> {
             );
         }
         items.into_iter()
+    }
+
+    /// Borrow one base run inside the ruby at `content_index` in `CT_R::content`.
+    pub fn ruby_base_run(&self, content_index: usize, base_index: usize) -> Option<RunRef<'_>> {
+        let RunContent::Ruby(ruby) = self.inner.content.get(content_index)? else {
+            return None;
+        };
+        ruby.base_runs()
+            .get(base_index)
+            .map(|inner| RunRef { inner })
     }
 
     /// The footnote id referenced by this run, if it holds a

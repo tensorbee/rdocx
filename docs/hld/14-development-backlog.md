@@ -9949,6 +9949,8 @@ Q-S961-INT-464 to Q-S961-INT-489 register the26 distinct primary findings from t
 
 Q-S961-INT-557 reconciles the earlier unresolved Ruby selector wording with the already selected Q444 shared physical policy and CT_P coordination methods. Actual implementation and representative qualification remain required, with no extra public selection API.
 
+Implemented scope aligns `w:ruby` under `RunContent::Ruby(CT_Ruby)` with private copy-on-write state, signed `CT_RubyPr.hps_raise: Option<i64>`, descriptive `RubyPosition` base editing and checked `Paragraph::split_ruby_base_run`, lazy deterministic contextual property completion shared via `rdocx_layout::engine::complete_ruby_properties`, `Document::set_ruby_properties`, `Field::set_cached_ruby_properties` and `Document::insert_field_with_cached_runs`, semantic HTML `<ruby>/<rt>` output and base-only Markdown, RTF, ODT, EPUB and plain text while retaining the registered size, dependency and regression gate policy.
+
 ### F-X359, Reuse exact surviving heading-fragment bookmarks on repeated TOC rebuild
 
 **Sprint**: S96.1

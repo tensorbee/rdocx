@@ -4239,11 +4239,25 @@ private factoring does not itself supply scoped input or source provenance.
 
 
 Actual parent-Field emission follows existing inherited work through control,
-paragraph, table, row, cell and boundary child writers. Ruby phonetic runs share
-the context of their base/result publication. Standalone, projection and ordinary
-model-source writers supply None. No descendant starts a fresh model_fields
-ledger. Retained revision publication remains raw transport, while changed
-refresh and container root/property/tag builders retain separate obligations.
+paragraph, table, row, cell and boundary child writers. Ruby is owned directly
+by its Word run as `RunContent::Ruby(CT_Ruby)` and carries both `ruby_text`
+and `base_runs` inside one copy-on-write state, so its annotation and base runs
+share the context of their enclosing run and field publication. Standalone,
+projection and ordinary model-source writers supply None. No descendant starts
+a fresh model_fields ledger. Retained revision publication remains raw
+transport, while changed refresh and container root/property/tag builders
+retain separate obligations.
+
+Lower ruby selection and contextual completion preserve the crate dependency
+direction (`rdocx-oxml` below `rdocx-layout` below `rdocx`). `rdocx-oxml`
+provides the shared physical accepted-view and current-field ruby selectors on
+`CT_P` and `Field` without knowing styles or fonts. `rdocx-layout` exposes the
+narrow `complete_ruby_properties` helper over borrowed styles, theme, table and
+outer run context with one deterministic `FontManager`. `rdocx` invokes that
+helper lazily during staged publication, `Document::set_ruby_properties`,
+`Document::insert_field_with_cached_runs` and `REF` formatted copies only when
+a ruby requires property completion, avoiding font loading on complete explicit
+or unchanged imported documents.
 
 Scoped Field preparation retains an inert private producer receipt across the
 actual clone. Its metadata identifies a frozen operand role without retaining

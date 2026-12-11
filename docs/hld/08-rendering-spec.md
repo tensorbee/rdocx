@@ -3223,16 +3223,39 @@ annotation. The line breaker turns that baseline into ascent, which is how an
 annotated line becomes taller and reaches the paginator through the existing
 natural-advance path.
 
-A ruby annotation owns a half-open span of its paragraph's runs. Layout
-measures the base line and the phonetic line independently, places the phonetic
-line at the `w:rubyPr/w:hpsRaise` offset above the base baseline in the
-`w:hps` size, and distributes it across the base width per `w:rubyAlign`. The
-two distribute values widen the gaps between phonetic glyphs, while the others
-move the phonetic line's origin. `w:hpsBaseText` fixes the base line size. The
-base line is centred when the phonetic line is the wider of the two. Text
-extraction returns the base line alone, because the phonetic line is an
-annotation rather than content, which is what keeps `ActualText`, SVG text,
-search, redaction, and round-trip XML in logical order.
+A ruby annotation is carried inline by its owning `w:r` as
+`RunContent::Ruby(CT_Ruby)` and inherits enclosing document defaults, table
+style run properties, paragraph style and outer run character style and direct
+properties before applying inner `w:rubyBase` or `w:rt` run properties. Layout
+and Native staged publication share `complete_ruby_properties` over the
+deterministic embedded-plus-bundled font tier whenever required properties are
+missing: `w:rubyAlign` defaults to `center`, `w:hpsBaseText` truncates the
+resolved primary visible base run size (11pt fallback) to `HalfPoint` (`floor(pt * 2)`),
+`w:hps` truncates half that completed base size to `HalfPoint` (so 13.5pt base
+yields 27 half-points and 13 half-points, 6.5pt, rather than rounding to 7pt),
+`w:hpsRaise` truncates measured max base ascent plus phonetic descent under the
+completed sizes into `0..=32767`, and `w:lid` selects the script-appropriate
+language slot (`eastAsia` for East Asian, `bidi` for complex script, Latin
+otherwise) with explicit empty values shadowing outer defaults to neutral
+`"und"`.
+
+Layout measures the base line and the phonetic line independently, places the
+phonetic line at the true signed `w:rubyPr/w:hpsRaise` offset `r = halfpoints / 2`
+relative to the base baseline in the `w:hps` size, and distributes it across
+the base width per `w:rubyAlign`. With base ascent and descent `Ab`/`Db` and
+annotation ascent and descent `At`/`Dt`, vertical extents are
+`top = max(Ab, r + At, 0)`, `bottom = max(Db, Dt - r, 0)`,
+`height = top + bottom`, base baseline `top` and annotation baseline `top - r`.
+Negative raises place the annotation below the base and grow the lower extent
+accordingly, while explicit positive vectors where `Dt - r <= Db` preserve
+exact prior box geometry. The two distribute values widen the gaps between
+phonetic glyphs, while the others move the phonetic line's origin.
+`w:hpsBaseText` fixes the base line size, and the base line is centred when the
+phonetic line is wider. Paragraph layout fingerprinting hashes ruby properties,
+phonetic runs and base runs so any semantic ruby edit invalidates cached
+layout. Text extraction returns the base line alone, because the phonetic line
+is an annotation rather than content, keeping `ActualText`, SVG text, search,
+redaction and round-trip XML in logical order.
 
 An emphasis-marked run paints one mark glyph per non-space base character,
 above the glyph box for every value but `underDot`, which paints below it. The

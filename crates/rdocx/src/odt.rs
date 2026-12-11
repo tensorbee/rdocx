@@ -487,6 +487,10 @@ impl<'a> OdtWriter<'a> {
                         &run_style,
                         &mut trailing_text_style,
                     ),
+                    RunContent::Ruby(ruby) => {
+                        let base_text: String = ruby.base_runs().iter().map(CT_R::text).collect();
+                        projected_text_run_pieces(&base_text, &run_style, &mut trailing_text_style)
+                    }
                     RunContent::Tab
                     | RunContent::Break(BreakType::Line)
                     | RunContent::SpecialCharacter(_) => {
@@ -903,6 +907,16 @@ impl<'a> OdtWriter<'a> {
                     validate_unicode_whitespace(display, &content_path)?;
                     self.reserve_output(display.len().saturating_mul(18))?;
                     self.diagnose(&content_path, "field was flattened during ODT export")?
+                }
+                RunContent::Ruby(ruby) => {
+                    let base_text: String = ruby.base_runs().iter().map(CT_R::text).collect();
+                    validate_xml_value(&base_text, &content_path)?;
+                    validate_unicode_whitespace(&base_text, &content_path)?;
+                    self.reserve_output(base_text.len().saturating_mul(18))?;
+                    self.diagnose(
+                        &content_path,
+                        "ruby annotation was flattened to base text during ODT export",
+                    )?;
                 }
                 RunContent::FootnoteRef { .. } => self.diagnose(
                     &content_path,
@@ -1675,6 +1689,10 @@ impl<'a> OdtWriter<'a> {
                                 .projected_text()
                                 .unwrap_or(field.cached_result.as_str()),
                         );
+                    }
+                    RunContent::Ruby(ruby) => {
+                        let base_text: String = ruby.base_runs().iter().map(CT_R::text).collect();
+                        write_odf_text(output, &base_text);
                     }
                     RunContent::FootnoteRef { .. }
                     | RunContent::EndnoteRef { .. }
