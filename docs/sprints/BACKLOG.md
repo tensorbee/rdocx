@@ -1018,7 +1018,7 @@ HLD14 contract before adopting contributor changes.
 | F-X411 | Render zero-height and zero-width shapes as degenerate lines in PowerPoint | S96.2 | S | in-progress |
 | F-X412 | Support EMF clipping paths and regions in the oxml-pdf EMF player | S96.2 | M | pending |
 | F-X413 | Reach top rank on neurotic_docx_bench 2026-12 across conversion, hostile inputs and redlines | S96.2 | M | pending |
-| F-X413a | Reproduce neurotic_docx_bench 2026-12 baseline and fix all 11 conversion failures | S96.2 | M | in-progress |
+| F-X413a | Reproduce neurotic_docx_bench 2026-12 baseline and fix all 11 conversion failures | S96.2 | M | done |
 | F-X413b | Close all 15 penalized hostile-input cells on neurotic_docx_bench bombs_2612 | S96.2 | L | pending |
 | F-X413c | Close clean-document layout, font-metric and pagination gaps on convert_1000 | S96.2 | XL | pending |
 | F-X413d | Match Word tracked-changes and comment-balloon PDF rendering on convert_1000 | S96.2 | L | pending |

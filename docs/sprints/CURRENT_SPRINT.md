@@ -43,7 +43,7 @@
 | F-X286 | Qualify and reduce memory footprint and retained history | L | pending | - |
 | F-X411 | Render zero-height and zero-width shapes as degenerate lines in PowerPoint | S | in-progress | gemini |
 | F-X412 | Support EMF clipping paths and regions in the oxml-pdf EMF player | M | pending | - |
-| F-X413a | Reproduce neurotic_docx_bench 2026-12 baseline and fix all 11 conversion failures | M | in-progress | gemini |
+| F-X413a | Reproduce neurotic_docx_bench 2026-12 baseline and fix all 11 conversion failures | M | done |  |
 | F-X413b | Close all 15 penalized hostile-input cells on neurotic_docx_bench bombs_2612 | L | pending | - |
 | F-X413c | Close clean-document layout, font-metric and pagination gaps on convert_1000 | XL | pending | - |
 | F-X413d | Match Word tracked-changes and comment-balloon PDF rendering on convert_1000 | L | pending | - |
