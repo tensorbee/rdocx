@@ -427091,3 +427091,337 @@ fn xml_admission_scan_refuses_deep_field_nesting_and_absurd_grid_span() {
         "{err}"
     );
 }
+
+#[test]
+fn comment_balloons_scale_page_and_draw_non_overlapping_cards() {
+    use oxml_layout::{Color, PositionedElement};
+    use rdocx::{RenderOptions, RevisionStyle, RevisionView};
+
+    let mut doc = Document::new();
+    doc.add_paragraph("First commented paragraph with dense overlapping notes.");
+    doc.add_paragraph("Second plain paragraph.");
+    let c0 = doc
+        .add_comment_on_text(
+            "First commented",
+            0,
+            "Alice Smith",
+            Some("AS"),
+            "Top level review note.",
+            None,
+        )
+        .unwrap();
+    let _reply = doc
+        .reply_to(c0, "Bob Jones", "Threaded reply on first note.")
+        .unwrap();
+    for idx in 2..6 {
+        doc.add_comment_on_text(
+            "overlapping notes",
+            0,
+            "Carol Lee",
+            Some("CL"),
+            &format!("Dense note {idx}"),
+            None,
+        )
+        .unwrap();
+    }
+    let resolved_id = doc
+        .add_comment_on_text(
+            "Second plain",
+            0,
+            "Alice Smith",
+            Some("AS"),
+            "Resolved note.",
+            None,
+        )
+        .unwrap();
+    doc.resolve_comment(resolved_id, true).unwrap();
+
+    let tracked = doc
+        .layout_deterministic_with_options(RenderOptions {
+            revision_view: RevisionView::Tracked,
+            revision_style: RevisionStyle::Plain,
+            use_system_fonts: false,
+        })
+        .unwrap();
+    assert_eq!(tracked.layout.pages.len(), 1);
+    let page = &tracked.layout.pages[0];
+
+    // 1. Page body is uniformly scaled into a top-level Group with right #F2F2F2 markup band.
+    let band_color = Color::from_hex("F2F2F2");
+    let mut saw_band = false;
+    let mut saw_scaled_group = false;
+    let mut dashed_connectors = 0usize;
+    let mut card_rects = Vec::new();
+    let mut balloon_texts = Vec::new();
+    let mut saw_dimmed_resolved = false;
+
+    for el in &page.elements {
+        match el {
+            PositionedElement::FilledRect { rect, color }
+                if *color == band_color && rect.height > 200.0 =>
+            {
+                saw_band = true;
+                assert!(
+                    rect.x > page.width * 0.5,
+                    "markup band sits on right: x={}",
+                    rect.x
+                );
+            }
+            PositionedElement::Group(group)
+                if group.transform.a < 0.9 && group.transform.a > 0.5 =>
+            {
+                saw_scaled_group = true;
+                assert!((group.transform.a - group.transform.d).abs() < 1e-6);
+            }
+            PositionedElement::Line {
+                dash_pattern: Some(_),
+                ..
+            } => {
+                dashed_connectors += 1;
+            }
+            PositionedElement::FilledRect { rect, color }
+                if *color != band_color && rect.x > page.width * 0.65 =>
+            {
+                card_rects.push(*rect);
+            }
+            PositionedElement::Text(run) if run.origin.x > page.width * 0.65 => {
+                balloon_texts.push(run.text.clone());
+                if run.color == Color::from_hex("BFBFBF") && run.text.contains("Resolved") {
+                    saw_dimmed_resolved = true;
+                }
+            }
+            _ => {}
+        }
+    }
+
+    assert!(
+        saw_band,
+        "tracked commented page must draw #F2F2F2 right markup band"
+    );
+    assert!(
+        saw_scaled_group,
+        "tracked commented page must uniformly scale body content"
+    );
+    assert!(
+        dashed_connectors >= 12,
+        "each balloon draws 2 dashed connector segments, got {dashed_connectors}"
+    );
+    assert_eq!(
+        card_rects.len(),
+        7,
+        "expected 7 comment cards (1 top + 1 reply + 4 dense + 1 resolved)"
+    );
+
+    // 2. Cards stack vertically without colliding (C2: 5+ dense comments on one paragraph).
+    card_rects.sort_by(|a, b| a.y.total_cmp(&b.y));
+    for pair in card_rects.windows(2) {
+        assert!(
+            pair[0].y + pair[0].height <= pair[1].y + 0.05,
+            "comment cards must not overlap: {:?} vs {:?}",
+            pair[0],
+            pair[1]
+        );
+    }
+
+    let joined = balloon_texts.join(" ");
+    assert!(
+        joined.contains("Commented [AS1]:"),
+        "missing top-level prefix in {joined}"
+    );
+    assert!(
+        joined.contains("Commented [BJ1R2]:"),
+        "missing reply prefix in {joined}"
+    );
+    assert!(
+        saw_dimmed_resolved,
+        "resolved comment must render in muted #BFBFBF"
+    );
+
+    // 3. Accepted view on the same commented document renders unscaled without markup band.
+    let accepted = doc
+        .layout_deterministic_with_options(RenderOptions {
+            revision_view: RevisionView::Accepted,
+            revision_style: RevisionStyle::Plain,
+            use_system_fonts: false,
+        })
+        .unwrap();
+    let accepted_has_band = accepted.layout.pages[0].elements.iter().any(|el| {
+        matches!(el, PositionedElement::FilledRect { rect, color } if *color == band_color && rect.height > 200.0)
+    });
+    assert!(
+        !accepted_has_band,
+        "accepted view must not draw comment markup band"
+    );
+
+    // 4. Comment-free document in tracked view renders unscaled.
+    let mut clean = Document::new();
+    clean.add_paragraph("No comments here.");
+    let clean_tracked = clean
+        .layout_deterministic_with_options(RenderOptions {
+            revision_view: RevisionView::Tracked,
+            revision_style: RevisionStyle::Plain,
+            use_system_fonts: false,
+        })
+        .unwrap();
+    let clean_has_band = clean_tracked.layout.pages[0].elements.iter().any(|el| {
+        matches!(el, PositionedElement::FilledRect { rect, color } if *color == band_color && rect.height > 200.0)
+    });
+    assert!(
+        !clean_has_band,
+        "comment-free document must remain unscaled in tracked view"
+    );
+
+    // 5. PDF export succeeds end to end for tracked commented view.
+    let pdf = doc
+        .to_pdf_deterministic_with_options(RenderOptions {
+            revision_view: RevisionView::Tracked,
+            revision_style: RevisionStyle::Plain,
+            use_system_fonts: false,
+        })
+        .unwrap();
+    assert!(pdf.starts_with(b"%PDF-"));
+}
+
+#[test]
+fn tracked_changes_render_revision_bars_author_colors_and_merged_breaks() {
+    use oxml_layout::{Color, PositionedElement};
+    use rdocx::{RenderOptions, RevisionStyle, RevisionView};
+
+    let xml = wrap_word_body(
+        r#"<w:p><w:pPr><w:rPr><w:del w:id="1" w:author="Ada"/></w:rPr></w:pPr><w:r><w:t>First </w:t></w:r><w:ins w:id="2" w:author="Ada"><w:r><w:t>inserted</w:t></w:r></w:ins></w:p><w:p><w:r><w:t>Second </w:t></w:r><w:del w:id="3" w:author="Ben"><w:r><w:delText>removed</w:delText></w:r></w:del></w:p><w:p><w:moveFrom w:id="4" w:author="Cy"><w:r><w:t>moved-from</w:t></w:r></w:moveFrom> <w:moveTo w:id="5" w:author="Cy"><w:r><w:t>moved-to</w:t></w:r></w:moveTo></w:p><w:tbl><w:tblGrid><w:gridCol w:w="4000"/></w:tblGrid><w:tr><w:trPr><w:ins w:id="6" w:author="Ada"/></w:trPr><w:tc><w:p><w:r><w:t>InsertedRow</w:t></w:r></w:p></w:tc></w:tr><w:tr><w:trPr><w:del w:id="7" w:author="Ben"/></w:trPr><w:tc><w:p><w:r><w:t>DeletedRow</w:t></w:r></w:p></w:tc></w:tr></w:tbl>"#,
+    );
+    let doc = document_with_content_controls(&xml);
+
+    // 1. Tracked + Plain: left-margin 0.72 pt black change bars, both paragraphs and both table rows visible.
+    let tracked_plain = doc
+        .layout_deterministic_with_options(RenderOptions {
+            revision_view: RevisionView::Tracked,
+            revision_style: RevisionStyle::Plain,
+            use_system_fonts: false,
+        })
+        .unwrap();
+    let mut left_bars = 0usize;
+    let mut right_bars = 0usize;
+    let mut texts = Vec::new();
+    oxml_layout::walk(
+        &tracked_plain.layout.pages[0].elements,
+        &mut |el, _| match el {
+            PositionedElement::Line {
+                start,
+                end,
+                width,
+                dash_pattern: None,
+                ..
+            } if (*width - 0.72).abs() < 1e-6 && (start.x - end.x).abs() < 1e-6 => {
+                if start.x < 72.0 {
+                    left_bars += 1;
+                } else if start.x > 540.0 {
+                    right_bars += 1;
+                }
+            }
+            PositionedElement::Text(run) => texts.push((run.text.clone(), run.origin.y)),
+            PositionedElement::MultilingualText(run) => {
+                texts.push((run.logical_text.clone(), run.origin.y))
+            }
+            _ => {}
+        },
+    );
+    assert!(
+        left_bars >= 3,
+        "expected left-margin 0.72pt change bars, got {left_bars}"
+    );
+    assert_eq!(
+        right_bars, 0,
+        "Word change bars must sit in the left margin, not right margin"
+    );
+    let joined_tracked: String = texts.iter().map(|(t, _)| t.as_str()).collect();
+    assert!(joined_tracked.contains("inserted") && joined_tracked.contains("removed"));
+    assert!(joined_tracked.contains("InsertedRow") && joined_tracked.contains("DeletedRow"));
+    let first_y = texts.iter().find(|(t, _)| t.contains("First")).unwrap().1;
+    let second_y = texts.iter().find(|(t, _)| t.contains("Second")).unwrap().1;
+    assert!(
+        second_y > first_y + 5.0,
+        "tracked view retains separate paragraphs around deleted mark"
+    );
+
+    // 2. Tracked + Legal: colors insertions blue, deletions red, moves green.
+    let tracked_legal = doc
+        .layout_deterministic_with_options(RenderOptions {
+            revision_view: RevisionView::Tracked,
+            revision_style: RevisionStyle::Legal,
+            use_system_fonts: false,
+        })
+        .unwrap();
+    let mut saw_blue = false;
+    let mut saw_red = false;
+    let mut saw_green = false;
+    let blue = Color {
+        r: 0.0,
+        g: 0.0,
+        b: 1.0,
+        a: 1.0,
+    };
+    let red = Color {
+        r: 1.0,
+        g: 0.0,
+        b: 0.0,
+        a: 1.0,
+    };
+    let green = Color {
+        r: 0.0,
+        g: 160.0 / 255.0,
+        b: 0.0,
+        a: 1.0,
+    };
+    oxml_layout::walk(&tracked_legal.layout.pages[0].elements, &mut |el, _| {
+        if let PositionedElement::Text(run) = el {
+            if run.color == blue && run.text.contains("inserted") {
+                saw_blue = true;
+            }
+            if run.color == red && run.text.contains("removed") {
+                saw_red = true;
+            }
+            if run.color == green && run.text.contains("moved") {
+                saw_green = true;
+            }
+        }
+    });
+    assert!(
+        saw_blue && saw_red && saw_green,
+        "legal tracked style must paint ins/del/move colors"
+    );
+
+    // 3. Accepted view merges deleted paragraph break onto one line and omits DeletedRow.
+    let accepted = doc
+        .layout_deterministic_with_options(RenderOptions {
+            revision_view: RevisionView::Accepted,
+            revision_style: RevisionStyle::Plain,
+            use_system_fonts: false,
+        })
+        .unwrap();
+    let mut acc_texts = Vec::new();
+    oxml_layout::walk(&accepted.layout.pages[0].elements, &mut |el, _| match el {
+        PositionedElement::Text(run) => acc_texts.push((run.text.clone(), run.origin.y)),
+        PositionedElement::MultilingualText(run) => {
+            acc_texts.push((run.logical_text.clone(), run.origin.y))
+        }
+        _ => {}
+    });
+    let joined_acc: String = acc_texts.iter().map(|(t, _)| t.as_str()).collect();
+    assert!(joined_acc.contains("inserted") && !joined_acc.contains("removed"));
+    assert!(joined_acc.contains("InsertedRow") && !joined_acc.contains("DeletedRow"));
+    let acc_first_y = acc_texts
+        .iter()
+        .find(|(t, _)| t.contains("First"))
+        .unwrap()
+        .1;
+    let acc_second_y = acc_texts
+        .iter()
+        .find(|(t, _)| t.contains("Second"))
+        .unwrap()
+        .1;
+    assert!(
+        (acc_second_y - acc_first_y).abs() < 0.5,
+        "accepted view must merge deleted paragraph mark onto same line: {acc_first_y} vs {acc_second_y}"
+    );
+}

@@ -3194,6 +3194,10 @@ pub struct Engine {
     /// The last successful operation's complete image-key snapshot and
     /// immutable mapping base, the lowest priority optional cache owner.
     retained_media_registry: Option<RetainedMediaRegistry>,
+    /// Optional document comments and extended thread metadata used for
+    /// Word-style comment margin scaling and balloons in tracked view.
+    comments: Option<Arc<rdocx_oxml::comments::CT_Comments>>,
+    comments_extended: Option<Arc<rdocx_oxml::comments_extended::CT_CommentsEx>>,
     #[cfg(test)]
     owned_context_builds: usize,
     #[cfg(test)]
@@ -4661,6 +4665,8 @@ impl Engine {
             last_text_box_owner_indices: HashMap::new(),
             last_picture_draw_owners: Vec::new(),
             retained_media_registry: None,
+            comments: None,
+            comments_extended: None,
             #[cfg(test)]
             owned_context_builds: 0,
             #[cfg(test)]
@@ -4698,6 +4704,17 @@ impl Engine {
     #[doc(hidden)]
     pub fn new_with_caller_fonts() -> Self {
         Self::with_font_manager(FontManager::new_with_fonts(Vec::new()))
+    }
+
+    /// Attach optional document comments and extended thread metadata for
+    /// Word-style comment margin scaling and balloons in tracked view.
+    pub fn set_comments(
+        &mut self,
+        comments: Option<Arc<rdocx_oxml::comments::CT_Comments>>,
+        comments_extended: Option<Arc<rdocx_oxml::comments_extended::CT_CommentsEx>>,
+    ) {
+        self.comments = comments;
+        self.comments_extended = comments_extended;
     }
 
     /// Configure Word's finite optional pair permission before reading retained work.
@@ -5807,6 +5824,7 @@ impl Engine {
                     _ => false,
                 });
         let restart_eligible = restart_record_eligible
+            && !(input.revision_view == RevisionView::Tracked && self.comments.is_some())
             && input
                 .document
                 .body
@@ -5955,298 +5973,306 @@ impl Engine {
             });
 
         let mut page_sections = Vec::new();
-        let (mut pages, mut outlines, mut checkpoints, mut body_fragments, mut page_policies) =
-            if restart_eligible {
-                let mut recorded = paginator::paginate_shared_single_section_recorded(
-                    &sections[0],
-                    &self.font_manager,
-                    &media,
+        let (
+            mut pages,
+            mut outlines,
+            mut checkpoints,
+            mut body_fragments,
+            mut page_policies,
+            placed_comment_anchors,
+        ) = if restart_eligible {
+            let mut recorded = paginator::paginate_shared_single_section_recorded(
+                &sections[0],
+                &self.font_manager,
+                &media,
+                &notes,
+                restart_checkpoint,
+                tail_source.map(|(stop, _)| stop),
+            );
+            if let Some(failure) = recorded.furniture_failure.take() {
+                return Err(LayoutError::Layout(format!(
+                    "section {} page {}: {}",
+                    failure.section + 1,
+                    failure.page,
+                    failure.reason
+                )));
+            }
+            #[cfg(test)]
+            {
+                self.page_layout_invocations = recorded.pages.len();
+            }
+            if recorded.stopped_at.is_none() {
+                // Completing a changed region must include references retained
+                // in the prefix, while continuing in the actual final flow band.
+                let references = body_note_references(input)?;
+                paginator::append_endnote_pages_for_references(
+                    &mut recorded.pages,
+                    &mut recorded.paint,
+                    &references,
                     &notes,
-                    restart_checkpoint,
-                    tail_source.map(|(stop, _)| stop),
-                );
-                if let Some(failure) = recorded.furniture_failure.take() {
-                    return Err(LayoutError::Layout(format!(
+                    final_geometry.clone(),
+                    restart_checkpoint.map_or(0, |checkpoint| checkpoint.page_count),
+                    restart_checkpoint.map_or(1, |checkpoint| checkpoint.next_header_page_number),
+                    recorded.last_flow_space,
+                    Some(&paginator::EndnoteFurniture {
+                        section: &sections[0],
+                        section_index: 0,
+                        fm: &self.font_manager,
+                        media: media.media(),
+                    }),
+                )
+                .map_err(|failure| {
+                    LayoutError::Layout(format!(
                         "section {} page {}: {}",
                         failure.section + 1,
                         failure.page,
                         failure.reason
-                    )));
-                }
-                #[cfg(test)]
+                    ))
+                })?;
+            }
+            recorded.paint.validate(&recorded.pages)?;
+            recorded.paint.boundaries.clear();
+            for (page, policies) in recorded.pages.iter_mut().zip(&mut recorded.paint.policies) {
+                mark_remaining_artifacts(&mut page.elements, policies)?;
+            }
+            let mut body_fragments = vec![Vec::new(); input.document.body.content.len()];
+            if let Some(checkpoint) = restart_checkpoint
+                && let Some(cache) = self.restart_cache.as_ref()
+            {
+                for (body_index, fragments) in cache
+                    .body_fragments
+                    .iter()
+                    .enumerate()
+                    .take(checkpoint.next_block_index)
                 {
-                    self.page_layout_invocations = recorded.pages.len();
+                    body_fragments[body_index].clone_from(fragments);
                 }
-                if recorded.stopped_at.is_none() {
-                    // Completing a changed region must include references retained
-                    // in the prefix, while continuing in the actual final flow band.
-                    let references = body_note_references(input)?;
-                    paginator::append_endnote_pages_for_references(
-                        &mut recorded.pages,
-                        &mut recorded.paint,
-                        &references,
-                        &notes,
-                        final_geometry.clone(),
-                        restart_checkpoint.map_or(0, |checkpoint| checkpoint.page_count),
-                        restart_checkpoint
-                            .map_or(1, |checkpoint| checkpoint.next_header_page_number),
-                        recorded.last_flow_space,
-                        Some(&paginator::EndnoteFurniture {
-                            section: &sections[0],
-                            section_index: 0,
-                            fm: &self.font_manager,
-                            media: media.media(),
-                        }),
-                    )
-                    .map_err(|failure| {
-                        LayoutError::Layout(format!(
-                            "section {} page {}: {}",
-                            failure.section + 1,
-                            failure.page,
-                            failure.reason
-                        ))
-                    })?;
+            }
+            for (body_index, fragment) in recorded.body_fragments.drain(..) {
+                if let Some(fragments) = body_fragments.get_mut(body_index) {
+                    fragments.push(fragment);
                 }
-                recorded.paint.validate(&recorded.pages)?;
-                recorded.paint.boundaries.clear();
-                for (page, policies) in recorded.pages.iter_mut().zip(&mut recorded.paint.policies)
-                {
-                    mark_remaining_artifacts(&mut page.elements, policies)?;
-                }
-                let mut body_fragments = vec![Vec::new(); input.document.body.content.len()];
-                if let Some(checkpoint) = restart_checkpoint
-                    && let Some(cache) = self.restart_cache.as_ref()
-                {
-                    for (body_index, fragments) in cache
-                        .body_fragments
+            }
+            let mut pages = restart_checkpoint.map_or_else(Vec::new, |checkpoint| {
+                self.restart_cache
+                    .as_ref()
+                    .expect("a restart checkpoint belongs to retained pages")
+                    .raw_pages[..checkpoint.page_count]
+                    .iter()
+                    .map(Arc::clone)
+                    .collect()
+            });
+            let mut policies = restart_checkpoint.map_or_else(Vec::new, |checkpoint| {
+                self.restart_cache
+                    .as_ref()
+                    .expect("retained prefix owns policies")
+                    .raw_policies[..checkpoint.page_count]
+                    .to_vec()
+            });
+            policies.append(&mut recorded.paint.policies);
+            pages.extend(recorded.pages.into_iter().map(Arc::new));
+            let mut outlines = restart_checkpoint.map_or_else(Vec::new, |checkpoint| {
+                self.restart_cache
+                    .as_ref()
+                    .expect("a restart checkpoint belongs to retained outlines")
+                    .outlines
+                    .iter()
+                    .filter(|outline| outline.page_index < checkpoint.page_count)
+                    .cloned()
+                    .collect()
+            });
+            outlines.extend(recorded.outlines);
+            let mut checkpoints = restart_checkpoint.map_or_else(Vec::new, |checkpoint| {
+                self.restart_cache
+                    .as_ref()
+                    .expect("a restart checkpoint belongs to retained state")
+                    .checkpoints
+                    .iter()
+                    .copied()
+                    .filter(|candidate| candidate.page_count <= checkpoint.page_count)
+                    .collect()
+            });
+            checkpoints.extend(recorded.checkpoints);
+            if let (Some(stopped), Some((_, old_tail))) = (recorded.stopped_at, tail_source) {
+                debug_assert_eq!(stopped.page_count, old_tail.page_count);
+                let cache = self.restart_cache.as_ref().expect("restart cache exists");
+                policies.extend_from_slice(&cache.raw_policies[old_tail.page_count..]);
+                pages.extend(
+                    cache.raw_pages[old_tail.page_count..]
                         .iter()
-                        .enumerate()
-                        .take(checkpoint.next_block_index)
-                    {
-                        body_fragments[body_index].clone_from(fragments);
-                    }
-                }
-                for (body_index, fragment) in recorded.body_fragments.drain(..) {
-                    if let Some(fragments) = body_fragments.get_mut(body_index) {
-                        fragments.push(fragment);
-                    }
-                }
-                let mut pages = restart_checkpoint.map_or_else(Vec::new, |checkpoint| {
-                    self.restart_cache
-                        .as_ref()
-                        .expect("a restart checkpoint belongs to retained pages")
-                        .raw_pages[..checkpoint.page_count]
-                        .iter()
-                        .map(Arc::clone)
-                        .collect()
-                });
-                let mut policies = restart_checkpoint.map_or_else(Vec::new, |checkpoint| {
-                    self.restart_cache
-                        .as_ref()
-                        .expect("retained prefix owns policies")
-                        .raw_policies[..checkpoint.page_count]
-                        .to_vec()
-                });
-                policies.append(&mut recorded.paint.policies);
-                pages.extend(recorded.pages.into_iter().map(Arc::new));
-                let mut outlines = restart_checkpoint.map_or_else(Vec::new, |checkpoint| {
-                    self.restart_cache
-                        .as_ref()
-                        .expect("a restart checkpoint belongs to retained outlines")
+                        .map(Arc::clone),
+                );
+                outlines.extend(
+                    cache
                         .outlines
                         .iter()
-                        .filter(|outline| outline.page_index < checkpoint.page_count)
-                        .cloned()
-                        .collect()
-                });
-                outlines.extend(recorded.outlines);
-                let mut checkpoints = restart_checkpoint.map_or_else(Vec::new, |checkpoint| {
-                    self.restart_cache
-                        .as_ref()
-                        .expect("a restart checkpoint belongs to retained state")
+                        .filter(|outline| outline.page_index >= old_tail.page_count)
+                        .cloned(),
+                );
+                let block_delta =
+                    stopped.next_block_index as isize - old_tail.next_block_index as isize;
+                checkpoints.extend(
+                    cache
                         .checkpoints
                         .iter()
-                        .copied()
-                        .filter(|candidate| candidate.page_count <= checkpoint.page_count)
-                        .collect()
-                });
-                checkpoints.extend(recorded.checkpoints);
-                if let (Some(stopped), Some((_, old_tail))) = (recorded.stopped_at, tail_source) {
-                    debug_assert_eq!(stopped.page_count, old_tail.page_count);
-                    let cache = self.restart_cache.as_ref().expect("restart cache exists");
-                    policies.extend_from_slice(&cache.raw_policies[old_tail.page_count..]);
-                    pages.extend(
-                        cache.raw_pages[old_tail.page_count..]
-                            .iter()
-                            .map(Arc::clone),
-                    );
-                    outlines.extend(
-                        cache
-                            .outlines
-                            .iter()
-                            .filter(|outline| outline.page_index >= old_tail.page_count)
-                            .cloned(),
-                    );
-                    let block_delta =
-                        stopped.next_block_index as isize - old_tail.next_block_index as isize;
-                    checkpoints.extend(
-                        cache
-                            .checkpoints
-                            .iter()
-                            .filter(|candidate| candidate.page_count > old_tail.page_count)
-                            .map(|candidate| paginator::PaginationCheckpoint {
-                                next_block_index: candidate
-                                    .next_block_index
-                                    .checked_add_signed(block_delta)
-                                    .expect("common suffix block index remains in range"),
-                                page_count: candidate.page_count,
-                                next_header_page_number: candidate.next_header_page_number,
-                            }),
-                    );
-                    for (body_index, fragments) in cache
-                        .body_fragments
-                        .iter()
-                        .enumerate()
-                        .skip(old_tail.next_block_index)
-                    {
-                        if let Some(destination) = body_fragments.get_mut(body_index) {
-                            destination.clone_from(fragments);
-                        }
+                        .filter(|candidate| candidate.page_count > old_tail.page_count)
+                        .map(|candidate| paginator::PaginationCheckpoint {
+                            next_block_index: candidate
+                                .next_block_index
+                                .checked_add_signed(block_delta)
+                                .expect("common suffix block index remains in range"),
+                            page_count: candidate.page_count,
+                            next_header_page_number: candidate.next_header_page_number,
+                        }),
+                );
+                for (body_index, fragments) in cache
+                    .body_fragments
+                    .iter()
+                    .enumerate()
+                    .skip(old_tail.next_block_index)
+                {
+                    if let Some(destination) = body_fragments.get_mut(body_index) {
+                        destination.clone_from(fragments);
                     }
                 }
-                checkpoints.sort_unstable_by_key(|checkpoint| checkpoint.next_block_index);
-                checkpoints.dedup();
-                (pages, outlines, checkpoints, body_fragments, policies)
-            } else {
-                let mut pagination = paginator::paginate_shared_sections(
-                    &sections,
-                    &self.font_manager,
-                    &media,
+            }
+            checkpoints.sort_unstable_by_key(|checkpoint| checkpoint.next_block_index);
+            checkpoints.dedup();
+            (
+                pages,
+                outlines,
+                checkpoints,
+                body_fragments,
+                policies,
+                recorded.comment_anchors,
+            )
+        } else {
+            let mut pagination =
+                paginator::paginate_shared_sections(&sections, &self.font_manager, &media, &notes);
+            if let Some(failure) = pagination.furniture_failure.take() {
+                return Err(LayoutError::Layout(format!(
+                    "section {} page {}: {}",
+                    failure.section + 1,
+                    failure.page,
+                    failure.reason
+                )));
+            }
+            #[cfg(test)]
+            {
+                self.page_layout_invocations = pagination.pages.len();
+            }
+            // Endnotes read at the end of the document, so they follow the last
+            // body page rather than sitting at the foot of their reference's page.
+            if input.note_defaults[1]
+                .as_ref()
+                .and_then(|policy| policy.pos.as_deref())
+                .unwrap_or("docEnd")
+                == "docEnd"
+            {
+                paginator::append_endnote_pages_at_document_end(
+                    &mut pagination.pages,
+                    &mut pagination.paint,
                     &notes,
-                );
-                if let Some(failure) = pagination.furniture_failure.take() {
-                    return Err(LayoutError::Layout(format!(
+                    final_geometry.clone(),
+                    pagination.last_flow_space,
+                    &pagination.endnotes_placed,
+                    sections
+                        .last()
+                        .map(|section| paginator::EndnoteFurniture {
+                            section,
+                            section_index: sections.len() - 1,
+                            fm: &self.font_manager,
+                            media: media.media(),
+                        })
+                        .as_ref(),
+                )
+                .map_err(|failure| {
+                    LayoutError::Layout(format!(
                         "section {} page {}: {}",
                         failure.section + 1,
                         failure.page,
                         failure.reason
-                    )));
-                }
-                #[cfg(test)]
-                {
-                    self.page_layout_invocations = pagination.pages.len();
-                }
-                // Endnotes read at the end of the document, so they follow the last
-                // body page rather than sitting at the foot of their reference's page.
-                if input.note_defaults[1]
-                    .as_ref()
-                    .and_then(|policy| policy.pos.as_deref())
-                    .unwrap_or("docEnd")
-                    == "docEnd"
-                {
-                    paginator::append_endnote_pages_at_document_end(
-                        &mut pagination.pages,
-                        &mut pagination.paint,
-                        &notes,
-                        final_geometry.clone(),
-                        pagination.last_flow_space,
-                        &pagination.endnotes_placed,
-                        sections
-                            .last()
-                            .map(|section| paginator::EndnoteFurniture {
-                                section,
-                                section_index: sections.len() - 1,
-                                fm: &self.font_manager,
-                                media: media.media(),
-                            })
-                            .as_ref(),
-                    )
-                    .map_err(|failure| {
-                        LayoutError::Layout(format!(
-                            "section {} page {}: {}",
-                            failure.section + 1,
-                            failure.page,
-                            failure.reason
-                        ))
-                    })?;
-                } else if !pagination.endnotes_placed.is_empty() {
-                    paginator::append_endnote_pages_at_document_end(
-                        &mut pagination.pages,
-                        &mut pagination.paint,
-                        &notes,
-                        final_geometry.clone(),
-                        None,
-                        &pagination.endnotes_placed,
-                        sections
-                            .last()
-                            .map(|section| paginator::EndnoteFurniture {
-                                section,
-                                section_index: sections.len() - 1,
-                                fm: &self.font_manager,
-                                media: media.media(),
-                            })
-                            .as_ref(),
-                    )
-                    .map_err(|failure| {
-                        LayoutError::Layout(format!(
-                            "section {} page {}: {}",
-                            failure.section + 1,
-                            failure.page,
-                            failure.reason
-                        ))
-                    })?;
-                } else {
-                    paginator::append_endnote_pages_at_document_end(
-                        &mut pagination.pages,
-                        &mut pagination.paint,
-                        &notes,
-                        final_geometry.clone(),
-                        None,
-                        &[],
-                        sections
-                            .last()
-                            .map(|section| paginator::EndnoteFurniture {
-                                section,
-                                section_index: sections.len() - 1,
-                                fm: &self.font_manager,
-                                media: media.media(),
-                            })
-                            .as_ref(),
-                    )
-                    .map_err(|failure| {
-                        LayoutError::Layout(format!(
-                            "section {} page {}: {}",
-                            failure.section + 1,
-                            failure.page,
-                            failure.reason
-                        ))
-                    })?;
-                }
-                apply_page_background(&mut pagination.pages, &mut pagination.paint, input)?;
-                pagination.paint.validate(&pagination.pages)?;
-                pagination.paint.boundaries.clear();
-                for (page, policies) in pagination
-                    .pages
-                    .iter_mut()
-                    .zip(&mut pagination.paint.policies)
-                {
-                    mark_remaining_artifacts(&mut page.elements, policies)?;
-                }
-                page_sections = pagination.page_sections;
-                let mut body_fragments = vec![Vec::new(); input.document.body.content.len()];
-                for (body_index, fragment) in pagination.body_fragments {
-                    if let Some(fragments) = body_fragments.get_mut(body_index) {
-                        fragments.push(fragment);
-                    }
-                }
-                (
-                    pagination.pages.into_iter().map(Arc::new).collect(),
-                    pagination.outlines,
-                    Vec::new(),
-                    body_fragments,
-                    pagination.paint.policies,
+                    ))
+                })?;
+            } else if !pagination.endnotes_placed.is_empty() {
+                paginator::append_endnote_pages_at_document_end(
+                    &mut pagination.pages,
+                    &mut pagination.paint,
+                    &notes,
+                    final_geometry.clone(),
+                    None,
+                    &pagination.endnotes_placed,
+                    sections
+                        .last()
+                        .map(|section| paginator::EndnoteFurniture {
+                            section,
+                            section_index: sections.len() - 1,
+                            fm: &self.font_manager,
+                            media: media.media(),
+                        })
+                        .as_ref(),
                 )
-            };
+                .map_err(|failure| {
+                    LayoutError::Layout(format!(
+                        "section {} page {}: {}",
+                        failure.section + 1,
+                        failure.page,
+                        failure.reason
+                    ))
+                })?;
+            } else {
+                paginator::append_endnote_pages_at_document_end(
+                    &mut pagination.pages,
+                    &mut pagination.paint,
+                    &notes,
+                    final_geometry.clone(),
+                    None,
+                    &[],
+                    sections
+                        .last()
+                        .map(|section| paginator::EndnoteFurniture {
+                            section,
+                            section_index: sections.len() - 1,
+                            fm: &self.font_manager,
+                            media: media.media(),
+                        })
+                        .as_ref(),
+                )
+                .map_err(|failure| {
+                    LayoutError::Layout(format!(
+                        "section {} page {}: {}",
+                        failure.section + 1,
+                        failure.page,
+                        failure.reason
+                    ))
+                })?;
+            }
+            apply_page_background(&mut pagination.pages, &mut pagination.paint, input)?;
+            pagination.paint.validate(&pagination.pages)?;
+            pagination.paint.boundaries.clear();
+            for (page, policies) in pagination
+                .pages
+                .iter_mut()
+                .zip(&mut pagination.paint.policies)
+            {
+                mark_remaining_artifacts(&mut page.elements, policies)?;
+            }
+            page_sections = pagination.page_sections;
+            let mut body_fragments = vec![Vec::new(); input.document.body.content.len()];
+            for (body_index, fragment) in pagination.body_fragments {
+                if let Some(fragments) = body_fragments.get_mut(body_index) {
+                    fragments.push(fragment);
+                }
+            }
+            (
+                pagination.pages.into_iter().map(Arc::new).collect(),
+                pagination.outlines,
+                Vec::new(),
+                body_fragments,
+                pagination.paint.policies,
+                pagination.comment_anchors,
+            )
+        };
         if body_unchanged
             && let Some(cache) = self.restart_cache.as_ref()
             && cache.raw_pages.len() == pages.len()
@@ -6763,6 +6789,21 @@ impl Engine {
             policies.validate(&elements)?;
             (page.elements, page_policies[page_index]) = (elements, policies);
             substitution_inputs.push(Some(inputs));
+        }
+
+        if input.revision_view == RevisionView::Tracked
+            && let Some(comments) = self.comments.clone()
+            && !placed_comment_anchors.is_empty()
+        {
+            apply_word_comment_margin_and_balloons(
+                &mut pages,
+                &sections,
+                &self.last_page_sections,
+                &placed_comment_anchors,
+                comments.as_ref(),
+                self.comments_extended.as_deref(),
+                &mut self.font_manager,
+            )?;
         }
 
         #[cfg(test)]
@@ -14549,6 +14590,16 @@ fn layout_paragraph_with_source_and_table(
     result.heading_level = heading_level;
     result.heading_text = heading_level.map(|_| heading_text);
     result.change_bar = change_bar_color(para, input);
+    if input.revision_view == RevisionView::Tracked {
+        result.comment_anchors = collect_paragraph_comment_anchors(
+            para,
+            &result.lines,
+            result.indent_left,
+            result.indent_right,
+            result.jc,
+            available_width,
+        );
+    }
     result.list = list_num_id.map(|num_id| (num_id, list_ilvl.min(8) as u8));
     result.spacing_context = block::ParagraphSpacingContext {
         before_autospacing,
@@ -19465,6 +19516,768 @@ fn highlight_to_color(h: ST_HighlightColor) -> Option<Color> {
     }
 }
 
+fn collect_paragraph_comment_anchors(
+    para: &CT_P,
+    lines: &[oxml_layout::LayoutLine],
+    indent_left: f64,
+    indent_right: f64,
+    jc: Option<oxml_layout::Align>,
+    available_width: f64,
+) -> Vec<block::CommentAnchor> {
+    let has_run_ref = para.runs.iter().any(|run| {
+        run.content
+            .iter()
+            .any(|c| matches!(c, RunContent::CommentReference { .. }))
+    }) || !para.revisions.is_empty()
+        || !para.content_controls.is_empty();
+    if para.comment_ranges.is_empty() && !has_run_ref {
+        return Vec::new();
+    }
+
+    // Build visible character offsets at each top-level run boundary in tracked view.
+    let mut run_char_offsets = Vec::with_capacity(para.runs.len() + 1);
+    let mut char_pos = 0usize;
+    let mut range_starts: HashMap<i32, usize> = HashMap::new();
+    let mut range_ends: HashMap<i32, usize> = HashMap::new();
+    let mut ref_offsets: HashMap<i32, usize> = HashMap::new();
+    let mut ordered_ids: Vec<i32> = Vec::new();
+    let mut record_id = |id: i32| {
+        if !ordered_ids.contains(&id) {
+            ordered_ids.push(id);
+        }
+    };
+
+    let run_visible_chars = |run: &CT_R| -> usize {
+        run.content
+            .iter()
+            .map(|content| match content {
+                RunContent::Text(t) | RunContent::DeletedText(t) => t.text.chars().count(),
+                RunContent::Tab => 1,
+                _ => 0,
+            })
+            .sum()
+    };
+
+    for run in &para.runs {
+        run_char_offsets.push(char_pos);
+        for content in &run.content {
+            if let RunContent::CommentReference { id, .. } = content {
+                record_id(*id);
+                ref_offsets.entry(*id).or_insert(char_pos);
+            }
+        }
+        char_pos += run_visible_chars(run);
+    }
+    run_char_offsets.push(char_pos);
+
+    // Also inspect projected runs inside revisions and content controls for CommentReference.
+    let projected = project_paragraph_runs(para, RevisionView::Tracked);
+    let mut proj_pos = 0usize;
+    for pr in &projected {
+        for content in &pr.run.content {
+            if let RunContent::CommentReference { id, .. } = content {
+                record_id(*id);
+                ref_offsets.entry(*id).or_insert(proj_pos);
+            }
+        }
+        proj_pos += run_visible_chars(pr.run);
+    }
+
+    for marker in &para.comment_ranges {
+        match marker {
+            rdocx_oxml::text::CommentRangeMarker::Start { id, run_index, .. } => {
+                record_id(*id);
+                let offset = run_char_offsets
+                    .get(*run_index)
+                    .copied()
+                    .unwrap_or(char_pos);
+                range_starts.entry(*id).or_insert(offset);
+            }
+            rdocx_oxml::text::CommentRangeMarker::End { id, run_index, .. } => {
+                record_id(*id);
+                let offset = run_char_offsets
+                    .get(*run_index)
+                    .copied()
+                    .unwrap_or(char_pos);
+                range_ends.insert(*id, offset);
+            }
+        }
+    }
+
+    if ordered_ids.is_empty() {
+        return Vec::new();
+    }
+
+    // Map a character offset into (line_index, x_pt relative to paragraph origin).
+    let total_chars = char_pos.max(proj_pos);
+    let locate_char = |target_char: usize| -> (usize, f64) {
+        if lines.is_empty() {
+            return (0, indent_left);
+        }
+        let mut seen = 0usize;
+        for (line_idx, line) in lines.iter().enumerate() {
+            let line_base_x = {
+                let effective_w = (available_width - line.indent_left - indent_right).max(0.0);
+                let slack = (effective_w - line.width).max(0.0);
+                let align_offset = match jc {
+                    Some(oxml_layout::Align::Center) => slack / 2.0,
+                    Some(oxml_layout::Align::End) => slack,
+                    _ => 0.0,
+                };
+                line.indent_left + align_offset
+            };
+            let mut x = line_base_x;
+            for item in &line.items {
+                let (item_chars, item_w) = match item {
+                    oxml_layout::LineItem::Text(seg) => {
+                        let w: f64 = seg.advances.iter().sum();
+                        (seg.text.chars().count(), w)
+                    }
+                    oxml_layout::LineItem::MultilingualText(seg) => {
+                        (seg.text().chars().count(), seg.width())
+                    }
+                    oxml_layout::LineItem::Tab { width, .. } => (1, *width),
+                    oxml_layout::LineItem::Image { width, .. }
+                    | oxml_layout::LineItem::Group { width, .. } => (0, *width),
+                    oxml_layout::LineItem::Marker(_) => (0, 0.0),
+                    oxml_layout::LineItem::Figure { item, .. } => match item.as_ref() {
+                        oxml_layout::LineItem::Image { width, .. }
+                        | oxml_layout::LineItem::Group { width, .. } => (0, *width),
+                        _ => (0, 0.0),
+                    },
+                    _ => (0, 0.0),
+                };
+                if target_char <= seen + item_chars {
+                    let frac = if item_chars > 0 {
+                        (target_char.saturating_sub(seen)) as f64 / item_chars as f64
+                    } else {
+                        0.0
+                    };
+                    return (line_idx, x + item_w * frac);
+                }
+                seen += item_chars;
+                x += item_w;
+            }
+        }
+        let last_idx = lines.len().saturating_sub(1);
+        let last = &lines[last_idx];
+        (last_idx, last.indent_left + last.width)
+    };
+
+    let mut anchors = Vec::with_capacity(ordered_ids.len());
+    for id in ordered_ids {
+        let start_c = range_starts
+            .get(&id)
+            .copied()
+            .or_else(|| ref_offsets.get(&id).copied())
+            .unwrap_or(0);
+        let end_c = range_ends
+            .get(&id)
+            .copied()
+            .or_else(|| {
+                if range_starts.contains_key(&id) {
+                    Some(total_chars)
+                } else {
+                    ref_offsets.get(&id).copied()
+                }
+            })
+            .unwrap_or(start_c);
+        let (line_index, start_x) = locate_char(start_c);
+        let (end_line, raw_end_x) = locate_char(end_c.max(start_c));
+        let end_x = if end_line == line_index {
+            raw_end_x.max(start_x)
+        } else if let Some(line) = lines.get(line_index) {
+            (line.indent_left + line.width).max(start_x)
+        } else {
+            start_x
+        };
+        anchors.push(block::CommentAnchor {
+            id,
+            line_index,
+            start_x,
+            end_x,
+        });
+    }
+    anchors
+}
+
+/// Word 16.115 right-hand comment markup geometry and stacked balloons.
+///
+/// Mirrors Word's PDF export: when tracked view has active referenced comments,
+/// every page's content is scaled uniformly to reserve a 257.2 pt unscaled right
+/// markup area starting 9 pt past the right text margin, centered vertically,
+/// with a `#F2F2F2` markup band, author-tinted bordered cards, dashed connectors
+/// and thin anchor brackets.
+fn apply_word_comment_margin_and_balloons(
+    pages: &mut [Arc<PageFrame>],
+    sections: &[paginator::SharedSection],
+    page_sections: &[crate::WordPageSection],
+    placed_anchors: &[paginator::PlacedCommentAnchor],
+    comments: &rdocx_oxml::comments::CT_Comments,
+    comments_extended: Option<&rdocx_oxml::comments_extended::CT_CommentsEx>,
+    fm: &mut FontManager,
+) -> Result<()> {
+    // Word author palette: (accent border/connector, light card fill, anchor highlight).
+    const PALETTE: &[(&str, &str, &str)] = &[
+        ("5C2E91", "EADFF4", "F3ECFA"), // Purple
+        ("498205", "ECFDDA", "F2FDE6"), // Green
+        ("D13438", "FDF2F2", "FDE8E8"), // Crimson
+        ("0078D4", "E6F2FB", "EBF5FC"), // Blue
+        ("038387", "E6F4F4", "EBF7F7"), // Teal
+        ("CC3595", "FDF0F8", "FCE8F4"), // Magenta
+    ];
+    const MARKUP_BAND_START_PAST_TEXT_PT: f64 = 9.0;
+    const MARKUP_BAND_UNSCALED_WIDTH_PT: f64 = 257.2;
+    const MARKUP_ORIGIN_X_PT: f64 = 1.0;
+    const MARKUP_RIGHT_PAD_PT: f64 = 9.0;
+
+    let comment_by_id: HashMap<i32, &rdocx_oxml::comments::CT_Comment> =
+        comments.comments.iter().map(|c| (c.id, c)).collect();
+
+    // Filter to anchors referencing actual comments in word/comments.xml.
+    let valid_anchors: Vec<&paginator::PlacedCommentAnchor> = placed_anchors
+        .iter()
+        .filter(|a| a.page_index < pages.len() && comment_by_id.contains_key(&a.id))
+        .collect();
+    if valid_anchors.is_empty() {
+        return Ok(());
+    }
+
+    // Build thread parent/resolved maps from commentsExtended.xml.
+    let mut para_to_comment_id: HashMap<String, i32> = HashMap::new();
+    let mut comment_para_key: HashMap<i32, String> = HashMap::new();
+    for c in &comments.comments {
+        if let Some(pid) = c
+            .paragraph_ids
+            .iter()
+            .rev()
+            .chain(c.paragraph_ids.iter())
+            .flatten()
+            .find(|s| !s.is_empty())
+        {
+            let key = pid.to_ascii_uppercase();
+            para_to_comment_id.insert(key.clone(), c.id);
+            comment_para_key.insert(c.id, key);
+        }
+    }
+    let mut parent_comment_by_id: HashMap<i32, i32> = HashMap::new();
+    let mut resolved_ids: std::collections::HashSet<i32> = std::collections::HashSet::new();
+    let mut replies_by_parent: HashMap<i32, Vec<i32>> = HashMap::new();
+    if let Some(ext) = comments_extended {
+        for entry in &ext.comments {
+            let key = entry.para_id.to_ascii_uppercase();
+            if let Some(&cid) = para_to_comment_id.get(&key) {
+                if entry.done == Some(true) {
+                    resolved_ids.insert(cid);
+                }
+                if let Some(parent_para) = entry.para_id_parent.as_deref()
+                    && let Some(&parent_cid) =
+                        para_to_comment_id.get(&parent_para.to_ascii_uppercase())
+                    && parent_cid != cid
+                {
+                    parent_comment_by_id.insert(cid, parent_cid);
+                    replies_by_parent.entry(parent_cid).or_default().push(cid);
+                }
+            }
+        }
+    }
+
+    // Deduplicate primary anchor per comment_id (earliest page, then top-most y).
+    let mut primary_anchor: HashMap<i32, paginator::PlacedCommentAnchor> = HashMap::new();
+    for &anchor in &valid_anchors {
+        primary_anchor
+            .entry(anchor.id)
+            .and_modify(|existing| {
+                if (anchor.page_index, anchor.y0.to_bits())
+                    < (existing.page_index, existing.y0.to_bits())
+                {
+                    *existing = *anchor;
+                }
+            })
+            .or_insert(*anchor);
+    }
+
+    // Build ordered list of (comment_id, anchor) per page, grouping replies under their parent.
+    let mut top_level_ids: Vec<i32> = primary_anchor
+        .keys()
+        .copied()
+        .filter(|id| !parent_comment_by_id.contains_key(id))
+        .collect();
+    top_level_ids.sort_by(|a, b| {
+        let aa = primary_anchor[a];
+        let bb = primary_anchor[b];
+        aa.page_index
+            .cmp(&bb.page_index)
+            .then_with(|| aa.y0.total_cmp(&bb.y0))
+            .then_with(|| aa.x0.total_cmp(&bb.x0))
+            .then_with(|| a.cmp(b))
+    });
+
+    // Assign author palette index and thread label (`Initials1`, `Initials1R2`, etc.).
+    let mut author_palette: HashMap<String, usize> = HashMap::new();
+    let mut label_by_id: HashMap<i32, String> = HashMap::new();
+    let mut page_cards: Vec<Vec<(i32, paginator::PlacedCommentAnchor)>> =
+        vec![Vec::new(); pages.len()];
+    let mut seen_placed: std::collections::HashSet<i32> = std::collections::HashSet::new();
+
+    let comment_initials = |c: &rdocx_oxml::comments::CT_Comment| -> String {
+        if let Some(init) = c
+            .initials
+            .as_deref()
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+        {
+            return init.to_owned();
+        }
+        if let Some(author) = c.author.as_deref().map(str::trim).filter(|s| !s.is_empty()) {
+            let derived: String = author
+                .split_whitespace()
+                .filter_map(|w| w.chars().next())
+                .map(|ch| ch.to_ascii_uppercase())
+                .take(4)
+                .collect();
+            if !derived.is_empty() {
+                return derived;
+            }
+        }
+        "C".to_owned()
+    };
+
+    for (top_idx, &top_id) in top_level_ids.iter().enumerate() {
+        let top_num = top_idx + 1;
+        let anchor = primary_anchor[&top_id];
+        if let Some(c) = comment_by_id.get(&top_id) {
+            let author_key = c.author.clone().unwrap_or_default();
+            let next_idx = author_palette.len();
+            author_palette.entry(author_key).or_insert(next_idx);
+            let initials = comment_initials(c);
+            label_by_id.insert(top_id, format!("Commented [{initials}{top_num}]: "));
+            page_cards[anchor.page_index].push((top_id, anchor));
+            seen_placed.insert(top_id);
+
+            if let Some(reply_ids) = replies_by_parent.get(&top_id) {
+                for (r_idx, &reply_id) in reply_ids.iter().enumerate() {
+                    if let Some(rc) = comment_by_id.get(&reply_id) {
+                        let r_author = rc.author.clone().unwrap_or_default();
+                        let r_next = author_palette.len();
+                        author_palette.entry(r_author).or_insert(r_next);
+                        let r_initials = comment_initials(rc);
+                        label_by_id.insert(
+                            reply_id,
+                            format!("Commented [{r_initials}{top_num}R{}]: ", r_idx + 2),
+                        );
+                        let reply_anchor = primary_anchor.get(&reply_id).copied().unwrap_or(anchor);
+                        page_cards[anchor.page_index].push((reply_id, reply_anchor));
+                        seen_placed.insert(reply_id);
+                    }
+                }
+            }
+        }
+    }
+    // Include any orphan reply whose parent wasn't placed.
+    for (&cid, &anchor) in &primary_anchor {
+        if !seen_placed.contains(&cid)
+            && let Some(c) = comment_by_id.get(&cid)
+        {
+            let author_key = c.author.clone().unwrap_or_default();
+            let next_idx = author_palette.len();
+            author_palette.entry(author_key).or_insert(next_idx);
+            let initials = comment_initials(c);
+            let num = label_by_id.len() + 1;
+            label_by_id.insert(cid, format!("Commented [{initials}{num}]: "));
+            page_cards[anchor.page_index].push((cid, anchor));
+        }
+    }
+
+    let regular_font = fm.resolve_font(Some("Carlito"), false, false)?;
+    let bold_font = fm.resolve_font(Some("Carlito"), true, false)?;
+
+    let extract_comment_text = |c: &rdocx_oxml::comments::CT_Comment| -> String {
+        let mut parts = Vec::new();
+        for p in &c.paragraphs {
+            let mut text = String::new();
+            for run in &p.runs {
+                for content in &run.content {
+                    if let RunContent::Text(t) | RunContent::DeletedText(t) = content {
+                        text.push_str(&t.text);
+                    }
+                }
+            }
+            let trimmed = text.trim();
+            if !trimmed.is_empty() {
+                parts.push(trimmed.to_owned());
+            }
+        }
+        parts.join(" ")
+    };
+
+    for (page_idx, page_arc) in pages.iter_mut().enumerate() {
+        let page = Arc::make_mut(page_arc);
+        let section_idx = page_sections.get(page_idx).map_or(0, |ps| ps.section_index);
+        let margin_right = sections
+            .get(section_idx)
+            .map_or(72.0, |s| s.geometry.margin_right);
+        let unscaled_band_x =
+            (page.width - margin_right).max(page.width * 0.5) + MARKUP_BAND_START_PAST_TEXT_PT;
+        let total_unscaled_w = unscaled_band_x + MARKUP_BAND_UNSCALED_WIDTH_PT;
+        let scale = ((page.width - MARKUP_ORIGIN_X_PT - MARKUP_RIGHT_PAD_PT) / total_unscaled_w)
+            .clamp(0.5, 1.0);
+        let origin_x = MARKUP_ORIGIN_X_PT;
+        let origin_y = (page.height - page.height * scale) / 2.0;
+        let band_x0 = origin_x + unscaled_band_x * scale;
+        let band_x1 = (page.width - MARKUP_RIGHT_PAD_PT).max(band_x0 + 40.0);
+        let band_y0 = origin_y;
+        let band_y1 = origin_y + page.height * scale;
+
+        let original_elements = std::mem::take(&mut page.elements);
+        // Right-hand Word `#F2F2F2` markup band painted behind scaled body content
+        // so wide tables or right-aligned runs stay visible on top of the margin band.
+        page.elements.push(PositionedElement::FilledRect {
+            rect: Rect {
+                x: band_x0,
+                y: band_y0,
+                width: (band_x1 - band_x0).max(0.0),
+                height: (band_y1 - band_y0).max(0.0),
+            },
+            color: Color::from_hex("F2F2F2"),
+        });
+        page.elements.push(PositionedElement::Group(GroupElement {
+            transform: Transform {
+                a: scale,
+                b: 0.0,
+                c: 0.0,
+                d: scale,
+                e: origin_x,
+                f: origin_y,
+            },
+            clip: None,
+            opacity: 1.0,
+            effects: Vec::new(),
+            children: original_elements,
+        }));
+
+        let cards_on_page = &page_cards[page_idx];
+        if cards_on_page.is_empty() {
+            continue;
+        }
+
+        let font_size = (9.0 * scale).clamp(5.5, 8.0);
+        let line_h = font_size * 1.24;
+        let ascent = font_size * 0.82;
+        let card_x0 = band_x0 + 16.6 * (scale / 0.7467).clamp(0.85, 1.15);
+        let card_x1 = (band_x1 - 3.4).max(card_x0 + 36.0);
+        let card_w = card_x1 - card_x0;
+        let pad_x = 3.4;
+        let pad_y = 2.0;
+        let inner_w = (card_w - 2.0 * pad_x).max(20.0);
+
+        struct CardSegment {
+            font_id: FontId,
+            bold: bool,
+            x_off: f64,
+            text: String,
+            shaped: oxml_layout::ShapedText,
+        }
+
+        // Pre-measure every card on this page into wrapped lines of styled segments.
+        struct MeasuredCard {
+            accent: Color,
+            fill: Color,
+            text_color: Color,
+            sx0: f64,
+            sy0: f64,
+            sx1: f64,
+            sy1: f64,
+            desired_y: f64,
+            card_y: f64,
+            card_h: f64,
+            lines: Vec<Vec<CardSegment>>,
+        }
+
+        let mut measured: Vec<MeasuredCard> = Vec::with_capacity(cards_on_page.len());
+        for &(cid, anchor) in cards_on_page {
+            let Some(comment) = comment_by_id.get(&cid) else {
+                continue;
+            };
+            let is_resolved = resolved_ids.contains(&cid)
+                || parent_comment_by_id
+                    .get(&cid)
+                    .is_some_and(|pid| resolved_ids.contains(pid));
+            let pal_idx = author_palette
+                .get(comment.author.as_deref().unwrap_or(""))
+                .copied()
+                .unwrap_or(0)
+                % PALETTE.len();
+            let (accent_hex, fill_hex, _) = PALETTE[pal_idx];
+            let accent = if is_resolved {
+                Color::from_hex("C8C8C8")
+            } else {
+                Color::from_hex(accent_hex)
+            };
+            let fill = if is_resolved {
+                Color::from_hex("F7F7F7")
+            } else {
+                Color::from_hex(fill_hex)
+            };
+            let text_color = if is_resolved {
+                Color::from_hex("BFBFBF")
+            } else {
+                Color::BLACK
+            };
+
+            let prefix = label_by_id
+                .get(&cid)
+                .cloned()
+                .unwrap_or_else(|| "Commented: ".to_owned());
+            let body = extract_comment_text(comment);
+
+            let prefix_shaped = fm.shape_text(bold_font, &prefix, font_size)?;
+            let prefix_w = prefix_shaped.width;
+            let mut wrapped_lines: Vec<Vec<CardSegment>> = Vec::new();
+            let mut first_line = vec![CardSegment {
+                font_id: bold_font,
+                bold: true,
+                x_off: 0.0,
+                text: prefix,
+                shaped: prefix_shaped,
+            }];
+            let mut cur_x = prefix_w;
+            let mut cur_text = String::new();
+            let mut cur_start_x = cur_x;
+
+            let flush_regular = |wrapped: &mut Vec<Vec<CardSegment>>,
+                                 first: &mut Option<Vec<CardSegment>>,
+                                 buf: &mut String,
+                                 start_x: f64,
+                                 fm: &mut FontManager|
+             -> Result<()> {
+                let mut line = first.take().unwrap_or_default();
+                if !buf.is_empty() {
+                    let s = fm.shape_text(regular_font, buf, font_size)?;
+                    line.push(CardSegment {
+                        font_id: regular_font,
+                        bold: false,
+                        x_off: start_x,
+                        text: std::mem::take(buf),
+                        shaped: s,
+                    });
+                }
+                if !line.is_empty() {
+                    wrapped.push(line);
+                }
+                Ok(())
+            };
+
+            let mut pending_first = Some(std::mem::take(&mut first_line));
+            let space_w = fm.shape_text(regular_font, " ", font_size)?.width;
+            for word in body.split_whitespace() {
+                let word_w = fm.shape_text(regular_font, word, font_size)?.width;
+                let sep = if cur_text.is_empty() { 0.0 } else { space_w };
+                if cur_x + sep + word_w <= inner_w || (cur_text.is_empty() && cur_x <= 0.1) {
+                    if !cur_text.is_empty() {
+                        cur_text.push(' ');
+                    }
+                    cur_text.push_str(word);
+                    cur_x += sep + word_w;
+                } else {
+                    flush_regular(
+                        &mut wrapped_lines,
+                        &mut pending_first,
+                        &mut cur_text,
+                        cur_start_x,
+                        fm,
+                    )?;
+                    cur_text.push_str(word);
+                    cur_start_x = 0.0;
+                    cur_x = word_w;
+                }
+            }
+            flush_regular(
+                &mut wrapped_lines,
+                &mut pending_first,
+                &mut cur_text,
+                cur_start_x,
+                fm,
+            )?;
+            if wrapped_lines.is_empty() {
+                let fallback = fm.shape_text(bold_font, "Comment", font_size)?;
+                wrapped_lines.push(vec![CardSegment {
+                    font_id: bold_font,
+                    bold: true,
+                    x_off: 0.0,
+                    text: "Comment".to_owned(),
+                    shaped: fallback,
+                }]);
+            }
+
+            let x_max = (band_x0 - 2.0).max(origin_x);
+            let y_min = band_y0 + 2.0;
+            let y0_max = (band_y1 - 8.0).max(y_min);
+            let y1_max = (band_y1 - 2.0).max(y_min);
+            let raw_sx0 = origin_x + anchor.x0 * scale;
+            let raw_sx1 = origin_x + anchor.x1 * scale;
+            let raw_sy0 = origin_y + anchor.y0 * scale;
+            let raw_sy1 = origin_y + anchor.y1 * scale;
+            let sx0 = if raw_sx0.is_finite() {
+                raw_sx0.clamp(origin_x, x_max)
+            } else {
+                origin_x
+            };
+            let sx1 = if raw_sx1.is_finite() {
+                raw_sx1.clamp(sx0, x_max)
+            } else {
+                sx0
+            };
+            let sy0 = if raw_sy0.is_finite() {
+                raw_sy0.clamp(y_min, y0_max)
+            } else {
+                y_min
+            };
+            let sy1_min = (sy0 + 4.0).min(y1_max);
+            let sy1 = if raw_sy1.is_finite() {
+                raw_sy1.clamp(sy1_min, y1_max)
+            } else {
+                sy1_min
+            };
+            let card_h = (2.0 * pad_y + wrapped_lines.len() as f64 * line_h).max(line_h + 3.0);
+            let desired_min = band_y0 + 3.0;
+            let desired_max = (band_y1 - card_h - 3.0).max(desired_min);
+            let desired_y = (sy0 - 1.5).clamp(desired_min, desired_max);
+            measured.push(MeasuredCard {
+                accent,
+                fill,
+                text_color,
+                sx0,
+                sy0,
+                sx1,
+                sy1,
+                desired_y,
+                card_y: desired_y,
+                card_h,
+                lines: wrapped_lines,
+            });
+        }
+
+        // Stack cards vertically without overlap, pushing up if the bottom overflows band_y1.
+        const CARD_GAP: f64 = 0.8;
+        let mut cursor_y = band_y0 + 3.0;
+        for card in &mut measured {
+            card.card_y = card.desired_y.max(cursor_y);
+            cursor_y = card.card_y + card.card_h + CARD_GAP;
+        }
+        if let Some(last) = measured.last()
+            && last.card_y + last.card_h > band_y1 - 3.0
+        {
+            let mut next_bottom = band_y1 - 3.0;
+            for card in measured.iter_mut().rev() {
+                let max_y = (next_bottom - card.card_h).max(band_y0 + 3.0);
+                if card.card_y > max_y {
+                    card.card_y = max_y;
+                }
+                next_bottom = (card.card_y - CARD_GAP).max(band_y0 + 3.0);
+            }
+        }
+
+        // Emit anchor brackets, dashed connectors, card fills/borders and wrapped text.
+        let elbow_x = (band_x0 - 3.5).max(origin_x + 4.0);
+        for card in measured {
+            // Anchor vertical brackets on body text.
+            for bx in [card.sx0, card.sx1] {
+                page.elements.push(PositionedElement::Line {
+                    start: Point { x: bx, y: card.sy0 },
+                    end: Point { x: bx, y: card.sy1 },
+                    width: 0.18,
+                    color: card.accent,
+                    dash_pattern: None,
+                });
+            }
+            // Dashed connector from anchor bottom-right to card left midpoint.
+            let card_mid_y = card.card_y + card.card_h * 0.5;
+            let dash = Some((0.54, 0.54));
+            page.elements.push(PositionedElement::Line {
+                start: Point {
+                    x: card.sx1,
+                    y: card.sy1,
+                },
+                end: Point {
+                    x: elbow_x,
+                    y: card.sy1,
+                },
+                width: 0.18,
+                color: card.accent,
+                dash_pattern: dash,
+            });
+            page.elements.push(PositionedElement::Line {
+                start: Point {
+                    x: elbow_x,
+                    y: card.sy1,
+                },
+                end: Point {
+                    x: card_x0,
+                    y: card_mid_y,
+                },
+                width: 0.18,
+                color: card.accent,
+                dash_pattern: dash,
+            });
+            // Card background fill + 0.36 pt author-accent border.
+            let rect = Rect {
+                x: card_x0,
+                y: card.card_y,
+                width: card_w,
+                height: card.card_h,
+            };
+            page.elements.push(PositionedElement::FilledRect {
+                rect,
+                color: card.fill,
+            });
+            let (x0, y0, x1, y1) = (rect.x, rect.y, rect.x + rect.width, rect.y + rect.height);
+            for (start, end) in [
+                (Point { x: x0, y: y0 }, Point { x: x1, y: y0 }),
+                (Point { x: x1, y: y0 }, Point { x: x1, y: y1 }),
+                (Point { x: x1, y: y1 }, Point { x: x0, y: y1 }),
+                (Point { x: x0, y: y1 }, Point { x: x0, y: y0 }),
+            ] {
+                page.elements.push(PositionedElement::Line {
+                    start,
+                    end,
+                    width: 0.36,
+                    color: card.accent,
+                    dash_pattern: None,
+                });
+            }
+            // Card text lines.
+            for (li, segs) in card.lines.into_iter().enumerate() {
+                let baseline_y = card.card_y + pad_y + li as f64 * line_h + ascent;
+                for seg in segs {
+                    page.elements.push(PositionedElement::Text(GlyphRun {
+                        origin: Point {
+                            x: card_x0 + pad_x + seg.x_off,
+                            y: baseline_y,
+                        },
+                        font_id: seg.font_id,
+                        font_size,
+                        glyph_ids: seg.shaped.glyph_ids,
+                        advances: seg.shaped.advances,
+                        text: seg.text,
+                        source: None,
+                        color: card.text_color,
+                        bold: seg.bold,
+                        italic: false,
+                        field_kind: None,
+                        field_source: None,
+                        note: None,
+                        note_reference_source: None,
+                        tab_aligned: None,
+                    }));
+                }
+            }
+        }
+    }
+
+    Ok(())
+}
+
 #[cfg(test)]
 mod tests {
     #[test]
@@ -22739,11 +23552,10 @@ mod tests {
                         width,
                         dash_pattern,
                         ..
-                    } if (*width - 1.5).abs() < f64::EPSILON
+                    } if (*width - 0.72).abs() < 1e-6
                         && dash_pattern.is_none()
                         && start.x == end.x
-                        && (start.x < geometry.margin_left
-                            || start.x > geometry.page_width - geometry.margin_right) =>
+                        && start.x < geometry.margin_left =>
                     {
                         Some((*start, *end))
                     }
@@ -22754,11 +23566,7 @@ mod tests {
             let (start, end) = bars[0];
             assert!(start.x.is_finite() && start.y.is_finite() && end.y.is_finite());
             assert!(end.y > start.y);
-            if page.page_number.is_multiple_of(2) {
-                assert!(start.x < geometry.margin_left);
-            } else {
-                assert!(start.x > geometry.page_width - geometry.margin_right);
-            }
+            assert!(start.x < geometry.margin_left);
         }
     }
 
@@ -22768,10 +23576,9 @@ mod tests {
             .into_iter()
             .filter(|element| {
                 matches!(element, PositionedElement::Line { start, end, width, .. }
-                    if (*width - 1.5).abs() < f64::EPSILON
+                    if (*width - 0.72).abs() < 1e-6
                         && start.x == end.x
-                        && (start.x < geometry.margin_left
-                            || start.x > geometry.page_width - geometry.margin_right))
+                        && start.x < geometry.margin_left)
             })
             .count()
     }
@@ -29234,7 +30041,7 @@ mod tests {
                     };
                     let bars = compatibility_page_elements(page).into_iter().filter(|element| matches!(element,
                         PositionedElement::Line { start, end, width, color, .. }
-                            if start.x==end.x && start.y>=separator_y && end.y>start.y && (*width-1.5).abs()<1e-9 && *color==expected
+                            if start.x==end.x && start.y>=separator_y && end.y>start.y && (*width-0.72).abs()<1e-6 && *color==expected
                     )).count();
                     assert!(
                         bars > 0,

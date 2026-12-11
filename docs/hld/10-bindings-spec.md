@@ -3973,7 +3973,10 @@ paths. The existing methods keep their accepted default. Python `to_pdf`,
 `revision_view` of `"accepted"` or `"tracked"`, with `"accepted"` as the
 default. Any other value raises `ValueError`. CLI `convert` for PDF and image
 formats and `render` take `--revision-view accepted` or
-`--revision-view tracked`, with `accepted` as the default. An unknown value is
+`--revision-view tracked`, with `accepted` retained as the default for
+backwards compatibility (`Q-S962-09`) while `--revision-view tracked` enables
+both tracked-change markup and Word-style comment balloons when active comments
+are present. An unknown value is
 a usage error. Python `to_pdf`, `render_page_to_png`, `render_all_pages` and
 `render_pages`, including their diagnostic counterparts, accept keyword-only
 `revision_style="plain"` or `"legal"`. SVG selected through `render_pages`

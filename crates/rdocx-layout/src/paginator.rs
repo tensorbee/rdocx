@@ -923,12 +923,24 @@ impl PagePaintRecords {
     }
 }
 
+/// A comment anchor placed onto a physical page during pagination.
+#[derive(Debug, Clone, Copy)]
+pub(crate) struct PlacedCommentAnchor {
+    pub page_index: usize,
+    pub id: i32,
+    pub x0: f64,
+    pub y0: f64,
+    pub x1: f64,
+    pub y1: f64,
+}
+
 pub(crate) struct RecordedPagination {
     pub paint: PagePaintRecords,
     pub furniture_failure: Option<FurnitureFailure>,
     pub pages: Vec<PageFrame>,
     pub outlines: Vec<OutlineEntry>,
     pub body_fragments: Vec<(usize, WordBodyLayoutFragment)>,
+    pub comment_anchors: Vec<PlacedCommentAnchor>,
     pub checkpoints: Vec<PaginationCheckpoint>,
     pub stopped_at: Option<PaginationCheckpoint>,
     pub last_flow_space: Option<PageFlowSpace>,
@@ -948,6 +960,7 @@ pub(crate) struct SharedPagination {
     pub pages: Vec<PageFrame>,
     pub outlines: Vec<OutlineEntry>,
     pub body_fragments: Vec<(usize, WordBodyLayoutFragment)>,
+    pub comment_anchors: Vec<PlacedCommentAnchor>,
     pub last_flow_space: Option<PageFlowSpace>,
     pub endnotes_placed: Vec<NoteRef>,
 }
@@ -1050,6 +1063,7 @@ pub(crate) fn paginate_shared_sections(
             pages: vec![PageFrame::new(1, 612.0, 792.0, Vec::new())],
             outlines: Vec::new(),
             body_fragments: Vec::new(),
+            comment_anchors: Vec::new(),
             last_flow_space: None,
             endnotes_placed: Vec::new(),
         };
@@ -1108,6 +1122,7 @@ pub(crate) fn paginate_shared_sections(
             pages: result.pages,
             outlines: result.outlines,
             body_fragments: result.body_fragments,
+            comment_anchors: result.comment_anchors,
             last_flow_space: result.last_flow_space,
             endnotes_placed,
         };
@@ -1119,6 +1134,7 @@ pub(crate) fn paginate_shared_sections(
     let mut paint = PagePaintRecords::default();
     let mut outlines = Vec::new();
     let mut body_fragments = Vec::new();
+    let mut comment_anchors = Vec::new();
     let mut page_offset = 0;
     let mut next_section_page_number = 1usize;
     let mut last_flow_space = None;
@@ -1262,6 +1278,7 @@ pub(crate) fn paginate_shared_sections(
         pages.append(&mut result.pages);
         outlines.append(&mut result.outlines);
         body_fragments.append(&mut result.body_fragments);
+        comment_anchors.append(&mut result.comment_anchors);
         section_index = group_end;
     }
     for (index, page) in pages.iter_mut().enumerate() {
@@ -1274,6 +1291,7 @@ pub(crate) fn paginate_shared_sections(
         pages,
         outlines,
         body_fragments,
+        comment_anchors,
         last_flow_space,
         endnotes_placed,
     }
@@ -1341,6 +1359,7 @@ pub(crate) fn paginate_shared_single_section_recorded(
         pages: result.pages,
         outlines: result.outlines,
         body_fragments: result.body_fragments,
+        comment_anchors: result.comment_anchors,
         checkpoints,
         stopped_at: result.stopped_at,
         last_flow_space: result.last_flow_space,
@@ -1594,6 +1613,7 @@ struct PassResult {
     pages: Vec<PageFrame>,
     outlines: Vec<OutlineEntry>,
     body_fragments: Vec<(usize, WordBodyLayoutFragment)>,
+    comment_anchors: Vec<PlacedCommentAnchor>,
     resolved: ResolvedWraps,
     checkpoints: Vec<PaginationCheckpoint>,
     stopped_at: Option<PaginationCheckpoint>,
@@ -1644,6 +1664,7 @@ fn paginate_pass_from<B: LayoutBlockLike>(
             outlines: Vec::new(),
             resolved: resolved_in.clone(),
             body_fragments: Vec::new(),
+            comment_anchors: Vec::new(),
             checkpoints: Vec::new(),
             stopped_at: None,
             last_flow_space: None,
@@ -1827,6 +1848,7 @@ fn paginate_pass_from<B: LayoutBlockLike>(
         pager.flush()
     };
     let body_fragments = std::mem::take(&mut pager.body_fragments);
+    let comment_anchors = std::mem::take(&mut pager.comment_anchors);
     PassResult {
         paint: PagePaintRecords {
             policies: std::mem::take(&mut pager.page_policies),
@@ -1836,6 +1858,7 @@ fn paginate_pass_from<B: LayoutBlockLike>(
         pages,
         outlines,
         body_fragments,
+        comment_anchors,
         resolved,
         checkpoints,
         stopped_at,
@@ -2042,6 +2065,13 @@ fn paint_flowed_table_row(
         draw_top_border,
         draw_bottom_border,
     ));
+    pager.record_table_row_comment_anchors(
+        row,
+        &table.col_widths,
+        table_x,
+        row_y,
+        table.bidi_visual,
+    );
     pager.cursor_y += row.height;
     pager.previous_space_after = 0.0;
     pager.mark_content();
@@ -2209,6 +2239,7 @@ struct Pager<'a> {
     /// Where this pass is placing them, for the pass that follows.
     resolved_out: ResolvedWraps,
     body_fragments: Vec<(usize, WordBodyLayoutFragment)>,
+    comment_anchors: Vec<PlacedCommentAnchor>,
     checkpoints: Vec<PaginationCheckpoint>,
     stop_at: Option<PaginationCheckpoint>,
     stopped_at: Option<PaginationCheckpoint>,
@@ -2297,6 +2328,7 @@ impl<'a> Pager<'a> {
             resolved_in,
             resolved_out: ResolvedWraps::new(),
             body_fragments: Vec::new(),
+            comment_anchors: Vec::new(),
             checkpoints: Vec::new(),
             stop_at,
             stopped_at: None,
@@ -2746,6 +2778,117 @@ impl<'a> Pager<'a> {
         self.has_content_flag = true;
     }
 
+    fn record_comment_anchors(
+        &mut self,
+        para: &ParagraphBlock,
+        line_range: std::ops::Range<usize>,
+        origin_x: f64,
+        origin_y: f64,
+    ) {
+        if para.comment_anchors.is_empty() {
+            return;
+        }
+        let page_index = self.page_number.saturating_sub(1);
+        for anchor in &para.comment_anchors {
+            if !para.lines.is_empty() && !line_range.contains(&anchor.line_index) {
+                continue;
+            }
+            let mut line_y = origin_y;
+            let mut line_h = 12.0;
+            if let Some(lines) = para.lines.get(line_range.clone()) {
+                let rel = anchor.line_index.saturating_sub(line_range.start);
+                for line in lines.iter().take(rel) {
+                    line_y += line.height;
+                }
+                if let Some(line) = lines.get(rel) {
+                    line_h = (line.ascent + line.descent).max(line.height).max(8.0);
+                }
+            }
+            let x0 = origin_x + anchor.start_x;
+            let x1 = origin_x + anchor.end_x.max(anchor.start_x);
+            self.comment_anchors.push(PlacedCommentAnchor {
+                page_index,
+                id: anchor.id,
+                x0,
+                y0: line_y,
+                x1,
+                y1: line_y + line_h,
+            });
+        }
+    }
+
+    fn record_table_row_comment_anchors(
+        &mut self,
+        row: &TableRow,
+        col_widths: &[f64],
+        table_x: f64,
+        row_y: f64,
+        bidi_visual: bool,
+    ) {
+        let table_width: f64 = col_widths.iter().sum();
+        let mut col_x = 0.0;
+        let mut col_idx = 0usize;
+        for cell in &row.cells {
+            let span = cell.grid_span.max(1) as usize;
+            let cell_width: f64 = col_idx
+                .checked_add(span)
+                .and_then(|end| col_widths.get(col_idx..end))
+                .map_or(cell.width, |slice| slice.iter().sum());
+            let cell_x = if bidi_visual {
+                table_x + (table_width - col_x - cell_width)
+            } else {
+                table_x + col_x
+            };
+            col_x += cell_width;
+            col_idx = col_idx.saturating_add(span);
+            if cell.is_vmerge_continue {
+                continue;
+            }
+            let mut cy = row_y + cell.border_band_top + cell.margin_top;
+            let mut prev_after = 0.0f64;
+            for (bidx, block) in cell.blocks.iter().enumerate() {
+                match block {
+                    crate::table::CellBlock::Paragraph(para) => {
+                        let before = if bidx == 0 {
+                            if para.spacing_context.before_autospacing {
+                                0.0
+                            } else {
+                                para.space_before
+                            }
+                        } else {
+                            (para.space_before - prev_after).max(0.0)
+                        };
+                        cy += before;
+                        self.record_comment_anchors(
+                            para,
+                            0..para.lines.len(),
+                            cell_x + cell.margin_left,
+                            cy + para.content_offset_top,
+                        );
+                        cy += para.content_height() + para.space_after;
+                        prev_after = para.space_after;
+                    }
+                    crate::table::CellBlock::Table(nested) => {
+                        let nested_x = cell_x + cell.margin_left + nested.table_indent;
+                        let mut ny = cy;
+                        for nrow in &nested.rows {
+                            self.record_table_row_comment_anchors(
+                                nrow,
+                                &nested.col_widths,
+                                nested_x,
+                                ny,
+                                nested.bidi_visual,
+                            );
+                            ny += nrow.height;
+                        }
+                        cy = ny;
+                        prev_after = 0.0;
+                    }
+                }
+            }
+        }
+    }
+
     fn record_body_fragment(&mut self, body_index: usize, x: f64, y: f64, width: f64, height: f64) {
         if width <= 0.0 || height <= 0.0 {
             return;
@@ -3145,6 +3288,13 @@ impl<'a> Pager<'a> {
                 true,
                 true,
             ));
+            self.record_table_row_comment_anchors(
+                row,
+                &table.col_widths,
+                placed.rect.x,
+                row_y,
+                table.bidi_visual,
+            );
             row_y += row.height;
             page_rows_painted = true;
         }
@@ -5584,6 +5734,12 @@ fn paginate_paragraph<B: LayoutBlockLike>(
         pager.page_number,
         &mut pager.elements,
     );
+    pager.record_comment_anchors(
+        para.block,
+        0..para.lines.len(),
+        pager.geometry.margin_left,
+        pager.geometry.margin_top + pager.cursor_y + para.content_offset_top,
+    );
     pager.claim_notes(&para.lines);
     pager.cursor_y += para.content_height();
     pager.ink_bottom = pager.cursor_y;
@@ -5733,6 +5889,12 @@ fn render_para_split(
         pager.page_number,
         &mut pager.elements,
     );
+    pager.record_comment_anchors(
+        para.block,
+        0..split_at,
+        pager.geometry.margin_left,
+        pager.geometry.margin_top + pager.cursor_y + para.content_offset_top,
+    );
     // Only the lines placed on this page count toward its notes. The rest of
     // the paragraph, and any note it references, belong to the next page.
     pager.claim_notes(&para.lines[..split_at]);
@@ -5808,6 +5970,15 @@ fn render_para_split(
             reflow: para.reflow.clone(),
             content_offset_top: 0.0,
             spacing_context: crate::block::ParagraphSpacingContext::default(),
+            comment_anchors: para
+                .comment_anchors
+                .iter()
+                .filter(|anchor| anchor.line_index >= split_at)
+                .map(|anchor| crate::block::CommentAnchor {
+                    line_index: anchor.line_index - split_at,
+                    ..*anchor
+                })
+                .collect(),
         };
         let continuation_paint = para
             .paint
@@ -5886,6 +6057,12 @@ fn render_para_split(
         &pager.geometry,
         pager.page_number,
         &mut pager.elements,
+    );
+    pager.record_comment_anchors(
+        para.block,
+        split_at..para.lines.len(),
+        pager.geometry.margin_left,
+        pager.geometry.margin_top,
     );
     pager.claim_notes(remaining_lines);
     pager.ink_bottom = remaining_height;
@@ -7237,16 +7414,18 @@ fn render_change_bar_at(
     height: f64,
     color: Color,
     geometry: &PageGeometry,
-    page_number: usize,
+    _page_number: usize,
     elements: &mut Vec<PositionedElement>,
 ) {
     if !height.is_finite() || height <= 0.0 {
         return;
     }
-    let x = if page_number.is_multiple_of(2) {
-        geometry.margin_left / 2.0
+    // Word draws a 0.72 pt revision change bar in the left margin (at 36 pt on
+    // standard 1-inch margins, or centered in narrower margins).
+    let x = if geometry.margin_left >= 12.0 {
+        (geometry.margin_left / 2.0).min(36.0)
     } else {
-        geometry.page_width - geometry.margin_right / 2.0
+        geometry.margin_left / 2.0
     };
     if !x.is_finite() || !start_y.is_finite() || !(start_y + height).is_finite() {
         return;
@@ -7257,7 +7436,7 @@ fn render_change_bar_at(
             x,
             y: start_y + height,
         },
-        width: 1.5,
+        width: 0.72,
         color,
         dash_pattern: None,
     });
@@ -8735,6 +8914,7 @@ mod tests {
             reflow: None,
             content_offset_top: 0.0,
             spacing_context: crate::block::ParagraphSpacingContext::default(),
+            comment_anchors: Vec::new(),
         }
     }
 
@@ -10302,6 +10482,7 @@ mod tests {
             reflow: None,
             content_offset_top: 0.0,
             spacing_context: crate::block::ParagraphSpacingContext::default(),
+            comment_anchors: Vec::new(),
         };
         let blocks = vec![LayoutBlock::Paragraph(para)];
         let (pages, _outlines) = paginate(
@@ -10347,6 +10528,7 @@ mod tests {
             reflow: None,
             content_offset_top: 0.0,
             spacing_context: crate::block::ParagraphSpacingContext::default(),
+            comment_anchors: Vec::new(),
         };
         let blocks = vec![LayoutBlock::Paragraph(para)];
         let (pages, _outlines) = paginate(
@@ -10435,6 +10617,7 @@ mod tests {
             reflow: None,
             content_offset_top: 0.0,
             spacing_context: crate::block::ParagraphSpacingContext::default(),
+            comment_anchors: Vec::new(),
         };
         let blocks = vec![LayoutBlock::Paragraph(para)];
         let (pages, _outlines) = paginate(
@@ -10498,6 +10681,7 @@ mod tests {
             reflow: None,
             content_offset_top: 0.0,
             spacing_context: crate::block::ParagraphSpacingContext::default(),
+            comment_anchors: Vec::new(),
         };
         let blocks = vec![LayoutBlock::Paragraph(para)];
         let (pages, _outlines) = paginate(
@@ -10547,6 +10731,7 @@ mod tests {
             reflow: None,
             content_offset_top: 0.0,
             spacing_context: crate::block::ParagraphSpacingContext::default(),
+            comment_anchors: Vec::new(),
         };
         let blocks = vec![LayoutBlock::Paragraph(para)];
         let (pages, _outlines) = paginate(
@@ -10591,6 +10776,7 @@ mod tests {
             reflow: None,
             content_offset_top: 0.0,
             spacing_context: crate::block::ParagraphSpacingContext::default(),
+            comment_anchors: Vec::new(),
         };
         let blocks = vec![LayoutBlock::Paragraph(para)];
         let (pages, _outlines) = paginate(
@@ -10730,6 +10916,7 @@ mod tests {
             reflow: None,
             content_offset_top: 0.0,
             spacing_context: crate::block::ParagraphSpacingContext::default(),
+            comment_anchors: Vec::new(),
         };
         let blocks = vec![LayoutBlock::Paragraph(para)];
         let (pages, _outlines) = paginate(
@@ -10781,6 +10968,7 @@ mod tests {
             reflow: None,
             content_offset_top: 0.0,
             spacing_context: crate::block::ParagraphSpacingContext::default(),
+            comment_anchors: Vec::new(),
         };
 
         let blocks = vec![LayoutBlock::Paragraph(para)];
@@ -10840,6 +11028,7 @@ mod tests {
             reflow: None,
             content_offset_top: 0.0,
             spacing_context: crate::block::ParagraphSpacingContext::default(),
+            comment_anchors: Vec::new(),
         };
 
         let blocks = vec![LayoutBlock::Paragraph(para)];
@@ -10904,6 +11093,7 @@ mod tests {
             reflow: None,
             content_offset_top: 0.0,
             spacing_context: crate::block::ParagraphSpacingContext::default(),
+            comment_anchors: Vec::new(),
         };
 
         let blocks = vec![LayoutBlock::Paragraph(para)];

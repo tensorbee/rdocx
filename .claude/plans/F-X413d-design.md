@@ -93,11 +93,11 @@ Expected to keep clean-document baselines unchanged and declare any intentional 
 
 ## Implementation checklist
 
-- [ ] Inspect Word oracle PDF geometry for `with_comments_clean`, `with_comments_tracking` and `tracking_without_comments` in `convert_1000`.
-- [ ] Implement Word-style comment margin scaling, anchor highlights, connectors and stacked comment balloons in `crates/rdocx-layout`.
-- [ ] Refine tracked-changes change bars, author colors, table revision visuals and deleted paragraph-break handling in `crates/rdocx-layout`.
-- [ ] Apply `Q-S962-09` CLI default revision-view decision in `crates/rdocx-cli`.
-- [ ] Add synthetic regressions, re-score `convert_1000`, delete temporary PDFs/PNGs, update HLDs, run `/microscope F-X413d --working` and `/verify --scoped F-X413d`.
+- [x] Inspect Word oracle PDF geometry for `with_comments_clean`, `with_comments_tracking` and `tracking_without_comments` in `convert_1000`.
+- [x] Implement Word-style comment margin scaling, anchor highlights, connectors and stacked comment balloons in `crates/rdocx-layout`.
+- [x] Refine tracked-changes change bars, author colors, table revision visuals and deleted paragraph-break handling in `crates/rdocx-layout`.
+- [x] Apply `Q-S962-09` CLI default revision-view decision in `crates/rdocx-cli`.
+- [x] Add synthetic regressions, re-score `convert_1000`, delete temporary PDFs/PNGs, update HLDs, run `/microscope F-X413d --working` and `/verify --scoped F-X413d`.
 
 ## Open questions
 
