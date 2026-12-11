@@ -6542,6 +6542,17 @@ marker beside distinct property slots protects ordinal provenance. A real
 malformed property preserves the original first error before projection.
 Physical pending and separately reopened settled packages protect Run parity.
 
+Protected-owner run-formatting regressions verify literal emitted-owner counts
+across `Run`, `Word` and `Character` granularity for hyperlinks (`1/1/1`),
+bookmarks (`1/1/1`), single-run inline content controls (`1/3/7`), two-run
+inline controls with raw shell gaps (`2/2/2`), shared-boundary and mixed
+cached-result Fields (`SB 1/1/1`, `SE 1/1/1`, `SM 2/2/2`, `MX 2/4/8`, `U 2/4/8`)
+and combined Field-plus-outer-control paragraphs (`3/5/9`). Every case validates
+pending save/reopen, independent `Accept` and `Reject` destinations, subsequent
+comparison against independent policy baselines yielding zero actual revisions,
+repeated resolution returning zero, original opaque attribute retention and
+atomic error priority on incompatible child controls.
+
 ## External Word render fidelity evidence
 
 Clean-document Word layout parity is verified both by deterministic synthetic

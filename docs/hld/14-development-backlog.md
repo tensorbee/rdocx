@@ -10632,8 +10632,12 @@ parser observation companion and an operation-private physical-part projection.
 Actual materialization, mask and namespace producers supply the copy receipts.
 The original bytes-only getter and old Results remain intact. Complete selected
 raw origin, whole-owner integrity, clone lifetime and resource accounting remain
-separate acceptance obligations. Implementation and qualification remain owned
-by F-X387, with Rust compatibility disclosure required before release.
+separate acceptance obligations. Supported direct `CT_RPr` changes in
+equal-content complex paragraphs (hyperlinks, bookmarks and controls),
+same-content inline content controls and cached Field results publish through
+the integrated `F-X386` `compared_run_xml` compositor with emitted-Field
+outer-control partitioning, diagnostic ordering (paragraph, run, child control)
+and atomic rollback on error.
 
 ### F-X388, Compare paragraph count and alignment changes inside table cells
 
