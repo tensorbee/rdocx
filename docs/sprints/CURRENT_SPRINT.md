@@ -35,10 +35,10 @@
 | F-X358 | Place ruby under its actual run owner and retain its imported base text | L | pending | - |
 | F-X345 | Write ruby text in Markdown conversion | S | pending | - |
 | F-X374 | Preserve companion ownership in Native document insertion | L | pending | - |
-| F-X387 | Track supported run formatting changes within protected owners | L | pending | - |
+| F-X387 | Track supported run formatting changes within protected owners | L | in-progress | gemini |
 | F-X384 | Preserve equivalent split text within controls fields and text boxes | L | pending | - |
 | F-X322 | Close the Word body baseline residuals at 11 and 24 pt | M | pending | - |
-| F-X377 | Qualify read-only process snapshots without setuid ownership assumptions | S | pending | - |
+| F-X377 | Qualify read-only process snapshots without setuid ownership assumptions | S | in-progress | gemini |
 | F-X394 | Bound saved-body edit work across qualified unchanged blocks | XL | pending | - |
 | F-X286 | Qualify and reduce memory footprint and retained history | L | pending | - |
 | F-X411 | Render zero-height and zero-width shapes as degenerate lines in PowerPoint | S | in-progress | gemini |
