@@ -40,8 +40,8 @@ regenerated, never hand-edited.
 | M22, Word depth | 12 | 12 | 0 | 0 |
 | M23, From-scratch business documents | 24 | 24 | 0 | 0 |
 | M24, Modern DOCX authoring completeness | 54 | 32 | 0 | 22 |
-| X, Cross-cutting | 446 | 404 | 1 | 37 |
-| **Total** | 777 | 686 | 1 | 86 |
+| X, Cross-cutting | 446 | 404 | 2 | 36 |
+| **Total** | 777 | 686 | 2 | 85 |
 <!-- AUTOGEN:backlog-summary END -->
 
 ## All F-IDs
@@ -1015,7 +1015,7 @@ HLD14 contract before adopting contributor changes.
 | F-X409 | Preserve imported row and cell cnfStyle payload during typed writes | S96.1 | M | done |
 
 | F-X410 | Preserve paragraph cnfStyle scalar identity through attributed replay | S96.1 | S | done |
-| F-X411 | Render zero-height and zero-width shapes as degenerate lines in PowerPoint | S96.2 | S | pending |
+| F-X411 | Render zero-height and zero-width shapes as degenerate lines in PowerPoint | S96.2 | S | in-progress |
 | F-X412 | Support EMF clipping paths and regions in the oxml-pdf EMF player | S96.2 | M | pending |
 | F-X413 | Reach top rank on neurotic_docx_bench 2026-12 across conversion, hostile inputs and redlines | S96.2 | M | pending |
 | F-X413a | Reproduce neurotic_docx_bench 2026-12 baseline and fix all 11 conversion failures | S96.2 | M | in-progress |
