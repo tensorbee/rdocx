@@ -981,7 +981,7 @@ HLD14 contract before adopting contributor changes.
 
 | F-X382 | Preserve namespace context through copied comment serialization | S96.1 | M | done |
 | F-X383 | Compare changed text leaves containing XML character references | S96.1 | M | done |
-| F-X384 | Preserve equivalent split text within controls fields and text boxes | S96.2 | L | in-progress |
+| F-X384 | Preserve equivalent split text within controls fields and text boxes | S96.2 | L | done |
 | F-X385 | Preserve source correlation for drawing runs at complex field boundaries | S96.1 | M | done |
 | F-X386 | Keep generated empty run properties from creating false resolved revisions | S96.1 | M | done |
 | F-X387 | Track supported run formatting changes within protected owners | S96.2 | L | done |
@@ -1022,7 +1022,7 @@ HLD14 contract before adopting contributor changes.
 | F-X413b | Close all 15 penalized hostile-input cells on neurotic_docx_bench bombs_2612 | S96.2 | L | done |
 | F-X413c | Close clean-document layout, font-metric and pagination gaps on convert_1000 | S96.2 | XL | done |
 | F-X413d | Match Word tracked-changes and comment-balloon PDF rendering on convert_1000 | S96.2 | L | done |
-| F-X413e | Qualify rdocx-cli compare, accept and reject on redline_1000 and bombs_2612 | S96.2 | L | pending |
+| F-X413e | Qualify rdocx-cli compare, accept and reject on redline_1000 and bombs_2612 | S96.2 | L | in-progress |
 | F-X414 | Expose chart axis log scaling, crossing position, rounded corners, fonts and legend placement | S96.2 | M | done |
 | F-X415 | Add typed per-series chart styling, markers and native trendlines | S96.2 | L | in-progress |
 | F-X416 | Expose rich headers and footers, paragraph bookmarks, field-char runs and left borders on the Word facade | S96.2 | M | in-progress |

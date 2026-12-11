@@ -36,7 +36,7 @@
 | F-X345 | Write ruby text in Markdown conversion | S | pending | - |
 | F-X374 | Preserve companion ownership in Native document insertion | L | pending | - |
 | F-X387 | Track supported run formatting changes within protected owners | L | done |  |
-| F-X384 | Preserve equivalent split text within controls fields and text boxes | L | in-progress | gemini |
+| F-X384 | Preserve equivalent split text within controls fields and text boxes | L | done |  |
 | F-X322 | Close the Word body baseline residuals at 11 and 24 pt | M | pending | - |
 | F-X377 | Qualify read-only process snapshots without setuid ownership assumptions | S | in-progress | gemini |
 | F-X394 | Bound saved-body edit work across qualified unchanged blocks | XL | pending | - |
@@ -47,7 +47,7 @@
 | F-X413b | Close all 15 penalized hostile-input cells on neurotic_docx_bench bombs_2612 | L | done |  |
 | F-X413c | Close clean-document layout, font-metric and pagination gaps on convert_1000 | XL | done |  |
 | F-X413d | Match Word tracked-changes and comment-balloon PDF rendering on convert_1000 | L | done |  |
-| F-X413e | Qualify rdocx-cli compare, accept and reject on redline_1000 and bombs_2612 | L | pending | - |
+| F-X413e | Qualify rdocx-cli compare, accept and reject on redline_1000 and bombs_2612 | L | in-progress | gemini |
 | F-X413 | Reach top rank on neurotic_docx_bench 2026-12 across conversion, hostile inputs and redlines | M | pending | - |
 | F-X414 | Expose chart axis log scaling, crossing position, rounded corners, fonts and legend placement | M | done |  |
 | F-X415 | Add typed per-series chart styling, markers and native trendlines | L | in-progress | gemini |
