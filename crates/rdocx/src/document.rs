@@ -22883,6 +22883,84 @@ fn paired_scoped_ranges(
     Ok(Some(ranges))
 }
 
+/// Locate checked physical text-box ranges in this exact raw source, sorted
+/// with strictly overlapping intervals merged and touching intervals kept
+/// separate.
+pub(crate) fn template_text_box_ranges(
+    xml: &[u8],
+    root_kind: StoryKind,
+    indices: &HashSet<usize>,
+) -> Result<Vec<Range<usize>>> {
+    if indices.is_empty() {
+        return Ok(Vec::new());
+    }
+    if !matches!(
+        root_kind,
+        StoryKind::Body | StoryKind::Header | StoryKind::Footer
+    ) {
+        return Err(Error::Other(
+            "invalid template: checked text-box raw source has no matching root owner".into(),
+        ));
+    }
+    let owners = scan_story_owners(xml, root_kind, false, None)?;
+    let root_count = owners
+        .iter()
+        .filter(|owner| owner.kind == root_kind)
+        .count();
+    if root_count == 0 {
+        return Err(Error::Other(
+            "invalid template: checked text-box raw source has no matching root owner".into(),
+        ));
+    }
+    if root_count > 1 {
+        return Err(Error::Other(
+            "invalid template: checked text-box raw source root owner is ambiguous".into(),
+        ));
+    }
+    let mut missing = indices.clone();
+    let mut selected = Vec::new();
+    for owner in &owners {
+        if owner.kind == StoryKind::TextBox && indices.contains(&owner.owner_index) {
+            if !missing.remove(&owner.owner_index) {
+                return Err(Error::Other(
+                    "invalid template: checked text-box owner index is ambiguous in current raw source"
+                        .into(),
+                ));
+            }
+            selected.push(owner);
+        }
+    }
+    if !missing.is_empty() {
+        return Err(Error::Other(
+            "invalid template: checked text-box owner was not found in current raw source".into(),
+        ));
+    }
+    let mut ranges = Vec::new();
+    for owner in selected {
+        ranges.push(owner.full.clone());
+        if let Some(paired) = paired_scoped_ranges(xml, owner, &owner.full, None)? {
+            ranges.extend(paired);
+        }
+    }
+    // Word writes one text box twice in AlternateContent, and a box can
+    // contain another. The raw walker accepts only a sorted list whose
+    // members do not overlap, so each strict overlap becomes one covering
+    // range. A range that merely touches the previous end stays separate.
+    ranges.retain(|range| range.start < range.end);
+    ranges.sort_by_key(|range| (range.start, std::cmp::Reverse(range.end)));
+    let mut covered: Vec<Range<usize>> = Vec::new();
+    for range in ranges {
+        if let Some(last) = covered.last_mut()
+            && range.start < last.end
+        {
+            last.end = last.end.max(range.end);
+        } else {
+            covered.push(range);
+        }
+    }
+    Ok(covered)
+}
+
 fn paired_scoped_edits(
     xml: &[u8],
     owner: &StoryOwnerSpan,

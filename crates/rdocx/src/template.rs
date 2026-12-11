@@ -2830,6 +2830,57 @@ fn inherit_template_callback_locations(
     Ok(())
 }
 
+type CheckedTextBoxParts = (
+    BTreeMap<String, HashSet<usize>>,
+    BTreeMap<String, Option<crate::StoryKind>>,
+);
+
+fn collect_checked_text_boxes(programs: &[TemplateProgram]) -> CheckedTextBoxParts {
+    fn visit(
+        program: &TemplateProgram,
+        parts: &mut BTreeMap<String, HashSet<usize>>,
+        roots: &mut BTreeMap<String, Option<crate::StoryKind>>,
+    ) {
+        let kind = program.story.kind();
+        if !matches!(
+            kind,
+            crate::StoryKind::TextBox | crate::StoryKind::TableCell
+        ) {
+            roots
+                .entry(program.part.clone())
+                .and_modify(|known| {
+                    if *known != Some(kind) {
+                        *known = None;
+                    }
+                })
+                .or_insert(Some(kind));
+        }
+        let physical_textbox = kind == crate::StoryKind::TextBox
+            && matches!(
+                Reader::from_reader(program.bytes()).read_event(),
+                Ok(Event::Start(ref start) | Event::Empty(ref start))
+                    if matches_local_name(start.name().as_ref(), b"txbxContent")
+            );
+        if physical_textbox {
+            parts
+                .entry(program.part.clone())
+                .or_default()
+                .insert(program.story.owner_index());
+        }
+        for item in &program.items {
+            for child in &item.children {
+                visit(child, parts, roots);
+            }
+        }
+    }
+    let mut checked = BTreeMap::new();
+    let mut roots = BTreeMap::new();
+    for program in programs {
+        visit(program, &mut checked, &mut roots);
+    }
+    (checked, roots)
+}
+
 fn prepare_unowned_textbox_edits<'a>(
     document: &Document,
     programs: &[TemplateProgram],
@@ -2840,54 +2891,22 @@ fn prepare_unowned_textbox_edits<'a>(
     lineage: &TemplateWordLineage<'a>,
     main_sources: &mut crate::document::TemplateMainSources,
 ) -> Result<(Vec<ScopedPartRewrite>, usize)> {
-    fn exclusions(
-        program: &TemplateProgram,
-        parts: &mut BTreeMap<String, Vec<std::ops::Range<usize>>>,
-    ) {
-        let physical_textbox = program.story.kind() == crate::StoryKind::TextBox
-            && matches!(Reader::from_reader(program.bytes()).read_event(), Ok(Event::Start(ref start) | Event::Empty(ref start)) if matches_local_name(start.name().as_ref(),b"txbxContent"));
-        if physical_textbox {
-            parts
-                .entry(program.part.clone())
-                .or_default()
-                .extend(program.ranges.iter().cloned());
-        }
-        for item in &program.items {
-            for child in &item.children {
-                exclusions(child, parts);
-            }
-        }
-    }
-    let mut excluded = BTreeMap::new();
-    for program in programs {
-        exclusions(program, &mut excluded);
-    }
+    let (checked, roots) = collect_checked_text_boxes(programs);
     let mut edits = Vec::new();
     let mut count = 0;
     for (part, original) in
         document.template_raw_sources_scoped(operation, lineage, main_sources)?
     {
-        let ranges = excluded.entry(part.clone()).or_default();
-        // Word writes one text box twice, and a box can contain another.
-        // Those physical ranges overlap. The raw walker accepts only a
-        // sorted list whose members do not overlap, so each overlap becomes
-        // one covering range. A range that merely touches the previous end
-        // stays separate.
-        ranges.retain(|range| range.start < range.end);
-        ranges.sort_by_key(|range| (range.start, std::cmp::Reverse(range.end)));
-        let mut covered: Vec<std::ops::Range<usize>> = Vec::new();
-        for range in ranges.iter().cloned() {
-            if let Some(last) = covered.last_mut()
-                && range.start < last.end
-            {
-                last.end = last.end.max(range.end);
-            } else {
-                covered.push(range);
-            }
-        }
-        *ranges = covered;
+        let ranges = if let Some(indices) = checked.get(&part) {
+            let root = roots.get(&part).copied().flatten().ok_or_else(|| {
+                template_error("checked text-box root correspondence is missing or ambiguous")
+            })?;
+            crate::document::template_text_box_ranges(original.as_bytes(), root, indices)?
+        } else {
+            Vec::new()
+        };
         let (discovered, _, sources) =
-            operation.replace_original_template_literals(&original, ranges, &[])?;
+            operation.replace_original_template_literals(&original, &ranges, &[])?;
         let mut operands = BTreeMap::<String, (String, Vec<&'a Value>)>::new();
         for source in sources {
             for token in scalar_tokens(&source, versioned)? {
@@ -2946,7 +2965,7 @@ fn prepare_unowned_textbox_edits<'a>(
             })
             .collect::<Vec<_>>();
         let (rendered, _, _) =
-            operation.replace_original_template_literals(&discovered, ranges, &operands)?;
+            operation.replace_original_template_literals(&discovered, &ranges, &operands)?;
         if rendered.as_bytes() != original.as_bytes() {
             let retained = operation.repeat_source(&original)?;
             let original = operation.finish_source(retained)?;
@@ -10463,4 +10482,354 @@ fn s961_batch3_c1_s4_unrelated_comment_on_outside_reference_paragraph_succeeds()
             .iter()
             .any(|c| c.text().contains("Loop range note"))
     );
+}
+
+#[cfg(test)]
+#[test]
+fn fx338_locator_resolves_checked_indices_merges_overlaps_and_preserves_touching() {
+    use crate::StoryKind;
+    use crate::document::template_text_box_ranges;
+
+    const W: &str = r#"xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:v="urn:schemas-microsoft-com:vml" xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing" xmlns:wps="http://schemas.microsoft.com/office/word/2010/wordprocessingShape" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006""#;
+
+    // Empty index set succeeds without scanning or requiring a root.
+    assert!(
+        template_text_box_ranges(b"not xml at all", StoryKind::Body, &HashSet::new())
+            .unwrap()
+            .is_empty()
+    );
+
+    // Non-root kinds (TextBox, Footnote) and absent/ambiguous roots fail with named template errors.
+    let single_box = format!(
+        r#"<w:document {W}><w:body><w:p><w:r><w:t>prefix é λ</w:t></w:r><w:r><w:pict><v:shape id="B0"><v:textbox><w:txbxContent><w:p><w:r><w:t>inside</w:t></w:r></w:p></w:txbxContent></v:textbox></v:shape></w:pict></w:r></w:p></w:body></w:document>"#
+    );
+    let idx0: HashSet<usize> = [0].into_iter().collect();
+    let idx01: HashSet<usize> = [0, 1].into_iter().collect();
+
+    let err = template_text_box_ranges(single_box.as_bytes(), StoryKind::TextBox, &idx0)
+        .expect_err("TextBox is not a valid raw root");
+    assert!(
+        err.to_string()
+            .contains("checked text-box raw source has no matching root owner"),
+        "unexpected error: {err}"
+    );
+    let err = template_text_box_ranges(single_box.as_bytes(), StoryKind::Header, &idx0)
+        .expect_err("Header root missing from document.xml");
+    assert!(
+        err.to_string()
+            .contains("checked text-box raw source has no matching root owner"),
+        "unexpected error: {err}"
+    );
+    let dup_roots = format!(
+        r#"<w:document {W}><w:body><w:p><w:r><w:pict><v:shape id="B0"><v:textbox><w:txbxContent><w:p/></w:txbxContent></v:textbox></v:shape></w:pict></w:r></w:p></w:body><w:body/></w:document>"#
+    );
+    let err = template_text_box_ranges(dup_roots.as_bytes(), StoryKind::Body, &idx0)
+        .expect_err("multiple root owners must fail");
+    assert!(
+        err.to_string()
+            .contains("checked text-box raw source root owner is ambiguous"),
+        "unexpected error: {err}"
+    );
+    let err = template_text_box_ranges(single_box.as_bytes(), StoryKind::Body, &idx01)
+        .expect_err("missing index 1 must fail");
+    assert!(
+        err.to_string()
+            .contains("checked text-box owner was not found in current raw source"),
+        "unexpected error: {err}"
+    );
+
+    // Multibyte prefix and UTF-8 BOM both yield exact physical byte slices.
+    for bom in [false, true] {
+        let mut bytes = if bom {
+            b"\xef\xbb\xbf".to_vec()
+        } else {
+            Vec::new()
+        };
+        bytes.extend_from_slice(single_box.as_bytes());
+        let ranges = template_text_box_ranges(&bytes, StoryKind::Body, &idx0).unwrap();
+        assert_eq!(ranges.len(), 1);
+        assert_eq!(
+            &bytes[ranges[0].clone()],
+            b"<w:txbxContent><w:p><w:r><w:t>inside</w:t></w:r></w:p></w:txbxContent>"
+        );
+    }
+
+    // Foreign-namespace txbxContent is never admitted as a checked Word owner.
+    let foreign_only = format!(
+        r#"<w:document {W} xmlns:x="urn:example:foreign"><w:body><w:p><w:r><w:pict><v:shape id="F0"><v:textbox><x:txbxContent><w:p><w:r><w:t>foreign</w:t></w:r></w:p></x:txbxContent></v:textbox></v:shape></w:pict></w:r></w:p></w:body></w:document>"#
+    );
+    let err = template_text_box_ranges(foreign_only.as_bytes(), StoryKind::Body, &idx0)
+        .expect_err("foreign txbxContent must not match checked owner");
+    assert!(
+        err.to_string()
+            .contains("checked text-box owner was not found in current raw source"),
+        "unexpected error: {err}"
+    );
+
+    // Nested checked boxes merge strictly overlapping intervals into the outer box range.
+    let nested = format!(
+        r#"<w:document {W}><w:body><w:p><w:r><w:pict><v:shape id="Outer"><v:textbox><w:txbxContent><w:p><w:r><w:pict><v:shape id="Inner"><v:textbox><w:txbxContent><w:p><w:r><w:t>inner</w:t></w:r></w:p></w:txbxContent></v:textbox></v:shape></w:pict></w:r></w:p></w:txbxContent></v:textbox></v:shape></w:pict></w:r></w:p></w:body></w:document>"#
+    );
+    let merged = template_text_box_ranges(nested.as_bytes(), StoryKind::Body, &idx01).unwrap();
+    assert_eq!(merged.len(), 1);
+    let outer_start = nested.find("<w:txbxContent>").unwrap();
+    let outer_end = nested.rfind("</w:txbxContent>").unwrap() + "</w:txbxContent>".len();
+    assert_eq!(merged[0], outer_start..outer_end);
+
+    // Touching adjacent checked boxes (a..b and b..c) stay separate.
+    let touching = format!(
+        r#"<w:document {W}><w:body><w:p><w:r><w:pict><v:shape id="Adj"><v:textbox><w:txbxContent><w:p><w:r><w:t>first</w:t></w:r></w:p></w:txbxContent><w:txbxContent><w:p><w:r><w:t>second</w:t></w:r></w:p></w:txbxContent></v:textbox></v:shape></w:pict></w:r></w:p></w:body></w:document>"#
+    );
+    let separate = template_text_box_ranges(touching.as_bytes(), StoryKind::Body, &idx01).unwrap();
+    assert_eq!(separate.len(), 2);
+    assert_eq!(separate[0].end, separate[1].start);
+    assert_eq!(
+        &touching.as_bytes()[separate[0].clone()],
+        b"<w:txbxContent><w:p><w:r><w:t>first</w:t></w:r></w:p></w:txbxContent>"
+    );
+    assert_eq!(
+        &touching.as_bytes()[separate[1].clone()],
+        b"<w:txbxContent><w:p><w:r><w:t>second</w:t></w:r></w:p></w:txbxContent>"
+    );
+
+    // Paired mc:AlternateContent returns both Choice and Fallback txbxContent spans.
+    let ac = format!(
+        r#"<w:document {W}><w:body><w:p><w:r><mc:AlternateContent><mc:Choice Requires="wps"><w:drawing><wp:anchor distT="0" distB="0" distL="0" distR="0" simplePos="0" relativeHeight="1" behindDoc="0" locked="0" layoutInCell="1" allowOverlap="1"><wp:simplePos x="0" y="0"/><wp:positionH relativeFrom="column"><wp:posOffset>0</wp:posOffset></wp:positionH><wp:positionV relativeFrom="paragraph"><wp:posOffset>0</wp:posOffset></wp:positionV><wp:extent cx="100" cy="100"/><wp:wrapNone/><wp:docPr id="40" name="Box"/><a:graphic><a:graphicData uri="http://schemas.openxmlformats.org/office/word/2010/wordprocessingShape"><wps:wsp><wps:txbx><w:txbxContent><w:p><w:r><w:t>pair</w:t></w:r></w:p></w:txbxContent></wps:txbx><wps:bodyPr/></wps:wsp></a:graphicData></a:graphic></wp:anchor></w:drawing></mc:Choice><mc:Fallback><w:pict><v:shape id="Box1"><v:textbox><w:txbxContent><w:p><w:r><w:t>pair</w:t></w:r></w:p></w:txbxContent></v:textbox></v:shape></w:pict></mc:Fallback></mc:AlternateContent></w:r></w:p></w:body></w:document>"#
+    );
+    let paired = template_text_box_ranges(ac.as_bytes(), StoryKind::Body, &idx0).unwrap();
+    assert_eq!(paired.len(), 2);
+    assert!(paired[0].end < paired[1].start);
+    assert_eq!(
+        &ac.as_bytes()[paired[0].clone()],
+        b"<w:txbxContent><w:p><w:r><w:t>pair</w:t></w:r></w:p></w:txbxContent>"
+    );
+    assert_eq!(
+        &ac.as_bytes()[paired[1].clone()],
+        b"<w:txbxContent><w:p><w:r><w:t>pair</w:t></w:r></w:p></w:txbxContent>"
+    );
+
+    // Asymmetric AlternateContent branches propagate the existing pairing refusal.
+    let asymmetric = ac.replacen(">pair<", ">different<", 1);
+    let err = template_text_box_ranges(asymmetric.as_bytes(), StoryKind::Body, &idx0)
+        .expect_err("asymmetric paired branches must fail");
+    assert!(
+        err.to_string().contains("asymmetric"),
+        "unexpected error: {err}"
+    );
+}
+
+#[cfg(test)]
+#[test]
+fn fx338_collector_tracks_roots_sticky_conflicts_and_skips_non_physical_textbox_children() {
+    use crate::{ContentLocation, StoryId, StoryItemKind, StoryKind};
+
+    let make_program =
+        |kind: StoryKind, part: &str, index: usize, raw: &[u8], children: Vec<TemplateProgram>| {
+            let items = if children.is_empty() {
+                Vec::new()
+            } else {
+                vec![TemplateProgramItem {
+                    location: ContentLocation::new(
+                        StoryId::new(kind, part, index),
+                        StoryItemKind::Paragraph,
+                        vec![0],
+                    ),
+                    body_slot: None,
+                    direct_body_slot: None,
+                    original_body_slot: None,
+                    range: 0..raw.len(),
+                    kind: TemplateItemKind::Source(StoryItemKind::Paragraph),
+                    field_owned: false,
+                    marker_unsafe: false,
+                    raw: raw.to_vec(),
+                    scope: BTreeMap::new(),
+                    children,
+                }]
+            };
+            TemplateProgram {
+                story: StoryId::new(kind, part, index),
+                part: part.to_owned(),
+                ranges: std::iter::once(0..raw.len()).collect(),
+                content: TemplateProgramContent::Bytes(raw.to_vec()),
+                original_main: None,
+                scope: BTreeMap::new(),
+                required_paragraph: kind == StoryKind::TableCell,
+                table_rows: false,
+                items,
+            }
+        };
+
+    // Nested physical TextBox (index 1) plus non-physical TextBox child (<w:sdt>, index 9)
+    // and TableCell (must not overwrite root kind).
+    let non_physical_sdt = make_program(
+        StoryKind::TextBox,
+        "/word/document.xml",
+        9,
+        b"<w:sdt><w:sdtContent/></w:sdt>",
+        Vec::new(),
+    );
+    let physical_box = make_program(
+        StoryKind::TextBox,
+        "/word/document.xml",
+        1,
+        b"<w:txbxContent><w:p/></w:txbxContent>",
+        vec![non_physical_sdt],
+    );
+    let cell = make_program(
+        StoryKind::TableCell,
+        "/word/document.xml",
+        0,
+        b"<w:tc><w:p/></w:tc>",
+        vec![physical_box],
+    );
+    let body = make_program(
+        StoryKind::Body,
+        "/word/document.xml",
+        0,
+        b"<w:body/>",
+        vec![cell],
+    );
+    // Sticky conflict: Body -> Header -> Body on the same part stays None.
+    let conflict_a = make_program(
+        StoryKind::Body,
+        "/word/conflict.xml",
+        0,
+        b"<w:body/>",
+        Vec::new(),
+    );
+    let conflict_b = make_program(
+        StoryKind::Header,
+        "/word/conflict.xml",
+        0,
+        b"<w:hdr/>",
+        Vec::new(),
+    );
+    let conflict_c = make_program(
+        StoryKind::Body,
+        "/word/conflict.xml",
+        0,
+        b"<w:body/>",
+        Vec::new(),
+    );
+    // Orphan TextBox without any root program for its part.
+    let orphan_box = make_program(
+        StoryKind::TextBox,
+        "/word/orphan.xml",
+        0,
+        b"<w:txbxContent/>",
+        Vec::new(),
+    );
+    // Footnote program for an unvisited related part.
+    let footnote = make_program(
+        StoryKind::Footnote,
+        "/word/footnotes.xml",
+        0,
+        b"<w:footnote/>",
+        Vec::new(),
+    );
+
+    let (checked, roots) = collect_checked_text_boxes(&[
+        body, conflict_a, conflict_b, conflict_c, orphan_box, footnote,
+    ]);
+    assert_eq!(
+        checked.get("/word/document.xml"),
+        Some(&[1usize].into_iter().collect())
+    );
+    assert_eq!(
+        roots.get("/word/document.xml").copied().flatten(),
+        Some(StoryKind::Body)
+    );
+    assert_eq!(roots.get("/word/conflict.xml").copied(), Some(None));
+    assert_eq!(roots.get("/word/orphan.xml"), None);
+    assert_eq!(
+        checked.get("/word/orphan.xml"),
+        Some(&[0usize].into_iter().collect())
+    );
+    assert_eq!(
+        roots.get("/word/footnotes.xml").copied().flatten(),
+        Some(StoryKind::Footnote)
+    );
+}
+
+#[cfg(test)]
+#[test]
+fn fx338_repeated_visit_same_header_part_recomputes_per_visit() {
+    use oxml_opc::OpcPackage;
+    use std::io::Cursor;
+
+    let mut seed = Document::new();
+    seed.add_paragraph("Body untouched");
+    seed.set_header("HDR_PLACEHOLDER");
+    let mut package = OpcPackage::from_reader(Cursor::new(seed.to_bytes().unwrap())).unwrap();
+    let header_part = package
+        .parts
+        .keys()
+        .find(|name| name.starts_with("/word/header") && name.ends_with(".xml"))
+        .unwrap()
+        .clone();
+    let header_target = header_part
+        .strip_prefix("/word/")
+        .unwrap_or(&header_part)
+        .to_owned();
+    let rels = package.get_or_create_part_rels("/word/document.xml");
+    let second_rid = rels.add(oxml_opc::relationship::rel_types::HEADER, &header_target);
+    let main_xml =
+        String::from_utf8(package.get_part("/word/document.xml").unwrap().to_vec()).unwrap();
+    let sect_open = main_xml.rfind("<w:sectPr").unwrap();
+    let sect_start = sect_open + main_xml[sect_open..].find('>').unwrap() + 1;
+    let updated_main = format!(
+        "{}<w:headerReference w:type=\"first\" r:id=\"{second_rid}\"/>{}",
+        &main_xml[..sect_start],
+        &main_xml[sect_start..]
+    );
+    package.set_part("/word/document.xml", updated_main.into_bytes());
+
+    let hdr_xml = String::from_utf8(package.get_part(&header_part).unwrap().to_vec()).unwrap();
+    let hdr_open = hdr_xml.find("<w:hdr").unwrap();
+    let hdr_start = hdr_open + hdr_xml[hdr_open..].find('>').unwrap() + 1;
+    let hdr_end = hdr_xml.rfind("</w:hdr>").unwrap();
+    let box_xml = r#"<w:p><w:r><w:pict xmlns:v="urn:schemas-microsoft-com:vml"><v:shape id="HBox"><v:textbox><w:txbxContent><w:p><w:r><w:t>{% for item in items %}</w:t></w:r></w:p><w:p><w:r><w:t>{{ item }}</w:t></w:r></w:p><w:p><w:r><w:t>{% endfor %}</w:t></w:r></w:p></w:txbxContent></v:textbox></v:shape></w:pict></w:r></w:p>"#;
+    let updated_hdr = format!(
+        "{}{}{}",
+        &hdr_xml[..hdr_start],
+        box_xml,
+        &hdr_xml[hdr_end..]
+    );
+    package.set_part(&header_part, updated_hdr.into_bytes());
+
+    let mut out = Cursor::new(Vec::new());
+    package.write_to(&mut out).unwrap();
+    let bytes = out.into_inner();
+
+    let mut doc = Document::from_bytes(&bytes).unwrap();
+    let same_part_visits = doc
+        .header_footer_rel_ids()
+        .into_iter()
+        .filter(|(rid, is_header)| {
+            *is_header
+                && doc
+                    .package
+                    .get_part_rels("/word/document.xml")
+                    .is_some_and(|rels| {
+                        rels.items
+                            .iter()
+                            .any(|rel| rel.id == *rid && rel.target == header_target)
+                    })
+        })
+        .count();
+    assert_eq!(
+        same_part_visits, 2,
+        "two distinct header rel IDs must target the same header part"
+    );
+    let data = serde_json::json!({ "items": ["alpha", "beta"] });
+    let count = doc.render_template_versioned(&data, 1).unwrap();
+    assert_eq!(count, 2);
+
+    let mut reopened = Document::from_bytes(&doc.to_bytes().unwrap()).unwrap();
+    let saved_pkg = OpcPackage::from_reader(Cursor::new(reopened.to_bytes().unwrap())).unwrap();
+    let final_hdr = String::from_utf8(saved_pkg.get_part(&header_part).unwrap().to_vec()).unwrap();
+    assert!(final_hdr.contains("alpha"));
+    assert!(final_hdr.contains("beta"));
+    assert!(!final_hdr.contains("{{"));
+    assert!(!final_hdr.contains("{%"));
 }

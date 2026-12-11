@@ -428316,3 +428316,795 @@ fn fx384_equivalent_split_negative_controls_and_real_edits() {
         "different docDefaults under same styleId must not silently coalesce as 0-revision no-op"
     );
 }
+
+fn fx338_p(text: &str) -> String {
+    format!("<w:p><w:r><w:t>{text}</w:t></w:r></w:p>")
+}
+
+fn fx338_vml_box(id: &str, content: &str) -> String {
+    format!(
+        r#"<w:pict xmlns:v="urn:schemas-microsoft-com:vml"><v:shape id="{id}" style="width:100pt;height:50pt"><v:textbox><w:txbxContent>{content}</w:txbxContent></v:textbox></v:shape></w:pict>"#
+    )
+}
+
+fn fx338_drawing_box(id: u32, content: &str) -> String {
+    format!(
+        r#"<w:drawing xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing" xmlns:wps="http://schemas.microsoft.com/office/word/2010/wordprocessingShape" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><wp:anchor distT="0" distB="0" distL="0" distR="0" simplePos="0" relativeHeight="1" behindDoc="0" locked="0" layoutInCell="1" allowOverlap="1"><wp:simplePos x="0" y="0"/><wp:positionH relativeFrom="column"><wp:posOffset>0</wp:posOffset></wp:positionH><wp:positionV relativeFrom="paragraph"><wp:posOffset>0</wp:posOffset></wp:positionV><wp:extent cx="100" cy="100"/><wp:wrapNone/><wp:docPr id="{id}" name="Box{id}"/><a:graphic><a:graphicData uri="http://schemas.openxmlformats.org/office/word/2010/wordprocessingShape"><wps:wsp><wps:txbx><w:txbxContent>{content}</w:txbxContent></wps:txbx><wps:bodyPr/></wps:wsp></a:graphicData></a:graphic></wp:anchor></w:drawing>"#
+    )
+}
+
+fn fx338_alternate_box(id: u32, vml_id: &str, content: &str) -> String {
+    let choice = fx338_drawing_box(id, content);
+    let fallback = fx338_vml_box(vml_id, content);
+    format!(
+        r#"<mc:AlternateContent xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006" xmlns:wps="http://schemas.microsoft.com/office/word/2010/wordprocessingShape"><mc:Choice Requires="wps">{choice}</mc:Choice><mc:Fallback>{fallback}</mc:Fallback></mc:AlternateContent>"#
+    )
+}
+
+fn fx338_object_box(id: &str, content: &str) -> String {
+    format!(
+        r#"<w:object xmlns:v="urn:schemas-microsoft-com:vml"><v:shape id="{id}" style="width:100pt;height:50pt"><v:textbox><w:txbxContent>{content}</w:txbxContent></v:textbox></v:shape></w:object>"#
+    )
+}
+
+fn fx338_build_doc(part_kind: &str, payload: &str) -> (Vec<u8>, String) {
+    let mut seed = Document::new();
+    seed.add_paragraph("unrelated body");
+    if part_kind == "header" {
+        seed.set_header("HEADER_SEED");
+    } else if part_kind == "footer" {
+        seed.set_footer("FOOTER_SEED");
+    }
+    let mut package =
+        oxml_opc::OpcPackage::from_reader(std::io::Cursor::new(seed.to_bytes().unwrap())).unwrap();
+    let part = match part_kind {
+        "body" => "/word/document.xml".to_owned(),
+        "header" => package
+            .parts
+            .keys()
+            .find(|name| name.starts_with("/word/header") && name.ends_with(".xml"))
+            .unwrap()
+            .clone(),
+        "footer" => package
+            .parts
+            .keys()
+            .find(|name| name.starts_with("/word/footer") && name.ends_with(".xml"))
+            .unwrap()
+            .clone(),
+        other => panic!("unexpected part kind {other}"),
+    };
+    let xml = String::from_utf8(package.get_part(&part).unwrap().to_vec()).unwrap();
+    let (start, end) = match part_kind {
+        "body" => (
+            xml.find("<w:body>").unwrap() + "<w:body>".len(),
+            xml.rfind("<w:sectPr").unwrap(),
+        ),
+        "header" => {
+            let at = xml.find("<w:hdr").unwrap();
+            (
+                at + xml[at..].find('>').unwrap() + 1,
+                xml.rfind("</w:hdr>").unwrap(),
+            )
+        }
+        "footer" => {
+            let at = xml.find("<w:ftr").unwrap();
+            (
+                at + xml[at..].find('>').unwrap() + 1,
+                xml.rfind("</w:ftr>").unwrap(),
+            )
+        }
+        _ => unreachable!(),
+    };
+    let updated = format!("{}{}{}", &xml[..start], payload, &xml[end..]);
+    package.set_part(&part, updated.into_bytes());
+    let mut out = std::io::Cursor::new(Vec::new());
+    package.write_to(&mut out).unwrap();
+    (out.into_inner(), part)
+}
+
+fn fx338_extract_box_texts(xml: &[u8]) -> Vec<String> {
+    use quick_xml::name::ResolveResult;
+    let mut reader = quick_xml::NsReader::from_reader(xml);
+    let mut boxes: Vec<Vec<String>> = Vec::new();
+    let mut active = Vec::new();
+    let mut current: Vec<String> = Vec::new();
+    let mut in_text = 0usize;
+    loop {
+        let (ns, event) = reader.read_resolved_event().unwrap();
+        let word = matches!(ns, ResolveResult::Bound(name) if name.as_ref() == W_NS.as_bytes());
+        match event {
+            XmlEvent::Start(element) => {
+                if word && element.local_name().as_ref() == b"txbxContent" {
+                    let index = boxes.len();
+                    boxes.push(Vec::new());
+                    current.push(String::new());
+                    active.push(index);
+                }
+                if word && element.local_name().as_ref() == b"t" {
+                    in_text += 1;
+                }
+            }
+            XmlEvent::Text(text) if in_text > 0 => {
+                let decoded = text.decode().unwrap();
+                for &index in &active {
+                    current[index].push_str(&decoded);
+                }
+            }
+            XmlEvent::End(element) => {
+                if word && element.local_name().as_ref() == b"t" {
+                    in_text -= 1;
+                }
+                if word && element.local_name().as_ref() == b"p" {
+                    for &index in &active {
+                        let paragraph = std::mem::take(&mut current[index]);
+                        if !paragraph.is_empty() {
+                            boxes[index].push(paragraph);
+                        }
+                    }
+                }
+                if word && element.local_name().as_ref() == b"txbxContent" {
+                    active.pop();
+                }
+            }
+            XmlEvent::Eof => break,
+            _ => {}
+        }
+    }
+    boxes.into_iter().map(|paras| paras.join("|")).collect()
+}
+
+fn fx338_extract_box_bold_counts(xml: &[u8]) -> Vec<usize> {
+    use quick_xml::name::ResolveResult;
+    let mut reader = quick_xml::NsReader::from_reader(xml);
+    let mut counts: Vec<usize> = Vec::new();
+    let mut active = Vec::new();
+    loop {
+        let (ns, event) = reader.read_resolved_event().unwrap();
+        let word = matches!(ns, ResolveResult::Bound(name) if name.as_ref() == W_NS.as_bytes());
+        match event {
+            XmlEvent::Start(element) => {
+                if word && element.local_name().as_ref() == b"txbxContent" {
+                    let index = counts.len();
+                    counts.push(0);
+                    active.push(index);
+                } else if word && element.local_name().as_ref() == b"b" {
+                    for &index in &active {
+                        counts[index] += 1;
+                    }
+                }
+            }
+            XmlEvent::Empty(element) => {
+                if word && element.local_name().as_ref() == b"b" {
+                    for &index in &active {
+                        counts[index] += 1;
+                    }
+                }
+            }
+            XmlEvent::End(element) => {
+                if word && element.local_name().as_ref() == b"txbxContent" {
+                    active.pop();
+                }
+            }
+            XmlEvent::Eof => break,
+            _ => {}
+        }
+    }
+    counts
+}
+
+fn fx338_part_xml(doc_bytes: &[u8], part: &str) -> Vec<u8> {
+    let package = oxml_opc::OpcPackage::from_reader(std::io::Cursor::new(doc_bytes)).unwrap();
+    package.get_part(part).unwrap().to_vec()
+}
+
+#[test]
+fn fx338_a1_a2_checked_vml_drawing_and_alternate_content_expand_across_routes_and_counts() {
+    let ranged_content = format!(
+        "{}{}{}{}",
+        fx338_p("{{ title }}"),
+        fx338_p("{% for item in items %}"),
+        fx338_p("{{ item }}"),
+        fx338_p("{% endfor %}")
+    );
+    let loop_only_content = format!(
+        "{}{}{}{}{}{}",
+        fx338_p("{% if show %}"),
+        fx338_p("SHOW"),
+        fx338_p("{% endif %}"),
+        fx338_p("{% for item in items %}"),
+        fx338_p("{{ item }}"),
+        fx338_p("{% endfor %}")
+    );
+
+    // A1 & A2: VML, DrawingML, AlternateContent in body (beside text + own paragraph), header, footer
+    // with 0, 1, 2, 3 items across v1, legacy, formatter.
+    for part_kind in ["body", "header", "footer"] {
+        for carrier in ["vml", "drawing", "alternate"] {
+            let box_xml = match carrier {
+                "vml" => fx338_vml_box("BoxV1", &ranged_content),
+                "drawing" => fx338_drawing_box(40, &ranged_content),
+                "alternate" => fx338_alternate_box(41, "BoxA1", &ranged_content),
+                _ => unreachable!(),
+            };
+            // Prefix with multibyte text in same paragraph so offsets are shifted.
+            let payload = format!(
+                "<w:p><w:r><w:t>prefix é λ</w:t></w:r><w:r>{box_xml}</w:r></w:p>{}",
+                fx338_p("after")
+            );
+            let (bytes, part) = fx338_build_doc(part_kind, &payload);
+            let original = Document::from_bytes(&bytes).unwrap();
+            let orig_snapshots = original.story_item_snapshots().unwrap();
+            let title_loc = orig_snapshots
+                .iter()
+                .find(|snap| {
+                    snap.location().story().kind() == StoryKind::TextBox
+                        && snap.location().story().part_name() == part
+                        && snap.text().is_some_and(|text| text == "{{ title }}")
+                })
+                .unwrap()
+                .location()
+                .clone();
+            let item_loc = orig_snapshots
+                .iter()
+                .find(|snap| {
+                    snap.location().story().kind() == StoryKind::TextBox
+                        && snap.location().story().part_name() == part
+                        && snap.text().is_some_and(|text| text == "{{ item }}")
+                })
+                .unwrap()
+                .location()
+                .clone();
+
+            for items in [
+                vec![],
+                vec!["one"],
+                vec!["one", "two"],
+                vec!["one", "two", "three"],
+            ] {
+                let data = serde_json::json!({ "title": "TITLE", "items": items });
+                let expected_box = if items.is_empty() {
+                    "TITLE".to_owned()
+                } else {
+                    format!("TITLE|{}", items.join("|"))
+                };
+                let expected_boxes = if carrier == "alternate" {
+                    vec![expected_box.clone(), expected_box.clone()]
+                } else {
+                    vec![expected_box.clone()]
+                };
+                let expected_count = 1 + items.len();
+
+                for route in ["v1", "legacy", "formatter"] {
+                    let mut doc = Document::from_bytes(&bytes).unwrap();
+                    let mut calls = Vec::new();
+                    let count = match route {
+                        "v1" => doc.render_template_versioned(&data, 1).unwrap(),
+                        "legacy" => doc.render_template(&data).unwrap(),
+                        "formatter" => doc
+                            .render_template_with_formatter(&data, &mut |ctx, formatted| {
+                                calls.push((
+                                    ctx.location.clone(),
+                                    ctx.path.to_owned(),
+                                    ctx.occurrence,
+                                    formatted.text.clone(),
+                                ));
+                                let rpr = CT_RPr {
+                                    bold: Some(true),
+                                    ..Default::default()
+                                };
+                                formatted.run_properties = Some(rpr);
+                                Ok(())
+                            })
+                            .unwrap(),
+                        _ => unreachable!(),
+                    };
+                    assert_eq!(
+                        count,
+                        expected_count,
+                        "{part_kind}/{carrier}/{route}/n={}",
+                        items.len()
+                    );
+
+                    let saved = doc.to_bytes().unwrap();
+                    let mut reopened = Document::from_bytes(&saved).unwrap();
+                    let reopened_bytes = reopened.to_bytes().unwrap();
+                    let part_bytes = fx338_part_xml(&reopened_bytes, &part);
+                    let part_str = String::from_utf8_lossy(&part_bytes);
+                    assert!(
+                        !part_str.contains("{{") && !part_str.contains("{%"),
+                        "leftover template markers in {part_kind}/{carrier}/{route}"
+                    );
+                    assert_eq!(
+                        fx338_extract_box_texts(&part_bytes),
+                        expected_boxes,
+                        "box texts mismatch in {part_kind}/{carrier}/{route}/n={}",
+                        items.len()
+                    );
+                    if carrier == "vml" || carrier == "alternate" {
+                        let expected_id = if carrier == "vml" { "BoxV1" } else { "BoxA1" };
+                        assert!(part_str.contains(expected_id));
+                    }
+                    if carrier == "drawing" || carrier == "alternate" {
+                        let expected_name = if carrier == "drawing" {
+                            "Box40"
+                        } else {
+                            "Box41"
+                        };
+                        assert!(part_str.contains(expected_name));
+                    }
+                    if route == "formatter" {
+                        // Once per logical occurrence: AlternateContent does not duplicate callbacks.
+                        assert_eq!(calls.len(), expected_count);
+                        assert_eq!(calls[0].0, title_loc);
+                        assert_eq!(calls[0].1, "title");
+                        assert_eq!(calls[0].2, 0);
+                        for (idx, expected_item) in items.iter().enumerate() {
+                            assert_eq!(calls[idx + 1].0, item_loc);
+                            assert_eq!(calls[idx + 1].1, "item");
+                            assert_eq!(calls[idx + 1].2, idx + 1);
+                            assert_eq!(calls[idx + 1].3, *expected_item);
+                        }
+                        assert_eq!(
+                            fx338_extract_box_bold_counts(&part_bytes),
+                            vec![expected_count; expected_boxes.len()],
+                            "formatter bold run properties must publish to every box copy in {part_kind}/{carrier}/n={}",
+                            items.len()
+                        );
+                    } else {
+                        assert_eq!(
+                            fx338_extract_box_bold_counts(&part_bytes),
+                            vec![0; expected_boxes.len()],
+                            "non-formatter routes must not invent bold run properties in {part_kind}/{carrier}/{route}"
+                        );
+                    }
+                }
+            }
+        }
+    }
+
+    // Loop-only and conditional (own-paragraph box + two shifted sibling boxes).
+    let sibling_payload = format!(
+        "<w:p><w:r>{}</w:r></w:p><w:p><w:r><w:t>padding shifted offset αβγδεζ</w:t></w:r><w:r>{}</w:r></w:p>",
+        fx338_drawing_box(50, &loop_only_content),
+        fx338_vml_box(
+            "Sib2",
+            &format!(
+                "{}{}{}",
+                fx338_p("{% for item in items %}"),
+                fx338_p("S2:{{ item }}"),
+                fx338_p("{% endfor %}")
+            )
+        )
+    );
+    let (sib_bytes, sib_part) = fx338_build_doc("body", &sibling_payload);
+    for (show, items, expected) in [
+        (false, vec![], vec!["", ""]),
+        (true, vec!["x", "y"], vec!["SHOW|x|y", "S2:x|S2:y"]),
+    ] {
+        let mut doc = Document::from_bytes(&sib_bytes).unwrap();
+        let data = serde_json::json!({ "show": show, "items": items });
+        let count = doc.render_template_versioned(&data, 1).unwrap();
+        assert_eq!(count, items.len() * 2);
+        let saved = doc.to_bytes().unwrap();
+        let part_bytes = fx338_part_xml(&saved, &sib_part);
+        assert_eq!(fx338_extract_box_texts(&part_bytes), expected);
+    }
+}
+
+#[test]
+fn fx338_a2_same_part_mixed_alternate_content_and_raw_unowned_sibling() {
+    let checked_content = format!(
+        "{}{}{}{}",
+        fx338_p("{{ title }}"),
+        fx338_p("{% for item in items %}"),
+        fx338_p("{{ item }}"),
+        fx338_p("{% endfor %}")
+    );
+    let raw_unowned = format!(
+        "<w:custom><w:txbxContent>{}</w:txbxContent></w:custom>",
+        fx338_p("{{ title }}")
+    );
+    let foreign_opaque =
+        r#"<x:opaque xmlns:x="urn:example:foreign"><x:note>{{ title }}</x:note></x:opaque>"#;
+
+    for part_kind in ["body", "header", "footer"] {
+        let payload = format!(
+            "<w:p><w:r><w:t>prefix é</w:t></w:r><w:r>{}</w:r></w:p>{raw_unowned}{foreign_opaque}",
+            fx338_alternate_box(60, "MixedAC", &checked_content)
+        );
+        let (bytes, part) = fx338_build_doc(part_kind, &payload);
+        let data = serde_json::json!({ "title": "HEAD", "items": ["a", "b"] });
+
+        // Both v1 and legacy expand the checked AC copies AND substitute the same-part raw box,
+        // while keeping the foreign-namespace opaque node untouched.
+        for route in ["v1", "legacy"] {
+            let mut doc = Document::from_bytes(&bytes).unwrap();
+            let count = if route == "v1" {
+                doc.render_template_versioned(&data, 1).unwrap()
+            } else {
+                doc.render_template(&data).unwrap()
+            };
+            // 3 checked (title + a + b) + 1 raw unowned (title) = 4
+            assert_eq!(count, 4, "{part_kind}/{route}");
+            let saved = doc.to_bytes().unwrap();
+            let part_bytes = fx338_part_xml(&saved, &part);
+            let part_str = String::from_utf8_lossy(&part_bytes);
+            assert_eq!(
+                fx338_extract_box_texts(&part_bytes),
+                vec!["HEAD|a|b", "HEAD|a|b", "HEAD"],
+                "{part_kind}/{route}"
+            );
+            assert!(
+                part_str.contains(r#"<x:note>{{ title }}</x:note>"#),
+                "foreign opaque element must remain verbatim in {part_kind}/{route}"
+            );
+        }
+
+        // Formatter mode refuses the raw unowned scalar BEFORE invoking any callback and leaves doc unchanged.
+        let mut doc = Document::from_bytes(&bytes).unwrap();
+        let before = doc.to_bytes().unwrap();
+        let mut called = 0usize;
+        let err = doc
+            .render_template_with_formatter(&data, &mut |_ctx, _formatted| {
+                called += 1;
+                Ok(())
+            })
+            .expect_err("raw unowned scalar must refuse formatter");
+        assert!(
+            err.to_string().contains("raw textbox scalar"),
+            "unexpected error in {part_kind}: {err}"
+        );
+        assert_eq!(called, 0, "raw refusal must precede formatter callbacks");
+        assert_eq!(doc.to_bytes().unwrap(), before);
+    }
+
+    // Foreign-namespace txbxContent is never admitted as a checked owner and refuses formatter mode.
+    let foreign_box_payload = r#"<w:p><w:r><w:pict xmlns:v="urn:schemas-microsoft-com:vml" xmlns:x="urn:example:foreign"><v:shape id="ForeignBox"><v:textbox><x:txbxContent><w:p><w:r><w:t>{{ title }}</w:t></w:r></w:p></x:txbxContent></v:textbox></v:shape></w:pict></w:r></w:p>"#;
+    let (foreign_bytes, _) = fx338_build_doc("body", foreign_box_payload);
+    let mut foreign_doc = Document::from_bytes(&foreign_bytes).unwrap();
+    let before = foreign_doc.to_bytes().unwrap();
+    let mut called = 0usize;
+    let err = foreign_doc
+        .render_template_with_formatter(&serde_json::json!({ "title": "HEAD" }), &mut |_, _| {
+            called += 1;
+            Ok(())
+        })
+        .expect_err("foreign txbxContent must refuse formatter mode as unowned raw box");
+    assert!(
+        err.to_string().contains("raw textbox scalar"),
+        "unexpected foreign error: {err}"
+    );
+    assert_eq!(called, 0);
+    assert_eq!(foreign_doc.to_bytes().unwrap(), before);
+}
+
+#[test]
+fn fx338_a3_nested_body_and_textbox_loops_shadowing_empty_inner_and_crossed_owner_refusal() {
+    // 1. Body outer loop holding a checked text box with inner loop, including
+    // empty-then-nonempty inner loop (previously blocked on F-X405) across v1/legacy/formatter.
+    let inner_box = fx338_drawing_box(
+        70,
+        &format!(
+            "{}{}{}",
+            fx338_p("{% for sub in group.items %}"),
+            fx338_p("{{ sub }}"),
+            fx338_p("{% endfor %}")
+        ),
+    );
+    let outer_payload = format!(
+        "{}{}{}<w:p><w:r>{inner_box}</w:r></w:p>{}",
+        fx338_p("{% for group in groups %}"),
+        fx338_p("{{ group.name }}"),
+        "",
+        fx338_p("{% endfor %}")
+    );
+    let (nested_bytes, main_part) = fx338_build_doc("body", &outer_payload);
+
+    let full_data = serde_json::json!({
+        "groups": [
+            { "name": "A", "items": ["a1", "a2"] },
+            { "name": "B", "items": ["b1"] }
+        ]
+    });
+    for route in ["v1", "legacy", "formatter"] {
+        let mut doc = Document::from_bytes(&nested_bytes).unwrap();
+        let mut calls = Vec::new();
+        let count = match route {
+            "v1" => doc.render_template_versioned(&full_data, 1).unwrap(),
+            "legacy" => doc.render_template(&full_data).unwrap(),
+            "formatter" => doc
+                .render_template_with_formatter(&full_data, &mut |ctx, formatted| {
+                    calls.push((
+                        ctx.location.story().kind(),
+                        ctx.path.to_owned(),
+                        formatted.text.clone(),
+                    ));
+                    Ok(())
+                })
+                .unwrap(),
+            _ => unreachable!(),
+        };
+        assert_eq!(count, 5, "nested full/{route}");
+        let saved = doc.to_bytes().unwrap();
+        let part_bytes = fx338_part_xml(&saved, &main_part);
+        assert_eq!(
+            fx338_extract_box_texts(&part_bytes),
+            vec!["a1|a2", "b1"],
+            "nested full/{route}"
+        );
+        if route == "formatter" {
+            assert_eq!(
+                calls,
+                vec![
+                    (StoryKind::Body, "group.name".to_owned(), "A".to_owned()),
+                    (StoryKind::TextBox, "sub".to_owned(), "a1".to_owned()),
+                    (StoryKind::TextBox, "sub".to_owned(), "a2".to_owned()),
+                    (StoryKind::Body, "group.name".to_owned(), "B".to_owned()),
+                    (StoryKind::TextBox, "sub".to_owned(), "b1".to_owned()),
+                ]
+            );
+        }
+    }
+
+    // Empty-then-nonempty inner text-box loop with no body scalar (F-X405 unblocked A3 case).
+    let inner_only_payload = format!(
+        "{}<w:p><w:r>{inner_box}</w:r></w:p>{}",
+        fx338_p("{% for group in groups %}"),
+        fx338_p("{% endfor %}")
+    );
+    let (inner_only_bytes, _) = fx338_build_doc("body", &inner_only_payload);
+    let empty_then_nonempty = serde_json::json!({
+        "groups": [
+            { "items": [] },
+            { "items": ["b1"] }
+        ]
+    });
+    for route in ["v1", "legacy", "formatter"] {
+        let mut doc = Document::from_bytes(&inner_only_bytes).unwrap();
+        let mut calls = Vec::new();
+        let count = match route {
+            "v1" => doc
+                .render_template_versioned(&empty_then_nonempty, 1)
+                .unwrap(),
+            "legacy" => doc.render_template(&empty_then_nonempty).unwrap(),
+            "formatter" => doc
+                .render_template_with_formatter(&empty_then_nonempty, &mut |ctx, formatted| {
+                    calls.push((ctx.location.story().kind(), formatted.text.clone()));
+                    Ok(())
+                })
+                .unwrap(),
+            _ => unreachable!(),
+        };
+        assert_eq!(count, 1, "empty-then-nonempty/{route}");
+        let part_bytes = fx338_part_xml(&doc.to_bytes().unwrap(), &main_part);
+        assert_eq!(fx338_extract_box_texts(&part_bytes), vec!["", "b1"]);
+        if route == "formatter" {
+            assert_eq!(calls, vec![(StoryKind::TextBox, "b1".to_owned())]);
+        }
+    }
+
+    // 2. Text-box-owned nested loops with lexical shadowing and false/empty skips.
+    let shadow_box = fx338_vml_box(
+        "ShadowBox",
+        &format!(
+            "{}{}{}{}{}{}{}{}{}{}",
+            fx338_p("outer={{ item }}"),
+            fx338_p("{% for item in groups %}"),
+            fx338_p("mid={{ item.name }}"),
+            fx338_p("{% if item.show %}"),
+            fx338_p("{% for item in item.children %}"),
+            fx338_p("in={{ item }}"),
+            fx338_p("{% endfor %}"),
+            fx338_p("{% endif %}"),
+            fx338_p("after_mid={{ item.name }}"),
+            fx338_p("{% endfor %}")
+        ),
+    );
+    let (shadow_bytes, _) = fx338_build_doc("body", &format!("<w:p><w:r>{shadow_box}</w:r></w:p>"));
+    let shadow_data = serde_json::json!({
+        "item": "ROOT",
+        "groups": [
+            { "name": "G1", "show": true, "children": ["c1", "c2"] },
+            { "name": "G2", "show": false, "children": ["skipped"] }
+        ]
+    });
+    let mut doc = Document::from_bytes(&shadow_bytes).unwrap();
+    let mut shadow_calls = Vec::new();
+    let count = doc
+        .render_template_with_formatter(&shadow_data, &mut |ctx, formatted| {
+            shadow_calls.push((ctx.location.story().kind(), formatted.text.clone()));
+            Ok(())
+        })
+        .unwrap();
+    assert_eq!(count, 7);
+    let part_bytes = fx338_part_xml(&doc.to_bytes().unwrap(), &main_part);
+    assert_eq!(
+        fx338_extract_box_texts(&part_bytes),
+        vec!["outer=ROOT|mid=G1|in=c1|in=c2|after_mid=G1|mid=G2|after_mid=G2"]
+    );
+    assert_eq!(shadow_calls.len(), 7);
+    assert!(
+        shadow_calls
+            .iter()
+            .all(|(kind, _)| *kind == StoryKind::TextBox)
+    );
+
+    // 3. Crossed-owner markers refuse atomically (body -> box AND box1 -> box2).
+    let cross_body_box = format!(
+        "{}<w:p><w:r>{}</w:r></w:p>",
+        fx338_p("{% for item in items %}"),
+        fx338_vml_box(
+            "Cross1",
+            &format!("{}{}", fx338_p("{{ item }}"), fx338_p("{% endfor %}"))
+        )
+    );
+    let cross_box_box = format!(
+        "<w:p><w:r>{}</w:r><w:r>{}</w:r></w:p>",
+        fx338_vml_box(
+            "CrossA",
+            &format!(
+                "{}{}",
+                fx338_p("{% for item in items %}"),
+                fx338_p("{{ item }}")
+            )
+        ),
+        fx338_vml_box("CrossB", &fx338_p("{% endfor %}"))
+    );
+    let data = serde_json::json!({ "items": ["x"] });
+    for (label, payload) in [
+        ("body-to-box", cross_body_box),
+        ("box-to-box", cross_box_box),
+    ] {
+        let (bytes, _) = fx338_build_doc("body", &payload);
+        let mut doc = Document::from_bytes(&bytes).unwrap();
+        let before = doc.to_bytes().unwrap();
+        let mut called = 0usize;
+        let err = doc
+            .render_template_with_formatter(&data, &mut |_ctx, _formatted| {
+                called += 1;
+                Ok(())
+            })
+            .expect_err("crossed owner markers must fail");
+        assert!(
+            err.to_string().contains("invalid template"),
+            "{label}: unexpected error {err}"
+        );
+        assert_eq!(called, 0, "{label}: no callbacks on crossed-owner refusal");
+        assert_eq!(doc.to_bytes().unwrap(), before, "{label}: doc mutated");
+    }
+}
+
+#[test]
+fn fx338_a4_a5_a8_object_and_table_cell_boxes_formatter_locations_relationships_and_atomicity() {
+    let box_content = format!(
+        "{}{}{}{}",
+        fx338_p("{{ title }}"),
+        fx338_p("{% for item in items %}"),
+        fx338_p("{{ item }}"),
+        fx338_p("{% endfor %}")
+    );
+
+    // 1. Checked text box inside <w:object> and inside a table cell <w:tc>.
+    let payload = format!(
+        "<w:p><w:r>{}</w:r></w:p><w:tbl><w:tblGrid><w:gridCol w:w=\"2400\"/></w:tblGrid><w:tr><w:tc><w:p><w:r>{}</w:r></w:p></w:tc></w:tr></w:tbl>",
+        fx338_object_box("ObjBox", &box_content),
+        fx338_drawing_box(80, &box_content)
+    );
+    let (bytes, main_part) = fx338_build_doc("body", &payload);
+    let original = Document::from_bytes(&bytes).unwrap();
+    let mut doc = Document::from_bytes(&bytes).unwrap();
+    let data = serde_json::json!({ "title": "T", "items": ["u", "v"] });
+    let mut callback_parts = Vec::new();
+    let count = doc
+        .render_template_with_formatter(&data, &mut |ctx, _formatted| {
+            // Every callback location must resolve on the actual original document.
+            assert!(
+                original
+                    .story_item_snapshots()
+                    .unwrap()
+                    .iter()
+                    .any(|snap| snap.location() == ctx.location),
+                "callback location must exist on original document"
+            );
+            callback_parts.push((
+                ctx.location.story().kind(),
+                ctx.location.story().part_name().to_owned(),
+                ctx.occurrence,
+            ));
+            Ok(())
+        })
+        .unwrap();
+    assert_eq!(count, 6);
+    assert_eq!(callback_parts.len(), 6);
+    for (idx, (kind, part, occ)) in callback_parts.iter().enumerate() {
+        assert_eq!(*kind, StoryKind::TextBox);
+        assert_eq!(part, &main_part);
+        assert_eq!(*occ, idx);
+    }
+    let part_bytes = fx338_part_xml(&doc.to_bytes().unwrap(), &main_part);
+    assert_eq!(fx338_extract_box_texts(&part_bytes), vec!["T|u|v", "T|u|v"]);
+
+    // 2. Formatter callback error leaves document and package completely unchanged (atomic rollback).
+    let mut failing = Document::from_bytes(&bytes).unwrap();
+    let before = failing.to_bytes().unwrap();
+    let err = failing
+        .render_template_with_formatter(&data, &mut |ctx, _formatted| {
+            if ctx.occurrence == 1 {
+                return Err(rdocx::Error::Other("formatter boom".into()));
+            }
+            Ok(())
+        })
+        .expect_err("formatter error must abort template render");
+    assert!(err.to_string().contains("formatter boom"));
+    assert_eq!(failing.to_bytes().unwrap(), before);
+
+    // 3. Header text box with a header-owned hyperlink relationship preserves the relationship in header rels.
+    let mut seed = Document::new();
+    seed.add_paragraph("body");
+    seed.set_header("HDR_SEED");
+    let mut package =
+        oxml_opc::OpcPackage::from_reader(std::io::Cursor::new(seed.to_bytes().unwrap())).unwrap();
+    let header_part = package
+        .parts
+        .keys()
+        .find(|name| name.starts_with("/word/header") && name.ends_with(".xml"))
+        .unwrap()
+        .clone();
+    let link_rid = package.get_or_create_part_rels(&header_part).add_external(
+        oxml_opc::relationship::rel_types::HYPERLINK,
+        "https://example.invalid/header-box",
+    );
+    let hdr_xml = String::from_utf8(package.get_part(&header_part).unwrap().to_vec()).unwrap();
+    let hdr_open = hdr_xml.find("<w:hdr").unwrap();
+    let hdr_start = hdr_open + hdr_xml[hdr_open..].find('>').unwrap() + 1;
+    let hdr_end = hdr_xml.rfind("</w:hdr>").unwrap();
+    let linked_box = fx338_alternate_box(
+        90,
+        "HdrLink",
+        &format!(
+            "<w:p><w:hyperlink r:id=\"{link_rid}\"><w:r><w:t>Link</w:t></w:r></w:hyperlink></w:p>{}{}{}",
+            fx338_p("{% for item in items %}"),
+            fx338_p("{{ item }}"),
+            fx338_p("{% endfor %}")
+        ),
+    );
+    let updated_hdr = format!(
+        "{}<w:p><w:r>{linked_box}</w:r></w:p>{}",
+        &hdr_xml[..hdr_start],
+        &hdr_xml[hdr_end..]
+    );
+    package.set_part(&header_part, updated_hdr.into_bytes());
+    let mut out = std::io::Cursor::new(Vec::new());
+    package.write_to(&mut out).unwrap();
+    let rel_bytes = out.into_inner();
+
+    let mut rel_doc = Document::from_bytes(&rel_bytes).unwrap();
+    let rel_count = rel_doc
+        .render_template_versioned(&serde_json::json!({ "items": ["k1", "k2"] }), 1)
+        .unwrap();
+    assert_eq!(rel_count, 2);
+    let mut reopened = Document::from_bytes(&rel_doc.to_bytes().unwrap()).unwrap();
+    let reopened_bytes = reopened.to_bytes().unwrap();
+    let reopened_pkg =
+        oxml_opc::OpcPackage::from_reader(std::io::Cursor::new(&reopened_bytes)).unwrap();
+    let hdr_rels = reopened_pkg.get_part_rels(&header_part).unwrap();
+    assert!(
+        hdr_rels
+            .items
+            .iter()
+            .any(|rel| rel.id == link_rid && rel.target == "https://example.invalid/header-box"),
+        "header hyperlink relationship must remain in owning header rels"
+    );
+    let main_rels = reopened_pkg.get_part_rels("/word/document.xml").unwrap();
+    assert!(
+        !main_rels
+            .items
+            .iter()
+            .any(|rel| rel.target == "https://example.invalid/header-box"),
+        "header relationship must not leak into main rels"
+    );
+    assert_eq!(
+        fx338_extract_box_texts(&fx338_part_xml(&reopened_bytes, &header_part)),
+        vec!["Link|k1|k2", "Link|k1|k2"]
+    );
+}
