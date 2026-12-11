@@ -13,6 +13,9 @@ mod commands;
 #[derive(Parser)]
 #[command(name = "rdocx", version, about = "CLI tool for DOCX files")]
 struct Cli {
+    /// Disable default CLI archive and XML complexity admission limits for trusted large inputs
+    #[arg(long, global = true)]
+    unbounded: bool,
     #[command(subcommand)]
     command: Command,
 }
@@ -720,6 +723,7 @@ fn main() {
 
 fn run_cli() {
     let cli = Cli::parse();
+    commands::set_cli_unbounded(cli.unbounded);
     let signing_command = matches!(&cli.command, Command::Sign { .. });
     if let Command::VerifySignatures { file, json } = &cli.command {
         let result = commands::verify_signatures(file, *json);
@@ -1150,11 +1154,22 @@ fn run_cli() {
             .downcast_ref::<io::Error>()
             .is_some_and(|e| e.kind() == io::ErrorKind::BrokenPipe);
         if !closed_stdout || signing_command {
-            eprintln!("Error: {e}");
+            let formatted = format_cli_error(&*e);
+            eprintln!("Error: {formatted}");
             process::exit(if diff_exit_code { 2 } else { 1 });
         }
     }
     if diff_exit_code && diff_status != 0 {
         process::exit(diff_status);
     }
+}
+
+fn format_cli_error(error: &(dyn std::error::Error + 'static)) -> String {
+    let message = error.to_string();
+    if message.contains("File is larger than its declared uncompressed size") {
+        return format!(
+            "invalid ZIP archive: uncompressed payload exceeds declared size ({message})"
+        );
+    }
+    message
 }

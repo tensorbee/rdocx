@@ -135,14 +135,14 @@ Expected to be unchanged across all 49 entries. Every baseline document has vali
 
 ## Implementation checklist
 
-- [ ] Add overlapping ZIP entry range check to `OpcPackage::read_with_limits` in `crates/oxml-opc/src/package.rs` with unit tests.
-- [ ] Add `Document::open_with_limits` and single-pass pre-DOM XML admission scanner in `crates/rdocx/src/document.rs`.
-- [ ] Add `validate_section_page_geometry` in `crates/rdocx-layout/src/engine.rs` and invoke it before rendering pages.
-- [ ] Wire `rdocx-cli` (`crates/rdocx-cli/src/main.rs` and `crates/rdocx-cli/src/commands.rs`) to use default bounded admission limits (with `--unbounded` opt-out) and format `Z2` declared-size errors with named `invalid ZIP archive ... exceeds declared size` wording.
-- [ ] Add all RED/GREEN regressions and verify `crates/oxml-opc` F-X307 tests remain green.
-- [ ] Run all `48` `bombs_2612` cases plus `C0`, `C1`, `X4c` and confirm `convert_1000` remains `1000/1000`, cleaning up temporary PDFs afterward.
-- [ ] Update `docs/hld/04-opc-and-packaging.md`, `docs/hld/08-rendering-spec.md` and `docs/hld/12-testing-strategy.md`.
-- [ ] Run `/microscope F-X413b --working` (including `hygiene` disk check) and `/verify --scoped F-X413b`.
+- [x] Add overlapping ZIP entry range check to `OpcPackage::read_with_limits` in `crates/oxml-opc/src/package.rs` with unit tests.
+- [x] Add `Document::open_with_limits` and single-pass pre-DOM XML admission scanner in `crates/rdocx/src/document.rs`.
+- [x] Add `validate_section_page_geometry` in `crates/rdocx-layout/src/engine.rs` and invoke it before rendering pages.
+- [x] Wire `rdocx-cli` (`crates/rdocx-cli/src/main.rs` and `crates/rdocx-cli/src/commands.rs`) to use default bounded admission limits (with `--unbounded` opt-out) and format `Z2` declared-size errors with named `invalid ZIP archive ... exceeds declared size` wording.
+- [x] Add all RED/GREEN regressions and verify `crates/oxml-opc` F-X307 tests remain green.
+- [x] Run all `48` `bombs_2612` cases plus `C0`, `C1`, `X4c` and confirm `convert_1000` remains `1000/1000`, cleaning up temporary PDFs afterward.
+- [x] Update `docs/hld/04-opc-and-packaging.md`, `docs/hld/08-rendering-spec.md` and `docs/hld/12-testing-strategy.md`.
+- [x] Run `/microscope F-X413b --working` (including `hygiene` disk check) and `/verify --scoped F-X413b`.
 
 ## Open questions
 

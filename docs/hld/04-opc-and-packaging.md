@@ -1672,7 +1672,10 @@ invariants when the reader moves to `oxml-media`.
 ### Stored-package validation and damaged-input refusal
 
 Both package read routes refuse physical exact duplicate ZIP part names
-before choosing a winner, including unbounded reads. ZIP names use the ZIP
+before choosing a winner, including unbounded reads. They also sort non-empty
+ZIP entry compressed data extents and refuse any overlapping entry byte range
+(`invalid ZIP archive: overlapping entry data ranges (zip bomb)`) before
+inflating any entry payload. ZIP names use the ZIP
 reader's UTF-8-then-CP437 decoding and existing normalized, case-insensitive
 OPC identity. An unreconciled physical entry-count discrepancy is an invalid
 ZIP rather than an accepted package. Forbidden literal XML characters refuse
@@ -1705,6 +1708,18 @@ Its record and opaque attributes remain byte-preserved through listing, field
 updates and save/reopen. Namespace ownership and excerpt bounds are checked
 before source offsets become editable coordinates. Foreign lookalikes do not
 become story owners, and invalid scopes return errors.
+
+`Document::open` and `Document::from_bytes` retain `PackageReadLimits::UNBOUNDED`
+for Rust library callers, while `Document::open_with_limits`,
+`Document::open_with_admission_limits` and `Document::from_bytes_with_admission_limits`
+enforce `DocumentAdmissionLimits` (both `PackageReadLimits` and a single-pass
+streaming pre-DOM XML admission scan over XML element counts, paragraphs, table
+rows, comment references, concurrent complex-field nesting depth and `gridSpan`
+values). `rdocx-cli` applies `DocumentAdmissionLimits::CLI_DEFAULT` (`10,000`
+entries, `50 MiB` per part, `128 MiB` total inflated, `500,000` XML elements,
+`50,000` paragraphs, `50,000` table rows, `50,000` comment references, `64`
+concurrent nested fields, `1,000` `gridSpan`) by default, with a global
+`--unbounded` opt-out for trusted large inputs.
 
 Both facades expose a `validate()` that is cheap, non-panicking, and run
 automatically under `debug_assertions` before `save`. It checks dangling

@@ -426843,3 +426843,245 @@ fn full_strict_ooxml_package_opens_renders_and_rejects_duplicate_main_rels() {
         "expected duplicate main relationship refusal, got: {err}"
     );
 }
+
+#[test]
+fn absurd_and_degenerate_page_geometry_refused_without_pdf_output() {
+    let make_doc = |sect_pr: &str| -> Vec<u8> {
+        let mut pkg = oxml_opc::OpcPackage::from_reader(std::io::Cursor::new(
+            Document::new().to_bytes().unwrap(),
+        ))
+        .unwrap();
+        let xml = format!(
+            r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">
+  <w:body>
+    <w:p><w:r><w:t>Geometry test</w:t></w:r></w:p>
+    <w:sectPr>{sect_pr}</w:sectPr>
+  </w:body>
+</w:document>"#
+        );
+        pkg.set_part("/word/document.xml", xml.into_bytes());
+        let mut out = Vec::new();
+        pkg.write_to(std::io::Cursor::new(&mut out)).unwrap();
+        out
+    };
+
+    // Omitted w:pgSz and w:pgMar still defaults cleanly to US Letter.
+    let letter = Document::from_bytes(&make_doc("")).unwrap();
+    assert!(letter.to_pdf().unwrap().starts_with(b"%PDF-"));
+
+    // Valid large boundary (288000 twips = 14400 pt PDF 1.7 max) renders cleanly.
+    let valid_max = Document::from_bytes(&make_doc(
+        r#"<w:pgSz w:w="288000" w:h="288000"/><w:pgMar w:top="1440" w:right="1440" w:bottom="1440" w:left="1440"/>"#,
+    ))
+    .unwrap();
+    assert!(valid_max.to_pdf().unwrap().starts_with(b"%PDF-"));
+
+    // S5 shape: zero page width and height refused with invalid/degenerate geometry diagnostic.
+    let zero_doc = Document::from_bytes(&make_doc(r#"<w:pgSz w:w="0" w:h="0"/>"#)).unwrap();
+    let zero_err = zero_doc.to_pdf().unwrap_err().to_string();
+    assert!(
+        zero_err.contains("invalid page geometry") && zero_err.contains("degenerate"),
+        "unexpected S5 error: {zero_err}"
+    );
+
+    // S4 shape: 2147483647 twips page and -2147483648 margin refused.
+    let huge_doc = Document::from_bytes(&make_doc(
+        r#"<w:pgSz w:w="2147483647" w:h="2147483647"/><w:pgMar w:top="-2147483648" w:right="1440" w:bottom="1440" w:left="1440"/>"#,
+    ))
+    .unwrap();
+    let huge_err = huge_doc.to_pdf().unwrap_err().to_string();
+    assert!(
+        huge_err.contains("invalid page geometry") && huge_err.contains("exceeds limit"),
+        "unexpected S4 error: {huge_err}"
+    );
+
+    // Non-positive printable width (margins exceed page width) refused.
+    let squished = Document::from_bytes(&make_doc(
+        r#"<w:pgSz w:w="1440" w:h="1440"/><w:pgMar w:top="100" w:bottom="100" w:left="800" w:right="800"/>"#,
+    ))
+    .unwrap();
+    let squished_err = squished.to_pdf().unwrap_err().to_string();
+    assert!(
+        squished_err.contains("invalid page geometry"),
+        "unexpected printable-area error: {squished_err}"
+    );
+}
+
+#[test]
+fn xml_admission_scan_refuses_element_paragraph_row_and_comment_ref_floods() {
+    let build_doc = |body_inner: &str| -> Vec<u8> {
+        let mut pkg = oxml_opc::OpcPackage::from_reader(std::io::Cursor::new(
+            Document::new().to_bytes().unwrap(),
+        ))
+        .unwrap();
+        let xml = format!(
+            r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">
+  <w:body>{body_inner}<w:sectPr/></w:body>
+</w:document>"#
+        );
+        pkg.set_part("/word/document.xml", xml.into_bytes());
+        let mut out = Vec::new();
+        pkg.write_to(std::io::Cursor::new(&mut out)).unwrap();
+        out
+    };
+
+    // Paragraph boundary: 5 passes with limit 5, 6 fails with limit 5.
+    let limits = rdocx::DocumentAdmissionLimits {
+        max_paragraphs: 5,
+        ..rdocx::DocumentAdmissionLimits::CLI_DEFAULT
+    };
+    let ok_p = build_doc(&"<w:p/>".repeat(5));
+    assert!(Document::from_bytes_with_admission_limits(&ok_p, limits).is_ok());
+    let over_p = build_doc(&"<w:p/>".repeat(6));
+    let err = Document::from_bytes_with_admission_limits(&over_p, limits)
+        .err()
+        .unwrap()
+        .to_string();
+    assert!(
+        err.contains("input limit exceeded") && err.contains("paragraph"),
+        "{err}"
+    );
+
+    // Table row boundary: 4 passes with limit 4, 5 fails.
+    let row_limits = rdocx::DocumentAdmissionLimits {
+        max_table_rows: 4,
+        ..rdocx::DocumentAdmissionLimits::CLI_DEFAULT
+    };
+    let make_tbl = |rows: usize| {
+        format!(
+            "<w:tbl>{}</w:tbl>",
+            "<w:tr><w:tc><w:p/></w:tc></w:tr>".repeat(rows)
+        )
+    };
+    assert!(
+        Document::from_bytes_with_admission_limits(&build_doc(&make_tbl(4)), row_limits).is_ok()
+    );
+    let err = Document::from_bytes_with_admission_limits(&build_doc(&make_tbl(5)), row_limits)
+        .err()
+        .unwrap()
+        .to_string();
+    assert!(
+        err.contains("input limit exceeded") && err.contains("table row"),
+        "{err}"
+    );
+
+    // Comment reference boundary: 3 passes with limit 3, 4 fails.
+    let cmt_limits = rdocx::DocumentAdmissionLimits {
+        max_comment_references: 3,
+        ..rdocx::DocumentAdmissionLimits::CLI_DEFAULT
+    };
+    let make_cmts = |n: usize| {
+        format!(
+            "<w:p>{}</w:p>",
+            (0..n)
+                .map(|i| format!(r#"<w:r><w:commentReference w:id="{i}"/></w:r>"#))
+                .collect::<String>()
+        )
+    };
+    assert!(
+        Document::from_bytes_with_admission_limits(&build_doc(&make_cmts(3)), cmt_limits).is_ok()
+    );
+    let err = Document::from_bytes_with_admission_limits(&build_doc(&make_cmts(4)), cmt_limits)
+        .err()
+        .unwrap()
+        .to_string();
+    assert!(
+        err.contains("input limit exceeded") && err.contains("comment reference"),
+        "{err}"
+    );
+
+    // Total XML elements boundary: small cap refuses.
+    let elem_limits = rdocx::DocumentAdmissionLimits {
+        max_total_xml_elements: 20,
+        ..rdocx::DocumentAdmissionLimits::CLI_DEFAULT
+    };
+    let many_elems = build_doc(&"<w:p><w:r><w:t>x</w:t></w:r></w:p>".repeat(10));
+    let err = Document::from_bytes_with_admission_limits(&many_elems, elem_limits)
+        .err()
+        .unwrap()
+        .to_string();
+    assert!(
+        err.contains("input limit exceeded") && err.contains("XML element"),
+        "{err}"
+    );
+}
+
+#[test]
+fn xml_admission_scan_refuses_deep_field_nesting_and_absurd_grid_span() {
+    let build_doc = |body_inner: &str| -> Vec<u8> {
+        let mut pkg = oxml_opc::OpcPackage::from_reader(std::io::Cursor::new(
+            Document::new().to_bytes().unwrap(),
+        ))
+        .unwrap();
+        let xml = format!(
+            r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">
+  <w:body>{body_inner}<w:sectPr/></w:body>
+</w:document>"#
+        );
+        pkg.set_part("/word/document.xml", xml.into_bytes());
+        let mut out = Vec::new();
+        pkg.write_to(std::io::Cursor::new(&mut out)).unwrap();
+        out
+    };
+
+    // 450 sequential non-nested fields must PASS under CLI_DEFAULT (depth stays <= 1).
+    let sequential = format!(
+        "<w:p>{}</w:p>",
+        r#"<w:r><w:fldChar w:fldCharType="begin"/></w:r><w:r><w:instrText>PAGE</w:instrText></w:r><w:r><w:fldChar w:fldCharType="end"/></w:r>"#
+            .repeat(450)
+    );
+    assert!(
+        Document::from_bytes_with_admission_limits(
+            &build_doc(&sequential),
+            rdocx::DocumentAdmissionLimits::CLI_DEFAULT,
+        )
+        .is_ok(),
+        "450 sequential non-nested fields must pass CLI_DEFAULT"
+    );
+
+    // 65 nested (or unbalanced) begin fields must REFUSE under CLI_DEFAULT (limit 64).
+    let nested = format!(
+        "<w:p>{}</w:p>",
+        r#"<w:r><w:fldChar w:fldCharType="begin"/></w:r>"#.repeat(65)
+    );
+    let err = Document::from_bytes_with_admission_limits(
+        &build_doc(&nested),
+        rdocx::DocumentAdmissionLimits::CLI_DEFAULT,
+    )
+    .err()
+    .unwrap()
+    .to_string();
+    assert!(
+        err.contains("input limit exceeded") && err.contains("field nesting depth"),
+        "{err}"
+    );
+
+    // Absurd gridSpan=1000000 refuses under CLI_DEFAULT while gridSpan=21 passes.
+    let ok_span = build_doc(
+        r#"<w:tbl><w:tr><w:tc><w:tcPr><w:gridSpan w:val="21"/></w:tcPr><w:p/></w:tc></w:tr></w:tbl>"#,
+    );
+    assert!(
+        Document::from_bytes_with_admission_limits(
+            &ok_span,
+            rdocx::DocumentAdmissionLimits::CLI_DEFAULT,
+        )
+        .is_ok()
+    );
+    let huge_span = build_doc(
+        r#"<w:tbl><w:tr><w:tc><w:tcPr><w:gridSpan w:val="1000000"/></w:tcPr><w:p/></w:tc></w:tr></w:tbl>"#,
+    );
+    let err = Document::from_bytes_with_admission_limits(
+        &huge_span,
+        rdocx::DocumentAdmissionLimits::CLI_DEFAULT,
+    )
+    .err()
+    .unwrap()
+    .to_string();
+    assert!(
+        err.contains("input limit exceeded") && err.contains("gridSpan"),
+        "{err}"
+    );
+}

@@ -4987,6 +4987,7 @@ impl Engine {
         sources: Option<&SourceRegistry>,
     ) -> Result<LayoutResult> {
         let input = prepared_input.as_ref();
+        validate_document_section_geometries(&input.document)?;
         self.navigation_by_source.clear();
         self.numbering_by_source.clear();
         self.bookmark_numbering.clear();
@@ -16229,6 +16230,120 @@ fn section_child_retained_bytes(section: &CT_SectPr) -> usize {
             .saturating_add(edge_bytes(&borders.right));
     }
     bytes
+}
+
+/// Maximum valid PDF 1.7 MediaBox extent in twips (`14,400 pt`).
+const MAX_SECTION_PAGE_TWIPS: i32 = 288_000;
+
+/// Validate explicit section page dimensions and margins before layout or rendering.
+pub fn validate_section_page_geometry(sect_pr: &CT_SectPr) -> Result<()> {
+    if let Some(w) = sect_pr.page_width {
+        if w.0 <= 0 {
+            return Err(LayoutError::Layout(
+                "invalid page geometry: degenerate page width must be positive".into(),
+            ));
+        }
+        if w.0 > MAX_SECTION_PAGE_TWIPS {
+            return Err(LayoutError::Layout(format!(
+                "invalid page geometry: page width {} twips exceeds limit {MAX_SECTION_PAGE_TWIPS}",
+                w.0
+            )));
+        }
+    }
+    if let Some(h) = sect_pr.page_height {
+        if h.0 <= 0 {
+            return Err(LayoutError::Layout(
+                "invalid page geometry: degenerate page height must be positive".into(),
+            ));
+        }
+        if h.0 > MAX_SECTION_PAGE_TWIPS {
+            return Err(LayoutError::Layout(format!(
+                "invalid page geometry: page height {} twips exceeds limit {MAX_SECTION_PAGE_TWIPS}",
+                h.0
+            )));
+        }
+    }
+    for margin in [
+        sect_pr.margin_top,
+        sect_pr.margin_bottom,
+        sect_pr.margin_left,
+        sect_pr.margin_right,
+        sect_pr.header_distance,
+        sect_pr.footer_distance,
+    ]
+    .into_iter()
+    .flatten()
+    {
+        if margin.0 == i32::MIN || margin.0.abs() > MAX_SECTION_PAGE_TWIPS {
+            return Err(LayoutError::Layout(format!(
+                "invalid page geometry: page margin {} twips exceeds limit {MAX_SECTION_PAGE_TWIPS}",
+                margin.0
+            )));
+        }
+    }
+    let page_width = sect_pr.page_width.map(|t| t.to_pt()).unwrap_or(612.0);
+    let page_height = sect_pr.page_height.map(|t| t.to_pt()).unwrap_or(792.0);
+    let margin_left = sect_pr.margin_left.map(|t| t.to_pt()).unwrap_or(72.0);
+    let margin_right = sect_pr.margin_right.map(|t| t.to_pt()).unwrap_or(72.0);
+    let margin_top = sect_pr.margin_top.map(|t| t.to_pt()).unwrap_or(72.0);
+    let margin_bottom = sect_pr.margin_bottom.map(|t| t.to_pt()).unwrap_or(72.0);
+    let printable_w = page_width - margin_left - margin_right;
+    let printable_h = page_height - margin_top - margin_bottom;
+    if !printable_w.is_finite()
+        || printable_w <= 0.0
+        || !printable_h.is_finite()
+        || printable_h <= 0.0
+    {
+        return Err(LayoutError::Layout(
+            "invalid page geometry: degenerate printable page area must be positive".into(),
+        ));
+    }
+    Ok(())
+}
+
+fn validate_sdt_section_geometries(
+    items: &[rdocx_oxml::content_control::SdtContent],
+) -> Result<()> {
+    for item in items {
+        match item {
+            rdocx_oxml::content_control::SdtContent::Paragraph(p) => {
+                if let Some(sect_pr) = p.properties.as_ref().and_then(|ppr| ppr.sect_pr.as_ref()) {
+                    validate_section_page_geometry(sect_pr)?;
+                }
+            }
+            rdocx_oxml::content_control::SdtContent::ContentControl(sdt) => {
+                validate_sdt_section_geometries(&sdt.content)?;
+            }
+            _ => {}
+        }
+    }
+    Ok(())
+}
+
+fn validate_body_section_geometries(items: &[std::sync::Arc<BodyContent>]) -> Result<()> {
+    for item in items {
+        match item.as_ref() {
+            BodyContent::Paragraph(p) => {
+                if let Some(sect_pr) = p.properties.as_ref().and_then(|ppr| ppr.sect_pr.as_ref()) {
+                    validate_section_page_geometry(sect_pr)?;
+                }
+            }
+            BodyContent::ContentControl(sdt) => {
+                validate_sdt_section_geometries(&sdt.content)?;
+            }
+            _ => {}
+        }
+    }
+    Ok(())
+}
+
+fn validate_document_section_geometries(
+    document: &rdocx_oxml::document::CT_Document,
+) -> Result<()> {
+    if let Some(sect_pr) = &document.body.sect_pr {
+        validate_section_page_geometry(sect_pr)?;
+    }
+    validate_body_section_geometries(&document.body.content)
 }
 
 /// Convert section properties to page geometry.

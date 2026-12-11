@@ -602,6 +602,31 @@ impl OpcPackage {
                     limit: limits.max_entries as u64,
                 });
             }
+            // Reject overlapping ZIP entry data ranges (such as Fifield quoted-overlap
+            // zip bombs) before inflating any entry payload.
+            let mut data_spans: Vec<(u64, u64)> = Vec::with_capacity(archive.len());
+            for i in 0..archive.len() {
+                let raw = archive.by_index_raw(i)?;
+                let compressed = raw.compressed_size();
+                if compressed == 0 {
+                    continue;
+                }
+                let Some(start) = raw.data_start() else {
+                    continue;
+                };
+                let end = start.checked_add(compressed).ok_or_else(|| {
+                    invalid_zip("invalid ZIP archive: entry compressed range overflows offset")
+                })?;
+                data_spans.push((start, end));
+            }
+            data_spans.sort_unstable();
+            for pair in data_spans.windows(2) {
+                if pair[0].1 > pair[1].0 {
+                    return Err(invalid_zip(
+                        "invalid ZIP archive: overlapping entry data ranges (zip bomb)",
+                    ));
+                }
+            }
             let mut raw_parts: HashMap<String, Vec<u8>> = HashMap::new();
             let mut raw_part_identities = HashSet::new();
             let mut total_uncompressed_bytes = 0_u64;
@@ -6680,5 +6705,78 @@ mod tests {
         assert!(scratch.overflowed, "a write past the end is recorded");
         assert_eq!(scratch.seek(SeekFrom::End(0)).unwrap(), 9);
         assert_eq!(&backing, b"aXcd\0\0yz");
+    }
+
+    #[test]
+    fn overlapping_zip_entries_are_refused_before_decompression() {
+        // Positive control: normal adjacent entries + zero-length stored entry open cleanly.
+        let mut normal_buf = std::io::Cursor::new(Vec::new());
+        {
+            let mut zip = zip::ZipWriter::new(&mut normal_buf);
+            let stored = zip::write::SimpleFileOptions::default()
+                .compression_method(zip::CompressionMethod::Stored);
+            zip.start_file("[Content_Types].xml", stored).unwrap();
+            zip.write_all(
+                br#"<?xml version="1.0"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"/>"#,
+            )
+            .unwrap();
+            zip.start_file("word/empty.txt", stored).unwrap();
+            zip.start_file("word/a.txt", stored).unwrap();
+            zip.write_all(b"AAAAAAAAAAAAAAAA").unwrap();
+            zip.start_file("word/b.txt", stored).unwrap();
+            zip.write_all(b"BBBBBBBBBBBBBBBB").unwrap();
+            zip.finish().unwrap();
+        }
+        let normal_bytes = normal_buf.into_inner();
+        let pkg = OpcPackage::from_reader(std::io::Cursor::new(&normal_bytes)).unwrap();
+        assert_eq!(
+            pkg.get_part("/word/a.txt"),
+            Some(b"AAAAAAAAAAAAAAAA".as_slice())
+        );
+        assert_eq!(
+            pkg.get_part("/word/b.txt"),
+            Some(b"BBBBBBBBBBBBBBBB".as_slice())
+        );
+
+        // Craft an overlapping ZIP by pointing word/b.txt's central-directory local header
+        // offset at word/a.txt's local header (both entries share the same compressed bytes).
+        let mut overlapping = normal_bytes.clone();
+        let eocd = overlapping
+            .windows(4)
+            .rposition(|w| w == [0x50, 0x4b, 0x05, 0x06])
+            .expect("EOCD");
+        let cd_offset =
+            u32::from_le_bytes(overlapping[eocd + 16..eocd + 20].try_into().unwrap()) as usize;
+        let mut pos = cd_offset;
+        let mut a_local_offset = None;
+        let mut b_cd_pos = None;
+        while pos + 46 <= eocd && &overlapping[pos..pos + 4] == b"PK\x01\x02" {
+            let name_len =
+                u16::from_le_bytes(overlapping[pos + 28..pos + 30].try_into().unwrap()) as usize;
+            let extra_len =
+                u16::from_le_bytes(overlapping[pos + 30..pos + 32].try_into().unwrap()) as usize;
+            let comment_len =
+                u16::from_le_bytes(overlapping[pos + 32..pos + 34].try_into().unwrap()) as usize;
+            let name = &overlapping[pos + 46..pos + 46 + name_len];
+            if name == b"word/a.txt" {
+                a_local_offset = Some(u32::from_le_bytes(
+                    overlapping[pos + 42..pos + 46].try_into().unwrap(),
+                ));
+            } else if name == b"word/b.txt" {
+                b_cd_pos = Some(pos);
+            }
+            pos += 46 + name_len + extra_len + comment_len;
+        }
+        let a_off = a_local_offset.expect("word/a.txt CD entry");
+        let b_pos = b_cd_pos.expect("word/b.txt CD entry");
+        // Point word/b.txt to word/a.txt's local header so their data ranges overlap completely.
+        overlapping[b_pos + 42..b_pos + 46].copy_from_slice(&a_off.to_le_bytes());
+
+        let err = OpcPackage::from_reader(std::io::Cursor::new(&overlapping)).unwrap_err();
+        let msg = err.to_string();
+        assert!(
+            msg.contains("overlapping"),
+            "expected overlapping entry refusal, got: {msg}"
+        );
     }
 }

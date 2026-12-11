@@ -33770,10 +33770,203 @@ impl Document {
             candidate,
         );
     }
+}
 
+/// Combined archive and pre-DOM XML admission limits for opening untrusted DOCX files.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct DocumentAdmissionLimits {
+    /// Archive entry count and inflated-byte caps enforced by `oxml-opc`.
+    pub package: PackageReadLimits,
+    /// Maximum total XML open/empty elements across all XML parts in the package.
+    pub max_total_xml_elements: usize,
+    /// Maximum total paragraph (`w:p`) elements across all XML parts.
+    pub max_paragraphs: usize,
+    /// Maximum total table row (`w:tr`) elements across all XML parts.
+    pub max_table_rows: usize,
+    /// Maximum concurrent complex-field nesting depth (`fldCharType="begin"` without `"end"`).
+    pub max_complex_field_depth: usize,
+    /// Maximum `w:gridSpan/@w:val` column span value.
+    pub max_grid_span: u32,
+    /// Maximum total `w:commentReference` elements across all XML parts.
+    pub max_comment_references: usize,
+}
+
+impl DocumentAdmissionLimits {
+    /// No archive or XML structural admission limits.
+    pub const UNBOUNDED: Self = Self {
+        package: PackageReadLimits::UNBOUNDED,
+        max_total_xml_elements: usize::MAX,
+        max_paragraphs: usize::MAX,
+        max_table_rows: usize::MAX,
+        max_complex_field_depth: usize::MAX,
+        max_grid_span: u32::MAX,
+        max_comment_references: usize::MAX,
+    };
+
+    /// Bounded default profile for untrusted CLI inputs with >10x headroom over real Word documents.
+    pub const CLI_DEFAULT: Self = Self {
+        package: PackageReadLimits {
+            max_entries: 10_000,
+            max_part_uncompressed_bytes: 50 * 1024 * 1024,
+            max_total_uncompressed_bytes: 128 * 1024 * 1024,
+        },
+        max_total_xml_elements: 500_000,
+        max_paragraphs: 50_000,
+        max_table_rows: 50_000,
+        max_complex_field_depth: 64,
+        max_grid_span: 1_000,
+        max_comment_references: 50_000,
+    };
+}
+
+fn validate_package_xml_admission(
+    package: &OpcPackage,
+    limits: DocumentAdmissionLimits,
+) -> Result<()> {
+    if limits == DocumentAdmissionLimits::UNBOUNDED {
+        return Ok(());
+    }
+    let mut total_elements = 0usize;
+    let mut paragraphs = 0usize;
+    let mut table_rows = 0usize;
+    let mut comment_references = 0usize;
+    let mut buf = Vec::new();
+    for (part_name, bytes) in &package.parts {
+        if !part_name.to_ascii_lowercase().ends_with(".xml") {
+            continue;
+        }
+        let mut reader = quick_xml::Reader::from_reader(bytes.as_slice());
+        reader.config_mut().check_end_names = false;
+        let mut field_depth = 0usize;
+        loop {
+            buf.clear();
+            match reader.read_event_into(&mut buf) {
+                Ok(Event::Start(ref e)) | Ok(Event::Empty(ref e)) => {
+                    total_elements += 1;
+                    if total_elements > limits.max_total_xml_elements {
+                        return Err(Error::Other(format!(
+                            "input limit exceeded: XML element count exceeds limit {}",
+                            limits.max_total_xml_elements
+                        )));
+                    }
+                    let local = e.local_name();
+                    match local.as_ref() {
+                        b"p" => {
+                            paragraphs += 1;
+                            if paragraphs > limits.max_paragraphs {
+                                return Err(Error::Other(format!(
+                                    "input limit exceeded: paragraph count exceeds limit {}",
+                                    limits.max_paragraphs
+                                )));
+                            }
+                        }
+                        b"tr" => {
+                            table_rows += 1;
+                            if table_rows > limits.max_table_rows {
+                                return Err(Error::Other(format!(
+                                    "input limit exceeded: table row count exceeds limit {}",
+                                    limits.max_table_rows
+                                )));
+                            }
+                        }
+                        b"commentReference" => {
+                            comment_references += 1;
+                            if comment_references > limits.max_comment_references {
+                                return Err(Error::Other(format!(
+                                    "input limit exceeded: comment reference count exceeds limit {}",
+                                    limits.max_comment_references
+                                )));
+                            }
+                        }
+                        b"fldChar" => {
+                            for attr in e.attributes().flatten() {
+                                let key = attr.key.as_ref();
+                                let attr_local = oxml_core::xml::local_name(key);
+                                if attr_local == b"fldCharType" {
+                                    match attr.value.as_ref() {
+                                        b"begin" => {
+                                            field_depth += 1;
+                                            if field_depth > limits.max_complex_field_depth {
+                                                return Err(Error::Other(format!(
+                                                    "input limit exceeded: field nesting depth exceeds limit {}",
+                                                    limits.max_complex_field_depth
+                                                )));
+                                            }
+                                        }
+                                        b"end" => {
+                                            field_depth = field_depth.saturating_sub(1);
+                                        }
+                                        _ => {}
+                                    }
+                                    break;
+                                }
+                            }
+                        }
+                        b"gridSpan" => {
+                            for attr in e.attributes().flatten() {
+                                let key = attr.key.as_ref();
+                                let attr_local = oxml_core::xml::local_name(key);
+                                if attr_local == b"val" {
+                                    if let Ok(raw) = std::str::from_utf8(attr.value.as_ref()) {
+                                        let trimmed = raw.trim();
+                                        if let Ok(span) = trimmed.parse::<i64>()
+                                            && (span < 0 || span > i64::from(limits.max_grid_span))
+                                        {
+                                            return Err(Error::Other(format!(
+                                                "input limit exceeded: gridSpan {span} exceeds limit {}",
+                                                limits.max_grid_span
+                                            )));
+                                        }
+                                    }
+                                    break;
+                                }
+                            }
+                        }
+                        _ => {}
+                    }
+                }
+                Ok(Event::Eof) => break,
+                Err(_) => break,
+                _ => {}
+            }
+        }
+    }
+    Ok(())
+}
+
+impl Document {
     /// Open a document from a file path.
     pub fn open<P: AsRef<Path>>(path: P) -> Result<Self> {
         let package = OpcPackage::open(path)?;
+        Self::from_opened_package(package, true, None)
+    }
+
+    /// Open a document from a file path while bounding OPC archive expansion.
+    pub fn open_with_limits<P: AsRef<Path>>(path: P, limits: PackageReadLimits) -> Result<Self> {
+        let file = std::fs::File::open(path)?;
+        let package = OpcPackage::from_reader_with_limits(file, limits)?;
+        Self::from_opened_package(package, true, None)
+    }
+
+    /// Open a document from a file path while bounding both OPC archive expansion and XML complexity.
+    pub fn open_with_admission_limits<P: AsRef<Path>>(
+        path: P,
+        limits: DocumentAdmissionLimits,
+    ) -> Result<Self> {
+        let file = std::fs::File::open(path)?;
+        let package = OpcPackage::from_reader_with_limits(file, limits.package)?;
+        validate_package_xml_admission(&package, limits)?;
+        Self::from_opened_package(package, true, None)
+    }
+
+    /// Open a document from bytes while bounding both OPC archive expansion and XML complexity.
+    pub fn from_bytes_with_admission_limits(
+        bytes: &[u8],
+        limits: DocumentAdmissionLimits,
+    ) -> Result<Self> {
+        let cursor = std::io::Cursor::new(bytes);
+        let package = OpcPackage::from_reader_with_limits(cursor, limits.package)?;
+        validate_package_xml_admission(&package, limits)?;
         Self::from_opened_package(package, true, None)
     }
 

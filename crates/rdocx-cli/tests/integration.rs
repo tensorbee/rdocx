@@ -11488,3 +11488,118 @@ fn fx392_cli_ignored_main_keeps_original_graph_and_inputs() {
     }
 }
 // END F392 shared public comparison policy.
+
+#[test]
+fn cli_declared_size_lie_reports_named_invalid_zip_diagnostic() {
+    let dir = TempWorkspace::new("fx413b-z2");
+    let docx = dir.path.join("z2_lie.docx");
+    let pdf = dir.path.join("z2_lie.pdf");
+
+    // Build a valid DOCX, then deflate word/document.xml with a smaller declared uncompressed size.
+    let mut seed = Document::new();
+    seed.add_paragraph(&"Declared size lie test payload ".repeat(64));
+    let mut bytes = seed.to_bytes().unwrap();
+
+    // Find the first local file header and central directory header for word/document.xml
+    // and shrink its declared uncompressed size to 8 bytes so zip-rs detects the lie.
+    let target = b"word/document.xml";
+    let mut patched = 0usize;
+    let mut i = 0usize;
+    while i + 30 < bytes.len() {
+        if &bytes[i..i + 4] == b"PK\x03\x04" {
+            let name_len = u16::from_le_bytes([bytes[i + 26], bytes[i + 27]]) as usize;
+            if bytes.get(i + 30..i + 30 + name_len) == Some(target.as_slice()) {
+                bytes[i + 22..i + 26].copy_from_slice(&8u32.to_le_bytes());
+                patched += 1;
+            }
+        } else if &bytes[i..i + 4] == b"PK\x01\x02" && i + 46 < bytes.len() {
+            let name_len = u16::from_le_bytes([bytes[i + 28], bytes[i + 29]]) as usize;
+            if bytes.get(i + 46..i + 46 + name_len) == Some(target.as_slice()) {
+                bytes[i + 24..i + 28].copy_from_slice(&8u32.to_le_bytes());
+                patched += 1;
+            }
+        }
+        i += 1;
+    }
+    assert!(
+        patched >= 2,
+        "expected local and central headers for word/document.xml"
+    );
+    fs::write(&docx, &bytes).unwrap();
+
+    let result = cli(&[
+        "convert",
+        path_text(&docx),
+        "--to",
+        "pdf",
+        "-o",
+        path_text(&pdf),
+    ]);
+    assert!(!result.status.success(), "declared-size lie must fail");
+    let stderr = String::from_utf8_lossy(&result.stderr);
+    assert!(
+        stderr.contains("invalid ZIP archive") && stderr.contains("exceeds declared size"),
+        "expected named invalid-ZIP diagnostic, got: {stderr}"
+    );
+    assert!(!pdf.exists(), "refused input must not leave a PDF output");
+}
+
+#[test]
+fn cli_package_read_limits_refuse_oversized_xml_part_early() {
+    let dir = TempWorkspace::new("fx413b-b9");
+    let docx = dir.path.join("b9_span.docx");
+    let pdf = dir.path.join("b9_span.pdf");
+
+    let mut pkg = oxml_opc::OpcPackage::from_reader(std::io::Cursor::new(
+        Document::new().to_bytes().unwrap(),
+    ))
+    .unwrap();
+    let xml = r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">
+  <w:body>
+    <w:tbl><w:tr><w:tc><w:tcPr><w:gridSpan w:val="1000000"/></w:tcPr><w:p><w:r><w:t>Span</w:t></w:r></w:p></w:tc></w:tr></w:tbl>
+    <w:sectPr><w:pgSz w:w="12240" w:h="15840"/></w:sectPr>
+  </w:body>
+</w:document>"#;
+    pkg.set_part("/word/document.xml", xml.as_bytes().to_vec());
+    let mut out = Vec::new();
+    pkg.write_to(std::io::Cursor::new(&mut out)).unwrap();
+    fs::write(&docx, &out).unwrap();
+
+    // Default CLI limits refuse gridSpan=1000000 cleanly before DOM/layout.
+    let refused = cli(&[
+        "convert",
+        path_text(&docx),
+        "--to",
+        "pdf",
+        "-o",
+        path_text(&pdf),
+    ]);
+    assert!(
+        !refused.status.success(),
+        "CLI_DEFAULT must refuse gridSpan=1000000"
+    );
+    let stderr = String::from_utf8_lossy(&refused.stderr);
+    assert!(
+        stderr.contains("input limit exceeded") && stderr.contains("gridSpan"),
+        "expected gridSpan limit diagnostic, got: {stderr}"
+    );
+    assert!(!pdf.exists());
+
+    // Explicit --unbounded opt-out bypasses the CLI admission cap.
+    let unbounded = cli(&[
+        "--unbounded",
+        "convert",
+        path_text(&docx),
+        "--to",
+        "pdf",
+        "-o",
+        path_text(&pdf),
+    ]);
+    assert!(
+        unbounded.status.success(),
+        "explicit --unbounded opt-out must succeed: {}",
+        String::from_utf8_lossy(&unbounded.stderr)
+    );
+    assert!(pdf.exists() && fs::read(&pdf).unwrap().starts_with(b"%PDF-"));
+}

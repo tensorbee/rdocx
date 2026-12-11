@@ -2291,6 +2291,14 @@ from the same prepared blocks and placements. Nonnegative top and bottom
 margins, including zero, clear actual selected flow. A negative side uses its
 absolute written distance and permits overlap.
 
+Before laying out or rendering pages, `validate_section_page_geometry` refuses
+explicit section page widths or heights that are non-positive or exceed the PDF
+1.7 MediaBox maximum of `288,000` twips (`14,400 pt`), explicit margins whose
+absolute value exceeds `288,000` twips or equals `i32::MIN`, and sections whose
+resolved printable width or height is non-positive or non-finite. Omitted
+`w:pgSz` and `w:pgMar` elements continue defaulting to US Letter (`612 x 792 pt`
+with `72 pt` margins).
+
 Written, mirrored section geometry remains the reference for page and margin
 anchors, furniture and page/text borders, except explicit page-offset axes
 inside ordinary positioned header/footer paragraph frames. Those offsets use
