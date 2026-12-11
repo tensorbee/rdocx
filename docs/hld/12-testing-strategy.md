@@ -6618,3 +6618,28 @@ Measured local qualification against pinned `neurotic_docx_bench` edition
   `rdocx revision accept`/`reject` parity `98.8%` accept (`977/989`), `99.2%`
   reject (`981/989`) and `98.5%` both ok (`974/989`). Temporary redline DOCX
   outputs were deleted immediately after scoring.
+
+## Integrated neurotic_docx_bench edition 2026-12 rollup
+
+After integrating all five children (`F-X413a` through `F-X413e`) into one
+`rdocx-cli` release binary on `sprint/s96.2`, unified qualification confirms
+zero cross-track regressions between admission limits, layout parity, tracked
+change plus comment balloon rendering and redline comparison:
+
+- `convert_1000` completion: `1000/1000` (`100.0%`, `0` failed, `47.9s` wall
+  time on the unified binary), with measured deterministic bundled-font ITT
+  gains of `55.97` to `62.09` on `clean` (`442/442`), `41.60` to `51.91` on
+  `with_comments_clean` and `35.14` to `56.06` on `with_comments_tracking`.
+- `bombs_2612` convert: `100.00%` public (`48/48`) and `100.00%` all (`55/55`),
+  `0.495s` maximum wall time, `0` crashes, `0` timeouts and `0` leaks.
+- `bombs_2612` redline: `100.00%` public (`96/96`) and `100.00%` all
+  (`110/110`), `0.731s` maximum wall time, `0` crashes, `0` timeouts and `0`
+  leaks.
+- `redline_1000`: `998/1000` (`99.80%`) generated cleanly, `98.0%` neutral
+  `docx-revisions` both-ok (`97.9%` strict, `0` machinery errors) and `98.5%`
+  `rdocx revision accept`/`reject` parity.
+- Optional `README.md` benchmark badge (`Q-S962-10`): deferred until after the
+  `0.18.0` release is re-measured and published on the updated
+  `neurotic_docx_bench` leaderboard.
+- Host disk cleanup: `/tmp/neurotic_docx_bench` and all temporary benchmark
+  outputs have been removed.
