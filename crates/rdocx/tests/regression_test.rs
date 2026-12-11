@@ -8085,10 +8085,11 @@ fn valid_inner_result_field_is_hidden_when_its_outer_field_is_invalid() {
 #[test]
 fn story_inline_containers_follow_their_typed_child_grammars() {
     let hyperlink_raw = r#"<w:hyperlink w:anchor="raw-hyperlink"><w:sdt x:raw="hyperlink-control"><w:sdtContent><w:r><w:t>hidden hyperlink control</w:t></w:r></w:sdtContent></w:sdt><w:fldSimple w:instr="DATE" x:raw="hyperlink-field"><w:r><w:t>hidden hyperlink field</w:t></w:r></w:fldSimple></w:hyperlink>"#;
-    let field_control_raw = r#"<w:sdt x:raw="field-control"><w:sdtContent><w:r><w:t>hidden field control</w:t></w:r></w:sdtContent></w:sdt>"#;
-    let field_hyperlink_raw = r#"<w:hyperlink w:anchor="raw-field-link" x:raw="field-hyperlink"><w:r><w:t>hidden field hyperlink</w:t></w:r></w:hyperlink>"#;
+    let field_unmodeled_raw = r#"<w:smartTag w:element="tag" x:raw="field-smarttag"><w:r><w:t>hidden field smartTag</w:t></w:r></w:smartTag>"#;
+    let field_control_typed = r#"<w:sdt x:raw="field-control"><w:sdtContent><w:r><w:t>typed field control</w:t></w:r></w:sdtContent></w:sdt>"#;
+    let field_hyperlink_typed = r#"<w:hyperlink w:anchor="typed-field-link" x:raw="field-hyperlink"><w:r><w:t>typed field hyperlink</w:t></w:r></w:hyperlink>"#;
     let xml = format!(
-        r#"<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:x="urn:producer"><w:body><w:p><w:ins w:id="1" w:author="Ada"><w:r><w:t>revision direct</w:t></w:r><w:hyperlink w:anchor="typed-link"><w:r><w:t>linked direct</w:t></w:r><w:moveTo w:id="2" w:author="Grace"><w:r><w:t>nested revision</w:t></w:r></w:moveTo></w:hyperlink></w:ins></w:p><w:p>{hyperlink_raw}</w:p><w:p><w:fldSimple w:instr="PAGE"><w:r><w:t>direct field</w:t></w:r>{field_control_raw}{field_hyperlink_raw}</w:fldSimple></w:p></w:body></w:document>"#
+        r#"<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:x="urn:producer"><w:body><w:p><w:ins w:id="1" w:author="Ada"><w:r><w:t>revision direct</w:t></w:r><w:hyperlink w:anchor="typed-link"><w:r><w:t>linked direct</w:t></w:r><w:moveTo w:id="2" w:author="Grace"><w:r><w:t>nested revision</w:t></w:r></w:moveTo></w:hyperlink></w:ins></w:p><w:p>{hyperlink_raw}</w:p><w:p><w:fldSimple w:instr="PAGE"><w:r><w:t>direct field</w:t></w:r>{field_unmodeled_raw}</w:fldSimple></w:p><w:p><w:fldSimple w:instr="PAGE"><w:r><w:t>typed </w:t></w:r>{field_control_typed}{field_hyperlink_typed}</w:fldSimple></w:p></w:body></w:document>"#
     );
     let mut document = document_with_content_controls(&xml);
     let body = document.stories().unwrap().remove(0);
@@ -8100,6 +8101,9 @@ fn story_inline_containers_follow_their_typed_child_grammars() {
             rdocx::StoryItemKind::Paragraph,
             rdocx::StoryItemKind::Paragraph,
             rdocx::StoryItemKind::Field,
+            rdocx::StoryItemKind::Paragraph,
+            rdocx::StoryItemKind::Field,
+            rdocx::StoryItemKind::ContentControl,
         ]
     );
     assert_eq!(
@@ -8109,6 +8113,20 @@ fn story_inline_containers_follow_their_typed_child_grammars() {
     assert_eq!(items[1].text().unwrap(), None);
     assert_eq!(items[2].text().unwrap().as_deref(), Some("direct field"));
     assert_eq!(items[3].text().unwrap().as_deref(), Some("direct field"));
+    let expected_typed_field = "typed typed field controltyped field hyperlink";
+    assert_eq!(
+        items[4].text().unwrap().as_deref(),
+        Some(expected_typed_field)
+    );
+    assert_eq!(
+        items[5].text().unwrap().as_deref(),
+        Some(expected_typed_field)
+    );
+    assert_eq!(
+        items[6].text().unwrap().as_deref(),
+        Some("typed field control")
+    );
+    assert_eq!(document.paragraphs()[3].text(), expected_typed_field);
     let revision_paragraph = items[0].location().clone();
     drop(items);
 
@@ -8118,8 +8136,7 @@ fn story_inline_containers_follow_their_typed_child_grammars() {
     let saved = document_xml(&mut document);
     assert!(saved.contains("<w:t>revision replacement</w:t>"), "{saved}");
     assert!(saved.contains(hyperlink_raw), "{saved}");
-    assert!(saved.contains(field_control_raw), "{saved}");
-    assert!(saved.contains(field_hyperlink_raw), "{saved}");
+    assert!(saved.contains(field_unmodeled_raw), "{saved}");
 
     let body = document.stories().unwrap().remove(0);
     let before_rejected_edit = document.to_bytes().unwrap();
@@ -8153,8 +8170,7 @@ fn story_inline_containers_follow_their_typed_child_grammars() {
     let saved = document_xml(&mut document);
     assert!(saved.contains("<w:t>field replacement</w:t>"), "{saved}");
     assert!(saved.contains(hyperlink_raw), "{saved}");
-    assert!(saved.contains(field_control_raw), "{saved}");
-    assert!(saved.contains(field_hyperlink_raw), "{saved}");
+    assert!(saved.contains(field_unmodeled_raw), "{saved}");
 }
 
 #[test]

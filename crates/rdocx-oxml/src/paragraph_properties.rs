@@ -946,10 +946,30 @@ fn write_num_pr_leaf<W: std::io::Write>(
                 let end = observer.writer.position.get();
                 let input = observer.completed.take();
                 if context.foreign_word_namespace.is_none() {
-                    if start.checked_add(raw.len()) == Some(end) {
+                    let written_len = end.checked_sub(start);
+                    let delta = if written_len == Some(raw.len()) {
+                        Some(0)
+                    } else if let Some(actual_len) = written_len
+                        && actual_len < raw.len()
+                        && crate::text::without_publication_redundant_declarations(
+                            raw,
+                            context.role,
+                        )
+                        .ok()
+                        .is_some_and(|stripped| stripped.len() == actual_len)
+                    {
+                        raw.len().checked_sub(actual_len)
+                    } else {
+                        None
+                    };
+                    if let Some(delta) = delta {
                         let had_range = input.is_some();
                         observer.completed = input.and_then(|range| {
-                            Some(range.start.checked_add(start)?..range.end.checked_add(start)?)
+                            let adjusted_end = range.end.checked_sub(delta)?;
+                            if range.start >= adjusted_end {
+                                return None;
+                            }
+                            Some(range.start.checked_add(start)?..adjusted_end.checked_add(start)?)
                         });
                         if had_range && observer.completed.is_none() {
                             observer.writer.layer.invalid_coordinates();
@@ -6733,5 +6753,25 @@ mod tests {
                 "current false survives {label}"
             );
         }
+    }
+
+    #[test]
+    fn styles_publication_tracks_num_id_coordinates_after_redundant_xmlns_omission() {
+        let word = crate::namespace::W_NS;
+        let styles_xml = format!(
+            r#"<w:styles xmlns:w="{word}" xmlns:f="urn:fragment"><w:style w:type="paragraph" w:styleId="ImportedNumberStyle" f:owner="same"><w:name w:val="Imported"/><w:pPr f:keep="same"><w:numPr><w:numId w:val="9" f:keep="A"><f:payload value="kept&#32;exact"><w:numId w:val="9"/></f:payload></w:numId></w:numPr></w:pPr></w:style></w:styles>"#
+        );
+        let styles = crate::styles::CT_Styles::from_xml(styles_xml.as_bytes()).unwrap();
+        let written = styles.to_xml().unwrap();
+        let text = String::from_utf8(written).unwrap();
+        assert_eq!(
+            text.matches(r#"xmlns:f="urn:fragment""#).count(),
+            1,
+            "{text}"
+        );
+        assert!(text.contains(r#"<w:numId w:val="9" f:keep="A">"#), "{text}");
+        let reopened = crate::styles::CT_Styles::from_xml(text.as_bytes()).unwrap();
+        assert_eq!(reopened.styles.len(), 1);
+        assert_eq!(reopened.styles[0].ppr.as_ref().unwrap().num_id, Some(9));
     }
 }
