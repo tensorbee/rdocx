@@ -724,7 +724,15 @@ The rebuilt TOC
 smoke case and a TOC-entry hyperlink transition check paragraph replacement,
 while a word-level insertion before bookmark and comment markers checks exact
 marker order after both resolutions. Compatible comment text remains covered
-by the existing full-story Word records.
+by the existing full-story Word records. Renumbered generated heading bookmark
+(`#453`, `fx421_compare_handles_renumbered_toc_bookmarks`) and shifted footnote
+ID (`#430`, `fx421_compare_handles_shifted_footnote_ids`) regressions cover
+inserting and deleting headings or footnotes that renumber existing `_Toc` or
+`_Ref` bookmarks and footnote `w:id` values across `Run`, `Word` and `Character`
+granularities, verifying `Document::validate`, `accept_all`, `reject_all`, TOC
+reference consistency and strict refusal negative controls (dangling footnote
+references, duplicate single-document bookmark or footnote IDs, colliding
+custom bookmarks and moved common footnote references).
 
 Terminal destination-scope controls inspect actual DrawingML bytes and both
 saved/reopened public resolutions, with real preceding observations. Ordinary

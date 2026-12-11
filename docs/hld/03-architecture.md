@@ -2039,6 +2039,34 @@ all old reference-site fields and errors. Added or removed owners, carried
 moves and repeated references without such new ancestry keep their existing
 domain. The original and edited inputs remain unchanged on refusal.
 
+Before body and footnote alignment, strict comparison performs two bounded
+identity reconciliations on the private prepared edited copy without mutating
+caller inputs:
+
+- **Renumbered generated heading bookmarks**: when both main documents hold
+  valid paired generated bookmarks (`_Toc*` or `_Ref*`) in modeled paragraphs
+  outside existing revisions and order-preserving matching by prefix family and
+  paragraph style plus visible text detects shifted IDs or names (or colliding
+  unmatched generated bookmarks across differing generated counts), comparison
+  remaps matched edited generated bookmarks back to their original IDs and
+  names and allocates fresh non-colliding IDs and generated names for colliding
+  new entries across all story parts, updating matching `w:hyperlink/@w:anchor`,
+  `w:fldSimple/@w:instr` and `w:instrText` tokens simultaneously. Custom user
+  bookmarks, cross-paragraph bookmarks, revision-wrapped bookmarks and
+  single-document duplicate or dangling bookmarks keep their strict refusals.
+- **Shifted footnote IDs**: after footnote preflight validates both inputs, when
+  both documents carry revision-free normal footnotes with identical retained
+  shells and no pending footnote custody markers and a shared numeric `w:id`
+  disagrees in body text, comparison matches referenced normal footnotes in
+  anchor order by non-empty body text (with order-preserving anchor-paragraph
+  text matching inside gaps). When a matched footnote shifted its numeric ID
+  while preserving owner order in `word/footnotes.xml`, comparison remaps
+  matched edited IDs back to original IDs and allocates fresh non-colliding IDs
+  for colliding newly inserted footnotes across `word/footnotes.xml` and all
+  admitted reference story parts. Dangling references, duplicate single-document
+  IDs, special or invalid owners, pending custody graphs and moved common
+  footnote references retain their strict refusals.
+
 Added and removed normal definitions use versioned standard bookmark endpoints.
 The canonical name `_rdocxCmpN1F<token>P<po><pe>D<do><de>O<owner8><B|N>`
 records an independent persistent token, actual transaction-local part presence,
