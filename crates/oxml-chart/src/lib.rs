@@ -234,6 +234,43 @@ pub enum ChartKind {
     Radar,
 }
 
+/// Where a perpendicular category or value axis crosses (`c:crosses`).
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum Crosses {
+    AutoZero,
+    Min,
+    Max,
+}
+
+impl Crosses {
+    /// The ChartML lexical value.
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::AutoZero => "autoZero",
+            Self::Min => "min",
+            Self::Max => "max",
+        }
+    }
+
+    /// Parse one of the three supported ChartML `ST_Crosses` lexical values.
+    pub fn parse(value: &str) -> Option<Self> {
+        match value {
+            "autoZero" => Some(Self::AutoZero),
+            "min" => Some(Self::Min),
+            "max" => Some(Self::Max),
+            _ => None,
+        }
+    }
+}
+
+/// Optional font settings applied to authored chart titles, axis tick labels or legends.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct ChartFont {
+    pub name: Option<String>,
+    pub size_pt: Option<f64>,
+    pub color: Option<RgbColor>,
+}
+
 /// Data used to author one chart and its editable workbook.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct ChartData {
@@ -243,6 +280,14 @@ pub struct ChartData {
     pub category_axis_title: Option<String>,
     pub value_axis_title: Option<String>,
     pub palette: Vec<RgbColor>,
+    pub x_log_base: Option<f64>,
+    pub y_log_base: Option<f64>,
+    pub crosses_x_axis: Option<Crosses>,
+    pub rounded_corners: Option<bool>,
+    pub axis_title_font: Option<ChartFont>,
+    pub tick_label_font: Option<ChartFont>,
+    pub legend_font: Option<ChartFont>,
+    pub legend_position: Option<LegendPosition>,
 }
 
 /// Authors one ChartML part and its editable workbook from one validated source.
@@ -373,15 +418,33 @@ pub fn authored_chart_parts(
         });
     }
     let plot_area = CT_PlotArea::new(vec![plot], axes).map_err(invalid_authoring_value)?;
+    let rounded_val = if data.rounded_corners.unwrap_or(false) {
+        "1"
+    } else {
+        "0"
+    };
     let chart_shell = format!(
-        r#"<c:chartSpace xmlns:c="{C_NS}" xmlns:a="{A_NS}" xmlns:r="{R_NS}"><c:chart><c:plotArea/></c:chart><c:externalData r:id="{workbook_relationship_id}"><c:autoUpdate val="0"/></c:externalData></c:chartSpace>"#,
+        r#"<c:chartSpace xmlns:c="{C_NS}" xmlns:a="{A_NS}" xmlns:r="{R_NS}"><c:roundedCorners val="{rounded_val}"/><c:chart><c:plotArea/></c:chart><c:externalData r:id="{workbook_relationship_id}"><c:autoUpdate val="0"/></c:externalData></c:chartSpace>"#,
     );
     let mut chart_space = CT_ChartSpace::from_xml(chart_shell.as_bytes())?;
     chart_space.chart.auto_title_deleted = true;
     chart_space.chart.plot_area = plot_area;
-    chart_space.chart.legend = (data.series.len() > 1
-        || matches!(kind, ChartKind::Pie | ChartKind::Doughnut))
-    .then(CT_Legend::default);
+    let show_legend = data.legend_position.is_some()
+        || data.legend_font.is_some()
+        || data.series.len() > 1
+        || matches!(kind, ChartKind::Pie | ChartKind::Doughnut);
+    chart_space.chart.legend = if show_legend {
+        if data.legend_position.is_some() || data.legend_font.is_some() {
+            Some(authored_legend(
+                data.legend_position.unwrap_or(LegendPosition::Right),
+                data.legend_font.as_ref(),
+            )?)
+        } else {
+            Some(CT_Legend::default())
+        }
+    } else {
+        None
+    };
     let chart_xml = chart_space.to_xml()?;
     let workbook_bytes = workbook.to_xlsx_bytes().map_err(invalid_authoring_value)?;
     Ok((chart_xml, workbook_bytes))
@@ -1322,7 +1385,98 @@ fn validate_chart_data(kind: ChartKind, data: &ChartData) -> Result<()> {
         }
         NumericData::new("Sheet1!$A$2".to_owned(), format.clone(), vec![0.0])?;
     }
+    if let Some(base) = data.x_log_base {
+        if kind != ChartKind::Scatter {
+            return Err(invalid_authoring_value(
+                "x_log_base requires a Scatter chart with a numeric X value axis",
+            ));
+        }
+        validate_log_base(base, "x_log_base")?;
+    }
+    if let Some(base) = data.y_log_base {
+        validate_log_base(base, "y_log_base")?;
+    }
+    for (label, font) in [
+        ("axis_title_font", data.axis_title_font.as_ref()),
+        ("tick_label_font", data.tick_label_font.as_ref()),
+        ("legend_font", data.legend_font.as_ref()),
+    ] {
+        if let Some(font) = font {
+            validate_chart_font(font, label)?;
+        }
+    }
     Ok(())
+}
+
+fn validate_log_base(base: f64, label: &str) -> Result<()> {
+    if !base.is_finite() || !(2.0..=1000.0).contains(&base) {
+        return Err(invalid_authoring_value(format!(
+            "{label} must be finite and between 2.0 and 1000.0, got {base}"
+        )));
+    }
+    Ok(())
+}
+
+fn validate_chart_font(font: &ChartFont, label: &str) -> Result<()> {
+    if let Some(size_pt) = font.size_pt
+        && (!size_pt.is_finite() || !(0.1..=4000.0).contains(&size_pt))
+    {
+        return Err(invalid_authoring_value(format!(
+            "{label}.size_pt must be finite and between 0.1 and 4000.0, got {size_pt}"
+        )));
+    }
+    if let Some(name) = &font.name {
+        oxml_core::xml::reject_non_xml_characters(label, name).map_err(invalid_authoring_value)?;
+    }
+    Ok(())
+}
+
+fn chart_font_def_rpr_xml(font: &ChartFont) -> String {
+    let mut attrs = String::new();
+    if let Some(size_pt) = font.size_pt {
+        let hundredths = (size_pt * 100.0).round() as i32;
+        attrs.push_str(&format!(r#" sz="{hundredths}""#));
+    }
+    let mut children = String::new();
+    if let Some(color) = font.color {
+        children.push_str(&format!(
+            r#"<a:solidFill><a:srgbClr val="{color}"/></a:solidFill>"#
+        ));
+    }
+    if let Some(name) = &font.name {
+        let escaped = quick_xml::escape::escape(name);
+        children.push_str(&format!(r#"<a:latin typeface="{escaped}"/>"#));
+    }
+    if children.is_empty() {
+        format!("<a:defRPr{attrs}/>")
+    } else {
+        format!("<a:defRPr{attrs}>{children}</a:defRPr>")
+    }
+}
+
+fn chart_font_tx_pr_body(font: &ChartFont) -> Result<CT_TextBody> {
+    let def_rpr = chart_font_def_rpr_xml(font);
+    let xml = format!(
+        r#"<c:txPr xmlns:c="{C_NS}" xmlns:a="{A_NS}"><a:bodyPr/><a:lstStyle/><a:p><a:pPr>{def_rpr}</a:pPr><a:endParaRPr/></a:p></c:txPr>"#
+    );
+    CT_TextBody::from_xml_as(xml.as_bytes(), b"txPr").map_err(ChartError::from)
+}
+
+fn authored_legend(position: LegendPosition, font: Option<&ChartFont>) -> Result<CT_Legend> {
+    let tx_pr = match font {
+        Some(font) => {
+            let def_rpr = chart_font_def_rpr_xml(font);
+            format!(
+                r#"<c:txPr><a:bodyPr/><a:lstStyle/><a:p><a:pPr>{def_rpr}</a:pPr><a:endParaRPr/></a:p></c:txPr>"#
+            )
+        }
+        None => String::new(),
+    };
+    let xml = format!(
+        r#"<c:legend xmlns:c="{C_NS}" xmlns:a="{A_NS}"><c:legendPos val="{}"/><c:layout/><c:overlay val="0"/>{tx_pr}</c:legend>"#,
+        position.as_str()
+    );
+    CT_Legend::from_xml_with_namespaces(xml.as_bytes(), &chart_namespace_defaults())
 }
 
 fn invalid_authoring_value(error: impl fmt::Display) -> ChartError {
@@ -1343,14 +1497,32 @@ fn category_value_axes(category: AxisId, value: AxisId, data: &ChartData) -> Res
 }
 
 fn authored_axes(mut axes: [Axis; 2], data: &ChartData) -> Result<Vec<Axis>> {
+    let tick_tx_pr = data
+        .tick_label_font
+        .as_ref()
+        .map(chart_font_tx_pr_body)
+        .transpose()?;
     for axis in &mut axes {
         axis.set_deleted(false);
+        if let Some(tx_pr) = &tick_tx_pr {
+            axis.tx_pr = Some(tx_pr.clone());
+        }
     }
     axes[0].title = data
         .category_axis_title
         .as_deref()
-        .map(CT_Title::plain_text);
-    axes[1].title = data.value_axis_title.as_deref().map(CT_Title::plain_text);
+        .map(|text| CT_Title::plain_text_with_font(text, data.axis_title_font.as_ref()))
+        .transpose()?;
+    axes[1].title = data
+        .value_axis_title
+        .as_deref()
+        .map(|text| CT_Title::plain_text_with_font(text, data.axis_title_font.as_ref()))
+        .transpose()?;
+    if axes[0].kind == AxisKind::Value {
+        axes[0].scaling.log_base = data.x_log_base;
+    }
+    axes[1].scaling.log_base = data.y_log_base;
+    axes[1].crosses = data.crosses_x_axis;
     axes[1].number_format = data
         .number_format
         .as_ref()
@@ -1425,6 +1597,7 @@ struct AxisScale {
 struct AxisMapping {
     domain: Domain,
     orientation: Orientation,
+    log_base: Option<f64>,
 }
 
 #[derive(Clone, Copy, Debug, Default)]
@@ -1665,28 +1838,141 @@ fn geometry_options(plot: &Plot, axes: &[Axis], blanks: DispBlanksAs) -> Result<
         options.value = Some(
             axes.iter()
                 .find(|axis| axis.kind == AxisKind::Value)
-                .map(|axis| axis_mapping(axis, domain))
+                .map(|axis| {
+                    let extent = if axis.scaling.log_base.is_some() {
+                        positive_plot_value_domain(plot, blanks)?.unwrap_or(domain)
+                    } else {
+                        domain
+                    };
+                    axis_mapping(axis, extent)
+                })
                 .transpose()?
                 .unwrap_or(AxisMapping {
                     domain,
                     orientation: Orientation::MinMax,
+                    log_base: None,
                 }),
         );
     }
     Ok(options)
 }
 
-fn axis_mapping(axis: &Axis, extent: Domain) -> Result<AxisMapping> {
-    if axis.scaling.log_base.is_some() {
+fn positive_plot_value_domain(plot: &Plot, blanks: DispBlanksAs) -> Result<Option<Domain>> {
+    let values: Vec<f64> = match plot {
+        Plot::Bar { series, .. }
+        | Plot::Line { series, .. }
+        | Plot::Area { series, .. }
+        | Plot::Radar { series, .. } => {
+            let logical = logical_series_values(series)?;
+            let mut vals = Vec::new();
+            for (_, points) in &logical {
+                for &(_, v) in points {
+                    vals.push(v);
+                }
+            }
+            if blanks == DispBlanksAs::Zero && vals.is_empty() {
+                vals.push(0.0);
+            }
+            vals
+        }
+        _ => return Ok(None),
+    };
+    if values.is_empty() {
+        return Ok(None);
+    }
+    let mut min = f64::INFINITY;
+    let mut max = f64::NEG_INFINITY;
+    for value in values {
+        if !value.is_finite() || value <= 0.0 {
+            return Err(ChartError::InvalidValue {
+                element: "c:scaling/c:logBase".to_owned(),
+                value: format!("logarithmic axis requires strictly positive values, got {value}"),
+            });
+        }
+        min = min.min(value);
+        max = max.max(value);
+    }
+    Ok(Some(Domain { min, max }))
+}
+
+fn log_axis_scale(
+    extent: Domain,
+    base: f64,
+    minimum: Option<f64>,
+    maximum: Option<f64>,
+) -> Result<AxisScale> {
+    if !base.is_finite() || !(2.0..=1000.0).contains(&base) {
         return Err(ChartError::InvalidValue {
             element: "c:scaling/c:logBase".to_owned(),
-            value: "native chart rendering currently supports linear axes".to_owned(),
+            value: format!("logarithmic base {base} must be in 2.0..=1000.0"),
         });
     }
-    let scale = nice_number_scale(extent, axis.scaling.minimum, axis.scaling.maximum, 6)?;
+    let min_val = minimum.unwrap_or(extent.min);
+    let max_val = maximum.unwrap_or(extent.max);
+    if !min_val.is_finite() || !max_val.is_finite() || min_val <= 0.0 || max_val <= 0.0 {
+        return Err(ChartError::InvalidValue {
+            element: "c:scaling/c:logBase".to_owned(),
+            value: "logarithmic axis requires strictly positive domain bounds".to_owned(),
+        });
+    }
+    let low_val = min_val.min(max_val);
+    let high_val = min_val.max(max_val);
+    let min_exp = low_val.log(base).floor();
+    let mut max_exp = high_val.log(base).ceil();
+    if max_exp <= min_exp {
+        max_exp = min_exp + 1.0;
+    }
+    let domain_min = minimum.unwrap_or_else(|| base.powf(min_exp));
+    let domain_max = maximum.unwrap_or_else(|| base.powf(max_exp));
+    if domain_max <= domain_min || !domain_min.is_finite() || !domain_max.is_finite() {
+        return Err(ChartError::InvalidValue {
+            element: "c:scaling/c:logBase".to_owned(),
+            value: format!("invalid logarithmic domain {domain_min}..{domain_max}"),
+        });
+    }
+    let span = (max_exp - min_exp).max(1.0);
+    let step = (span / 10.0).ceil().max(1.0) as i64;
+    let start_k = min_exp as i64;
+    let end_k = max_exp as i64;
+    let mut ticks = Vec::new();
+    let mut k = start_k;
+    while k <= end_k {
+        let tick = base.powf(k as f64);
+        if tick.is_finite()
+            && tick >= domain_min * (1.0 - 1e-9)
+            && tick <= domain_max * (1.0 + 1e-9)
+        {
+            ticks.push(tick);
+        }
+        k = k.saturating_add(step);
+    }
+    if ticks.is_empty() {
+        ticks.push(domain_min);
+        ticks.push(domain_max);
+    }
+    Ok(AxisScale {
+        domain: Domain {
+            min: domain_min,
+            max: domain_max,
+        },
+        ticks,
+    })
+}
+
+fn axis_scale_for_axis(axis: &Axis, extent: Domain) -> Result<AxisScale> {
+    if let Some(base) = axis.scaling.log_base {
+        log_axis_scale(extent, base, axis.scaling.minimum, axis.scaling.maximum)
+    } else {
+        nice_number_scale(extent, axis.scaling.minimum, axis.scaling.maximum, 6)
+    }
+}
+
+fn axis_mapping(axis: &Axis, extent: Domain) -> Result<AxisMapping> {
+    let scale = axis_scale_for_axis(axis, extent)?;
     Ok(AxisMapping {
         domain: scale.domain,
         orientation: axis.scaling.orientation,
+        log_base: axis.scaling.log_base,
     })
 }
 
@@ -1788,15 +2074,22 @@ fn render_axes_and_labels(
         }
         axis_line(&mut annotations.axis_lines, bounds, axis.position);
         if axis.kind == AxisKind::Value {
-            let extent = axis_extent(plot, axis, blanks)?;
-            let scale = nice_number_scale(extent, axis.scaling.minimum, axis.scaling.maximum, 6)?;
+            let extent = if axis.scaling.log_base.is_some() && !matches!(plot, Plot::Scatter { .. })
+            {
+                positive_plot_value_domain(plot, blanks)?
+                    .unwrap_or(axis_extent(plot, axis, blanks)?)
+            } else {
+                axis_extent(plot, axis, blanks)?
+            };
+            let scale = axis_scale_for_axis(axis, extent)?;
             for tick in &scale.ticks {
-                let coordinate = axis_tick_coordinate(
+                let coordinate = axis_tick_coordinate_scaled(
                     *tick,
                     scale.domain,
                     bounds,
                     axis.position,
                     axis.scaling.orientation,
+                    axis.scaling.log_base,
                 )?;
                 if axis.major_gridlines.is_some() {
                     major_gridline(
@@ -2141,17 +2434,18 @@ fn axis_extent(plot: &Plot, axis: &Axis, blanks: DispBlanksAs) -> Result<Domain>
     })
 }
 
-fn axis_tick_coordinate(
+fn axis_tick_coordinate_scaled(
     value: f64,
     domain: Domain,
     bounds: Rect,
     position: AxisPosition,
     orientation: Orientation,
+    log_base: Option<f64>,
 ) -> Result<f64> {
     if matches!(position, AxisPosition::Bottom | AxisPosition::Top) {
-        map_x_oriented(value, domain, bounds, orientation)
+        map_x_scaled(value, domain, bounds, orientation, log_base)
     } else {
-        map_y_oriented(value, domain, bounds, orientation)
+        map_y_scaled(value, domain, bounds, orientation, log_base)
     }
 }
 
@@ -3079,20 +3373,20 @@ fn plot_label_anchors(
             let x_mapping = options.scatter_x.unwrap_or(AxisMapping {
                 domain: x_domain,
                 orientation: Orientation::MinMax,
+                log_base: None,
             });
             let y_mapping = options.scatter_y.unwrap_or(AxisMapping {
                 domain: y_domain,
                 orientation: Orientation::MinMax,
+                log_base: None,
             });
             for (series_index, series) in series.iter().enumerate() {
                 let indexed = matched_scatter_points(series)?;
                 let points = scatter_points(
                     &indexed,
-                    x_mapping.domain,
-                    y_mapping.domain,
+                    (x_mapping.domain, x_mapping.orientation, x_mapping.log_base),
+                    (y_mapping.domain, y_mapping.orientation, y_mapping.log_base),
                     bounds,
-                    x_mapping.orientation,
-                    y_mapping.orientation,
                 )?;
                 for ((logical_index, _, _), point) in indexed.into_iter().zip(points) {
                     anchors.insert((series_index, logical_index), LabelAnchor::point(point));
@@ -3193,6 +3487,7 @@ fn category_label_points(
         .value
         .map(|mapping| mapping.orientation)
         .unwrap_or(Orientation::MinMax);
+    let value_log_base = options.value.and_then(|mapping| mapping.log_base);
     let mut point_series = Vec::with_capacity(layers.len());
     for (series_index, layer) in layers.iter().enumerate() {
         let present: BTreeSet<_> = logical_series[series_index]
@@ -3212,6 +3507,7 @@ fn category_label_points(
             bounds,
             options.category_orientation,
             value_orientation,
+            value_log_base,
         )?;
         point_series.push(
             indexed
@@ -3719,6 +4015,7 @@ fn bar_rectangles(
         .value
         .map(|mapping| mapping.orientation)
         .unwrap_or(Orientation::MinMax);
+    let value_log_base = options.value.and_then(|mapping| mapping.log_base);
     let category_extent = if direction == BarDirection::Column {
         bounds.width
     } else {
@@ -3751,9 +4048,20 @@ fn bar_rectangles(
             } else {
                 cluster_start + series_index as f64 * advance
             };
+            let clamped_start = if value_log_base.is_some() && start <= 0.0 {
+                domain.min
+            } else {
+                start
+            };
             let (rect, base, end) = if direction == BarDirection::Column {
-                let y0 = map_y_oriented(start, domain, bounds, value_orientation)?;
-                let y1 = map_y_oriented(end, domain, bounds, value_orientation)?;
+                let y0 = map_y_scaled(
+                    clamped_start,
+                    domain,
+                    bounds,
+                    value_orientation,
+                    value_log_base,
+                )?;
+                let y1 = map_y_scaled(end, domain, bounds, value_orientation, value_log_base)?;
                 let center_x = bounds.x + category_start + bar_extent / 2.0;
                 (
                     Rect {
@@ -3766,8 +4074,14 @@ fn bar_rectangles(
                     Point { x: center_x, y: y1 },
                 )
             } else {
-                let x0 = map_x_oriented(start, domain, bounds, value_orientation)?;
-                let x1 = map_x_oriented(end, domain, bounds, value_orientation)?;
+                let x0 = map_x_scaled(
+                    clamped_start,
+                    domain,
+                    bounds,
+                    value_orientation,
+                    value_log_base,
+                )?;
+                let x1 = map_x_scaled(end, domain, bounds, value_orientation, value_log_base)?;
                 let center_y = bounds.y + category_start + bar_extent / 2.0;
                 (
                     Rect {
@@ -3820,6 +4134,7 @@ fn render_line_geometry(
         .value
         .map(|mapping| mapping.orientation)
         .unwrap_or(Orientation::MinMax);
+    let value_log_base = options.value.and_then(|mapping| mapping.log_base);
     let mut elements = Vec::new();
     for (series_index, layer) in layers.iter().enumerate() {
         let colour = series_colour(series_colours, series_index)?;
@@ -3836,6 +4151,7 @@ fn render_line_geometry(
                 bounds,
                 options.category_orientation,
                 value_orientation,
+                value_log_base,
             )?;
             elements.push(stroked_path(polyline_path(&points, false), colour));
         }
@@ -3857,6 +4173,7 @@ fn render_line_geometry(
                 bounds,
                 options.category_orientation,
                 value_orientation,
+                value_log_base,
             )?;
             push_markers(&mut elements, &marker_points, colour);
         }
@@ -3891,6 +4208,7 @@ fn render_area_geometry(
         .value
         .map(|mapping| mapping.orientation)
         .unwrap_or(Orientation::MinMax);
+    let value_log_base = options.value.and_then(|mapping| mapping.log_base);
     let mut elements = Vec::new();
     for (series_index, layer) in layers.iter().enumerate() {
         let colour = series_colour(series_colours, series_index)?;
@@ -3903,7 +4221,14 @@ fn render_area_geometry(
                 .collect();
             let lower_values: Vec<_> = segment
                 .iter()
-                .map(|(index, lower, _)| (*index, *lower))
+                .map(|(index, lower, _)| {
+                    let clamped = if value_log_base.is_some() && *lower <= 0.0 {
+                        domain.min
+                    } else {
+                        *lower
+                    };
+                    (*index, clamped)
+                })
                 .collect();
             let top = category_points(
                 &top_values,
@@ -3912,6 +4237,7 @@ fn render_area_geometry(
                 bounds,
                 options.category_orientation,
                 value_orientation,
+                value_log_base,
             )?;
             let mut bottom = category_points(
                 &lower_values,
@@ -3920,6 +4246,7 @@ fn render_area_geometry(
                 bounds,
                 options.category_orientation,
                 value_orientation,
+                value_log_base,
             )?;
             bottom.reverse();
             let mut commands = Vec::with_capacity(top.len() + bottom.len() + 2);
@@ -3976,6 +4303,8 @@ fn render_scatter_geometry(
         .scatter_y
         .map(|mapping| mapping.orientation)
         .unwrap_or(Orientation::MinMax);
+    let x_log_base = options.scatter_x.and_then(|mapping| mapping.log_base);
+    let y_log_base = options.scatter_y.and_then(|mapping| mapping.log_base);
     let draw_line = matches!(
         style,
         ScatterStyle::Line
@@ -3995,11 +4324,9 @@ fn render_scatter_geometry(
             for (start, end) in contiguous_ranges(&indexes, blanks) {
                 let points = scatter_points(
                     &paired[start..end],
-                    x_domain,
-                    y_domain,
+                    (x_domain, x_orientation, x_log_base),
+                    (y_domain, y_orientation, y_log_base),
                     bounds,
-                    x_orientation,
-                    y_orientation,
                 )?;
                 elements.push(stroked_path(polyline_path(&points, false), colour));
             }
@@ -4007,11 +4334,9 @@ fn render_scatter_geometry(
         if draw_marker {
             let marker_points = scatter_points(
                 &marker_series[series_index],
-                x_domain,
-                y_domain,
+                (x_domain, x_orientation, x_log_base),
+                (y_domain, y_orientation, y_log_base),
                 bounds,
-                x_orientation,
-                y_orientation,
             )?;
             push_markers(&mut elements, &marker_points, colour);
         }
@@ -4085,18 +4410,16 @@ fn scatter_render_points(series: &Series, blanks: DispBlanksAs) -> Result<Vec<Sc
 
 fn scatter_points(
     values: &[(usize, f64, f64)],
-    x_domain: Domain,
-    y_domain: Domain,
+    x_axis: (Domain, Orientation, Option<f64>),
+    y_axis: (Domain, Orientation, Option<f64>),
     bounds: Rect,
-    x_orientation: Orientation,
-    y_orientation: Orientation,
 ) -> Result<Vec<Point>> {
     values
         .iter()
         .map(|(_, x, y)| {
             Ok(Point {
-                x: map_x_oriented(*x, x_domain, bounds, x_orientation)?,
-                y: map_y_oriented(*y, y_domain, bounds, y_orientation)?,
+                x: map_x_scaled(*x, x_axis.0, bounds, x_axis.1, x_axis.2)?,
+                y: map_y_scaled(*y, y_axis.0, bounds, y_axis.1, y_axis.2)?,
             })
         })
         .collect()
@@ -4145,6 +4468,7 @@ fn radar_series_points(
     let mapping = options.value.unwrap_or(AxisMapping {
         domain: data_domain(&values, true)?,
         orientation: Orientation::MinMax,
+        log_base: None,
     });
     let center = Point {
         x: bounds.x + bounds.width / 2.0,
@@ -4806,14 +5130,58 @@ fn normalized_value_oriented(value: f64, domain: Domain, orientation: Orientatio
     })
 }
 
-fn map_x_oriented(
+fn normalized_value_scaled(
+    value: f64,
+    domain: Domain,
+    orientation: Orientation,
+    log_base: Option<f64>,
+) -> Result<f64> {
+    let normalized = if let Some(base) = log_base {
+        if !value.is_finite()
+            || value <= 0.0
+            || !domain.min.is_finite()
+            || domain.min <= 0.0
+            || !domain.max.is_finite()
+            || domain.max <= 0.0
+        {
+            return Err(ChartError::InvalidValue {
+                element: "c:scaling/c:logBase".to_owned(),
+                value: format!(
+                    "cannot map logarithmic value {value} onto domain {}..{}",
+                    domain.min, domain.max
+                ),
+            });
+        }
+        let log_min = domain.min.log(base);
+        let log_max = domain.max.log(base);
+        let range = log_max - log_min;
+        let mapped = (value.log(base) - log_min) / range;
+        if !range.is_finite() || range <= 0.0 || !mapped.is_finite() {
+            return Err(ChartError::InvalidValue {
+                element: "chart geometry domain".to_owned(),
+                value: format!("cannot map log domain {} to {}", domain.min, domain.max),
+            });
+        }
+        mapped
+    } else {
+        normalized_value(value, domain)?
+    };
+    Ok(if orientation == Orientation::MaxMin {
+        1.0 - normalized
+    } else {
+        normalized
+    })
+}
+
+fn map_x_scaled(
     value: f64,
     domain: Domain,
     bounds: Rect,
     orientation: Orientation,
+    log_base: Option<f64>,
 ) -> Result<f64> {
     let coordinate =
-        bounds.x + normalized_value_oriented(value, domain, orientation)? * bounds.width;
+        bounds.x + normalized_value_scaled(value, domain, orientation, log_base)? * bounds.width;
     if coordinate.is_finite() {
         Ok(coordinate)
     } else {
@@ -4824,14 +5192,15 @@ fn map_x_oriented(
     }
 }
 
-fn map_y_oriented(
+fn map_y_scaled(
     value: f64,
     domain: Domain,
     bounds: Rect,
     orientation: Orientation,
+    log_base: Option<f64>,
 ) -> Result<f64> {
     let coordinate = bounds.y + bounds.height
-        - normalized_value_oriented(value, domain, orientation)? * bounds.height;
+        - normalized_value_scaled(value, domain, orientation, log_base)? * bounds.height;
     if coordinate.is_finite() {
         Ok(coordinate)
     } else {
@@ -4840,6 +5209,16 @@ fn map_y_oriented(
             value: "y coordinate is nonfinite".to_owned(),
         })
     }
+}
+
+#[cfg(test)]
+fn map_y_oriented(
+    value: f64,
+    domain: Domain,
+    bounds: Rect,
+    orientation: Orientation,
+) -> Result<f64> {
+    map_y_scaled(value, domain, bounds, orientation, None)
 }
 
 fn oriented_category_index(index: usize, count: usize, orientation: Orientation) -> usize {
@@ -4857,13 +5236,14 @@ fn category_points(
     bounds: Rect,
     category_orientation: Orientation,
     value_orientation: Orientation,
+    value_log_base: Option<f64>,
 ) -> Result<Vec<Point>> {
     values
         .iter()
         .map(|(index, value)| {
             let index = oriented_category_index(*index, count, category_orientation);
             let x = bounds.x + (index as f64 + 0.5) / count as f64 * bounds.width;
-            let y = map_y_oriented(*value, domain, bounds, value_orientation)?;
+            let y = map_y_scaled(*value, domain, bounds, value_orientation, value_log_base)?;
             if !x.is_finite() {
                 return Err(ChartError::InvalidValue {
                     element: "chart geometry coordinate".to_owned(),
@@ -8039,6 +8419,7 @@ pub struct Axis {
     pub sp_pr: Option<CT_ShapeProperties>,
     pub tx_pr: Option<CT_TextBody>,
     pub cross_axis: AxisId,
+    pub crosses: Option<Crosses>,
     parsed_kind: Option<AxisKind>,
     id_markup: AxisIdMarkup,
     delete_markup: Option<ScalarMarkup>,
@@ -8047,6 +8428,7 @@ pub struct Axis {
     minor_tick_mark_markup: Option<ScalarMarkup>,
     tick_label_position_markup: Option<ScalarMarkup>,
     cross_axis_markup: AxisIdMarkup,
+    crosses_markup: Option<ScalarMarkup>,
     raw_attributes: XmlAttributes,
     namespace_declarations: XmlAttributes,
     raw_children: OrderedRawChildren,
@@ -8085,6 +8467,8 @@ impl PartialEq for Axis {
             && self.tx_pr == other.tx_pr
             && self.cross_axis == other.cross_axis
             && axis_id_markup_eq(&self.cross_axis_markup, &other.cross_axis_markup)
+            && self.crosses == other.crosses
+            && optional_scalar_markup_eq(&self.crosses_markup, &other.crosses_markup)
             && self.raw_attributes == other.raw_attributes
             && self.namespace_declarations == other.namespace_declarations
             && self.raw_children == other.raw_children
@@ -8109,6 +8493,7 @@ impl Axis {
             sp_pr: None,
             tx_pr: None,
             cross_axis,
+            crosses: None,
             parsed_kind: None,
             id_markup: default_axis_id_markup(id),
             delete_markup: None,
@@ -8117,6 +8502,7 @@ impl Axis {
             minor_tick_mark_markup: None,
             tick_label_position_markup: None,
             cross_axis_markup: default_axis_id_markup(cross_axis),
+            crosses_markup: None,
             raw_attributes: Vec::new(),
             namespace_declarations: Vec::new(),
             raw_children: OrderedRawChildren::default(),
@@ -8312,6 +8698,15 @@ impl Axis {
             &self.cross_axis_markup,
         )?;
         emit_raw(&mut writer, self.raw_children.at(14))?;
+        if let Some(crosses) = self.crosses {
+            write_scalar(
+                &mut writer,
+                "c:crosses",
+                crosses.as_str(),
+                self.crosses_markup.as_ref(),
+            )?;
+        }
+        emit_raw(&mut writer, self.raw_children.at(15))?;
         writer
             .write_event(Event::End(BytesEnd::new(&root)))
             .map_err(OxmlError::from)?;
@@ -8361,6 +8756,7 @@ struct AxisParseState {
     sp_pr: Option<CT_ShapeProperties>,
     tx_pr: Option<CT_TextBody>,
     cross_axis: Option<(AxisId, AxisIdMarkup)>,
+    crosses: Option<(Crosses, ScalarMarkup)>,
     raw_children: OrderedRawChildren,
     boundary: usize,
 }
@@ -8485,6 +8881,10 @@ impl AxisParseState {
                 )?;
                 self.boundary = self.boundary.max(14);
             }
+            b"crosses" => {
+                set_once(&mut self.crosses, parse_axis_crosses(&raw)?, "c:crosses")?;
+                self.boundary = self.boundary.max(15);
+            }
             _ => self.raw_children.push(self.boundary, raw),
         }
         Ok(())
@@ -8524,6 +8924,10 @@ impl AxisParseState {
             .tick_label_position
             .map(|(value, markup)| (value, Some(markup)))
             .unwrap_or((TickLabelPosition::NextTo, None));
+        let (crosses, crosses_markup) = self
+            .crosses
+            .map(|(value, markup)| (Some(value), Some(markup)))
+            .unwrap_or((None, None));
         let axis = Axis {
             kind,
             id,
@@ -8540,6 +8944,7 @@ impl AxisParseState {
             sp_pr: self.sp_pr,
             tx_pr: self.tx_pr,
             cross_axis,
+            crosses,
             parsed_kind: Some(kind),
             id_markup,
             delete_markup,
@@ -8548,9 +8953,10 @@ impl AxisParseState {
             minor_tick_mark_markup,
             tick_label_position_markup,
             cross_axis_markup,
+            crosses_markup,
             raw_attributes,
             namespace_declarations,
-            raw_children: raw_children_in_schema_order(&self.raw_children, 14),
+            raw_children: raw_children_in_schema_order(&self.raw_children, 15),
         };
         axis.validate()?;
         Ok(axis)
@@ -9805,6 +10211,14 @@ fn parse_axis_position(xml: &[u8]) -> Result<(AxisPosition, ScalarMarkup)> {
     Ok((parsed, markup))
 }
 
+fn parse_axis_crosses(xml: &[u8]) -> Result<(Crosses, ScalarMarkup)> {
+    let (value, markup) = scalar_value(xml, "crosses")?;
+    let value = value.ok_or_else(|| invalid_attribute("crosses", "val", "<missing>".to_owned()))?;
+    let parsed =
+        Crosses::parse(&value).ok_or_else(|| invalid_attribute("crosses", "val", value))?;
+    Ok((parsed, markup))
+}
+
 fn parse_tick_mark(xml: &[u8], local: &str) -> Result<(TickMark, ScalarMarkup)> {
     let (value, markup) = scalar_value(xml, local)?;
     let value = value.ok_or_else(|| invalid_attribute(local, "val", "<missing>".to_owned()))?;
@@ -9849,16 +10263,26 @@ fn parse_bool_lexical(element: &str, attribute: &str, value: &str) -> Result<boo
 }
 
 impl CT_Title {
-    fn plain_text(text: &str) -> Self {
-        let mut body = CT_TextBody::new();
-        body.set_text(text);
+    fn plain_text_with_font(text: &str, font: Option<&ChartFont>) -> Result<Self> {
+        let body = if let Some(font) = font {
+            let def_rpr = chart_font_def_rpr_xml(font);
+            let escaped = quick_xml::escape::escape(text);
+            let xml = format!(
+                r#"<c:txPr xmlns:c="{C_NS}" xmlns:a="{A_NS}"><a:bodyPr/><a:lstStyle/><a:p><a:pPr>{def_rpr}</a:pPr><a:r><a:t>{escaped}</a:t></a:r><a:endParaRPr/></a:p></c:txPr>"#
+            );
+            CT_TextBody::from_xml_as(xml.as_bytes(), b"txPr")?
+        } else {
+            let mut body = CT_TextBody::new();
+            body.set_text(text);
+            body
+        };
         let mut raw_children = OrderedRawChildren::default();
         raw_children.push(1, br#"<c:layout/><c:overlay val="0"/>"#.to_vec());
-        Self {
+        Ok(Self {
             text: Some(body),
             raw_children,
             ..Self::default()
-        }
+        })
     }
 
     fn from_xml(xml: &[u8]) -> Result<Self> {
@@ -12875,13 +13299,13 @@ mod tests {
 
     use super::{
         A_NS, Axis, AxisData, AxisId, AxisKind, AxisPosition, BarDirection, BarGrouping, C_NS,
-        CT_ChartSpace, CT_DLbls, CT_ShapeProperties, CT_TextBody, ChartData, ChartGeometry,
-        ChartKind, DataLabelPosition, DispBlanksAs, Domain, Grouping, NumberFormat, NumericData,
-        Orientation, Plot, R_NS, ScatterStyle, Series, StringRef, TickLabelPosition, TickMark,
-        authored_chart_parts, capture_event, chart_workbook_relationship_id, local_name,
-        matches_local_name, nice_number_scale, read_chart_data,
-        render_chart as render_chart_with_theme, render_geometry as render_geometry_with_theme,
-        replace_chart_data,
+        CT_ChartSpace, CT_DLbls, CT_ShapeProperties, CT_TextBody, ChartData, ChartFont,
+        ChartGeometry, ChartKind, Crosses, DataLabelPosition, DispBlanksAs, Domain, Grouping,
+        LegendPosition, NumberFormat, NumericData, Orientation, Plot, R_NS, ScatterStyle, Series,
+        StringRef, TickLabelPosition, TickMark, authored_chart_parts, capture_event,
+        chart_workbook_relationship_id, local_name, matches_local_name, nice_number_scale,
+        read_chart_data, render_chart as render_chart_with_theme,
+        render_geometry as render_geometry_with_theme, replace_chart_data,
     };
 
     const MANIFEST: &str = include_str!("../../../scripts/pptx-corpus-manifest.tsv");
@@ -12904,6 +13328,7 @@ mod tests {
                 RgbColor::parse("2B6FE3").unwrap(),
                 RgbColor::parse("F0761F").unwrap(),
             ],
+            ..Default::default()
         };
         let (line, line_workbook) = authored_chart_parts(ChartKind::Line, &data, "rId1").unwrap();
         let line = std::str::from_utf8(&line).unwrap();
@@ -14588,6 +15013,7 @@ mod tests {
                     max: 10.0,
                 },
                 orientation: Orientation::MinMax,
+                log_base: None,
             }),
             ..super::GeometryOptions::default()
         };
@@ -14615,6 +15041,7 @@ mod tests {
                     max: 100.0,
                 },
                 orientation: Orientation::MinMax,
+                log_base: None,
             }),
             ..super::GeometryOptions::default()
         };
@@ -14635,6 +15062,7 @@ mod tests {
                     max: 100.0,
                 },
                 orientation: Orientation::MaxMin,
+                log_base: None,
             }),
             ..super::GeometryOptions::default()
         };
@@ -14731,6 +15159,7 @@ mod tests {
                     max: 0.0,
                 },
                 orientation: Orientation::MaxMin,
+                log_base: None,
             }),
             ..super::GeometryOptions::default()
         };
@@ -14853,6 +15282,7 @@ mod tests {
                         max: 100.0,
                     },
                     orientation,
+                    log_base: None,
                 }),
                 ..super::GeometryOptions::default()
             };
@@ -14956,6 +15386,7 @@ mod tests {
                     max: 100.0,
                 },
                 orientation: Orientation::MinMax,
+                log_base: None,
             }),
             ..super::GeometryOptions::default()
         };
@@ -16309,7 +16740,7 @@ mod tests {
             br#"<q:extLst><q:ext uri="scale"><x:data/></q:ext></q:extLst>"#.as_slice(),
             br#"<x:grid/>"#.as_slice(),
             br#"<x:title/>"#.as_slice(),
-            br#"<q:crosses val="autoZero"/>"#.as_slice(),
+            br#"<c:crosses val="autoZero"/>"#.as_slice(),
             br#"<q:auto val="1"><x:auto/></q:auto>"#.as_slice(),
             br#"<q:extLst><q:ext uri="axis"><x:tail/></q:ext></q:extLst>"#.as_slice(),
             br#"<!--after-->"#.as_slice(),
@@ -19249,5 +19680,196 @@ mod tests {
             [""]
         );
         assert_eq!(saved, reopened.to_xml().unwrap());
+    }
+
+    #[test]
+    fn chart_log_axis_authoring_round_trips_and_renders_natively() {
+        let data = ChartData {
+            categories: vec!["1".into(), "10".into(), "100".into()],
+            series: vec![("Curve".into(), vec![1.0, 10.0, 100.0])],
+            x_log_base: Some(10.0),
+            y_log_base: Some(10.0),
+            ..Default::default()
+        };
+        let (xml, _) = authored_chart_parts(ChartKind::Scatter, &data, "rId1").unwrap();
+        let text = String::from_utf8(xml.clone()).unwrap();
+        assert_eq!(
+            text.matches(r#"<c:logBase val="10"/>"#).count(),
+            2,
+            "{text}"
+        );
+
+        let parsed = CT_ChartSpace::from_xml(&xml).unwrap();
+        let geom = render_geometry(&parsed.chart, chart_bounds()).unwrap();
+        assert!(!geom.elements.is_empty());
+
+        // Check equidistant log10 coordinate mapping for 1, 10, 100.
+        let bounds = chart_bounds();
+        let domain = Domain {
+            min: 1.0,
+            max: 100.0,
+        };
+        let y1 = super::map_y_scaled(1.0, domain, bounds, Orientation::MinMax, Some(10.0)).unwrap();
+        let y10 =
+            super::map_y_scaled(10.0, domain, bounds, Orientation::MinMax, Some(10.0)).unwrap();
+        let y100 =
+            super::map_y_scaled(100.0, domain, bounds, Orientation::MinMax, Some(10.0)).unwrap();
+        assert!(((y1 - y10) - (y10 - y100)).abs() < 1e-6);
+
+        // Invalid log base (< 2.0 or NaN) and x_log_base on non-Scatter fail validation.
+        for bad in [1.0, 0.5, 1001.0, f64::NAN] {
+            let invalid = ChartData {
+                categories: vec!["A".into()],
+                series: vec![("S".into(), vec![10.0])],
+                y_log_base: Some(bad),
+                ..Default::default()
+            };
+            assert!(authored_chart_parts(ChartKind::Line, &invalid, "rId1").is_err());
+        }
+        let wrong_kind = ChartData {
+            categories: vec!["A".into()],
+            series: vec![("S".into(), vec![10.0])],
+            x_log_base: Some(10.0),
+            ..Default::default()
+        };
+        assert!(authored_chart_parts(ChartKind::Bar, &wrong_kind, "rId1").is_err());
+    }
+
+    #[test]
+    fn chart_crosses_min_serializes_once_and_claims_on_parse() {
+        let data = ChartData {
+            categories: vec!["Q1".into(), "Q2".into()],
+            series: vec![("Loss".into(), vec![-10.0, -25.0])],
+            crosses_x_axis: Some(Crosses::Min),
+            ..Default::default()
+        };
+        let (xml, _) = authored_chart_parts(ChartKind::Bar, &data, "rId1").unwrap();
+        let text = String::from_utf8(xml.clone()).unwrap();
+        assert_eq!(
+            text.matches(r#"<c:crosses val="min"/>"#).count(),
+            1,
+            "{text}"
+        );
+
+        // Round-trip must keep exactly one c:crosses (claimed into typed Axis::crosses).
+        let parsed = CT_ChartSpace::from_xml(&xml).unwrap();
+        let axes = parsed.chart.plot_area.axes().unwrap();
+        assert_eq!(axes[1].crosses, Some(Crosses::Min));
+        let resaved = String::from_utf8(parsed.to_xml().unwrap()).unwrap();
+        assert_eq!(
+            resaved.matches(r#"<c:crosses val="min"/>"#).count(),
+            1,
+            "{resaved}"
+        );
+    }
+
+    #[test]
+    fn chart_rounded_corners_emits_before_chart_in_schema_order() {
+        let default_data = ChartData {
+            categories: vec!["A".into()],
+            series: vec![("S".into(), vec![1.0])],
+            ..Default::default()
+        };
+        let (xml, _) = authored_chart_parts(ChartKind::Bar, &default_data, "rId1").unwrap();
+        let text = String::from_utf8(xml).unwrap();
+        let rc_pos = text
+            .find(r#"<c:roundedCorners val="0"/>"#)
+            .expect("default roundedCorners val=0");
+        let chart_pos = text.find("<c:chart>").expect("c:chart");
+        assert!(
+            rc_pos < chart_pos,
+            "roundedCorners must precede c:chart: {text}"
+        );
+
+        let opt_in = ChartData {
+            rounded_corners: Some(true),
+            ..default_data
+        };
+        let (xml_true, _) = authored_chart_parts(ChartKind::Bar, &opt_in, "rId1").unwrap();
+        let text_true = String::from_utf8(xml_true).unwrap();
+        assert!(
+            text_true.contains(r#"<c:roundedCorners val="1"/>"#),
+            "{text_true}"
+        );
+    }
+
+    #[test]
+    fn chart_fonts_serialize_into_title_axes_and_legend_txpr() {
+        let data = ChartData {
+            categories: vec!["A".into(), "B".into()],
+            series: vec![("S1".into(), vec![1.0, 2.0]), ("S2".into(), vec![2.0, 3.0])],
+            category_axis_title: Some("X Title".into()),
+            value_axis_title: Some("Y Title".into()),
+            axis_title_font: Some(ChartFont {
+                name: Some("Calibri".into()),
+                size_pt: Some(10.0),
+                color: Some(RgbColor::new(0x11, 0x22, 0x33)),
+            }),
+            tick_label_font: Some(ChartFont {
+                name: Some("Arial".into()),
+                size_pt: Some(8.5),
+                color: Some(RgbColor::new(0x44, 0x55, 0x66)),
+            }),
+            legend_font: Some(ChartFont {
+                name: Some("Georgia".into()),
+                size_pt: Some(9.0),
+                color: Some(RgbColor::new(0x77, 0x88, 0x99)),
+            }),
+            ..Default::default()
+        };
+        let (xml, _) = authored_chart_parts(ChartKind::Line, &data, "rId1").unwrap();
+        let text = String::from_utf8(xml.clone()).unwrap();
+        assert!(text.contains(r#"sz="1000""#), "{text}");
+        assert!(text.contains(r#"typeface="Calibri""#), "{text}");
+        assert!(text.contains(r#"val="112233""#), "{text}");
+        assert!(text.contains(r#"sz="850""#), "{text}");
+        assert!(text.contains(r#"typeface="Arial""#), "{text}");
+        assert!(text.contains(r#"sz="900""#), "{text}");
+        assert!(text.contains(r#"typeface="Georgia""#), "{text}");
+        // Round-trips cleanly.
+        let parsed = CT_ChartSpace::from_xml(&xml).unwrap();
+        assert!(parsed.to_xml().is_ok());
+    }
+
+    #[test]
+    fn chart_legend_position_emits_overlay_zero_and_reserves_space() {
+        let data = ChartData {
+            categories: vec!["A".into(), "B".into()],
+            series: vec![("OnlySeries".into(), vec![5.0, 10.0])],
+            legend_position: Some(LegendPosition::Bottom),
+            ..Default::default()
+        };
+        let (xml, _) = authored_chart_parts(ChartKind::Bar, &data, "rId1").unwrap();
+        let text = String::from_utf8(xml.clone()).unwrap();
+        assert!(
+            text.contains(r#"<c:legendPos val="b"/><c:layout/><c:overlay val="0"/>"#),
+            "{text}"
+        );
+        let parsed = CT_ChartSpace::from_xml(&xml).unwrap();
+        let plots_with = parsed.chart.plot_area.plots().unwrap();
+        let mut fonts = FontManager::new_deterministic().unwrap();
+        let legend_with =
+            super::layout_legend(&parsed.chart, &plots_with[0], chart_bounds(), &mut fonts)
+                .unwrap();
+        render_chart(&parsed.chart, chart_bounds(), &mut fonts).unwrap();
+
+        let no_legend = ChartData {
+            legend_position: None,
+            ..data
+        };
+        let (xml_no_leg, _) = authored_chart_parts(ChartKind::Bar, &no_legend, "rId1").unwrap();
+        let parsed_no_leg = CT_ChartSpace::from_xml(&xml_no_leg).unwrap();
+        let plots_without = parsed_no_leg.chart.plot_area.plots().unwrap();
+        let legend_without = super::layout_legend(
+            &parsed_no_leg.chart,
+            &plots_without[0],
+            chart_bounds(),
+            &mut fonts,
+        )
+        .unwrap();
+        assert!(
+            legend_with.plot.height < legend_without.plot.height,
+            "bottom legend with overlay=0 must reserve vertical space below plot"
+        );
     }
 }

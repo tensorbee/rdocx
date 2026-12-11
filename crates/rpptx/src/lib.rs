@@ -24,7 +24,9 @@ use std::sync::Arc;
 #[cfg(feature = "render")]
 use diagram::{DiagramResources, ScopedDiagramResources};
 use oxml_chart::CT_ChartSpace;
-pub use oxml_chart::{ChartData, ChartKind, LegendPosition, LegendSettings, RgbColor};
+pub use oxml_chart::{
+    ChartData, ChartFont, ChartKind, Crosses, LegendPosition, LegendSettings, RgbColor,
+};
 use oxml_core::OxmlError;
 pub use oxml_core::app_properties::AppProperties;
 pub use oxml_core::core_properties::CoreProperties;

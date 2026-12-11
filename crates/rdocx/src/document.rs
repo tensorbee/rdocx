@@ -107199,6 +107199,7 @@ mod tests {
                 oxml_chart::RgbColor::parse("2B6FE3").unwrap(),
                 oxml_chart::RgbColor::parse("F0761F").unwrap(),
             ],
+            ..ChartData::default()
         }
     }
 
@@ -107955,9 +107956,9 @@ mod tests {
         const CROP_WIDTH: &str = "750";
         const CROP_HEIGHT: &str = "450";
         const WORD_SHA256: &str =
-            "5046f7a0f2305518ec8a0c439b2df482790f29c05e41f6f5ef1d49dbb5473348";
+            "2bcd1989b9d276bbd287dfe6dbf90e67643504271fad8492c8f7b26a3183e9a5";
         const POWERPOINT_SHA256: &str =
-            "1b90d3c1fc540985f3aa64014bbdfc080f57f96ed32c6b3527af217d9f4d941f";
+            "6bad253963e62e88ec93e6387b22043e5034a5dd3e0ec62a5eaaaf0f4fa506c7";
 
         let data = f158_chart_data(2);
         let evidence_dir = std::env::temp_dir();

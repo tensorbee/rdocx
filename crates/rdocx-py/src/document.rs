@@ -299,6 +299,57 @@ const CHART_TYPES: [(i64, rdocx::ChartKind); 7] = [
     (74, rdocx::ChartKind::Scatter),
 ];
 
+fn optional_chart_float(data: &Bound<'_, PyAny>, attr: &str) -> PyResult<Option<f64>> {
+    let Ok(val) = data.getattr(attr) else {
+        return Ok(None);
+    };
+    if val.is_none() {
+        return Ok(None);
+    }
+    if val.is_instance_of::<pyo3::types::PyBool>() {
+        return Err(PyTypeError::new_err(format!(
+            "{attr} must be a float, not bool"
+        )));
+    }
+    Ok(Some(val.extract::<f64>()?))
+}
+
+fn optional_chart_font(data: &Bound<'_, PyAny>, attr: &str) -> PyResult<Option<rdocx::ChartFont>> {
+    let Ok(val) = data.getattr(attr) else {
+        return Ok(None);
+    };
+    if val.is_none() {
+        return Ok(None);
+    }
+    let name = match val.getattr("name") {
+        Ok(v) if !v.is_none() => Some(v.extract::<String>()?),
+        _ => None,
+    };
+    let size_pt = match val.getattr("size_pt") {
+        Ok(v) if !v.is_none() => {
+            if v.is_instance_of::<pyo3::types::PyBool>() {
+                return Err(PyTypeError::new_err(format!(
+                    "{attr}.size_pt must be a float, not bool"
+                )));
+            }
+            Some(v.extract::<f64>()?)
+        }
+        _ => None,
+    };
+    let color = match val.getattr("color") {
+        Ok(v) if !v.is_none() => {
+            let (r, g, b) = oxml_py_support::rgb_channels(&v, &format!("{attr}.color"))?;
+            Some(rdocx::RgbColor::new(r, g, b))
+        }
+        _ => None,
+    };
+    Ok(Some(rdocx::ChartFont {
+        name,
+        size_pt,
+        color,
+    }))
+}
+
 fn checked_chart_inputs(
     chart_type: &Bound<'_, PyAny>,
     data: &Bound<'_, PyAny>,
@@ -316,12 +367,63 @@ fn checked_chart_inputs(
     let (categories, series, number_format) =
         data.call_method0("_data")?
             .extract::<(Vec<String>, Vec<(String, Vec<f64>)>, Option<String>)>()?;
+    let x_log_base = optional_chart_float(data, "x_log_base")?;
+    let y_log_base = optional_chart_float(data, "y_log_base")?;
+    let crosses_x_axis =
+        match data.getattr("crosses_x_axis") {
+            Ok(val) if !val.is_none() => {
+                let text = val.extract::<String>()?;
+                Some(rdocx::Crosses::parse(&text).ok_or_else(|| {
+                    PyValueError::new_err(format!("invalid crosses_x_axis {text:?}"))
+                })?)
+            }
+            _ => None,
+        };
+    let rounded_corners = match data.getattr("rounded_corners") {
+        Ok(val) if !val.is_none() => {
+            if !val.is_instance_of::<pyo3::types::PyBool>() {
+                return Err(PyTypeError::new_err("rounded_corners must be a bool"));
+            }
+            Some(val.extract::<bool>()?)
+        }
+        _ => None,
+    };
+    let axis_title_font = optional_chart_font(data, "axis_title_font")?;
+    let tick_label_font = optional_chart_font(data, "tick_label_font")?;
+    let legend_font = optional_chart_font(data, "legend_font")?;
+    let legend_position = match data.getattr("legend_position") {
+        Ok(val) if !val.is_none() => {
+            let text = val.extract::<String>()?;
+            let pos = match text.as_str() {
+                "r" => rdocx::LegendPosition::Right,
+                "l" => rdocx::LegendPosition::Left,
+                "t" => rdocx::LegendPosition::Top,
+                "b" => rdocx::LegendPosition::Bottom,
+                "tr" => rdocx::LegendPosition::TopRight,
+                _ => {
+                    return Err(PyValueError::new_err(format!(
+                        "invalid legend_position {text:?}"
+                    )));
+                }
+            };
+            Some(pos)
+        }
+        _ => None,
+    };
     Ok((
         kind,
         rdocx::ChartData {
             categories,
             series,
             number_format,
+            x_log_base,
+            y_log_base,
+            crosses_x_axis,
+            rounded_corners,
+            axis_title_font,
+            tick_label_font,
+            legend_font,
+            legend_position,
             ..Default::default()
         },
     ))

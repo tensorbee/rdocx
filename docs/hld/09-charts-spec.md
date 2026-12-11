@@ -422,6 +422,18 @@ pub enum ChartKind {
     Radar,
 }
 
+pub enum Crosses {
+    AutoZero,
+    Min,
+    Max,
+}
+
+pub struct ChartFont {
+    pub name: Option<String>,
+    pub size_pt: Option<f64>,
+    pub color: Option<RgbColor>,
+}
+
 pub struct ChartData {
     pub categories: Vec<String>,
     pub series: Vec<(String, Vec<f64>)>,
@@ -429,6 +441,14 @@ pub struct ChartData {
     pub category_axis_title: Option<String>,
     pub value_axis_title: Option<String>,
     pub palette: Vec<RgbColor>,
+    pub x_log_base: Option<f64>,
+    pub y_log_base: Option<f64>,
+    pub crosses_x_axis: Option<Crosses>,
+    pub rounded_corners: Option<bool>,
+    pub axis_title_font: Option<ChartFont>,
+    pub tick_label_font: Option<ChartFont>,
+    pub legend_font: Option<ChartFont>,
+    pub legend_position: Option<LegendPosition>,
 }
 
 pub fn authored_chart_parts(
@@ -478,12 +498,22 @@ parse as finite numeric values. Each owning facade validates that both chart
 extents are positive before staging package mutation.
 
 Cartesian authoring emits explicit visible axes in schema order. Optional axis
-titles use typed rich text, and the value axis receives the requested number
-format. An empty palette retains theme-derived styling. A nonempty palette
-cycles across series, while one-series bars and pie-family plots also receive
-indexed category-point colours. Pie and doughnut charts emit a one-series
-category legend and percentage labels. Doughnut charts write the 50 percent
-hole explicitly.
+titles use typed rich text with optional `axis_title_font` `a:defRPr` settings,
+the value axis receives the requested number format, optional `y_log_base` (and
+`x_log_base` on scatter charts) validated in `2.0..=1000.0`, optional
+`crosses_x_axis` (`c:crosses` claimed into typed `Axis::crosses` on parse), and
+optional `tick_label_font` in `c:txPr`. Newly authored chart spaces emit
+`c:roundedCorners val="0"` before `c:chart` unless `rounded_corners` is
+`Some(true)`. Setting `legend_position` or `legend_font` emits a `c:legend`
+with `c:legendPos`, `c:layout`, `c:overlay val="0"` and optional `c:txPr` in
+schema order so bottom legends reserve plot height without overlapping axis
+titles. Native geometry projects logarithmic axes in log space (`log(v) /
+log(base)`) for positive finite domains and rejects non-positive data when a
+log base is set. An empty palette retains theme-derived styling. A nonempty
+palette cycles across series, while one-series bars and pie-family plots also
+receive indexed category-point colours. Pie and doughnut charts emit a
+one-series category legend and percentage labels. Doughnut charts write the 50
+percent hole explicitly.
 
 Numeric-reference caches accept an omitted optional `c:formatCode` as General.
 An unchanged cache preserves that omission, while selecting another format

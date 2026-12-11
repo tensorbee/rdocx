@@ -291,6 +291,21 @@ def _shared_number_format(
     return None if shared == "General" else shared
 
 
+class ChartFont:
+    """Font settings for chart axis titles, tick labels or legend entries."""
+
+    def __init__(
+        self,
+        *,
+        name: Optional[str] = None,
+        size_pt: Optional[float] = None,
+        color: Optional[object] = None,
+    ) -> None:
+        self.name = name
+        self.size_pt = size_pt
+        self.color = color
+
+
 class CategorySeriesData:
     """One series of a category chart, its name and one value per category."""
 
@@ -321,10 +336,30 @@ class CategoryChartData:
     series format that differs from another raises when the chart is added.
     """
 
-    def __init__(self, number_format: str = "General") -> None:
+    def __init__(
+        self,
+        number_format: str = "General",
+        *,
+        x_log_base: Optional[float] = None,
+        y_log_base: Optional[float] = None,
+        crosses_x_axis: Optional[str] = None,
+        rounded_corners: Optional[bool] = None,
+        axis_title_font: Optional[ChartFont] = None,
+        tick_label_font: Optional[ChartFont] = None,
+        legend_font: Optional[ChartFont] = None,
+        legend_position: Optional[str] = None,
+    ) -> None:
         self._number_format = number_format
         self._categories: List[str] = []
         self._series: List[CategorySeriesData] = []
+        self.x_log_base = x_log_base
+        self.y_log_base = y_log_base
+        self.crosses_x_axis = crosses_x_axis
+        self.rounded_corners = rounded_corners
+        self.axis_title_font = axis_title_font
+        self.tick_label_font = tick_label_font
+        self.legend_font = legend_font
+        self.legend_position = legend_position
 
     @property
     def number_format(self) -> str:
@@ -397,9 +432,29 @@ class XyChartData:
     must have the same x values, in the same order, when the chart is added.
     """
 
-    def __init__(self, number_format: str = "General") -> None:
+    def __init__(
+        self,
+        number_format: str = "General",
+        *,
+        x_log_base: Optional[float] = None,
+        y_log_base: Optional[float] = None,
+        crosses_x_axis: Optional[str] = None,
+        rounded_corners: Optional[bool] = None,
+        axis_title_font: Optional[ChartFont] = None,
+        tick_label_font: Optional[ChartFont] = None,
+        legend_font: Optional[ChartFont] = None,
+        legend_position: Optional[str] = None,
+    ) -> None:
         self._number_format = number_format
         self._series: List[XySeriesData] = []
+        self.x_log_base = x_log_base
+        self.y_log_base = y_log_base
+        self.crosses_x_axis = crosses_x_axis
+        self.rounded_corners = rounded_corners
+        self.axis_title_font = axis_title_font
+        self.tick_label_font = tick_label_font
+        self.legend_font = legend_font
+        self.legend_position = legend_position
 
     @property
     def number_format(self) -> str:
@@ -423,7 +478,7 @@ class XyChartData:
         return [repr(x) for x in x_values], series, number_format
 
 
-__all__ += ["CategoryChartData", "CategorySeriesData", "XyChartData", "XySeriesData", "XL_CHART_TYPE"]
+__all__ += ["ChartFont", "CategoryChartData", "CategorySeriesData", "XyChartData", "XySeriesData", "XL_CHART_TYPE"]
 
 class XL_CHART_TYPE(IntEnum):
     AREA = 1

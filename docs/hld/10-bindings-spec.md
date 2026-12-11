@@ -280,9 +280,14 @@ matches cover `Section`, `SectionPages`, `SequenceContext` and `SequenceRepeat`.
 The established layout entrypoints retain their call shapes.
 
 The shared native `ChartData` input includes optional category-axis and
-value-axis titles plus a typed `Vec<RgbColor>` palette. `oxml-chart`, `rdocx`,
-and `rpptx` re-export the same `RgbColor`. `ChartData::default()` supplies empty
-optional styling fields for callers using update syntax. Checked chart authoring
+value-axis titles, a typed `Vec<RgbColor>` palette, `x_log_base`, `y_log_base`,
+`crosses_x_axis` (`Crosses`), `rounded_corners`, `axis_title_font`,
+`tick_label_font`, `legend_font` (`ChartFont`) and `legend_position`
+(`LegendPosition`). `oxml-chart`, `rdocx`, and `rpptx` re-export `RgbColor`,
+`Crosses`, `ChartFont` and `LegendPosition`. `ChartData::default()` supplies
+empty optional styling fields for callers using update syntax. Python
+`CategoryChartData` and `XyChartData` accept matching keyword arguments and
+export `ChartFont`. Checked chart authoring
 and data replacement reject an explicitly empty number-format code before
 publication. Imported stored empty codes remain retained and use the documented
 General draw fallback while their numeric projection refuses. The added fields

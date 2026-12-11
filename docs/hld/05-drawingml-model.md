@@ -497,7 +497,13 @@ shade helper remains unchanged.
 Callers with a concrete palette construct `ColorChoice` through
 `ColorChoice::srgb(RgbColor)`. `oxml-chart` re-exports the same `RgbColor`, so
 Word and PowerPoint chart facades share one colour value while the DrawingML
-writer retains ownership of fixed-prefix `a:srgbClr` serialization.
+writer retains ownership of fixed-prefix `a:srgbClr` serialization. Chart axes
+parse and serialize `c:crosses` as a typed `Crosses` field so round-trip never
+duplicates the element, and `ChartFont` serializes explicit `a:defRPr` font
+names, sizes in hundredths of a point and `a:srgbClr` fills inside chart title,
+axis and legend `txPr` bodies. Newly authored chart spaces emit
+`c:roundedCorners` immediately before `c:chart`, and `c:scaling/c:logBase`
+accepts finite bases in `2.0..=1000.0`.
 
 ## Preservation
 

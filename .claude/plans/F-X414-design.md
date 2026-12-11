@@ -117,12 +117,12 @@ Expected to be unchanged if `rounded_corners` defaults to `None` (no emission un
 
 ## Implementation checklist
 
-- [ ] Add `Crosses`, `ChartFont` and new optional fields on `ChartData` in `crates/oxml-chart/src/lib.rs`.
-- [ ] Claim `c:crosses` into typed `Axis::crosses` on parse and serialize in strict `xsd:sequence` order.
-- [ ] Wire `x_log_base`, `y_log_base`, `crosses_x_axis`, `rounded_corners`, fonts and `legend_position` into `authored_chart_parts` and `authored_axes`.
-- [ ] Implement native log-axis scaling in `oxml-chart` geometry (replacing the hard error at line 1672).
-- [ ] Re-export `Crosses` and `ChartFont` in `rdocx` and `rpptx`, and wire optional kwargs/stubs in `rdocx-py` and `rpptx-py`.
-- [ ] Add integration tests, update HLDs, run `/microscope F-X414 --working` and `/verify --scoped F-X414`.
+- [x] Add `Crosses`, `ChartFont` and new optional fields on `ChartData` in `crates/oxml-chart/src/lib.rs`.
+- [x] Claim `c:crosses` into typed `Axis::crosses` on parse and serialize in strict `xsd:sequence` order.
+- [x] Wire `x_log_base`, `y_log_base`, `crosses_x_axis`, `rounded_corners`, fonts and `legend_position` into `authored_chart_parts` and `authored_axes`.
+- [x] Implement native log-axis scaling in `oxml-chart` geometry (replacing the hard error at line 1672).
+- [x] Re-export `Crosses` and `ChartFont` in `rdocx` and `rpptx`, and wire optional kwargs/stubs in `rdocx-py` and `rpptx-py`.
+- [x] Add integration tests, update HLDs, run `/microscope F-X414 --working` and `/verify --scoped F-X414`.
 
 ## Open questions
 
