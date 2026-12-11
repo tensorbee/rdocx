@@ -1234,6 +1234,13 @@ path. Settings values controlling even headers are namespace checked and XML
 decoded before selection.
 
 Header and footer text replacement retains the section-reference kind through
+the existing story-part route, and rich paragraph setters
+(`Document::set_header_paragraphs`, `set_first_page_header_paragraphs`,
+`set_footer_paragraphs` and `set_first_page_footer_paragraphs` via
+`HeaderFooterBuilder`) serialize multi-run and field-bearing `CT_P` lists into
+`w:hdr` or `w:ftr` parts through the same atomic staged publication path,
+enabling `w:titlePg` on first-page variants and keeping plain `set_header` and
+`set_footer` unchanged.
 enumeration, load, and save. A referenced relationship is eligible only when it
 is internal and has the exact header or footer type implied by that reference.
 Cross-type relationships and unrelated parts with header-shaped XML remain

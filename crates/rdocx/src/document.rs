@@ -1207,6 +1207,44 @@ impl HeaderFooterKind {
     }
 }
 
+/// Owned paragraph collection for authoring rich multi-run or field-bearing headers and footers.
+#[derive(Debug, Default)]
+pub struct HeaderFooterBuilder {
+    paragraphs: Vec<CT_P>,
+}
+
+impl HeaderFooterBuilder {
+    /// Create an empty header or footer paragraph builder.
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    /// Append a paragraph initialized with `text` and return a mutable [`Paragraph`] handle.
+    pub fn add_paragraph(&mut self, text: &str) -> Paragraph<'_> {
+        let mut p = CT_P::new();
+        if !text.is_empty() {
+            p.add_run(text);
+        }
+        self.paragraphs.push(p);
+        Paragraph {
+            inner: self
+                .paragraphs
+                .last_mut()
+                .expect("paragraph was just pushed"),
+        }
+    }
+
+    /// Return the number of authored paragraphs.
+    pub fn len(&self) -> usize {
+        self.paragraphs.len()
+    }
+
+    /// Return whether no paragraphs have been added yet.
+    pub fn is_empty(&self) -> bool {
+        self.paragraphs.is_empty()
+    }
+}
+
 /// The effective header or footer story selected for one section variant.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct SectionStory {
@@ -49982,6 +50020,45 @@ impl Document {
         Ok(())
     }
 
+    /// Replace the default header with one or more rich paragraphs built via [`HeaderFooterBuilder`].
+    pub fn set_header_paragraphs(&mut self, builder: HeaderFooterBuilder) -> Result<()> {
+        self.try_set_header_footer_paragraphs(builder.paragraphs, true, HdrFtrType::Default, false)
+    }
+
+    /// Replace the first-page header with one or more rich paragraphs and enable `w:titlePg`.
+    pub fn set_first_page_header_paragraphs(&mut self, builder: HeaderFooterBuilder) -> Result<()> {
+        self.try_set_header_footer_paragraphs(builder.paragraphs, true, HdrFtrType::First, true)
+    }
+
+    /// Replace the default footer with one or more rich paragraphs built via [`HeaderFooterBuilder`].
+    pub fn set_footer_paragraphs(&mut self, builder: HeaderFooterBuilder) -> Result<()> {
+        self.try_set_header_footer_paragraphs(builder.paragraphs, false, HdrFtrType::Default, false)
+    }
+
+    /// Replace the first-page footer with one or more rich paragraphs and enable `w:titlePg`.
+    pub fn set_first_page_footer_paragraphs(&mut self, builder: HeaderFooterBuilder) -> Result<()> {
+        self.try_set_header_footer_paragraphs(builder.paragraphs, false, HdrFtrType::First, true)
+    }
+
+    fn try_set_header_footer_paragraphs(
+        &mut self,
+        paragraphs: Vec<CT_P>,
+        is_header: bool,
+        hdr_type: HdrFtrType,
+        first_page: bool,
+    ) -> Result<()> {
+        let mut candidate = self.clone_for_staging();
+        candidate.invalidate_layout();
+        if first_page {
+            candidate.set_different_first_page(true);
+        }
+        candidate.set_header_footer_paragraphs_part(paragraphs, is_header, hdr_type)?;
+        candidate.reconcile_comment_removal(self)?;
+        candidate.clone_for_staging().prepare_and_reopen_staged()?;
+        self.commit_staged_mutation(candidate);
+        Ok(())
+    }
+
     /// Get the default header text, if set.
     pub fn header_text(&self) -> Option<String> {
         self.get_header_footer_text(true, HdrFtrType::Default)
@@ -51206,12 +51283,25 @@ impl Document {
         is_header: bool,
         hdr_type: HdrFtrType,
     ) -> Result<()> {
-        let mut hdr_ftr = CT_HdrFtr::new();
         let mut p = CT_P::new();
         if !text.is_empty() {
             p.add_run(text);
         }
-        hdr_ftr.paragraphs.push(p);
+        self.set_header_footer_paragraphs_part(vec![p], is_header, hdr_type)
+    }
+
+    fn set_header_footer_paragraphs_part(
+        &mut self,
+        paragraphs: Vec<CT_P>,
+        is_header: bool,
+        hdr_type: HdrFtrType,
+    ) -> Result<()> {
+        let mut hdr_ftr = CT_HdrFtr::new();
+        if paragraphs.is_empty() {
+            hdr_ftr.paragraphs.push(CT_P::new());
+        } else {
+            hdr_ftr.paragraphs = paragraphs;
+        }
 
         let xml = Self::serialize_hdr_ftr(&hdr_ftr, is_header)?;
         let part_name = self.reserve_hdr_ftr_part_name(is_header, hdr_type)?;
@@ -51584,6 +51674,99 @@ impl Document {
         candidate.invalidate_layout();
         self.commit_staged_mutation(candidate);
         Ok(())
+    }
+
+    /// Set the document default font family and half-point size in `styles.xml` `<w:docDefaults>`.
+    pub fn set_doc_defaults_font(&mut self, font: &str, size_half_pts: u32) -> Result<()> {
+        if font.is_empty() {
+            return Err(Error::Other(
+                "doc_defaults font name must not be empty".to_owned(),
+            ));
+        }
+        if size_half_pts == 0 {
+            return Err(Error::Other(
+                "doc_defaults font size must be positive".to_owned(),
+            ));
+        }
+        oxml_core::xml::reject_non_xml_characters("doc_defaults font", font)?;
+        let mut candidate = self.clone_for_staging();
+        candidate.reserve_styles_bundle()?;
+        let defaults = Arc::make_mut(&mut candidate.styles)
+            .doc_defaults
+            .get_or_insert_with(Default::default);
+        let properties = defaults.rpr.get_or_insert_with(Default::default);
+        properties.font_ascii = Some(font.to_owned());
+        properties.font_hansi = Some(font.to_owned());
+        properties.font_east_asia = Some(font.to_owned());
+        properties.font_cs = Some(font.to_owned());
+        properties.font_ascii_theme = None;
+        properties.font_hansi_theme = None;
+        properties.font_east_asia_theme = None;
+        properties.font_cs_theme = None;
+        properties.sz = Some(rdocx_oxml::units::HalfPoint(size_half_pts));
+        properties.sz_cs = Some(rdocx_oxml::units::HalfPoint(size_half_pts));
+        candidate.invalidate_layout();
+        self.commit_staged_mutation(candidate);
+        Ok(())
+    }
+
+    /// Set the document default paragraph spacing (`space_after_twips` and `line_twips`)
+    /// in `styles.xml` `<w:docDefaults>`.
+    pub fn set_doc_defaults_spacing(
+        &mut self,
+        space_after_twips: Option<u32>,
+        line_twips: Option<u32>,
+    ) -> Result<()> {
+        let space_after = space_after_twips
+            .map(|v| {
+                i32::try_from(v)
+                    .map(Twips)
+                    .map_err(|_| Error::Other("space_after_twips exceeds i32::MAX".to_owned()))
+            })
+            .transpose()?;
+        let line = line_twips
+            .map(|v| {
+                i32::try_from(v)
+                    .map(Twips)
+                    .map_err(|_| Error::Other("line_twips exceeds i32::MAX".to_owned()))
+            })
+            .transpose()?;
+        let mut candidate = self.clone_for_staging();
+        candidate.reserve_styles_bundle()?;
+        let defaults = Arc::make_mut(&mut candidate.styles)
+            .doc_defaults
+            .get_or_insert_with(Default::default);
+        let properties = defaults.ppr.get_or_insert_with(Default::default);
+        if let Some(after) = space_after {
+            properties.space_after = Some(after);
+        }
+        if let Some(line_spacing) = line {
+            properties.line_spacing = Some(line_spacing);
+            properties.line_rule = Some("auto".to_owned());
+        }
+        candidate.invalidate_layout();
+        self.commit_staged_mutation(candidate);
+        Ok(())
+    }
+
+    /// Opt-in helper to install a `Hyperlink` character style in `styles.xml`
+    /// if one is not already present (default color `"0563C1"` with single underline).
+    pub fn ensure_hyperlink_style(&mut self, color: Option<&str>) -> Result<()> {
+        if self.styles.get_by_id("Hyperlink").is_some() {
+            return Ok(());
+        }
+        let hex = color.unwrap_or("0563C1");
+        oxml_core::xml::reject_non_xml_characters("hyperlink style color", hex)?;
+        let mut builder =
+            StyleBuilder::character("Hyperlink", "Hyperlink").run_properties(CT_RPr {
+                color: Some(hex.to_owned()),
+                underline: Some(rdocx_oxml::shared::ST_Underline::Single),
+                ..CT_RPr::default()
+            });
+        if self.styles.get_by_id("DefaultParagraphFont").is_some() {
+            builder = builder.based_on("DefaultParagraphFont");
+        }
+        self.add_style(builder)
     }
 
     /// The package a save would write now, staged on a copy.
@@ -52993,7 +53176,7 @@ impl Document {
         let (authored, _, _) = builder.build();
         if candidate.styles.get_by_id(&authored.style_id).is_some() {
             return Err(Error::Other(format!(
-                "style '{}' already exists",
+                "style '{}' already exists; use set_style to replace a built-in or existing style",
                 authored.style_id
             )));
         }

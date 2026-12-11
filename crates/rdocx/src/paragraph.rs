@@ -1228,6 +1228,81 @@ impl<'a> Paragraph<'a> {
         }
     }
 
+    /// Insert a `<w:bookmarkStart w:id="..." w:name="..."/>` marker at the current run position.
+    pub fn add_bookmark_start(&mut self, id: u32, name: &str) -> crate::Result<&mut Self> {
+        if name.is_empty() {
+            return Err(crate::Error::Other(
+                "bookmark name must not be empty".to_owned(),
+            ));
+        }
+        oxml_core::xml::reject_non_xml_characters("bookmark name", name)?;
+        let id = i32::try_from(id)
+            .map_err(|_| crate::Error::Other(format!("bookmark id {id} exceeds i32::MAX")))?;
+        let run_index = self.inner.runs.len();
+        if !self.inner.insert_bookmark_start(run_index, id, name) {
+            return Err(crate::Error::Other(format!(
+                "could not insert bookmarkStart id={id} name={name:?}"
+            )));
+        }
+        Ok(self)
+    }
+
+    /// Insert a `<w:bookmarkEnd w:id="..."/>` marker at the current run position.
+    pub fn add_bookmark_end(&mut self, id: u32) -> crate::Result<&mut Self> {
+        let id = i32::try_from(id)
+            .map_err(|_| crate::Error::Other(format!("bookmark id {id} exceeds i32::MAX")))?;
+        let run_index = self.inner.runs.len();
+        if !self.inner.insert_bookmark_end(run_index, id) {
+            return Err(crate::Error::Other(format!(
+                "could not insert bookmarkEnd id={id}"
+            )));
+        }
+        Ok(self)
+    }
+
+    /// Append a `<w:r><w:fldChar w:fldCharType="begin"/></w:r>` field start run.
+    pub fn add_field_char_begin(&mut self) -> &mut Self {
+        let run_index = self.inner.runs.len();
+        self.inner.extra_xml.push((
+            run_index,
+            br#"<w:r><w:fldChar w:fldCharType="begin"/></w:r>"#.to_vec(),
+        ));
+        self
+    }
+
+    /// Append a `<w:r><w:instrText xml:space="preserve">...</w:instrText></w:r>` field instruction run.
+    pub fn add_field_instr(&mut self, instruction: &str) -> crate::Result<&mut Self> {
+        oxml_core::xml::reject_non_xml_characters("field instruction", instruction)?;
+        let escaped = quick_xml::escape::escape(instruction);
+        let run_index = self.inner.runs.len();
+        self.inner.extra_xml.push((
+            run_index,
+            format!(r#"<w:r><w:instrText xml:space="preserve">{escaped}</w:instrText></w:r>"#)
+                .into_bytes(),
+        ));
+        Ok(self)
+    }
+
+    /// Append a `<w:r><w:fldChar w:fldCharType="separate"/></w:r>` field separator run.
+    pub fn add_field_char_separate(&mut self) -> &mut Self {
+        let run_index = self.inner.runs.len();
+        self.inner.extra_xml.push((
+            run_index,
+            br#"<w:r><w:fldChar w:fldCharType="separate"/></w:r>"#.to_vec(),
+        ));
+        self
+    }
+
+    /// Append a `<w:r><w:fldChar w:fldCharType="end"/></w:r>` field end run.
+    pub fn add_field_char_end(&mut self) -> &mut Self {
+        let run_index = self.inner.runs.len();
+        self.inner.extra_xml.push((
+            run_index,
+            br#"<w:r><w:fldChar w:fldCharType="end"/></w:r>"#.to_vec(),
+        ));
+        self
+    }
+
     /// Get the number of runs in this paragraph.
     pub fn run_count(&self) -> usize {
         self.inner.accepted_run_paths().len()
@@ -1747,6 +1822,53 @@ impl<'a> Paragraph<'a> {
         borders.bottom = Some(edge);
     }
 
+    /// Add a left border only (with default 4 pt content gap).
+    pub fn border_left(mut self, style: BorderStyle, size_eighths_pt: u32, color: &str) -> Self {
+        self.set_border_left(style, size_eighths_pt, color);
+        self
+    }
+
+    /// Add a left border with an explicit content gap in points.
+    pub fn border_left_with_space(
+        mut self,
+        style: BorderStyle,
+        size_eighths_pt: u32,
+        space_points: u32,
+        color: &str,
+    ) -> Self {
+        self.set_border_left_with_space(style, size_eighths_pt, space_points, color);
+        self
+    }
+
+    /// Add a left border in place (with default 4 pt content gap).
+    pub fn set_border_left(&mut self, style: BorderStyle, size_eighths_pt: u32, color: &str) {
+        self.set_border_left_with_space(style, size_eighths_pt, 4, color);
+    }
+
+    /// Add a left border with an explicit content gap in points in place,
+    /// preserving any existing top, bottom, right, between or bar edges.
+    pub fn set_border_left_with_space(
+        &mut self,
+        style: BorderStyle,
+        size_eighths_pt: u32,
+        space_points: u32,
+        color: &str,
+    ) {
+        let edge = CT_BorderEdge {
+            val: style.to_st(),
+            sz: Some(size_eighths_pt),
+            space: Some(space_points),
+            color: Some(color.to_string()),
+            extra_attributes: Vec::new(),
+            source_xml: None,
+        };
+        let borders = self
+            .ensure_ppr()
+            .borders
+            .get_or_insert_with(|| Box::new(CT_PBdr::default()));
+        borders.left = Some(edge);
+    }
+
     /// Add a tab stop.
     pub fn add_tab_stop(mut self, alignment: TabAlignment, position: Length) -> Self {
         self.set_add_tab_stop(alignment, position);
@@ -1841,6 +1963,22 @@ impl<'a> Paragraph<'a> {
         sect.orientation = Some(ST_PageOrientation::Landscape);
         sect.page_width = Some(Twips(15840)); // 11"
         sect.page_height = Some(Twips(12240)); // 8.5"
+    }
+
+    /// Set the section ending at this paragraph to landscape orientation with
+    /// explicit page dimensions (for example A4 landscape: 297 mm x 210 mm).
+    pub fn section_landscape_with_size(mut self, width: Length, height: Length) -> Self {
+        self.set_section_landscape_with_size(width, height);
+        self
+    }
+
+    /// Set the section ending at this paragraph to landscape orientation with
+    /// explicit page dimensions in place.
+    pub fn set_section_landscape_with_size(&mut self, width: Length, height: Length) {
+        let sect = self.ensure_sect_pr();
+        sect.orientation = Some(ST_PageOrientation::Landscape);
+        sect.page_width = Some(width.as_twips());
+        sect.page_height = Some(height.as_twips());
     }
 
     /// Set the section ending at this paragraph to portrait orientation.

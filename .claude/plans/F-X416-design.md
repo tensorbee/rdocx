@@ -107,10 +107,10 @@ Expected to be unchanged across all 49 entries.
 
 ## Implementation checklist
 
-- [ ] Add rich header/footer paragraph setters (`set_header_paragraphs`, `set_footer_paragraphs`, first-page variants) in `crates/rdocx/src/document.rs`.
-- [ ] Add `add_bookmark_start/end`, `add_field_char_*`, `add_field_instr` and `border_left*`/`set_border_left*` in `crates/rdocx/src/paragraph.rs`.
-- [ ] Add `set_doc_defaults_*`, `section_landscape_with_size`, and `add_style` `set_style` hint (plus hyperlink character style behavior per `Q-S962-07`).
-- [ ] Add integration tests, update HLDs, run `/microscope F-X416 --working` and `/verify --scoped F-X416`.
+- [x] Add rich header/footer paragraph setters (`set_header_paragraphs`, `set_footer_paragraphs`, first-page variants) in `crates/rdocx/src/document.rs`.
+- [x] Add `add_bookmark_start/end`, `add_field_char_*`, `add_field_instr` and `border_left*`/`set_border_left*` in `crates/rdocx/src/paragraph.rs`.
+- [x] Add `set_doc_defaults_*`, `section_landscape_with_size`, and `add_style` `set_style` hint (plus hyperlink character style behavior per `Q-S962-07`).
+- [x] Add integration tests, update HLDs, run `/microscope F-X416 --working` and `/verify --scoped F-X416`.
 
 ## Open questions
 

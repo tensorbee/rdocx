@@ -12122,7 +12122,7 @@ fn style_mutations_reject_a_defect_they_introduce_behind_repeated_style_ids() {
             .add_style(StyleBuilder::paragraph("Normal", "Another Normal"))
             .unwrap_err()
             .to_string(),
-        "style 'Normal' already exists"
+        "style 'Normal' already exists; use set_style to replace a built-in or existing style"
     );
     assert_eq!(
         document

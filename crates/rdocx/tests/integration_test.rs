@@ -56861,3 +56861,162 @@ fn f408_checked_section_setter_refuses_opaque_only_publication_without_undoing_a
     let reopened = Document::from_bytes(&baseline).unwrap();
     assert!(reopened.section(0).unwrap().page_size().is_none());
 }
+
+#[test]
+fn rich_header_and_footer_paragraphs_round_trip_and_render() {
+    use rdocx::{Alignment, BorderStyle, HeaderFooterBuilder};
+
+    let mut doc = Document::new();
+    doc.add_paragraph("Page one body content");
+
+    let mut hdr = HeaderFooterBuilder::new();
+    let mut hp = hdr.add_paragraph("");
+    hp.set_alignment(Alignment::Right);
+    hp.add_run("Acme Corp").bold(true).color("1B365D");
+    hp.add_run(" | Confidential").italic(true);
+    hp.set_border_bottom(BorderStyle::Single, 4, "CCCCCC");
+    doc.set_header_paragraphs(hdr).unwrap();
+
+    let mut ftr = HeaderFooterBuilder::new();
+    let mut fp = ftr.add_paragraph("");
+    fp.add_run("Page ");
+    fp.add_field_char_begin();
+    fp.add_field_instr(" PAGE ").unwrap();
+    fp.add_field_char_separate();
+    fp.add_run("1");
+    fp.add_field_char_end();
+    doc.set_first_page_footer_paragraphs(ftr).unwrap();
+
+    let saved = doc.to_bytes().unwrap();
+    let reopened = Document::from_bytes(&saved).unwrap();
+    let header_text = reopened.header_text().unwrap_or_default();
+    assert!(
+        header_text.contains("Acme Corp"),
+        "header_text={header_text:?}"
+    );
+    assert!(
+        header_text.contains("Confidential"),
+        "header_text={header_text:?}"
+    );
+    let pkg = OpcPackage::from_reader(std::io::Cursor::new(&saved)).unwrap();
+    let doc_xml = std::str::from_utf8(pkg.get_part("/word/document.xml").unwrap()).unwrap();
+    assert!(doc_xml.contains("<w:titlePg"), "{doc_xml}");
+    let footer_part = pkg
+        .parts
+        .keys()
+        .find(|name| name.starts_with("/word/footer") && name.ends_with(".xml"))
+        .expect("first-page footer part written")
+        .to_owned();
+    let footer_xml = std::str::from_utf8(pkg.get_part(&footer_part).unwrap()).unwrap();
+    assert!(footer_xml.contains("PAGE"), "{footer_xml}");
+    assert!(footer_xml.contains("fldChar"), "{footer_xml}");
+    let pdf = reopened.to_pdf().unwrap();
+    assert!(pdf.starts_with(b"%PDF-"));
+}
+
+#[test]
+fn paragraph_bookmarks_and_field_char_runs_round_trip_in_order() {
+    let mut doc = Document::new();
+    {
+        let mut p = doc.add_paragraph("");
+        p.add_bookmark_start(7, "sec_intro").unwrap();
+        p.add_run("Introduction");
+        p.add_bookmark_end(7).unwrap();
+    }
+    {
+        let mut toc = doc.add_paragraph("");
+        toc.add_run("Introduction\t");
+        toc.add_field_char_begin();
+        toc.add_field_instr(" PAGEREF sec_intro \\h ").unwrap();
+        toc.add_field_char_separate();
+        toc.add_run("1");
+        toc.add_field_char_end();
+    }
+    // Empty bookmark name must be refused.
+    assert!(doc.add_paragraph("").add_bookmark_start(8, "").is_err());
+
+    let saved = doc.to_bytes().unwrap();
+    let pkg = OpcPackage::from_reader(std::io::Cursor::new(&saved)).unwrap();
+    let xml = std::str::from_utf8(pkg.get_part("/word/document.xml").unwrap()).unwrap();
+    let bm_start = xml.find(r#"w:name="sec_intro""#).expect("bookmarkStart");
+    let bm_end = xml.find(r#"<w:bookmarkEnd w:id="7""#).expect("bookmarkEnd");
+    assert!(bm_start < bm_end, "{xml}");
+    let f_begin = xml.find(r#"w:fldCharType="begin""#).expect("begin");
+    let f_instr = xml.find("PAGEREF sec_intro").expect("instrText");
+    let f_sep = xml.find(r#"w:fldCharType="separate""#).expect("separate");
+    let f_end = xml.find(r#"w:fldCharType="end""#).expect("end");
+    assert!(
+        f_begin < f_instr && f_instr < f_sep && f_sep < f_end,
+        "{xml}"
+    );
+
+    let reopened = Document::from_bytes(&saved).unwrap();
+    assert!(
+        reopened
+            .bookmarks()
+            .iter()
+            .any(|b| b.name() == Some("sec_intro"))
+    );
+}
+
+#[test]
+fn paragraph_border_left_preserves_sibling_borders_and_renders() {
+    use rdocx::BorderStyle;
+
+    let mut doc = Document::new();
+    doc.add_paragraph("Callout block")
+        .border_bottom(BorderStyle::Single, 4, "CCCCCC")
+        .border_left_with_space(BorderStyle::Single, 18, 8, "1B365D");
+
+    let saved = doc.to_bytes().unwrap();
+    let pkg = OpcPackage::from_reader(std::io::Cursor::new(&saved)).unwrap();
+    let xml = std::str::from_utf8(pkg.get_part("/word/document.xml").unwrap()).unwrap();
+    assert!(xml.contains(r#"<w:bottom "#), "{xml}");
+    assert!(xml.contains(r#"<w:left "#), "{xml}");
+    assert!(xml.contains(r#"w:color="1B365D""#), "{xml}");
+    assert!(xml.contains(r#"w:space="8""#), "{xml}");
+
+    let reopened = Document::from_bytes(&saved).unwrap();
+    let pdf = reopened.to_pdf().unwrap();
+    assert!(pdf.starts_with(b"%PDF-"));
+}
+
+#[test]
+fn theming_doc_defaults_custom_landscape_and_style_hint_work() {
+    use rdocx::StyleBuilder;
+
+    let mut doc = Document::new();
+    doc.set_doc_defaults_font("Georgia", 20).unwrap();
+    doc.set_doc_defaults_spacing(Some(120), Some(276)).unwrap();
+    doc.ensure_hyperlink_style(Some("0055AA")).unwrap();
+    doc.add_paragraph("A4 landscape section")
+        .section_break(rdocx::SectionBreak::NextPage)
+        .section_landscape_with_size(Length::mm(297.0), Length::mm(210.0));
+
+    let err = doc
+        .add_style(StyleBuilder::paragraph("Heading1", "Custom H1"))
+        .unwrap_err()
+        .to_string();
+    assert!(err.contains("set_style"), "expected set_style hint: {err}");
+
+    let saved = doc.to_bytes().unwrap();
+    let reopened = Document::from_bytes(&saved).unwrap();
+    assert_eq!(reopened.default_font_name(), Some("Georgia"));
+    assert_eq!(reopened.default_font_size(), Some(Length::pt(10.0)));
+    let ppr = reopened.default_paragraph_properties().unwrap();
+    assert_eq!(ppr.space_after.map(|t| t.0), Some(120));
+    assert_eq!(ppr.line_spacing.map(|t| t.0), Some(276));
+    assert!(
+        reopened
+            .styles()
+            .iter()
+            .any(|s| s.style_id() == "Hyperlink")
+    );
+    let pkg = OpcPackage::from_reader(std::io::Cursor::new(&saved)).unwrap();
+    let xml = std::str::from_utf8(pkg.get_part("/word/document.xml").unwrap()).unwrap();
+    assert!(xml.contains(r#"w:orient="landscape""#), "{xml}");
+    assert!(
+        xml.contains(&format!(r#"w:w="{}""#, Length::mm(297.0).as_twips().0)),
+        "{xml}"
+    );
+}
