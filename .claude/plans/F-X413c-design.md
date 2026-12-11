@@ -3,7 +3,7 @@
 **Status**: approved
 **Sprint**: S96.2
 **Size**: XL
-**Depends on**: F-X413a, F-X322
+**Depends on**: F-X413a
 
 ## Problem
 
@@ -45,8 +45,7 @@ Execute a measured, data-driven layout parity campaign against the `F-X413a` pos
 
 ## Dependency readiness
 
-- `Depends on`: `F-X413a` (pending, approved) and `F-X322` (pending, approved).
-- Implementation waits until both `F-X413a` (`1000/1000` baseline) and `F-X322` (Word body baseline residuals) complete so layout measurements build on the reconciled baseline.
+- `Depends on`: `F-X413a` (completed). Decoupled from `F-X322` (which awaits a manual Word 16.115 GUI export for requested-`Carlito` own-face splits) because `convert_1000` clean documents request `Calibri`, `Times New Roman` and `Arial` rather than `Carlito`.
 
 ## Acceptance criteria
 
