@@ -17460,7 +17460,19 @@ Add `Option<tiny_skia::Mask>` clipping state to `EmfState` in `crates/oxml-pdf/s
 
 Intake Q-S961-INT-4360 (from PR #459, `hameddavodi`, head `a69568583e08a3a753b47d319d4e651309c2e83d`). Pending, undesigned and unclaimed. Normal design, review and verification remain required before implementation or acceptance.
 
-### F-X413, Triage neurotic_docx_bench 2026-12 conversion failures and memory-guard hits
+### F-X413, Reach top rank on neurotic_docx_bench 2026-12 across conversion, hostile inputs and redlines
+
+**Sprint**: S96.2
+**Size**: M
+**Depends on**: F-X413a, F-X413b, F-X413c, F-X413d, F-X413e
+**Test gate**: regression
+**Spec reference**: 04-opc-and-packaging.md, Package read limits. 08-rendering-spec.md, Word rendering. 12-testing-strategy.md, External render oracles.
+
+Completion umbrella for Issue #456 (`arthrod`, `neurotic_docx_bench` 2026-12). Coordinates the five implementation children (`F-X413a` through `F-X413e`) targeting top leaderboard rank across `convert_1000`, `bombs_2612`, `redline_1000` and accept/reject tracks, verifies integrated final benchmark metrics before `F-X321`, and records the decision on adopting the optional benchmark badge in `README.md`. Closes only after all five children complete.
+
+Intake Q-S961-INT-4360 (from Issue #456, `arthrod`), expanded on 2026-12-11 per user objective to target top rank on the `neurotic_docx_bench` leaderboard. Pending, undesigned and unclaimed.
+
+### F-X413a, Reproduce neurotic_docx_bench 2026-12 baseline and fix all 11 conversion failures
 
 **Sprint**: S96.2
 **Size**: M
@@ -17468,9 +17480,57 @@ Intake Q-S961-INT-4360 (from PR #459, `hameddavodi`, head `a69568583e08a3a753b47
 **Test gate**: regression
 **Spec reference**: 04-opc-and-packaging.md, Package read limits. 08-rendering-spec.md, Word rendering. 12-testing-strategy.md, External render oracles.
 
-Reproduce the 11 failed or missing DOCX-to-PDF documents (989 of 1000 scored, mean 48.75 default and 55.08 tracked) and the 8 memory-guard hits (hostile-input track score 74.2, 0 crashes, 0 timeouts, 0 OOMs) from the public `neurotic_docx_bench` 2026-12 dataset against current `rdocx-cli`. Classify each failure or guard hit into concrete follow-up repairs or verified intentional bounded refusals, and confirm whether to adopt the optional benchmark badge in `README.md`.
+Run the public `neurotic_docx_bench` 2026-12 `convert_1000` and `bombs_2612` reproducers locally against current `rdocx-cli` on `sprint/s96.2` to establish the post-S96.1 baseline (superseding published `0.17.0` numbers: 54.48 tracked ITT, 48.21 default ITT, 989 of 1000 scored, 74.2 hostile score). Diagnose and fix all 11 conversion failures (`clean__07b195a037`, `clean__16e531d5a8`, `clean__1c41ab317c`, `clean__5d848a2e1c`, `clean__97ec0fecd2`, `clean__fca2e2d2fb`, `tracking_without_comments__badc3ff7cc`, `tracking_without_comments__c87ab9bf12`, `tracking_without_comments__d996bef4c8`, `tracking_without_comments__e871d6f4c9`, `with_comments_tracking__ab85c77154`) so `rdocx-cli` scores 1000 of 1000 documents without crashes or regressions, adding synthetic in-code regressions for every root cause.
 
-Intake Q-S961-INT-4360 (from Issue #456, `arthrod`). Pending, undesigned and unclaimed. Normal design, review and verification remain required.
+Child of `F-X413` (Issue #456). Pending, undesigned and unclaimed.
+
+### F-X413b, Close all 15 penalized hostile-input cells on neurotic_docx_bench bombs_2612
+
+**Sprint**: S96.2
+**Size**: L
+**Depends on**: F-X413a
+**Test gate**: regression
+**Spec reference**: 04-opc-and-packaging.md, Package read limits. 08-rendering-spec.md, Word rendering. 12-testing-strategy.md, External render oracles.
+
+Raise `rdocx-cli` on the `neurotic_docx_bench` `bombs_2612` hostile-input track from 74.2 toward 100.0 (beating current #1 convert `edentext` at 98.9) by closing all 15 non-1.0 cells while keeping controls `C0`, `C1` and `X4c` clean: `FAIL` cells `S4` (absurd page geometry) and `S5` (degenerate page geometry), `MEM` cells `B1` (66 MiB single text node), `E2` through `E6` (element floods and element budget boundaries), `Z1` (overlapping ZIP entries) and `S9` (reference flood), generic-refusal `R` cell `Z2` (declared-size lie requiring a named limit or invalid-input diagnostic), and slow completions `B9`, `E1`, `S2` and `S7` (bounded well below 60 s and 2 GiB). Keep normal documents and the 49-entry hash harness unchanged.
+
+Child of `F-X413` (Issue #456). Pending, undesigned and unclaimed.
+
+### F-X413c, Close clean-document layout, font-metric and pagination gaps on convert_1000
+
+**Sprint**: S96.2
+**Size**: XL
+**Depends on**: F-X413a, F-X322
+**Test gate**: golden
+**Spec reference**: 08-rendering-spec.md, Word rendering. 12-testing-strategy.md, External render oracles.
+
+Use the `F-X413a` post-S96.1 per-document breakdown on `convert_1000` clean documents (442 docs, 0.17.0 baseline 55.97 vs #1 `docx-editor` 85.12, Jaccard 0.281 vs 0.705, SSIM 0.430 vs 0.827, plus 84 page-count mismatches and Page 2+ vertical drift) to close the highest-leverage layout, font-metric compatibility, baseline/line-height, paragraph/table spacing and header/footer geometry gaps against the Microsoft Word PDF oracle. Keep deliberate baseline updates explicitly justified and reviewed.
+
+Child of `F-X413` (Issue #456). Pending, undesigned and unclaimed.
+
+### F-X413d, Match Word tracked-changes and comment-balloon PDF rendering on convert_1000
+
+**Sprint**: S96.2
+**Size**: L
+**Depends on**: F-X413c
+**Test gate**: golden
+**Spec reference**: 08-rendering-spec.md, Word rendering. 10-bindings-spec.md, CLI rendering options. 12-testing-strategy.md, External render oracles.
+
+Close the tracked-changes and commented-document fidelity gaps on `convert_1000` (`with_comments_clean` 41.60 and `with_comments_tracking` 42.33 vs `jubarte` 77.86 and 75.52, and `tracking_without_comments` 56.41 tracked and 43.62 default vs #1 `docx-editor` 76.97) by matching Word's revision-bar, inline-markup, comment-margin/balloon scaling and tracked-view presentation to push overall `convert_1000` ITT mean past 80.0 (#1 overall). Confirm CLI default vs `--revision-view tracked` alignment with the benchmark lane.
+
+Child of `F-X413` (Issue #456). Pending, undesigned and unclaimed.
+
+### F-X413e, Qualify rdocx-cli compare, accept and reject on redline_1000 and bombs_2612
+
+**Sprint**: S96.2
+**Size**: L
+**Depends on**: F-X413a, F-X413b, F-X384, F-X387
+**Test gate**: differential
+**Spec reference**: 03-architecture.md, Comparison custody. 10-bindings-spec.md, CLI comparison and revision commands. 12-testing-strategy.md, External render oracles.
+
+Benchmark `rdocx-cli compare`, `accept` and `reject` locally against the `neurotic_docx_bench` `redline_1000` semantic and Word-oracle visual suites (targeting top rank past `docxodus` 71.46 and `jubarte` 75.69, and 90+ accept/reject) plus the `bombs_2612` redline hostile track (targeting 100.0). Fix top comparison, semantic accept/reject and hostile-input gaps discovered on the corpus and prepare the exact CLI invocation specification for submitting `rdocx` redline and accept/reject lanes upstream.
+
+Child of `F-X413` (Issue #456). Pending, undesigned and unclaimed.
 
 ### F-X414, Expose chart axis log scaling, crossing position, rounded corners, fonts and legend placement
 

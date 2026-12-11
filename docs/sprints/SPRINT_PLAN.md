@@ -3848,7 +3848,12 @@ The exact new rows and existing-owner riders are defined in docs/hld/14-developm
 | F-X405 | Preserve current Body ownership through empty nested template results | M |
 | F-X411 | Render zero-height and zero-width shapes as degenerate lines in PowerPoint | S |
 | F-X412 | Support EMF clipping paths and regions in the oxml-pdf EMF player | M |
-| F-X413 | Triage neurotic_docx_bench 2026-12 conversion failures and memory-guard hits | M |
+| F-X413a | Reproduce neurotic_docx_bench 2026-12 baseline and fix all 11 conversion failures | M |
+| F-X413b | Close all 15 penalized hostile-input cells on neurotic_docx_bench bombs_2612 | L |
+| F-X413c | Close clean-document layout, font-metric and pagination gaps on convert_1000 | XL |
+| F-X413d | Match Word tracked-changes and comment-balloon PDF rendering on convert_1000 | L |
+| F-X413e | Qualify rdocx-cli compare, accept and reject on redline_1000 and bombs_2612 | L |
+| F-X413 | Reach top rank on neurotic_docx_bench 2026-12 across conversion, hostile inputs and redlines | M |
 | F-X414 | Expose chart axis log scaling, crossing position, rounded corners, fonts and legend placement | M |
 | F-X415 | Add typed per-series chart styling, markers and native trendlines | L |
 | F-X416 | Expose rich headers and footers, paragraph bookmarks, field-char runs and left borders on the Word facade | M |
@@ -3859,7 +3864,13 @@ Respect the preserved formal dependency graph before claims. F-X358 precedes F-X
 
 - **PR #458** (`hameddavodi`, head `4318e0915ed73a7905e990bf37f327ed6db93aec`, 2026-12-10) maps to **F-X411**: allow `p:sp` shapes with one zero extent side (`cx = 0` or `cy = 0`, not both zero or negative) to render their outline via the existing degenerate-line path in `rpptx-layout` and `rpptx`, adding horizontal, vertical and negative/zero refusal tests while keeping pictures, graphic frames, charts and the 49-entry hash harness unchanged.
 - **PR #459** (`hameddavodi`, head `a69568583e08a3a753b47d319d4e651309c2e83d`, 2026-12-10) maps to **F-X412**: add `Option<tiny_skia::Mask>` clipping state to `EmfState` in `crates/oxml-pdf/src/image.rs` (`SAVEDC`/`RESTOREDC`, `EMR_SELECTCLIPPATH`, `EMR_EXTSELECTCLIPRGN`, `EMR_INTERSECTCLIPRECT`, `EMR_EXCLUDECLIPRECT`), honour it across fills, strokes and `STRETCHDIBITS` while keeping unclipped output byte-identical, and enforce bounded allocation checks on malformed region counts.
-- **Issue #456** (`arthrod`, 2026-12-07) maps to **F-X413**: reproduce the 11 unproduced/failed DOCX-to-PDF cases (989/1000 scored, mean 48.75 default and 55.08 tracked) and 8 memory-guard hits (hostile track score 74.2, 0 crashes, 0 timeouts, 0 OOMs) from the public `neurotic_docx_bench` 2026-12 dataset against current `rdocx-cli`, classify each failure or guard hit into concrete repairs or verified intentional refusals, and confirm whether to adopt the optional benchmark badge in `README.md`.
+- **Issue #456** (`arthrod`, 2026-12-07) maps to **F-X413** (completion umbrella) and five implementation children (`F-X413a` through `F-X413e`) per the 2026-12-11 user objective to reach top rank on the `neurotic_docx_bench` 2026-12 leaderboard:
+  - **F-X413a** (M): run `neurotic_docx_bench` `convert_1000` and `bombs_2612` locally against current `rdocx-cli` to establish the post-S96.1 baseline and fix all 11 conversion failures (target 1000 of 1000 scored).
+  - **F-X413b** (L, after `F-X413a`): close all 15 non-1.0 hostile-input cells on `bombs_2612` (`S4`, `S5`, `B1`, `E1` to `E6`, `Z1`, `Z2`, `S2`, `S7`, `S9`, `B9`) to move from 74.2 toward 100.0 (#1 overall).
+  - **F-X413c** (XL, after `F-X413a` and `F-X322`): close clean-document layout, font-metric, spacing and pagination gaps on `convert_1000` (0.17.0 baseline 55.97 vs #1 `docx-editor` 85.12).
+  - **F-X413d** (L, after `F-X413c`): match Word tracked-changes and comment-balloon PDF rendering (`with_comments_*` 41.60/42.33 vs `jubarte` 77.86/75.52 and `tracking_without_comments` 56.41 vs #1 76.97) to push overall `convert_1000` ITT mean past 80.0.
+  - **F-X413e** (L, after `F-X413a`, `F-X413b`, `F-X384` and `F-X387`): qualify `rdocx-cli compare`, `accept` and `reject` on `redline_1000` and `bombs_2612` redline track and prepare upstream lane submission.
+  - **F-X413** (M, umbrella after `F-X413a` through `F-X413e`): verify integrated final scores across all tracks and confirm whether to adopt the optional benchmark badge in `README.md`.
 - **Issue #457** (`rscarson`, 2026-12-10, API notes from a downstream fork, no PR) splits into three stories:
   - **F-X414** (items 1 to 5): `x_log_base` and `y_log_base` on `ChartData` (removing the hard error in native geometry), `crosses_x_axis` (`Crosses::Min`, claiming `c:crosses` on parse to prevent round-trip duplication), `<c:roundedCorners val="0"/>` in authored `chartSpace`, `ChartFont` (`axis_title_font`, `tick_label_font`, `legend_font`) wired into `CT_Title`, `axis.tx_pr` and legend `txPr`, and `legend_position` emitting `<c:legendPos>` plus `<c:layout/><c:overlay val="0"/>`.
   - **F-X415** (items 6 to 7): typed per-series `ChartSeries` (`SeriesStyle { color, line_width_pt, line_dash, marker }`, `MarkerStyle` distinguishing `MarkerSymbol::None` from absent marker) and per-series `Trendline::{Linear, Polynomial(order)}` emitted in strict OOXML `xsd:sequence` order (`spPr`, `marker`, `trendline`) across `oxml-chart`, `rdocx`, `rpptx` and Python bindings, settling breaking vs additive evolution before `F-X321`.

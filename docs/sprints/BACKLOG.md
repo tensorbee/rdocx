@@ -1017,7 +1017,12 @@ HLD14 contract before adopting contributor changes.
 | F-X410 | Preserve paragraph cnfStyle scalar identity through attributed replay | S96.1 | S | done |
 | F-X411 | Render zero-height and zero-width shapes as degenerate lines in PowerPoint | S96.2 | S | pending |
 | F-X412 | Support EMF clipping paths and regions in the oxml-pdf EMF player | S96.2 | M | pending |
-| F-X413 | Triage neurotic_docx_bench 2026-12 conversion failures and memory-guard hits | S96.2 | M | pending |
+| F-X413 | Reach top rank on neurotic_docx_bench 2026-12 across conversion, hostile inputs and redlines | S96.2 | M | pending |
+| F-X413a | Reproduce neurotic_docx_bench 2026-12 baseline and fix all 11 conversion failures | S96.2 | M | pending |
+| F-X413b | Close all 15 penalized hostile-input cells on neurotic_docx_bench bombs_2612 | S96.2 | L | pending |
+| F-X413c | Close clean-document layout, font-metric and pagination gaps on convert_1000 | S96.2 | XL | pending |
+| F-X413d | Match Word tracked-changes and comment-balloon PDF rendering on convert_1000 | S96.2 | L | pending |
+| F-X413e | Qualify rdocx-cli compare, accept and reject on redline_1000 and bombs_2612 | S96.2 | L | pending |
 | F-X414 | Expose chart axis log scaling, crossing position, rounded corners, fonts and legend placement | S96.2 | M | pending |
 | F-X415 | Add typed per-series chart styling, markers and native trendlines | S96.2 | L | pending |
 | F-X416 | Expose rich headers and footers, paragraph bookmarks, field-char runs and left borders on the Word facade | S96.2 | M | pending |
