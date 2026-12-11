@@ -3183,7 +3183,12 @@ container. Loops require arrays and introduce lexical variables. Conditions
 treat false, null, zero, empty strings, empty arrays, and empty objects as
 false. Other JSON values are true. Grammar 1 pairs structural controls inside
 one physical owner. That owner may be the main body, a table cell, a header, a
-footer, one normal note, or one checked text box. Markers do not pair across
+footer, one normal note, or one checked text box. Checked text boxes are
+precisely the qualified `w:txbxContent` owners admitted by story discovery and
+template compilation across body, header, footer, and note parts, including
+admitted VML, DrawingML, `mc:AlternateContent`, and object carriers. Validated
+alternate Word copies expand to equal typed content while markers pair only
+within one admitted physical owner. Markers do not pair across
 those boundaries. Chart labels stay scalar. Missing paths, malformed markers,
 invalid scalar leaves, invalid numbering references, and crossed container
 boundaries fail without mutation. A header or footer copied with a repeated
@@ -3238,7 +3243,10 @@ allocation provenance. Internal Source and edit coordinates stay unchanged.
 Checked missing correspondence refuses before publication. Projection collects
 once before callbacks, and each delivery uses the map without rescanning XML.
 The metadata view grants no Source authority or additional Field work. Callback
-text and run properties are validated before commit. Chart text and unqualified raw text
+text and run properties are validated before commit. Checked text-box scalars
+across body, header, footer, and note parts supply their original `TextBox`
+paragraph location once per logical occurrence, without duplicating callbacks
+across paired alternate copies. Chart text and unqualified raw text
 boxes have no original paragraph location, so formatter mode refuses those
 active scalars before any callback. Built-in chart and raw text-box
 substitution remains available without the formatter. The existing Python
