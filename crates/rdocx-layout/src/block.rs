@@ -1976,6 +1976,8 @@ pub struct ParagraphBlock {
     pub(crate) spacing_context: ParagraphSpacingContext,
     /// Comment anchors recorded within this paragraph in tracked view.
     pub(crate) comment_anchors: Vec<CommentAnchor>,
+    /// Word `w:framePr` positioning properties for a framed body paragraph.
+    pub(crate) frame: Option<Box<rdocx_oxml::CT_FramePr>>,
 }
 
 /// A comment anchor recorded within a paragraph during tracked layout.
@@ -2246,6 +2248,7 @@ pub fn build_paragraph_block(
         content_offset_top: 0.0,
         spacing_context: ParagraphSpacingContext::default(),
         comment_anchors: Vec::new(),
+        frame: None,
     };
     block.add_border_padding();
     block
@@ -2305,6 +2308,7 @@ mod tests {
             content_offset_top: 0.0,
             spacing_context: ParagraphSpacingContext::default(),
             comment_anchors: Vec::new(),
+            frame: None,
         };
         assert!((block.content_height() - 26.0).abs() < 0.01);
         assert!((block.total_height() - 40.0).abs() < 0.01);

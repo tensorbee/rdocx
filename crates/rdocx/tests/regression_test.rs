@@ -429539,3 +429539,220 @@ fn fx417_word_validation_catches_all_four_missed_rules_and_warns_undefined_style
             .is_valid()
     );
 }
+
+#[test]
+#[cfg(feature = "render")]
+fn fx418_cached_toc_and_frame_pr_layout_fidelity() {
+    let mut doc = Document::new();
+    let bytes = doc.to_bytes().unwrap();
+    let mut pkg = oxml_opc::OpcPackage::from_reader(std::io::Cursor::new(&bytes)).unwrap();
+
+    let styles_xml = r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<w:styles xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">
+  <w:style w:type="paragraph" w:default="1" w:styleId="Normal"><w:name w:val="Normal"/></w:style>
+  <w:style w:type="paragraph" w:styleId="TOC1"><w:name w:val="toc 1"/><w:rPr><w:color w:val="000000"/></w:rPr></w:style>
+  <w:style w:type="paragraph" w:styleId="CustomTOC"><w:name w:val="Custom TOC"/><w:basedOn w:val="TOC1"/></w:style>
+  <w:style w:type="paragraph" w:styleId="Heading1"><w:name w:val="heading 1"/></w:style>
+  <w:style w:type="character" w:styleId="Hyperlink"><w:name w:val="Hyperlink"/><w:rPr><w:color w:val="0563C1"/><w:u w:val="single"/></w:rPr></w:style>
+</w:styles>"#;
+
+    let doc_xml = r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">
+  <w:body>
+    <w:p>
+      <w:pPr><w:pStyle w:val="TOC1"/></w:pPr>
+      <w:r><w:fldChar w:fldCharType="begin"/></w:r>
+      <w:r><w:instrText xml:space="preserve"> TOC \o "1-3" \h \z \u </w:instrText></w:r>
+      <w:r><w:fldChar w:fldCharType="separate"/></w:r>
+      <w:hyperlink w:anchor="_Toc100">
+        <w:r><w:rPr><w:rStyle w:val="Hyperlink"/></w:rPr><w:t>Chapter One</w:t></w:r>
+        <w:r><w:tab/></w:r>
+        <w:r><w:fldChar w:fldCharType="begin"/></w:r>
+        <w:r><w:instrText xml:space="preserve"> PAGEREF _Toc100 \h </w:instrText></w:r>
+        <w:r><w:fldChar w:fldCharType="separate"/></w:r>
+        <w:r><w:rPr><w:rStyle w:val="Hyperlink"/></w:rPr><w:t>42</w:t></w:r>
+        <w:r><w:fldChar w:fldCharType="end"/></w:r>
+      </w:hyperlink>
+    </w:p>
+    <w:p>
+      <w:pPr><w:pStyle w:val="CustomTOC"/></w:pPr>
+      <w:hyperlink w:anchor="__RefHeading__200">
+        <w:r><w:rPr><w:rStyle w:val="Hyperlink"/></w:rPr><w:t>Chapter Two</w:t></w:r>
+        <w:r><w:tab/></w:r>
+        <w:r><w:fldChar w:fldCharType="begin"/></w:r>
+        <w:r><w:instrText xml:space="preserve"> PAGEREF _Toc200 \h </w:instrText></w:r>
+        <w:r><w:fldChar w:fldCharType="separate"/></w:r>
+        <w:r><w:rPr><w:rStyle w:val="Hyperlink"/></w:rPr><w:t>99</w:t></w:r>
+        <w:r><w:fldChar w:fldCharType="end"/></w:r>
+      </w:hyperlink>
+    </w:p>
+    <w:p><w:r><w:fldChar w:fldCharType="end"/></w:r></w:p>
+    <w:p>
+      <w:pPr><w:framePr w:w="2880" w:hAnchor="margin" w:xAlign="right" w:vAnchor="margin" w:yAlign="bottom" w:wrap="none"/></w:pPr>
+      <w:r><w:t>BOTTOM_RIGHT_FRAME</w:t></w:r>
+    </w:p>
+    <w:p>
+      <w:pPr><w:framePr w:w="2880" w:hAnchor="margin" w:xAlign="left" w:vAnchor="margin" w:yAlign="top" w:wrap="none"/></w:pPr>
+      <w:r><w:t>TOP_LEFT_FRAME</w:t></w:r>
+    </w:p>
+    <w:p><w:r><w:br w:type="page"/></w:r></w:p>
+    <w:p>
+      <w:pPr><w:pStyle w:val="Heading1"/></w:pPr>
+      <w:bookmarkStart w:id="1" w:name="_Toc100"/>
+      <w:r><w:t>Chapter One</w:t></w:r>
+      <w:bookmarkEnd w:id="1"/>
+    </w:p>
+    <w:p>
+      <w:pPr><w:pStyle w:val="Heading1"/></w:pPr>
+      <w:bookmarkStart w:id="2" w:name="_Toc200"/>
+      <w:r><w:t>Chapter Two</w:t></w:r>
+      <w:bookmarkEnd w:id="2"/>
+    </w:p>
+    <w:p>
+      <w:hyperlink w:anchor="_Toc100">
+        <w:r><w:rPr><w:rStyle w:val="Hyperlink"/></w:rPr><w:t>BodyLink</w:t></w:r>
+      </w:hyperlink>
+    </w:p>
+  </w:body>
+</w:document>"#;
+
+    pkg.set_part("/word/styles.xml", styles_xml.as_bytes().to_vec());
+    pkg.set_part("/word/document.xml", doc_xml.as_bytes().to_vec());
+    let mut out = std::io::Cursor::new(Vec::new());
+    pkg.write_to(&mut out).unwrap();
+
+    let document = Document::from_bytes(&out.into_inner()).unwrap();
+    let layout = document.layout_deterministic().unwrap();
+    assert_eq!(layout.layout.pages.len(), 2);
+
+    // Page 1: cached TOC page numbers (42 and 99) preserved, no underline lines, black ink,
+    // and bottom/top w:framePr positioned at margin edges.
+    let mut page1_texts = Vec::new();
+    let mut page1_lines = 0usize;
+    let mut toc_colors = Vec::new();
+    let mut bottom_frame_pos = None;
+    let mut top_frame_pos = None;
+    oxml_layout::walk(&layout.layout.pages[0].elements, &mut |el, _| match el {
+        oxml_layout::PositionedElement::Text(run) => {
+            page1_texts.push(run.text.clone());
+            if matches!(
+                run.text.as_str(),
+                "Chapter One" | "Chapter Two" | "42" | "99"
+            ) {
+                toc_colors.push((run.text.clone(), run.color));
+            }
+            if run.text == "BOTTOM_RIGHT_FRAME" {
+                bottom_frame_pos = Some((run.origin.x, run.origin.y));
+            }
+            if run.text == "TOP_LEFT_FRAME" {
+                top_frame_pos = Some((run.origin.x, run.origin.y));
+            }
+        }
+        oxml_layout::PositionedElement::Line { .. } => page1_lines += 1,
+        _ => {}
+    });
+    assert!(
+        page1_texts.iter().any(|t| t == "42"),
+        "cached TOC page 42 must be preserved: {page1_texts:?}"
+    );
+    assert!(
+        page1_texts.iter().any(|t| t == "99"),
+        "cached TOC page 99 must be preserved: {page1_texts:?}"
+    );
+    assert_eq!(
+        page1_lines, 0,
+        "TOC entries must not receive forced Hyperlink underlines"
+    );
+    for (text, color) in &toc_colors {
+        assert_eq!(
+            *color,
+            oxml_layout::Color::BLACK,
+            "TOC entry {text} must keep paragraph style ink, not Hyperlink blue"
+        );
+    }
+    let (bx, by) = bottom_frame_pos.expect("BOTTOM_RIGHT_FRAME placed on page 1");
+    let (tx, ty) = top_frame_pos.expect("TOP_LEFT_FRAME placed on page 1");
+    assert!(
+        by > 650.0 && bx > 350.0,
+        "yAlign=bottom xAlign=right margin frame must sit near bottom-right margin, got ({bx}, {by})"
+    );
+    assert!(
+        ty < 120.0 && tx < 120.0,
+        "yAlign=top xAlign=left margin frame must sit near top-left margin, got ({tx}, {ty})"
+    );
+
+    // Page 2: ordinary body hyperlink keeps Hyperlink blue and underline.
+    let mut body_link_color = None;
+    let mut page2_lines = 0usize;
+    oxml_layout::walk(&layout.layout.pages[1].elements, &mut |el, _| match el {
+        oxml_layout::PositionedElement::Text(run) if run.text == "BodyLink" => {
+            body_link_color = Some(run.color);
+        }
+        oxml_layout::PositionedElement::Line { .. } => page2_lines += 1,
+        _ => {}
+    });
+    assert_eq!(
+        body_link_color,
+        Some(oxml_layout::Color::from_hex("0563C1"))
+    );
+    assert_eq!(
+        page2_lines, 1,
+        "ordinary body hyperlink must keep underline"
+    );
+
+    // PDF rendering also succeeds cleanly.
+    let pdf = document.to_pdf_deterministic().unwrap();
+    assert!(pdf.starts_with(b"%PDF-"));
+}
+
+#[test]
+#[cfg(feature = "render")]
+fn fx418_word_thumbnail_grid_generates_contact_sheet() {
+    let mut doc = Document::new();
+    for page in 1..=5 {
+        let p = doc.add_paragraph(&format!("Thumbnail grid page {page} content."));
+        if page > 1 {
+            p.page_break_before(true);
+        }
+    }
+
+    let sheets = doc.render_thumbnail_grid(2, 2, 72.0).unwrap();
+    assert_eq!(
+        sheets.len(),
+        2,
+        "5 pages in a 2x2 grid must produce 2 sheets"
+    );
+    for (idx, png) in sheets.iter().enumerate() {
+        assert!(
+            png.starts_with(b"\x89PNG\r\n\x1a\n"),
+            "sheet {} must be a valid PNG",
+            idx + 1
+        );
+        // Read PNG IHDR width and height (big-endian u32 at bytes 16..24).
+        let width = u32::from_be_bytes([png[16], png[17], png[18], png[19]]);
+        let height = u32::from_be_bytes([png[20], png[21], png[22], png[23]]);
+        assert_eq!(
+            width, 424,
+            "expected deterministic 2x2 sheet width at 72 DPI"
+        );
+        assert_eq!(
+            height, 562,
+            "expected deterministic 2x2 sheet height at 72 DPI"
+        );
+        assert!(
+            png.len() > 2000,
+            "sheet {} must contain non-blank ink",
+            idx + 1
+        );
+    }
+
+    // Determinism check: identical call returns identical bytes.
+    assert_eq!(sheets, doc.render_thumbnail_grid(2, 2, 72.0).unwrap());
+
+    // Invalid grid dimensions and DPI fail cleanly without panicking.
+    assert!(doc.render_thumbnail_grid(0, 2, 72.0).is_err());
+    assert!(doc.render_thumbnail_grid(2, 0, 72.0).is_err());
+    assert!(doc.render_thumbnail_grid(2, 2, 0.0).is_err());
+    assert!(doc.render_thumbnail_grid(2, 2, f64::NAN).is_err());
+    assert!(doc.render_thumbnail_grid(20, 20, 72.0).is_err());
+}

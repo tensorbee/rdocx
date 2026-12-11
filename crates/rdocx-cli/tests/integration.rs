@@ -11805,3 +11805,84 @@ fn cli_compare_enforces_admission_limits_on_both_operands() {
     );
     assert_eq!(rej_text, vec!["Alpha original paragraph."]);
 }
+
+#[test]
+fn fx418_word_thumbnail_grid_generates_contact_sheet() {
+    let dir = TempWorkspace::new("fx418-thumbnail");
+    let docx_path = dir.path.join("multi.docx");
+    let mut doc = Document::new();
+    for page in 1..=4 {
+        let p = doc.add_paragraph(&format!("Page {page} contact sheet check."));
+        if page > 1 {
+            p.page_break_before(true);
+        }
+    }
+    doc.save(&docx_path).unwrap();
+
+    // 1. `rdocx thumbnail` direct output file.
+    let thumb_out = dir.path.join("contact.png");
+    let thumb_res = cli(&[
+        "thumbnail",
+        path_text(&docx_path),
+        "--grid",
+        "2x2",
+        "--dpi",
+        "72",
+        "-o",
+        path_text(&thumb_out),
+    ]);
+    assert!(
+        thumb_res.status.success(),
+        "rdocx thumbnail failed: {}",
+        String::from_utf8_lossy(&thumb_res.stderr)
+    );
+    let png = fs::read(&thumb_out).unwrap();
+    assert!(png.starts_with(b"\x89PNG\r\n\x1a\n"));
+    let width = u32::from_be_bytes([png[16], png[17], png[18], png[19]]);
+    let height = u32::from_be_bytes([png[20], png[21], png[22], png[23]]);
+    assert_eq!((width, height), (424, 562));
+    assert!(png.len() > 2000);
+
+    // 2. `rdocx render --grid 2x2` produces identical contact sheet in output dir.
+    let render_dir = dir.path.join("render_grid");
+    let render_res = cli(&[
+        "render",
+        path_text(&docx_path),
+        "--grid",
+        "2x2",
+        "--dpi",
+        "72",
+        "-o",
+        path_text(&render_dir),
+    ]);
+    assert!(
+        render_res.status.success(),
+        "rdocx render --grid failed: {}",
+        String::from_utf8_lossy(&render_res.stderr)
+    );
+    let render_png = fs::read(render_dir.join("multi_grid.png")).unwrap();
+    assert_eq!(render_png, png);
+
+    // 3. Invalid --grid or non-PNG --grid refuses cleanly.
+    let bad_grid = cli(&[
+        "thumbnail",
+        path_text(&docx_path),
+        "--grid",
+        "0x2",
+        "-o",
+        path_text(&dir.path.join("bad.png")),
+    ]);
+    assert!(!bad_grid.status.success());
+
+    let bad_format = cli(&[
+        "render",
+        path_text(&docx_path),
+        "--grid",
+        "2x2",
+        "--format",
+        "jpeg",
+        "-o",
+        path_text(&dir.path.join("bad_fmt")),
+    ]);
+    assert!(!bad_format.status.success());
+}

@@ -15303,6 +15303,60 @@ impl PyDocument {
         PyList::new(py, pages.iter().map(|page| PyBytes::new(py, page)))
     }
 
+    #[pyo3(signature = (cols = 3, rows = 3, dpi = 150.0, *, pages = None, fonts = None, font_dir = None, font_dirs = None, system_fonts = false, revision_view = "accepted", revision_style = "plain"))]
+    #[allow(clippy::too_many_arguments)]
+    fn render_thumbnail_grid<'py>(
+        &self,
+        py: Python<'py>,
+        cols: usize,
+        rows: usize,
+        dpi: f64,
+        pages: Option<Vec<usize>>,
+        fonts: Option<Vec<(String, Bound<'py, PyBytes>)>>,
+        font_dir: Option<PathBuf>,
+        font_dirs: Option<Bound<'py, PyAny>>,
+        system_fonts: bool,
+        revision_view: &str,
+        revision_style: &str,
+    ) -> PyResult<Bound<'py, PyList>> {
+        let mut options = parse_render_options(revision_view, revision_style)?;
+        options.use_system_fonts = system_fonts;
+        let caller_fonts = collect_caller_fonts(py, fonts, font_dir, font_dirs)?;
+        let font_refs = caller_fonts.as_ref().map(|files| {
+            files
+                .iter()
+                .map(|font| (font.family.as_str(), &*font.data))
+                .collect::<Vec<_>>()
+        });
+        let sheets = py
+            .detach(|| {
+                let layout = match font_refs.as_deref() {
+                    None if system_fonts => self.inner.layout_with_options(options)?,
+                    None => self.inner.layout_deterministic_with_options(options)?,
+                    Some(fonts) if system_fonts => {
+                        self.inner.layout_with_options(options)?;
+                        std::sync::Arc::new(
+                            self.inner
+                                .layout_with_additional_fonts_and_options(fonts, options)?,
+                        )
+                    }
+                    Some(fonts) => std::sync::Arc::new(
+                        self.inner
+                            .layout_with_fonts_and_bundled_fallback_and_options(fonts, options)?,
+                    ),
+                };
+                rdocx::Document::render_thumbnail_grid_from_layout(
+                    &layout.layout,
+                    pages.as_deref(),
+                    cols,
+                    rows,
+                    dpi,
+                )
+            })
+            .map_err(|error| rdocx_to_pyerr(py, error))?;
+        PyList::new(py, sheets.iter().map(|sheet| PyBytes::new(py, sheet)))
+    }
+
     #[pyo3(signature = (dpi = 150.0, *, fonts = None, font_dir = None, font_dirs = None, system_fonts = false, revision_view = "accepted", revision_style = "plain"))]
     #[allow(clippy::too_many_arguments)] // Explicit public rendering keyword operands.
     fn render_all_pages_with_diagnostics<'py>(

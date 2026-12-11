@@ -1893,6 +1893,11 @@ pub fn render_chart(
     color_map: &ColorMap,
     fonts: &mut FontManager,
 ) -> Result<GroupElement> {
+    if chart.plot_area.plots.is_none()
+        && let Some(combo) = parse_combo_bar_line(&chart.plot_area)?
+    {
+        return render_combo_bar_line_chart(chart, &combo, bounds, theme, color_map, fonts);
+    }
     let plots = chart.plot_area.plots()?;
     let plot = plots
         .first()
@@ -1961,6 +1966,445 @@ pub fn render_chart(
     })
 }
 
+struct ComboBarLine {
+    plots: Vec<Plot>,
+    axes: Vec<Axis>,
+}
+
+fn parse_combo_bar_line(plot_area: &CT_PlotArea) -> Result<Option<ComboBarLine>> {
+    if plot_area.plots.is_some() {
+        return Ok(None);
+    }
+    let mut plot_locals = Vec::new();
+    for raw in plot_area.raw_children.at(0) {
+        if let Some(local) = chart_root_local(raw, &plot_area.namespace_bindings)?
+            && is_plot_container(&local)
+        {
+            plot_locals.push(local);
+        }
+    }
+    if plot_locals.len() < 2
+        || !plot_locals
+            .iter()
+            .all(|local| matches!(local.as_slice(), b"barChart" | b"lineChart"))
+        || !plot_locals
+            .iter()
+            .any(|local| local.as_slice() == b"barChart")
+        || !plot_locals
+            .iter()
+            .any(|local| local.as_slice() == b"lineChart")
+    {
+        return Ok(None);
+    }
+
+    let mut axes = Vec::new();
+    for raw in plot_area.raw_children.at(0) {
+        if chart_root_local(raw, &plot_area.namespace_bindings)?
+            .as_deref()
+            .and_then(AxisKind::parse)
+            .is_some()
+        {
+            axes.push(Axis::from_xml_with_namespaces(
+                raw,
+                &plot_area.namespace_bindings,
+            )?);
+        }
+    }
+    validate_combo_axes(&axes)?;
+    let declared_axis_ids: BTreeSet<i64> = axes.iter().map(|axis| axis.id.value()).collect();
+
+    let mut plots = Vec::new();
+    for raw in plot_area.raw_children.at(0) {
+        if let Some(local) = chart_root_local(raw, &plot_area.namespace_bindings)?
+            && matches!(local.as_slice(), b"barChart" | b"lineChart")
+        {
+            let (plot, _) =
+                parse_plot(raw, &plot_area.namespace_bindings, Some(&declared_axis_ids))?;
+            plot.validate()?;
+            let Some(axis_ids) = plot.axis_ids() else {
+                return Err(ChartError::MissingElement("c:axId".to_owned()));
+            };
+            let mut has_value = false;
+            let mut has_non_value = false;
+            for id in axis_ids {
+                let axis = axes.iter().find(|axis| axis.id == id).ok_or_else(|| {
+                    ChartError::InvalidValue {
+                        element: "c:axId".to_owned(),
+                        value: format!("plot references missing axis {}", id.value()),
+                    }
+                })?;
+                if axis.kind == AxisKind::Value {
+                    has_value = true;
+                } else {
+                    has_non_value = true;
+                }
+            }
+            if !has_value || !has_non_value {
+                return Err(ChartError::InvalidValue {
+                    element: "c:plotArea".to_owned(),
+                    value: "combo bar/line plot requires one category axis and one value axis"
+                        .to_owned(),
+                });
+            }
+            plots.push(plot);
+        }
+    }
+
+    Ok(Some(ComboBarLine { plots, axes }))
+}
+
+fn validate_combo_axes(axes: &[Axis]) -> Result<()> {
+    for (index, axis) in axes.iter().enumerate() {
+        if axes[..index].iter().any(|other| other.id == axis.id) {
+            return Err(ChartError::DuplicateElement(format!(
+                "c:axId {}",
+                axis.id.value()
+            )));
+        }
+    }
+    for axis in axes {
+        if axis.id == axis.cross_axis {
+            return Err(ChartError::InvalidValue {
+                element: "c:crossAx".to_owned(),
+                value: format!("axis {} crosses itself", axis.id.value()),
+            });
+        }
+        if !axes.iter().any(|candidate| candidate.id == axis.cross_axis) {
+            return Err(ChartError::InvalidValue {
+                element: "c:crossAx".to_owned(),
+                value: format!(
+                    "axis {} references missing axis {}",
+                    axis.id.value(),
+                    axis.cross_axis.value()
+                ),
+            });
+        }
+    }
+    Ok(())
+}
+
+fn combo_value_axis_scales(
+    combo: &ComboBarLine,
+    blanks: DispBlanksAs,
+) -> Result<BTreeMap<i64, (AxisScale, AxisMapping)>> {
+    let mut scales = BTreeMap::new();
+    for axis in &combo.axes {
+        if axis.kind != AxisKind::Value {
+            continue;
+        }
+        let mut combined: Option<Domain> = None;
+        for plot in &combo.plots {
+            if !plot.axis_ids().is_some_and(|ids| ids.contains(&axis.id)) {
+                continue;
+            }
+            let domain = if axis.scaling.log_base.is_some() {
+                positive_plot_value_domain(plot, blanks)?
+            } else {
+                plot_value_domain(plot, blanks)?
+            };
+            if let Some(domain) = domain {
+                combined = Some(match combined {
+                    Some(existing) => Domain {
+                        min: existing.min.min(domain.min),
+                        max: existing.max.max(domain.max),
+                    },
+                    None => domain,
+                });
+            }
+        }
+        if let Some(extent) = combined {
+            let scale = axis_scale_for_axis(axis, extent)?;
+            let mapping = AxisMapping {
+                domain: scale.domain,
+                orientation: axis.scaling.orientation,
+                log_base: axis.scaling.log_base,
+            };
+            scales.insert(axis.id.value(), (scale, mapping));
+        }
+    }
+    Ok(scales)
+}
+
+fn combo_plot_options(
+    plot: &Plot,
+    axes: &[Axis],
+    value_scales: &BTreeMap<i64, (AxisScale, AxisMapping)>,
+) -> GeometryOptions {
+    let mut options = GeometryOptions::default();
+    if let Some(axis_ids) = plot.axis_ids() {
+        for id in axis_ids {
+            if let Some(axis) = axes.iter().find(|axis| axis.id == id) {
+                if axis.kind == AxisKind::Value {
+                    options.value = value_scales
+                        .get(&axis.id.value())
+                        .map(|(_, mapping)| *mapping);
+                } else {
+                    options.category_orientation = axis.scaling.orientation;
+                }
+            }
+        }
+    }
+    options
+}
+
+fn render_combo_bar_line_chart(
+    chart: &CT_Chart,
+    combo: &ComboBarLine,
+    bounds: Rect,
+    theme: &CT_OfficeStyleSheet,
+    color_map: &ColorMap,
+    fonts: &mut FontManager,
+) -> Result<GroupElement> {
+    let all_series: Vec<&Series> = combo
+        .plots
+        .iter()
+        .flat_map(|plot| plot_series(plot).iter())
+        .collect();
+    let has_right_axis_labels = combo.axes.iter().any(|axis| {
+        !axis.deleted
+            && axis.position == AxisPosition::Right
+            && axis.tick_label_position != TickLabelPosition::None
+    });
+    let mut legend_layout = layout_legend_for_series(chart, &all_series, bounds, fonts)?;
+    if has_right_axis_labels && legend_layout.plot.width > 40.0 {
+        legend_layout.plot.width -= 28.0;
+    }
+    let plot_bounds = legend_layout.plot;
+    let all_colours = resolve_series_colours_for_slice(&all_series, theme, color_map)?;
+    let value_scales = combo_value_axis_scales(combo, chart.disp_blanks_as)?;
+
+    let mut plot_colour_ranges = Vec::with_capacity(combo.plots.len());
+    let mut colour_offset = 0usize;
+    for plot in &combo.plots {
+        let len = plot_series(plot).len();
+        plot_colour_ranges.push(colour_offset..colour_offset + len);
+        colour_offset += len;
+    }
+
+    let plot_options: Vec<GeometryOptions> = combo
+        .plots
+        .iter()
+        .map(|plot| combo_plot_options(plot, &combo.axes, &value_scales))
+        .collect();
+
+    // Draw bar plots first, then line plots on top.
+    let mut plot_children = Vec::new();
+    for pass_is_line in [false, true] {
+        for (index, plot) in combo.plots.iter().enumerate() {
+            if matches!(plot, Plot::Line { .. }) != pass_is_line {
+                continue;
+            }
+            let colours = &all_colours[plot_colour_ranges[index].clone()];
+            let mut elements = render_plot_geometry(
+                plot,
+                plot_bounds,
+                chart.disp_blanks_as,
+                plot_options[index],
+                colours,
+            )?;
+            plot_children.append(&mut elements);
+        }
+    }
+    if plot_children.is_empty() {
+        return Err(ChartError::InvalidValue {
+            element: "c:plotArea".to_owned(),
+            value: "plot has no renderable cached data".to_owned(),
+        });
+    }
+
+    let mut chart_annotations =
+        render_combo_axes_and_labels(combo, &value_scales, plot_bounds, fonts)?;
+    let mut annotations = Vec::new();
+    for (index, plot) in combo.plots.iter().enumerate() {
+        render_data_labels(
+            plot,
+            plot_bounds,
+            chart.disp_blanks_as,
+            plot_options[index],
+            fonts,
+            &mut chart_annotations.labels,
+        )?;
+    }
+    render_legend(
+        legend_layout,
+        &all_colours,
+        &mut annotations,
+        &mut chart_annotations.labels,
+    );
+
+    validate_geometry_coordinates(&chart_annotations.gridlines)?;
+    validate_geometry_coordinates(&plot_children)?;
+    validate_geometry_coordinates(&chart_annotations.axis_lines)?;
+    validate_geometry_coordinates(&chart_annotations.ticks)?;
+    validate_geometry_coordinates(&annotations)?;
+    let mut children = chart_annotations.gridlines;
+    children.push(PositionedElement::Group(GroupElement {
+        transform: Transform::IDENTITY,
+        clip: Some(Path::rect(plot_bounds)),
+        opacity: 1.0,
+        effects: Vec::new(),
+        children: plot_children,
+    }));
+    children.extend(chart_annotations.axis_lines);
+    children.extend(chart_annotations.ticks);
+    children.extend(annotations);
+    children.extend(chart_annotations.labels);
+    Ok(GroupElement {
+        transform: Transform::IDENTITY,
+        clip: None,
+        opacity: 1.0,
+        effects: Vec::new(),
+        children,
+    })
+}
+
+fn render_combo_axes_and_labels(
+    combo: &ComboBarLine,
+    value_scales: &BTreeMap<i64, (AxisScale, AxisMapping)>,
+    bounds: Rect,
+    fonts: &mut FontManager,
+) -> Result<ChartAnnotations> {
+    let mut annotations = ChartAnnotations::default();
+    for axis in &combo.axes {
+        if axis.deleted {
+            continue;
+        }
+        axis_line(&mut annotations.axis_lines, bounds, axis.position);
+        if axis.kind == AxisKind::Value {
+            let Some((scale, _)) = value_scales.get(&axis.id.value()) else {
+                continue;
+            };
+            for tick in &scale.ticks {
+                let coordinate = axis_tick_coordinate_scaled(
+                    *tick,
+                    scale.domain,
+                    bounds,
+                    axis.position,
+                    axis.scaling.orientation,
+                    axis.scaling.log_base,
+                )?;
+                if axis.major_gridlines.is_some() {
+                    major_gridline(
+                        &mut annotations.gridlines,
+                        bounds,
+                        axis.position,
+                        coordinate,
+                    );
+                }
+                axis_tick(
+                    &mut annotations.ticks,
+                    bounds,
+                    axis.position,
+                    coordinate,
+                    axis.major_tick_mark,
+                );
+                if axis.tick_label_position != TickLabelPosition::None {
+                    let text = format_axis_value(axis.number_format.as_ref(), *tick)?;
+                    let origin = tick_label_origin(
+                        bounds,
+                        axis.position,
+                        axis.tick_label_position,
+                        coordinate,
+                    );
+                    annotations
+                        .labels
+                        .push(PositionedElement::Text(shape_label_with_properties(
+                            fonts,
+                            &text,
+                            origin,
+                            axis.tx_pr.as_ref(),
+                        )?));
+                }
+            }
+        } else {
+            let bound_plots: Vec<&Plot> = combo
+                .plots
+                .iter()
+                .filter(|plot| plot.axis_ids().is_some_and(|ids| ids.contains(&axis.id)))
+                .collect();
+            let mut count = 1usize;
+            for plot in &bound_plots {
+                let series = plot_series(plot);
+                if !series.is_empty() {
+                    count = count.max(series_category_count(series)?);
+                }
+            }
+            if count > MAX_CATEGORY_ANNOTATIONS {
+                return Err(ChartError::InvalidValue {
+                    element: "c:catAx annotations".to_owned(),
+                    value: format!(
+                        "logical category count {count} exceeds {MAX_CATEGORY_ANNOTATIONS}"
+                    ),
+                });
+            }
+            let first_series = bound_plots
+                .iter()
+                .flat_map(|plot| plot_series(plot).iter())
+                .find(|series| series.categories.is_some())
+                .or_else(|| {
+                    bound_plots
+                        .first()
+                        .and_then(|plot| plot_series(plot).first())
+                });
+            let category_labels: BTreeMap<_, _> =
+                if axis.tick_label_position != TickLabelPosition::None {
+                    first_series
+                        .map(|series| series_categories(series, axis.number_format.as_ref()))
+                        .transpose()?
+                        .unwrap_or_default()
+                        .into_iter()
+                        .collect()
+                } else {
+                    BTreeMap::new()
+                };
+            for logical_index in 0..count {
+                let index = oriented_category_index(logical_index, count, axis.scaling.orientation);
+                let fraction = (index as f64 + 0.5) / count as f64;
+                let coordinate =
+                    if matches!(axis.position, AxisPosition::Bottom | AxisPosition::Top) {
+                        bounds.x + fraction * bounds.width
+                    } else {
+                        bounds.y + fraction * bounds.height
+                    };
+                if axis.major_gridlines.is_some() {
+                    major_gridline(
+                        &mut annotations.gridlines,
+                        bounds,
+                        axis.position,
+                        coordinate,
+                    );
+                }
+                axis_tick(
+                    &mut annotations.ticks,
+                    bounds,
+                    axis.position,
+                    coordinate,
+                    axis.major_tick_mark,
+                );
+                if axis.tick_label_position != TickLabelPosition::None
+                    && let Some(text) = category_labels.get(&logical_index)
+                {
+                    let origin = tick_label_origin(
+                        bounds,
+                        axis.position,
+                        axis.tick_label_position,
+                        coordinate,
+                    );
+                    annotations
+                        .labels
+                        .push(PositionedElement::Text(shape_label_with_properties(
+                            fonts,
+                            text,
+                            origin,
+                            axis.tx_pr.as_ref(),
+                        )?));
+                }
+            }
+        }
+    }
+    Ok(annotations)
+}
+
 /// Shapes the stable label used inside a visible unsupported-chart fallback.
 pub fn render_chart_placeholder(bounds: Rect, fonts: &mut FontManager) -> Result<GroupElement> {
     if !bounds.width.is_finite()
@@ -2003,6 +2447,58 @@ pub fn render_geometry(
     color_map: &ColorMap,
 ) -> Result<ChartGeometry> {
     let plot_bounds = geometry_plot_bounds(bounds)?;
+    if chart.plot_area.plots.is_none()
+        && let Some(combo) = parse_combo_bar_line(&chart.plot_area)?
+    {
+        let all_series: Vec<&Series> = combo
+            .plots
+            .iter()
+            .flat_map(|plot| plot_series(plot).iter())
+            .collect();
+        let all_colours = resolve_series_colours_for_slice(&all_series, theme, color_map)?;
+        let value_scales = combo_value_axis_scales(&combo, chart.disp_blanks_as)?;
+        let mut colour_ranges = Vec::with_capacity(combo.plots.len());
+        let mut offset = 0usize;
+        for plot in &combo.plots {
+            let len = plot_series(plot).len();
+            colour_ranges.push(offset..offset + len);
+            offset += len;
+        }
+        let mut children = Vec::new();
+        for pass_is_line in [false, true] {
+            for (index, plot) in combo.plots.iter().enumerate() {
+                if matches!(plot, Plot::Line { .. }) != pass_is_line {
+                    continue;
+                }
+                let options = combo_plot_options(plot, &combo.axes, &value_scales);
+                let mut elements = render_plot_geometry(
+                    plot,
+                    plot_bounds,
+                    chart.disp_blanks_as,
+                    options,
+                    &all_colours[colour_ranges[index].clone()],
+                )?;
+                children.append(&mut elements);
+            }
+        }
+        if children.is_empty() {
+            return Err(ChartError::InvalidValue {
+                element: "c:plotArea".to_owned(),
+                value: "plot has no renderable cached data".to_owned(),
+            });
+        }
+        validate_geometry_coordinates(&children)?;
+        return Ok(ChartGeometry {
+            plot_bounds,
+            elements: vec![PositionedElement::Group(GroupElement {
+                transform: Transform::IDENTITY,
+                clip: None,
+                opacity: 1.0,
+                effects: Vec::new(),
+                children,
+            })],
+        });
+    }
     let plots = chart.plot_area.plots()?;
     let plot = plots
         .first()
@@ -2937,7 +3433,16 @@ pub fn unsupported_number_formats(chart: &CT_Chart) -> Result<Vec<String>> {
             codes.push(format.format_code.clone());
         }
     };
-    for plot in chart.plot_area.plots()? {
+    let combo = if chart.plot_area.plots.is_none() {
+        parse_combo_bar_line(&chart.plot_area)?
+    } else {
+        None
+    };
+    let plots: &[Plot] = match &combo {
+        Some(combo) => &combo.plots,
+        None => chart.plot_area.plots()?,
+    };
+    for plot in plots {
         let mut sets = plot_data_labels(plot).into_iter().collect::<Vec<_>>();
         for series in plot_series(plot) {
             sets.extend(series.data_labels.as_ref());
@@ -2975,7 +3480,11 @@ pub fn unsupported_number_formats(chart: &CT_Chart) -> Result<Vec<String>> {
             }
         }
     }
-    for axis in chart.plot_area.axes()? {
+    let axes = match &combo {
+        Some(combo) => combo.axes.clone(),
+        None => chart.plot_area.axes()?,
+    };
+    for axis in axes {
         axis.number_format.iter().for_each(&mut note);
     }
     Ok(codes)
@@ -3802,8 +4311,17 @@ fn resolve_series_colours(
     theme: &CT_OfficeStyleSheet,
     color_map: &ColorMap,
 ) -> Result<Vec<Color>> {
+    let refs: Vec<&Series> = plot_series(plot).iter().collect();
+    resolve_series_colours_for_slice(&refs, theme, color_map)
+}
+
+fn resolve_series_colours_for_slice(
+    series_list: &[&Series],
+    theme: &CT_OfficeStyleSheet,
+    color_map: &ColorMap,
+) -> Result<Vec<Color>> {
     let lookup = theme_colour_lookup(theme);
-    plot_series(plot)
+    series_list
         .iter()
         .enumerate()
         .map(|(index, series)| {
@@ -3989,6 +4507,16 @@ fn layout_legend(
     bounds: Rect,
     fonts: &mut FontManager,
 ) -> Result<LegendLayout> {
+    let refs: Vec<&Series> = plot_series(plot).iter().collect();
+    layout_legend_for_series(chart, &refs, bounds, fonts)
+}
+
+fn layout_legend_for_series(
+    chart: &CT_Chart,
+    series_list: &[&Series],
+    bounds: Rect,
+    fonts: &mut FontManager,
+) -> Result<LegendLayout> {
     let full_plot = geometry_plot_bounds(bounds)?;
     let Some(legend) = &chart.legend else {
         return Ok(LegendLayout {
@@ -4002,10 +4530,10 @@ fn layout_legend(
         settings.position,
         LegendPosition::Top | LegendPosition::Bottom
     );
-    if plot_series(plot).len() > MAX_CATEGORY_ANNOTATIONS {
+    if series_list.len() > MAX_CATEGORY_ANNOTATIONS {
         return Err(invalid_authoring_value("legend entry limit"));
     }
-    let mut labels = plot_series(plot)
+    let mut labels = series_list
         .iter()
         .enumerate()
         .map(|(index, series)| {
@@ -11007,6 +11535,20 @@ impl CT_PlotArea {
             });
         };
 
+        let mut parsed_axes = std::collections::VecDeque::new();
+        let mut declared_axis_ids = BTreeSet::new();
+        for raw in captured_children.at(0) {
+            if chart_root_local(raw, &namespace_bindings)?
+                .as_deref()
+                .and_then(AxisKind::parse)
+                .is_some()
+            {
+                let axis = Axis::from_xml_with_namespaces(raw, &namespace_bindings)?;
+                declared_axis_ids.insert(axis.id.value());
+                parsed_axes.push_back(axis);
+            }
+        }
+
         let mut raw_children = OrderedRawChildren::default();
         let mut plots = Vec::new();
         let mut plot_markup = Vec::new();
@@ -11015,12 +11557,15 @@ impl CT_PlotArea {
         for raw in captured_children.at(0) {
             let local = chart_root_local(raw, &namespace_bindings)?;
             if local.as_deref() == Some(typed_local.as_slice()) {
-                let (plot, markup) = parse_plot(raw, &namespace_bindings)?;
+                let (plot, markup) =
+                    parse_plot(raw, &namespace_bindings, Some(&declared_axis_ids))?;
                 plots.push(plot);
                 plot_markup.push(markup);
                 boundary = 1;
             } else if local.as_deref().and_then(AxisKind::parse).is_some() {
-                axes.push(Axis::from_xml_with_namespaces(raw, &namespace_bindings)?);
+                if let Some(axis) = parsed_axes.pop_front() {
+                    axes.push(axis);
+                }
                 boundary = axes.len() + 1;
             } else {
                 raw_children.push(boundary, raw.to_vec());
@@ -11268,12 +11813,16 @@ fn is_plot_container(local: &[u8]) -> bool {
     )
 }
 
-fn parse_plot(xml: &[u8], inherited: &NamespaceBindings) -> Result<(Plot, PlotMarkup)> {
+fn parse_plot(
+    xml: &[u8],
+    inherited: &NamespaceBindings,
+    declared_axis_ids: Option<&BTreeSet<i64>>,
+) -> Result<(Plot, PlotMarkup)> {
     let local = chart_root_local(xml, inherited)?
         .ok_or_else(|| ChartError::MissingElement("c:barChart or c:lineChart".to_owned()))?;
     match local.as_slice() {
-        b"barChart" => parse_bar_plot(xml, inherited),
-        b"lineChart" => parse_line_plot(xml, inherited),
+        b"barChart" => parse_bar_plot(xml, inherited, declared_axis_ids),
+        b"lineChart" => parse_line_plot(xml, inherited, declared_axis_ids),
         b"pieChart" | b"doughnutChart" | b"areaChart" | b"scatterChart" | b"radarChart" => {
             parse_remaining_plot(xml, inherited, &local)
         }
@@ -11281,6 +11830,49 @@ fn parse_plot(xml: &[u8], inherited: &NamespaceBindings) -> Result<(Plot, PlotMa
             "c:{}",
             String::from_utf8_lossy(&local)
         ))),
+    }
+}
+
+fn resolve_bar_or_line_axis_ids(
+    root: &str,
+    mut axis_ids: Vec<(AxisId, AxisIdMarkup, Vec<u8>)>,
+    declared_axis_ids: Option<&BTreeSet<i64>>,
+    raw_children: &mut OrderedRawChildren,
+    axis_raw_base: usize,
+) -> Result<([AxisId; 2], Vec<AxisIdMarkup>)> {
+    if axis_ids.len() >= 3
+        && let Some(declared) = declared_axis_ids
+    {
+        if declared.contains(&axis_ids[0].0.value()) && declared.contains(&axis_ids[1].0.value()) {
+            for extra in axis_ids.drain(2..) {
+                raw_children.push(axis_raw_base + 2, extra.2);
+            }
+        } else if axis_ids.len() == 3 {
+            let matched: Vec<usize> = axis_ids
+                .iter()
+                .enumerate()
+                .filter_map(|(idx, (id, _, _))| declared.contains(&id.value()).then_some(idx))
+                .collect();
+            if matched.len() == 2
+                && let Some(undeclared_idx) = (0..3).find(|idx| !matched.contains(idx))
+            {
+                let slot = match undeclared_idx {
+                    0 => axis_raw_base,
+                    1 => axis_raw_base + 1,
+                    _ => axis_raw_base + 2,
+                };
+                let undeclared = axis_ids.remove(undeclared_idx);
+                raw_children.push(slot, undeclared.2);
+            }
+        }
+    }
+    let found = axis_ids.len();
+    match <[_; 2]>::try_from(axis_ids) {
+        Ok([first, second]) => Ok(([first.0, second.0], vec![first.1, second.1])),
+        Err(_) => Err(ChartError::InvalidValue {
+            element: format!("c:{root}/c:axId"),
+            value: format!("expected 2, found {found}"),
+        }),
     }
 }
 
@@ -11630,7 +12222,11 @@ fn parse_remaining_plot_child(
     Ok(())
 }
 
-fn parse_bar_plot(xml: &[u8], inherited: &NamespaceBindings) -> Result<(Plot, PlotMarkup)> {
+fn parse_bar_plot(
+    xml: &[u8],
+    inherited: &NamespaceBindings,
+    declared_axis_ids: Option<&BTreeSet<i64>>,
+) -> Result<(Plot, PlotMarkup)> {
     let mut reader = Reader::from_reader(xml);
     let mut buffer = Vec::new();
     loop {
@@ -11707,13 +12303,13 @@ fn parse_bar_plot(xml: &[u8], inherited: &NamespaceBindings) -> Result<(Plot, Pl
                             let (grouping, grouping_markup) = grouping.ok_or_else(|| {
                                 ChartError::MissingElement("c:grouping".to_owned())
                             })?;
-                            if axis_ids.len() != 2 {
-                                return Err(ChartError::InvalidValue {
-                                    element: "c:barChart/c:axId".to_owned(),
-                                    value: format!("expected 2, found {}", axis_ids.len()),
-                                });
-                            }
-                            let parsed_ids = [axis_ids[0].0, axis_ids[1].0];
+                            let (parsed_ids, axis_id_markups) = resolve_bar_or_line_axis_ids(
+                                "barChart",
+                                axis_ids,
+                                declared_axis_ids,
+                                &mut raw_children,
+                                series.len() + 5,
+                            )?;
                             let original_series_keys: Vec<(u32, u32)> =
                                 series.iter().map(|item| (item.index, item.order)).collect();
                             let plot = Plot::Bar {
@@ -11743,7 +12339,7 @@ fn parse_bar_plot(xml: &[u8], inherited: &NamespaceBindings) -> Result<(Plot, Pl
                                     first_slice_angle: None,
                                     hole_size: None,
                                     style: None,
-                                    axis_ids: axis_ids.into_iter().map(|item| item.1).collect(),
+                                    axis_ids: axis_id_markups,
                                     original_series_keys,
                                     original_axis_ids: parsed_ids.to_vec(),
                                     parsed_bar: Some(true),
@@ -11781,7 +12377,7 @@ fn parse_bar_child(
     overlap: &mut Option<(i8, ScalarMarkup)>,
     series: &mut Vec<Series>,
     data_labels: &mut Option<CT_DLbls>,
-    axis_ids: &mut Vec<(AxisId, AxisIdMarkup)>,
+    axis_ids: &mut Vec<(AxisId, AxisIdMarkup, Vec<u8>)>,
     raw_children: &mut OrderedRawChildren,
     boundary: &mut usize,
 ) -> Result<()> {
@@ -11835,19 +12431,20 @@ fn parse_bar_child(
             *boundary = (*boundary).max(series.len() + 5);
         }
         b"axId" => {
-            if axis_ids.len() == 2 {
-                raw_children.push(series.len() + 7, raw);
-                return Ok(());
-            }
-            axis_ids.push(parse_axis_id_scalar(&raw, "axId")?);
-            *boundary = (*boundary).max(series.len() + 5 + axis_ids.len());
+            let (id, markup) = parse_axis_id_scalar(&raw, "axId")?;
+            axis_ids.push((id, markup, raw));
+            *boundary = (*boundary).max(series.len() + 5 + axis_ids.len().min(2));
         }
         _ => raw_children.push(*boundary, raw),
     }
     Ok(())
 }
 
-fn parse_line_plot(xml: &[u8], inherited: &NamespaceBindings) -> Result<(Plot, PlotMarkup)> {
+fn parse_line_plot(
+    xml: &[u8],
+    inherited: &NamespaceBindings,
+    declared_axis_ids: Option<&BTreeSet<i64>>,
+) -> Result<(Plot, PlotMarkup)> {
     let mut reader = Reader::from_reader(xml);
     let mut buffer = Vec::new();
     loop {
@@ -11921,13 +12518,13 @@ fn parse_line_plot(xml: &[u8], inherited: &NamespaceBindings) -> Result<(Plot, P
                             let (grouping, grouping_markup) = grouping.ok_or_else(|| {
                                 ChartError::MissingElement("c:grouping".to_owned())
                             })?;
-                            if axis_ids.len() != 2 {
-                                return Err(ChartError::InvalidValue {
-                                    element: "c:lineChart/c:axId".to_owned(),
-                                    value: format!("expected 2, found {}", axis_ids.len()),
-                                });
-                            }
-                            let parsed_ids = [axis_ids[0].0, axis_ids[1].0];
+                            let (parsed_ids, axis_id_markups) = resolve_bar_or_line_axis_ids(
+                                "lineChart",
+                                axis_ids,
+                                declared_axis_ids,
+                                &mut raw_children,
+                                series.len() + 4,
+                            )?;
                             let original_series_keys: Vec<(u32, u32)> =
                                 series.iter().map(|item| (item.index, item.order)).collect();
                             let plot = Plot::Line {
@@ -11956,7 +12553,7 @@ fn parse_line_plot(xml: &[u8], inherited: &NamespaceBindings) -> Result<(Plot, P
                                     first_slice_angle: None,
                                     hole_size: None,
                                     style: None,
-                                    axis_ids: axis_ids.into_iter().map(|item| item.1).collect(),
+                                    axis_ids: axis_id_markups,
                                     original_series_keys,
                                     original_axis_ids: parsed_ids.to_vec(),
                                     parsed_bar: Some(false),
@@ -11993,7 +12590,7 @@ fn parse_line_child(
     smooth: &mut Option<(bool, ScalarMarkup)>,
     series: &mut Vec<Series>,
     data_labels: &mut Option<CT_DLbls>,
-    axis_ids: &mut Vec<(AxisId, AxisIdMarkup)>,
+    axis_ids: &mut Vec<(AxisId, AxisIdMarkup, Vec<u8>)>,
     raw_children: &mut OrderedRawChildren,
     boundary: &mut usize,
 ) -> Result<()> {
@@ -12026,12 +12623,9 @@ fn parse_line_child(
             *boundary = (*boundary).max(series.len() + 4);
         }
         b"axId" => {
-            if axis_ids.len() == 2 {
-                raw_children.push(series.len() + 6, raw);
-                return Ok(());
-            }
-            axis_ids.push(parse_axis_id_scalar(&raw, "axId")?);
-            *boundary = (*boundary).max(series.len() + 4 + axis_ids.len());
+            let (id, markup) = parse_axis_id_scalar(&raw, "axId")?;
+            axis_ids.push((id, markup, raw));
+            *boundary = (*boundary).max(series.len() + 4 + axis_ids.len().min(2));
         }
         _ => raw_children.push(*boundary, raw),
     }
@@ -20738,5 +21332,161 @@ mod tests {
             ..Default::default()
         };
         assert!(authored_chart_parts(ChartKind::Pie, &pie_trend, "rId1").is_err());
+    }
+
+    #[test]
+    fn fx418_pptxgenjs_third_axid_renders_without_placeholder() {
+        let mut fonts = FontManager::new();
+        let series = plot_series(0);
+
+        // pptxgenjs emits 3 <c:axId> children on barChart and lineChart where 2 match
+        // declared axes and the 3rd is an undeclared trailing (or middle) series axis id.
+        let valid_cases = [
+            format!(
+                r#"<c:barChart><c:barDir val="col"/><c:grouping val="clustered"/>{series}<c:axId val="-1884094432"/><c:axId val="-1884097184"/><c:axId val="999999"/></c:barChart>"#
+            ),
+            format!(
+                r#"<c:lineChart><c:grouping val="standard"/>{series}<c:axId val="-1884094432"/><c:axId val="-1884097184"/><c:axId val="999999"/></c:lineChart>"#
+            ),
+            format!(
+                r#"<c:barChart><c:barDir val="col"/><c:grouping val="clustered"/>{series}<c:axId val="-1884094432"/><c:axId val="999999"/><c:axId val="-1884097184"/></c:barChart>"#
+            ),
+        ];
+        for plot_xml in valid_cases {
+            let xml = chart_with_plot(&plot_xml);
+            let parsed = CT_ChartSpace::from_xml(xml.as_bytes()).unwrap();
+            let rendered = render_chart(&parsed.chart, chart_bounds(), &mut fonts).unwrap();
+            let mut texts = Vec::new();
+            let mut paths = 0usize;
+            oxml_layout::walk(&rendered.children, &mut |element, _| match element {
+                PositionedElement::Text(run) => texts.push(run.text.clone()),
+                PositionedElement::Path(_) => paths += 1,
+                _ => {}
+            });
+            assert!(
+                !texts.iter().any(|t| t == "Unsupported chart"),
+                "must not fall back to placeholder: {texts:?}"
+            );
+            assert!(paths > 0, "expected rendered bar/line geometry");
+            let saved = String::from_utf8(parsed.to_xml().unwrap()).unwrap();
+            assert!(
+                saved.contains(r#"<c:axId val="999999"/>"#),
+                "raw 3rd axId must round-trip verbatim: {saved}"
+            );
+            assert_eq!(parsed, CT_ChartSpace::from_xml(saved.as_bytes()).unwrap());
+        }
+
+        // Negative controls (Test Matrix C1): missing declared axis in 2-axId or 3-axId chart still fails.
+        let two_with_missing = chart_with_plot(&format!(
+            r#"<c:barChart><c:barDir val="col"/><c:grouping val="clustered"/>{series}<c:axId val="-1884094432"/><c:axId val="999999"/></c:barChart>"#
+        ));
+        assert!(CT_ChartSpace::from_xml(two_with_missing.as_bytes()).is_err());
+
+        let three_with_only_one_declared = chart_with_plot(&format!(
+            r#"<c:barChart><c:barDir val="col"/><c:grouping val="clustered"/>{series}<c:axId val="-1884094432"/><c:axId val="888888"/><c:axId val="999999"/></c:barChart>"#
+        ));
+        assert!(CT_ChartSpace::from_xml(three_with_only_one_declared.as_bytes()).is_err());
+    }
+
+    #[test]
+    fn fx418_combo_bar_line_chart_renders_both_series() {
+        let mut fonts = FontManager::new();
+        let bar_ser = r#"<c:ser><c:idx val="0"/><c:order val="0"/><c:tx><c:strRef><c:f>Sheet1!$B$1</c:f><c:strCache><c:ptCount val="1"/><c:pt idx="0"><c:v>Revenue</c:v></c:pt></c:strCache></c:strRef></c:tx><c:cat><c:strRef><c:f>Sheet1!$A$2:$A$4</c:f><c:strCache><c:ptCount val="3"/><c:pt idx="0"><c:v>Q1</c:v></c:pt><c:pt idx="1"><c:v>Q2</c:v></c:pt><c:pt idx="2"><c:v>Q3</c:v></c:pt></c:strCache></c:strRef></c:cat><c:val><c:numRef><c:f>Sheet1!$B$2:$B$4</c:f><c:numCache><c:formatCode>General</c:formatCode><c:ptCount val="3"/><c:pt idx="0"><c:v>20</c:v></c:pt><c:pt idx="1"><c:v>60</c:v></c:pt><c:pt idx="2"><c:v>100</c:v></c:pt></c:numCache></c:numRef></c:val></c:ser>"#;
+        let line_ser = r#"<c:ser><c:idx val="1"/><c:order val="1"/><c:tx><c:strRef><c:f>Sheet1!$C$1</c:f><c:strCache><c:ptCount val="1"/><c:pt idx="0"><c:v>Margin</c:v></c:pt></c:strCache></c:strRef></c:tx><c:cat><c:strRef><c:f>Sheet1!$A$2:$A$4</c:f><c:strCache><c:ptCount val="3"/><c:pt idx="0"><c:v>Q1</c:v></c:pt><c:pt idx="1"><c:v>Q2</c:v></c:pt><c:pt idx="2"><c:v>Q3</c:v></c:pt></c:strCache></c:strRef></c:cat><c:val><c:numRef><c:f>Sheet1!$C$2:$C$4</c:f><c:numCache><c:formatCode>General</c:formatCode><c:ptCount val="3"/><c:pt idx="0"><c:v>8</c:v></c:pt><c:pt idx="1"><c:v>9</c:v></c:pt><c:pt idx="2"><c:v>10</c:v></c:pt></c:numCache></c:numRef></c:val></c:ser>"#;
+
+        // 1. Shared primary axes combo bar+line chart.
+        let shared_xml = format!(
+            r#"<c:chartSpace xmlns:c="{C_NS}" xmlns:a="{A_NS}" xmlns:r="{R_NS}"><c:chart><c:plotArea><!--keep-combo--><c:barChart><c:barDir val="col"/><c:grouping val="clustered"/>{bar_ser}<c:axId val="1"/><c:axId val="2"/></c:barChart><c:lineChart><c:grouping val="standard"/>{line_ser}<c:axId val="1"/><c:axId val="2"/></c:lineChart><c:catAx><c:axId val="1"/><c:scaling/><c:axPos val="b"/><c:crossAx val="2"/></c:catAx><c:valAx><c:axId val="2"/><c:scaling/><c:axPos val="l"/><c:crossAx val="1"/></c:valAx></c:plotArea><c:legend><c:legendPos val="b"/><c:overlay val="0"/></c:legend></c:chart></c:chartSpace>"#
+        );
+        let shared_chart = CT_ChartSpace::from_xml(shared_xml.as_bytes()).unwrap();
+        let rendered = render_chart(&shared_chart.chart, chart_bounds(), &mut fonts).unwrap();
+        let plot_group = rendered
+            .children
+            .iter()
+            .find_map(|el| match el {
+                PositionedElement::Group(group) if group.clip.is_some() => Some(group),
+                _ => None,
+            })
+            .expect("clipped plot group");
+        let bar_indices: Vec<usize> = plot_group
+            .children
+            .iter()
+            .enumerate()
+            .filter_map(|(i, el)| match el {
+                PositionedElement::Path(p) if p.fill.is_some() && p.stroke.is_none() => Some(i),
+                _ => None,
+            })
+            .collect();
+        let line_indices: Vec<usize> = plot_group
+            .children
+            .iter()
+            .enumerate()
+            .filter_map(|(i, el)| match el {
+                PositionedElement::Path(p) if p.fill.is_none() && p.stroke.is_some() => Some(i),
+                _ => None,
+            })
+            .collect();
+        assert_eq!(bar_indices.len(), 3, "expected 3 bar rectangles");
+        assert!(!line_indices.is_empty(), "expected line polyline");
+        assert!(
+            bar_indices.iter().max().unwrap() < line_indices.iter().min().unwrap(),
+            "bars must render beneath lines"
+        );
+        let mut labels = Vec::new();
+        oxml_layout::walk(&rendered.children, &mut |el, _| {
+            if let PositionedElement::Text(run) = el {
+                labels.push(run.text.clone());
+            }
+        });
+        assert!(labels.iter().any(|l| l == "Revenue"), "{labels:?}");
+        assert!(labels.iter().any(|l| l == "Margin"), "{labels:?}");
+        assert!(!labels.iter().any(|l| l == "Unsupported chart"));
+        let saved = String::from_utf8(shared_chart.to_xml().unwrap()).unwrap();
+        assert!(
+            saved.contains("<!--keep-combo-->"),
+            "raw combo XML preserved"
+        );
+
+        // 2. Dual value-axis combo chart: bars on left axis (0..100), line on right axis (0..10).
+        let dual_xml = format!(
+            r#"<c:chartSpace xmlns:c="{C_NS}" xmlns:a="{A_NS}" xmlns:r="{R_NS}"><c:chart><c:plotArea><c:barChart><c:barDir val="col"/><c:grouping val="clustered"/>{bar_ser}<c:axId val="1"/><c:axId val="2"/></c:barChart><c:lineChart><c:grouping val="standard"/>{line_ser}<c:axId val="1"/><c:axId val="3"/></c:lineChart><c:catAx><c:axId val="1"/><c:scaling/><c:axPos val="b"/><c:crossAx val="2"/></c:catAx><c:valAx><c:axId val="2"/><c:scaling/><c:axPos val="l"/><c:crossAx val="1"/></c:valAx><c:valAx><c:axId val="3"/><c:scaling><c:min val="0"/><c:max val="10"/></c:scaling><c:axPos val="r"/><c:crossAx val="1"/></c:valAx></c:plotArea><c:legend><c:legendPos val="b"/><c:overlay val="0"/></c:legend></c:chart></c:chartSpace>"#
+        );
+        let dual_chart = CT_ChartSpace::from_xml(dual_xml.as_bytes()).unwrap();
+        let dual_rendered = render_chart(&dual_chart.chart, chart_bounds(), &mut fonts).unwrap();
+        let dual_group = dual_rendered
+            .children
+            .iter()
+            .find_map(|el| match el {
+                PositionedElement::Group(group) if group.clip.is_some() => Some(group),
+                _ => None,
+            })
+            .expect("clipped plot group");
+        let line_y_coords: Vec<f64> = dual_group
+            .children
+            .iter()
+            .filter_map(|el| match el {
+                PositionedElement::Path(p) if p.fill.is_none() && p.stroke.is_some() => Some(p),
+                _ => None,
+            })
+            .flat_map(|p| {
+                p.path.commands.iter().filter_map(|cmd| match cmd {
+                    PathCommand::MoveTo(pt) | PathCommand::LineTo(pt) => Some(pt.y),
+                    _ => None,
+                })
+            })
+            .collect();
+        assert_eq!(line_y_coords.len(), 3);
+        let plot_mid_y = chart_bounds().y + chart_bounds().height / 2.0;
+        assert!(
+            line_y_coords.iter().all(|&y| y < plot_mid_y),
+            "secondary right-axis line values 8..10 on 0..10 scale must sit in top half of plot, got y={line_y_coords:?} (mid={plot_mid_y})"
+        );
+        let geom = render_geometry(&dual_chart.chart, chart_bounds()).unwrap();
+        assert!(!geom.elements.is_empty());
+        assert!(
+            super::unsupported_number_formats(&dual_chart.chart)
+                .unwrap()
+                .is_empty()
+        );
     }
 }

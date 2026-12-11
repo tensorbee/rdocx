@@ -62,6 +62,7 @@ pub struct RenderOptions<'a> {
     pub transparent: bool,
     pub revision_view: RevisionView,
     pub revision_style: RevisionStyle,
+    pub grid: Option<&'a str>,
 }
 
 #[derive(Clone, Copy)]
@@ -2388,6 +2389,53 @@ pub fn render(
     let legacy_single_page = options.page.is_some();
 
     let mut stdout = io::stdout().lock();
+    if let Some(grid_spec) = options.grid {
+        if !matches!(format, RasterFormat::Png { .. }) {
+            return Err("--grid contact-sheet rendering only supports png format".into());
+        }
+        let (cols, rows) = parse_grid_spec(grid_spec)?;
+        let sheets = rdocx::Document::render_thumbnail_grid_from_layout(
+            &layout.layout,
+            Some(&selected),
+            cols,
+            rows,
+            dpi,
+        )?;
+        let output_paths: Vec<PathBuf> = sheets
+            .iter()
+            .enumerate()
+            .map(|(idx, _)| {
+                if sheets.len() == 1 {
+                    out_dir.join(format!("{stem}_grid.png"))
+                } else {
+                    out_dir.join(format!("{stem}_grid{}.png", idx + 1))
+                }
+            })
+            .collect();
+        ensure_output_paths_allowed(&output_paths, file, force)?;
+        std::fs::create_dir_all(out_dir)?;
+        let pairs: Vec<(PathBuf, Vec<u8>)> = output_paths.iter().cloned().zip(sheets).collect();
+        stage_and_publish(&pairs, force)?;
+        for (idx, (path, bytes)) in pairs.iter().enumerate() {
+            writeln!(
+                stdout,
+                "Sheet {} -> {} ({} bytes)",
+                idx + 1,
+                path.display(),
+                bytes.len()
+            )?;
+        }
+        writeln!(
+            stdout,
+            "Rendered {} page(s) into {} {cols}x{rows} contact sheet(s) at {dpi} DPI",
+            selected.len(),
+            pairs.len()
+        )?;
+        for diagnostic in &layout.layout.diagnostics {
+            eprintln!("{}", diagnostic.message);
+        }
+        return Ok(());
+    }
     // Writing into a directory the user named but has not created should not
     // fail with a bare "No such file or directory". Do it after validation and
     // encoding so invalid options leave no partial output.
@@ -2455,6 +2503,143 @@ pub fn render(
         eprintln!("{}", diagnostic.message);
     }
 
+    Ok(())
+}
+
+fn parse_grid_spec(spec: &str) -> Result<(usize, usize)> {
+    let trimmed = spec.trim();
+    let (cols_str, rows_str) = trimmed
+        .split_once('x')
+        .or_else(|| trimmed.split_once('X'))
+        .ok_or_else(|| format!("invalid --grid value {spec:?}; expected COLSxROWS such as 3x3"))?;
+    let cols = cols_str
+        .trim()
+        .parse::<usize>()
+        .map_err(|_| format!("invalid --grid columns in {spec:?}; expected positive integer"))?;
+    let rows = rows_str
+        .trim()
+        .parse::<usize>()
+        .map_err(|_| format!("invalid --grid rows in {spec:?}; expected positive integer"))?;
+    if cols == 0 || rows == 0 {
+        return Err(format!("invalid --grid value {spec:?}; columns and rows must be >= 1").into());
+    }
+    Ok((cols, rows))
+}
+
+/// Render a contact-sheet thumbnail grid of document pages to PNG.
+#[allow(clippy::too_many_arguments)]
+pub fn thumbnail(
+    file: &Path,
+    output: Option<&Path>,
+    grid: &str,
+    dpi: f64,
+    pages: Option<&str>,
+    font_dir: Option<&Path>,
+    system_fonts: bool,
+    revision_view: RevisionView,
+    revision_style: RevisionStyle,
+    force: bool,
+) -> Result<()> {
+    validate_dpi(dpi)?;
+    check_revision_style(revision_view, revision_style)?;
+    let (cols, rows) = parse_grid_spec(grid)?;
+    let doc = open_cli_document(file)?;
+    let fonts = font_dir
+        .map(oxml_layout::FontFile::from_dir)
+        .transpose()?
+        .unwrap_or_default();
+    let font_refs = fonts
+        .iter()
+        .map(|font| (font.family.as_str(), &*font.data))
+        .collect::<Vec<_>>();
+    let render_options = rdocx::RenderOptions {
+        revision_view,
+        revision_style,
+        use_system_fonts: system_fonts,
+    };
+    let layout = if font_refs.is_empty() {
+        if system_fonts {
+            doc.layout_with_options(render_options)?
+        } else {
+            doc.layout_deterministic_with_options(render_options)?
+        }
+    } else if system_fonts {
+        doc.layout_with_options(render_options)?;
+        std::sync::Arc::new(
+            doc.layout_with_additional_fonts_and_options(&font_refs, render_options)?,
+        )
+    } else {
+        std::sync::Arc::new(
+            doc.layout_with_fonts_and_bundled_fallback_and_options(&font_refs, render_options)?,
+        )
+    };
+    let selected = selected_zero_based_pages(layout.layout.pages.len(), pages)?;
+    let sheets = rdocx::Document::render_thumbnail_grid_from_layout(
+        &layout.layout,
+        Some(&selected),
+        cols,
+        rows,
+        dpi,
+    )?;
+
+    let stem = file.file_stem().unwrap_or_default().to_string_lossy();
+    let output_paths: Vec<PathBuf> = match output {
+        Some(path) if path.is_dir() => {
+            if sheets.len() == 1 {
+                vec![path.join(format!("{stem}_grid.png"))]
+            } else {
+                (1..=sheets.len())
+                    .map(|idx| path.join(format!("{stem}_grid{idx}.png")))
+                    .collect()
+            }
+        }
+        Some(path) => {
+            if sheets.len() == 1 {
+                vec![path.to_path_buf()]
+            } else {
+                let parent = path.parent().unwrap_or_else(|| Path::new("."));
+                let out_stem = path.file_stem().unwrap_or_default().to_string_lossy();
+                let ext = path.extension().and_then(|e| e.to_str()).unwrap_or("png");
+                (1..=sheets.len())
+                    .map(|idx| parent.join(format!("{out_stem}_{idx}.{ext}")))
+                    .collect()
+            }
+        }
+        None => {
+            let parent = file.parent().unwrap_or_else(|| Path::new("."));
+            if sheets.len() == 1 {
+                vec![parent.join(format!("{stem}_grid.png"))]
+            } else {
+                (1..=sheets.len())
+                    .map(|idx| parent.join(format!("{stem}_grid{idx}.png")))
+                    .collect()
+            }
+        }
+    };
+
+    ensure_output_paths_allowed(&output_paths, file, force)?;
+    for path in &output_paths {
+        if let Some(parent) = path.parent()
+            && !parent.as_os_str().is_empty()
+        {
+            std::fs::create_dir_all(parent)?;
+        }
+    }
+    let pairs: Vec<(PathBuf, Vec<u8>)> = output_paths.into_iter().zip(sheets).collect();
+    stage_and_publish(&pairs, force)?;
+    let mut stdout = io::stdout().lock();
+    for (idx, (path, bytes)) in pairs.iter().enumerate() {
+        writeln!(
+            stdout,
+            "Sheet {} -> {} ({} bytes)",
+            idx + 1,
+            path.display(),
+            bytes.len()
+        )?;
+    }
+    for diagnostic in &layout.layout.diagnostics {
+        eprintln!("{}", diagnostic.message);
+    }
     Ok(())
 }
 

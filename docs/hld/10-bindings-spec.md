@@ -6387,3 +6387,11 @@ The private debug transaction provenance map reports actual ScopeGeneration crea
 Debug transaction output rows allphase.modeled_namespace_scope_copies count actual deep vector copies and the UTF8 name/URI payload bytes copied, excluding allocator/container overhead. They follow the existing staging reference pause and introduce no pause. It is a diagnostic only. The former allphase.word_piece_model_clones row is retired, because a body piece now holds its current slot and copies no block model. Modeled owner scanning shares immutable namespace vectors without skipping attributes, declarations or any parser/source/resource check. No stable Python export or stub changes.
 
 The Word facade exposes `HeaderFooterBuilder` alongside `Document::set_header_paragraphs`, `set_first_page_header_paragraphs`, `set_footer_paragraphs` and `set_first_page_footer_paragraphs` for multi-run and field-bearing headers and footers, `Paragraph::add_bookmark_start`, `add_bookmark_end`, `add_field_char_begin`, `add_field_instr`, `add_field_char_separate` and `add_field_char_end` for low-level bookmark and complex-field construction, `Paragraph::border_left`, `border_left_with_space`, `set_border_left` and `set_border_left_with_space` preserving sibling border edges, `Paragraph::section_landscape_with_size` and `set_section_landscape_with_size` alongside US Letter `section_landscape`, `Document::set_doc_defaults_font` and `set_doc_defaults_spacing` for `styles.xml` `docDefaults`, an opt-in `Document::ensure_hyperlink_style` helper, and a `set_style` hint when `Document::add_style` rejects an existing style ID.
+
+## CLI and Python thumbnail grid surfaces
+
+`rdocx thumbnail <FILE> [--grid COLSxROWS] [--dpi DPI] [--pages RANGE] [-o OUTPUT]`
+and `rdocx render --grid COLSxROWS` render Word documents into one or more
+labelled PNG contact sheets using deterministic bundled fonts by default. The
+Python binding exposes `Document.render_thumbnail_grid(cols=3, rows=3, dpi=150.0, *, pages=None, fonts=None, font_dir=None, font_dirs=None, system_fonts=False, revision_view="accepted", revision_style="plain") -> list[bytes]`
+with matching typing stubs in `_rdocx.pyi`.

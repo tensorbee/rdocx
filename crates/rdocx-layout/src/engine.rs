@@ -10217,6 +10217,24 @@ fn paragraph_cache_entry_bytes(
         })
         .saturating_add(block.heading_text.as_ref().map_or(0, String::capacity))
         .saturating_add(block.borders.as_ref().map_or(0, border_bytes))
+        .saturating_add(block.frame.as_deref().map_or(0, |frame| {
+            std::mem::size_of::<rdocx_oxml::CT_FramePr>()
+                .saturating_add(
+                    [
+                        &frame.drop_cap,
+                        &frame.wrap,
+                        &frame.h_anchor,
+                        &frame.v_anchor,
+                        &frame.x_align,
+                        &frame.y_align,
+                        &frame.h_rule,
+                    ]
+                    .into_iter()
+                    .map(option_string_bytes)
+                    .fold(0usize, usize::saturating_add),
+                )
+                .saturating_add(attribute_pairs_bytes(&frame.extra_attributes))
+        }))
         .saturating_add(font_trace_bytes)
         .saturating_add(diagnostic_bytes)
 }
@@ -12132,7 +12150,8 @@ fn detect_heading_level(para: &CT_P, styles: &CT_Styles) -> Option<u32> {
     None
 }
 
-/// Whether `style_id` names a table of contents level, "toc 1" to "toc 9".
+/// Whether `style_id` names a table of contents level, "toc 1" to "toc 9",
+/// either directly or through its `basedOn` chain.
 fn is_toc_paragraph_style(style_id: &str, styles: &CT_Styles) -> bool {
     let id_level = |id: &str| {
         id.get(..3)
@@ -12146,11 +12165,66 @@ fn is_toc_paragraph_style(style_id: &str, styles: &CT_Styles) -> bool {
     // compared to "toc N". A producer name such as "toc 1 " therefore matches.
     let name_level =
         |name: &str| (1..=9).any(|n| name.trim().eq_ignore_ascii_case(&format!("toc {n}")));
-    id_level(style_id)
-        || styles
-            .get_by_id(style_id)
-            .and_then(|style| style.name.as_deref())
-            .is_some_and(name_level)
+    let mut current = Some(style_id);
+    for _ in 0..16 {
+        let Some(id) = current else {
+            break;
+        };
+        if id_level(id) {
+            return true;
+        }
+        let Some(style) = styles.get_by_id(id) else {
+            break;
+        };
+        if style.name.as_deref().is_some_and(name_level) {
+            return true;
+        }
+        current = style.based_on.as_deref();
+    }
+    false
+}
+
+/// Whether a `PAGEREF` inside a cached TOC entry should retain Word's stored
+/// page number instead of being recomputed against current layout pages.
+fn preserve_cached_toc_pageref(
+    field: &rdocx_oxml::text::Field,
+    toc_paragraph: bool,
+    in_toc_hyperlink: bool,
+    in_generated_exclusion: bool,
+) -> bool {
+    let instruction = field.effective_instruction();
+    if instruction.name != "PAGEREF" {
+        return false;
+    }
+    let has_cached_display = !field.effective_display().trim().is_empty();
+    if !has_cached_display {
+        return false;
+    }
+    if in_generated_exclusion {
+        return true;
+    }
+    if toc_paragraph {
+        let is_toc_bookmark = field_text_argument(&instruction, 0)
+            .is_some_and(|bookmark| bookmark.starts_with("_Toc"));
+        if in_toc_hyperlink || is_toc_bookmark {
+            return true;
+        }
+    }
+    false
+}
+
+fn projected_run_in_internal_hyperlink(origin: &CT_P, projected: &ProjectedRun<'_>) -> bool {
+    projected
+        .hyperlink_index
+        .and_then(|index| origin.hyperlinks.get(index))
+        .or_else(|| {
+            let run_index = projected.ordinary_run_index?;
+            origin
+                .hyperlinks
+                .iter()
+                .find(|hyperlink| (hyperlink.run_start..hyperlink.run_end).contains(&run_index))
+        })
+        .is_some_and(|hyperlink| hyperlink.anchor.is_some() && hyperlink.rel_id.is_none())
 }
 
 /// Whether `style_id` is the Hyperlink character style.
@@ -12728,6 +12802,20 @@ fn layout_paragraph_with_source_and_table(
         merge_direct_ppr(&mut effective_ppr, direct_ppr);
     }
 
+    let frame = if !in_table_cell {
+        effective_ppr
+            .frame
+            .clone()
+            .filter(|f| f.drop_cap.as_deref().is_none_or(|kind| kind == "none"))
+    } else {
+        None
+    };
+    let available_width = frame
+        .as_ref()
+        .and_then(|f| f.w)
+        .filter(|w| w.0 > 0)
+        .map_or(available_width, |w| w.to_pt().max(1.0));
+
     let mut singleton_script_source =
         allow_singleton_script && singleton_script_ppr(&effective_ppr);
     let mut singleton_nominal_halfpoints = None;
@@ -13178,8 +13266,11 @@ fn layout_paragraph_with_source_and_table(
         .collect::<Vec<_>>();
     let mut computed_fields = HashMap::new();
     for (part_index, projected) in &projected_runs {
+        let origin = parts[*part_index].paragraph;
         let source_node = parts[*part_index].source_node;
         let field_indices = &part_field_indices[*part_index];
+        let in_toc_hyperlink =
+            toc_paragraph && projected_run_in_internal_hyperlink(origin, projected);
         for content in &projected.run.content {
             if let RunContent::Field(field) = content {
                 let source = source_node
@@ -13188,6 +13279,11 @@ fn layout_paragraph_with_source_and_table(
                 let computed = if matches!(
                     projected.revision,
                     Some(RevisionKind::Deletion | RevisionKind::MoveFrom)
+                ) || preserve_cached_toc_pageref(
+                    field,
+                    toc_paragraph,
+                    in_toc_hyperlink,
+                    exclusions.is_some(),
                 ) {
                     (None, None)
                 } else {
@@ -13313,22 +13409,13 @@ fn layout_paragraph_with_source_and_table(
                     .and_then(|rel_id| input.hyperlink_urls.get(rel_id).cloned())
             });
 
-        // Word writes each entry of a table of contents as a hyperlink to a
-        // `_Toc` bookmark whose runs carry the Hyperlink character style, and
-        // draws the entry in its TOC paragraph style without that style's
-        // colour and underline. LibreOffice does the same.
+        // Word writes each entry of a table of contents as an internal
+        // hyperlink (such as a `_Toc` bookmark) whose runs carry the Hyperlink
+        // character style, and draws the entry in its TOC paragraph style
+        // without that style's colour and underline. LibreOffice does the same.
         let toc_entry = toc_paragraph
-            && projected
-                .hyperlink_index
-                .and_then(|index| origin.paragraph.hyperlinks.get(index))
-                .or_else(|| {
-                    let run_index = projected.ordinary_run_index?;
-                    origin.paragraph.hyperlinks.iter().find(|hyperlink| {
-                        (hyperlink.run_start..hyperlink.run_end).contains(&run_index)
-                    })
-                })
-                .and_then(|hyperlink| hyperlink.anchor.as_deref())
-                .is_some_and(|anchor| anchor.starts_with("_Toc"));
+            && (projected_run_in_internal_hyperlink(origin.paragraph, &projected)
+                || exclusions.is_some());
         let run_style_id = run
             .properties
             .as_ref()
@@ -13812,7 +13899,12 @@ fn layout_paragraph_with_source_and_table(
                             .map(|(node, index)| FieldSource { node, index });
                         let segment_field_kind = if std::ptr::eq(display_owner, field) {
                             field_kind
-                        } else if field.cached_display_owner_is_locked(display_owner) {
+                        } else if field.cached_display_owner_is_locked(display_owner)
+                            || (is_generated_field_name(
+                                field.effective_instruction().name.as_str(),
+                            ) && display_owner.instruction.name == "PAGEREF"
+                                && !value.trim().is_empty())
+                        {
                             None
                         } else {
                             match display_owner.instruction.name.as_str() {
@@ -13826,10 +13918,16 @@ fn layout_paragraph_with_source_and_table(
                                 _ => None,
                             }
                         };
+                        let field_is_toc_entry = toc_entry
+                            || (toc_paragraph
+                                && (field.effective_instruction().name == "TOC"
+                                    || (field.effective_instruction().name == "HYPERLINK"
+                                        && field_has_switch(&field.effective_instruction(), "l"))));
                         let segment_style_id = stored_properties
                             .and_then(|properties| properties.style_id.as_deref())
                             .filter(|style_id| {
-                                !(toc_entry && is_hyperlink_character_style(style_id, styles))
+                                !(field_is_toc_entry
+                                    && is_hyperlink_character_style(style_id, styles))
                             });
                         let mut segment_rpr = if stored_properties.is_some() {
                             style_resolver::resolve_run_properties(
@@ -14590,6 +14688,7 @@ fn layout_paragraph_with_source_and_table(
     result.heading_level = heading_level;
     result.heading_text = heading_level.map(|_| heading_text);
     result.change_bar = change_bar_color(para, input);
+    result.frame = frame;
     if input.revision_view == RevisionView::Tracked {
         result.comment_anchors = collect_paragraph_comment_anchors(
             para,
@@ -16491,6 +16590,9 @@ fn merge_direct_ppr(effective: &mut CT_PPr, direct: &CT_PPr) {
     }
     if direct.num_ilvl.is_some() {
         effective.num_ilvl = direct.num_ilvl;
+    }
+    if direct.frame.is_some() {
+        effective.frame = direct.frame.clone();
     }
 }
 

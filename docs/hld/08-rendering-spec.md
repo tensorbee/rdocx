@@ -3671,3 +3671,26 @@ repeat header rows on continuation pages. Inline `wps:wsp` textboxes render
 text, fills and `<a:ln>` strokes, with picture `embed_id` taking precedence
 over `pic:spPr`. The shared PDF image decoder supports TIFF rasters (RGB, RGBA,
 grayscale, CMYK and 1-bit, including LZW and Deflate compression).
+
+## Framed paragraphs, cached TOC fields and raster contact sheets
+
+Body paragraphs carrying a non-drop-cap `w:framePr` element lay out to their
+declared frame width when present and position out of the vertical text flow
+through the shared horizontal and vertical anchor resolver (`hAnchor`,
+`vAnchor`, `xAlign`, `yAlign`, `x`, `y`, `w`, `h` and `hRule`). Consecutive
+body paragraphs sharing identical `w:framePr` properties group into a single
+frame box, and non-`none` wrap modes publish keep-out rectangles to surrounding
+page text.
+
+Word TOC paragraph style detection walks `w:basedOn` chains so custom styles
+derived from `TOC1` through `TOC9` receive the same Hyperlink character-style
+suppression for internal hyperlink entries and `TOC` or internal `HYPERLINK \l`
+field results. When a cached TOC entry holds a non-empty stored display for a
+`PAGEREF` field inside a generated TOC span, a TOC internal hyperlink or a
+`_Toc`-anchored TOC paragraph, layout preserves that cached page number during
+PDF and raster rendering unless an explicit field update replaces it.
+
+`Document::render_thumbnail_grid`, `render_thumbnail_grid_with_options` and
+`render_thumbnail_grid_from_layout` composite laid-out document pages into
+deterministic PNG contact-sheet grids with configurable `cols` by `rows`
+tiling, subtle borders and bundled-font `Page N` labels underneath each tile.

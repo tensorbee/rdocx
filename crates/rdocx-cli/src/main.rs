@@ -289,6 +289,41 @@ enum Command {
         /// Preserve unpainted PNG pixels as transparent
         #[arg(long)]
         transparent: bool,
+        /// Composite rendered pages into a PNG contact-sheet grid (e.g. 3x3)
+        #[arg(long, value_name = "COLSxROWS")]
+        grid: Option<String>,
+    },
+    /// Render a contact-sheet thumbnail grid of document pages to PNG
+    Thumbnail {
+        /// Path to the DOCX file
+        file: PathBuf,
+        /// Output PNG file path or directory (defaults to <stem>_grid.png)
+        #[arg(long, short = 'o')]
+        output: Option<PathBuf>,
+        /// Grid dimensions as COLSxROWS (default: 3x3)
+        #[arg(long, value_name = "COLSxROWS", default_value = "3x3")]
+        grid: String,
+        /// DPI resolution (default: 150)
+        #[arg(long, default_value = "150")]
+        dpi: f64,
+        /// One-based page range, such as 1,3-5
+        #[arg(long)]
+        pages: Option<String>,
+        /// Directory of caller fonts used before bundled fallback
+        #[arg(long)]
+        font_dir: Option<PathBuf>,
+        /// Discover system fonts instead of the bundled omission tier
+        #[arg(long)]
+        system_fonts: bool,
+        /// Revision view to render
+        #[arg(long, default_value = "accepted", value_parser = commands::parse_revision_view)]
+        revision_view: rdocx::RevisionView,
+        /// Paint tracked changes using plain or legal styling
+        #[arg(long, default_value = "plain", value_parser = commands::parse_revision_style)]
+        revision_style: rdocx::RevisionStyle,
+        /// Replace existing output files, but never the input file
+        #[arg(long)]
+        force: bool,
     },
     /// Inspect and mutate Word comment threads
     Comment {
@@ -918,6 +953,7 @@ fn run_cli() {
             revision_style,
             quality,
             transparent,
+            grid,
         } => commands::render(
             &file,
             output_dir.as_deref(),
@@ -933,7 +969,31 @@ fn run_cli() {
                 revision_style,
                 quality,
                 transparent,
+                grid: grid.as_deref(),
             },
+        ),
+        Command::Thumbnail {
+            file,
+            output,
+            grid,
+            dpi,
+            pages,
+            font_dir,
+            system_fonts,
+            revision_view,
+            revision_style,
+            force,
+        } => commands::thumbnail(
+            &file,
+            output.as_deref(),
+            &grid,
+            dpi,
+            pages.as_deref(),
+            font_dir.as_deref(),
+            system_fonts,
+            revision_view,
+            revision_style,
+            force,
         ),
         Command::Comment { command } => match command {
             CommentCommand::List { file, json } => commands::comment_list(&file, json),
