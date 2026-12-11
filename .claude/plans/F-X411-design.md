@@ -91,12 +91,12 @@ Expected to be unchanged across all 49 entries.
 
 ## Implementation checklist
 
-- [ ] Update `ResolveCtx::resolve_shape` and `unresolved_shape_fallback` in `crates/rpptx-layout/src/context.rs` to use degenerate-line transform resolution.
-- [ ] Update `ShapeTreeChild::Shape` in `render_source_shape_has_bounds` (`crates/rpptx/src/lib.rs:30814-30817`) to use `render_connector_transform_has_bounds`.
-- [ ] Verify no division-by-zero or NaN in `rpptx-render` custom/preset path rendering when width or height is `0.0`.
-- [ ] Add RED/GREEN tests to `crates/rpptx/tests/integration.rs`.
-- [ ] Update `docs/hld/05-drawingml-model.md` and `docs/hld/06-presentationml-model.md`.
-- [ ] Run `/microscope F-X411 --working` (including `hygiene`) and `/verify --scoped F-X411`.
+- [x] Update `ResolveCtx::resolve_shape` and `unresolved_shape_fallback` in `crates/rpptx-layout/src/context.rs` to use degenerate-line transform resolution.
+- [x] Update `ShapeTreeChild::Shape` in `render_source_shape_has_bounds` (`crates/rpptx/src/lib.rs:30814-30817`) to use `render_connector_transform_has_bounds`.
+- [x] Verify no division-by-zero or NaN in `rpptx-render` custom/preset path rendering when width or height is `0.0`.
+- [x] Add RED/GREEN tests to `crates/rpptx/tests/integration.rs`.
+- [x] Update `docs/hld/05-drawingml-model.md` and `docs/hld/06-presentationml-model.md`.
+- [x] Run `/microscope F-X411 --working` (including `hygiene`) and `/verify --scoped F-X411`.
 
 ## Open questions
 

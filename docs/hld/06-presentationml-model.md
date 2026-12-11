@@ -847,7 +847,11 @@ A constructed connector is free-standing and uses `line`, `bentConnector3`,
 or `curvedConnector3` for `Straight`, `Elbow`, or `Curve`. Its transform offset
 is the componentwise minimum endpoint, its extents are the absolute endpoint
 spans, and its horizontal and vertical flips retain endpoint direction. A
-horizontal or vertical connector may have one zero extent. A span that cannot
+horizontal or vertical connector may have one zero extent. Ordinary shapes
+(`p:sp`) accept the same one-zero-side degenerate-line extent rule during slide
+resolution and bounded-shape checks so horizontal and vertical accent lines draw
+their `a:ln` outline, while both-zero and negative extents and degenerate
+pictures, graphic frames or charts remain unbounded. A span that cannot
 fit in the signed EMU representation returns a contextual error. The connector
 carries the `p:style` python-pptx writes after its `p:spPr`: `a:lnRef idx="2"`,
 `a:fillRef idx="0"`, and `a:effectRef idx="1"` in `accent1`, and

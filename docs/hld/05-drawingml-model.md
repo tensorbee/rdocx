@@ -209,6 +209,12 @@ an unbounded allocation. Neither renderer backend sees an arc.
 Presets also carry an `<a:rect>` text rectangle, which is needed to place text
 correctly inside a non-rectangular shape and would otherwise have to be invented.
 
+Ordinary shapes (`p:sp`) share the degenerate-line extent rule used by connectors
+(`p:cxnSp`): an `<a:ext>` with one zero side (`cx > 0, cy == 0` or `cx == 0, cy > 0`)
+resolves and strokes its outline, while both-zero (`cx == 0, cy == 0`) and negative
+extents remain rejected. Pictures, graphic frames and charts still require strictly
+positive extents on both axes.
+
 The generated table and its provenance are covered in `08-rendering-spec.md`.
 
 The concrete shape-property inheritance operation stages missing geometry,

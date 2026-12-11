@@ -39687,3 +39687,97 @@ fn fx303_ppt_open_and_reopen_preserve_opaque_source_and_payload() {
         presentation.len()
     );
 }
+
+#[cfg(feature = "render")]
+fn fx411_dark_pixel_positions(png_bytes: &[u8]) -> Vec<(u32, u32)> {
+    let pixmap = tiny_skia::Pixmap::decode_png(png_bytes).unwrap();
+    let bytes = pixmap.data();
+    let mut dark = Vec::new();
+    for y in 0..pixmap.height() {
+        for x in 0..pixmap.width() {
+            let idx = (y * pixmap.width() + x) as usize * 4;
+            let (r, g, b) = (bytes[idx], bytes[idx + 1], bytes[idx + 2]);
+            if r < 100 && g < 100 && b < 100 {
+                dark.push((x, y));
+            }
+        }
+    }
+    dark
+}
+
+#[test]
+#[cfg(feature = "render")]
+fn zero_height_custom_geometry_shape_renders_its_line() {
+    let mut seed = rpptx::Presentation::new().unwrap();
+    seed.add_slide(6).unwrap();
+    let horizontal_line = r#"<p:sp><p:nvSpPr><p:cNvPr id="90" name="Accent Line"/><p:cNvSpPr/><p:nvPr/></p:nvSpPr><p:spPr><a:xfrm><a:off x="914400" y="914400"/><a:ext cx="1828800" cy="0"/></a:xfrm><a:custGeom><a:avLst/><a:gdLst/><a:ahLst/><a:cxnLst/><a:rect l="0" t="0" r="r" b="b"/><a:pathLst><a:path w="1828800" h="1"><a:moveTo><a:pt x="0" y="0"/></a:moveTo><a:lnTo><a:pt x="1828800" y="0"/></a:lnTo></a:path></a:pathLst></a:custGeom><a:ln w="25400"><a:solidFill><a:srgbClr val="112233"/></a:solidFill></a:ln></p:spPr></p:sp>"#;
+    let presentation = with_first_slide_children(&seed, horizontal_line, &[]);
+    let (_, layout) = presentation.render_deterministic().unwrap();
+    let png = oxml_pdf::render_page_to_png(&layout, 0, 72.0).unwrap();
+    let dark = fx411_dark_pixel_positions(&png);
+    let on_row = dark
+        .iter()
+        .filter(|&&(x, y)| (72..=216).contains(&x) && (70..=74).contains(&y))
+        .count();
+    assert!(
+        on_row >= 120,
+        "expected horizontal zero-height p:sp line pixels along y=72, got {on_row} dark pixels"
+    );
+}
+
+#[test]
+#[cfg(feature = "render")]
+fn zero_width_shape_renders_its_vertical_line() {
+    let mut seed = rpptx::Presentation::new().unwrap();
+    seed.add_slide(6).unwrap();
+    let vertical_line = r#"<p:sp><p:nvSpPr><p:cNvPr id="91" name="Vertical Rule"/><p:cNvSpPr/><p:nvPr/></p:nvSpPr><p:spPr><a:xfrm><a:off x="914400" y="914400"/><a:ext cx="0" cy="1828800"/></a:xfrm><a:custGeom><a:avLst/><a:gdLst/><a:ahLst/><a:cxnLst/><a:rect l="0" t="0" r="r" b="b"/><a:pathLst><a:path w="1" h="1828800"><a:moveTo><a:pt x="0" y="0"/></a:moveTo><a:lnTo><a:pt x="0" y="1828800"/></a:lnTo></a:path></a:pathLst></a:custGeom><a:ln w="25400"><a:solidFill><a:srgbClr val="112233"/></a:solidFill></a:ln></p:spPr></p:sp>"#;
+    let presentation = with_first_slide_children(&seed, vertical_line, &[]);
+    let (_, layout) = presentation.render_deterministic().unwrap();
+    let png = oxml_pdf::render_page_to_png(&layout, 0, 72.0).unwrap();
+    let dark = fx411_dark_pixel_positions(&png);
+    let on_col = dark
+        .iter()
+        .filter(|&&(x, y)| (70..=74).contains(&x) && (72..=216).contains(&y))
+        .count();
+    assert!(
+        on_col >= 120,
+        "expected vertical zero-width p:sp line pixels along x=72, got {on_col} dark pixels"
+    );
+}
+
+#[test]
+#[cfg(feature = "render")]
+fn both_zero_negative_shapes_and_degenerate_pictures_remain_unbounded() {
+    let mut seed = rpptx::Presentation::new().unwrap();
+    seed.add_slide(6).unwrap();
+    let invalid_children = concat!(
+        r#"<p:sp><p:nvSpPr><p:cNvPr id="92" name="Both Zero"/><p:cNvSpPr/><p:nvPr/></p:nvSpPr><p:spPr><a:xfrm><a:off x="914400" y="914400"/><a:ext cx="0" cy="0"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom><a:ln w="25400"><a:solidFill><a:srgbClr val="112233"/></a:solidFill></a:ln></p:spPr></p:sp>"#,
+        r#"<p:pic><p:nvPicPr><p:cNvPr id="94" name="Degenerate Pic"/><p:cNvPicPr/><p:nvPr/></p:nvPicPr><p:blipFill><a:blip r:embed="rId99"/></p:blipFill><p:spPr><a:xfrm><a:off x="914400" y="914400"/><a:ext cx="914400" cy="0"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></p:spPr></p:pic>"#,
+        r#"<p:graphicFrame><p:nvGraphicFramePr><p:cNvPr id="95" name="Degenerate Frame"/><p:cNvGraphicFramePr/><p:nvPr/></p:nvGraphicFramePr><p:xfrm><a:off x="914400" y="914400"/><a:ext cx="914400" cy="0"/></p:xfrm><a:graphic><a:graphicData uri="urn:rpptx:other"><x:payload xmlns:x="urn:rpptx:other"/></a:graphicData></a:graphic></p:graphicFrame>"#,
+    );
+    let presentation = with_first_slide_children(&seed, invalid_children, &[]);
+    let (_, layout) = presentation.render_deterministic().unwrap();
+    let png = oxml_pdf::render_page_to_png(&layout, 0, 72.0).unwrap();
+    let dark = fx411_dark_pixel_positions(&png);
+    assert!(
+        dark.is_empty(),
+        "both-zero shapes and degenerate picture/graphicFrame must draw no ink, got {} dark pixels",
+        dark.len()
+    );
+
+    // Negative shape extents are rejected at parse time rather than given line bounds.
+    let bytes = seed.to_bytes().unwrap();
+    let mut package = OpcPackage::from_reader(Cursor::new(&bytes)).unwrap();
+    let slide_xml =
+        String::from_utf8(package.get_part("/ppt/slides/slide1.xml").unwrap().to_vec()).unwrap();
+    let negative_shape = r#"<p:sp><p:nvSpPr><p:cNvPr id="93" name="Negative"/><p:cNvSpPr/><p:nvPr/></p:nvSpPr><p:spPr><a:xfrm><a:off x="914400" y="914400"/><a:ext cx="-914400" cy="914400"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></p:spPr></p:sp>"#;
+    let updated = slide_xml.replacen("</p:spTree>", &format!("{negative_shape}</p:spTree>"), 1);
+    package.set_part("/ppt/slides/slide1.xml", updated.into_bytes());
+    let mut out = Cursor::new(Vec::new());
+    package.write_to(&mut out).unwrap();
+    let err = rpptx::Presentation::from_bytes(&out.into_inner()).unwrap_err();
+    assert!(
+        err.to_string().contains("invalid @cx"),
+        "expected negative extent refusal, got: {err}"
+    );
+}
