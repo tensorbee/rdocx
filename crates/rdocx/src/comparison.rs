@@ -751,6 +751,7 @@ struct Metadata<'a> {
     paired_field_story: Option<String>,
     leaf_publications: Vec<LeafPublication>,
     field_conversions: Vec<FieldConversionWitness>,
+    resplit_styles: Option<[&'a rdocx_oxml::styles::CT_Styles; 2]>,
 }
 
 // Operation-owned plain receipts. These are never reconstructed from model equality.
@@ -2639,6 +2640,7 @@ impl Document {
                     paired_field_story: None,
                     leaf_publications: Vec::new(),
                     field_conversions: Vec::new(),
+                    resplit_styles: Some([original.styles.as_ref(), edited.styles.as_ref()]),
                 },
                 &mut Vec::new(),
             )
@@ -2778,6 +2780,7 @@ impl Document {
             paired_field_story: None,
             leaf_publications: Vec::new(),
             field_conversions: Vec::new(),
+            resplit_styles: Some([original.styles.as_ref(), edited.styles.as_ref()]),
         };
         metadata.ids.drawing_part = Some(original.doc_part_name.clone());
         metadata.ids.drawing_allocator = Some(
@@ -12109,7 +12112,7 @@ impl SourceMetadata {
     }
 }
 
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug)]
 struct GuardField {
     instruction: rdocx_oxml::text::FieldInstruction,
     complex: bool,
@@ -12118,15 +12121,65 @@ struct GuardField {
     locked: Option<bool>,
     legacy: Option<rdocx_oxml::text::LegacyFormFieldData>,
     segments: Vec<(String, Option<rdocx_oxml::properties::CT_RPr>)>,
+    resplit_result: Option<ResplitValue>,
     instruction_fields: Vec<GuardField>,
     result_fields: Vec<GuardField>,
     graphs: Vec<(String, String)>,
+}
+
+fn resplit_effective_eq(a: &ResplitValue, b: &ResplitValue) -> bool {
+    if a.atoms.len() != b.atoms.len() {
+        return false;
+    }
+    a.atoms.iter().zip(&b.atoms).all(|(la, rb)| match (la, rb) {
+        (ResplitAtom::Text { text: t1, key: k1 }, ResplitAtom::Text { text: t2, key: k2 }) => {
+            t1 == t2 && k1.direct == k2.direct && k1.effective == k2.effective
+        }
+        (ResplitAtom::EmptyText { key: k1 }, ResplitAtom::EmptyText { key: k2 }) => {
+            k1.direct == k2.direct && k1.effective == k2.effective
+        }
+        (ResplitAtom::Tab { key: k1 }, ResplitAtom::Tab { key: k2 }) => {
+            k1.direct == k2.direct && k1.effective == k2.effective
+        }
+        (ResplitAtom::Break { kind: b1, key: k1 }, ResplitAtom::Break { kind: b2, key: k2 }) => {
+            b1 == b2 && k1.direct == k2.direct && k1.effective == k2.effective
+        }
+        (ResplitAtom::Barrier(s1), ResplitAtom::Barrier(s2)) => s1 == s2,
+        _ => false,
+    })
+}
+
+impl PartialEq for GuardField {
+    fn eq(&self, other: &Self) -> bool {
+        let segments_eq = if self.segments == other.segments {
+            match (&self.resplit_result, &other.resplit_result) {
+                (Some(a), Some(b)) => resplit_effective_eq(a, b),
+                _ => true,
+            }
+        } else {
+            match (&self.resplit_result, &other.resplit_result) {
+                (Some(a), Some(b)) => a == b,
+                _ => false,
+            }
+        };
+        self.instruction == other.instruction
+            && self.complex == other.complex
+            && self.cached == other.cached
+            && self.dirty == other.dirty
+            && self.locked == other.locked
+            && self.legacy == other.legacy
+            && segments_eq
+            && self.instruction_fields == other.instruction_fields
+            && self.result_fields == other.result_fields
+            && self.graphs == other.graphs
+    }
 }
 
 impl GuardField {
     fn of(field: &rdocx_oxml::text::Field) -> Self {
         Self {
             graphs: Vec::new(),
+            resplit_result: None,
             instruction: field.effective_instruction(),
             complex: field.is_complex(),
             cached: field.cached_result.clone(),
@@ -12179,10 +12232,23 @@ struct GuardFieldObservation {
     metadata_record: (usize, usize, Option<usize>),
 }
 
+#[derive(Clone, Debug, PartialEq)]
+struct GuardResplit {
+    content: String,
+    values: Vec<ResplitValue>,
+}
+
+struct SourceBodyProjectionItem {
+    content: String,
+    property_markers: GuardPropertyMarkers,
+    resplit: Option<GuardResplit>,
+}
+
 #[derive(Clone, Debug)]
 struct GuardItem {
     content: String,
     property_markers: GuardPropertyMarkers,
+    resplit: Option<GuardResplit>,
     hosts: Vec<GuardHost>,
     fields: Vec<GuardField>,
     content_metadata: ContentMetadata,
@@ -12191,7 +12257,24 @@ struct GuardItem {
 
 impl PartialEq for GuardItem {
     fn eq(&self, other: &Self) -> bool {
-        self.content == other.content
+        let content_eq = if self.content == other.content {
+            match (&self.resplit, &other.resplit) {
+                (Some(a), Some(b)) => {
+                    a.values.len() == b.values.len()
+                        && a.values
+                            .iter()
+                            .zip(&b.values)
+                            .all(|(la, rb)| resplit_effective_eq(la, rb))
+                }
+                _ => true,
+            }
+        } else {
+            match (&self.resplit, &other.resplit) {
+                (Some(a), Some(b)) => a.values == b.values && a.content == b.content,
+                _ => false,
+            }
+        };
+        content_eq
             && self.property_markers == other.property_markers
             && self.hosts == other.hosts
             && self.fields == other.fields
@@ -12581,6 +12664,12 @@ impl GuardProjection<'_> {
                         self.document,
                         self.owner,
                     )?;
+                    identity.resplit_result = guard_field_resplit_result(
+                        field,
+                        self.sources,
+                        self.document.styles.as_ref(),
+                        self.options,
+                    )?;
                     self.fields.push(identity);
                     keys(field, root, Vec::new(), &mut self.field_keys);
                 }
@@ -12811,7 +12900,7 @@ fn guard_source_body_at(
             role,
         )?;
     }
-    let content = project_source_body(
+    let content = project_source_body_with_resplit(
         model,
         &cleaned,
         source,
@@ -12821,24 +12910,35 @@ fn guard_source_body_at(
             ordinary_part,
             project_bookmarks,
         },
+        Some((document.styles.as_ref(), &snapshots)),
     )?;
     Ok(content
         .into_iter()
         .enumerate()
-        .map(|(index, (content, property_markers))| {
-            let (hosts, fields, content_metadata, field_observations) = identities
-                .get_mut(index)
-                .map(std::mem::take)
-                .unwrap_or_default();
-            GuardItem {
-                content,
-                property_markers,
-                hosts,
-                fields,
-                content_metadata,
-                field_observations,
-            }
-        })
+        .map(
+            |(
+                index,
+                SourceBodyProjectionItem {
+                    content,
+                    property_markers,
+                    resplit,
+                },
+            )| {
+                let (hosts, fields, content_metadata, field_observations) = identities
+                    .get_mut(index)
+                    .map(std::mem::take)
+                    .unwrap_or_default();
+                GuardItem {
+                    content,
+                    property_markers,
+                    resplit,
+                    hosts,
+                    fields,
+                    content_metadata,
+                    field_observations,
+                }
+            },
+        )
         .collect())
 }
 
@@ -13269,6 +13369,264 @@ fn collect_source_properties(
     source_properties.into_iter().collect()
 }
 
+fn guard_field_resplit_result(
+    field: &rdocx_oxml::text::Field,
+    sources: &SourceSnapshots,
+    styles: &rdocx_oxml::styles::CT_Styles,
+    options: &ComparisonOptions,
+) -> Result<Option<ResplitValue>> {
+    let field_key = std::ptr::from_ref(field) as usize;
+    let Some(parent) = sources.format_parent(field_key) else {
+        return Ok(None);
+    };
+    let Some(occurrence) = sources.field_occurrences.get(&field_key) else {
+        return Ok(None);
+    };
+    let Ok(interval) = actual_field_result_range(&occurrence.source, &occurrence.scope) else {
+        return Ok(None);
+    };
+    let result_xml = &occurrence.source[interval];
+    let Ok(prepared) = prepared_field_result_owner(field, result_xml) else {
+        return Ok(None);
+    };
+    if !prepared.content_controls.is_empty()
+        || !prepared.hyperlinks.is_empty()
+        || !prepared.bookmark_markers.is_empty()
+        || !prepared.extra_xml.is_empty()
+        || !prepared.revisions.is_empty()
+        || prepared.runs.is_empty()
+    {
+        return Ok(None);
+    }
+    let Ok(para_source) = field_result_source_paragraph(result_xml, &occurrence.scope) else {
+        return Ok(None);
+    };
+    let mut local_sources = SourceSnapshots {
+        story: occurrence.story.clone(),
+        ..Default::default()
+    };
+    let key = std::ptr::from_ref(&prepared) as usize;
+    local_sources
+        .roots
+        .insert(key, (para_source.clone(), occurrence.scope.clone()));
+    let mut remap = HashMap::new();
+    local_sources.copy_format_owner_from(sources, field_key, key, &mut remap);
+    if local_sources.paragraph(&prepared, &para_source).is_err() {
+        return Ok(None);
+    }
+    let run_sources: Vec<Option<&RunSource>> = prepared
+        .runs
+        .iter()
+        .map(|r| local_sources.runs.get(&(std::ptr::from_ref(r) as usize)))
+        .collect();
+    let mut inner_options = options.clone();
+    inner_options.ignore_formatting = false;
+    resplit_run_value(
+        &prepared.runs,
+        &run_sources,
+        parent.as_ref(),
+        styles,
+        &[],
+        &inner_options,
+    )
+}
+
+fn try_merge_plain_run(prev: &mut CT_R, next: CT_R, ignore_formatting: bool) -> Option<CT_R> {
+    let same_props = ignore_formatting || prev.properties == next.properties;
+    let can_merge = same_props
+        && prev.extra_xml.is_empty()
+        && next.extra_xml.is_empty()
+        && prev.alt_drawings.is_empty()
+        && next.alt_drawings.is_empty()
+        && matches!(
+            prev.content.last(),
+            Some(RunContent::Text(t)) if !t.text.is_empty()
+        )
+        && matches!(
+            next.content.first(),
+            Some(RunContent::Text(t)) if !t.text.is_empty()
+        );
+    if !can_merge {
+        return Some(next);
+    }
+    let mut iter = next.content.into_iter();
+    if let (Some(RunContent::Text(prev_text)), Some(RunContent::Text(next_text))) =
+        (prev.content.last_mut(), iter.next())
+    {
+        prev_text.text.push_str(&next_text.text);
+        prev_text.preserve_space = prev_text.text.starts_with(char::is_whitespace)
+            || prev_text.text.ends_with(char::is_whitespace);
+    }
+    prev.content.extend(iter);
+    None
+}
+
+fn coalesce_guard_control_runs(
+    source_control: &CT_Sdt,
+    target_control: &mut CT_Sdt,
+    snapshots: &SourceSnapshots,
+    styles: &rdocx_oxml::styles::CT_Styles,
+    options: &ComparisonOptions,
+    values: &mut Vec<ResplitValue>,
+) -> Result<()> {
+    let source_items = modeled_control_content(source_control);
+    let direct_run_or_raw =
+        |content: &&SdtContent| matches!(content, SdtContent::Run(_) | SdtContent::RawXml(_));
+    if !source_items.is_empty()
+        && source_items.iter().all(direct_run_or_raw)
+        && let Some(parent) = snapshots.format_parent(std::ptr::from_ref(source_control) as usize)
+    {
+        let mut run_refs = Vec::new();
+        let mut run_sources = Vec::new();
+        let mut cuts = Vec::new();
+        for item in &source_items {
+            match item {
+                SdtContent::Run(run) => {
+                    run_refs.push(run);
+                    run_sources.push(snapshots.runs.get(&(std::ptr::from_ref(run) as usize)));
+                }
+                SdtContent::RawXml(_) => cuts.push(run_refs.len()),
+                _ => unreachable!(),
+            }
+        }
+        if !run_refs.is_empty()
+            && let Some(value) = resplit_run_refs_value(
+                &run_refs,
+                &run_sources,
+                parent.as_ref(),
+                styles,
+                &cuts,
+                options,
+            )?
+        {
+            values.push(value);
+            // Coalesce adjacent plain text runs in the private analysis clone only.
+            let mut merged: Vec<SdtContent> = Vec::with_capacity(target_control.content.len());
+            for item in std::mem::take(&mut target_control.content) {
+                match item {
+                    SdtContent::Run(run) => {
+                        if let Some(SdtContent::Run(prev_run)) = merged.last_mut() {
+                            if let Some(unmerged) =
+                                try_merge_plain_run(prev_run, run, options.ignore_formatting)
+                            {
+                                merged.push(SdtContent::Run(unmerged));
+                            }
+                        } else {
+                            merged.push(SdtContent::Run(run));
+                        }
+                    }
+                    other => merged.push(other),
+                }
+            }
+            target_control.content = merged;
+            return Ok(());
+        }
+    }
+    for (src, dst) in source_control
+        .content
+        .iter()
+        .zip(&mut target_control.content)
+    {
+        match (src, dst) {
+            (SdtContent::Paragraph(sp), SdtContent::Paragraph(dp)) => {
+                coalesce_guard_paragraph(sp, dp, snapshots, styles, options, values)?;
+            }
+            (SdtContent::Table(st), SdtContent::Table(dt)) => {
+                coalesce_guard_table(st, dt, snapshots, styles, options, values)?;
+            }
+            (SdtContent::ContentControl(sc), SdtContent::ContentControl(dc)) => {
+                coalesce_guard_control_runs(sc, dc, snapshots, styles, options, values)?;
+            }
+            _ => {}
+        }
+    }
+    Ok(())
+}
+
+fn coalesce_guard_paragraph(
+    source_para: &CT_P,
+    target_para: &mut CT_P,
+    snapshots: &SourceSnapshots,
+    styles: &rdocx_oxml::styles::CT_Styles,
+    options: &ComparisonOptions,
+    values: &mut Vec<ResplitValue>,
+) -> Result<()> {
+    for ((_, _, _, sc), (_, _, _, dc)) in source_para
+        .content_controls
+        .iter()
+        .zip(&mut target_para.content_controls)
+    {
+        coalesce_guard_control_runs(sc, dc, snapshots, styles, options, values)?;
+    }
+    if source_para.content_controls.is_empty()
+        && source_para.hyperlinks.is_empty()
+        && source_para.bookmark_markers.is_empty()
+        && source_para.comment_ranges.is_empty()
+        && source_para.revisions.is_empty()
+        && !source_para.runs.is_empty()
+        && let Some(parent) = snapshots.format_parent(std::ptr::from_ref(source_para) as usize)
+    {
+        let run_sources: Vec<Option<&RunSource>> = source_para
+            .runs
+            .iter()
+            .map(|r| snapshots.runs.get(&(std::ptr::from_ref(r) as usize)))
+            .collect();
+        if let Some(value) = resplit_run_value(
+            &source_para.runs,
+            &run_sources,
+            parent.as_ref(),
+            styles,
+            &[],
+            options,
+        )? {
+            values.push(value);
+            let mut merged: Vec<CT_R> = Vec::with_capacity(target_para.runs.len());
+            for run in std::mem::take(&mut target_para.runs) {
+                if let Some(prev_run) = merged.last_mut() {
+                    if let Some(unmerged) =
+                        try_merge_plain_run(prev_run, run, options.ignore_formatting)
+                    {
+                        merged.push(unmerged);
+                    }
+                } else {
+                    merged.push(run);
+                }
+            }
+            target_para.runs = merged;
+        }
+    }
+    Ok(())
+}
+
+fn coalesce_guard_table(
+    source_tbl: &CT_Tbl,
+    target_tbl: &mut CT_Tbl,
+    snapshots: &SourceSnapshots,
+    styles: &rdocx_oxml::styles::CT_Styles,
+    options: &ComparisonOptions,
+    values: &mut Vec<ResplitValue>,
+) -> Result<()> {
+    for (sr, dr) in source_tbl.rows.iter().zip(&mut target_tbl.rows) {
+        for (sc, dc) in sr.cells.iter().zip(&mut dr.cells) {
+            for (sb, db) in sc.content.iter().zip(&mut dc.content) {
+                match (sb, db) {
+                    (CellContent::Paragraph(sp), CellContent::Paragraph(dp)) => {
+                        coalesce_guard_paragraph(sp, dp, snapshots, styles, options, values)?;
+                    }
+                    (CellContent::Table(st), CellContent::Table(dt)) => {
+                        coalesce_guard_table(st, dt, snapshots, styles, options, values)?;
+                    }
+                    (CellContent::ContentControl(scc), CellContent::ContentControl(dcc)) => {
+                        coalesce_guard_control_runs(scc, dcc, snapshots, styles, options, values)?;
+                    }
+                    _ => {}
+                }
+            }
+        }
+    }
+    Ok(())
+}
+
 fn project_source_body(
     source_model: &CT_Document,
     analysis_model: &CT_Document,
@@ -13277,6 +13635,29 @@ fn project_source_body(
     options: &ComparisonOptions,
     projection: SourceBodyProjection,
 ) -> Result<Vec<(String, GuardPropertyMarkers)>> {
+    Ok(project_source_body_with_resplit(
+        source_model,
+        analysis_model,
+        source,
+        bindings,
+        options,
+        projection,
+        None,
+    )?
+    .into_iter()
+    .map(|item| (item.content, item.property_markers))
+    .collect())
+}
+
+fn project_source_body_with_resplit(
+    source_model: &CT_Document,
+    analysis_model: &CT_Document,
+    source: &str,
+    bindings: &[(String, String)],
+    options: &ComparisonOptions,
+    projection: SourceBodyProjection,
+    resplit: Option<(&rdocx_oxml::styles::CT_Styles, &SourceSnapshots)>,
+) -> Result<Vec<SourceBodyProjectionItem>> {
     // Both operands share the same-call, index-preserving transformation chain.
     // Checked source and property lookup retain the original model pointers.
     let spans = story_content_spans(source, bindings)?;
@@ -13320,11 +13701,14 @@ fn project_source_body(
     }
     // Source snapshots above always use the caller's original policy. Only the
     // existing ordinary postcondition signature uses scalar text coalescing.
-    let mut output = match projection {
-        SourceBodyProjection::Alignment => normalized_body_with_options(&cleaned, options)
-            .into_iter()
-            .map(|item| (item, Vec::new()))
-            .collect(),
+    let (legacy_output, resplit_items) = match projection {
+        SourceBodyProjection::Alignment => (
+            normalized_body_with_options(&cleaned, options)
+                .into_iter()
+                .map(|item| (item, Vec::new()))
+                .collect(),
+            None,
+        ),
         SourceBodyProjection::Postcondition {
             ordinary_part,
             project_bookmarks,
@@ -13347,20 +13731,107 @@ fn project_source_body(
                     &mut cleaned,
                 )?;
             }
-            postcondition_body(&cleaned, signature_options)
+            let legacy = postcondition_body(&cleaned, signature_options);
+            let resplit_views = if let Some((styles, full_snapshots)) = resplit {
+                let mut resplit_cleaned = cleaned.clone();
+                let mut per_item_values = Vec::with_capacity(source_model.body.content.len());
+                for (src_item, dst_item) in source_model
+                    .body
+                    .content
+                    .iter()
+                    .zip(&mut resplit_cleaned.body.content)
+                {
+                    let mut values = Vec::new();
+                    match src_item.as_ref() {
+                        BodyContent::Paragraph(sp) => {
+                            if let BodyContent::Paragraph(dp) = Arc::make_mut(dst_item) {
+                                coalesce_guard_paragraph(
+                                    sp,
+                                    dp,
+                                    full_snapshots,
+                                    styles,
+                                    options,
+                                    &mut values,
+                                )?;
+                            }
+                        }
+                        BodyContent::Table(st) => {
+                            if let BodyContent::Table(dt) = Arc::make_mut(dst_item) {
+                                coalesce_guard_table(
+                                    st,
+                                    dt,
+                                    full_snapshots,
+                                    styles,
+                                    options,
+                                    &mut values,
+                                )?;
+                            }
+                        }
+                        BodyContent::ContentControl(sc) => {
+                            if let BodyContent::ContentControl(dc) = Arc::make_mut(dst_item) {
+                                coalesce_guard_control_runs(
+                                    sc,
+                                    dc,
+                                    full_snapshots,
+                                    styles,
+                                    options,
+                                    &mut values,
+                                )?;
+                            }
+                        }
+                        BodyContent::RawXml(_) => {}
+                    }
+                    per_item_values.push(values);
+                }
+                let resplit_body = postcondition_body(&resplit_cleaned, signature_options);
+                Some(
+                    resplit_body
+                        .into_iter()
+                        .zip(per_item_values)
+                        .map(|((content, _), values)| {
+                            (!values.is_empty()).then_some(GuardResplit { content, values })
+                        })
+                        .collect::<Vec<_>>(),
+                )
+            } else {
+                None
+            };
+            (legacy, resplit_views)
         }
     };
+    let mut output: Vec<SourceBodyProjectionItem> = match resplit_items {
+        Some(views) => legacy_output
+            .into_iter()
+            .zip(views.into_iter().chain(std::iter::repeat(None)))
+            .map(
+                |((content, property_markers), resplit)| SourceBodyProjectionItem {
+                    content,
+                    property_markers,
+                    resplit,
+                },
+            )
+            .collect(),
+        None => legacy_output
+            .into_iter()
+            .map(|(content, property_markers)| SourceBodyProjectionItem {
+                content,
+                property_markers,
+                resplit: None,
+            })
+            .collect(),
+    };
     if source_properties.iter().any(Option::is_some) {
-        output.push((
-            format!(
+        output.push(SourceBodyProjectionItem {
+            content: format!(
                 "empty-property-source:{:?}",
                 source_properties
                     .iter()
                     .map(|value| value.as_ref().map(|(_, identity)| identity))
                     .collect::<Vec<_>>()
             ),
-            Vec::new(),
-        ));
+            property_markers: Vec::new(),
+            resplit: None,
+        });
     }
     Ok(output)
 }
@@ -14137,9 +14608,57 @@ struct SourceSnapshots {
     roots: HashMap<usize, (String, NamespaceBindings)>,
     shared_root_runs: HashSet<usize>,
     shared_root_facts: HashMap<usize, Vec<String>>,
+    format_paragraphs: Vec<Option<rdocx_oxml::properties::CT_PPr>>,
+    format_owners: HashMap<usize, usize>,
 }
 
 impl SourceSnapshots {
+    fn bind_format_paragraph(&mut self, paragraph: &CT_P) -> usize {
+        let key = std::ptr::from_ref(paragraph) as usize;
+        if let Some(&slot) = self.format_owners.get(&key) {
+            return slot;
+        }
+        let slot = self.format_paragraphs.len();
+        self.format_paragraphs.push(paragraph.properties.clone());
+        self.format_owners.insert(key, slot);
+        slot
+    }
+
+    fn inherit_format_owner(&mut self, parent: usize, child: usize) {
+        if let Some(&slot) = self.format_owners.get(&parent) {
+            self.format_owners.insert(child, slot);
+        }
+    }
+
+    fn format_parent(&self, owner: usize) -> Option<&Option<rdocx_oxml::properties::CT_PPr>> {
+        self.format_owners
+            .get(&owner)
+            .and_then(|&slot| self.format_paragraphs.get(slot))
+    }
+
+    fn copy_format_owner_from(
+        &mut self,
+        source: &SourceSnapshots,
+        parent: usize,
+        child: usize,
+        slot_remap: &mut HashMap<usize, usize>,
+    ) -> Option<usize> {
+        let &source_slot = source.format_owners.get(&parent)?;
+        let value = source.format_paragraphs.get(source_slot)?;
+        if let Some(&dest_slot) = slot_remap.get(&source_slot) {
+            if dest_slot >= self.format_paragraphs.len() {
+                return None;
+            }
+            self.format_owners.insert(child, dest_slot);
+            return Some(dest_slot);
+        }
+        let dest_slot = self.format_paragraphs.len();
+        self.format_paragraphs.push(value.clone());
+        slot_remap.insert(source_slot, dest_slot);
+        self.format_owners.insert(child, dest_slot);
+        Some(dest_slot)
+    }
+
     fn inherit_owner_path(&mut self, parent: usize, child: usize, role: u8, index: usize) {
         let mut path = self.owner_paths.get(&parent).cloned().unwrap_or_default();
         path.push((role, index));
@@ -14628,6 +15147,13 @@ impl SourceSnapshots {
         frame
             .roots
             .insert(key, (source.clone(), outer.scope.clone()));
+        let mut import_remap = HashMap::new();
+        frame.copy_format_owner_from(
+            self,
+            std::ptr::from_ref(field) as usize,
+            key,
+            &mut import_remap,
+        );
         frame.paragraph(&prepared, &source)?;
         let budget = frame.result_source_budget()?;
         let carrier = field_carrier_source_budget(&outer.source, &outer.scope)?;
@@ -14662,6 +15188,7 @@ impl SourceSnapshots {
             prepared: &rdocx_oxml::text::Field,
             frame: &SourceSnapshots,
             output: &mut SourceSnapshots,
+            format_pairs: &mut Vec<(usize, usize)>,
         ) -> Result<()> {
             if original.is_complex() != prepared.is_complex()
                 || original.instruction.name != prepared.instruction.name
@@ -14677,6 +15204,7 @@ impl SourceSnapshots {
             let Some(occurrence) = frame.field_occurrences.get(&from).cloned() else {
                 return Ok(());
             };
+            format_pairs.push((from, to));
             output.field_occurrences.insert(to, occurrence);
             if let Some(graphs) = frame.field_graphs.get(&from) {
                 output.field_graphs.insert(to, graphs.clone());
@@ -14731,12 +15259,17 @@ impl SourceSnapshots {
                 ));
             }
             for (original, prepared) in left.into_iter().zip(right) {
-                bind(original, prepared, frame, output)?;
+                bind(original, prepared, frame, output, format_pairs)?;
             }
             Ok(())
         }
+        let mut format_pairs = Vec::new();
         for (original, prepared) in originals.into_iter().zip(prepared_fields) {
-            bind(original, prepared, &frame, self)?;
+            bind(original, prepared, &frame, self, &mut format_pairs)?;
+        }
+        let mut return_remap = HashMap::new();
+        for (from, to) in format_pairs {
+            self.copy_format_owner_from(&frame, from, to, &mut return_remap);
         }
         Ok(())
     }
@@ -15020,6 +15553,16 @@ impl SourceSnapshots {
             .ok_or_else(|| {
                 Error::Other("field owner namespace closure changed its source boundary".into())
             })?;
+        let paragraph_key = std::ptr::from_ref(paragraph) as usize;
+        self.bind_format_paragraph(paragraph);
+        for run in &paragraph.runs {
+            self.inherit_format_owner(paragraph_key, std::ptr::from_ref(run) as usize);
+            for content in &run.content {
+                if let RunContent::Field(field) = content {
+                    self.inherit_format_owner(paragraph_key, std::ptr::from_ref(field) as usize);
+                }
+            }
+        }
         let mut field_slot = 0usize;
         let mut field_intervals = Vec::new();
         for (run_index, run) in paragraph.runs.iter().enumerate() {
@@ -15130,6 +15673,10 @@ impl SourceSnapshots {
         for (index, ((_, _, _, control), span)) in
             paragraph.content_controls.iter().zip(controls).enumerate()
         {
+            self.inherit_format_owner(
+                std::ptr::from_ref(paragraph) as usize,
+                std::ptr::from_ref(control) as usize,
+            );
             self.inherit_owner_path(
                 std::ptr::from_ref(paragraph) as usize,
                 std::ptr::from_ref(control) as usize,
@@ -15536,6 +16083,10 @@ impl SourceSnapshots {
                     self.cell(c, &source)?;
                 }
                 SdtContent::ContentControl(c) => {
+                    self.inherit_format_owner(
+                        std::ptr::from_ref(control) as usize,
+                        std::ptr::from_ref(c) as usize,
+                    );
                     let path = self
                         .owner_paths
                         .get(&(std::ptr::from_ref(c) as usize))
@@ -15577,6 +16128,10 @@ impl SourceSnapshots {
                     self.control(c, &source)?;
                 }
                 SdtContent::Run(r) => {
+                    self.inherit_format_owner(
+                        std::ptr::from_ref(control) as usize,
+                        std::ptr::from_ref(r) as usize,
+                    );
                     let fields = r
                         .content
                         .iter()
@@ -15585,6 +16140,12 @@ impl SourceSnapshots {
                             _ => None,
                         })
                         .collect::<Vec<_>>();
+                    for field in &fields {
+                        self.inherit_format_owner(
+                            std::ptr::from_ref(control) as usize,
+                            std::ptr::from_ref(*field) as usize,
+                        );
+                    }
                     if fields.is_empty() {
                         if !self.properties_only {
                             self.runs.insert(
@@ -15653,9 +16214,17 @@ struct FieldCloneBinding {
     occurrence: Option<FieldSourceOccurrence>,
     scope: Option<NamespaceBindings>,
     facts: Option<Vec<String>>,
+    format_owner: Option<usize>,
 }
 
 impl Metadata<'_> {
+    fn format_parent(&self, owner: usize) -> Option<&Option<rdocx_oxml::properties::CT_PPr>> {
+        self.source_frames
+            .iter()
+            .rev()
+            .find_map(|frame| frame.format_parent(owner))
+    }
+
     fn bind_field_clone(
         &mut self,
         original: &rdocx_oxml::text::Field,
@@ -15684,12 +16253,14 @@ impl Metadata<'_> {
         let actual = data.field_occurrences[&old_key].clone();
         let scope = data.field_scopes.get(&old_key).cloned();
         let facts = data.fields.get(&old_key).cloned();
+        let format_slot = data.format_owners.get(&old_key).copied();
         bindings.push(FieldCloneBinding {
             frame,
             key: new_key,
             occurrence: data.field_occurrences.insert(new_key, actual),
             scope: scope.and_then(|scope| data.field_scopes.insert(new_key, scope)),
             facts: facts.and_then(|facts| data.fields.insert(new_key, facts)),
+            format_owner: format_slot.and_then(|slot| data.format_owners.insert(new_key, slot)),
         });
         let original = original.cached_fields_in_source_order();
         let cloned = cloned.cached_fields_in_source_order();
@@ -15821,6 +16392,14 @@ impl Metadata<'_> {
                 }
                 None => {
                     frame.fields.remove(&binding.key);
+                }
+            }
+            match binding.format_owner {
+                Some(value) => {
+                    frame.format_owners.insert(binding.key, value);
+                }
+                None => {
+                    frame.format_owners.remove(&binding.key);
                 }
             }
         }
@@ -19922,6 +20501,430 @@ fn coalesced_held_owner_equal(
         }
         _ => left == right,
     }
+}
+
+#[derive(Clone, Debug, PartialEq)]
+struct ResplitFormatKey {
+    direct: Option<rdocx_oxml::properties::CT_RPr>,
+    effective: rdocx_oxml::properties::CT_RPr,
+    rpr_shape: Option<String>,
+    run_root_attrs: Vec<(String, String)>,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+enum ResplitAtom {
+    Text {
+        text: String,
+        key: ResplitFormatKey,
+    },
+    EmptyText {
+        key: ResplitFormatKey,
+    },
+    Tab {
+        key: ResplitFormatKey,
+    },
+    Break {
+        kind: rdocx_oxml::text::BreakType,
+        key: ResplitFormatKey,
+    },
+    Barrier(String),
+}
+
+#[derive(Clone, Debug, PartialEq)]
+struct ResplitValue {
+    atoms: Vec<ResplitAtom>,
+}
+
+fn resplit_effective_properties(
+    styles: &rdocx_oxml::styles::CT_Styles,
+    paragraph: Option<&rdocx_oxml::properties::CT_PPr>,
+    direct: Option<&rdocx_oxml::properties::CT_RPr>,
+) -> rdocx_oxml::properties::CT_RPr {
+    let mut effective = crate::style::resolve_run_properties(
+        paragraph.and_then(|properties| properties.style_id.as_deref()),
+        direct.and_then(|properties| properties.style_id.as_deref()),
+        styles,
+    );
+    if let Some(properties) = paragraph.and_then(|properties| properties.rpr.as_ref()) {
+        effective.merge_from(properties);
+    }
+    if let Some(properties) = direct {
+        effective.merge_from(properties);
+    }
+    effective
+}
+
+struct ResplitRunSourceFacts {
+    rpr_shape: Option<String>,
+    run_root_attrs: Vec<(String, String)>,
+}
+
+/// Inspect one physical run's scoped XML using namespace resolution for opaque
+/// root attributes, `<w:rPr>` shape (absent vs self-closing vs paired-empty vs
+/// opaque payload), opaque `<w:t>` attributes, foreign depth-1 elements, and
+/// comments/PIs. Returns `Ok(None)` when foreign elements, opaque text
+/// attributes, or XML comments/PIs disqualify coalescing.
+fn inspect_resplit_run_source(scoped: &str) -> Result<Option<ResplitRunSourceFacts>> {
+    let mut reader = NsReader::from_str(scoped);
+    let mut depth = 0usize;
+    let mut run_root_attrs = Vec::new();
+    let mut rpr_shape: Option<String> = None;
+    let mut in_rpr = false;
+    let mut rpr_has_children = false;
+    let mut rpr_start_pos = 0usize;
+    loop {
+        let before = reader.buffer_position() as usize;
+        let (ns, event) = reader
+            .read_resolved_event()
+            .map_err(|error| Error::Other(error.to_string()))?;
+        let is_word = matches!(ns, ResolveResult::Bound(Namespace(uri)) if uri == W_NS.as_bytes());
+        match event {
+            Event::Start(start) => {
+                let local = start.local_name();
+                if depth == 0 {
+                    if !is_word || local.as_ref() != b"r" {
+                        return Ok(None);
+                    }
+                    for attr in start.attributes() {
+                        let attr = attr.map_err(|error| Error::Other(error.to_string()))?;
+                        let key = attr.key.as_ref();
+                        if !crate::is_xmlns_attribute(key) {
+                            let k = String::from_utf8(key.to_vec()).map_err(utf8_error)?;
+                            let v = attr
+                                .normalized_value(XmlVersion::Implicit1_0)
+                                .map_err(|error| Error::Other(error.to_string()))?
+                                .into_owned();
+                            run_root_attrs.push((k, v));
+                        }
+                    }
+                    run_root_attrs.sort();
+                } else if depth == 1 {
+                    if !is_word {
+                        return Ok(None);
+                    }
+                    if local.as_ref() == b"rPr" {
+                        in_rpr = true;
+                        rpr_has_children = false;
+                        rpr_start_pos = before;
+                    } else if local.as_ref() == b"t" {
+                        for attr in start.attributes() {
+                            let attr = attr.map_err(|error| Error::Other(error.to_string()))?;
+                            let key = attr.key.as_ref();
+                            if !crate::is_xmlns_attribute(key) && key != b"xml:space" {
+                                return Ok(None);
+                            }
+                        }
+                    }
+                } else if in_rpr {
+                    rpr_has_children = true;
+                }
+                depth += 1;
+            }
+            Event::Empty(empty) => {
+                let local = empty.local_name();
+                if depth == 0 {
+                    if !is_word || local.as_ref() != b"r" {
+                        return Ok(None);
+                    }
+                    for attr in empty.attributes() {
+                        let attr = attr.map_err(|error| Error::Other(error.to_string()))?;
+                        let key = attr.key.as_ref();
+                        if !crate::is_xmlns_attribute(key) {
+                            let k = String::from_utf8(key.to_vec()).map_err(utf8_error)?;
+                            let v = attr
+                                .normalized_value(XmlVersion::Implicit1_0)
+                                .map_err(|error| Error::Other(error.to_string()))?
+                                .into_owned();
+                            run_root_attrs.push((k, v));
+                        }
+                    }
+                    run_root_attrs.sort();
+                } else if depth == 1 {
+                    if !is_word {
+                        return Ok(None);
+                    }
+                    if local.as_ref() == b"rPr" {
+                        let has_non_xmlns = empty.attributes().any(|a| {
+                            a.as_ref()
+                                .is_ok_and(|attr| !crate::is_xmlns_attribute(attr.key.as_ref()))
+                        });
+                        if has_non_xmlns {
+                            let after = reader.buffer_position() as usize;
+                            let Some(raw) = scoped.get(before..after) else {
+                                return Ok(None);
+                            };
+                            rpr_shape = Some(raw.to_owned());
+                        } else {
+                            rpr_shape = Some("self-closing".to_owned());
+                        }
+                    } else if local.as_ref() == b"t" {
+                        for attr in empty.attributes() {
+                            let attr = attr.map_err(|error| Error::Other(error.to_string()))?;
+                            let key = attr.key.as_ref();
+                            if !crate::is_xmlns_attribute(key) && key != b"xml:space" {
+                                return Ok(None);
+                            }
+                        }
+                    }
+                } else if in_rpr {
+                    rpr_has_children = true;
+                }
+            }
+            Event::End(end) => {
+                depth = depth.saturating_sub(1);
+                if in_rpr && depth == 1 && is_word && end.local_name().as_ref() == b"rPr" {
+                    let after = reader.buffer_position() as usize;
+                    let Some(raw_rpr) = scoped.get(rpr_start_pos..after) else {
+                        return Ok(None);
+                    };
+                    if !rpr_has_children {
+                        let mut open_reader = Reader::from_str(raw_rpr);
+                        let has_non_xmlns = matches!(
+                            open_reader.read_event(),
+                            Ok(Event::Start(ref s))
+                                if s.attributes().any(|a| {
+                                    a.as_ref().is_ok_and(|attr| {
+                                        !crate::is_xmlns_attribute(attr.key.as_ref())
+                                    })
+                                })
+                        );
+                        if has_non_xmlns {
+                            rpr_shape = Some(raw_rpr.to_owned());
+                        } else {
+                            rpr_shape = Some("paired-empty".to_owned());
+                        }
+                    } else {
+                        let mut open_reader = Reader::from_str(raw_rpr);
+                        let mut opaque_attrs = Vec::new();
+                        if let Ok(Event::Start(s)) = open_reader.read_event() {
+                            for attr in s.attributes().flatten() {
+                                if !crate::is_xmlns_attribute(attr.key.as_ref()) {
+                                    opaque_attrs.push((
+                                        String::from_utf8_lossy(attr.key.as_ref()).into_owned(),
+                                        attr.normalized_value(XmlVersion::Implicit1_0)
+                                            .map(|v| v.into_owned())
+                                            .unwrap_or_default(),
+                                    ));
+                                }
+                            }
+                        }
+                        opaque_attrs.sort();
+                        if !opaque_attrs.is_empty() {
+                            rpr_shape = Some(format!("attrs:{opaque_attrs:?}"));
+                        } else {
+                            rpr_shape = Some("populated".to_owned());
+                        }
+                    }
+                    in_rpr = false;
+                }
+            }
+            Event::Comment(_) | Event::PI(_) => return Ok(None),
+            Event::Eof => break,
+            _ => {}
+        }
+    }
+    Ok(Some(ResplitRunSourceFacts {
+        rpr_shape,
+        run_root_attrs,
+    }))
+}
+
+fn resplit_run_value(
+    runs: &[CT_R],
+    sources: &[Option<&RunSource>],
+    parent: Option<&rdocx_oxml::properties::CT_PPr>,
+    styles: &rdocx_oxml::styles::CT_Styles,
+    cuts: &[usize],
+    options: &ComparisonOptions,
+) -> Result<Option<ResplitValue>> {
+    let refs: Vec<&CT_R> = runs.iter().collect();
+    resplit_run_refs_value(&refs, sources, parent, styles, cuts, options)
+}
+
+fn resplit_values_equal(values: [&ResplitValue; 2]) -> bool {
+    values[0] == values[1]
+}
+
+fn resplit_control_equal(
+    original: &CT_Sdt,
+    edited: &CT_Sdt,
+    original_content: &[&SdtContent],
+    edited_content: &[&SdtContent],
+    metadata: &Metadata<'_>,
+) -> Result<bool> {
+    let Some([orig_styles, edit_styles]) = metadata.resplit_styles else {
+        return Ok(false);
+    };
+    let Some(orig_parent) = metadata.format_parent(std::ptr::from_ref(original) as usize) else {
+        return Ok(false);
+    };
+    let Some(edit_parent) = metadata.format_parent(std::ptr::from_ref(edited) as usize) else {
+        return Ok(false);
+    };
+    let direct_run_or_raw =
+        |content: &&SdtContent| matches!(content, SdtContent::Run(_) | SdtContent::RawXml(_));
+    if original_content.is_empty()
+        || edited_content.is_empty()
+        || !original_content.iter().all(direct_run_or_raw)
+        || !edited_content.iter().all(direct_run_or_raw)
+    {
+        return Ok(false);
+    }
+    struct ResplitControlSide<'c, 'm> {
+        runs: Vec<&'c CT_R>,
+        sources: Vec<Option<&'m RunSource>>,
+        cuts: Vec<usize>,
+        raws: Vec<&'c [u8]>,
+    }
+    fn collect_side<'c, 'm>(
+        content: &[&'c SdtContent],
+        metadata: &'m Metadata<'_>,
+    ) -> ResplitControlSide<'c, 'm> {
+        let mut runs = Vec::new();
+        let mut sources = Vec::new();
+        let mut cuts = Vec::new();
+        let mut raws = Vec::new();
+        for item in content {
+            match item {
+                SdtContent::Run(run) => {
+                    runs.push(run);
+                    sources.push(metadata.run_source(run));
+                }
+                SdtContent::RawXml(raw) => {
+                    cuts.push(runs.len());
+                    raws.push(raw.as_slice());
+                }
+                _ => unreachable!(),
+            }
+        }
+        ResplitControlSide {
+            runs,
+            sources,
+            cuts,
+            raws,
+        }
+    }
+    let orig = collect_side(original_content, metadata);
+    let edit = collect_side(edited_content, metadata);
+    if orig.raws != edit.raws || orig.runs.is_empty() || edit.runs.is_empty() {
+        return Ok(false);
+    }
+    let Some(v0) = resplit_run_refs_value(
+        &orig.runs,
+        &orig.sources,
+        orig_parent.as_ref(),
+        orig_styles,
+        &orig.cuts,
+        metadata.options,
+    )?
+    else {
+        return Ok(false);
+    };
+    let Some(v1) = resplit_run_refs_value(
+        &edit.runs,
+        &edit.sources,
+        edit_parent.as_ref(),
+        edit_styles,
+        &edit.cuts,
+        metadata.options,
+    )?
+    else {
+        return Ok(false);
+    };
+    Ok(resplit_values_equal([&v0, &v1]))
+}
+
+fn resplit_run_refs_value(
+    runs: &[&CT_R],
+    sources: &[Option<&RunSource>],
+    parent: Option<&rdocx_oxml::properties::CT_PPr>,
+    styles: &rdocx_oxml::styles::CT_Styles,
+    cuts: &[usize],
+    options: &ComparisonOptions,
+) -> Result<Option<ResplitValue>> {
+    if runs.len() != sources.len() {
+        return Ok(None);
+    }
+    let mut atoms = Vec::new();
+    for (index, (&run, source_opt)) in runs.iter().zip(sources).enumerate() {
+        for _ in cuts.iter().filter(|&&cut| cut == index) {
+            atoms.push(ResplitAtom::Barrier("raw-cut".to_owned()));
+        }
+        let Some(source) = source_opt else {
+            return Ok(None);
+        };
+        if source.owner != std::ptr::from_ref(run) as usize {
+            return Ok(None);
+        }
+        if !run.extra_xml.is_empty() || !run.alt_drawings.is_empty() {
+            return Ok(None);
+        }
+        let Some(ResplitRunSourceFacts {
+            rpr_shape,
+            run_root_attrs,
+        }) = inspect_resplit_run_source(&source.scoped)?
+        else {
+            return Ok(None);
+        };
+        let (direct, effective, rpr_shape) = if options.ignore_formatting {
+            (None, rdocx_oxml::properties::CT_RPr::default(), None)
+        } else {
+            (
+                run.properties.clone(),
+                resplit_effective_properties(styles, parent, run.properties.as_ref()),
+                rpr_shape,
+            )
+        };
+        let key = ResplitFormatKey {
+            direct,
+            effective,
+            rpr_shape,
+            run_root_attrs,
+        };
+        if run.content.is_empty() {
+            atoms.push(ResplitAtom::EmptyText { key });
+            continue;
+        }
+        for content in &run.content {
+            match content {
+                RunContent::Text(text) => {
+                    if text.text.is_empty() {
+                        atoms.push(ResplitAtom::EmptyText { key: key.clone() });
+                    } else if options.ignore_whitespace
+                        && text.text.chars().all(char::is_whitespace)
+                    {
+                        continue;
+                    } else if let Some(ResplitAtom::Text {
+                        text: prev_text,
+                        key: prev_key,
+                    }) = atoms.last_mut()
+                        && *prev_key == key
+                    {
+                        prev_text.push_str(&text.text);
+                    } else {
+                        atoms.push(ResplitAtom::Text {
+                            text: text.text.clone(),
+                            key: key.clone(),
+                        });
+                    }
+                }
+                RunContent::Tab => {
+                    atoms.push(ResplitAtom::Tab { key: key.clone() });
+                }
+                RunContent::Break(kind) => {
+                    atoms.push(ResplitAtom::Break {
+                        kind: *kind,
+                        key: key.clone(),
+                    });
+                }
+                _ => return Ok(None),
+            }
+        }
+    }
+    for _ in cuts.iter().filter(|&&cut| cut == runs.len()) {
+        atoms.push(ResplitAtom::Barrier("raw-cut".to_owned()));
+    }
+    Ok(Some(ResplitValue { atoms }))
 }
 
 fn coalesced_paragraphs_equal(
@@ -28867,6 +29870,28 @@ fn compare_control_from_xml(
         let edited_content = modeled_control_content(edited);
         let direct_run_or_raw =
             |content: &&SdtContent| matches!(content, SdtContent::Run(_) | SdtContent::RawXml(_));
+        if original_content.iter().all(direct_run_or_raw)
+            && edited_content.iter().all(direct_run_or_raw)
+            && (!original_content.is_empty() && !edited_content.is_empty())
+        {
+            let content_spans = direct_word_element_spans(original_xml, "sdtContent")?;
+            let content_span = content_spans.first().ok_or_else(|| {
+                Error::Other(format!(
+                    "comparison could not find inline-control content at {location}"
+                ))
+            })?;
+            let scoped_content = source_child(original_xml, content_span.clone())?;
+            let _ = modeled_control_source_spans(&original_content, scoped_content.as_str())?;
+            if resplit_control_equal(
+                original,
+                edited,
+                &original_content,
+                &edited_content,
+                metadata,
+            )? {
+                return Ok(original_xml.to_owned());
+            }
+        }
         if uses_attributed_run_path(metadata.options)
             && original_content.iter().all(direct_run_or_raw)
             && edited_content.iter().all(direct_run_or_raw)
@@ -31502,24 +32527,30 @@ fn tracked_field_result(
     let right_model = prepared_field_result_owner(fields[1], edited)?;
     let left = field_result_source_paragraph(original, scopes[0])?;
     let right = field_result_source_paragraph(edited, scopes[1])?;
-    let outer = fields
+    let outer_with_frame = fields
         .iter()
         .map(|field| {
             metadata
                 .source_frames
                 .iter()
+                .enumerate()
                 .rev()
-                .find_map(|frame| {
+                .find_map(|(frame_idx, frame)| {
                     frame
                         .field_occurrences
                         .get(&(std::ptr::from_ref(*field) as usize))
+                        .cloned()
+                        .map(|occ| (frame_idx, occ))
                 })
-                .cloned()
                 .ok_or_else(|| {
                     Error::Other("field result has no actual outer source occurrence".into())
                 })
         })
         .collect::<Result<Vec<_>>>()?;
+    let outer: Vec<FieldSourceOccurrence> = outer_with_frame
+        .iter()
+        .map(|(_, occ)| occ.clone())
+        .collect();
     if outer[0].input_role != 0 || outer[1].input_role != 1 || outer[0].story != outer[1].story {
         return Err(Error::Other(
             "field result outer occurrence association changed".into(),
@@ -31557,6 +32588,13 @@ fn tracked_field_result(
         result_sources
             .roots
             .insert(key, (source.clone(), scopes[role].clone()));
+        let mut import_remap = HashMap::new();
+        result_sources.copy_format_owner_from(
+            &metadata.source_frames[outer_with_frame[role].0],
+            std::ptr::from_ref(fields[role]) as usize,
+            key,
+            &mut import_remap,
+        );
         result_sources.paragraph(model, source)?;
     }
     let mut options = metadata.options.clone();
@@ -31564,6 +32602,56 @@ fn tracked_field_result(
     // paragraph ignore-formatting policy. The actual legal child owners recurse
     // through the existing qualified paragraph/control/hyperlink publishers.
     options.ignore_formatting = false;
+    if let Some([orig_styles, edit_styles]) = metadata.resplit_styles
+        && left_model.content_controls.is_empty()
+        && right_model.content_controls.is_empty()
+        && left_model.hyperlinks.is_empty()
+        && right_model.hyperlinks.is_empty()
+        && left_model.bookmark_markers.is_empty()
+        && right_model.bookmark_markers.is_empty()
+        && left_model.extra_xml.is_empty()
+        && right_model.extra_xml.is_empty()
+        && left_model.revisions.is_empty()
+        && right_model.revisions.is_empty()
+        && !left_model.runs.is_empty()
+        && !right_model.runs.is_empty()
+        && let (Some(orig_parent), Some(edit_parent)) = (
+            result_sources.format_parent(std::ptr::from_ref(&left_model) as usize),
+            result_sources.format_parent(std::ptr::from_ref(&right_model) as usize),
+        )
+    {
+        let left_sources: Vec<Option<&RunSource>> = left_model
+            .runs
+            .iter()
+            .map(|r| result_sources.runs.get(&(std::ptr::from_ref(r) as usize)))
+            .collect();
+        let right_sources: Vec<Option<&RunSource>> = right_model
+            .runs
+            .iter()
+            .map(|r| result_sources.runs.get(&(std::ptr::from_ref(r) as usize)))
+            .collect();
+        if let (Some(v0), Some(v1)) = (
+            resplit_run_value(
+                &left_model.runs,
+                &left_sources,
+                orig_parent.as_ref(),
+                orig_styles,
+                &[],
+                &options,
+            )?,
+            resplit_run_value(
+                &right_model.runs,
+                &right_sources,
+                edit_parent.as_ref(),
+                edit_styles,
+                &[],
+                &options,
+            )?,
+        ) && resplit_values_equal([&v0, &v1])
+        {
+            return Ok(original.to_owned());
+        }
+    }
     let mut inner = Metadata {
         author: metadata.author,
         timestamp: metadata.timestamp,
@@ -31580,6 +32668,7 @@ fn tracked_field_result(
             .cloned(),
         leaf_publications: Vec::new(),
         field_conversions: Vec::new(),
+        resplit_styles: metadata.resplit_styles,
     };
     let mut diagnostics = Vec::new();
     let result = compare_paragraph(
@@ -35369,6 +36458,31 @@ fn paired_run_replacement(
                 "comparison has no paired physical textbox source at {location}"
             )));
         }
+    } else if metadata.resplit_styles.is_some()
+        && original.properties == edited.properties
+        && let (Some(left), Some(right)) = (left_source.as_ref(), right_source.as_mut())
+        && let Some(hosts) = collect_paired_textbox_hosts(
+            [original, &inserted],
+            [left, &*right],
+            [left_selection, right_selection],
+            location,
+            TextBoxProjection::EquivalentResplit,
+        )?
+        && let Some(prepared) =
+            prepare_equivalent_textboxes(&hosts, [original, &inserted], metadata, location)?
+    {
+        projected = project_paired_textboxes_with_inventory(
+            &mut inserted,
+            original,
+            left,
+            right,
+            [left_selection, right_selection],
+            location,
+            metadata,
+            diagnostics,
+            Some(&mut projected_drawing),
+            (TextBoxProjection::EquivalentResplit, hosts, Some(prepared)),
+        )?;
     }
     let inserted_xml = publish_run_source(
         original,
@@ -35773,25 +36887,93 @@ fn policy_textbox_intervals(
 
 /// Actual role/slot provenance is retained while only admitted inner intervals
 /// change. No source occurrence is discovered by searching its payload bytes.
-fn project_paired_textboxes(
-    inserted: &mut CT_R,
-    original: &CT_R,
-    left: &RunSource,
-    right: &mut RunSource,
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum TextBoxProjection {
+    IgnoreFormatting,
+    EquivalentResplit,
+}
+
+type TextboxIntervalEntry = (
+    Range<usize>,
+    NamespaceBindings,
+    Vec<(String, String, usize)>,
+    Option<Range<usize>>,
+);
+
+struct PairedTextboxHost {
+    role: RunHostRole,
+    selection_member: usize,
+    source_span: Range<usize>,
+    scoped: String,
+    boxes: Vec<TextboxIntervalEntry>,
+}
+
+struct PreparedTextboxBox {
+    host_index: usize,
+    box_index: usize,
+    inner: [Range<usize>; 2],
+    content: [String; 2],
+}
+
+fn resplit_body_values(
+    model: &CT_Document,
+    sources: &SourceSnapshots,
+    styles: &rdocx_oxml::styles::CT_Styles,
+    options: &ComparisonOptions,
+) -> Result<Option<Vec<ResplitValue>>> {
+    let mut values = Vec::with_capacity(model.body.content.len());
+    for item in &model.body.content {
+        let BodyContent::Paragraph(paragraph) = item.as_ref() else {
+            return Ok(None);
+        };
+        if !paragraph.content_controls.is_empty()
+            || !paragraph.hyperlinks.is_empty()
+            || !paragraph.bookmark_markers.is_empty()
+            || !paragraph.comment_ranges.is_empty()
+            || !paragraph.revisions.is_empty()
+            || paragraph
+                .extra_xml
+                .iter()
+                .any(|(pos, raw)| !CT_P::raw_is_root_attributes(*pos, raw))
+        {
+            return Ok(None);
+        }
+        let Some(parent) = sources.format_parent(std::ptr::from_ref(paragraph.as_ref()) as usize)
+        else {
+            return Ok(None);
+        };
+        let run_sources: Vec<Option<&RunSource>> = paragraph
+            .runs
+            .iter()
+            .map(|r| sources.runs.get(&(std::ptr::from_ref(r) as usize)))
+            .collect();
+        let Some(value) = resplit_run_value(
+            &paragraph.runs,
+            &run_sources,
+            parent.as_ref(),
+            styles,
+            &[],
+            options,
+        )?
+        else {
+            return Ok(None);
+        };
+        values.push(value);
+    }
+    Ok(Some(values))
+}
+
+fn collect_paired_textbox_hosts(
+    runs: [&CT_R; 2],
+    sources: [&RunSource; 2],
     selections: [RunSourceSelection<'_>; 2],
     location: &str,
-    metadata: &mut Metadata<'_>,
-    diagnostics: &mut Vec<ComparisonDiagnostic>,
-    continuation: Option<&mut Option<ProjectedDrawingContinuation>>,
-) -> Result<bool> {
-    let continuation = continuation.map(|output| {
-        *output = None;
-        output
-    });
+    policy: TextBoxProjection,
+) -> Result<Option<[Vec<PairedTextboxHost>; 2]>> {
     let mut hosts = [Vec::new(), Vec::new()];
     for side in 0..2 {
-        let source = if side == 0 { left } else { &*right };
-        let model = if side == 0 { original } else { &*inserted };
+        let source = sources[side];
+        let model = runs[side];
         for (selected_index, &(local, ordinal, boundary)) in selections[side].0.iter().enumerate() {
             let (span, actual_boundary, _) = source
                 .raw_slots
@@ -35830,19 +37012,19 @@ fn project_paired_textboxes(
             let closed = source_child(&source.scoped, span.clone())?;
             let boxes = policy_textbox_intervals(&closed)?;
             if !boxes.is_empty() {
-                hosts[side].push((
-                    RunHostRole::Raw(local, ordinal),
-                    selected_index,
-                    span.clone(),
-                    closed,
+                hosts[side].push(PairedTextboxHost {
+                    role: RunHostRole::Raw(local, ordinal),
+                    selection_member: selected_index,
+                    source_span: span.clone(),
+                    scoped: closed,
                     boxes,
-                ));
+                });
             }
         }
     }
     for side in 0..2 {
-        let source = if side == 0 { left } else { &*right };
-        let model = if side == 0 { original } else { &*inserted };
+        let source = sources[side];
+        let model = runs[side];
         for (local, ordinal) in selections[side].1.iter().enumerate() {
             if !matches!(model.content.get(local), Some(RunContent::Drawing(drawing)) if drawing.anchor.as_ref().and_then(|anchor| anchor.shape.as_ref()).is_some_and(|shape| shape.text_body.is_some() || !shape.text.is_empty()))
             {
@@ -35863,19 +37045,19 @@ fn project_paired_textboxes(
             let closed = source_child(&source.scoped, span.clone())?;
             let boxes = policy_textbox_intervals(&closed)?;
             if !boxes.is_empty() {
-                hosts[side].push((
-                    RunHostRole::Typed(local, ordinal),
-                    local,
-                    span,
-                    closed,
+                hosts[side].push(PairedTextboxHost {
+                    role: RunHostRole::Typed(local, ordinal),
+                    selection_member: local,
+                    source_span: span,
+                    scoped: closed,
                     boxes,
-                ));
+                });
             }
         }
-        hosts[side].sort_by_key(|host| host.2.start);
+        hosts[side].sort_by_key(|host| host.source_span.start);
     }
     for (side, side_hosts) in hosts.iter().enumerate() {
-        let model = if side == 0 { original } else { &*inserted };
+        let model = runs[side];
         for (local, encoded) in model.extra_xml_positions.iter().enumerate() {
             if CT_R::raw_child_has_alternate_content_drawing(*encoded) {
                 let index = model.extra_xml_positions[..local]
@@ -35890,8 +37072,11 @@ fn project_paired_textboxes(
                     .is_some_and(|shape| shape.text_body.is_some())
                     && !side_hosts
                         .iter()
-                        .any(|host| matches!(host.0, RunHostRole::Raw(slot, _) if slot == local))
+                        .any(|host| matches!(host.role, RunHostRole::Raw(slot, _) if slot == local))
                 {
+                    if policy == TextBoxProjection::EquivalentResplit {
+                        return Ok(None);
+                    }
                     return Err(Error::Other(format!(
                         "comparison cannot establish selected compatibility body source at {location}"
                     )));
@@ -35902,8 +37087,11 @@ fn project_paired_textboxes(
             if matches!(content, RunContent::Drawing(drawing) if drawing.anchor.as_ref().and_then(|anchor| anchor.shape.as_ref()).is_some_and(|shape| shape.text_body.is_some() || !shape.text.is_empty()))
                 && !side_hosts
                     .iter()
-                    .any(|host| matches!(host.0, RunHostRole::Typed(index, _) if index == local))
+                    .any(|host| matches!(host.role, RunHostRole::Typed(index, _) if index == local))
             {
+                if policy == TextBoxProjection::EquivalentResplit {
+                    return Ok(None);
+                }
                 return Err(Error::Other(format!(
                     "comparison cannot establish a physical typed textbox source at {location}"
                 )));
@@ -35911,53 +37099,74 @@ fn project_paired_textboxes(
         }
     }
     if hosts.iter().all(Vec::is_empty) {
-        return Ok(false);
+        return Ok(None);
     }
     if hosts[0].len() != hosts[1].len() {
+        if policy == TextBoxProjection::EquivalentResplit {
+            return Ok(None);
+        }
         return Err(Error::Other(format!(
             "comparison cannot pair textbox source slots at {location}"
         )));
     }
-    // Borrow only the one actual complete typed outer host. The returned
-    // ranges are copied from these selected operands, never found by value.
-    let selected_drawing = hosts[0]
-        .first()
-        .zip(hosts[1].first())
-        .filter(|(a, b)| {
-            hosts[0].len() == 1
-                && hosts[1].len() == 1
-                && a.0 == b.0
-                && matches!(a.0, RunHostRole::Typed(0, 0) | RunHostRole::Raw(0, 0))
-                && a.4.len() == 1
-                && b.4.len() == 1
+    Ok(Some(hosts))
+}
+
+fn textbox_body_source_facts(
+    model: &CT_Document,
+    source: &SourceSnapshots,
+    options: &ComparisonOptions,
+) -> Result<Vec<BTreeMap<String, Vec<Vec<String>>>>> {
+    let mut facts = model
+        .body
+        .content
+        .iter()
+        .map(|content| {
+            Ok(SourceMetadata::body(content, source, options)?
+                .facts
+                .into_iter()
+                .map(|(kind, records)| {
+                    (
+                        kind,
+                        records.into_iter().map(|(_, _, facts)| facts).collect(),
+                    )
+                })
+                .collect())
         })
-        .map(|(a, b)| (a.0, left.owner, right.owner, a.2.clone(), b.2.clone()));
-    let mut replacements = Vec::new();
-    for (left_host, right_host) in hosts[0].iter().zip(&hosts[1]) {
-        if std::mem::discriminant(&left_host.0) != std::mem::discriminant(&right_host.0)
-            || left_host.1 != right_host.1
-            || left_host.4.len() != right_host.4.len()
+        .collect::<Result<Vec<BTreeMap<String, Vec<Vec<String>>>>>>()?;
+    facts.retain(|facts| !facts.is_empty());
+    Ok(facts)
+}
+
+fn prepare_equivalent_textboxes(
+    hosts: &[Vec<PairedTextboxHost>; 2],
+    _runs: [&CT_R; 2],
+    metadata: &Metadata<'_>,
+    location: &str,
+) -> Result<Option<Vec<PreparedTextboxBox>>> {
+    let Some([orig_styles, edit_styles]) = metadata.resplit_styles else {
+        return Ok(None);
+    };
+    let mut prepared = Vec::new();
+    for (host_index, (left_host, right_host)) in hosts[0].iter().zip(&hosts[1]).enumerate() {
+        if std::mem::discriminant(&left_host.role) != std::mem::discriminant(&right_host.role)
+            || left_host.selection_member != right_host.selection_member
+            || left_host.boxes.len() != right_host.boxes.len()
         {
-            return Err(Error::Other(format!(
-                "comparison has ambiguous textbox source ownership at {location}"
-            )));
+            return Ok(None);
         }
-        let mut derived = right_host.3.clone();
-        let mut inner_replacements = Vec::new();
-        for (left_box, right_box) in left_host.4.iter().zip(&right_host.4) {
+        for (box_index, (left_box, right_box)) in
+            left_host.boxes.iter().zip(&right_host.boxes).enumerate()
+        {
             if left_box.2 != right_box.2 {
                 return Err(Error::Other(format!(
                     "comparison changed a qualified textbox owner path at {location}"
                 )));
             }
-            let left_xml = &left_host.3[left_box.0.clone()];
-            let right_xml = &right_host.3[right_box.0.clone()];
+            let left_xml = &left_host.scoped[left_box.0.clone()];
+            let right_xml = &right_host.scoped[right_box.0.clone()];
             let left_inner = element_inner_range_any_prefix(left_xml, "txbxContent")?;
             let right_inner = element_inner_range_any_prefix(right_xml, "txbxContent")?;
-            let used = metadata.ids.used.clone();
-            let local_binding = metadata.ids.local_word_binding;
-            // The qualified host already supplies the actual ancestor scope.
-            // Closing a retained p here would turn extraction into authored bytes.
             let left_content = left_xml[left_inner.clone()].to_owned();
             let right_content = right_xml[right_inner.clone()].to_owned();
             let left_model = story_document(&left_content, &left_box.1)?;
@@ -35986,43 +37195,229 @@ fn project_paired_textboxes(
                 || !right_sources.shared_root_facts.is_empty())
                 && left_content != right_content
             {
-                return Err(Error::Other(format!(
-                    "comparison cannot prove significant shared field run-root correspondence at {location}/textbox-slot[{}]",
-                    right_host.1
-                )));
+                return Ok(None);
             }
-            let facts = |model: &CT_Document,
-                         source: &SourceSnapshots|
-             -> Result<Vec<BTreeMap<String, Vec<Vec<String>>>>> {
-                let mut facts = model
-                    .body
-                    .content
-                    .iter()
-                    .map(|content| {
-                        Ok(SourceMetadata::body(content, source, metadata.options)?
-                            .facts
-                            .into_iter()
-                            .map(|(kind, records)| {
-                                (
-                                    kind,
-                                    records.into_iter().map(|(_, _, facts)| facts).collect(),
-                                )
-                            })
-                            .collect())
-                    })
-                    .collect::<Result<Vec<BTreeMap<String, Vec<Vec<String>>>>>>()?;
-                facts.retain(|facts| !facts.is_empty());
-                Ok(facts)
+            if textbox_body_source_facts(&left_model, &left_sources, metadata.options)?
+                != textbox_body_source_facts(&right_model, &right_sources, metadata.options)?
+            {
+                return Ok(None);
+            }
+            let Some(v0) =
+                resplit_body_values(&left_model, &left_sources, orig_styles, metadata.options)?
+            else {
+                return Ok(None);
             };
-            if facts(&left_model, &left_sources)? != facts(&right_model, &right_sources)? {
+            let Some(v1) =
+                resplit_body_values(&right_model, &right_sources, edit_styles, metadata.options)?
+            else {
+                return Ok(None);
+            };
+            if v0 != v1 || left_model.body.content.len() != right_model.body.content.len() {
+                return Ok(None);
+            }
+            for (l_item, r_item) in left_model
+                .body
+                .content
+                .iter()
+                .zip(&right_model.body.content)
+            {
+                match (l_item.as_ref(), r_item.as_ref()) {
+                    (BodyContent::Paragraph(lp), BodyContent::Paragraph(rp)) => {
+                        if lp.properties != rp.properties {
+                            return Ok(None);
+                        }
+                    }
+                    _ => return Ok(None),
+                }
+            }
+            prepared.push(PreparedTextboxBox {
+                host_index,
+                box_index,
+                inner: [left_inner, right_inner],
+                content: [left_content, right_content],
+            });
+        }
+    }
+    Ok((!prepared.is_empty()).then_some(prepared))
+}
+
+#[allow(clippy::too_many_arguments)]
+fn project_paired_textboxes(
+    inserted: &mut CT_R,
+    original: &CT_R,
+    left: &RunSource,
+    right: &mut RunSource,
+    selections: [RunSourceSelection<'_>; 2],
+    location: &str,
+    metadata: &mut Metadata<'_>,
+    diagnostics: &mut Vec<ComparisonDiagnostic>,
+    continuation: Option<&mut Option<ProjectedDrawingContinuation>>,
+) -> Result<bool> {
+    let Some(hosts) = collect_paired_textbox_hosts(
+        [original, inserted],
+        [left, &*right],
+        selections,
+        location,
+        TextBoxProjection::IgnoreFormatting,
+    )?
+    else {
+        return Ok(false);
+    };
+    project_paired_textboxes_with_inventory(
+        inserted,
+        original,
+        left,
+        right,
+        selections,
+        location,
+        metadata,
+        diagnostics,
+        continuation,
+        (TextBoxProjection::IgnoreFormatting, hosts, None),
+    )
+}
+
+#[allow(clippy::too_many_arguments)]
+fn project_paired_textboxes_with_inventory(
+    inserted: &mut CT_R,
+    _original: &CT_R,
+    left: &RunSource,
+    right: &mut RunSource,
+    _selections: [RunSourceSelection<'_>; 2],
+    location: &str,
+    metadata: &mut Metadata<'_>,
+    diagnostics: &mut Vec<ComparisonDiagnostic>,
+    continuation: Option<&mut Option<ProjectedDrawingContinuation>>,
+    projection: (
+        TextBoxProjection,
+        [Vec<PairedTextboxHost>; 2],
+        Option<Vec<PreparedTextboxBox>>,
+    ),
+) -> Result<bool> {
+    let (policy, hosts, prepared_boxes) = projection;
+    let mut prepared_iter = prepared_boxes.map(Vec::into_iter);
+    let continuation = continuation.map(|output| {
+        *output = None;
+        output
+    });
+    // Borrow only the one actual complete typed outer host. The returned
+    // ranges are copied from these selected operands, never found by value.
+    let selected_drawing = hosts[0]
+        .first()
+        .zip(hosts[1].first())
+        .filter(|(a, b)| {
+            hosts[0].len() == 1
+                && hosts[1].len() == 1
+                && a.role == b.role
+                && matches!(a.role, RunHostRole::Typed(0, 0) | RunHostRole::Raw(0, 0))
+                && a.boxes.len() == 1
+                && b.boxes.len() == 1
+        })
+        .map(|(a, b)| {
+            (
+                a.role,
+                left.owner,
+                right.owner,
+                a.source_span.clone(),
+                b.source_span.clone(),
+            )
+        });
+    let mut replacements = Vec::new();
+    for (host_index, (left_host, right_host)) in hosts[0].iter().zip(&hosts[1]).enumerate() {
+        if std::mem::discriminant(&left_host.role) != std::mem::discriminant(&right_host.role)
+            || left_host.selection_member != right_host.selection_member
+            || left_host.boxes.len() != right_host.boxes.len()
+        {
+            return Err(Error::Other(format!(
+                "comparison has ambiguous textbox source ownership at {location}"
+            )));
+        }
+        let mut derived = right_host.scoped.clone();
+        let mut inner_replacements = Vec::new();
+        for (box_index, (left_box, right_box)) in
+            left_host.boxes.iter().zip(&right_host.boxes).enumerate()
+        {
+            if left_box.2 != right_box.2 {
                 return Err(Error::Other(format!(
-                    "comparison cannot revise significant source metadata at {location}/textbox-slot[{}]",
-                    right_host.1
+                    "comparison changed a qualified textbox owner path at {location}"
                 )));
             }
+            let left_xml = &left_host.scoped[left_box.0.clone()];
+            let right_xml = &right_host.scoped[right_box.0.clone()];
+            let (left_inner, right_inner, left_content, right_content);
+            if let Some(iter) = prepared_iter.as_mut() {
+                let record = iter.next().ok_or_else(|| {
+                    Error::Other(format!(
+                        "prepared equivalent textbox record missing at {location}"
+                    ))
+                })?;
+                if record.host_index != host_index || record.box_index != box_index {
+                    return Err(Error::Other(format!(
+                        "prepared equivalent textbox record order diverged at {location}"
+                    )));
+                }
+                let PreparedTextboxBox {
+                    inner: [li, ri],
+                    content: [lc, rc],
+                    ..
+                } = record;
+                left_inner = li;
+                right_inner = ri;
+                left_content = lc;
+                right_content = rc;
+            } else {
+                left_inner = element_inner_range_any_prefix(left_xml, "txbxContent")?;
+                right_inner = element_inner_range_any_prefix(right_xml, "txbxContent")?;
+                // The qualified host already supplies the actual ancestor scope.
+                // Closing a retained p here would turn extraction into authored bytes.
+                left_content = left_xml[left_inner.clone()].to_owned();
+                right_content = right_xml[right_inner.clone()].to_owned();
+                let left_model = story_document(&left_content, &left_box.1)?;
+                let right_model = story_document(&right_content, &right_box.1)?;
+                let mut left_sources = SourceSnapshots::default();
+                let mut right_sources = SourceSnapshots::default();
+                left_sources.body(
+                    &left_model,
+                    (
+                        &left_content,
+                        &story_content_spans(&left_content, &left_box.1)?,
+                        &left_box.1,
+                    ),
+                    &HeldRevisions::default(),
+                )?;
+                right_sources.body(
+                    &right_model,
+                    (
+                        &right_content,
+                        &story_content_spans(&right_content, &right_box.1)?,
+                        &right_box.1,
+                    ),
+                    &HeldRevisions::default(),
+                )?;
+                if (!left_sources.shared_root_facts.is_empty()
+                    || !right_sources.shared_root_facts.is_empty())
+                    && left_content != right_content
+                {
+                    return Err(Error::Other(format!(
+                        "comparison cannot prove significant shared field run-root correspondence at {location}/textbox-slot[{}]",
+                        right_host.selection_member
+                    )));
+                }
+                if textbox_body_source_facts(&left_model, &left_sources, metadata.options)?
+                    != textbox_body_source_facts(&right_model, &right_sources, metadata.options)?
+                {
+                    return Err(Error::Other(format!(
+                        "comparison cannot revise significant source metadata at {location}/textbox-slot[{}]",
+                        right_host.selection_member
+                    )));
+                }
+            }
+            let used = metadata.ids.used.clone();
+            let local_binding = metadata.ids.local_word_binding;
             let outer_leaves = std::mem::take(&mut metadata.leaf_publications);
             let outer_capture = std::mem::replace(&mut metadata.leaf_capture, true);
-            let paired_location = format!("{location}/textbox-slot[{}]", right_host.1);
+            let paired_location =
+                format!("{location}/textbox-slot[{}]", right_host.selection_member);
             let outer_field_story = metadata.paired_field_story.replace(paired_location.clone());
             // This comparison is a policy probe, not a physical story publisher.
             // Restore the actual outer seat before propagating the inner Result.
@@ -36145,8 +37540,12 @@ fn project_paired_textboxes(
                     "textbox projection changed held revision source at {location}"
                 )));
             }
-            let mut projected = extract_body_inner(&resolved)?.to_owned();
-            if temporary.is_empty() {
+            let mut projected = if policy == TextBoxProjection::EquivalentResplit {
+                left_content.clone()
+            } else {
+                extract_body_inner(&resolved)?.to_owned()
+            };
+            if policy == TextBoxProjection::IgnoreFormatting && temporary.is_empty() {
                 // The unchanged owners still come from the original frame.
                 // Remove only closure introduced on their extraction roots.
                 let original_inner = &left_xml[left_inner];
@@ -36203,16 +37602,16 @@ fn project_paired_textboxes(
             derived.replace_range(span, &projected);
         }
         // Closure belongs to extraction, not to the retained edited host root.
-        let actual = &right.scoped[right_host.2.clone()];
+        let actual = &right.scoped[right_host.source_span.clone()];
         let context = root_namespace_bindings(&right.scoped, "r", &right.parent)?;
         let derived = restore_extracted_root(&derived, actual, &context)?;
         #[cfg(test)]
         policy_diagnostic(
             "derived_host",
-            serde_json::json!({"location":location,"before_splice":right_host.3,"derived":derived,
-            "actual_template":actual,"destination_context":context,"typed":matches!(right_host.0,RunHostRole::Typed(..))}),
+            serde_json::json!({"location":location,"before_splice":right_host.scoped,"derived":derived,
+            "actual_template":actual,"destination_context":context,"typed":matches!(right_host.role,RunHostRole::Typed(..))}),
         );
-        match right_host.0 {
+        match right_host.role {
             RunHostRole::Raw(local, _) => {
                 inserted.extra_xml[local] = derived.as_bytes().to_vec();
                 if CT_R::raw_child_has_alternate_content_drawing(
@@ -36272,7 +37671,7 @@ fn project_paired_textboxes(
                 inserted.content[local] = RunContent::Drawing(drawing);
             }
         }
-        replacements.push((right_host.2.clone(), derived, right_host.0));
+        replacements.push((right_host.source_span.clone(), derived, right_host.role));
     }
     // Every original slot keeps its ordinal/boundary. Only its physical range
     // moves when an admitted inner interval changes length.
@@ -39635,6 +41034,7 @@ mod tests {
                     paired_field_story: None,
                     leaf_publications: Vec::new(),
                     field_conversions: Vec::new(),
+                    resplit_styles: None,
                 };
                 let mut diagnostics = Vec::new();
                 paragraph_properties_xml(
@@ -39726,6 +41126,7 @@ mod tests {
                 paired_field_story: None,
                 leaf_publications: Vec::new(),
                 field_conversions: Vec::new(),
+                resplit_styles: None,
             };
             let earlier = ComparisonDiagnostic {
                 location: "earlier".into(),
@@ -39929,6 +41330,7 @@ mod tests {
                     paired_field_story: None,
                     leaf_publications: Vec::new(),
                     field_conversions: Vec::new(),
+                    resplit_styles: None,
                 };
                 let mut diagnostics = Vec::new();
                 let unchanged = compare_complex_paragraph(
@@ -40005,6 +41407,7 @@ mod tests {
             paired_field_story: None,
             leaf_publications: Vec::new(),
             field_conversions: Vec::new(),
+            resplit_styles: None,
         };
         let earlier = ComparisonDiagnostic {
             location: "earlier".into(),
@@ -41920,6 +43323,7 @@ mod tests {
             paired_field_story: None,
             leaf_publications: Vec::new(),
             field_conversions: Vec::new(),
+            resplit_styles: None,
         };
         let staged = paragraph_children_xml(paragraph, false, &metadata, None).unwrap();
         let destination = vec![("xmlns:w".into(), W_NS.into())];
@@ -42039,6 +43443,7 @@ mod tests {
                 paired_field_story: None,
                 leaf_publications: Vec::new(),
                 field_conversions: Vec::new(),
+                resplit_styles: None,
             }
         };
         let publish = |destination| {
@@ -42126,6 +43531,7 @@ mod tests {
             paired_field_story: None,
             leaf_publications: Vec::new(),
             field_conversions: Vec::new(),
+            resplit_styles: None,
         };
         let staged = paragraph_children_xml(&paragraph, false, &metadata, None).unwrap();
         let mut stage =
@@ -42213,6 +43619,7 @@ mod tests {
                 paired_field_story: None,
                 leaf_publications: Vec::new(),
                 field_conversions: Vec::new(),
+                resplit_styles: None,
             };
             // Exercise the same selected Whole preparation, not early deletion.
             let staged = paragraph_children_xml(paragraph, false, &metadata, None).unwrap();
@@ -42569,6 +43976,7 @@ mod tests {
                 paired_field_story: None,
                 leaf_publications: Vec::new(),
                 field_conversions: Vec::new(),
+                resplit_styles: None,
             };
             let before = paragraph.as_ref().clone();
             let staged = paragraph_children_xml(paragraph, false, &metadata, None).unwrap();
@@ -42858,6 +44266,7 @@ mod tests {
                     paired_field_story: None,
                     leaf_publications: Vec::new(),
                     field_conversions: Vec::new(),
+                    resplit_styles: None,
                 };
                 let tracked = compare_body(
                     [&original, &edited],
@@ -43264,6 +44673,7 @@ mod tests {
                 paired_field_story: None,
                 leaf_publications: Vec::new(),
                 field_conversions: Vec::new(),
+                resplit_styles: None,
             };
             let tracked = compare_body(
                 [&original, &edited],
@@ -43576,6 +44986,7 @@ mod tests {
             paired_field_story: None,
             leaf_publications: Vec::new(),
             field_conversions: Vec::new(),
+            resplit_styles: None,
         };
         let before = plain.clone();
         let inserted = inserted_paragraph(&plain, &mut metadata, None).unwrap();
@@ -43777,6 +45188,7 @@ mod tests {
                 paired_field_story: None,
                 leaf_publications: Vec::new(),
                 field_conversions: Vec::new(),
+                resplit_styles: None,
             };
             let tracked = compare_body(
                 [&original, &edited],
@@ -44040,6 +45452,7 @@ mod tests {
                 paired_field_story: None,
                 leaf_publications: Vec::new(),
                 field_conversions: Vec::new(),
+                resplit_styles: None,
             };
             let BodyContent::Paragraph(paragraph) = edited.document.body.content[2].as_ref() else {
                 unreachable!()
@@ -44391,6 +45804,7 @@ mod tests {
             paired_field_story: None,
             leaf_publications: Vec::new(),
             field_conversions: Vec::new(),
+            resplit_styles: None,
         };
         assert!(ordinary_whole_owner(opening, &metadata));
         assert!(ordinary_whole_owner(paragraph, &metadata));
@@ -48275,6 +49689,7 @@ mod tests {
                 paired_field_story: None,
                 leaf_publications: Vec::new(),
                 field_conversions: Vec::new(),
+                resplit_styles: None,
             };
             if variant == "older-frame" {
                 metadata.source_frames.push(SourceSnapshots::default());
@@ -48548,6 +49963,7 @@ mod tests {
             paired_field_story: None,
             leaf_publications: Vec::new(),
             field_conversions: Vec::new(),
+            resplit_styles: None,
         };
         let result =
             source_qualified_bookmark_noop(&models[0], &models[1], Some(&source[0]), &metadata)
@@ -49419,6 +50835,7 @@ mod tests {
                 paired_field_story: None,
                 leaf_publications: Vec::new(),
                 field_conversions: Vec::new(),
+                resplit_styles: None,
             };
             metadata.ids.drawing_part = Some(original.doc_part_name.clone());
             metadata.ids.drawing_allocator = Some(
@@ -52451,6 +53868,7 @@ mod tests {
             paired_field_story: None,
             leaf_publications: Vec::new(),
             field_conversions: Vec::new(),
+            resplit_styles: None,
         };
         let origins = Some([(ap.as_ref(), ar), (bp.as_ref(), br)]);
         let selections = [
@@ -53346,6 +54764,7 @@ mod tests {
                     paired_field_story: None,
                     leaf_publications: Vec::new(),
                     field_conversions: Vec::new(),
+                    resplit_styles: None,
                 };
                 if case == "missing-frame" {
                     metadata.source_frames.clear();
@@ -55567,6 +56986,7 @@ mod tests {
             paired_field_story: None,
             leaf_publications: Vec::new(),
             field_conversions: Vec::new(),
+            resplit_styles: None,
         };
         super::bind_note_reference_revisions(
             &mut document,
@@ -55696,6 +57116,7 @@ mod tests {
             vec![super::GuardItem {
                 content: "Drawing(CT_Drawing { huge model })".to_owned(),
                 property_markers: Vec::new(),
+                resplit: None,
                 hosts: Vec::new(),
                 fields: Vec::new(),
                 field_observations: Vec::new(),
@@ -55707,6 +57128,7 @@ mod tests {
             vec![super::GuardItem {
                 content: "different".to_owned(),
                 property_markers: Vec::new(),
+                resplit: None,
                 hosts: Vec::new(),
                 fields: Vec::new(),
                 field_observations: Vec::new(),
@@ -56494,6 +57916,7 @@ mod tests {
                 paired_field_story: None,
                 leaf_publications: Vec::new(),
                 field_conversions: Vec::new(),
+                resplit_styles: None,
             };
             let replacement = paired_run_replacement(
                 [&left.runs[0], &right.runs[0]],
@@ -58308,6 +59731,7 @@ mod tests {
                         paired_field_story: None,
                         leaf_publications: Vec::new(),
                         field_conversions: Vec::new(),
+                        resplit_styles: None,
                     };
                     let replacement = paired_run_replacement(
                         [&left.runs[0], &right.runs[0]],
@@ -59786,6 +61210,7 @@ mod tests {
                 paired_field_story: None,
                 leaf_publications: Vec::new(),
                 field_conversions: Vec::new(),
+                resplit_styles: None,
             };
             let left =
                 std::str::from_utf8(original.package.get_part(&original.doc_part_name).unwrap())
@@ -60058,6 +61483,7 @@ mod tests {
                         paired_field_story: None,
                         leaf_publications: Vec::new(),
                         field_conversions: Vec::new(),
+                        resplit_styles: None,
                     };
                     let mut sources = SourceSnapshots {
                         story: "body".into(),
@@ -60283,6 +61709,7 @@ mod tests {
                     paired_field_story: None,
                     leaf_publications: Vec::new(),
                     field_conversions: Vec::new(),
+                    resplit_styles: None,
                 };
                 let left_xml = original.package.get_part(&original.doc_part_name).unwrap();
                 let right_xml = edited.package.get_part(&edited.doc_part_name).unwrap();
@@ -62251,6 +63678,7 @@ mod tests {
                 paired_field_story: None,
                 leaf_publications: Vec::new(),
                 field_conversions: Vec::new(),
+                resplit_styles: None,
             };
             for (role, ((model, content, bindings, base), document)) in
                 [(&left, &original), (&right, &edited)]
@@ -64496,6 +65924,7 @@ mod tests {
             paired_field_story: None,
             leaf_publications: Vec::new(),
             field_conversions: Vec::new(),
+            resplit_styles: None,
         };
         let left_xml = format!(
             r#"<w:p xmlns:w="{W_NS}" xmlns:x="urn:producer"><w:r><w:t x:slot="owned">Old</w:t></w:r></w:p>"#
@@ -72808,6 +74237,7 @@ mod tests {
             paired_field_story: None,
             leaf_publications: Vec::new(),
             field_conversions: Vec::new(),
+            resplit_styles: None,
         };
         let old = [Some(&models[0])];
         let new = [Some(&models[1])];
@@ -73595,6 +75025,7 @@ mod tests {
                     paired_field_story: None,
                     leaf_publications: Vec::new(),
                     field_conversions: Vec::new(),
+                    resplit_styles: None,
                 };
                 let proof = make_metadata();
                 let source = [
@@ -73786,6 +75217,7 @@ mod tests {
                     paired_field_story: None,
                     leaf_publications: Vec::new(),
                     field_conversions: Vec::new(),
+                    resplit_styles: None,
                 };
                 for (side, document) in documents.iter().enumerate() {
                     let BodyContent::Paragraph(paragraph) =
@@ -78667,6 +80099,7 @@ mod tests {
             paired_field_story: None,
             leaf_publications: Vec::new(),
             field_conversions: Vec::new(),
+            resplit_styles: None,
         };
         let mut diagnostics = Vec::new();
         let xml = section_properties_xml(

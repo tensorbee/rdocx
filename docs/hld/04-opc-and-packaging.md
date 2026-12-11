@@ -2124,6 +2124,12 @@ owners, supported direct `CT_RPr` deltas publish through the persisted
 three-state `rPrChange` compositor using the actual parent namespace bindings,
 original opaque property payload and disjoint source-span splicing while
 preserving atomic rollback on any child-control or correlation error.
+When split runs inside a qualified inline control, cached Field result or
+paired VML/DrawingML textbox match in decoded text, direct `CT_RPr`, resolved
+effective properties and physical source residual shape (`None` versus
+self-closing `<w:rPr/>`, paired-empty `<w:rPr></w:rPr>`, opaque root/text
+attributes and raw cuts), comparison retains the exact original owner XML bytes
+with zero revision IDs while preserving all existing checked reads and errors.
 
 The section's existing operation-work loan records completed application-owned
 namespace strings, descriptors and actual capacity growth at their producers.
