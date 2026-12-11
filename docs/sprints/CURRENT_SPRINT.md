@@ -47,11 +47,16 @@
 | F-X413b | Close all 15 penalized hostile-input cells on neurotic_docx_bench bombs_2612 | L | done |  |
 | F-X413c | Close clean-document layout, font-metric and pagination gaps on convert_1000 | XL | done |  |
 | F-X413d | Match Word tracked-changes and comment-balloon PDF rendering on convert_1000 | L | done |  |
-| F-X413e | Qualify rdocx-cli compare, accept and reject on redline_1000 and bombs_2612 | L | in-progress | gemini |
-| F-X413 | Reach top rank on neurotic_docx_bench 2026-12 across conversion, hostile inputs and redlines | M | pending | - |
+| F-X413e | Qualify rdocx-cli compare, accept and reject on redline_1000 and bombs_2612 | L | done |  |
+| F-X413 | Reach top rank on neurotic_docx_bench 2026-12 across conversion, hostile inputs and redlines | M | done |  |
 | F-X414 | Expose chart axis log scaling, crossing position, rounded corners, fonts and legend placement | M | done |  |
 | F-X415 | Add typed per-series chart styling, markers and native trendlines | L | in-progress | gemini |
 | F-X416 | Expose rich headers and footers, paragraph bookmarks, field-char runs and left borders on the Word facade | M | in-progress | gemini |
+| F-X417 | Reach 100 percent validator detection with zero valid-control false alarms across rdocx and rpptx | M | pending | - |
+| F-X418 | Close remaining chart, frame, TOC render and Word thumbnail grid gaps | L | pending | - |
+| F-X419 | Accelerate Word and PowerPoint document creation, Python editing, read and accept hot paths | L | pending | - |
+| F-X420 | Early-stop prefix pagination for bounded page-range Word rendering | M | pending | - |
+| F-X421 | Support Word comparison across renumbered heading bookmarks and shifted footnote IDs | M | pending | - |
 | F-X321 | Move the stable family to 0.18.0 and the incubating family to 0.16.0 | S | pending | - |
 
 ## Sequencing note
@@ -62,7 +67,8 @@ Rows are listed in dependency order, not F-ID order.
 - **Ruby ownership before Markdown export**: `F-X358` establishes run-level ruby ownership and precedes `F-X345` (ruby text in Markdown conversion).
 - **Protected-owner comparison and performance chain**: `F-X387` (run formatting within protected owners) precedes `F-X384` (equivalent split text inside controls, fields and text boxes) and feeds `F-X394` (Issue #455 bounded saved-body edit work across unchanged blocks). `F-X286` (memory footprint and RSS qualification, owning the 26 carried memory/RSS rider checks from S96.1) qualifies the final integrated state after structural and allocation changes land.
 - **December 2026 GitHub intake**: `F-X411` (PR #458), `F-X412` (PR #459), `F-X413a` (Issue #456 baseline and 11 conversion failures) and `F-X416` (Issue #457 Word facade) are independent of one another and can run in parallel once designed. For the `neurotic_docx_bench` #1 leaderboard chain, `F-X413a` precedes `F-X413b` (hostile-input `bombs_2612`) and `F-X413c` (clean layout, font metrics and pagination, decoupled from `F-X322` pending Word 16.115 GUI `Carlito` capture), `F-X413c` precedes `F-X413d` (tracked-changes and comment-balloon PDF rendering), `F-X413a`, `F-X413b`, `F-X384` and `F-X387` precede `F-X413e` (`redline_1000` and `bombs_2612` redline qualification), and umbrella `F-X413` closes only after all five children complete. `F-X414` precedes `F-X415` because both extend `ChartData` and `oxml-chart` series serialization.
-- **Release family version bump last**: `F-X321` (`0.18.0` stable and `0.16.0` incubating) lands after `F-X411` through `F-X416` and every other API-changing story so the minor bump, README version carriers, package dry runs and three-host SemVer union cover the complete S96.1 plus S96.2 public surface.
+- **Downstream competitive benchmark intake (`F-X417` through `F-X421`, Q-S962-INT-1)**: `F-X417` (validator 100 percent and prevention parity), `F-X418` (`pptxgenjs` 3rd `c:axId`, combo bar+line charts, `w:framePr`, cached TOC render fidelity and Word contact-sheet thumbnail grid), `F-X419` (Word/PowerPoint creation, Python edit/comment, read and accept hot-path acceleration, complementing `F-X394`), `F-X420` (early-stop prefix pagination for bounded `--pages` renders) and `F-X421` (comparison across renumbered heading bookmarks and shifted footnote IDs, closing `#453` and `#430`) are independent of one another and land before `F-X286` and `F-X321`.
+- **Release family version bump last**: `F-X321` (`0.18.0` stable and `0.16.0` incubating) lands after `F-X411` through `F-X421` and every other API-changing story so the minor bump, README version carriers, package dry runs and three-host SemVer union cover the complete S96.1 plus S96.2 public surface.
 - **Carried worker reconciliation**: the 5 carried worktrees (`rdocx-s961-f-x338-codex`, `rdocx-s961-f-x358-codex`, `rdocx-s961-f-x374-codex`, `rdocx-s961-f-x387-codex`, `rdocx-s961-f-x405-codex`) and existing designs retain their preserved status and must be reconciled against `main` (`82495fd3f`) without history rewrite or forced Git.
 
 ## Definition of done for this sprint
