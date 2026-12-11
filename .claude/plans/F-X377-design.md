@@ -159,12 +159,12 @@ Expected unchanged. All49 entries remain fixed. No product code or output serial
 
 - [x] Root prospectively adopts Q-S961-INT-113 and same-owner D1 amendment Q-S961-INT-114 under the standing INT ruling. No plan approval or execution follows.
 - [x] Independent revised contract pass2 reaches0defects/0smells/0nitpicks before approval.
-- [ ] Acknowledge current plan and pins, confirm policy execution ownership returned.
-- [ ] Add one marked controller-local example in existing verify command, extend the existing policy test method, update HLD15 and regenerate only the verify adapter.
-- [ ] Keep compatibility helper/guard and frozen controller/evidence identities exact.
-- [ ] Execute controlled regression and sensitivity, actual approved snapshot, source restoration and policy256/2.
-- [ ] Complete scoped checks and independent implementation microscope to0D0S0N.
-- [ ] Leave new controller adoption, product claims and all sprint final gates explicitly separate.
+- [x] Acknowledge current plan and pins, confirm policy execution ownership returned.
+- [x] Add one marked controller-local example in existing verify command, extend the existing policy test method, update HLD15 and regenerate only the verify adapter.
+- [x] Keep compatibility helper/guard and frozen controller/evidence identities exact.
+- [x] Execute controlled regression and sensitivity, actual approved snapshot, source restoration and policy256/2.
+- [x] Complete scoped checks and independent implementation microscope to0D0S0N.
+- [x] Leave new controller adoption, product claims and all sprint final gates explicitly separate.
 
 ## Open questions
 
