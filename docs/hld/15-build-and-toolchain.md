@@ -1248,6 +1248,28 @@ Only bounded counts and source/run identities enter its summary. No Office
 font, media, saved document or captured specimen output is uploaded. A pending
 native fact cannot produce a final correct-file metric.
 
+Read-only process snapshots use a distinct Darwin controller-local protocol
+defined in `.claude/commands/verify.md` rather than routing `/bin/ps` through
+`compatibility_process`. Workload ownership keeps its strict effective-UID
+guard and owned `SIGTERM` cleanup unchanged. The read-only snapshot runs the
+fixed all-process numeric `/bin/ps` command with a minimal C-locale UTC
+environment, pinned repository root, prelaunch executable admission pins,
+exclusive no-follow `0600` receipt and stream descriptors, prelaunch parent
+`SIGTERM` deferral inside the enclosing `try/finally` wait and restoration
+scope, a 5-second initial wait and a 20-second `finally` allowance, and zero
+signal or implicit-kill APIs. Actual returned child objects stay in a
+caller-owned observer registry until successfully waited, and receipts record
+distinct `launch_recorded`, `actually_waited`, `actual_exit`, `output_valid`,
+`observation_success`, `observer_reaped` and `unresolved` fields with
+`authority: 'read-only'`, `signals: []`, and no workload identity or release
+lease keys. Output interpretation runs only after an actual successful wait and
+stream close under 8 MiB stdout, 64 KiB stderr and 32768 row caps, keeping
+effective and real UID distinct and preserving an absent self-row as
+`self_row_unavailable`. Final workload absence checks finite authenticated
+primary PID and PGID sets conservatively and proves snapshot-time absence only,
+never target idleness, file-lock absence, descendant termination, lifecycle
+identity, previous waits or source/output validity.
+
 **One checksum-pinned Poppler installer.**
 `scripts/install_pinned_poppler.py` downloads the official 26.01.0 source
 archive, verifies SHA-256
