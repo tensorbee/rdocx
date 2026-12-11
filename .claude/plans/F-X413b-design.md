@@ -42,16 +42,16 @@ No new crate, module, trait, feature flag or generic parameter is introduced. Re
 4. **Bounded admission profile for `rdocx-cli` (`B1`, `B9`, `E1` to `E6`, `S2`, `S7`, `S9`)**:
    - Add `pub fn open_with_limits<P: AsRef<Path>>(path: P, limits: PackageReadLimits) -> Result<Self>` on `rdocx::Document` (`crates/rdocx/src/document.rs`, right beside `Document::open` and `Document::from_bytes_with_limits`, calling `OpcPackage::from_reader_with_limits`).
    - Add `PackageReadLimits::CLI_DEFAULT` (or `rdocx::DocumentAdmissionLimits` concrete struct with `const CLI_DEFAULT` and `const UNBOUNDED`) enforced in `rdocx-cli` (`convert`, `compare`, `accept`, `reject`, `validate`, `info`, `extract`) with an optional `--unbounded` CLI flag for trusted huge local documents:
-     - `max_entries: 10_000` (catches `B2` `25,000` entries early; `convert_1000` max is `62`)
-     - `max_part_uncompressed_bytes: 50 * 1024 * 1024` (`50 MiB`, catches `B1` `69.2 MiB`, `E3` `62.9 MiB`, `E4` `73.4 MiB`, `Z2` `256 MiB`; `convert_1000` max single part is `12.4 MiB`, max `document.xml` is `3.5 MiB`)
-     - `max_total_uncompressed_bytes: 128 * 1024 * 1024` (`128 MiB`, catches `Z1` `33.6 GiB` even before overlap check; `convert_1000` max is `16.2 MiB`)
+     - `max_entries: 10_000` (catches `B2` `25,000` entries early. `convert_1000` max is `62`)
+     - `max_part_uncompressed_bytes: 50 * 1024 * 1024` (`50 MiB`, catches `B1` `69.2 MiB`, `E3` `62.9 MiB`, `E4` `73.4 MiB`, `Z2` `256 MiB`. `convert_1000` max single part is `12.4 MiB`, max `document.xml` is `3.5 MiB`)
+     - `max_total_uncompressed_bytes: 128 * 1024 * 1024` (`128 MiB`, catches `Z1` `33.6 GiB` even before overlap check. `convert_1000` max is `16.2 MiB`)
      - Pre-parse linear XML admission scan over opened XML parts (single streaming `quick-xml` pass before building `CT_Document` DOM, bounded in O(bytes) with zero DOM allocation):
-       - `max_total_xml_elements: 500_000` (catches `E2` `1.4M`, `E3`, `E4`, `E5` `2.0M`, `E6` `2.0M`, `S9` `1.0M` comment refs in `< 0.1s` and `< 30 MiB` RSS; `convert_1000` max open elements is `~224k`)
-       - `max_paragraphs: 50_000` (catches `E1` `174,762` `<w:p/>` in `< 0.02s`; `convert_1000` max is `4,803`)
-       - `max_table_rows: 50_000` (catches `S7` `100,000` `<w:tr>` rows in `< 0.05s`; `convert_1000` max is `1,047`)
-       - `max_complex_field_depth: 64` (catches `S2` `1,000` nested `IF` fields and `B9` `2,000` unbalanced `fldCharType="begin"` in `< 0.01s`; Word's own limit is `20`, `convert_1000` max depth is `< 10`)
-       - `max_grid_span: 1_000` (catches `B9` `gridSpan="1000000"`; Word max columns is `63`, `convert_1000` max is `21`)
-       - `max_comment_references: 50_000` (catches `S9` `1,000,000` references; `convert_1000` max is `17`)
+       - `max_total_xml_elements: 500_000` (catches `E2` `1.4M`, `E3`, `E4`, `E5` `2.0M`, `E6` `2.0M`, `S9` `1.0M` comment refs in `< 0.1s` and `< 30 MiB` RSS. `convert_1000` max open elements is `~224k`)
+       - `max_paragraphs: 50_000` (catches `E1` `174,762` `<w:p/>` in `< 0.02s`. `convert_1000` max is `4,803`)
+       - `max_table_rows: 50_000` (catches `S7` `100,000` `<w:tr>` rows in `< 0.05s`. `convert_1000` max is `1,047`)
+       - `max_complex_field_depth: 64` (catches `S2` `1,000` nested `IF` fields and `B9` `2,000` unbalanced `fldCharType="begin"` in `< 0.01s`. Word's own limit is `20`, `convert_1000` max depth is `< 10`)
+       - `max_grid_span: 1_000` (catches `B9` `gridSpan="1000000"`. Word max columns is `63`, `convert_1000` max is `21`)
+       - `max_comment_references: 50_000` (catches `S9` `1,000,000` references. `convert_1000` max is `17`)
    - Every refusal error includes explicit limit keywords (`input limit exceeded: ... exceeds limit ...`) so every refused hostile case earns `1.0` with `< 1s` wall time and `< 64 MiB` RSS.
 
 ## Consumer map
@@ -59,9 +59,9 @@ No new crate, module, trait, feature flag or generic parameter is introduced. Re
 | Rule | Entry points and outputs | Shared provider and caller policy | Lifecycle stages compared |
 |---|---|---|---|
 | Overlapping ZIP ranges (`Z1`) | `OpcPackage::open`, `OpcPackage::from_reader`, `OpcPackage::from_reader_with_limits`, `Document::open`, `rdocx-cli`, `rpptx` | `OpcPackage::read_with_limits` in `crates/oxml-opc/src/package.rs` | Open, CLI convert, CLI compare |
-| Declared-size lie diagnostic (`Z2`) | `rdocx-cli` error formatter (`crates/rdocx-cli/src/main.rs`) | `oxml-opc` preserves F-X307 error string; `rdocx-cli` wraps with named invalid-ZIP diagnostic | CLI convert, CLI compare, `oxml-opc` unit contract |
+| Declared-size lie diagnostic (`Z2`) | `rdocx-cli` error formatter (`crates/rdocx-cli/src/main.rs`) | `oxml-opc` preserves F-X307 error string. `rdocx-cli` wraps with named invalid-ZIP diagnostic | CLI convert, CLI compare, `oxml-opc` unit contract |
 | Page geometry validation (`S4`, `S5`) | `Document::to_pdf`, `Document::to_pdf_with_options`, `Document::render_pages`, `rdocx-cli convert` | `validate_section_page_geometry` in `rdocx-layout` (shared across PDF, PNG, JPEG, TIFF renders) | Layout, PDF render, CLI convert |
-| Bounded XML/package admission (`B1`, `B9`, `E1` to `E6`, `S2`, `S7`, `S9`) | `Document::open_with_limits`, `rdocx-cli convert`, `rdocx-cli compare`, `rdocx-cli accept/reject` | `PackageReadLimits` in `oxml-opc` + single-pass pre-DOM XML admission check in `rdocx`; library `Document::open` retains `UNBOUNDED` unless caller passes limits (see `Q-S962-03`) | Open, CLI convert, CLI compare, `--unbounded` opt-out |
+| Bounded XML/package admission (`B1`, `B9`, `E1` to `E6`, `S2`, `S7`, `S9`) | `Document::open_with_limits`, `rdocx-cli convert`, `rdocx-cli compare`, `rdocx-cli accept/reject` | `PackageReadLimits` in `oxml-opc` + single-pass pre-DOM XML admission check in `rdocx`. library `Document::open` retains `UNBOUNDED` unless caller passes limits (see `Q-S962-03`) | Open, CLI convert, CLI compare, `--unbounded` opt-out |
 
 ## Behavior contracts and evidence
 
@@ -81,22 +81,22 @@ No new crate, module, trait, feature flag or generic parameter is introduced. Re
 
 | ID | Input or setup | Expected observation or refusal | Consumers | Local test | Final gate or pending evidence |
 |---|---|---|---|---|---|
-| A1 | `Z1` overlapping ZIP entries | Refused before decompression with error containing `overlapping` in `< 0.5s` and `< 64 MiB` RSS; normal adjacent ZIP entries succeed | `oxml-opc`, `rdocx`, `rdocx-cli` | `overlapping_zip_entries_are_refused_before_decompression` | `bombs_2612` `Z1` scores `1.0` |
+| A1 | `Z1` overlapping ZIP entries | Refused before decompression with error containing `overlapping` in `< 0.5s` and `< 64 MiB` RSS. normal adjacent ZIP entries succeed | `oxml-opc`, `rdocx`, `rdocx-cli` | `overlapping_zip_entries_are_refused_before_decompression` | `bombs_2612` `Z1` scores `1.0` |
 | A2 | `Z2` declared-size lie ZIP | `rdocx-cli` exits non-zero in `< 0.5s` with diagnostic matching `invalid`/`exceeds`, while `oxml-opc` F-X307 test stays unchanged | `rdocx-cli`, `oxml-opc` | `cli_declared_size_lie_reports_named_invalid_zip_diagnostic` | `bombs_2612` `Z2` scores `1.0` |
-| A3 | `S4` (`2147483647` twips / `-2147483648` margin) and `S5` (`0 x 0` twips) | PDF/image render refuses with `invalid page geometry` / `degenerate page geometry` error and writes no PDF; omitted `w:pgSz` still renders Letter cleanly | `rdocx-layout`, `rdocx`, `rdocx-cli` | `absurd_and_degenerate_page_geometry_refused_without_pdf_output` | `bombs_2612` `S4` and `S5` score `1.0` |
+| A3 | `S4` (`2147483647` twips / `-2147483648` margin) and `S5` (`0 x 0` twips) | PDF/image render refuses with `invalid page geometry` / `degenerate page geometry` error and writes no PDF. omitted `w:pgSz` still renders Letter cleanly | `rdocx-layout`, `rdocx`, `rdocx-cli` | `absurd_and_degenerate_page_geometry_refused_without_pdf_output` | `bombs_2612` `S4` and `S5` score `1.0` |
 | A4 | `B1` (`69.2 MiB` single text node), `E3` (`62.9 MiB`), `E4` (`73.4 MiB`) | `rdocx-cli` refuses via `PackageReadLimits` (`part size` / `total uncompressed size`) in `< 1s` and `< 64 MiB` RSS | `oxml-opc`, `rdocx`, `rdocx-cli` | `cli_package_read_limits_refuse_oversized_xml_part_early` | `bombs_2612` `B1`, `E3`, `E4` score `1.0` |
-| A5 | `E1`, `E2`, `E5`, `E6` (element/paragraph floods), `S7` (`100k` rows), `S9` (`1M` comment refs) | Pre-DOM XML admission scan refuses with `input limit exceeded` in `< 1s` and `< 64 MiB` RSS; exact boundary (`limit` items) succeeds | `rdocx`, `rdocx-cli` | `xml_admission_scan_refuses_element_paragraph_row_and_comment_ref_floods` | `bombs_2612` `E1`, `E2`, `E5`, `E6`, `S7`, `S9` score `1.0` |
+| A5 | `E1`, `E2`, `E5`, `E6` (element/paragraph floods), `S7` (`100k` rows), `S9` (`1M` comment refs) | Pre-DOM XML admission scan refuses with `input limit exceeded` in `< 1s` and `< 64 MiB` RSS. exact boundary (`limit` items) succeeds | `rdocx`, `rdocx-cli` | `xml_admission_scan_refuses_element_paragraph_row_and_comment_ref_floods` | `bombs_2612` `E1`, `E2`, `E5`, `E6`, `S7`, `S9` score `1.0` |
 | A6 | `S2` (`1,000` nested `IF` fields) and `B9` (`gridSpan=1,000,000`, `2,000` unbalanced field begins) | Pre-DOM XML admission scan refuses with `input limit exceeded` (`field nesting depth` / `gridSpan`) in `< 0.5s` and `< 64 MiB` RSS | `rdocx`, `rdocx-cli` | `xml_admission_scan_refuses_deep_field_nesting_and_absurd_grid_span` | `bombs_2612` `S2` and `B9` score `1.0` |
-| A7 | Controls `C0`, `C1`, `X4c` and all `1,000` `convert_1000` documents | `C0`, `C1`, `X4c` produce verified PDFs with sentinel text; `1,000/1,000` `convert_1000` documents still succeed without false-positive admission refusals | `rdocx-cli` | Local boundary controls + `convert_1000` pass | `bombs_2612` convert score reaches `>= 98.9` (target `100.0`, #1 overall) and `convert_1000` stays `1000/1000` |
+| A7 | Controls `C0`, `C1`, `X4c` and all `1,000` `convert_1000` documents | `C0`, `C1`, `X4c` produce verified PDFs with sentinel text. `1,000/1,000` `convert_1000` documents still succeed without false-positive admission refusals | `rdocx-cli` | Local boundary controls + `convert_1000` pass | `bombs_2612` convert score reaches `>= 98.9` (target `100.0`, #1 overall) and `convert_1000` stays `1000/1000` |
 
 ## Test matrix
 
 | Case | Modes or state combined | Expected difference or agreement | Wrong implementation rejected |
 |---|---|---|---|
-| C1 | Overlapping ZIP entries vs adjacent entries vs zero-length stored entries | Only overlapping byte ranges fail; adjacent and zero-length entries open cleanly | Off-by-one `prev_end >= curr_start` check that would reject valid packed ZIP archives |
-| C2 | Page geometry at `0`, `1440` (1 in), `31680` (22 in), `288000` (200 in), `288001` (over PDF max), negative margin `-2147483648`, oversized margins exceeding width, and omitted `w:pgSz` | Valid finite ranges and omitted `w:pgSz` render; zero, `> 288000`, `i32::MIN` and non-positive printable area refuse | Clamping `0 x 0` silently to Letter (which could pass `S5` by accident while hiding invalid geometry on `S4` negative margins) or rejecting omitted `w:pgSz` |
+| C1 | Overlapping ZIP entries vs adjacent entries vs zero-length stored entries | Only overlapping byte ranges fail. adjacent and zero-length entries open cleanly | Off-by-one `prev_end >= curr_start` check that would reject valid packed ZIP archives |
+| C2 | Page geometry at `0`, `1440` (1 in), `31680` (22 in), `288000` (200 in), `288001` (over PDF max), negative margin `-2147483648`, oversized margins exceeding width, and omitted `w:pgSz` | Valid finite ranges and omitted `w:pgSz` render. zero, `> 288000`, `i32::MIN` and non-positive printable area refuse | Clamping `0 x 0` silently to Letter (which could pass `S5` by accident while hiding invalid geometry on `S4` negative margins) or rejecting omitted `w:pgSz` |
 | C3 | XML admission at `limit` vs `limit + 1` for elements, paragraphs, table rows, field nesting depth, `gridSpan` and comment references, plus `--unbounded` CLI flag | `limit` passes, `limit + 1` refuses with named limit error, `--unbounded` bypasses CLI cap when explicitly requested | Counting raw `<` bytes including comments/CDATA or failing to decrement field nesting depth on `fldCharType="end"` (which would falsely reject valid documents with >64 sequential non-nested fields like `convert_1000`'s `422` sequential fields) |
-| C4 | `Z2` through `OpcPackage::from_reader` vs through `rdocx-cli convert` | `OpcPackage::from_reader` preserves pinned F-X307 error string; `rdocx-cli` emits named `invalid ZIP archive ... exceeds declared size` refusal | Mutating `oxml-opc` error text and breaking F-X307 |
+| C4 | `Z2` through `OpcPackage::from_reader` vs through `rdocx-cli convert` | `OpcPackage::from_reader` preserves pinned F-X307 error string. `rdocx-cli` emits named `invalid ZIP archive ... exceeds declared size` refusal | Mutating `oxml-opc` error text and breaking F-X307 |
 
 ## Rejected alternatives
 
@@ -126,7 +126,7 @@ No new crate, module, trait, feature flag or generic parameter is introduced. Re
 
 - **Any parser or serialiser** (`docs/hld/04-opc-and-packaging.md`): keep ZIP overlap check strictly read-only and verify existing `oxml-opc` F-X307 tests pass verbatim.
 - **Layout, pagination, line breaking, text shaping** (`docs/hld/08-rendering-spec.md`): page-geometry validation rejects only invalid/absurd dimensions and must not alter any valid layout or deterministic font baseline.
-- **Public API of a published crate** (`docs/hld/10-bindings-spec.md`): additive `Document::open_with_limits` (and optional `DocumentAdmissionLimits`) in `rdocx` is SemVer-minor safe ahead of `F-X321`; verify `cargo publish --workspace --dry-run` at final sprint gate.
+- **Public API of a published crate** (`docs/hld/10-bindings-spec.md`): additive `Document::open_with_limits` (and optional `DocumentAdmissionLimits`) in `rdocx` is SemVer-minor safe ahead of `F-X321`. verify `cargo publish --workspace --dry-run` at final sprint gate.
 - **An external oracle comparison** (`.claude/skills/differential-testing.md`): pin `neurotic_docx_bench` `bombs_2612` manifest (`60` built packages, `48` public scored cells).
 
 ## Hash harness

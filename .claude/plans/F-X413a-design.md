@@ -81,10 +81,10 @@ No new crate, module, trait, feature flag or public generic parameter is introdu
 
 | Case | Modes or state combined | Expected difference or agreement | Wrong implementation rejected |
 |---|---|---|---|
-| C1 | Main-part content type via `<Override>` vs valid Word `<Default>` vs generic `application/xml` `<Default>` vs missing `<Default>` | `<Override>` and valid Word `<Default>` open and report identical `WordPackageClass`; generic `application/xml` and missing fail | Blindly accepting any XML part without checking `WordPackageClass::from_content_type` |
+| C1 | Main-part content type via `<Override>` vs valid Word `<Default>` vs generic `application/xml` `<Default>` vs missing `<Default>` | `<Override>` and valid Word `<Default>` open and report identical `WordPackageClass`. generic `application/xml` and missing fail | Blindly accepting any XML part without checking `WordPackageClass::from_content_type` |
 | C2 | Self-closing `<w:ins/>` and `<w:del/>` with zero children vs populated `<w:ins><w:r>...</w:r></w:ins>`, across Accepted, Original and Tracked views plus mutation/reopen | Empty revisions produce no phantom text in any view, survive save/reopen, and expand cleanly when mutated | Returning `(0, 0)` blindly into `refresh_raw_xml` (which would prepend replacement bytes before `<w:ins .../>` and corrupt XML) |
-| C3 | Strict OOXML `settings.xml` + `numbering.xml` vs foreign `xmlns:w="urn:bogus"` root | Strict URI parses settings/numbering identically to Transitional; `urn:bogus` still errors with `MissingElement("settings root")` | Dropping namespace validation altogether instead of accepting exactly Transitional and ISO/IEC 29500-1 Strict URIs |
-| C4 | Full Strict package (`_rels/.rels` + part `.rels` + `document`/`styles`/`comments`/`header`/`footer`/`theme`/`chart`) vs package with both a Transitional and Strict `officeDocument` rel | Full Strict opens and renders body, header, footer, comment and styled text; dual `officeDocument` rels are rejected as multiple main relationships | Matching only `rel_types::DOCUMENT` without updating `Relationships::get_by_type`, which would open the main part but silently drop styles, headers, footers, comments and images |
+| C3 | Strict OOXML `settings.xml` + `numbering.xml` vs foreign `xmlns:w="urn:bogus"` root | Strict URI parses settings/numbering identically to Transitional. `urn:bogus` still errors with `MissingElement("settings root")` | Dropping namespace validation altogether instead of accepting exactly Transitional and ISO/IEC 29500-1 Strict URIs |
+| C4 | Full Strict package (`_rels/.rels` + part `.rels` + `document`/`styles`/`comments`/`header`/`footer`/`theme`/`chart`) vs package with both a Transitional and Strict `officeDocument` rel | Full Strict opens and renders body, header, footer, comment and styled text. dual `officeDocument` rels are rejected as multiple main relationships | Matching only `rel_types::DOCUMENT` without updating `Relationships::get_by_type`, which would open the main part but silently drop styles, headers, footers, comments and images |
 
 ## Rejected alternatives
 
@@ -111,8 +111,8 @@ No new crate, module, trait, feature flag or public generic parameter is introdu
 
 ## Risk routing
 
-- **Any parser or serialiser** (`docs/hld/04-opc-and-packaging.md`): preserve `xsd:sequence` order and unmodelled XML verbatim on read/write; verify prefix-tolerant/Strict read with fixed Transitional write.
-- **Public API of a published crate** (`docs/hld/10-bindings-spec.md`): additive `rel_types::is_same_relationship_type` in `oxml-opc` and `STRICT_W_NS`/`STRICT_M_NS` in `rdocx-oxml` are SemVer-minor compatible ahead of `F-X321`; verify `cargo publish --workspace --dry-run` and `.crate` sizes at final sprint gate.
+- **Any parser or serialiser** (`docs/hld/04-opc-and-packaging.md`): preserve `xsd:sequence` order and unmodelled XML verbatim on read/write. verify prefix-tolerant/Strict read with fixed Transitional write.
+- **Public API of a published crate** (`docs/hld/10-bindings-spec.md`): additive `rel_types::is_same_relationship_type` in `oxml-opc` and `STRICT_W_NS`/`STRICT_M_NS` in `rdocx-oxml` are SemVer-minor compatible ahead of `F-X321`. verify `cargo publish --workspace --dry-run` and `.crate` sizes at final sprint gate.
 - **An external oracle comparison** (`.claude/skills/differential-testing.md`): pin `neurotic_docx_bench` edition `2026-12` (`bench_version=1.2.0`, SHA-256 verified Hugging Face `arthrod/neurotic_docx_bench-fixtures` `convert_1000.csv`).
 - **Contributed PR or new issue acceptance** (`.claude/commands/design.md`): maps Issue #456's 11 conversion failures to A1 to A5 without dropping any failing document.
 
