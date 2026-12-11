@@ -1023,7 +1023,7 @@ HLD14 contract before adopting contributor changes.
 | F-X413c | Close clean-document layout, font-metric and pagination gaps on convert_1000 | S96.2 | XL | pending |
 | F-X413d | Match Word tracked-changes and comment-balloon PDF rendering on convert_1000 | S96.2 | L | pending |
 | F-X413e | Qualify rdocx-cli compare, accept and reject on redline_1000 and bombs_2612 | S96.2 | L | pending |
-| F-X414 | Expose chart axis log scaling, crossing position, rounded corners, fonts and legend placement | S96.2 | M | pending |
+| F-X414 | Expose chart axis log scaling, crossing position, rounded corners, fonts and legend placement | S96.2 | M | in-progress |
 | F-X415 | Add typed per-series chart styling, markers and native trendlines | S96.2 | L | pending |
 | F-X416 | Expose rich headers and footers, paragraph bookmarks, field-char runs and left borders on the Word facade | S96.2 | M | pending |
 
