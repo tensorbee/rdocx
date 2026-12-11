@@ -3039,12 +3039,16 @@ RGBA products each refuse above 64 MiB before their raster allocation.
 The player covers window and viewport mapping, map modes and world transforms,
 save and negative restore, stock and created solid pens and brushes, 16-bit and
 32-bit polylines, polygons and Beziers, rectangles, rounded rectangles, ellipses,
-path brackets and STRETCHDIBITS with 1, 4, 8, 24 or 32-bit DIBs. DIB sampling
+path brackets, clipping paths and regions (`EMR_SELECTCLIPPATH`,
+`EMR_EXTSELECTCLIPRGN`, `EMR_INTERSECTCLIPRECT`, `EMR_EXCLUDECLIPRECT` with all
+five `RGN_*` modes, bounded `RGNDATA` rectangle counts, bounded `SAVEDC` stack
+depth and `RESTOREDC` mask restoration across vector fills, strokes and
+`STRETCHDIBITS`) and STRETCHDIBITS with 1, 4, 8, 24 or 32-bit DIBs. DIB sampling
 retains source crop and signs, mapped affine destination and opaque RGB. Ternary
 ROP evaluates RGB Boolean dependencies. A source-free ROP does not require a
 fictitious DIB or source clip. A pattern-dependent ROP needs a solid brush. NOP
 preserves complete RGBA and does not mark an otherwise empty image as drawn.
-Unsupported palette-object dependencies, text, clipping, BITBLT, STRETCHBLT,
+Unsupported palette-object dependencies, text, BITBLT, STRETCHBLT,
 ALPHABLEND, dashed or hatched objects, EMF+ and WMF do not set the drawn flag.
 No painted supported record means unsupported format. This is a raster subset,
 not vector output or exact GDI parity. Continuous mapping, affine stroke width,

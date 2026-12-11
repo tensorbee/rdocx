@@ -89,12 +89,12 @@ Expected to be unchanged across all 49 entries.
 
 ## Implementation checklist
 
-- [ ] Add `clip: Option<tiny_skia::Mask>` to `EmfState` and bounded `SAVEDC` stack check in `crates/oxml-pdf/src/image.rs`.
-- [ ] Implement mask combination (`RGN_AND`, `RGN_OR`, `RGN_XOR`, `RGN_DIFF`, `RGN_COPY`) and handlers for `EMR_SELECTCLIPPATH`, `EMR_EXTSELECTCLIPRGN`, `EMR_INTERSECTCLIPRECT` and `EMR_EXCLUDECLIPRECT` with strict payload bounds checking.
-- [ ] Apply `self.state.clip.as_ref()` to fills, strokes and `STRETCHDIBITS` while keeping unclipped writes byte-identical.
-- [ ] Add RED/GREEN and malformed-input tests to `crates/oxml-pdf/src/image.rs`.
-- [ ] Update `docs/hld/08-rendering-spec.md`.
-- [ ] Run `/microscope F-X412 --working` (including `hygiene`) and `/verify --scoped F-X412`.
+- [x] Add `clip: Option<tiny_skia::Mask>` to `EmfState` and bounded `SAVEDC` stack check in `crates/oxml-pdf/src/image.rs`.
+- [x] Implement mask combination (`RGN_AND`, `RGN_OR`, `RGN_XOR`, `RGN_DIFF`, `RGN_COPY`) and handlers for `EMR_SELECTCLIPPATH`, `EMR_EXTSELECTCLIPRGN`, `EMR_INTERSECTCLIPRECT` and `EMR_EXCLUDECLIPRECT` with strict payload bounds checking.
+- [x] Apply `self.state.clip.as_ref()` to fills, strokes and `STRETCHDIBITS` while keeping unclipped writes byte-identical.
+- [x] Add RED/GREEN and malformed-input tests to `crates/oxml-pdf/src/image.rs`.
+- [x] Update `docs/hld/08-rendering-spec.md`.
+- [x] Run `/microscope F-X412 --working` (including `hygiene`) and `/verify --scoped F-X412`.
 
 ## Open questions
 
