@@ -1415,6 +1415,12 @@ fn has_paragraph_relative_wrap<B: LayoutBlockLike>(blocks: &[B]) -> bool {
         let Some(para) = block.paragraph() else {
             return false;
         };
+        if let Some(frame) = para.frame.as_deref()
+            && frame.wrap.as_deref() != Some("none")
+            && frame.v_anchor.as_deref() == Some("text")
+        {
+            return true;
+        }
         para.anchored.iter().any(is_paragraph_relative_wrap)
     })
 }
@@ -1689,7 +1695,9 @@ fn paginate_pass_from<B: LayoutBlockLike>(
     );
 
     pager.continuous_sections = context.continuous_sections;
-    for (block_idx, block) in blocks.iter().enumerate().skip(first_block_index) {
+    let mut block_idx = first_block_index;
+    while block_idx < blocks.len() {
+        let block = &blocks[block_idx];
         if !block.paint_owner_valid() {
             pager
                 .pending_furniture_failure
@@ -1752,6 +1760,25 @@ fn paginate_pass_from<B: LayoutBlockLike>(
 
         pager.select_empty_page_member();
         if let Some(para) = block.paragraph() {
+            if let Some(frame_pr) = para.frame.as_deref() {
+                let mut end_idx = block_idx + 1;
+                while end_idx < blocks.len() {
+                    if blocks[end_idx].page_break_before() {
+                        break;
+                    }
+                    if blocks[end_idx]
+                        .paragraph()
+                        .is_some_and(|next| next.frame.as_deref() == Some(frame_pr))
+                    {
+                        end_idx += 1;
+                    } else {
+                        break;
+                    }
+                }
+                pager.place_body_frame(frame_pr, &blocks[block_idx..end_idx], block_idx);
+                block_idx = end_idx;
+                continue;
+            }
             // Record heading outline entry before rendering
             if let (Some(level), Some(title)) = (para.heading_level, &para.heading_text) {
                 pager.outlines.push(OutlineEntry {
@@ -1773,6 +1800,7 @@ fn paginate_pass_from<B: LayoutBlockLike>(
             if let Some(floating) = table.floating.as_deref() {
                 let para_top = pager.cursor_y;
                 pager.place_floating_table(&table, floating, body_index, block_idx, para_top);
+                block_idx += 1;
                 continue;
             }
 
@@ -1832,6 +1860,7 @@ fn paginate_pass_from<B: LayoutBlockLike>(
                 }
             }
         }
+        block_idx += 1;
     }
 
     let resolved = std::mem::take(&mut pager.resolved_out);
@@ -2993,7 +3022,10 @@ impl<'a> Pager<'a> {
             if block.page_break_before() || height > self.content_height {
                 break;
             }
-            height += block.space_before() + block.content_height() + block.space_after();
+            let is_framed_para = block.paragraph().is_some_and(|para| para.frame.is_some());
+            if !is_framed_para {
+                height += block.space_before() + block.content_height() + block.space_after();
+            }
 
             if let Some(table) = block.table() {
                 if let Some(floating) = table.floating.as_deref() {
@@ -3035,6 +3067,43 @@ impl<'a> Pager<'a> {
             let Some(para) = block.paragraph() else {
                 continue;
             };
+            if let Some(frame_pr) = para.frame.as_deref() {
+                if frame_pr.wrap.as_deref() != Some("none") {
+                    let placed = if frame_pr.v_anchor.as_deref() == Some("text") {
+                        self.resolved_in
+                            .get(&(offset, 0))
+                            .filter(|(page, _)| *page == self.page_number)
+                            .map(|(_, placed)| *placed)
+                    } else {
+                        let mut end = offset + 1;
+                        while end < blocks.len()
+                            && !blocks[end].page_break_before()
+                            && blocks[end]
+                                .paragraph()
+                                .is_some_and(|next| next.frame.as_deref() == Some(frame_pr))
+                        {
+                            end += 1;
+                        }
+                        let is_first = offset == 0
+                            || blocks[offset - 1].page_break_before()
+                            || !blocks[offset - 1]
+                                .paragraph()
+                                .is_some_and(|prev| prev.frame.as_deref() == Some(frame_pr));
+                        is_first.then(|| {
+                            body_frame_placed_wrap(
+                                frame_pr,
+                                &blocks[offset..end],
+                                &self.geometry,
+                                0.0,
+                            )
+                        })
+                    };
+                    if let Some(placed) = placed {
+                        out.push(placed);
+                    }
+                }
+                continue;
+            }
             for (anchor_idx, a) in para.anchored.iter().enumerate() {
                 if a.wrap == WrapType::None {
                     continue;
@@ -3316,6 +3385,102 @@ impl<'a> Pager<'a> {
         self.page_wraps.push(final_placed);
         self.page_floats
             .push((final_placed, floating.overlap_allowed));
+        self.mark_content();
+    }
+
+    fn place_body_frame<B: LayoutBlockLike>(
+        &mut self,
+        properties: &rdocx_oxml::CT_FramePr,
+        group: &[B],
+        first_block_idx: usize,
+    ) {
+        let rect = body_frame_rect(properties, group, &self.geometry, self.cursor_y);
+        let frame_geometry = PageGeometry {
+            margin_left: rect.x,
+            margin_right: self.geometry.page_width - rect.x - rect.width,
+            margin_top: rect.y,
+            ..self.geometry.clone()
+        };
+        let mut local_y = 0.0;
+        let mut prev_space_after: f64 = 0.0;
+        for (idx, block) in group.iter().enumerate() {
+            let Some(para) = block.paragraph() else {
+                continue;
+            };
+            if idx > 0 {
+                local_y += prev_space_after.max(para.space_before);
+            }
+            if let (Some(level), Some(title)) = (para.heading_level, &para.heading_text) {
+                self.outlines.push(OutlineEntry {
+                    title: title.clone(),
+                    level,
+                    page_index: self.page_number - 1,
+                    y_position: rect.y + local_y,
+                });
+            }
+            if let Some(body_index) = block.body_index() {
+                self.record_body_fragment(
+                    body_index,
+                    rect.x,
+                    rect.y + local_y,
+                    rect.width,
+                    para.content_height(),
+                );
+            }
+            self.place_anchored(
+                &para.anchored,
+                para.paint,
+                rect.y + local_y - self.geometry.margin_top,
+                para.indent_left,
+                first_block_idx + idx,
+            );
+            let painted = render_paragraph_lines(
+                &para.lines,
+                ParagraphView {
+                    line_start: 0,
+                    paint: para.paint,
+                    baseline_policy: None,
+                    line_gaps: &[],
+                    border_group_before: false,
+                    block: &para,
+                    semantics: para.semantics,
+                    reflow_direction: para.reflow_direction,
+                    reflow_allowed: false,
+                },
+                &frame_geometry,
+                local_y,
+                (true, true, 0.0),
+                self.media,
+            );
+            self.accept_layers(painted);
+            let mut bars = Vec::new();
+            render_change_bar(
+                &para,
+                rect.y + local_y - self.geometry.margin_top,
+                para.content_height(),
+                &self.geometry,
+                self.page_number,
+                &mut bars,
+            );
+            if !bars.is_empty() {
+                let mut layers = PaintLayers::default();
+                if let Ok(elements) = PaintedElements::non_field(bars) {
+                    layers.regular = elements;
+                    self.accept_layers(Ok(layers));
+                }
+            }
+            local_y += para.content_height();
+            prev_space_after = para.space_after;
+        }
+        if properties.wrap.as_deref() != Some("none") {
+            let placed = body_frame_wrap_from_rect(properties, rect);
+            if properties.v_anchor.as_deref() == Some("text") {
+                self.resolved_out
+                    .entry((first_block_idx, 0))
+                    .or_insert((self.page_number, placed));
+            }
+            self.page_wraps.push(placed);
+        }
         self.mark_content();
     }
 
@@ -5979,6 +6144,7 @@ fn render_para_split(
                     ..*anchor
                 })
                 .collect(),
+            frame: None,
         };
         let continuation_paint = para
             .paint
@@ -7601,6 +7767,123 @@ pub(super) fn ordinary_exact_frame(
     content_height.is_finite() && content_height <= height
 }
 
+fn parse_frame_y_align(value: &str) -> Option<AnchorAlignV> {
+    match value {
+        "top" => Some(AnchorAlignV::Top),
+        "center" => Some(AnchorAlignV::Center),
+        "bottom" => Some(AnchorAlignV::Bottom),
+        "inside" => Some(AnchorAlignV::Inside),
+        "outside" => Some(AnchorAlignV::Outside),
+        _ => None,
+    }
+}
+
+fn body_frame_rect<B: LayoutBlockLike>(
+    properties: &rdocx_oxml::CT_FramePr,
+    group: &[B],
+    geometry: &PageGeometry,
+    para_top: f64,
+) -> Rect {
+    let max_line_width = group
+        .iter()
+        .filter_map(|block| block.paragraph())
+        .map(|para| {
+            para.lines
+                .iter()
+                .map(|line| line.width)
+                .fold(0.0_f64, f64::max)
+        })
+        .fold(0.0_f64, f64::max);
+    let width = properties
+        .w
+        .filter(|value| value.0 > 0)
+        .map(|value| value.to_pt())
+        .unwrap_or_else(|| {
+            if max_line_width > 0.0 {
+                max_line_width
+            } else {
+                geometry.content_width()
+            }
+        })
+        .max(0.0);
+    let mut content_height = 0.0;
+    let mut prev_space_after: f64 = 0.0;
+    for (idx, block) in group.iter().enumerate() {
+        if let Some(para) = block.paragraph() {
+            if idx > 0 {
+                content_height += prev_space_after.max(para.space_before);
+            }
+            content_height += para.content_height();
+            prev_space_after = para.space_after;
+        }
+    }
+    let declared = properties.h.map_or(0.0, |value| value.to_pt());
+    let height = if declared == 0.0 {
+        content_height
+    } else {
+        match properties.h_rule.as_deref() {
+            Some("exact") => declared,
+            Some("atLeast") | None => declared.max(content_height),
+            _ => content_height,
+        }
+    };
+    let rel_h = match properties.h_anchor.as_deref() {
+        Some("margin") => ST_RelativeFromH::Margin,
+        None | Some("text" | "column") => ST_RelativeFromH::Column,
+        _ => ST_RelativeFromH::Page,
+    };
+    let rel_v = match properties.v_anchor.as_deref() {
+        None | Some("margin") => ST_RelativeFromV::Margin,
+        Some("text") => ST_RelativeFromV::Paragraph,
+        _ => ST_RelativeFromV::Page,
+    };
+    Rect {
+        x: resolve_anchor_h(
+            rel_h,
+            properties.x.map_or(0.0, |value| value.to_pt()),
+            properties.x_align.as_deref().and_then(AnchorAlignH::parse),
+            width,
+            geometry,
+            0.0,
+        ),
+        y: resolve_anchor_v(
+            rel_v,
+            properties.y.map_or(0.0, |value| value.to_pt()),
+            properties.y_align.as_deref().and_then(parse_frame_y_align),
+            height,
+            geometry,
+            para_top,
+        ),
+        width,
+        height,
+    }
+}
+
+fn body_frame_wrap_from_rect(properties: &rdocx_oxml::CT_FramePr, rect: Rect) -> PlacedWrap {
+    PlacedWrap {
+        rect,
+        wrap: if properties.wrap.as_deref() == Some("notBeside") {
+            WrapType::TopAndBottom
+        } else {
+            WrapType::Square
+        },
+        dist_top: properties.v_space.map_or(0.0, |value| value.to_pt()),
+        dist_bottom: properties.v_space.map_or(0.0, |value| value.to_pt()),
+        dist_left: properties.h_space.map_or(0.0, |value| value.to_pt()),
+        dist_right: properties.h_space.map_or(0.0, |value| value.to_pt()),
+    }
+}
+
+fn body_frame_placed_wrap<B: LayoutBlockLike>(
+    properties: &rdocx_oxml::CT_FramePr,
+    group: &[B],
+    geometry: &PageGeometry,
+    para_top: f64,
+) -> PlacedWrap {
+    let rect = body_frame_rect(properties, group, geometry, para_top);
+    body_frame_wrap_from_rect(properties, rect)
+}
+
 fn frame_rect(
     properties: &rdocx_oxml::CT_FramePr,
     blocks: &[ParagraphBlock],
@@ -8915,6 +9198,7 @@ mod tests {
             content_offset_top: 0.0,
             spacing_context: crate::block::ParagraphSpacingContext::default(),
             comment_anchors: Vec::new(),
+            frame: None,
         }
     }
 
@@ -10483,6 +10767,7 @@ mod tests {
             content_offset_top: 0.0,
             spacing_context: crate::block::ParagraphSpacingContext::default(),
             comment_anchors: Vec::new(),
+            frame: None,
         };
         let blocks = vec![LayoutBlock::Paragraph(para)];
         let (pages, _outlines) = paginate(
@@ -10529,6 +10814,7 @@ mod tests {
             content_offset_top: 0.0,
             spacing_context: crate::block::ParagraphSpacingContext::default(),
             comment_anchors: Vec::new(),
+            frame: None,
         };
         let blocks = vec![LayoutBlock::Paragraph(para)];
         let (pages, _outlines) = paginate(
@@ -10618,6 +10904,7 @@ mod tests {
             content_offset_top: 0.0,
             spacing_context: crate::block::ParagraphSpacingContext::default(),
             comment_anchors: Vec::new(),
+            frame: None,
         };
         let blocks = vec![LayoutBlock::Paragraph(para)];
         let (pages, _outlines) = paginate(
@@ -10682,6 +10969,7 @@ mod tests {
             content_offset_top: 0.0,
             spacing_context: crate::block::ParagraphSpacingContext::default(),
             comment_anchors: Vec::new(),
+            frame: None,
         };
         let blocks = vec![LayoutBlock::Paragraph(para)];
         let (pages, _outlines) = paginate(
@@ -10732,6 +11020,7 @@ mod tests {
             content_offset_top: 0.0,
             spacing_context: crate::block::ParagraphSpacingContext::default(),
             comment_anchors: Vec::new(),
+            frame: None,
         };
         let blocks = vec![LayoutBlock::Paragraph(para)];
         let (pages, _outlines) = paginate(
@@ -10777,6 +11066,7 @@ mod tests {
             content_offset_top: 0.0,
             spacing_context: crate::block::ParagraphSpacingContext::default(),
             comment_anchors: Vec::new(),
+            frame: None,
         };
         let blocks = vec![LayoutBlock::Paragraph(para)];
         let (pages, _outlines) = paginate(
@@ -10917,6 +11207,7 @@ mod tests {
             content_offset_top: 0.0,
             spacing_context: crate::block::ParagraphSpacingContext::default(),
             comment_anchors: Vec::new(),
+            frame: None,
         };
         let blocks = vec![LayoutBlock::Paragraph(para)];
         let (pages, _outlines) = paginate(
@@ -10969,6 +11260,7 @@ mod tests {
             content_offset_top: 0.0,
             spacing_context: crate::block::ParagraphSpacingContext::default(),
             comment_anchors: Vec::new(),
+            frame: None,
         };
 
         let blocks = vec![LayoutBlock::Paragraph(para)];
@@ -11029,6 +11321,7 @@ mod tests {
             content_offset_top: 0.0,
             spacing_context: crate::block::ParagraphSpacingContext::default(),
             comment_anchors: Vec::new(),
+            frame: None,
         };
 
         let blocks = vec![LayoutBlock::Paragraph(para)];
@@ -11094,6 +11387,7 @@ mod tests {
             content_offset_top: 0.0,
             spacing_context: crate::block::ParagraphSpacingContext::default(),
             comment_anchors: Vec::new(),
+            frame: None,
         };
 
         let blocks = vec![LayoutBlock::Paragraph(para)];

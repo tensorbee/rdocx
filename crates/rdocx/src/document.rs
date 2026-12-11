@@ -61765,6 +61765,334 @@ impl Document {
         Ok(oxml_pdf::render_all_pages(&layout.layout, dpi))
     }
 
+    /// Render document pages as one or more labelled PNG contact-sheet thumbnail grids
+    /// using deterministic bundled fonts.
+    #[cfg(feature = "render")]
+    pub fn render_thumbnail_grid(
+        &self,
+        cols: usize,
+        rows: usize,
+        dpi: f64,
+    ) -> Result<Vec<Vec<u8>>> {
+        self.render_thumbnail_grid_with_options(cols, rows, dpi, RenderOptions::default())
+    }
+
+    /// Render document pages as labelled PNG contact-sheet thumbnail grids with
+    /// caller-selected render options (bundled fonts by default unless
+    /// `options.use_system_fonts` is true).
+    #[cfg(feature = "render")]
+    pub fn render_thumbnail_grid_with_options(
+        &self,
+        cols: usize,
+        rows: usize,
+        dpi: f64,
+        options: RenderOptions,
+    ) -> Result<Vec<Vec<u8>>> {
+        let layout = self.layout_for_options(options, !options.use_system_fonts)?;
+        Self::render_thumbnail_grid_from_layout(&layout.layout, None, cols, rows, dpi)
+    }
+
+    /// Composite already-laid-out document pages into labelled PNG contact-sheet
+    /// thumbnail grid(s) with `cols` columns and `rows` rows per sheet.
+    #[cfg(feature = "render")]
+    pub fn render_thumbnail_grid_from_layout(
+        layout: &oxml_layout::LayoutResult,
+        page_indices: Option<&[usize]>,
+        cols: usize,
+        rows: usize,
+        dpi: f64,
+    ) -> Result<Vec<Vec<u8>>> {
+        use oxml_layout::{
+            Color, FontId, FontManager, GlyphRun, GroupElement, LayoutResult, PageFrame,
+            Path as LayoutPath, PathElement, Point, PositionedElement, Rect, Transform,
+        };
+        use oxml_pdf::{RasterError, RasterFormat, RasterOptions, RasterOutput};
+
+        if cols == 0 || rows == 0 {
+            return Err(Error::Other(
+                "thumbnail grid columns and rows must be at least 1".to_owned(),
+            ));
+        }
+        let per_sheet = cols
+            .checked_mul(rows)
+            .ok_or_else(|| Error::Other("thumbnail grid cell count overflow".to_owned()))?;
+        if per_sheet > 100 {
+            return Err(Error::Other(format!(
+                "thumbnail grid {cols}x{rows} exceeds maximum 100 tiles per sheet"
+            )));
+        }
+        if !dpi.is_finite() || dpi <= 0.0 {
+            return Err(Error::Raster(RasterError::InvalidDpi));
+        }
+
+        let page_count = layout.pages.len();
+        let selected: Vec<usize> = match page_indices {
+            Some(indices) => {
+                if indices.is_empty() {
+                    return Err(Error::Raster(RasterError::EmptyPageSelection));
+                }
+                for &idx in indices {
+                    if idx >= page_count {
+                        return Err(Error::Raster(RasterError::PageOutOfRange {
+                            page_index: idx,
+                            page_count,
+                        }));
+                    }
+                }
+                indices.to_vec()
+            }
+            None => {
+                if page_count == 0 {
+                    return Err(Error::Raster(RasterError::EmptyPageSelection));
+                }
+                (0..page_count).collect()
+            }
+        };
+
+        let aspect = selected
+            .first()
+            .and_then(|&idx| layout.pages.get(idx))
+            .filter(|page| {
+                page.width.is_finite()
+                    && page.height.is_finite()
+                    && page.width > 0.0
+                    && page.height > 0.0
+            })
+            .map_or(792.0 / 612.0, |page| {
+                (page.height / page.width).clamp(0.5, 2.0)
+            });
+
+        let tile_width = 180.0_f64;
+        let tile_height = (tile_width * aspect).round();
+        let label_height = 16.0_f64;
+        let gap = 16.0_f64;
+        let margin = 24.0_f64;
+        let sheet_width = margin * 2.0 + cols as f64 * tile_width + (cols - 1) as f64 * gap;
+        let sheet_height =
+            margin * 2.0 + rows as f64 * (tile_height + label_height) + (rows - 1) as f64 * gap;
+
+        let mut fonts = layout.fonts.clone();
+        let mut label_fm = FontManager::new();
+        let raw_label_font =
+            label_fm.resolve_font_for_text(Some("Carlito"), false, false, "Page 0123456789")?;
+        let mut label_font_data = label_fm.font_data(raw_label_font)?;
+        let label_font_id = FontId(
+            fonts
+                .iter()
+                .map(|font| font.id.0)
+                .max()
+                .map_or(0, |max_id| max_id.saturating_add(1)),
+        );
+        label_font_data.id = label_font_id;
+        fonts.push(label_font_data);
+
+        let sheet_bg = Color {
+            r: 0.96,
+            g: 0.96,
+            b: 0.97,
+            a: 1.0,
+        };
+        let border_color = Color {
+            r: 0.55,
+            g: 0.55,
+            b: 0.60,
+            a: 1.0,
+        };
+        let label_color = Color {
+            r: 0.15,
+            g: 0.15,
+            b: 0.18,
+            a: 1.0,
+        };
+
+        let mut sheet_pages = Vec::new();
+        for (sheet_idx, chunk) in selected.chunks(per_sheet).enumerate() {
+            let mut elements = vec![PositionedElement::FilledRect {
+                rect: Rect {
+                    x: 0.0,
+                    y: 0.0,
+                    width: sheet_width,
+                    height: sheet_height,
+                },
+                color: sheet_bg,
+            }];
+
+            for (slot, &page_index) in chunk.iter().enumerate() {
+                let page = &layout.pages[page_index];
+                let col = slot % cols;
+                let row = slot / cols;
+                let cell = Rect {
+                    x: margin + col as f64 * (tile_width + gap),
+                    y: margin + row as f64 * (tile_height + label_height + gap),
+                    width: tile_width,
+                    height: tile_height,
+                };
+                let page_w = if page.width.is_finite() && page.width > 0.0 {
+                    page.width
+                } else {
+                    612.0
+                };
+                let page_h = if page.height.is_finite() && page.height > 0.0 {
+                    page.height
+                } else {
+                    792.0
+                };
+                let scale = (cell.width / page_w).min(cell.height / page_h);
+                let fitted = Rect {
+                    x: cell.x + (cell.width - page_w * scale) / 2.0,
+                    y: cell.y + (cell.height - page_h * scale) / 2.0,
+                    width: page_w * scale,
+                    height: page_h * scale,
+                };
+
+                let mut children = vec![PositionedElement::FilledRect {
+                    rect: Rect {
+                        x: 0.0,
+                        y: 0.0,
+                        width: page_w,
+                        height: page_h,
+                    },
+                    color: Color::WHITE,
+                }];
+                if let Some(background) = &page.background {
+                    children.push(PositionedElement::Path(PathElement {
+                        path: LayoutPath::rect(Rect {
+                            x: 0.0,
+                            y: 0.0,
+                            width: page_w,
+                            height: page_h,
+                        }),
+                        fill: Some(background.clone()),
+                        stroke: None,
+                    }));
+                }
+                children.extend(page.elements.iter().cloned());
+
+                elements.push(PositionedElement::Group(GroupElement {
+                    transform: Transform {
+                        a: scale,
+                        b: 0.0,
+                        c: 0.0,
+                        d: scale,
+                        e: fitted.x,
+                        f: fitted.y,
+                    },
+                    clip: Some(LayoutPath::rect(Rect {
+                        x: 0.0,
+                        y: 0.0,
+                        width: page_w,
+                        height: page_h,
+                    })),
+                    opacity: 1.0,
+                    effects: Vec::new(),
+                    children,
+                }));
+
+                for (start, end) in [
+                    (
+                        Point {
+                            x: fitted.x,
+                            y: fitted.y,
+                        },
+                        Point {
+                            x: fitted.x + fitted.width,
+                            y: fitted.y,
+                        },
+                    ),
+                    (
+                        Point {
+                            x: fitted.x + fitted.width,
+                            y: fitted.y,
+                        },
+                        Point {
+                            x: fitted.x + fitted.width,
+                            y: fitted.y + fitted.height,
+                        },
+                    ),
+                    (
+                        Point {
+                            x: fitted.x + fitted.width,
+                            y: fitted.y + fitted.height,
+                        },
+                        Point {
+                            x: fitted.x,
+                            y: fitted.y + fitted.height,
+                        },
+                    ),
+                    (
+                        Point {
+                            x: fitted.x,
+                            y: fitted.y + fitted.height,
+                        },
+                        Point {
+                            x: fitted.x,
+                            y: fitted.y,
+                        },
+                    ),
+                ] {
+                    elements.push(PositionedElement::Line {
+                        start,
+                        end,
+                        width: 0.75,
+                        color: border_color,
+                        dash_pattern: None,
+                    });
+                }
+
+                let label_text = format!("Page {}", page_index + 1);
+                let shaped = label_fm.shape_text(raw_label_font, &label_text, 9.0)?;
+                let label_width: f64 = shaped.advances.iter().sum();
+                let label_x = fitted.x + (fitted.width - label_width).max(0.0) / 2.0;
+                elements.push(PositionedElement::Text(GlyphRun {
+                    origin: Point {
+                        x: label_x,
+                        y: fitted.y + fitted.height + 12.0,
+                    },
+                    font_id: label_font_id,
+                    font_size: 9.0,
+                    glyph_ids: shaped.glyph_ids,
+                    advances: shaped.advances,
+                    text: label_text,
+                    source: None,
+                    color: label_color,
+                    bold: false,
+                    italic: false,
+                    field_kind: None,
+                    field_source: None,
+                    note: None,
+                    note_reference_source: None,
+                    tab_aligned: None,
+                }));
+            }
+
+            sheet_pages.push(std::sync::Arc::new(PageFrame::new(
+                sheet_idx + 1,
+                sheet_width,
+                sheet_height,
+                elements,
+            )));
+        }
+
+        let sheet_indices: Vec<usize> = (0..sheet_pages.len()).collect();
+        let sheet_layout = LayoutResult::new(sheet_pages, fonts, None, Vec::new());
+        let output = oxml_pdf::render_pages(
+            &sheet_layout,
+            &sheet_indices,
+            RasterOptions {
+                dpi,
+                format: RasterFormat::Png {
+                    transparent_background: false,
+                },
+            },
+        )?;
+        match output {
+            RasterOutput::SeparatePages(pngs) => Ok(pngs),
+            RasterOutput::MultiPageTiff(_) => Err(Error::Other(
+                "thumbnail grid rasterizer did not return PNG sheets".to_owned(),
+            )),
+        }
+    }
+
     /// Encode one bundle with bundled fonts by default, or explicit system fonts,
     /// and return its owned diagnostics. Caller fonts keep highest priority.
     #[cfg(feature = "render")]

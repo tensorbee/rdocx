@@ -865,3 +865,22 @@ is an error. This is a bounded projection, not exhaustive chart classification.
 
 Direct-child indexing and an explicit four-visits-per-node lookup budget keep
 sparse series metadata inspection linear in the source node inventory.
+
+## Plot families, combo charts and axis tolerances
+
+When `<c:barChart>` or `<c:lineChart>` carries three `<c:axId>` children and
+exactly two match declared axes in `<c:plotArea>` while the third is an
+undeclared series-axis reference (as emitted by `pptxgenjs`), `oxml-chart`
+binds the plot to the two declared axes for rendering and preserves the raw
+third `<c:axId>` element verbatim on XML serialization. Charts with only one
+matching declared axis or missing required axes continue to fail validation and
+parsing cleanly.
+
+Combination `<c:plotArea>` containers holding `<c:barChart>` and `<c:lineChart>`
+plots render natively in `render_chart` and `render_geometry` while keeping the
+entire combination `<c:plotArea>` XML byte-preserved on round-trip. Combo
+rendering draws bar geometry beneath line geometry, resolves unified series
+colors and legend entries across both plots, shares one combined Y domain when
+both plots reference the same value axis, and renders independent primary and
+secondary value scales (including right-side ticks and labels) when a secondary
+`<c:valAx>` is declared.

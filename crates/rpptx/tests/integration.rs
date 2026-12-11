@@ -40015,3 +40015,143 @@ fn fx417_pptx_authoring_refuses_xml10_control_characters() {
         "clean initial"
     );
 }
+
+#[test]
+fn fx418_pptxgenjs_third_axid_renders_without_placeholder() {
+    let deck = presentation_with_authored_chart();
+    let bytes = deck.to_bytes().unwrap();
+    let mut package = OpcPackage::from_reader(Cursor::new(&bytes)).unwrap();
+    let chart_part = package
+        .parts
+        .keys()
+        .find(|part| part.starts_with("/ppt/charts/chart"))
+        .cloned()
+        .unwrap();
+    let chart_xml = String::from_utf8(package.get_part(&chart_part).unwrap().to_vec()).unwrap();
+    let pptxgenjs_xml = chart_xml.replacen(
+        "</c:barChart>",
+        r#"<c:axId val="987654321"/></c:barChart>"#,
+        1,
+    );
+    assert_ne!(pptxgenjs_xml, chart_xml);
+    package.set_part(&chart_part, pptxgenjs_xml.into_bytes());
+    let mut out = Cursor::new(Vec::new());
+    package.write_to(&mut out).unwrap();
+
+    let presentation = Presentation::from_bytes(&out.into_inner()).unwrap();
+    let (_, layout) = presentation.render_deterministic().unwrap();
+    assert_eq!(layout.pages.len(), 1);
+    assert!(
+        !layout
+            .diagnostics
+            .iter()
+            .any(|d| d.message.contains("Unsupported chart") || d.message.contains("expected 2")),
+        "unexpected chart diagnostics: {:?}",
+        layout.diagnostics
+    );
+    let mut labels = Vec::new();
+    oxml_layout::walk(&layout.pages[0].elements, &mut |element, _| {
+        if let PositionedElement::Text(run) = element {
+            labels.push(run.text.clone());
+        }
+    });
+    assert!(
+        !labels.iter().any(|l| l == "Unsupported chart"),
+        "rendered placeholder instead of chart: {labels:?}"
+    );
+
+    let resaved = presentation.to_bytes().unwrap();
+    let reopened_pkg = OpcPackage::from_reader(Cursor::new(&resaved)).unwrap();
+    let saved_xml =
+        String::from_utf8(reopened_pkg.get_part(&chart_part).unwrap().to_vec()).unwrap();
+    assert!(
+        saved_xml.contains(r#"<c:axId val="987654321"/>"#),
+        "raw 3rd axId must survive save: {saved_xml}"
+    );
+}
+
+#[test]
+fn fx418_combo_bar_line_chart_renders_both_series() {
+    let deck = presentation_with_authored_chart();
+    let bytes = deck.to_bytes().unwrap();
+    let mut package = OpcPackage::from_reader(Cursor::new(&bytes)).unwrap();
+    let chart_part = package
+        .parts
+        .keys()
+        .find(|part| part.starts_with("/ppt/charts/chart"))
+        .cloned()
+        .unwrap();
+    let combo_xml = r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<c:chartSpace xmlns:c="http://schemas.openxmlformats.org/drawingml/2006/chart" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">
+  <c:chart>
+    <c:plotArea>
+      <c:barChart>
+        <c:barDir val="col"/>
+        <c:grouping val="clustered"/>
+        <c:ser>
+          <c:idx val="0"/><c:order val="0"/>
+          <c:tx><c:strRef><c:f>Sheet1!$B$1</c:f><c:strCache><c:ptCount val="1"/><c:pt idx="0"><c:v>Units</c:v></c:pt></c:strCache></c:strRef></c:tx>
+          <c:cat><c:strRef><c:f>Sheet1!$A$2:$A$4</c:f><c:strCache><c:ptCount val="3"/><c:pt idx="0"><c:v>Jan</c:v></c:pt><c:pt idx="1"><c:v>Feb</c:v></c:pt><c:pt idx="2"><c:v>Mar</c:v></c:pt></c:strCache></c:strRef></c:cat>
+          <c:val><c:numRef><c:f>Sheet1!$B$2:$B$4</c:f><c:numCache><c:formatCode>General</c:formatCode><c:ptCount val="3"/><c:pt idx="0"><c:v>30</c:v></c:pt><c:pt idx="1"><c:v>50</c:v></c:pt><c:pt idx="2"><c:v>80</c:v></c:pt></c:numCache></c:numRef></c:val>
+        </c:ser>
+        <c:axId val="10"/><c:axId val="20"/>
+      </c:barChart>
+      <c:lineChart>
+        <c:grouping val="standard"/>
+        <c:ser>
+          <c:idx val="1"/><c:order val="1"/>
+          <c:tx><c:strRef><c:f>Sheet1!$C$1</c:f><c:strCache><c:ptCount val="1"/><c:pt idx="0"><c:v>Rate</c:v></c:pt></c:strCache></c:strRef></c:tx>
+          <c:cat><c:strRef><c:f>Sheet1!$A$2:$A$4</c:f><c:strCache><c:ptCount val="3"/><c:pt idx="0"><c:v>Jan</c:v></c:pt><c:pt idx="1"><c:v>Feb</c:v></c:pt><c:pt idx="2"><c:v>Mar</c:v></c:pt></c:strCache></c:strRef></c:cat>
+          <c:val><c:numRef><c:f>Sheet1!$C$2:$C$4</c:f><c:numCache><c:formatCode>General</c:formatCode><c:ptCount val="3"/><c:pt idx="0"><c:v>4</c:v></c:pt><c:pt idx="1"><c:v>7</c:v></c:pt><c:pt idx="2"><c:v>9</c:v></c:pt></c:numCache></c:numRef></c:val>
+        </c:ser>
+        <c:axId val="10"/><c:axId val="30"/>
+      </c:lineChart>
+      <c:catAx><c:axId val="10"/><c:scaling/><c:axPos val="b"/><c:crossAx val="20"/></c:catAx>
+      <c:valAx><c:axId val="20"/><c:scaling/><c:axPos val="l"/><c:crossAx val="10"/></c:valAx>
+      <c:valAx><c:axId val="30"/><c:scaling><c:min val="0"/><c:max val="10"/></c:scaling><c:axPos val="r"/><c:crossAx val="10"/></c:valAx>
+    </c:plotArea>
+    <c:legend><c:legendPos val="b"/><c:overlay val="0"/></c:legend>
+  </c:chart>
+</c:chartSpace>"#;
+    package.set_part(&chart_part, combo_xml.as_bytes().to_vec());
+    let mut out = Cursor::new(Vec::new());
+    package.write_to(&mut out).unwrap();
+
+    let presentation = Presentation::from_bytes(&out.into_inner()).unwrap();
+    let (_, layout) = presentation.render_deterministic().unwrap();
+    assert_eq!(layout.pages.len(), 1);
+    assert!(
+        !layout
+            .diagnostics
+            .iter()
+            .any(|d| d.message.contains("Unsupported chart") || d.message.contains("opaque")),
+        "unexpected combo chart diagnostics: {:?}",
+        layout.diagnostics
+    );
+    let mut labels = Vec::new();
+    let mut filled_paths = 0usize;
+    let mut stroked_paths = 0usize;
+    oxml_layout::walk(&layout.pages[0].elements, &mut |element, _| match element {
+        PositionedElement::Text(run) => labels.push(run.text.clone()),
+        PositionedElement::Path(p) => {
+            if p.fill.is_some() && p.stroke.is_none() {
+                filled_paths += 1;
+            }
+            if p.fill.is_none() && p.stroke.is_some() {
+                stroked_paths += 1;
+            }
+        }
+        _ => {}
+    });
+    assert!(
+        !labels.iter().any(|l| l == "Unsupported chart"),
+        "combo chart must not render placeholder: {labels:?}"
+    );
+    assert!(labels.iter().any(|l| l == "Units"), "{labels:?}");
+    assert!(labels.iter().any(|l| l == "Rate"), "{labels:?}");
+    assert!(filled_paths >= 3, "expected bar paths, got {filled_paths}");
+    assert!(
+        stroked_paths >= 1,
+        "expected line polyline paths, got {stroked_paths}"
+    );
+}

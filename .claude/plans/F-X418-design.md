@@ -98,12 +98,12 @@ Expected unchanged (`49/49`) unless a fixture contains `w:framePr` or cached TOC
 
 ## Implementation checklist
 
-- [ ] Handle `pptxgenjs` 3rd trailing undeclared `c:axId` in `oxml-chart`.
-- [ ] Add combo bar+line chart rendering in `oxml-chart`.
-- [ ] Fix cached TOC render preservation and `w:framePr` positioning in `rdocx-layout`.
-- [ ] Add Word thumbnail contact-sheet grid in `rdocx`, `rdocx-cli` and `rdocx-py`.
-- [ ] Add `fx418_*` tests and update HLD08, HLD09 and HLD10.
-- [ ] Run `/microscope F-X418 --working` (including `hygiene`) to `0/0/0` and `/verify --scoped F-X418`.
+- [x] Handle `pptxgenjs` 3rd trailing undeclared `c:axId` in `oxml-chart`.
+- [x] Add combo bar+line chart rendering in `oxml-chart`.
+- [x] Fix cached TOC render preservation and `w:framePr` positioning in `rdocx-layout`.
+- [x] Add Word thumbnail contact-sheet grid in `rdocx`, `rdocx-cli` and `rdocx-py`.
+- [x] Add `fx418_*` tests and update HLD08, HLD09 and HLD10.
+- [x] Run `/microscope F-X418 --working` (including `hygiene`) to `0/0/0` and `/verify --scoped F-X418`.
 
 ## Open questions
 
