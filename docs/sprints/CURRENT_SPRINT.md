@@ -35,7 +35,7 @@
 | F-X358 | Place ruby under its actual run owner and retain its imported base text | L | pending | - |
 | F-X345 | Write ruby text in Markdown conversion | S | pending | - |
 | F-X374 | Preserve companion ownership in Native document insertion | L | pending | - |
-| F-X387 | Track supported run formatting changes within protected owners | L | in-progress | gemini |
+| F-X387 | Track supported run formatting changes within protected owners | L | done |  |
 | F-X384 | Preserve equivalent split text within controls fields and text boxes | L | pending | - |
 | F-X322 | Close the Word body baseline residuals at 11 and 24 pt | M | pending | - |
 | F-X377 | Qualify read-only process snapshots without setuid ownership assumptions | S | in-progress | gemini |

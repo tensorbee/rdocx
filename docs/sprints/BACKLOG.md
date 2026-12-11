@@ -984,7 +984,7 @@ HLD14 contract before adopting contributor changes.
 | F-X384 | Preserve equivalent split text within controls fields and text boxes | S96.2 | L | pending |
 | F-X385 | Preserve source correlation for drawing runs at complex field boundaries | S96.1 | M | done |
 | F-X386 | Keep generated empty run properties from creating false resolved revisions | S96.1 | M | done |
-| F-X387 | Track supported run formatting changes within protected owners | S96.2 | L | in-progress |
+| F-X387 | Track supported run formatting changes within protected owners | S96.2 | L | done |
 | F-X388 | Compare paragraph count and alignment changes inside table cells | S96.1 | M | done |
 | F-X389 | Preserve final paragraph terminators through hyperlink boundary comparison | S96.1 | M | done |
 | F-X390 | Carry supported bookmarked heading boundaries during comparison | S96.1 | M | done |
