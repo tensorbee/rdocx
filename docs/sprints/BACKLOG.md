@@ -934,7 +934,7 @@ HLD14 contract before adopting contributor changes.
 | F-X352 | Render nested template ranges whose inner array is empty | S96.2 | S | pending |
 | F-X353 | Align template copy field credits with XML spans and quoted switches | S96.2 | M | pending |
 | F-X354 | Write generated note items with only destination-missing namespace bindings | S96.1 | S | done |
-| F-X355 | Give retained-content publication the final modeled-owner namespace scope | S96.2 | M | in-progress |
+| F-X355 | Give retained-content publication the final modeled-owner namespace scope | S96.2 | M | done |
 | F-X356 | Make closed-stdout CLI checks wait for a pipe with no reader | S96.1 | S | done |
 | F-X357 | Write full styles parts without redundant generated namespace declarations | S96.1 | M | done |
 | F-X358 | Place ruby under its actual run owner and retain its imported base text | S96.2 | L | done |
