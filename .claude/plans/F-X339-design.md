@@ -723,3 +723,29 @@ The following index is the captured prospective contract, not implemented availa
   "F339_public_additions": 0
 }
 ```
+
+### S96.2 draft alignment with integrated namespace publication
+
+F-X329, F-X331 and F-X341 are done in BACKLOG. The remaining direct
+provider is F-X333. F-X362 and F-X355 completed their local prefix
+gates. The adopted F-X353 proposal contains 53 callables after its
+S96.2 producer reconciliation. The 39-row index above preserves
+the prior contract. Use the exact current provider appendices for
+the complete interface and wait for the actual F-X333 integration.
+
+F-X333 owns translation of the real scoped Native body-item writer,
+three rich replay compositions, rich final transport and the three
+joint read sites. Preserve the original document, current installed
+identity and optional paragraph-root observation as the success value
+of a joint read. Only a reached Field producer's actual normalized
+failure uses the separate work outcome. Keep the existing Native rule
+that defers the root observation's I/O error and propagates its other
+errors. The notes loader keeps its own metadata result, and only its
+ordinary read error follows its existing checked fallback. Keep the
+actual note Source and owner through the separate import context.
+
+After F-X333 is in place, reconcile the representative note, endnote
+and comment runs against the existing graph and the actual providers.
+This draft does not add another publication API. The separate branch
+context and physical-copy proof, the 22 acceptance rows and the
+existing final gates remain due.

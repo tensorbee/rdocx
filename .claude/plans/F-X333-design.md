@@ -722,3 +722,22 @@ The complete selected producer/caller mechanism is now specified, not left to th
 Existing HLD04/10/14 are still the work list. Document the complete39-root coordination, combined note receiver, private cause/ordinary adapter boundary, old F407 publication law and installed behavior there before verification. F353 owns its HLD03/04/10/14 provider accounting/API scope, without a second accounting rule or circular completion dependency. Keep existing parser/raw XML, current/frozen/cache projection, resource, error/API/SemVer, packaging and family risk riders. No public F333 API, binding, unit/default conversion or wider quota is selected. All49 hash entries remain immutable, and final Native/Python/Word/schema/oracle/resource/CI/SemVer/F321/sprint gates remain the integrated union.
 
 Different whole-contract review precedes INT approval. Actual completed F329/F353 and required provider LOCAL/formal ancestry precede claim. Exact legitimate Base re-census and test-first OLD precede implementation, followed by fixed source/GREEN/discriminating work and failure controls, meaningful mutants, independent microscope to0D/0S/0N, scoped LOCAL, normal prepare/integrate and final riders. All existing evidence keeps its original source epoch. This plan remains draft and grants no source, runtime, status or publication action.
+
+## S96.2 draft update for the actual provider surface
+
+F-X353's adopted plan now specifies 53 public callables. The earlier
+39-callable index is its original contract. The current F-X353 appendices
+identify 14 additional outcomes at the actual producer seats and retain
+the previous ones. Reconcile the exact implementation after its local
+provider checkpoint before starting F-X333.
+
+The Native paths include the rich scoped body-item writer, three replay
+compositions, rich final transport and the combined document read.
+Retain each producer's complete success value. The combined read returns
+the real model, installed identity and an independent optional roots
+result. Map the designated Field work effect to NormalizedWork. The
+existing namespace observation handling still owns its independent
+deferred I/O and ordinary errors. The note loader retains its distinct
+model and metadata outcome and its existing checked fallback for
+ordinary errors. Verify these two observers separately, on actual
+errors and successful current installations.
