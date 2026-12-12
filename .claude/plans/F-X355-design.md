@@ -5190,3 +5190,28 @@ This disposition closes no broader F-X355 design, source/copy/final-owner, B1/B2
 ## A19 reference now qualifies the exact F395 composition extension
 
 INT adopts the `INT adopted A19 extension of the qualified F395 output class` ruling in the sole F-X329 plan, independently assessed in `.claude/reviews/S96.1-Q865-A19-historical-F395-extension-codex-pass1-20261205.md`. Its genuine F-X331 source capture supplies the previously missing31946ffe reference. A19's same12-member package and exact1226-byte paragraph-namespace-only difference qualify the four current f7603707 rows under the same declared F-X395 policy. This expressly supersedes earlier A19-pending wording for this exact family. The independent current oracle candidate and actual whole70 outcome remain required. All historical failures, Source/raw/resource obligations, carried work and49 immutable baselines remain. No current whole pass, broad F-X355 implementation or final acceptance follows.
+
+## Ordinary observed main-part read on S96.2
+
+The ordinary observed reader added by this story accepts the same section
+observer and Body work account as the existing contextual parser. This
+supersedes the one-argument recipe for addition 7 and its representative clients.
+
+```rust
+pub fn from_xml_with_paragraph_source_roots(
+    xml: &[u8],
+    reference_order: Option<&mut Option<(usize, usize, SectionReferenceOrder)>>,
+    capture: Option<&ParseCaptureWork<'_>>,
+) -> Result<(Self, Result<ParagraphSourceRoots>)>
+```
+
+The existing admission and parser consume those operands in one read of the
+physical main part. The returned source roots identify the slots installed by
+that read. The outer result retains the existing parser, section and account
+errors. The inner result reports source-root capture after a successful read.
+The ordinary callers with neither operand pass `None, None`. Exercise both
+operands separately and together, including an already refused account,
+ordinary parser errors and a detached control with equal content. Retain the
+existing ordinary and scoped reader signatures already shipped on the sprint
+branch. This revises one of the 38 proposed methods. HLD 10 and the
+representative clients record the resulting call shape.
