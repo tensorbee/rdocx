@@ -4129,3 +4129,70 @@ as a failed preservation case. Record the source and artifact for every
 result. The current design still needs a qualified release artifact, both
 local controls and the pre-repair latency policy. No elapsed measurements
 or threshold follow from this lifetime decision.
+
+## Draft A12 preservation prerequisite for the pre-performance reference
+
+Issue 455 asks for the public edits to cost a few milliseconds alongside the
+local routes on the same files. Q2380 requires unchanged original subtrees
+to survive a successful edit. The two authenticated inputs are the 109655-byte
+Creative Industries report and the 1668963-byte Taylor Review report in
+the public inputs table above. The Taylor insert and append controls changed
+35 original bold attribute values across nine untouched body children in the
+cached binding and integrated Native diagnostics. The cached binding also
+reordered the section at child 9 on four other edits. Both original no-edit
+controls preserved the main part. These observations identify failures to
+reproduce on the current ordinary release. Each retains its own build identity.
+
+First freeze the current integrated source before any F394 performance work.
+Build and authenticate its ordinary release wheel and isolated installation
+using the existing artifact protocol. Recheck both original input hashes.
+Run the entire public subject untimed on each file, including opening, all
+ten original edit rows, both insert-before and append controls, and saving.
+Apply the reviewed held, fresh, reopened and physical-owner checks and compare
+each untouched subtree directly to the original. Keep the independent no-edit
+save. Record the actual result of each row, including errors or differences.
+A passing source can proceed directly to local-control qualification. A
+subject, artifact or owner failure keeps that reference pending.
+
+If this ordinary release reproduces a preservation failure, keep its
+original result and identify the old producer before changing source. Obtain
+independent review of a bounded Q2380 correctness repair and its expected
+effects in this plan. Before applying it, record the two local dispatches on
+each input across all three calls and declare the writer sites, input bytes
+and additional work the repair requires. Use the existing counters in debug
+builds bound to the respective release sources to compare packet preparation
+and consumption,
+owner classifications, reindex visits, general publication and Native
+transaction work on both sides. Keep the original eligibility predicates,
+visits and publication route. Review the actual source diff for any change
+to F394 reuse, cache, bypass or other work reduction, including work outside
+those counters. An inseparable performance change or an unexplained work
+difference leaves the pre-performance reference unqualified.
+
+Pin the separately reviewed preservation-correct source and ordinary release
+artifact. Repeat the complete untimed subject, all original owner, error and
+output comparisons, and both dispatch controls. All ten rows on each file
+must preserve every unrelated original subtree, including exact attribute
+values and child order. Keep the earlier failures and the correction's source
+identity alongside the results. Treat only this qualified source, or the
+initial source if it passed, as the pre-performance reference. Either source
+must demonstrate both actual local dispatches in a matching untimed build.
+
+In a compiler-free, quiet baseline window use the qualified ordinary
+installation and the original
+reporter clock and row order. Open one document per row, perform the three
+original successive calls with lookup outside each timed call, and retain all
+samples and medians, with open and save reported separately. Keep debug work
+and semantic diagnostics outside that timing process. Use both public control
+medians on each file to review the existing 5.0 ms proposal and a concrete
+same-file comparison before any F394 performance implementation or candidate
+measurement. If the evidence cannot support both rules, keep approval pending.
+This draft selects neither a ceiling nor a multiplier.
+
+Final integrated qualification still requires all A1 through A14 gates. The
+original synthetic six failing edits and two passing controls use the same
+saved-100 and saved-400 medians and the unmodified inequality, with unsaved-400
+reported. Both full public files retain all ten edits, their controls and
+separate open and save. The existing quiet F285 and F286 rules apply to
+deciding measurements. The historical failures and the pre-performance
+reference each remain identifiable in final reporting.
