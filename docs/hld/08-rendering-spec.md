@@ -3666,7 +3666,9 @@ Cyrillic and Greek runs retain serif fallback.
 
 Explicit paragraph `space_before` applies on Page 1 and after explicit page or
 section breaks, and collapses only at the top of soft-wrapped continuation
-pages and columns. HTML auto-spacing (`beforeAutospacing` and
+pages and columns. On a 648 pt page, 31 lines of 14 pt with 30 gaps of 7 pt
+fit with 4 pt to spare. An explicit 6 pt opening space moves the last line
+to the next page. HTML auto-spacing (`beforeAutospacing` and
 `afterAutospacing`) resolves to 14 pt in modern compatibility mode and 5 pt in
 legacy mode, suppresses before-spacing at the top of a page or table cell, and
 suppresses after-spacing at the bottom of a table cell. Adjacent paragraphs

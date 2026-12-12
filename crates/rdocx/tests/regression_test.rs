@@ -46682,10 +46682,11 @@ mod paragraph_spacing_collapse_regressions {
 
     /// The shape of the issue: eighty single-line paragraphs with 6 points
     /// before and 7 after, which is a table of contents in miniature.
-    fn toc_probe() -> Document {
+    fn toc_probe(first_before: f64) -> Document {
         let mut document = Document::new();
         for index in 0..80 {
-            add_spaced(&mut document, &format!("Entry {index:02}"), 6.0, 7.0);
+            let before = if index == 0 { first_before } else { 6.0 };
+            add_spaced(&mut document, &format!("Entry {index:02}"), before, 7.0);
         }
         document
     }
@@ -46702,14 +46703,16 @@ mod paragraph_spacing_collapse_regressions {
     fn consecutive_paragraphs_keep_the_larger_of_space_after_and_space_before() {
         // Word 16 separates these five paragraphs by 20, 30, 5 and 12 points.
         assert_eq!(gaps(&boundary_probe()), vec![20.0, 30.0, 5.0, 12.0]);
-        // 31 lines of 14 points and 30 gaps of 7 fill 644 of the 648 points.
-        assert_eq!(items_per_page(&toc_probe()), vec![31, 31, 18]);
+        // 31 lines and 30 gaps occupy 644 of 648 points. A six-point
+        // opening space pushes the last line onto the next page.
+        assert_eq!(items_per_page(&toc_probe(6.0)), vec![30, 31, 19]);
+        assert_eq!(items_per_page(&toc_probe(0.0)), vec![31, 31, 18]);
 
         // The compatibility option is the one case where Word adds them.
         let mut document = boundary_probe();
         sum_spacing(&mut document);
         assert_eq!(gaps(&document), vec![30.0, 30.0, 5.0, 12.0]);
-        let mut document = toc_probe();
+        let mut document = toc_probe(6.0);
         sum_spacing(&mut document);
         assert_eq!(items_per_page(&document), vec![24, 24, 24, 8]);
     }
