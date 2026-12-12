@@ -4314,3 +4314,38 @@ visited, actual output ranges and extra work for both operations before
 extending to the other original subjects. These are untimed design
 checks. The release reference and the performance threshold remain
 pending.
+
+### Actual two-path preservation experiment
+
+The disposable Taylor experiment executed the real Native row-add and
+XML replacement entry points. Both installed the corrected main part,
+preserved all 35 authored bold zeros and the original section reference
+sequence, and retained every unrelated subtree across save and reopen.
+The independent canonical proof test passed. The selected canonical
+section still emits its original grouped sequence.
+
+The row case held the ten opening suppliers through the actual final
+writer. Comparing the disabled output with the corrected output
+reconstructed every byte from 35 value edits and one adjacent swap.
+The disabled writer accounts for the remaining serialization differences
+from the input. In this case an in-place replay compacted approximately
+168 KB at the end of the actual output and rotated 98 adjacent bytes.
+The XML replacement copied all ten source children outside its real
+splice and matched them to the actual setter result. The proof tracks
+9 bold suppliers in the suffix and the section supplier in the prefix.
+
+The experimental instrumentation read approximately 8.6 MB across
+opening and eventual row publication, and 21.6 MB across the replacement
+lane and its repeated checks. It also took temporary copies of 111,023
+bytes for the replacement handback and rescanned the typed owner list
+per assertion. These are observed debug costs. The production proposal
+needs to recover the same proof through events and owner enumeration
+already reached in the trusted parser, writer and setter, with separately
+observed added work. Keep exact ownership and stale, moved, duplicate
+and equal-replaced controls. Record the existing publication work
+before and after once the bounded implementation is available.
+
+Keep the paired lab receipts distinct from the final required ordinary
+release wheel, the ten unchanged reporter calls on both original inputs,
+and the quiet pre-performance timing reference. No latency threshold
+follows from this experiment.
