@@ -5268,3 +5268,51 @@ current frame, even if its context differs from the first emission. A
 nonempty generic request from the other frame still fails. Cover both cases,
 the empty slice with a different conservative Arc, and a change of ancestor
 binding that distinguishes a fresh emission from replay of the first bytes.
+
+## One scoped read for F-X355 namespace roots and F-X362 inventory identity
+
+The F-X362 implementation issues its identity from the same successful read
+that installs the operation's Field and ordinary facts. Two Native callers,
+`TemplateMainSources::read_document` and the scoped physical parse in
+`Document::from_package_reusing`, also need F-X355's namespace rows from
+that read. Repeating the parse would replace the installation and charge its
+work twice.
+
+Add one documented hidden method to `ScopedWordOperation`,
+`source_document_with_read_identity_and_paragraph_source_roots`. Its receiver
+is `&mut self` and its argument is `&ScopedWordSource`. The outer result
+contains `(CT_Document, ScopedDocumentReadIdentity, Result<ParagraphSourceRoots>)`.
+The existing private alias `ParagraphSourceRoots` expands to
+`(Vec<ParagraphSourceRoot>, Vec<(usize, std::ops::Range<usize>)>)` in an
+external Rust client. This is the 39th F-X355 lower method. The earlier 38
+signatures and the separate core capture bridge retain their contracts.
+
+Use one scoped parse with the actual Body account, current Source and optional
+namespace receiver. Keep operation and resource refusal before the read and
+the old parser error at its original outer return. Issue the identity once
+at the existing successful read-facts installation. Attach namespace metadata
+to that installation when its fallible capture and retention succeed. A
+metadata error remains the third tuple member's error. It cannot produce
+certified rows or invalidate the identity of a successful mandatory read.
+Native retains the existing error selection and final publication order.
+Callers needing just the model, identity or namespace roots keep their
+existing entry points and pay only for the work their contracts require.
+
+F-X362's `Document::adopt_joint_template_main_read` also replaces a Native
+model after a real scalar Field read. Bind any namespace rows retained for
+that model to its new physical reader and slot. Never carry rows certified
+for the discarded model into its replacement. Exercise an eligible aliased
+paragraph with retained declarations through adoption, actual template work,
+save and reopen. Verify the single physical read, exact cache and namespace
+bindings. If this caller needs rows, use the same combined call and preserve
+the existing deferred-error boundary.
+
+Compile the combined signature from outside the crate with the expanded
+row type. Exercise both actual Native callers and prove the token names the
+current installation on the same Source. Check the existing read and factory
+counters, actual owned namespace rows and saved output. Preserve the existing
+foreign Source, sticky refusal, malformed XML and read replacement controls.
+A real failure of optional retention after a valid read must return the
+original model and current identity with the deferred error. Later mandatory
+parse failure must still take precedence. Update the existing HLD impact
+files alongside the qualified implementation.
