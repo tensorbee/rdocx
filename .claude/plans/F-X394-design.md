@@ -4435,3 +4435,35 @@ handoff and both unrelated-package comparisons. Keep the earlier
 two independent publication axes, exact emitted positions, and
 additional work measurements. Broader writer routes and the ordinary
 installed release subject retain their own remaining qualification.
+
+### Captured supplier and retained namespace proof
+
+The successor prototype qualified both original Taylor operations on
+the real selected writer and retained setter routes. The opened
+capture identifies each typed run/mark assignment through the
+existing captured reader, then follows the actual assigned physical
+role. It reached the original section and all 35 authored values
+with no additional XML read. The plain writer measured its actual
+emitted values. The retained setter bound all ten original copied
+intervals to the current owners after the full read.
+
+Each corrected first and reopened save matched all 85 independently
+qualified corrected package parts. Same-binary disabled runs matched
+all 85 disabled parts on both saves. The canonical writer retained
+its grouped references. The deliberately wrong final image in the
+actual replacement restored the original bytes and allocation and
+produced the 85 disabled parts. The compact verifier is
+`namespace-rebase-final-proof.json`, SHA256
+`32642e33177ebe160f050d423c793a62c4b9536e7bab96a96578ccc7f777aeed`,
+in the existing evidence recorded in the progress note.
+
+The opening accessed 6,333 existing capture views and compared 4,844
+selected capture bytes. The retained setter checked 478 unchanged
+tag spans across 239 paragraph envelopes, totaling 27,117 tag bytes
+per digest pass. The real retained variant supplied zero hyperlink
+opening rows. These counts describe the probe. The eventual receipt
+must bind the actual input, current owner, namespace result and
+output allocation to one operation. Retain the old mandatory errors,
+checked optional failure, actual copied hyperlink and empty group
+controls. The broader ordinary release, structural work and timing
+qualification remain open.
