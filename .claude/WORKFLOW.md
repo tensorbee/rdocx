@@ -32,8 +32,14 @@ and a zero-finding `/microscope`. Batch related local regressions that share a
 test binary when practical, preserving each case's actual RED/GREEN outcome.
 Use scoped checks between edits and rerun affected cases after meaningful
 source changes. Do not repeatedly compile a large binary solely to add one
-more case. External oracles, complete suites and risk
-riders run once in the final integrated union, with pending checks explicit.
+more case. Schedule the full, unfiltered `rdocx` `regression_test` binary once
+in the final integrated workspace run. At story handoff, verify the named
+affected cases, acceptance checks and mutation tests. If a cross-cutting
+failure cannot be isolated with those cases, an early unfiltered run can
+identify the failing tests. Record the reason and results in the existing
+progress note, then rerun the affected cases during remediation.
+External oracles, complete suites and risk riders remain due in the
+final integrated union, with pending checks explicit.
 Run `/verify --full` and `/sprint-review` once over the final integrated
 sprint result. A formal dependency-prefix checkpoint completes its reviewed
 prerequisite using scoped evidence and focused integration checks so a
@@ -492,6 +498,9 @@ DrawingML text model, and F-098, shape text layout.
 3. Authenticate recorded local evidence against current source. Run only
    missing or invalidated affected checks. Run F-ID-bound `/verify --scoped`
    when locally ready, reusing applicable observations without rerunning them.
+   If an older plan lists the unfiltered `rdocx` regression suite as local,
+   carry its configuration to the final sprint gate and run its affected
+   cases locally.
 4. Continue.
 
 Never resume from the diff alone.

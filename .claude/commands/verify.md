@@ -127,10 +127,21 @@ suites, native UI or corpora for metadata alone.
    the selected membership. A successful batch does not cover filtered-out
    cases. Reuse unaffected observations without another binary invocation.
 
+   For the `rdocx` regression binary, select a case with
+   `cargo test -p rdocx --test regression_test -- <full-test-name> --exact`.
+   Check that the named test actually ran. Select a bounded group when the
+   story affects several cases. An unfiltered run during implementation is
+   a diagnostic for a cross-cutting failure that focused checks cannot
+   isolate. Record which failure prompted it and which cases it found.
+   During remediation rerun those cases and the affected story checks.
+
 4. **Test the workspace.**
    `RUST_MIN_STACK=8388608 cargo test --workspace --all-features --exclude rdocx-py --exclude rpptx-py`.
    Use the native test-thread budget documented in HLD15 and CI. It does not
    change product runtime or input-depth limits. `--full` only.
+   This workspace command includes the complete, unfiltered `rdocx`
+   `regression_test` binary. Count it once on the integrated sprint source.
+   A diagnostic result on a worker belongs to that worker source.
 
 5. **The hash harness.** `python3 scripts/hash_harness.py --check`. Run once under
    `--full`, not under `--fast` or `--scoped`.

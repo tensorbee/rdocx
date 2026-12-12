@@ -7,6 +7,6 @@ description: "Design a feature before implementing. Writes a design plan, no cod
 
 Canonical source: `.claude/commands/design.md`.
 
-Source SHA-256: `4200a5757cddf34660e649d3cf88c6e16f509324eed75745dfca30208becccd4`.
+Source SHA-256: `bafad2acb356da3303b1a5791ba28adbc4b67b2385993fea62662852b9f87dc9`.
 
 Read the canonical source in full before acting, and follow it with whatever tools this host provides. Treat any invocation arguments as arguments to that workflow. Where it names another slash command, follow the repository skill of the same name. Where it says to ask with `AskUserQuestion`, ask through this host's own question mechanism. `.claude/WORKFLOW.md` wins on any process question. Do not edit this generated adapter.

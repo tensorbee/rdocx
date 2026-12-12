@@ -64,8 +64,8 @@ a gate and not a warning.
 
 ```bash
 cargo check -p <crate> --all-targets        # default while iterating
-cargo test -p <crate> [--test <file>]
-cargo test --workspace --all-features --exclude rdocx-py --exclude rpptx-py
+cargo test -p <crate> --test <target> -- <full-test-name> --exact  # scoped story case
+cargo test --workspace --all-features --exclude rdocx-py --exclude rpptx-py  # final sprint gate
 cargo clippy --workspace --all-targets --all-features -- -D warnings
 cargo fmt --all --check
 cargo test -p oxml-layout --no-default-features
@@ -85,8 +85,7 @@ Rules:
 - Adding a file under a `tests/` directory adds another binary to link. Add a
   module to the existing integration entrypoint instead.
 
-The gate is `/verify`, defined in `.claude/commands/verify.md`. The list above is
-the inner loop, not a second source of truth.
+Use `.claude/commands/verify.md` to select the checks for a story or the final sprint gate.
 
 ## Structural rules
 
