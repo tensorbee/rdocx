@@ -4467,3 +4467,43 @@ output allocation to one operation. Retain the old mandatory errors,
 checked optional failure, actual copied hyperlink and empty group
 controls. The broader ordinary release, structural work and timing
 qualification remain open.
+
+### Ordinary opening record and staged ownership
+
+For the correctness-only preparation, extend the existing
+document-owned ordinary opening record. Keep the original section
+order and attach the optional opaque original lexical inventory to
+that same opening lifecycle. Use the accepted direct-child slot and
+weak current Body owner. Carry it through the existing candidate
+clone only when the same owner remains at its unique current slot.
+Do not attach original evidence to all parsed documents or make it
+part of general model equality.
+
+Each actually observed plain item writer binds its child-relative
+output receipt to the exact existing BodyBlockScan allocation.
+The old cache-hit path can use only that block's receipt. The
+per-publication handback is private and bound to the actual final
+owned buffer. Transfer it through the actual write, replay or
+splice, and retain only whole original children that the real
+setter read confirms at their returned current owners. The setter
+keeps its existing ordinary parse, root and namespace choices.
+
+Complete each correction atomically with the independent namespace
+observation tied to that actual read and winning output. Use an
+operation-private handback so preparation and application cannot
+be combined across allocations or returned root sets. Establish
+old successful work and result order, and stage the actual
+optional range work before applying the correction. Unsupported
+or unproved evidence must leave the original bytes, model and
+namespace outcome available. The deciding correctness run must
+report that absence when it loses an expected original owner.
+
+Keep the selected section family and index on the actual emitted
+references. Preserve existing canonical grouping and proof rules.
+Do not add grouped, scoped or whole writer entry points to the
+first bounded preparation. Use the two resolved publication paths,
+a real copied or intersected hyperlink opening, a true empty
+namespace observation, forced optional failure and the existing
+mandatory error controls. Record actual added work and both complete
+output comparisons. The installed ordinary release qualification of
+the full original subject and the later acceptance timing remain due.
