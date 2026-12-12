@@ -12674,17 +12674,22 @@ fn rebuilt_toc_uses_localized_styles_section_tabs_and_structural_suffixes() {
         <w:sectPr><w:pgSz w:w="2147483647" w:h="16838"/><w:pgMar w:left="-2147483648" w:right="-2147483648"/></w:sectPr>
     "#;
     let mut extreme = document_with_field_parts(&wrap_word_body(extreme_body), None, None);
-    assert_eq!(extreme.rebuild_toc().unwrap().entry_count, 1);
+    let before = extreme.to_bytes().unwrap();
+    let error = extreme.rebuild_toc().unwrap_err();
+    assert!(
+        error
+            .to_string()
+            .contains("invalid page geometry: page width 2147483647 twips exceeds limit 288000"),
+        "{error}"
+    );
+    assert_eq!(extreme.to_bytes().unwrap(), before);
+
+    // Insertion computes a tab stop without paginating the document.
+    extreme.insert_toc(0, 1).unwrap();
     let body = body_from_document(&mut extreme);
     let tab = body
         .paragraphs()
-        .find(|paragraph| {
-            paragraph
-                .properties
-                .as_ref()
-                .and_then(|properties| properties.style_id.as_deref())
-                == Some("TOC1")
-        })
+        .find(|paragraph| paragraph.text() == "Extreme geometry\t")
         .and_then(|paragraph| paragraph.properties.as_ref())
         .and_then(|properties| properties.tabs.as_ref())
         .and_then(|tabs| tabs.tabs.first())

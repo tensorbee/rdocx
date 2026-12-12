@@ -3716,6 +3716,9 @@ field results. When a cached TOC entry holds a non-empty stored display for a
 PDF and raster rendering unless an explicit field update replaces it. An
 explicit TOC rebuild lays out its newly generated page references with blank
 caches. It writes each resolved page into the same entry that requested it.
+When section geometry exceeds the layout limits, rebuild returns the layout
+error and preserves the original document. TOC insertion computes its tab
+stop without pagination and uses the default 9360 twips on width overflow.
 
 `Document::render_thumbnail_grid`, `render_thumbnail_grid_with_options` and
 `render_thumbnail_grid_from_layout` composite laid-out document pages into
