@@ -4238,3 +4238,49 @@ for the insert and append controls on both inputs. The source review must
 identify how the proposed writer recognizes the physical owner, how edits
 and copies retire its eligibility, and the exact extra work on each route.
 The draft's pre-performance reference and latency decisions remain open.
+
+### Local dispatch and physical ownership observations on 975fed0f1
+
+An isolated installed binding with existing debug counters ran the 12
+original local control calls. Every call prepared and consumed one local
+packet, returned a paragraph and visited zero general publication index
+records. The first append scanned 287 Body blocks and read 293 binding
+pieces on Creative, and scanned 489 blocks and read 499 pieces on
+Taylor. Later appends scanned one block and read zero pieces. The insert
+control starts after the reporter's target lookup, which can warm
+authority. Keep that boundary in the corresponding post-repair comparison.
+The diagnostic measured work without executing the reporter timer.
+
+An independent Native release probe kept the original owner allocations
+live through each public call and observed ten real children in the
+Taylor report. All ten retained their supplier allocations across insert
+and append. All ten received new allocations across each actual row add,
+XML replacement, removal and footnote call. An open-time pointer can
+authenticate its live original owner. The staged routes require a copied
+source range or a producer handback tied to the actual reread occurrence.
+An equal value in a fresh model supplies no such evidence.
+
+Use this design direction for a bounded prototype. Record the authored
+bold spelling on ordinary open at the selected word-processing attribute
+and its physical run or paragraph mark. Carry it to the actual writer
+only while its owner is proved current. Keep the typed equality and
+opaque property rules in CT_RPr, Field and Styles. A fresh run inheriting
+mark formatting follows the typed writer. The original mark needs an
+actual handback from the controlled edit. The selected Taylor output
+needs 35 value substitutions on its nine untouched children. Every
+other byte of those modeled producers remains subject to the original
+preservation comparison. Source roles and the writer's actual ranges
+must prove each substitution.
+
+The section witness uses the existing ordinary publication policy. The
+actual copied child and actual parser result must carry that witness
+across each of the four staged routes. Inspect the package installed at
+the end of the operation as well as the later save. Review negative
+controls for stale, moved, duplicate and equal-but-replaced owners.
+Canonical proof keeps the established grouped ordering and rejects
+ordinary-only records as evidence.
+
+The draft has scope for the actual capture, emitted range and staged
+handoff work. It still needs precise bounds from the prototype and
+independent review, followed by the complete paired dispatch and raw
+output checks. The debug totals do not qualify a release timing reference.
