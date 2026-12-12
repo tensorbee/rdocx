@@ -5745,3 +5745,19 @@ uses both Start and Empty children with two qualified names and four
 parent scopes. The unobserved input shows twelve incorrect lexical
 decisions out of 32 expected observed outcomes. Exercise all 32 through
 the actual new owned reader and property publisher before integration.
+
+## S96.2 local prefix for dependent template stories
+
+Qualify F-X355 on the integrated dependency prefix before claiming a
+dependent story. The local gate requires the approved scoped cases and
+their actual regressions, the zero-finding implementation microscope
+including hygiene, and focused proof that F-X362's installed read
+identity and F-X355's paragraph roots and namespace publication compose
+through the actual Native caller. Check the integrated Source claim,
+selected root and range, same-operation transport and refusal ordering.
+The deterministic harness remains expected at 49 matching entries.
+
+Use the local provider checkpoint after the actual gate passes. It records
+the implementation dependency and preserves the pending final checks
+in the existing records. The workspace verification, final oracle and
+risk union and sprint review remain due after the remaining stories land.
