@@ -31130,12 +31130,14 @@ fn story_revisions_scan_the_main_part_bytes_that_resolution_scans() {
         let mut modified = document_with_content_controls(&xml);
         modified.add_paragraph("after");
         if owner == "body" {
-            // Keep the existing unsupported modified-body scope refusal.
-            // A read-only listing's true TextBox owner does not authorize a
-            // body namespace relocation during an unrelated structural edit.
-            let listed = modified.story_revisions().unwrap_err().to_string();
-            let accepted = modified.accept_all().unwrap_err().to_string();
-            assert!(listed.contains("shadowed `x` namespace"), "{listed}");
+            // A custom alias on Body survives a structural edit. Rebinding the
+            // canonical relationship prefix still prevents publication.
+            let conflict = xml.replacen("<w:body ", r#"<w:body xmlns:r="urn:producer" "#, 1);
+            let mut conflicted = document_with_content_controls(&conflict);
+            conflicted.add_paragraph("after");
+            let listed = conflicted.story_revisions().unwrap_err().to_string();
+            let accepted = conflicted.accept_all().unwrap_err().to_string();
+            assert!(listed.contains("shadowed `r` namespace"), "{listed}");
             assert_eq!(accepted, listed);
             let directory = std::env::temp_dir().join(format!(
                 "rdocx-fx211a-namespace-refusal-{}-{:?}",
@@ -31147,14 +31149,13 @@ fn story_revisions_scan_the_main_part_bytes_that_resolution_scans() {
             let target = artifacts.path().join("sentinel.docx");
             std::fs::write(&target, b"untouched-output").unwrap();
             assert!(
-                modified
+                conflicted
                     .save(&target)
                     .unwrap_err()
                     .to_string()
-                    .contains("shadowed `x` namespace")
+                    .contains("shadowed `r` namespace")
             );
             assert_eq!(std::fs::read(&target).unwrap(), b"untouched-output");
-            continue;
         }
         let bytes = modified.to_bytes().unwrap();
         let mut reopened = Document::from_bytes(&bytes).unwrap();
