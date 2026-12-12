@@ -1,0 +1,18 @@
+# F-X405 corrective glossary replacement and story splice, pass 10
+
+Reviewed three working files against 03d37cbf9, with 60 additions and 25 deletions. The review covers correctness, contract, panics, OOXML, tests, structure and hygiene.
+
+**Verdict** 2 defects, 1 smell, 0 nitpicks.
+
+## Defects
+
+- **D1. A valid attributed replacement Body fails the final reopen comparison.** A caller can supply a parsed main Body carrying a local namespace and an ordinary qualified attribute, as exercised at `crates/rdocx-oxml/src/glossary.rs:3234`. The replacement keeps that opening record at `crates/rdocx/src/building_block.rs:391`. The glossary writer consumes the record as child namespace context at `crates/rdocx-oxml/src/glossary.rs:2231` and publishes the original glossary wrapper at `crates/rdocx-oxml/src/glossary.rs:2245`. The resulting reopened Body correctly has no opening record, as the existing lower assertion at `crates/rdocx-oxml/src/glossary.rs:3259` demonstrates. Native compares the entire supplied and reopened blocks at `crates/rdocx/src/building_block.rs:406` and therefore returns an error for this legitimate difference. Qualify this case through the public replacement, comparing the physical wrapper, qualified child content and remaining block fields after reopen. The existing public control builds a Body without attributes at `crates/rdocx/tests/regression_test.rs:68398`.
+- **D2. Marker removal can lose its Word namespace on an attributed Body.** The standalone writer emits the retained Body attributes at `crates/rdocx-oxml/src/document.rs:21945`. A main Word document with a document-local Word declaration and Body-local custom declaration produces a Body record with only the custom declaration at `crates/rdocx-oxml/src/document.rs:50039`. With an empty standalone parent the writer adds the Word binding only for a foreign destination at `crates/rdocx-oxml/src/text.rs:6897`. The literal replacement at `crates/rdocx/src/building_block.rs:381` matches only the bare opening. Marker removal then scans with no inherited scope at `crates/rdocx/src/comments.rs:4269` and recognizes the markers only when they resolve to Word at `crates/rdocx/src/comments.rs:4295`. This can skip an inherited Word marker and its existing refusal for opaque marker contents at `crates/rdocx/src/comments.rs:4953`. Bind the genuine standalone Word scope for attributed openings, retain explicit local bindings and prove both ordinary omission and the original marker refusal through the public path.
+
+## Smell
+
+- **S1. The two namespace policy descriptions disagree with the splice guard.** The new HLD generalizes the root-prefix rule to canonical prefixes at `docs/hld/04-opc-and-packaging.md:1022`. The splice filters root declarations to default, Word, relationships and markup compatibility at `crates/rdocx/src/document.rs:21924`, while Body declarations use the larger canonical list at `crates/rdocx/src/document.rs:3456`. The adjacent implementation comment at `crates/rdocx/src/document.rs:21917` still says the serializer drops every Body declaration, contradicting the new two-producer namespace preservation assertion at `crates/rdocx/tests/regression_test.rs:18794`. Document the actual scopes for root and Body.
+
+## Other aspects
+
+The splice regression starts each actual picture or paragraph insertion on a fresh input at `crates/rdocx/tests/regression_test.rs:18770` and retains the rebound-root diagnostic and byte-atomicity comparison at `crates/rdocx/tests/regression_test.rs:18779`. No additional panic, structure or hygiene finding. The added test uses in-memory documents. The active glossary diagnostics and sprint qualification logs support the ongoing correction.

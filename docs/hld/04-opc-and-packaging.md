@@ -778,6 +778,10 @@ foreign lookalikes, comments and PIs. New direct replacement bodies follow the
 same marker omission policy. Dependency-free typed creation retains its
 existing refusal of comment-bearing bodies. Metadata-only updates keep the
 existing body and review state.
+When a caller supplies a replacement body, its opening attributes provide
+namespace context for the children. Marker removal recognizes the Word names
+in that context. The glossary retains its own physical `w:docPartBody`
+opening and publishes the replacement children within it.
 
 A glossary comments relationship identifies an independent physical review
 owner only when exactly one valid internal target has qualified comment
@@ -1014,10 +1018,12 @@ Nested default declarations shadow the root declaration, including when they
 repeat the same URI, and unprefixed attributes never use a default namespace.
 Malformed or ambiguous declarations fail closed. A story splice into the main
 part also publishes canonical XML, so it applies the same root default
-classification before it publishes. Like a modified save, it also refuses any
-declaration on `w:body`, which the canonical body drops, and a root `w`, `r` or
-`mc` declaration bound to another URI, because the canonical root rebinds those
-prefixes. After a successful canonical publication, by a save or by a story
+classification before it publishes. The Body writer retains its opening
+attributes, including custom namespace declarations used by opaque descendants.
+A story splice checks the root default and the root `w`, `r` and `mc`
+bindings it rewrites. On the Body it rejects any declaration that conflicts
+with a prefix the writer binds to a canonical URI.
+After a successful canonical publication, by a save or by a story
 splice, the document refreshes its root and body namespace facts from the
 published main-story bytes so a later save applies the same classification.
 

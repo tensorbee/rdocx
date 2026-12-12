@@ -21915,7 +21915,7 @@ fn set_story_source_xml_with_body_work(
 ) -> Result<()> {
     if part_name == document.doc_part_name {
         // The main-part story source is canonical XML. It drops a root
-        // default namespace and every body declaration, and binds the root
+        // default namespace, retains the Body opening and binds the root
         // `w`, `r` and `mc` prefixes to their canonical URIs. The save path's
         // check on those declarations keeps retained content of the replaced
         // part in its namespace. A checked paragraph write emits canonical

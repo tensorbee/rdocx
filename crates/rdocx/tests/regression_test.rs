@@ -18733,11 +18733,7 @@ fn rewritten_root_namespaces_block_story_splices_atomically() {
 }
 
 #[test]
-fn body_declarations_and_a_rebound_root_w_block_story_splices_atomically() {
-    // The canonical main-part source drops every declaration on `w:body`, so
-    // a raw element nested in a paragraph or run would keep an unbound
-    // prefix. It also binds the root `w` prefix to WordprocessingML, so a
-    // producer element under another root `w` binding would change namespace.
+fn story_splices_preserve_body_declarations_and_refuse_a_rebound_root_w() {
     for content_control in [false, true] {
         let control = |q: &str| {
             if content_control {
@@ -18771,24 +18767,55 @@ fn body_declarations_and_a_rebound_root_w_block_story_splices_atomically() {
         ];
         for (xml, prefix) in documents {
             let case = format!("content control {content_control}: {xml}");
-            let mut document = document_with_content_controls(&xml);
-            let before = document.to_bytes().unwrap();
-            let body = f254_story(&document, StoryKind::Body);
-            let errors = [
-                issue_157_insert_picture(&mut document, &body, None).unwrap_err(),
-                document
-                    .insert_content(&ContentLocation::end(body), f254_paragraph("spliced"))
-                    .unwrap_err(),
-            ];
-            for error in errors {
+            for picture in [true, false] {
+                let mut document = document_with_content_controls(&xml);
+                let before = document.to_bytes().unwrap();
+                let body = f254_story(&document, StoryKind::Body);
+                let result = if picture {
+                    issue_157_insert_picture(&mut document, &body, None).map(|_| ())
+                } else {
+                    document.insert_content(&ContentLocation::end(body), f254_paragraph("spliced"))
+                };
+                if prefix == "w" {
+                    let error = result.unwrap_err();
+                    assert!(
+                        error.to_string().contains("shadowed `w` namespace"),
+                        "{case}: {error}"
+                    );
+                    assert_eq!(document.to_bytes().unwrap(), before, "{case}");
+                    continue;
+                }
+                result.unwrap_or_else(|error| panic!("{case}: {error}"));
+                let saved = document.to_bytes().unwrap();
+                let mut reopened = Document::from_bytes(&saved).unwrap();
+                let main = document_xml(&mut reopened);
                 assert!(
-                    error
-                        .to_string()
-                        .contains(&format!("shadowed `{prefix}` namespace")),
-                    "{case}: {error}"
+                    main.contains(if picture { "<w:drawing" } else { ">spliced<" }),
+                    "{case}"
                 );
+                let mut reader = quick_xml::NsReader::from_str(&main);
+                let mut producers = 0;
+                loop {
+                    let (binding, event) = reader.read_resolved_event().unwrap();
+                    match event {
+                        XmlEvent::Empty(el) | XmlEvent::Start(el)
+                            if el.local_name().as_ref() == b"producer" =>
+                        {
+                            assert_eq!(
+                                binding,
+                                quick_xml::name::ResolveResult::Bound(quick_xml::name::Namespace(
+                                    b"urn:x"
+                                )),
+                                "{case}"
+                            );
+                            producers += 1;
+                        }
+                        XmlEvent::Eof => break,
+                        _ => {}
+                    }
+                }
+                assert_eq!(producers, 1, "{case}");
             }
-            assert_eq!(document.to_bytes().unwrap(), before, "{case}");
         }
     }
 }
@@ -68382,6 +68409,88 @@ fn building_block_transfer_update_and_public_insertion_omit_review_state() {
         .unwrap();
     assert_eq!(local.comments().len(), 3);
     local.validate_comment_ownership().unwrap();
+}
+
+#[test]
+fn replacement_glossary_body_keeps_its_wrapper_and_uses_the_supplied_child_scope() {
+    let mut document = x188_local_glossary();
+    let entry = document.building_blocks().unwrap().remove(0);
+    let mut package =
+        oxml_opc::OpcPackage::from_reader(std::io::Cursor::new(document.to_bytes().unwrap()))
+            .unwrap();
+    let original = std::str::from_utf8(package.get_part(&entry.glossary_part).unwrap()).unwrap();
+    let xml = original.replacen(
+        "<w:docPartBody",
+        r#"<w:docPartBody wrapper="kept" xmlns:z="urn:wrapper""#,
+        1,
+    );
+    assert_ne!(xml, original);
+    package.set_part(&entry.glossary_part, xml.into_bytes());
+    let mut document = Document::from_bytes(&f236_package_bytes(package)).unwrap();
+    let entry = document.building_blocks().unwrap().remove(0);
+    let source = format!(
+        r#"<w:document xmlns:w="{W_NS}"><w:body xmlns:z="urn:supplied" z:private="main"><w:p><w:commentRangeStart w:id="0"/><w:r><w:t>replacement</w:t></w:r><w:commentRangeEnd w:id="0"/><w:r><w:commentReference w:id="0"/></w:r></w:p><z:producer/><z:commentRangeStart/></w:body></w:document>"#
+    );
+    let mut supplied = f277_block("attributed", "autoTxt");
+    supplied.body = rdocx_oxml::CT_Document::from_xml(source.as_bytes())
+        .unwrap()
+        .body;
+    let returned = document
+        .replace_building_block(&entry.glossary_part, entry.ordinal, supplied)
+        .unwrap();
+    assert!(returned.block.body.root_attributes.is_none());
+    let saved = document.to_bytes().unwrap();
+    let reopened = Document::from_bytes(&saved).unwrap();
+    assert_eq!(reopened.building_blocks().unwrap()[entry.ordinal], returned);
+    let package = oxml_opc::OpcPackage::from_reader(std::io::Cursor::new(saved)).unwrap();
+    let xml = std::str::from_utf8(package.get_part(&entry.glossary_part).unwrap()).unwrap();
+    assert!(xml.contains(r#"wrapper="kept""#) && xml.contains(r#"xmlns:z="urn:wrapper""#));
+    assert!(!xml.contains("z:private") && xml.contains(">replacement<"));
+    let mut reader = quick_xml::NsReader::from_str(xml);
+    let mut foreign = Vec::new();
+    loop {
+        let (namespace, event) = reader.read_resolved_event().unwrap();
+        match event {
+            XmlEvent::Start(element) | XmlEvent::Empty(element) => {
+                let name = element.local_name();
+                if matches!(
+                    name.as_ref(),
+                    b"producer" | b"commentRangeStart" | b"commentRangeEnd" | b"commentReference"
+                ) {
+                    assert_eq!(
+                        namespace,
+                        quick_xml::name::ResolveResult::Bound(quick_xml::name::Namespace(
+                            b"urn:supplied"
+                        ))
+                    );
+                    foreign.push(name.as_ref().to_vec());
+                }
+            }
+            XmlEvent::Eof => break,
+            _ => {}
+        }
+    }
+    assert_eq!(
+        foreign,
+        [b"producer".to_vec(), b"commentRangeStart".to_vec()]
+    );
+    let opaque = source.replace(
+        "<z:producer/>",
+        &format!(r#"<z:carrier xmlns:w="{W_NS}"><w:commentRangeStart w:id="0"><z:opaque/></w:commentRangeStart></z:carrier>"#),
+    );
+    let mut rejected = returned.block.clone();
+    rejected.body = rdocx_oxml::CT_Document::from_xml(opaque.as_bytes())
+        .unwrap()
+        .body;
+    let before = document.to_bytes().unwrap();
+    let error = document
+        .replace_building_block(&returned.glossary_part, returned.ordinal, rejected)
+        .unwrap_err();
+    assert_eq!(
+        error.to_string(),
+        "cannot omit comment 0 with opaque marker content"
+    );
+    assert_eq!(document.to_bytes().unwrap(), before);
 }
 
 #[test]
