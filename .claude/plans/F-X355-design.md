@@ -5250,3 +5250,21 @@ ownership and error selection. HLD 10 and the F321 compatibility inventory
 count the additional core function separately from the 38 methods and nine
 types in rdocx-oxml. Verify the external core signature and the existing caller
 contracts, including an unsupported mapping and an old parse error.
+
+### Scoped final publication with an empty namespace request slice
+
+Method 9 accepts a final call with the original conservative Source and an
+empty namespace request slice. Check the actual issued Source Arc, original
+reader, body index and live slot owner. Validate every paragraph request
+against its own producer. Run the final writer with the supplied current
+frame and ancestor bindings, including when the paragraph slice is also
+empty.
+
+Each generic namespace target borrows its issuing frame and ancestor
+context. With an empty namespace slice there is no such loan and no owner
+declaration to install from that channel. Two document frames can share the
+same live body slot and reader. In that case the final writer uses the actual
+current frame, even if its context differs from the first emission. A
+nonempty generic request from the other frame still fails. Cover both cases,
+the empty slice with a different conservative Arc, and a change of ancestor
+binding that distinguishes a fresh emission from replay of the first bytes.
