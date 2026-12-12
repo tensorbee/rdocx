@@ -7821,9 +7821,10 @@ ordinary callables available. Compile the exact new callees and separately
 exercise the existing ones from a public Rust client. The rich body item
 borrow control retains the actual paragraph request reference, the new
 namespace target's model and read lifetimes, the static kind and both
-sets of output ranges. It releases temporary declaration arrays after the
-call while the returned occurrences remain valid. The joint read has
-three Result layers. F333 unwraps only the reached normalized outcome
+sets of output ranges. Consume borrowed paragraph receipts while the
+request and declaration arrays are live. End that borrow, release the
+arrays and use the independently issued namespace target. The joint read
+has three Result layers. F333 unwraps only the reached normalized outcome
 and carries the optional observation through the existing Native policy.
 Only the existing I/O branch records a deferred namespace error.
 
