@@ -10415,6 +10415,18 @@ fn document_with_field_parts(
     Document::from_bytes(output.get_ref()).unwrap()
 }
 
+fn toc_with_empty_page_caches(bytes: &[u8], pages: std::ops::RangeInclusive<usize>) -> Document {
+    let mut package = oxml_opc::OpcPackage::from_reader(std::io::Cursor::new(bytes)).unwrap();
+    let mut xml = word_part_xml(&package, "/word/document.xml");
+    for page in pages {
+        let cache = format!("<w:t>{page}</w:t>");
+        assert_eq!(xml.matches(&cache).count(), 1);
+        xml = xml.replace(&cache, "<w:t> </w:t>");
+    }
+    package.set_part("/word/document.xml", xml.into_bytes());
+    Document::from_bytes(&f236_package_bytes(package)).unwrap()
+}
+
 fn toc_entry_signatures(xml: &str) -> Vec<(String, String, Option<String>, Option<String>)> {
     let document = CT_Document::from_xml(xml.as_bytes()).unwrap();
     document
@@ -14319,9 +14331,7 @@ fn toc_rebuild_targets_post_end_text_inside_each_accepted_wrapper() {
             });
         }
         assert!(painted_page, "{label}");
-        let cache = "<w:t>1</w:t>";
-        assert_eq!(xml.matches(cache).count(), 1, "{label}");
-        let uncached = document_with_field_parts(&xml.replace(cache, "<w:t> </w:t>"), None, None);
+        let uncached = toc_with_empty_page_caches(&bytes, 1..=1);
         let layout = uncached.layout_deterministic().unwrap();
         let mut target_pages = 0usize;
         for page in &layout.layout.pages {
@@ -14670,7 +14680,24 @@ fn toc_block_control_targets_at_every_main_story_level_resolve_exact_pages() {
             ("_Toc4", "Cell control"),
         ]
     );
-    let layout = document.layout_deterministic().unwrap();
+    let cached = document.layout_deterministic().unwrap();
+    let mut painted = Vec::new();
+    oxml_layout::walk(&cached.layout.pages[0].elements, &mut |element, _| {
+        if let oxml_layout::PositionedElement::Text(run) = element
+            && run.text.parse::<usize>().is_ok()
+        {
+            assert!(!matches!(
+                run.field_kind,
+                Some(oxml_layout::FieldKind::TargetPage(_))
+            ));
+            painted.push(run.text.clone());
+        }
+    });
+    assert_eq!(painted, ["2", "3", "4", "5"]);
+
+    // Clearing the four generated caches exercises live bookmark resolution.
+    let uncached = toc_with_empty_page_caches(&document.to_bytes().unwrap(), 2..=5);
+    let layout = uncached.layout_deterministic().unwrap();
     let mut resolved = Vec::new();
     for page in &layout.layout.pages {
         oxml_layout::walk(&page.elements, &mut |element, _| {
