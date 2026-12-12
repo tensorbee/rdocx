@@ -4217,10 +4217,11 @@ Qualify the two producer repairs independently before considering timings.
 - At the run-property reader, distinguish the winning Word bold attribute
   from an earlier duplicate or a foreign attribute. Exercise an unchanged
   imported run, an imported paragraph mark, a new run authored with false,
-  a changed value and a cleared value. Include a run created by
-  `Paragraph::add_run_inheriting_mark` from the imported mark. The mark
-  retains its spelling while the newly authored run follows the existing
-  typed writer. Verify emitted ranges on retained Field and Styles paths,
+  a changed value and a cleared value. Use a new run created by
+  `Paragraph::add_run_inheriting_mark` as a negative custody control.
+  Its output follows the existing typed writer. The unchanged direct
+  paragraph supplies the positive mark control. Verify emitted ranges on
+  retained Field and Styles paths,
   aliases, and additional authored attributes. Preserve the current Field
   result replacement behavior for opaque properties. Keep the public
   `CT_RPr` construction and mutation surfaces compatible.
@@ -4265,9 +4266,9 @@ bold spelling on ordinary open at the selected word-processing attribute
 and its physical run or paragraph mark. Carry it to the actual writer
 only while its owner is proved current. Keep the typed equality and
 opaque property rules in CT_RPr, Field and Styles. A fresh run inheriting
-mark formatting follows the typed writer. The original mark needs an
-actual handback from the controlled edit. The selected Taylor output
-needs 35 value substitutions on its nine untouched children. Every
+mark formatting follows the typed writer. The changed direct child uses
+its existing writer behavior. The unchanged direct-child contract covers
+35 value substitutions on nine untouched Taylor children. Every
 other byte of those modeled producers remains subject to the original
 preservation comparison. Source roles and the writer's actual ranges
 must prove each substitution.
