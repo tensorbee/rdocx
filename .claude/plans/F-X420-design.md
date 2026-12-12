@@ -88,10 +88,10 @@ Expected unchanged (`49/49` hashes identical).
 
 ## Implementation checklist
 
-- [ ] Implement conservative forward-field detector and `max_pages` early-stop in `rdocx-layout`.
-- [ ] Wire bounded prefix pagination through `Document::render_pages`, `rdocx-cli` and `rdocx-py`.
-- [ ] Add `fx420_*` parity, fallback and early-stop tests and measure 200-page release speedup.
-- [ ] Update HLD08 and HLD12, run `/microscope F-X420 --working` (including `hygiene`) to `0/0/0` and `/verify --scoped F-X420`.
+- [x] Implement conservative forward-field detector and `max_pages` early-stop in `rdocx-layout`.
+- [x] Wire bounded prefix pagination through `Document::render_pages`, `rdocx-cli` and `rdocx-py`.
+- [x] Add `fx420_*` parity, fallback and early-stop tests and measure 200-page release speedup.
+- [x] Update HLD08 and HLD12, run `/microscope F-X420 --working` (including `hygiene`) to `0/0/0` and `/verify --scoped F-X420`.
 
 ## Open questions
 
