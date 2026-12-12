@@ -517,6 +517,18 @@ pub(crate) fn emitted_ancestor_scope(local: &[(String, String)]) -> Result<RootB
     install_emitted_scope(local.to_vec(), false, false, policy)
 }
 
+fn resolved_emitted_guarantees(scope: &[(&str, &str)], policy: u8) -> u8 {
+    [
+        ("r", crate::namespace::R_NS, ROOT_R_BINDING),
+        ("mc", MC_NS, ROOT_MC_BINDING),
+        ("wp", WP_NS, ROOT_WP_BINDING),
+    ]
+    .into_iter()
+    .filter(|(prefix, namespace, _)| scope.contains(&(*prefix, *namespace)))
+    .fold(0, |bits, (_, _, bit)| bits | bit)
+        & policy
+}
+
 fn install_emitted_scope(
     local: Vec<(String, String)>,
     replace: bool,
@@ -535,17 +547,7 @@ fn install_emitted_scope(
     EMITTED_BINDINGS.with(|current| *current.borrow_mut() = Some(frame));
     let snapshot = emitted_bindings();
     let scope = snapshot.bindings();
-    let guarantees = {
-        [
-            ("r", crate::namespace::R_NS, ROOT_R_BINDING),
-            ("mc", MC_NS, ROOT_MC_BINDING),
-            ("wp", WP_NS, ROOT_WP_BINDING),
-        ]
-        .into_iter()
-        .filter(|(prefix, namespace, _)| scope.contains(&(*prefix, *namespace)))
-        .fold(0, |bits, (_, _, bit)| bits | bit)
-            & policy
-    };
+    let guarantees = resolved_emitted_guarantees(&scope, policy);
     ROOT_BINDINGS.with(|current| current.set(guarantees));
     Ok(guard)
 }
@@ -595,15 +597,31 @@ impl EmittedBindingSnapshot {
             return 0;
         };
         let scope = self.bindings();
-        [
-            ("r", crate::namespace::R_NS, ROOT_R_BINDING),
-            ("mc", MC_NS, ROOT_MC_BINDING),
-            ("wp", WP_NS, ROOT_WP_BINDING),
-        ]
-        .into_iter()
-        .filter(|(prefix, namespace, _)| scope.contains(&(*prefix, *namespace)))
-        .fold(0, |bits, (_, _, bit)| bits | bit)
-            & frame.omission_policy
+        resolved_emitted_guarantees(&scope, frame.omission_policy)
+    }
+
+    fn child_from_start(&self, start: &BytesStart<'_>) -> Result<Self> {
+        Ok(self.child_with_declarations(raw_namespace_declarations(start, None)?))
+    }
+
+    fn child_with_declarations(&self, local: Vec<(String, String)>) -> Self {
+        let policy = self.0.as_deref().map_or(0, |frame| frame.omission_policy);
+        Self(Some(Rc::new(EmittedBindings {
+            parent: self.0.clone(),
+            local,
+            omission_policy: policy,
+            late_w14: false,
+            paragraph_frame: None,
+        })))
+    }
+
+    fn install(&self) -> RootBindingScope {
+        let guarantees = self.omission_guarantees();
+        let previous = EMITTED_BINDINGS.with(|current| current.replace(self.0.clone()));
+        RootBindingScope(
+            ROOT_BINDINGS.with(|current| current.replace(guarantees)),
+            previous,
+        )
     }
 
     fn inherited_late_w14(&self) -> bool {
@@ -1134,13 +1152,24 @@ pub(crate) fn generated_word_start<'name>(
 }
 
 pub(crate) fn generated_word_start_in<'name>(
-    mut start: BytesStart<'name>,
+    start: BytesStart<'name>,
     original: &[String],
     role: XmlWriteRole,
     source_context: Option<&[(&str, &str)]>,
     emission: Option<&FieldXmlEmission>,
 ) -> Result<(BytesStart<'name>, String)> {
     let snapshot = emitted_bindings();
+    generated_word_start_at(start, original, role, source_context, &snapshot, emission)
+}
+
+fn generated_word_start_at<'name>(
+    mut start: BytesStart<'name>,
+    original: &[String],
+    role: XmlWriteRole,
+    source_context: Option<&[(&str, &str)]>,
+    snapshot: &EmittedBindingSnapshot,
+    emission: Option<&FieldXmlEmission>,
+) -> Result<(BytesStart<'name>, String)> {
     let mut bindings = if role == XmlWriteRole::Source {
         source_context.map_or_else(|| field_scope_bindings(original), |scope| scope.to_vec())
     } else if snapshot.paragraph_frame().is_some() {
@@ -1198,9 +1227,15 @@ pub(crate) fn restore_generated_word_binding(start: &mut BytesStart<'_>) -> Resu
 }
 
 fn needs_generated_word_binding(start: &BytesStart<'_>) -> Result<bool> {
+    needs_generated_word_binding_at(start, &emitted_bindings())
+}
+
+fn needs_generated_word_binding_at(
+    start: &BytesStart<'_>,
+    destination: &EmittedBindingSnapshot,
+) -> Result<bool> {
     let local = raw_namespace_declarations(start, None)?;
-    let snapshot = emitted_bindings();
-    Ok(!local.iter().any(|(prefix, _)| prefix == "w") && snapshot.has_foreign_word_binding())
+    Ok(!local.iter().any(|(prefix, _)| prefix == "w") && destination.has_foreign_word_binding())
 }
 
 fn namespace_declaration(name: &[u8]) -> bool {
@@ -1685,6 +1720,16 @@ pub(crate) struct BodyPublicationContext<'a> {
     pub(crate) destination: &'a EmittedBindingSnapshot,
     pub(crate) capture: Option<&'a crate::document::ParseCaptureWork<'a>>,
 }
+
+type ParagraphOpening<'em> = (
+    FieldXmlStart<'em, 'static>,
+    Option<(
+        String,
+        Vec<(String, String)>,
+        Option<EmittedBindingSnapshot>,
+    )>,
+    Option<Vec<(String, String)>>,
+);
 
 struct ParagraphStartContext<'ctx> {
     original: Option<&'ctx [(&'ctx str, &'ctx str)]>,
@@ -3055,8 +3100,26 @@ impl Field {
         frozen: Option<&Field>,
         normalize: bool,
         work: &mut WordOperationWork,
+        capture: &crate::document::ParseCaptureWork<'_>,
     ) -> Result<Self> {
-        fn normalize_field(field: &mut Field, work: &mut WordOperationWork) -> Result<()> {
+        Ok(self
+            .prepare_template_observed_in(frozen, normalize, work, capture)?
+            .0)
+    }
+
+    pub(crate) fn prepare_template_observed_in(
+        &self,
+        frozen: Option<&Field>,
+        normalize: bool,
+        work: &mut WordOperationWork,
+        capture: &crate::document::ParseCaptureWork<'_>,
+    ) -> Result<(Self, bool)> {
+        fn normalize_field(
+            field: &mut Field,
+            work: &mut WordOperationWork,
+            capture: &crate::document::ParseCaptureWork<'_>,
+        ) -> Result<bool> {
+            let mut wrote = false;
             for argument in field.instruction.arguments.iter_mut().chain(
                 field
                     .instruction
@@ -3065,7 +3128,7 @@ impl Field {
                     .filter_map(|switch| switch.argument.as_mut()),
             ) {
                 if let FieldArgument::Nested(child) = argument {
-                    normalize_field(child, work)?;
+                    wrote |= normalize_field(child, work, capture)?;
                 }
             }
             let count = field.cached_fields_in_source_order().len();
@@ -3075,15 +3138,51 @@ impl Field {
                         "current field preparation lost its actual cached slot".into(),
                     )
                 })?;
-                normalize_field(child, work)?;
+                wrote |= normalize_field(child, work, capture)?;
             }
-            field.normalize_cached_result_owner_in(work, None)
+            wrote |= field.normalize_cached_result_owner_using(Some(work), Some(capture))?;
+            Ok(wrote)
         }
         let mut current = self.clone_fields(frozen, Some(work))?;
-        if normalize {
-            normalize_field(&mut current, work)?;
-        }
-        Ok(current)
+        let no_write = if normalize {
+            !normalize_field(&mut current, work, capture)?
+        } else {
+            false
+        };
+        Ok((current, no_write))
+    }
+
+    fn flat_scalar_read_storage(&self) -> bool {
+        matches!(
+            self.source.as_ref(),
+            FieldSource::Parsed {
+                form: FieldForm::Simple,
+                ..
+            }
+        ) && self.ordered_result.is_none()
+            && self.typed_cached_runs.is_none()
+            && self.parsed_cached_runs.is_none()
+            && self.cached_fields.is_empty()
+            && self.nested_order.is_empty()
+            && self.span.is_none()
+            && self.typed_cached_comment_ranges.is_empty()
+            && self.parsed_cached_comment_ranges.is_empty()
+            && !self
+                .instruction
+                .arguments
+                .iter()
+                .any(|arg| matches!(arg, FieldArgument::Nested(_)))
+            && !self
+                .instruction
+                .switches
+                .iter()
+                .any(|sw| matches!(sw.argument, Some(FieldArgument::Nested(_))))
+            && self.simple_cached_runs.as_deref().is_none_or(|runs| {
+                runs.iter().all(|run| {
+                    scalar_read_container_shape(crate::document::WordOwner::Run(run))
+                        && matches!(run.content.as_slice(), [RunContent::Text(_)])
+                })
+            })
     }
 }
 
@@ -3851,21 +3950,30 @@ impl FieldOriginRegistry {
         &self,
         root: crate::document::WordOwner<'_>,
         input: &crate::document::WordSourceMap,
-    ) {
+    ) -> Option<ScalarFieldReadClass> {
         let collectors = input.publication_collectors();
         if collectors.is_empty() {
-            return;
+            return None;
         }
         // This entry is called only for the freshly returned successful
         // parser model. Traverse its retained physical owners, including
         // deleted revisions and drawing text boxes, rather than the editable
         // TextWalk selection. Registry source/current joins still gate facts.
+        let mut scalar = matches!(root, crate::document::WordOwner::Body(_))
+            && scalar_read_container_shape(root);
         let mut pending = vec![root];
         let mut seen = HashSet::new();
         let mut delivered = Vec::new();
         while let Some(owner) = pending.pop() {
             if !seen.insert(owner.key()) {
                 continue;
+            }
+            if scalar {
+                scalar &= match owner {
+                    crate::document::WordOwner::Body(_) => true,
+                    crate::document::WordOwner::Field(field) => field.flat_scalar_read_storage(),
+                    other => scalar_read_container_shape(other),
+                };
             }
             if let crate::document::WordOwner::Field(field) = owner {
                 delivered.push(field);
@@ -3884,6 +3992,13 @@ impl FieldOriginRegistry {
                     Some(coverage.returned_fields_joined.unwrap_or(true) && joined);
             }
             coverage.add_ranges(selected);
+        }
+        if scalar && let [field] = delivered.as_slice() {
+            Some(ScalarFieldReadClass {
+                source: Arc::downgrade(&field.source),
+            })
+        } else {
+            None
         }
     }
 
@@ -6734,9 +6849,26 @@ impl<'a, 'name> FieldXmlStart<'a, 'name> {
         role: XmlWriteRole,
         source_context: Option<&[(&str, &str)]>,
     ) -> Result<String> {
+        let snapshot = emitted_bindings();
+        self.qualify_at(original, role, source_context, &snapshot)
+    }
+
+    fn qualify_at(
+        &mut self,
+        original: &[String],
+        role: XmlWriteRole,
+        source_context: Option<&[(&str, &str)]>,
+        destination: &EmittedBindingSnapshot,
+    ) -> Result<String> {
         let start = std::mem::replace(&mut self.start, BytesStart::new(""));
-        let (start, prefix) =
-            generated_word_start_in(start, original, role, source_context, self.emission)?;
+        let (start, prefix) = generated_word_start_at(
+            start,
+            original,
+            role,
+            source_context,
+            destination,
+            self.emission,
+        )?;
         self.reserved = start.as_ref().len();
         self.start = start;
         Ok(prefix)
@@ -6812,13 +6944,23 @@ impl<'a, 'name> FieldXmlStart<'a, 'name> {
             context.original = replay.original;
             context.capture = replay.capture;
         }
+        self.root_record_at(raw, replaced, role, &context)
+    }
+
+    fn root_record_at(
+        &mut self,
+        raw: &[u8],
+        replaced: Option<(&str, &str)>,
+        role: XmlWriteRole,
+        context: &ParagraphStartContext<'_>,
+    ) -> Result<Option<Vec<(String, String)>>> {
         let original = push_root_attribute_record_in(
             &mut self.start,
             raw,
             replaced,
             role,
             self.emission,
-            &context,
+            context,
         )?;
         self.reserved = self.start.as_ref().len();
         Ok(original)
@@ -8058,6 +8200,7 @@ impl Field {
     #[doc(hidden)]
     pub fn normalize_cached_result_owner(&mut self) -> Result<()> {
         self.normalize_cached_result_owner_using(None, None)
+            .map(|_| ())
     }
 
     pub fn normalize_cached_result_owner_with_body_work(
@@ -8065,6 +8208,7 @@ impl Field {
         capture: &crate::document::ParseCaptureWork<'_>,
     ) -> Result<()> {
         self.normalize_cached_result_owner_using(None, Some(capture))
+            .map(|_| ())
     }
 
     pub(crate) fn normalize_cached_result_owner_in(
@@ -8073,13 +8217,14 @@ impl Field {
         capture: Option<&crate::document::ParseCaptureWork<'_>>,
     ) -> Result<()> {
         self.normalize_cached_result_owner_using(Some(work), capture)
+            .map(|_| ())
     }
 
     fn normalize_cached_result_owner_using(
         &mut self,
         work: Option<&mut WordOperationWork>,
         capture: Option<&crate::document::ParseCaptureWork<'_>>,
-    ) -> Result<()> {
+    ) -> Result<bool> {
         let (plan, owned) = self.ordered_normalization_plan(capture)?;
         let capture = capture.or(owned.as_ref());
         let Some(plan) = plan else {
@@ -8091,8 +8236,9 @@ impl Field {
             }
             if let Some(owner) = &mut self.ordered_result {
                 owner.pending = false;
+                return Ok(true);
             }
-            return Ok(());
+            return Ok(false);
         };
         let candidate = if let Some(work) = work {
             self.normalized_from_plan(plan, work, capture.expect("normalization parent"))?
@@ -8104,7 +8250,7 @@ impl Field {
             owned.finish()?;
         }
         *self = candidate;
-        Ok(())
+        Ok(true)
     }
 
     fn ordered_normalization_plan(
@@ -26040,6 +26186,101 @@ impl CT_P {
         }
     }
 
+    fn prepare_xml_start_at<'em>(
+        &self,
+        para_id: Option<&str>,
+        role: XmlWriteRole,
+        context: &ParagraphStartContext<'_>,
+        emission: Option<&'em FieldXmlEmission>,
+    ) -> Result<ParagraphOpening<'em>> {
+        let source_context = context.original;
+        if para_id.is_none()
+            && self.properties.is_none()
+            && self.runs.is_empty()
+            && self.hyperlinks.is_empty()
+            && self.comment_ranges.is_empty()
+            && self.bookmark_markers.is_empty()
+            && self.extra_xml.is_empty()
+            && self.content_controls.is_empty()
+            && self.revisions.is_empty()
+            && self.equations.is_empty()
+        {
+            let mut start = FieldXmlStart::new("w:p", emission)?;
+            if role == XmlWriteRole::Source {
+                start.qualify_at(&[], role, source_context, context.destination)?;
+            } else if needs_generated_word_binding_at(start.element(), context.destination)? {
+                start.push("xmlns:w", crate::namespace::W_NS)?;
+            }
+            return Ok((start, None, None));
+        }
+
+        let mut start = FieldXmlStart::new("w:p", emission)?;
+        let (complete, retained) = paragraph_namespace_records(self)?;
+        if complete {
+            for (prefix, uri) in &retained {
+                let name = if prefix.is_empty() {
+                    "xmlns".to_owned()
+                } else {
+                    format!("xmlns:{prefix}")
+                };
+                start.push(&name, uri)?;
+            }
+            let destination = context.destination;
+            let needs_empty_default = !retained.iter().any(|(prefix, _)| prefix.is_empty())
+                && (destination
+                    .bindings()
+                    .iter()
+                    .any(|(prefix, uri)| prefix.is_empty() && !uri.is_empty())
+                    || source_context.is_some_and(|context| {
+                        context
+                            .iter()
+                            .any(|(prefix, uri)| prefix.is_empty() && !uri.is_empty())
+                    }));
+            if needs_empty_default {
+                start.push("xmlns", "")?;
+            }
+        }
+        let mut original_local: Option<Vec<(String, String)>> = None;
+        for (position, raw) in &self.extra_xml {
+            if Self::raw_is_root_attributes(*position, raw)
+                && let Some(local) =
+                    start.root_record_at(raw, para_id.map(|_| (W14_NS, "paraId")), role, context)?
+            {
+                if let Some(earlier) = &mut original_local {
+                    for (prefix, uri) in local {
+                        earlier.retain(|(known, _)| known != &prefix);
+                        earlier.push((prefix, uri));
+                    }
+                } else {
+                    original_local = Some(local);
+                }
+            }
+        }
+        if let Some(para_id) = para_id {
+            start.push("w14:paraId", para_id)?;
+        }
+        let complete_frame = if complete {
+            let mut frame = context.destination.child_from_start(start.element())?;
+            Rc::make_mut(frame.0.as_mut().expect("paragraph child frame")).paragraph_frame =
+                Some(Rc::new(retained));
+            Some(frame)
+        } else {
+            None
+        };
+        let word_prefix = start.qualify_at(
+            &[],
+            role,
+            source_context,
+            complete_frame.as_ref().unwrap_or(context.destination),
+        )?;
+        let emitted = raw_namespace_declarations(start.element(), None)?;
+        Ok((
+            start,
+            Some((word_prefix, emitted, complete_frame)),
+            original_local,
+        ))
+    }
+
     fn write_xml_core_prepared_in<W: std::io::Write>(
         &self,
         writer: &mut Writer<W>,
@@ -26069,83 +26310,19 @@ impl CT_P {
         if let Some(capture) = replay.capture {
             capture.admit_namespace(0)?;
         }
-        if para_id.is_none()
-            && self.properties.is_none()
-            && self.runs.is_empty()
-            && self.hyperlinks.is_empty()
-            && self.comment_ranges.is_empty()
-            && self.bookmark_markers.is_empty()
-            && self.extra_xml.is_empty()
-            && self.content_controls.is_empty()
-            && self.revisions.is_empty()
-            && self.equations.is_empty()
-        {
-            let mut start = FieldXmlStart::new("w:p", emission)?;
-            if role == XmlWriteRole::Source {
-                start.qualify(&[], role, source_context)?;
-            } else {
-                start.restore_word_binding()?;
-            }
-            start.write(writer, true)?;
-            return Ok(());
-        }
-
-        let mut start = FieldXmlStart::new("w:p", emission)?;
-        let (complete, retained) = paragraph_namespace_records(self)?;
-        if complete {
-            for (prefix, uri) in &retained {
-                let name = if prefix.is_empty() {
-                    "xmlns".to_owned()
-                } else {
-                    format!("xmlns:{prefix}")
-                };
-                start.push(&name, uri)?;
-            }
-            let destination = emitted_bindings();
-            let needs_empty_default = !retained.iter().any(|(prefix, _)| prefix.is_empty())
-                && (destination
-                    .bindings()
-                    .iter()
-                    .any(|(prefix, uri)| prefix.is_empty() && !uri.is_empty())
-                    || source_context.is_some_and(|context| {
-                        context
-                            .iter()
-                            .any(|(prefix, uri)| prefix.is_empty() && !uri.is_empty())
-                    }));
-            if needs_empty_default {
-                start.push("xmlns", "")?;
-            }
-        }
-        let mut original_local = Vec::<(String, String)>::new();
-        for (position, raw) in &self.extra_xml {
-            if Self::raw_is_root_attributes(*position, raw)
-                && let Some(local) = start.root_record(
-                    raw,
-                    para_id.map(|_| (W14_NS, "paraId")),
-                    role,
-                    Some(replay),
-                )?
-            {
-                for (prefix, uri) in local {
-                    original_local.retain(|(known, _)| known != &prefix);
-                    original_local.push((prefix, uri));
-                }
-            }
-        }
-        if let Some(para_id) = para_id {
-            start.push("w14:paraId", para_id)?;
-        }
-        // Retained root declarations also govern the generated Publication
-        // QName. This is the sole origin of complete paragraph context data.
-        let _complete_frame_scope = if complete {
-            let mut scope = emitted_binding_scope(start.element(), false, false)?;
-            scope.retain_paragraph_frame(Rc::new(retained.clone()));
-            Some(scope)
-        } else {
-            None
+        let destination = emitted_bindings();
+        let mut context = ParagraphStartContext::from_ambient(&destination);
+        context.original = source_context;
+        context.capture = replay.capture;
+        let (start, content, original_local) =
+            self.prepare_xml_start_at(para_id, role, &context, emission)?;
+        let Some((word_prefix, own_bindings, complete_frame)) = content else {
+            return start.write(writer, true);
         };
-        let word_prefix = start.qualify(&[], role, source_context)?;
-        let own_bindings = raw_namespace_declarations(start.element(), None)?;
+        let _complete_frame_scope = complete_frame.as_ref().map(EmittedBindingSnapshot::install);
+        let retained = complete_frame
+            .as_ref()
+            .and_then(EmittedBindingSnapshot::paragraph_frame);
         let mut child_context = source_context.unwrap_or(&[]).to_vec();
         if role == XmlWriteRole::Source {
             for (prefix, uri) in &own_bindings {
@@ -26155,7 +26332,7 @@ impl CT_P {
         } else {
             // Complete paragraph input is its own captured domain. Current
             // producer aliases on the generated start never become input.
-            if complete {
+            if let Some(retained) = retained {
                 child_context.clear();
                 child_context.extend(
                     retained
@@ -26163,7 +26340,7 @@ impl CT_P {
                         .map(|(prefix, uri)| (prefix.as_str(), uri.as_str())),
                 );
             }
-            for (prefix, uri) in &original_local {
+            for (prefix, uri) in original_local.iter().flatten() {
                 child_context.retain(|(known, _)| *known != prefix);
                 child_context.push((prefix.as_str(), uri.as_str()));
             }
@@ -26172,9 +26349,9 @@ impl CT_P {
         start.write(writer, false)?;
 
         let content_context = (role == XmlWriteRole::Source
-            || complete
+            || retained.is_some()
             || source_context.is_some()
-            || !original_local.is_empty())
+            || original_local.is_some())
         .then_some(child_context.as_slice());
         let content_replay = PropertyReplayContext {
             original: content_context,
@@ -26380,11 +26557,7 @@ impl CT_P {
                 (role == XmlWriteRole::Source).then_some(run_context.as_slice());
             let foreign_word_namespace = current_hyperlink
                 .and_then(|index| shadowed_word_namespace(&self.hyperlinks[index]));
-            let mut publication_scope = vec![("w", crate::namespace::W_NS)];
-            for &(prefix, namespace) in &publication_root_bindings {
-                publication_scope.retain(|(known, _)| *known != prefix);
-                publication_scope.push((prefix, namespace));
-            }
+            let mut publication_scope = field_publication_scope(&publication_root_bindings);
             if let Some(index) = current_hyperlink {
                 for (name, namespace) in &self.hyperlinks[index].extra_attributes {
                     if let Some(prefix) = name
@@ -27086,23 +27259,20 @@ pub(crate) fn write_published_run_field<W: std::io::Write>(
     Ok(())
 }
 
-fn write_field_raw_output<W: std::io::Write>(
-    writer: &mut Writer<W>,
-    raw: &[u8],
+fn field_raw_output_maps(
     field: &Field,
-    foreign_word_namespace: Option<&str>,
-    publication_scope: Option<&[(&str, &str)]>,
-    state: (
-        &WordOperationWork,
-        Option<&crate::document::ParseCaptureWork<'_>>,
-    ),
+    raw: &[u8],
+    work: &WordOperationWork,
     word_map: Option<&crate::document::WordSourceMap>,
-) -> Result<()> {
-    let (work, body_work) = state;
+    publication: bool,
+) -> Result<(
+    Option<crate::document::WordSourceMap>,
+    Option<crate::document::WordSourceMap>,
+)> {
     // A parsed unchanged record can carry its constructor's Word metadata
     // through Publication, too. Require this exact live source allocation,
     // never an equal or changed Vec. No Field Original/current role is added.
-    let retained_word_map = if word_map.is_none() && publication_scope.is_some() {
+    let retained_word_map = if word_map.is_none() && publication {
         match field.source.as_ref() {
             FieldSource::Parsed { raw_xml, .. }
                 if raw.as_ptr() == raw_xml.as_ptr() && raw.len() == raw_xml.len() =>
@@ -27127,8 +27297,7 @@ fn write_field_raw_output<W: std::io::Write>(
                 .or(retained_word_map.as_ref())
                 .cloned()
                 .or_else(|| {
-                    publication_scope
-                        .is_none()
+                    (!publication)
                         .then(|| {
                             work.field_origins
                                 .lock()
@@ -27142,6 +27311,24 @@ fn write_field_raw_output<W: std::io::Write>(
         }
         _ => None,
     };
+    Ok((retained_word_map, selected_map))
+}
+
+fn write_field_raw_output<W: std::io::Write>(
+    writer: &mut Writer<W>,
+    raw: &[u8],
+    field: &Field,
+    foreign_word_namespace: Option<&str>,
+    publication_scope: Option<&[(&str, &str)]>,
+    state: (
+        &WordOperationWork,
+        Option<&crate::document::ParseCaptureWork<'_>>,
+    ),
+    word_map: Option<&crate::document::WordSourceMap>,
+) -> Result<()> {
+    let (work, body_work) = state;
+    let (retained_word_map, selected_map) =
+        field_raw_output_maps(field, raw, work, word_map, publication_scope.is_some())?;
     let word_map = selected_map
         .as_ref()
         .or(word_map)
@@ -28160,9 +28347,7 @@ fn write_field_with_result_properties<W: std::io::Write>(
                 (&mut *work, body_work),
             );
         }
-        if field.is_unchanged()
-            && let FieldSource::Parsed { raw_xml, .. } = field.source.as_ref()
-        {
+        if let Some(raw_xml) = unchanged_parsed_field_source(field) {
             return write_field_raw_output(
                 writer,
                 raw_xml,
@@ -34490,17 +34675,197 @@ fn published_field_roots_in<'a>(
     }
 }
 
+fn field_publication_scope<'ctx>(
+    root_bindings: &[(&'ctx str, &'ctx str)],
+) -> Vec<(&'ctx str, &'ctx str)> {
+    let mut publication_scope = vec![("w", crate::namespace::W_NS)];
+    for &(prefix, namespace) in root_bindings {
+        publication_scope.retain(|(known, _)| *known != prefix);
+        publication_scope.push((prefix, namespace));
+    }
+    publication_scope
+}
+
+fn unchanged_parsed_field_source(field: &Field) -> Option<&[u8]> {
+    if field.is_unchanged()
+        && let FieldSource::Parsed { raw_xml, .. } = field.source.as_ref()
+    {
+        Some(raw_xml.as_slice())
+    } else {
+        None
+    }
+}
+
+/// Constructor-born direct single-Field scalar read class anchored to the
+/// parsed `FieldSource` allocation. Never certifies current model freshness.
+pub(crate) struct ScalarFieldReadClass {
+    source: std::sync::Weak<FieldSource>,
+}
+
+impl ScalarFieldReadClass {
+    pub(crate) fn contains_current(&self, field: &Field) -> bool {
+        self.source
+            .upgrade()
+            .is_some_and(|source| Arc::ptr_eq(&source, &field.source))
+            && field.flat_scalar_read_storage()
+    }
+}
+
+pub(crate) fn scalar_read_container_shape(owner: crate::document::WordOwner<'_>) -> bool {
+    match owner {
+        crate::document::WordOwner::Body(body) => body.content.len() == 1,
+        crate::document::WordOwner::Paragraph(paragraph) => {
+            paragraph.runs.len() == 1
+                && paragraph.hyperlinks.is_empty()
+                && paragraph.comment_ranges.is_empty()
+                && paragraph.bookmark_markers.is_empty()
+                && paragraph.extra_xml.is_empty()
+                && paragraph.content_controls.is_empty()
+                && paragraph.revisions.is_empty()
+                && paragraph.equations.is_empty()
+        }
+        crate::document::WordOwner::Run(run) => {
+            run.alt_drawings.is_empty()
+                && run.extra_xml.is_empty()
+                && run.extra_xml_positions.is_empty()
+                && matches!(
+                    run.content.as_slice(),
+                    [RunContent::Field(_)] | [RunContent::Text(_)]
+                )
+        }
+        _ => false,
+    }
+}
+
+pub(crate) fn qualify_scalar_read_terminal<'current>(
+    document: &'current crate::document::CT_Document,
+    class: &ScalarFieldReadClass,
+) -> Option<(&'current CT_P, &'current Field, &'current [u8])> {
+    if !scalar_read_container_shape(crate::document::WordOwner::Body(&document.body)) {
+        return None;
+    }
+    let crate::document::BodyContent::Paragraph(paragraph) =
+        document.body.content.first()?.as_ref()
+    else {
+        return None;
+    };
+    if !scalar_read_container_shape(crate::document::WordOwner::Paragraph(paragraph)) {
+        return None;
+    }
+    let run = paragraph.runs.first()?;
+    if !scalar_read_container_shape(crate::document::WordOwner::Run(run)) {
+        return None;
+    }
+    let [RunContent::Field(field)] = run.content.as_slice() else {
+        return None;
+    };
+    if !class.contains_current(field) {
+        return None;
+    }
+    let raw = unchanged_parsed_field_source(field)?;
+    Some((paragraph, field, raw))
+}
+
+pub(crate) fn prepare_scalar_read_terminal_prefix(
+    document: &crate::document::CT_Document,
+    document_start: &BytesStart<'_>,
+    paragraph: &CT_P,
+    field: &Field,
+    raw: &[u8],
+    work: &WordOperationWork,
+    capture: &crate::document::ParseCaptureWork<'_>,
+) -> Result<()> {
+    let root_snapshot = EmittedBindingSnapshot::from_root_declarations(
+        raw_namespace_declarations(document_start, None)?,
+        ROOT_R_BINDING | ROOT_MC_BINDING | ROOT_WP_BINDING,
+        true,
+    );
+    let mut original = document
+        .extra_namespaces
+        .iter()
+        .filter_map(|(name, value)| {
+            name.strip_prefix("xmlns:")
+                .or_else(|| (name == "xmlns").then_some(""))
+                .map(|prefix| (prefix, value.as_str()))
+        })
+        .collect::<Vec<_>>();
+    crate::document::admit_word_model(crate::document::WordOwner::Body(&document.body))?;
+    let prepared = document
+        .body
+        .root_attributes
+        .as_deref()
+        .map(RootAttributePlan::read_body_record)
+        .transpose()?;
+    let body_start = document.body.root_start(
+        prepared.as_ref().map(|(plan, _)| plan),
+        XmlWriteRole::Publication,
+        Some(&root_snapshot),
+        None,
+        Some(capture),
+    )?;
+    let body_snapshot = if let Some((_, declarations)) = &prepared {
+        for (prefix, uri) in declarations {
+            original.retain(|(known, _)| *known != prefix);
+            original.push((prefix.as_str(), uri.as_str()));
+        }
+        Some(root_snapshot.child_from_start(body_start.element())?)
+    } else {
+        None
+    };
+    let active_body = body_snapshot.as_ref().unwrap_or(&root_snapshot);
+    crate::document::admit_word_model(crate::document::WordOwner::Paragraph(paragraph))?;
+    capture.admit_namespace(0)?;
+    let mut context = ParagraphStartContext::at(active_body);
+    context.original = Some(&original);
+    context.capture = Some(capture);
+    let (_opening, content, local) =
+        paragraph.prepare_xml_start_at(None, XmlWriteRole::Publication, &context, None)?;
+    for (prefix, uri) in local.iter().flatten() {
+        original.retain(|(known, _)| *known != prefix);
+        original.push((prefix.as_str(), uri.as_str()));
+    }
+    let (_prefix, emitted, complete_frame) =
+        content.expect("a qualified scalar paragraph has one Field");
+    let para_snapshot = complete_frame
+        .as_ref()
+        .unwrap_or(active_body)
+        .child_with_declarations(emitted);
+    let _publication = work.field_publication();
+    crate::document::admit_word_model(crate::document::WordOwner::Field(field))?;
+    field.normalization_work_budget()?;
+    capture.admit_namespace(0)?;
+    let publication_root_bindings = para_snapshot.bindings();
+    let publication_scope = field_publication_scope(&publication_root_bindings);
+    let (retained_word_map, selected_map) = field_raw_output_maps(field, raw, work, None, true)?;
+    let word_map = selected_map.as_ref().or(retained_word_map.as_ref());
+    if let Some(_plan) =
+        published_field_root_plan_at(raw, field, &publication_scope, &para_snapshot)?
+    {
+        validate_retained_root_map_length(raw.len(), word_map)?;
+    }
+    Ok(())
+}
+
 fn published_field_root_plan<'a>(
     raw: &[u8],
     field: &'a Field,
     publication_scope: &[(&str, &str)],
+) -> Result<Option<RetainedRootPlan<'a>>> {
+    let snapshot = emitted_bindings();
+    published_field_root_plan_at(raw, field, publication_scope, &snapshot)
+}
+
+fn published_field_root_plan_at<'a>(
+    raw: &[u8],
+    field: &'a Field,
+    publication_scope: &[(&str, &str)],
+    snapshot: &EmittedBindingSnapshot,
 ) -> Result<Option<RetainedRootPlan<'a>>> {
     crate::document::admit_word_model(crate::document::WordOwner::Field(field))?;
     let budget = field.normalization_work_budget()?;
     let FieldSource::Parsed { word_prefixes, .. } = field.source.as_ref() else {
         return Ok(None);
     };
-    let snapshot = emitted_bindings();
     let mut destination = snapshot.retained_raw_bindings_for(raw);
     for binding in publication_scope {
         destination.retain(|(prefix, _)| prefix != &binding.0);
@@ -34719,6 +35084,20 @@ pub(crate) fn emit_retained_roots_in<'a>(
     Ok((bytes, prepaid))
 }
 
+fn validate_retained_root_map_length(
+    raw_len: usize,
+    source_map: Option<&crate::document::WordSourceMap>,
+) -> Result<()> {
+    if let Some(map) = source_map
+        && map.len() != raw_len
+    {
+        return Err(OxmlError::InvalidValue(
+            "retained root Word map length mismatch".into(),
+        ));
+    }
+    Ok(())
+}
+
 pub(crate) fn emit_retained_roots_mapped_in<'a>(
     raw: &'a [u8],
     plan: RetainedRootPlan<'_>,
@@ -34734,13 +35113,7 @@ pub(crate) fn emit_retained_roots_mapped_in<'a>(
         roots,
         projected,
     } = plan;
-    if let Some(map) = source_map
-        && map.len() != raw.len()
-    {
-        return Err(OxmlError::InvalidValue(
-            "retained root Word map length mismatch".into(),
-        ));
-    }
+    validate_retained_root_map_length(raw.len(), source_map)?;
     if roots.is_empty() {
         return Ok((
             Cow::Borrowed(raw),
@@ -61953,5 +62326,141 @@ mod tests {
             foreign_rev_str.contains(&format!(r#"xmlns:w="{word}""#)),
             "revision under foreign-w scope must keep xmlns:w: {foreign_rev_str}"
         );
+    }
+
+    #[test]
+    fn fx362_paragraph_opening_keeps_original_declarations_under_distinct_destination() {
+        let mut paragraph = parse_paragraph("<w:r><w:t>example</w:t></w:r>");
+        paragraph.extra_xml.push((
+            ROOT_ATTRIBUTES_POSITION,
+            br#"<rdocxRootAttributes xmlns:k="urn:local"/>"#.to_vec(),
+        ));
+        paragraph.extra_xml.push((
+            ROOT_ATTRIBUTES_POSITION,
+            br#"<rdocxRootAttributes xmlns:k="urn:local" k:flag="kept"/>"#.to_vec(),
+        ));
+        let mut root = BytesStart::new("w:body");
+        root.push_attribute(("xmlns:w", crate::namespace::W_NS));
+        root.push_attribute(("xmlns:k", "urn:destination"));
+        let scope =
+            emitted_root_binding_scope(&root, ROOT_R_BINDING | ROOT_MC_BINDING, false).unwrap();
+        let destination = emitted_bindings();
+        let mut context = ParagraphStartContext::at(&destination);
+        context.original = Some(&[("k", "urn:original")]);
+        let (prepared, content, local) = paragraph
+            .prepare_xml_start_at(None, XmlWriteRole::Publication, &context, None)
+            .unwrap();
+        assert_eq!(local, Some(vec![("k".into(), "urn:local".into())]));
+        let (_, _, complete) = content.unwrap();
+        assert!(
+            complete
+                .as_ref()
+                .unwrap()
+                .paragraph_frame()
+                .unwrap()
+                .contains(&("k".into(), "urn:local".into()))
+        );
+        let mut no_record = parse_paragraph("<w:r><w:t>example</w:t></w:r>");
+        assert_eq!(
+            no_record
+                .prepare_xml_start_at(None, XmlWriteRole::Publication, &context, None)
+                .unwrap()
+                .2,
+            None
+        );
+        no_record.extra_xml.push((
+            ROOT_ATTRIBUTES_POSITION,
+            br#"<rdocxRootAttributes id="plain"/>"#.to_vec(),
+        ));
+        assert_eq!(
+            no_record
+                .prepare_xml_start_at(None, XmlWriteRole::Publication, &context, None)
+                .unwrap()
+                .2,
+            Some(vec![])
+        );
+        assert_eq!(
+            no_record
+                .prepare_xml_start_at(None, XmlWriteRole::Source, &context, None)
+                .unwrap()
+                .2,
+            None
+        );
+        let ordinary = ParagraphStartContext::at(&destination);
+        assert_eq!(
+            no_record
+                .prepare_xml_start_at(None, XmlWriteRole::Publication, &ordinary, None)
+                .unwrap()
+                .2,
+            None
+        );
+        assert!(destination.bindings().contains(&("k", "urn:destination")));
+        let mut writer = Writer::new(Vec::new());
+        paragraph.to_xml(&mut writer).unwrap();
+        let bytes = writer.into_inner();
+        let mut reader = Reader::from_reader(bytes.as_slice());
+        let Event::Start(actual) = reader.read_event().unwrap() else {
+            panic!("paragraph start")
+        };
+        assert_eq!(actual.as_ref(), prepared.element().as_ref());
+        drop(scope);
+    }
+
+    #[test]
+    fn fx362_private_factors_guarantees_scope_map_guard_and_unchanged_selector() {
+        // 1. resolved_emitted_guarantees respects policy masking and foreign bindings.
+        let full_scope = [("r", crate::namespace::R_NS), ("mc", MC_NS), ("wp", WP_NS)];
+        let all_bits = ROOT_R_BINDING | ROOT_MC_BINDING | ROOT_WP_BINDING;
+        assert_eq!(resolved_emitted_guarantees(&full_scope, all_bits), all_bits);
+        assert_eq!(
+            resolved_emitted_guarantees(&full_scope, ROOT_R_BINDING | ROOT_MC_BINDING),
+            ROOT_R_BINDING | ROOT_MC_BINDING
+        );
+        let foreign_wp = [
+            ("r", crate::namespace::R_NS),
+            ("mc", MC_NS),
+            ("wp", "urn:foreign:wp"),
+        ];
+        assert_eq!(
+            resolved_emitted_guarantees(&foreign_wp, all_bits),
+            ROOT_R_BINDING | ROOT_MC_BINDING
+        );
+
+        // 2. field_publication_scope overlays w and deduplicates prefixes in order.
+        let scope =
+            field_publication_scope(&[("w", "urn:override"), ("k", "urn:k1"), ("k", "urn:k2")]);
+        assert_eq!(scope, vec![("w", "urn:override"), ("k", "urn:k2")]);
+
+        // 3. validate_retained_root_map_length checks length mismatch before roots-empty.
+        let map_ok = crate::document::WordSourceMap::generated(12);
+        let map_bad = crate::document::WordSourceMap::generated(11);
+        assert!(validate_retained_root_map_length(12, None).is_ok());
+        assert!(validate_retained_root_map_length(12, Some(&map_ok)).is_ok());
+        assert!(validate_retained_root_map_length(12, Some(&map_bad)).is_err());
+
+        // 4. unchanged_parsed_field_source selects unchanged Parsed Simple fields and rejects mutations.
+        let word = crate::namespace::W_NS;
+        let para_xml = format!(
+            r#"<w:p xmlns:w="{word}"><w:fldSimple w:instr=" PAGE "><w:r><w:t>7</w:t></w:r></w:fldSimple></w:p>"#
+        );
+        let para = CT_P::from_xml_fragment(para_xml.as_bytes()).unwrap();
+        let RunContent::Field(mut field) = para.runs[0].content[0].clone() else {
+            panic!("expected parsed field");
+        };
+        assert!(unchanged_parsed_field_source(&field).is_some());
+
+        let mut dirty_field = field.clone();
+        dirty_field.dirty = Some(true);
+        assert!(unchanged_parsed_field_source(&dirty_field).is_none());
+
+        let mut locked_field = field.clone();
+        locked_field.locked = Some(true);
+        assert!(unchanged_parsed_field_source(&locked_field).is_none());
+
+        field.cached_result = "8".to_owned();
+        assert!(unchanged_parsed_field_source(&field).is_none());
+
+        let new_field = Field::new("PAGE", "7");
+        assert!(unchanged_parsed_field_source(&new_field).is_none());
     }
 }

@@ -1771,6 +1771,8 @@ callback locations remain the provenance. Fresh physical ranges are the edit
 authority. A successful render commits the staged document and package together
 and invalidates both layout caches once.
 
+Native template inventory keeps a qualified physical owner as a shared lower Source and a checked range. Native owns the staged model and its mutation history. The lower document reader owns the identity of the read that produced that model. An unchanged main part can supply discovery bytes while both associations still hold. A read-only inventory pass earns no additional copy allowance. A note scan used to prepare structural replay installs the normalized main Source for the next owner check. The scan reads that same Source from an exact frozen opening or the current writer without making a separate byte vector. A qualified single-scalar read can keep its original physical Source.
+
 The content-control model owns one recursive `CT_Sdt` grammar at block, row,
 cell, paragraph, and run placement boundaries. It reports tag, alias, numeric
 id, bounded control type, and custom XML binding metadata from `CT_SdtPr`.

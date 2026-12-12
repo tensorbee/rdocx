@@ -3350,6 +3350,7 @@ pub(crate) struct ConstructorFailures {
     ordered_revision_root: Option<usize>,
     selector_paragraph_root: Option<std::ops::Range<usize>>,
     simple_selectors: Vec<SimpleSelectorOccurrence>,
+    complete_no_start_txbx_content: Option<bool>,
 }
 
 #[derive(Debug)]
@@ -3387,6 +3388,9 @@ impl ConstructorFailures {
     fn after_insertion(mut self, at: usize, bytes: usize) -> Result<Self> {
         self.selector_paragraph_root = None;
         self.simple_selectors.clear();
+        if bytes > 0 {
+            self.complete_no_start_txbx_content = None;
+        }
         let shifted = |position: usize| {
             if position < at {
                 Ok(position)
@@ -4407,7 +4411,9 @@ fn qualify_constructor_failures(
         ordered_revision_root: None,
         selector_paragraph_root: None,
         simple_selectors: Vec::new(),
+        complete_no_start_txbx_content: None,
     };
+    let mut saw_start_txbx_content = false;
     let collect_selectors = matches!(source_reader, Some(WordSourceReader::StandaloneParagraph))
         && word_aliases.is_empty()
         && inherited.is_empty()
@@ -4459,6 +4465,9 @@ fn qualify_constructor_failures(
                     namespace_state.select_consumed_paragraph_child(start, empty);
                 }
                 let local = start.local_name();
+                if !empty && local.as_ref() == b"txbxContent" {
+                    saw_start_txbx_content = true;
+                }
                 let word =
                     original_capture_word_name(start.name().as_ref(), false, namespace_state, pool);
                 if collect_selectors {
@@ -5563,6 +5572,13 @@ fn qualify_constructor_failures(
                     let outcome = ruby_property_after_capture(opening, namespace_state, pool)?;
                     frames[index - 1].record_ruby_property(outcome);
                 }
+                if consumed_owner.is_none()
+                    && inherited.is_empty()
+                    && word_aliases.is_empty()
+                    && root_owner.is_none()
+                {
+                    failures.complete_no_start_txbx_content = Some(!saw_start_txbx_content);
+                }
                 break;
             }
             _ => {}
@@ -5779,6 +5795,37 @@ struct ReturnedWordRead {
     comments: Option<crate::comments::CommentsReadFacts>,
     body: Vec<(usize, crate::text::WordBlockSourceMaps)>,
     notes: Vec<Vec<(usize, crate::text::WordBlockSourceMaps)>>,
+    document_installation: Option<std::sync::Arc<()>>,
+    scalar_field_class: Option<crate::text::ScalarFieldReadClass>,
+}
+
+/// Opaque installation identity returned jointly with a successful document read.
+/// Certifies only that this exact read-facts installation is still current on its
+/// Source, never that a caller left the returned model unchanged.
+#[doc(hidden)]
+#[derive(Clone)]
+pub struct ScopedDocumentReadIdentity {
+    operation: std::sync::Weak<WordOperationIdentity>,
+    installation: std::sync::Arc<()>,
+}
+
+impl ScopedDocumentReadIdentity {
+    fn matches_operation(&self, operation: &std::sync::Arc<WordOperationIdentity>) -> bool {
+        std::sync::Weak::ptr_eq(&self.operation, &std::sync::Arc::downgrade(operation))
+    }
+
+    fn matches_installation(&self, reads: Option<&ReturnedWordRead>) -> bool {
+        reads
+            .and_then(|facts| facts.document_installation.as_ref())
+            .is_some_and(|installed| std::sync::Arc::ptr_eq(installed, &self.installation))
+    }
+}
+
+/// Synchronous observation that a single from-read Field preparation performed
+/// no write or replacement on the selected current Field. Deliberately not Clone.
+#[doc(hidden)]
+pub struct ScopedFieldReadPreservation {
+    _private: (),
 }
 
 fn returned_body_owner(item: &BodyContent) -> Option<WordOwner<'_>> {
@@ -8677,10 +8724,12 @@ impl<'a> ScopedWordOperation<'a> {
         if normalize {
             self.field_work.register_model_fields(vec![frozen])?;
         }
+        let capture = self.body_capture_work();
         let lease = self
             .field_work
             .template_word_source_context(&[], &[(current, frozen)], &[])?;
-        let prepared = current.prepare_template_in(Some(frozen), normalize, lease.work)?;
+        let prepared =
+            current.prepare_template_in(Some(frozen), normalize, lease.work, &capture)?;
         drop(lease);
         Ok(prepared)
     }
@@ -8813,6 +8862,50 @@ impl<'a> ScopedWordOperation<'a> {
         source: &ScopedWordSource,
         normalize: bool,
     ) -> Result<crate::text::Field> {
+        Ok(self
+            .prepare_template_field_from_read_observed(current, source, normalize)?
+            .0)
+    }
+
+    /// Prepare a Field returned by this operation's actual successful model read,
+    /// returning a synchronous preservation observation only when this normalization
+    /// wrote nothing and the current Field still belongs to the active scalar class.
+    #[doc(hidden)]
+    pub fn prepare_template_field_from_read_with_preservation(
+        &mut self,
+        current: &crate::text::Field,
+        source: &ScopedWordSource,
+        read: &ScopedDocumentReadIdentity,
+        normalize: bool,
+    ) -> Result<(crate::text::Field, Option<ScopedFieldReadPreservation>)> {
+        let (prepared, no_write) =
+            self.prepare_template_field_from_read_observed(current, source, normalize)?;
+        let preserved = no_write
+            && read.matches_operation(&self.identity)
+            && source
+                .read_facts
+                .lock()
+                .expect("returned Word facts poisoned")
+                .as_ref()
+                .is_some_and(|facts| {
+                    read.matches_installation(Some(facts))
+                        && facts
+                            .scalar_field_class
+                            .as_ref()
+                            .is_some_and(|class| class.contains_current(current))
+                });
+        Ok((
+            prepared,
+            preserved.then_some(ScopedFieldReadPreservation { _private: () }),
+        ))
+    }
+
+    fn prepare_template_field_from_read_observed(
+        &mut self,
+        current: &crate::text::Field,
+        source: &ScopedWordSource,
+        normalize: bool,
+    ) -> Result<(crate::text::Field, bool)> {
         self.check_source(source)?;
         self.field_work.template_field_anchor(&self.identity);
         if self.field_work.resource_refused() {
@@ -8841,12 +8934,14 @@ impl<'a> ScopedWordOperation<'a> {
             self.field_work.register_original_fields(vec![current])?;
             self.register_template_model_fields(vec![WordOwner::Field(current)], &fields)?;
         }
+        let capture = self.body_capture_work();
         let lease = self
             .field_work
             .template_word_source_context(&[], &fields, &[])?;
-        let prepared = current.prepare_template_in(None, normalize, lease.work)?;
+        let (prepared, no_write) =
+            current.prepare_template_observed_in(None, normalize, lease.work, &capture)?;
         drop(lease);
-        Ok(prepared)
+        Ok((prepared, no_write))
     }
 
     /// Emit this real body child through the same ancestor-aware writer.
@@ -8952,6 +9047,35 @@ impl<'a> ScopedWordOperation<'a> {
         Ok(source)
     }
 
+    fn prepare_read_document_output_from_facts<'op, 'doc>(
+        &'op mut self,
+        document: &'doc CT_Document,
+        reads: &ReturnedWordRead,
+        texts: &mut Vec<(&'doc crate::text::CT_Text, crate::text::TemplateWordEvent)>,
+        raws: &mut Vec<(&'doc [u8], WordSourceMap)>,
+        fields: &mut Vec<(&'doc crate::text::Field, &'a crate::text::Field)>,
+    ) -> Result<(
+        crate::text::NormalizedWordOutput,
+        crate::text::TemplateWordWriterLease<'op>,
+    )> {
+        for (index, maps) in &reads.body {
+            let item = document
+                .body
+                .content
+                .get(*index)
+                .ok_or_else(|| OxmlError::InvalidValue("returned body path changed".into()))?;
+            if let Some(owner) = returned_body_owner(item) {
+                let (child_texts, child_raws) = returned_block_inputs(owner, maps)?;
+                texts.extend(child_texts);
+                raws.extend(child_raws);
+            }
+        }
+        *fields = self.template_model_field_origins(vec![WordOwner::Body(&document.body)], &[]);
+        self.register_template_model_fields(vec![WordOwner::Body(&document.body)], fields)?;
+        self.field_work
+            .template_read_source_output(texts, raws, fields)
+    }
+
     /// Emit the actual document paired with this operation's successful reader.
     #[doc(hidden)]
     pub fn source_model_document_from_read(
@@ -8970,24 +9094,15 @@ impl<'a> ScopedWordOperation<'a> {
             .ok_or_else(|| OxmlError::InvalidValue("source has no successful model read".into()))?;
         let mut texts = Vec::new();
         let mut raws = Vec::new();
-        for (index, maps) in &reads.body {
-            let item = document
-                .body
-                .content
-                .get(*index)
-                .ok_or_else(|| OxmlError::InvalidValue("returned body path changed".into()))?;
-            if let Some(owner) = returned_body_owner(item) {
-                let (child_texts, child_raws) = returned_block_inputs(owner, maps)?;
-                texts.extend(child_texts);
-                raws.extend(child_raws);
-            }
-        }
-        let fields = self.template_model_field_origins(vec![WordOwner::Body(&document.body)], &[]);
-        self.register_template_model_fields(vec![WordOwner::Body(&document.body)], &fields)?;
         let capture = self.body_capture_work();
-        let (output, lease) = self
-            .field_work
-            .template_read_source_output(&texts, &raws, &fields)?;
+        let mut fields = Vec::new();
+        let (output, lease) = self.prepare_read_document_output_from_facts(
+            document,
+            reads,
+            &mut texts,
+            &mut raws,
+            &mut fields,
+        )?;
         let mut writer = Writer::new(output);
         let _owned_capture = document.write_part_contents(
             &mut writer,
@@ -9016,6 +9131,96 @@ impl<'a> ScopedWordOperation<'a> {
                 Some(admit_word_source(&source.bytes, &[], None, None)?.constructors);
         }
         Ok(source)
+    }
+
+    /// Perform logical raw-textbox discovery for the qualified direct scalar
+    /// read class without materializing an unrequested main document Source.
+    #[doc(hidden)]
+    pub fn discover_original_template_textboxes_from_read(
+        &mut self,
+        document: &CT_Document,
+        source: &ScopedWordSource,
+        read: &ScopedDocumentReadIdentity,
+        excluded: &[std::ops::Range<usize>],
+    ) -> Result<Option<Vec<String>>> {
+        self.check_source(source)?;
+        document.validate_resource_limits()?;
+        let guard = source
+            .read_facts
+            .lock()
+            .expect("returned Word facts poisoned");
+        let reads = guard
+            .as_ref()
+            .ok_or_else(|| OxmlError::InvalidValue("source has no successful model read".into()))?;
+        let capture = self.body_capture_work();
+        if !read.matches_operation(&self.identity)
+            || !read.matches_installation(Some(reads))
+            || source
+                .constructors
+                .as_ref()
+                .and_then(|facts| facts.complete_no_start_txbx_content)
+                != Some(true)
+        {
+            capture.check_refusal()?;
+            return Ok(None);
+        }
+        let Some(class) = reads.scalar_field_class.as_ref() else {
+            capture.check_refusal()?;
+            return Ok(None);
+        };
+        let Some((paragraph, field, raw)) =
+            crate::text::qualify_scalar_read_terminal(document, class)
+        else {
+            capture.check_refusal()?;
+            return Ok(None);
+        };
+        let mut texts = Vec::new();
+        let mut raws = Vec::new();
+        let mut fields = Vec::new();
+        let (output, lease) = self.prepare_read_document_output_from_facts(
+            document,
+            reads,
+            &mut texts,
+            &mut raws,
+            &mut fields,
+        )?;
+        let prefix_result = (|| -> Result<()> {
+            document.validate_resource_limits()?;
+            let document_start = document.root_start();
+            crate::text::prepare_scalar_read_terminal_prefix(
+                document,
+                &document_start,
+                paragraph,
+                field,
+                raw,
+                lease.work,
+                &capture,
+            )
+        })();
+        drop(output);
+        drop(lease);
+        prefix_result?;
+        let map = source
+            .source_map
+            .with_word_source(&source.word_source_map, &source.word_events)?
+            .with_publication_collector(&source.publication);
+        let input = WordFieldInput {
+            initial_delivery: source.initial_delivery,
+            map: std::sync::Arc::new(map),
+            registry: std::sync::Arc::clone(&self.field_origins),
+        };
+        let (_bytes, _count, discovered, _source_map) =
+            crate::placeholder::replace_original_template_literals_in(
+                &source.bytes,
+                excluded,
+                &[],
+                &input,
+                (&mut self.field_work, &capture),
+                &mut self.template_copy_work,
+                &self.template_datums,
+            )?;
+        capture.check_refusal()?;
+        Ok(Some(discovered))
     }
 
     /// Emit an actual selected item paired with the reader's physical body slot.
@@ -9952,6 +10157,47 @@ impl<'a> ScopedWordOperation<'a> {
     /// observations only, never a complete ordinary or fieldless certificate.
     #[doc(hidden)]
     pub fn source_document(&mut self, source: &ScopedWordSource) -> Result<CT_Document> {
+        Ok(self.source_document_in(source, false)?.0)
+    }
+
+    /// Parse this operation's actual whole-document source and jointly mint an
+    /// opaque identity tied to that exact successful read-facts installation.
+    #[doc(hidden)]
+    pub fn source_document_with_read_identity(
+        &mut self,
+        source: &ScopedWordSource,
+    ) -> Result<(CT_Document, ScopedDocumentReadIdentity)> {
+        let (document, identity) = self.source_document_in(source, true)?;
+        Ok((
+            document,
+            identity.expect("joint document read always mints an installation identity"),
+        ))
+    }
+
+    /// Check whether `identity` still names the exact current document-read
+    /// facts installation on `source` within this operation.
+    #[doc(hidden)]
+    pub fn document_read_identity_is_current(
+        &self,
+        source: &ScopedWordSource,
+        identity: &ScopedDocumentReadIdentity,
+    ) -> Result<bool> {
+        self.check_source(source)?;
+        if !identity.matches_operation(&self.identity) {
+            return Ok(false);
+        }
+        let reads = source
+            .read_facts
+            .lock()
+            .expect("returned Word facts poisoned");
+        Ok(identity.matches_installation(reads.as_ref()))
+    }
+
+    fn source_document_in(
+        &mut self,
+        source: &ScopedWordSource,
+        with_identity: bool,
+    ) -> Result<(CT_Document, Option<ScopedDocumentReadIdentity>)> {
         self.check_source(source)?;
         if self.field_work.resource_refused() {
             return Err(self.field_work.writer_error(OxmlError::InvalidValue(
@@ -9980,18 +10226,28 @@ impl<'a> ScopedWordOperation<'a> {
             None,
             Some(&body_capture),
         )?;
-        self.field_origins
+        let scalar_field_class = self
+            .field_origins
             .lock()
             .expect("field origin registry poisoned")
             .commit_publication_owner(WordOwner::Body(&document.body), &publication);
         WordOrdinaryFact::publish_all(properties);
+        let mut installed =
+            std::mem::take(&mut *reads.lock().expect("returned Word facts poisoned"));
+        installed.scalar_field_class = scalar_field_class;
+        let identity = with_identity.then(|| {
+            let installation = std::sync::Arc::new(());
+            installed.document_installation = Some(std::sync::Arc::clone(&installation));
+            ScopedDocumentReadIdentity {
+                operation: std::sync::Arc::downgrade(&self.identity),
+                installation,
+            }
+        });
         *source
             .read_facts
             .lock()
-            .expect("returned Word facts poisoned") = Some(std::mem::take(
-            &mut *reads.lock().expect("returned Word facts poisoned"),
-        ));
-        Ok(document)
+            .expect("returned Word facts poisoned") = Some(installed);
+        Ok((document, identity))
     }
 
     /// Inspect an actual operation source using its existing admission facts.
@@ -10035,6 +10291,8 @@ impl<'a> ScopedWordOperation<'a> {
             body: vec![(0, maps)],
             notes: Vec::new(),
             comments: None,
+            document_installation: None,
+            scalar_field_class: None,
         });
         Ok(paragraph)
     }
@@ -10089,6 +10347,8 @@ impl<'a> ScopedWordOperation<'a> {
             body: Vec::new(),
             notes: reads,
             comments: None,
+            document_installation: None,
+            scalar_field_class: None,
         });
         Ok(notes)
     }
@@ -50293,5 +50553,397 @@ mod tests {
                 "good w:document must reach mandatory w:body error"
             );
         }
+    }
+
+    #[test]
+    fn fx362_read_identity_joint_install_clone_family_retire_and_foreign_order() {
+        let xml = format!(
+            r#"<w:document xmlns:w="{W_NS}"><w:body><w:p><w:fldSimple w:instr=" PAGE "><w:r><w:t>7</w:t></w:r></w:fldSimple></w:p></w:body></w:document>"#
+        );
+        let data = serde_json::Value::Null;
+        let mut op1 = ScopedWordOperation::with_template_inputs(
+            vec![("/word/document.xml", xml.as_bytes())],
+            vec![],
+            &data,
+        )
+        .unwrap();
+        let source1 = op1
+            .source_part("/word/document.xml", 0..xml.len(), &Default::default())
+            .unwrap();
+        let (_doc1, id1) = op1.source_document_with_read_identity(&source1).unwrap();
+        let id1_clone = id1.clone();
+        assert!(
+            op1.document_read_identity_is_current(&source1, &id1)
+                .unwrap()
+        );
+        assert!(
+            op1.document_read_identity_is_current(&source1, &id1_clone)
+                .unwrap()
+        );
+
+        // Foreign operation check: foreign source errors before identity comparison;
+        // own source with foreign identity returns Ok(false) before acquiring lock.
+        let mut op2 = ScopedWordOperation::with_template_inputs(
+            vec![("/word/document.xml", xml.as_bytes())],
+            vec![],
+            &data,
+        )
+        .unwrap();
+        let source2 = op2
+            .source_part("/word/document.xml", 0..xml.len(), &Default::default())
+            .unwrap();
+        assert!(
+            op2.document_read_identity_is_current(&source1, &id1)
+                .is_err()
+        );
+        assert!(
+            !op2.document_read_identity_is_current(&source2, &id1)
+                .unwrap()
+        );
+
+        // Legacy source_document retires prior installation identity.
+        let _ = op1.source_document(&source1).unwrap();
+        assert!(
+            !op1.document_read_identity_is_current(&source1, &id1)
+                .unwrap()
+        );
+
+        // Second joint read mints a distinct fresh identity.
+        let (_doc2, id2) = op1.source_document_with_read_identity(&source1).unwrap();
+        assert!(
+            !op1.document_read_identity_is_current(&source1, &id1)
+                .unwrap()
+        );
+        assert!(
+            op1.document_read_identity_is_current(&source1, &id2)
+                .unwrap()
+        );
+
+        // The notes reader admits this whole document and finds no definitions.
+        // Its successful installation on the same Source retires the document family.
+        assert!(op1.source_notes(&source1).unwrap().footnotes.is_empty());
+        assert!(
+            !op1.document_read_identity_is_current(&source1, &id2)
+                .unwrap()
+        );
+
+        // An independent paragraph reader has no authority over the older operation.
+        let para_xml = format!(r#"<w:p xmlns:w="{W_NS}"><w:r><w:t>hi</w:t></w:r></w:p>"#);
+        let mut op3 = ScopedWordOperation::with_template_inputs(
+            vec![("/word/document.xml", para_xml.as_bytes())],
+            vec![],
+            &data,
+        )
+        .unwrap();
+        let p_src = op3
+            .source_part("/word/document.xml", 0..para_xml.len(), &Default::default())
+            .unwrap();
+        let _ = op3.source_paragraph(&p_src).unwrap();
+        assert!(!op3.document_read_identity_is_current(&p_src, &id2).unwrap());
+    }
+
+    #[test]
+    fn fx362_scalar_discovery_omits_only_unrequested_property_publication() {
+        let xml = format!(
+            r#"<w:document xmlns:w="{W_NS}"><w:body><w:p><w:pPr><q:numPr xmlns:q="{W_NS}" xmlns:w="urn:producer"><q:numId q:val="7"/></q:numPr></w:pPr><w:fldSimple w:instr=" PAGE "><w:r><w:t>7</w:t></w:r></w:fldSimple></w:p><w:sectPr/></w:body></w:document>"#
+        );
+        let mut operation = ScopedWordOperation::new(xml.as_bytes());
+        let source = operation.source(0..xml.len(), &Default::default()).unwrap();
+        let (document, identity) = operation
+            .source_document_with_read_identity(&source)
+            .unwrap();
+        assert_eq!(
+            operation
+                .discover_original_template_textboxes_from_read(&document, &source, &identity, &[])
+                .unwrap(),
+            Some(Vec::new())
+        );
+        let error = operation
+            .source_model_document_from_read(&document, &source)
+            .err()
+            .expect("requested property writer must reject the foreign Word binding");
+        assert!(
+            error
+                .to_string()
+                .contains("w:numPr shadows the Word namespace"),
+            "{error}"
+        );
+    }
+
+    #[test]
+    fn fx362_scalar_discovery_preserves_body_refusal_and_mandatory_read_error() {
+        let xml = format!(
+            r#"<w:document xmlns:w="{W_NS}"><w:body><w:p><w:fldSimple w:instr=" PAGE "><w:r><w:t>7</w:t></w:r></w:fldSimple></w:p><w:sectPr/></w:body></w:document>"#
+        );
+        let mut operation = ScopedWordOperation::new(xml.as_bytes());
+        let source = operation.source(0..xml.len(), &Default::default()).unwrap();
+        let unread = operation.source(0..xml.len(), &Default::default()).unwrap();
+        let (doc, identity) = operation
+            .source_document_with_read_identity(&source)
+            .unwrap();
+        let (current, replacement) = operation
+            .source_document_with_read_identity(&source)
+            .unwrap();
+        let refusal = operation
+            .body_capture_work()
+            .admit_namespace(usize::MAX)
+            .unwrap_err()
+            .to_string();
+        for (doc, read) in [(&doc, &identity), (&current, &replacement)] {
+            assert_eq!(
+                operation
+                    .discover_original_template_textboxes_from_read(doc, &source, read, &[])
+                    .unwrap_err()
+                    .to_string(),
+                refusal
+            );
+        }
+        let missing = operation
+            .discover_original_template_textboxes_from_read(&current, &unread, &replacement, &[])
+            .unwrap_err()
+            .to_string();
+        assert!(missing.contains("no successful model read"), "{missing}");
+    }
+
+    #[test]
+    fn fx362_field_preservation_and_scalar_terminal_qualification() {
+        let data = serde_json::Value::Null;
+
+        // 1. Qualified direct scalar simple field with nondefault pPr, sectPr, and Body root_attributes.
+        let qualified_xml = format!(
+            r#"<w:document xmlns:w="{W_NS}" xmlns:k="urn:fx362:root" k:r="1"><w:body xmlns:b="urn:fx362:body" b:tag="B"><w:p><w:pPr><w:jc w:val="center"/></w:pPr><w:fldSimple w:instr=" PAGE "><w:r><w:t>7</w:t></w:r></w:fldSimple></w:p><w:sectPr/></w:body></w:document>"#
+        );
+        let mut op = ScopedWordOperation::with_template_inputs(
+            vec![("/word/document.xml", qualified_xml.as_bytes())],
+            vec![],
+            &data,
+        )
+        .unwrap();
+        let source = op
+            .source_part(
+                "/word/document.xml",
+                0..qualified_xml.len(),
+                &Default::default(),
+            )
+            .unwrap();
+        assert_eq!(
+            source
+                .constructors
+                .as_ref()
+                .and_then(|facts| facts.complete_no_start_txbx_content),
+            Some(true)
+        );
+        let (doc, id) = op.source_document_with_read_identity(&source).unwrap();
+        let field = match doc.body.content[0].as_ref() {
+            BodyContent::Paragraph(p) => match &p.runs[0].content[0] {
+                crate::text::RunContent::Field(f) => f.clone(),
+                other => panic!("expected field, got {other:?}"),
+            },
+            other => panic!("expected paragraph, got {other:?}"),
+        };
+
+        // normalize=false supplies no preservation effect.
+        let (_prepared_no_norm, preserved_false) = op
+            .prepare_template_field_from_read_with_preservation(&field, &source, &id, false)
+            .unwrap();
+        assert!(preserved_false.is_none());
+
+        // normalize=true on flat unchanged Simple field with current identity supplies Some.
+        let (prepared_norm, preserved_true) = op
+            .prepare_template_field_from_read_with_preservation(&field, &source, &id, true)
+            .unwrap();
+        assert!(preserved_true.is_some());
+        assert_eq!(prepared_norm, field);
+
+        // Qualified terminal discovery succeeds with Some(empty).
+        let discovered = op
+            .discover_original_template_textboxes_from_read(&doc, &source, &id, &[])
+            .unwrap();
+        assert_eq!(discovered, Some(Vec::new()));
+
+        // Invalid exclusion range propagates Err (no silent fallback).
+        let invalid_ex = qualified_xml.len() + 5..qualified_xml.len() + 10;
+        assert!(
+            op.discover_original_template_textboxes_from_read(
+                &doc,
+                &source,
+                &id,
+                std::slice::from_ref(&invalid_ex)
+            )
+            .is_err()
+        );
+
+        // Mutated Field cached_result declines (returns Ok(None)) despite current identity.
+        let mut mutated_doc = doc.clone();
+        if let BodyContent::Paragraph(p) =
+            std::sync::Arc::make_mut(&mut mutated_doc.body.content[0])
+            && let crate::text::RunContent::Field(f) = &mut p.runs[0].content[0]
+        {
+            f.cached_result = "8".to_owned();
+        }
+        assert_eq!(
+            op.discover_original_template_textboxes_from_read(&mutated_doc, &source, &id, &[])
+                .unwrap(),
+            None
+        );
+
+        // Malformed CT_Body.root_attributes propagates mandatory Err through prefix.
+        let mut bad_body_doc = doc.clone();
+        bad_body_doc.body.root_attributes = Some(br#" k:bad="&bogus;""#.to_vec());
+        assert!(
+            op.discover_original_template_textboxes_from_read(&bad_body_doc, &source, &id, &[])
+                .is_err()
+        );
+
+        // Extra body item declines before terminal work.
+        let mut two_item_doc = doc.clone();
+        two_item_doc
+            .body
+            .content
+            .push(std::sync::Arc::new(BodyContent::Paragraph(Box::default())));
+        assert_eq!(
+            op.discover_original_template_textboxes_from_read(&two_item_doc, &source, &id, &[])
+                .unwrap(),
+            None
+        );
+
+        // Stale identity declines both preservation and terminal discovery;
+        // an older model's Field Arc also declines under the newer installation.
+        let (doc2, id2) = op.source_document_with_read_identity(&source).unwrap();
+        let (_, preserved_stale) = op
+            .prepare_template_field_from_read_with_preservation(&field, &source, &id, true)
+            .unwrap();
+        assert!(preserved_stale.is_none());
+        assert_eq!(
+            op.discover_original_template_textboxes_from_read(&doc, &source, &id, &[])
+                .unwrap(),
+            None
+        );
+        assert_eq!(
+            op.discover_original_template_textboxes_from_read(&doc, &source, &id2, &[])
+                .unwrap(),
+            None
+        );
+        assert_eq!(
+            op.discover_original_template_textboxes_from_read(&doc2, &source, &id2, &[])
+                .unwrap(),
+            Some(Vec::new())
+        );
+
+        // 2. Foreign/opaque <foo:txbxContent> Start at depth records complete_no_start_txbx_content == Some(false),
+        // while Empty <foo:txbxContent/> does not set saw_start_txbx_content, and after_insertion clears it to None.
+        let txbx_start_xml = format!(
+            r#"<w:document xmlns:w="{W_NS}" xmlns:x="urn:x"><w:body><w:p><x:wrap><x:txbxContent><w:p><w:r><w:t>box</w:t></w:r></w:p></x:txbxContent></x:wrap><w:fldSimple w:instr=" PAGE "><w:r><w:t>7</w:t></w:r></w:fldSimple></w:p></w:body></w:document>"#
+        );
+        let mut op_tx = ScopedWordOperation::with_template_inputs(
+            vec![("/word/document.xml", txbx_start_xml.as_bytes())],
+            vec![],
+            &data,
+        )
+        .unwrap();
+        let tx_src = op_tx
+            .source_part(
+                "/word/document.xml",
+                0..txbx_start_xml.len(),
+                &Default::default(),
+            )
+            .unwrap();
+        assert_eq!(
+            tx_src
+                .constructors
+                .as_ref()
+                .and_then(|facts| facts.complete_no_start_txbx_content),
+            Some(false)
+        );
+        let (tx_doc, tx_id) = op_tx.source_document_with_read_identity(&tx_src).unwrap();
+        assert_eq!(
+            op_tx
+                .discover_original_template_textboxes_from_read(&tx_doc, &tx_src, &tx_id, &[])
+                .unwrap(),
+            None
+        );
+
+        let txbx_empty_xml = format!(
+            r#"<w:document xmlns:w="{W_NS}" xmlns:x="urn:x"><w:body><w:p><x:txbxContent/></w:p></w:body></w:document>"#
+        );
+        let mut op_empty = ScopedWordOperation::with_template_inputs(
+            vec![("/word/document.xml", txbx_empty_xml.as_bytes())],
+            vec![],
+            &data,
+        )
+        .unwrap();
+        let empty_src = op_empty
+            .source_part(
+                "/word/document.xml",
+                0..txbx_empty_xml.len(),
+                &Default::default(),
+            )
+            .unwrap();
+        assert_eq!(
+            empty_src
+                .constructors
+                .as_ref()
+                .and_then(|facts| facts.complete_no_start_txbx_content),
+            Some(true)
+        );
+        // Unused scope entry inserts 0 bytes and preserves complete_no_start_txbx_content.
+        let closed_noop = op_empty
+            .close_source_namespaces(
+                empty_src,
+                &std::collections::BTreeMap::from([("y".to_owned(), "urn:y".to_owned())]),
+            )
+            .unwrap();
+        assert_eq!(
+            closed_noop
+                .constructors
+                .as_ref()
+                .and_then(|facts| facts.complete_no_start_txbx_content),
+            Some(true)
+        );
+        // Nonzero namespace insertion calls after_insertion(bytes > 0) and clears the fact.
+        let unbound_xml = format!(
+            r#"<w:document xmlns:w="{W_NS}"><w:body><w:p><y:tag/></w:p></w:body></w:document>"#
+        );
+        let mut op_ins = ScopedWordOperation::with_template_inputs(
+            vec![("/word/document.xml", unbound_xml.as_bytes())],
+            vec![],
+            &data,
+        )
+        .unwrap();
+        let unbound_src = op_ins
+            .source_part(
+                "/word/document.xml",
+                0..unbound_xml.len(),
+                &Default::default(),
+            )
+            .unwrap();
+        assert_eq!(
+            unbound_src
+                .constructors
+                .as_ref()
+                .and_then(|facts| facts.complete_no_start_txbx_content),
+            Some(true)
+        );
+        // Direct after_insertion(bytes > 0) clears complete_no_start_txbx_content to None,
+        // while close_source_namespaces re-admits the newly closed buffer to EOF.
+        let admitted = admit_word_source(unbound_xml.as_bytes(), &[], None, None).unwrap();
+        let owned = std::sync::Arc::try_unwrap(admitted.constructors).unwrap();
+        assert_eq!(owned.complete_no_start_txbx_content, Some(true));
+        let shifted = owned.after_insertion(10, 5).unwrap();
+        assert_eq!(shifted.complete_no_start_txbx_content, None);
+
+        let closed_inserted = op_ins
+            .close_source_namespaces(
+                unbound_src,
+                &std::collections::BTreeMap::from([("y".to_owned(), "urn:y".to_owned())]),
+            )
+            .unwrap();
+        assert_eq!(
+            closed_inserted
+                .constructors
+                .as_ref()
+                .and_then(|facts| facts.complete_no_start_txbx_content),
+            Some(true)
+        );
     }
 }

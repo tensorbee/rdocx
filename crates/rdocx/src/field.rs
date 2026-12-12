@@ -6427,6 +6427,7 @@ fn import_fragment_content_with_state(
     };
     let mut fragment_sources = None;
     let mut modern_originals = BTreeMap::new();
+    let mut main_read_identity = None;
     let mut fragment = if let Some((evaluation, input)) = template.as_mut() {
         let package = OpcPackage::from_reader(std::io::Cursor::new(bytes))?;
         Document::from_opened_package(
@@ -6436,6 +6437,7 @@ fn import_fragment_content_with_state(
                 operation: &mut evaluation.operation,
                 source: input.main.as_ref(),
                 related: Some(&input.related),
+                read_identity: Some(&mut main_read_identity),
             }),
         )
     } else {
@@ -6461,6 +6463,7 @@ fn import_fragment_content_with_state(
         let input = crate::document::TemplateFragmentSources {
             modern_originals: BTreeMap::new(),
             main: Arc::clone(&input.main),
+            main_read_identity: main_read_identity.take(),
             related: std::mem::take(&mut input.related),
         };
         fragment_sources = Some(crate::document::TemplateMainSources::from_fragment_read(
@@ -23609,16 +23612,17 @@ fn prove_template_fragment_comment_pair(
                 }
         });
     let (old_reference, current_reference) = retained.next()?;
+    let current_raw = current_reference.raw.bytes().ok()?;
     if retained.next().is_some()
         || !crate::document::template_comment_equal_bytes(
             original_xml.get(old_reference.range.clone())?,
-            &current_reference.raw,
+            current_raw,
         )
     {
         return None;
     }
     let current_markers = crate::comments::comment_source_markers_in_scope(
-        &current_reference.raw,
+        current_raw,
         Some(&current_reference.scope),
     )
     .ok()?;
@@ -23641,7 +23645,7 @@ fn prove_template_fragment_comment_pair(
     if marker.family != 2
         || marker.span != relative
         || !Document::template_comment_markers_in_direct_paragraphs(
-            &current_reference.raw,
+            current_raw,
             Some(&current_reference.scope),
             &[marker],
             None,

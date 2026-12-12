@@ -3174,6 +3174,12 @@ The same placeholder carrier exposes doc-hidden
 outside checked physical text-box ranges and does not admit an unknown
 structural owner.
 
+The legacy, versioned and formatter renderers share the same read-only owner inventory. A main part with one unchanged, directly parsed scalar simple Field can complete text-box discovery using its original physical bytes. The document retains its paragraph and section properties. The check still uses the current Body namespace account and propagates earlier refusal. Formatters receive the original physical item locations across repeated inventory passes.
+
+The Rust module `rdocx_oxml::document` exposes four doc-hidden operations. `source_document_with_read_identity` returns the parsed model and a cloneable `ScopedDocumentReadIdentity` together. `document_read_identity_is_current` checks the exact source installation and operation. It returns false after replacement and propagates a foreign-source error. Native also checks ownership of the model before reusing that read.
+
+`prepare_template_field_from_read_with_preservation` returns the prepared Field and an optional `ScopedFieldReadPreservation`. The caller consumes this non-cloneable observation during the same slot visit. `discover_original_template_textboxes_from_read` returns the actual discovered texts on a qualifying read, `None` when the existing writer must run, and the original error if a reached check refuses. Neither opaque type offers a public constructor or extends the copy allowance.
+
 Native Word callers render templates with
 `Document::render_template(&serde_json::Value)`. Scalar tags use
 `{{ path.to.value }}` syntax and may cross ordinary Word run boundaries.

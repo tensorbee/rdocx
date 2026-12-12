@@ -434155,3 +434155,142 @@ fn fx374_unsaved_destination_with_headers_and_images_keeps_valid_relationships_a
         }
     }
 }
+
+#[test]
+fn fx362_public_template_expansion_bom_body_attrs_and_scalar_fields() {
+    let w = "http://schemas.openxmlformats.org/wordprocessingml/2006/main";
+
+    // 1. Cold physical PAGE/cache7 with nondefault pPr and CT_Body root attributes.
+    let scalar_xml = format!(
+        r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document xmlns:w="{w}" xmlns:d="urn:fx362:doc" d:root="1"><w:body xmlns:b="urn:fx362:body" b:keep="yes"><w:p><w:pPr><w:jc w:val="center"/></w:pPr><w:fldSimple w:instr=" PAGE "><w:r><w:t>7</w:t></w:r></w:fldSimple></w:p><w:sectPr/></w:body></w:document>"#
+    );
+    let seed_bytes = Document::new().to_bytes().unwrap();
+    let mut pkg = oxml_opc::OpcPackage::from_reader(std::io::Cursor::new(&seed_bytes)).unwrap();
+    pkg.set_part("/word/document.xml", scalar_xml.into_bytes());
+    let mut scalar_zip = Vec::new();
+    pkg.write_to(std::io::Cursor::new(&mut scalar_zip)).unwrap();
+
+    let data = serde_json::json!({ "k": "v" });
+    for route in ["legacy", "versioned", "formatter"] {
+        let mut doc = Document::from_bytes(&scalar_zip).unwrap();
+        let before = doc.part_xml("/word/document.xml").unwrap();
+        let mut calls = 0usize;
+        let count = match route {
+            "legacy" => doc.render_template(&data).unwrap(),
+            "versioned" => doc.render_template_versioned(&data, 1).unwrap(),
+            _ => doc
+                .render_template_with_formatter(&data, &mut |_, _| {
+                    calls += 1;
+                    Ok(())
+                })
+                .unwrap(),
+        };
+        assert_eq!(count, 0, "cold scalar route {route}");
+        assert_eq!(calls, 0, "cold scalar callbacks {route}");
+        assert_eq!(doc.part_xml("/word/document.xml").unwrap(), before);
+        let reopened = Document::from_bytes(&doc.to_bytes().unwrap()).unwrap();
+        let reopened_xml = reopened.part_xml("/word/document.xml").unwrap();
+        assert!(reopened_xml.contains(r#"b:keep="yes""#), "{reopened_xml}");
+        assert!(reopened_xml.contains(r#"d:root="1""#), "{reopened_xml}");
+        assert!(reopened_xml.contains(r#"w:val="center""#), "{reopened_xml}");
+        assert!(reopened_xml.contains("PAGE"), "{reopened_xml}");
+        assert!(reopened_xml.contains(">7<"), "{reopened_xml}");
+    }
+
+    // 2. UTF-8 BOM vs plain document parity across body loop, table row loop, header, and footnote.
+    let mut rich_seed = Document::new();
+    rich_seed.set_header("Hdr {{ title }}");
+    let note_id = rich_seed.add_footnote("Note {{ title }}");
+    let mut p = rich_seed.add_paragraph("Intro {{ title }}");
+    p.add_footnote_ref(note_id);
+    let mut table = rich_seed.add_table(3, 1);
+    table.cell(0, 0).unwrap().set_text("{% for row in rows %}");
+    table.cell(1, 0).unwrap().set_text("{{ row }}");
+    table.cell(2, 0).unwrap().set_text("{% endfor %}");
+    let plain_zip = rich_seed.to_bytes().unwrap();
+
+    let mut bom_pkg = oxml_opc::OpcPackage::from_reader(std::io::Cursor::new(&plain_zip)).unwrap();
+    let main_bytes = bom_pkg.get_part("/word/document.xml").unwrap().to_vec();
+    let mut bom_main = vec![0xEF, 0xBB, 0xBF];
+    bom_main.extend_from_slice(&main_bytes);
+    bom_pkg.set_part("/word/document.xml", bom_main);
+    let mut bom_zip = Vec::new();
+    bom_pkg
+        .write_to(std::io::Cursor::new(&mut bom_zip))
+        .unwrap();
+
+    let expand_data = serde_json::json!({
+        "title": "Report",
+        "rows": ["r1", "r2", "r3"],
+    });
+    for route in ["legacy", "versioned", "formatter"] {
+        let mut plain_doc = Document::from_bytes(&plain_zip).unwrap();
+        let mut bom_doc = Document::from_bytes(&bom_zip).unwrap();
+        let mut plain_calls = Vec::new();
+        let mut bom_calls = Vec::new();
+        let (plain_count, bom_count) = match route {
+            "legacy" => (
+                plain_doc.render_template(&expand_data).unwrap(),
+                bom_doc.render_template(&expand_data).unwrap(),
+            ),
+            "versioned" => (
+                plain_doc
+                    .render_template_versioned(&expand_data, 1)
+                    .unwrap(),
+                bom_doc.render_template_versioned(&expand_data, 1).unwrap(),
+            ),
+            _ => (
+                plain_doc
+                    .render_template_with_formatter(&expand_data, &mut |ctx, _| {
+                        plain_calls.push((ctx.path.to_owned(), ctx.occurrence));
+                        Ok(())
+                    })
+                    .unwrap(),
+                bom_doc
+                    .render_template_with_formatter(&expand_data, &mut |ctx, _| {
+                        bom_calls.push((ctx.path.to_owned(), ctx.occurrence));
+                        Ok(())
+                    })
+                    .unwrap(),
+            ),
+        };
+        assert_eq!(plain_count, bom_count, "BOM parity count on {route}");
+        assert_eq!(plain_count, 6, "3 titles + 3 rows on {route}");
+        assert_eq!(
+            plain_calls, bom_calls,
+            "BOM parity formatter calls on {route}"
+        );
+
+        let plain_reopened = Document::from_bytes(&plain_doc.to_bytes().unwrap()).unwrap();
+        let bom_reopened = Document::from_bytes(&bom_doc.to_bytes().unwrap()).unwrap();
+        let plain_paras: Vec<String> = plain_reopened
+            .paragraphs()
+            .iter()
+            .map(|p| p.text())
+            .collect();
+        let bom_paras: Vec<String> = bom_reopened.paragraphs().iter().map(|p| p.text()).collect();
+        assert_eq!(bom_paras, plain_paras);
+        let first_column = |doc: &Document| -> Vec<String> {
+            let table = &doc.tables()[0];
+            (0..table.row_count())
+                .map(|row| table.cell(row, 0).unwrap().text())
+                .collect()
+        };
+        let plain_rows = first_column(&plain_reopened);
+        let bom_rows = first_column(&bom_reopened);
+        assert_eq!(bom_rows, vec!["r1", "r2", "r3"]);
+        assert_eq!(bom_rows, plain_rows);
+    }
+
+    // 3. Refused template error keeps held state untouched (atomic commit boundary).
+    let mut bad_doc = Document::new();
+    bad_doc.add_paragraph("Before {{ missing_close");
+    let bad_zip = bad_doc.to_bytes().unwrap();
+    let mut held = Document::from_bytes(&bad_zip).unwrap();
+    let before_texts: Vec<String> = held.paragraphs().iter().map(|p| p.text()).collect();
+    let before_main = held.part_xml("/word/document.xml").unwrap();
+    assert!(held.render_template_versioned(&expand_data, 1).is_err());
+    let after_texts: Vec<String> = held.paragraphs().iter().map(|p| p.text()).collect();
+    assert_eq!(after_texts, before_texts);
+    assert_eq!(held.part_xml("/word/document.xml").unwrap(), before_main);
+}
