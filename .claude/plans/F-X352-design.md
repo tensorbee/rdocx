@@ -1613,3 +1613,23 @@ Root adopts causal separation647d763c after independent bounded reviewff1df5c4. 
 | A9 fresh/retry/reopen and approved unrelated vectors | Actual repeated independent render/retry, no leaked flag/context and positive metadata reopen | Whole F352 preserves affected composition. Existing final Python/Word/schema/three-host/hash/resource riders stay where originally final, not a substitute for LOCAL |
 
 No original LOCAL is moved to final. Actual provider closure, approval, implementation and integrated completion precede dependent use. All whole-F352 future-composition and final gates remain due.
+
+## S96.2 current provider boundary
+
+The current F-X405 implementation owns the generated empty Body and
+retained gap behavior in the provider split above. F-X362 and F-X355
+are integrated and have passed their local checkpoints. Reuse the
+existing minimal, reverse-order, outer section and scoped Body controls
+on the post-F-X339 prefix. A passing minimal case preserves the
+integrated F-X405 result. Qualify the later F-X339 composition on that
+same actual prefix and attribute any new failure there.
+
+The first composed check uses the original empty-inner and later-item
+shape in both orders with real note references on the emitted inner
+paragraph. Check the actual visible, retained and allocated note
+owners, callback path and order, saved/reopened output, and the
+original package on a missing key in an active copy. Retain the
+planned late-header control and the rest of A1 through A9, including
+the complete note/endnote/comment acceptance. An earlier Body-only
+result supplies no proof of the F-X339 context or allocation.
+Keep the current provider split and the existing final checks.
