@@ -7438,12 +7438,12 @@ fn import_fragment_content_with_state(
     fragment.document = if let (Some((evaluation, _)), Some(source)) =
         (template.as_mut(), fragment_xml_source.as_ref())
     {
-        crate::document::DocumentModel::unproved(
+        crate::document::DocumentModel::from_namespace_read(
             fragment_sources
                 .as_mut()
                 .expect("fragment read state")
-                .read_document(&mut evaluation.operation, Arc::clone(source))?,
-        )
+                .read_document(&mut evaluation.operation, Arc::clone(source), true)?,
+        )?
     } else {
         crate::document::DocumentModel::unproved(CT_Document::from_xml_with_reference_order_in(
             &fragment_xml,
@@ -7608,12 +7608,12 @@ fn import_fragment_content_with_state(
         )?;
         fragment.document =
             if let (Some((evaluation, _)), Some(source)) = (template.as_mut(), updated_source) {
-                crate::document::DocumentModel::unproved(
+                crate::document::DocumentModel::from_namespace_read(
                     fragment_sources
                         .as_mut()
                         .expect("fragment canonical read")
-                        .read_document(&mut evaluation.operation, source)?,
-                )
+                        .read_document(&mut evaluation.operation, source, true)?,
+                )?
             } else {
                 crate::document::DocumentModel::unproved(
                     CT_Document::from_xml_with_reference_order_in(&updated, None, capture)?,
@@ -7730,12 +7730,12 @@ fn import_fragment_content_with_state(
     fragment.document = if let (Some((evaluation, _)), Some(source)) =
         (template.as_mut(), fragment_xml_source.as_ref())
     {
-        crate::document::DocumentModel::unproved(
+        crate::document::DocumentModel::from_namespace_read(
             fragment_sources
                 .as_mut()
                 .expect("fragment read state")
-                .read_document(&mut evaluation.operation, Arc::clone(source))?,
-        )
+                .read_document(&mut evaluation.operation, Arc::clone(source), true)?,
+        )?
     } else {
         crate::document::DocumentModel::unproved(CT_Document::from_xml_with_reference_order_in(
             &fragment_xml,
@@ -8919,7 +8919,8 @@ fn import_fragment_content_with_state(
             fragment_sources
                 .as_mut()
                 .expect("actual imported parent reader state")
-                .read_document(&mut evaluation.operation, Arc::clone(source))?
+                .read_document(&mut evaluation.operation, Arc::clone(source), false)?
+                .0
         } else {
             CT_Document::from_xml_with_reference_order_in(&fragment_xml, None, capture)?
         };
@@ -10160,7 +10161,8 @@ fn import_fragment_content_with_state(
                 fragment_sources
                     .as_mut()
                     .expect("actual imported parent reader state")
-                    .read_document(&mut evaluation.operation, Arc::clone(source))?
+                    .read_document(&mut evaluation.operation, Arc::clone(source), false)?
+                    .0
             } else {
                 #[cfg(test)]
                 note_f380_suffix_work(|work| {
@@ -10234,6 +10236,12 @@ fn import_fragment_content_with_state(
             observations.push(selected_owners.clone());
         }
     });
+    if let (Some((evaluation, _)), Some(fragment)) = (template, fragment_sources) {
+        evaluation.sources.namespace_pending = evaluation
+            .sources
+            .namespace_pending
+            .or(fragment.namespace_pending);
+    }
     Ok(imported)
 }
 

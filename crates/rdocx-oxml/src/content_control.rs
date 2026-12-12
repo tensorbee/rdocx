@@ -1009,9 +1009,15 @@ impl CT_SdtPr {
                     }
                     binding_written = true;
                 }
-                PropertySlot::Raw(raw) => {
-                    write_owned_raw_in(writer, raw, &self.source_prefixes, role, budget, emission)?
-                }
+                PropertySlot::Raw(raw) => write_owned_raw_in(
+                    writer,
+                    raw,
+                    &self.source_prefixes,
+                    role,
+                    budget,
+                    emission,
+                    None,
+                )?,
                 _ => {}
             }
         }
@@ -1810,6 +1816,7 @@ impl CT_Sdt {
                             },
                             0,
                             work,
+                            None,
                         )?;
                     }
                     physical_runs.push(Some(writer.get_ref().clone()));
@@ -1826,6 +1833,7 @@ impl CT_Sdt {
                             capture: Some(capture),
                         },
                         work,
+                        None,
                     )?;
                     physical_runs.push(None);
                     SdtContent::ContentControl(control)
@@ -1863,6 +1871,7 @@ impl CT_Sdt {
                             capture: Some(capture),
                         },
                         work,
+                        None,
                     )?;
                     physical_runs.push(None);
                     SdtContent::RawXml(writer.get_ref().clone())
@@ -1878,6 +1887,7 @@ impl CT_Sdt {
                             capture: Some(capture),
                         },
                         work,
+                        None,
                     )?;
                     physical_runs.push(None);
                     SdtContent::RawXml(writer.get_ref().clone())
@@ -1893,6 +1903,7 @@ impl CT_Sdt {
                             capture: Some(capture),
                         },
                         work,
+                        None,
                     )?;
                     physical_runs.push(None);
                     SdtContent::RawXml(writer.get_ref().clone())
@@ -1908,6 +1919,7 @@ impl CT_Sdt {
                             capture: Some(capture),
                         },
                         work,
+                        None,
                     )?;
                     physical_runs.push(None);
                     SdtContent::RawXml(writer.get_ref().clone())
@@ -1969,6 +1981,20 @@ impl CT_Sdt {
         Ok(None)
     }
 
+    pub(crate) fn retained_namespace_content(&self, index: usize, address: usize) -> Option<&[u8]> {
+        match self.content.get(index)? {
+            SdtContent::RawXml(raw) if raw.as_ptr().addr() == address => Some(raw),
+            SdtContent::Run(_) => self
+                .inline_run_sources
+                .iter()
+                .find(|source| {
+                    source.content_index == index && source.raw_xml.as_ptr().addr() == address
+                })
+                .map(|source| source.raw_xml.as_slice()),
+            _ => None,
+        }
+    }
+
     #[allow(clippy::too_many_arguments)] // The actual parent emission scope is independent of source scope.
     fn write_inline_child<W: Write>(
         &self,
@@ -1978,6 +2004,7 @@ impl CT_Sdt {
         replay: &crate::text::PropertyReplayContext<'_>,
         budget: usize,
         work: &mut crate::text::WordOperationWork,
+        delivery: Option<&crate::document::ParagraphRootDelivery<'_>>,
     ) -> Result<()> {
         let role = replay.role;
         let emission = replay.emission;
@@ -1990,22 +2017,30 @@ impl CT_Sdt {
                 writer.get_mut().write_all(&source.raw_xml)?;
             } else {
                 let destination = crate::text::emitted_bindings();
-                let plan = crate::text::retained_root_plan(
+                let mut observed = crate::text::RetainedNamespaceWrite::begin(
+                    work,
+                    writer,
                     &source.raw_xml,
-                    &self.content_word_prefixes,
+                    delivery,
+                );
+                let plan = crate::text::retained_binding_plan_observed(
+                    &source.raw_xml,
+                    &crate::text::field_scope_bindings(&self.content_word_prefixes),
                     &destination.retained_raw_bindings_for(&source.raw_xml),
                     budget,
+                    observed.as_mut(),
                 )?;
                 let map = work
                     .template_word_capture()
                     .map(|_| work.template_word_raw_map(&source.raw_xml))
                     .transpose()?;
-                let (produced, _, mapped) = crate::text::emit_retained_roots_mapped_in(
+                let (produced, _, mapped) = crate::text::emit_retained_roots_observed_in(
                     &source.raw_xml,
                     plan,
                     None,
                     map.as_ref(),
                     replay.capture,
+                    observed.as_mut(),
                 )?;
                 let _mapped = mapped
                     .map(|map| {
@@ -2014,6 +2049,9 @@ impl CT_Sdt {
                     })
                     .transpose()?;
                 writer.get_mut().write_all(&produced)?;
+                if let Some(observed) = observed {
+                    observed.complete(work, writer);
+                }
             }
         } else {
             let destination = crate::text::emitted_bindings();
@@ -2030,10 +2068,17 @@ impl CT_Sdt {
                 writer,
                 run,
                 foreign,
-                (role == XmlWriteRole::Publication).then_some(bindings.as_slice()),
-                (role == XmlWriteRole::Source).then_some(bindings.as_slice()),
+                crate::text::FieldReplayScope {
+                    publication: (role == XmlWriteRole::Publication).then_some(bindings.as_slice()),
+                    source: (role == XmlWriteRole::Source).then_some(bindings.as_slice()),
+                },
                 (work, replay.capture),
                 emission,
+                delivery.map(|delivery| crate::text::MixedRunNamespace {
+                    delivery,
+                    slot: None,
+                    original: run,
+                }),
             )?;
         }
         Ok(())
@@ -2635,6 +2680,7 @@ impl CT_Sdt {
             OxmlError::InvalidValue("Body raw namespace accounting state unavailable".into())
         })?;
         let mut context = crate::document::WordParseContext {
+            namespace_read: None,
             cursor: Some(admitted.controls()),
             capture: Some(&capture),
         };
@@ -2666,6 +2712,7 @@ impl CT_Sdt {
             return false;
         };
         let mut context = crate::document::WordParseContext {
+            namespace_read: None,
             cursor: Some(admitted.controls()),
             capture: Some(&capture),
         };
@@ -2713,7 +2760,7 @@ impl CT_Sdt {
             owner,
             parent_context,
             captured_map,
-            source_maps,
+            (source_maps, None),
             None,
         )
     }
@@ -2724,9 +2771,13 @@ impl CT_Sdt {
         owner: SdtOwner,
         parent_context: Option<&mut crate::document::WordParseContext<'_, '_>>,
         captured_map: Option<std::sync::Arc<crate::document::WordSourceMap>>,
-        mut source_maps: Option<&mut crate::text::WordBlockSourceMaps>,
+        output: (
+            Option<&mut crate::text::WordBlockSourceMaps>,
+            Option<&crate::document::NamespaceReadCapture<'_>>,
+        ),
         mut reference_order: Option<&mut Option<(usize, crate::document::SectionReferenceOrder)>>,
     ) -> Option<Self> {
+        let (mut source_maps, namespace) = output;
         let capture = parent_context
             .as_deref()
             .and_then(|context| context.capture);
@@ -2763,6 +2814,7 @@ impl CT_Sdt {
         }
 
         let mut child_context = Some(crate::document::WordParseContext {
+            namespace_read: namespace,
             cursor: child_facts,
             capture,
         });
@@ -3120,6 +3172,7 @@ impl CT_Sdt {
                 capture: None,
             },
             &mut work,
+            None,
         )
     }
 
@@ -3128,7 +3181,9 @@ impl CT_Sdt {
         writer: &mut Writer<W>,
         replay: &crate::text::PropertyReplayContext<'_>,
         work: &mut crate::text::WordOperationWork,
+        delivery: Option<&crate::document::ParagraphRootDelivery<'_>>,
     ) -> Result<()> {
+        let _control_visit = delivery.map(|d| d.enter_control(self));
         let role = replay.role;
         let source_context = replay.original;
         let emission = replay.emission;
@@ -3162,6 +3217,14 @@ impl CT_Sdt {
         for (name, value) in &self.extra_attributes {
             start.push(name, value)?;
         }
+        let (published, namespace_own) = work.start_namespace_node(
+            writer,
+            role,
+            delivery,
+            crate::document::NamespaceModelNode::Control(self),
+            None,
+        );
+        crate::text::push_publication_declarations(&mut start, namespace_own)?;
         let word_prefix = start.qualify(&self.word_prefixes, role, source_context)?;
         let _root_scope = crate::text::emitted_binding_scope(start.element(), false, false)?;
         start.write(writer, false)?;
@@ -3176,12 +3239,18 @@ impl CT_Sdt {
                     properties_written = true;
                 }
                 RootSlot::Content if !content_written => {
-                    self.write_content(writer, replay, budget, work)?;
+                    self.write_content(writer, replay, budget, work, delivery)?;
                     content_written = true;
                 }
-                RootSlot::Raw(raw) => {
-                    write_owned_raw_in(writer, raw, &self.word_prefixes, role, budget, emission)?
-                }
+                RootSlot::Raw(raw) => write_owned_raw_in(
+                    writer,
+                    raw,
+                    &self.word_prefixes,
+                    role,
+                    budget,
+                    emission,
+                    None,
+                )?,
                 _ => {}
             }
         }
@@ -3195,13 +3264,14 @@ impl CT_Sdt {
                     .iter()
                     .any(|slot| matches!(slot, RootSlot::Content)))
         {
-            self.write_content(writer, replay, budget, work)?;
+            self.write_content(writer, replay, budget, work, delivery)?;
         }
         if let Some(emission) = emission {
             emission.write_word_end(writer, &word_prefix, "sdt")?;
         } else {
             writer.write_event(Event::End(BytesEnd::new(format!("{word_prefix}:sdt"))))?;
         }
+        work.finish_namespace_node(writer, published);
         Ok(())
     }
 
@@ -3211,6 +3281,7 @@ impl CT_Sdt {
         replay: &crate::text::PropertyReplayContext<'_>,
         budget: usize,
         work: &mut crate::text::WordOperationWork,
+        delivery: Option<&crate::document::ParagraphRootDelivery<'_>>,
     ) -> Result<()> {
         let role = replay.role;
         let emission = replay.emission;
@@ -3235,6 +3306,9 @@ impl CT_Sdt {
             ..*replay
         };
         for (content_index, child) in self.content.iter().enumerate() {
+            let _node_step = delivery.and_then(|seen| {
+                seen.descend(crate::text::WordBlockComponent::SdtContent(content_index))
+            });
             match child {
                 SdtContent::Paragraph(paragraph) => paragraph.write_xml_core_in(
                     writer,
@@ -3247,6 +3321,7 @@ impl CT_Sdt {
                         capture: content_replay.capture,
                     },
                     work,
+                    delivery,
                 )?,
                 SdtContent::Table(table) => table.write_xml_role_in(
                     writer,
@@ -3258,6 +3333,7 @@ impl CT_Sdt {
                         capture: content_replay.capture,
                     },
                     work,
+                    delivery,
                 )?,
                 SdtContent::Row(row) => row.write_xml_role_in(
                     writer,
@@ -3269,6 +3345,7 @@ impl CT_Sdt {
                         capture: content_replay.capture,
                     },
                     work,
+                    delivery,
                 )?,
                 SdtContent::Cell(cell) => cell.write_xml_role_in(
                     writer,
@@ -3280,9 +3357,18 @@ impl CT_Sdt {
                         capture: content_replay.capture,
                     },
                     work,
+                    delivery,
                 )?,
                 SdtContent::Run(run) => {
-                    self.write_inline_child(writer, content_index, run, replay, budget, work)?;
+                    self.write_inline_child(
+                        writer,
+                        content_index,
+                        run,
+                        replay,
+                        budget,
+                        work,
+                        delivery,
+                    )?;
                 }
                 SdtContent::ContentControl(sdt) => sdt.write_xml_role_in(
                     writer,
@@ -3294,6 +3380,7 @@ impl CT_Sdt {
                         capture: content_replay.capture,
                     },
                     work,
+                    delivery,
                 )?,
                 SdtContent::RawXml(raw) => {
                     if let Some((_, revision)) = self
@@ -3320,6 +3407,7 @@ impl CT_Sdt {
                             role,
                             budget,
                             emission,
+                            delivery.map(|delivery| (&mut *work, delivery, replay.capture)),
                         )?;
                     }
                 }
@@ -3546,6 +3634,9 @@ fn append_modeled_content_child(
     reference_order_output: Option<&mut Option<(usize, crate::document::SectionReferenceOrder)>>,
 ) -> Result<()> {
     let capture = control_facts.as_deref().and_then(|context| context.capture);
+    let namespace = control_facts
+        .as_deref()
+        .and_then(|context| context.namespace_read);
     let prefixes = word_prefixes_at(child, inherited, None)?;
     match (child.local_name().as_ref(), empty) {
         (b"p", false) => {
@@ -3602,6 +3693,14 @@ fn append_modeled_content_child(
             if let (Some(output), Some(order)) = (reference_order_output, reference_order) {
                 *output = Some((content.len(), order));
             }
+            if let Some(seen) = namespace {
+                seen.paragraph(
+                    reader,
+                    event_start,
+                    &paragraph,
+                    Some(crate::text::WordBlockComponent::SdtContent(content.len())),
+                );
+            }
             content.push(SdtContent::Paragraph(paragraph));
         }
         (b"p", true) => {
@@ -3617,6 +3716,14 @@ fn append_modeled_content_child(
                     parsed,
                 );
             }
+            if let Some(seen) = namespace {
+                seen.paragraph(
+                    reader,
+                    event_start,
+                    &paragraph,
+                    Some(crate::text::WordBlockComponent::SdtContent(content.len())),
+                );
+            }
             content.push(SdtContent::Paragraph(paragraph));
         }
         (b"tbl", false) => {
@@ -3629,6 +3736,7 @@ fn append_modeled_content_child(
                         collect_properties: maps.collect_properties,
                         ..Default::default()
                     });
+            let first = namespace.map(crate::document::NamespaceReadCapture::root_count);
             let mut table = CT_Tbl::from_xml_with_prefixes_and_owner_bindings_at_depth_and_maps(
                 reader,
                 &prefixes,
@@ -3643,6 +3751,12 @@ fn append_modeled_content_child(
                 output.append(
                     crate::text::WordBlockComponent::SdtContent(content.len()),
                     parsed,
+                );
+            }
+            if let (Some(seen), Some(first)) = (namespace, first) {
+                seen.enclose(
+                    first,
+                    crate::text::WordBlockComponent::SdtContent(content.len()),
                 );
             }
             content.push(SdtContent::Table(table));
@@ -4074,7 +4188,16 @@ fn parse_content(
                         reference_order.as_deref_mut(),
                     )?;
                 } else if is_word_element(child.name().as_ref(), b"sdt", &prefixes) {
-                    let raw = capture_element(reader, &child)?;
+                    let namespace = control_facts
+                        .as_deref()
+                        .and_then(|context| context.namespace_read);
+                    let (raw, birth) = match namespace {
+                        Some(seen) => {
+                            seen.capture_without_field_cursor(reader, &child, event_start)?
+                        }
+                        None => (capture_element(reader, &child)?, Ok(None)),
+                    };
+                    let child_read = namespace.map(|seen| seen.captured(&raw, birth, (0, 0)));
                     let captured_map = control_facts
                         .as_deref()
                         .and_then(|context| context.cursor.as_ref())
@@ -4089,13 +4212,14 @@ fn parse_content(
                                 collect_properties: maps.collect_properties,
                                 ..Default::default()
                             });
-                    let parsed = CT_Sdt::from_raw_with_mapped_context_and_maps(
+                    let parsed = CT_Sdt::from_raw_with_reference_order(
                         &raw,
                         &prefixes,
                         owner,
                         control_facts.as_deref_mut(),
                         captured_map,
-                        child_maps.as_mut(),
+                        (child_maps.as_mut(), child_read.as_ref()),
+                        None,
                     );
                     if parsed.is_some()
                         && let (Some(output), Some(parsed_maps)) =
@@ -4104,6 +4228,14 @@ fn parse_content(
                         output.append(
                             crate::text::WordBlockComponent::SdtContent(content.len()),
                             parsed_maps,
+                        );
+                    }
+                    if parsed.is_some()
+                        && let (Some(parent), Some(child)) = (namespace, child_read)
+                    {
+                        parent.accept(
+                            child,
+                            Some(crate::text::WordBlockComponent::SdtContent(content.len())),
                         );
                     }
                     append_retained_sdt_content(&mut content, parsed, raw);
@@ -4300,6 +4432,11 @@ fn write_owned_raw_in<W: Write>(
     role: XmlWriteRole,
     budget: usize,
     emission: Option<&crate::text::FieldXmlEmission>,
+    state: Option<(
+        &mut crate::text::WordOperationWork,
+        &crate::document::ParagraphRootDelivery<'_>,
+        Option<&crate::document::ParseCaptureWork<'_>>,
+    )>,
 ) -> Result<()> {
     if role == XmlWriteRole::Source {
         let destination = crate::text::emitted_bindings();
@@ -4315,13 +4452,27 @@ fn write_owned_raw_in<W: Write>(
         }
     } else {
         let destination = crate::text::emitted_bindings();
-        let plan = crate::text::retained_root_plan(
+        let mut observed = state.as_ref().and_then(|(work, d, _)| {
+            crate::text::RetainedNamespaceWrite::begin(work, writer, raw, Some(d))
+        });
+        let plan = crate::text::retained_binding_plan_observed(
             raw,
-            original,
+            &crate::text::field_scope_bindings(original),
             &destination.retained_raw_bindings_for(raw),
             budget,
+            observed.as_mut(),
         )?;
-        let (produced, prepaid) = crate::text::emit_retained_roots_in(raw, plan, emission)?;
+        let capture = observed
+            .as_ref()
+            .and_then(|_| state.as_ref().and_then(|(_, _, c)| *c));
+        let (produced, prepaid, _) = crate::text::emit_retained_roots_observed_in(
+            raw,
+            plan,
+            emission,
+            None,
+            capture,
+            observed.as_mut(),
+        )?;
         if let Some(emission) = emission {
             if prepaid {
                 let _transport = emission.prepaid_xml_transport(&produced)?;
@@ -4331,6 +4482,9 @@ fn write_owned_raw_in<W: Write>(
             }
         } else {
             writer.get_mut().write_all(&produced)?;
+        }
+        if let (Some(observed), Some((work, _, _))) = (observed, state) {
+            observed.complete(work, writer);
         }
     }
     Ok(())

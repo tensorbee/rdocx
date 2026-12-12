@@ -3245,10 +3245,11 @@ impl Importer<'_> {
                     paragraph_style: Some("HTMLThematicBreak".to_owned()),
                     numbering: None,
                 })?;
-                Paragraph {
-                    inner: &mut paragraph,
-                }
-                .set_border_bottom(crate::BorderStyle::Single, 4, "000000");
+                Paragraph::detached(&mut paragraph).set_border_bottom(
+                    crate::BorderStyle::Single,
+                    4,
+                    "000000",
+                );
                 self.output
                     .push(BodyContent::Paragraph(Box::new(paragraph)));
                 Ok(())
@@ -3269,7 +3270,7 @@ impl Importer<'_> {
                 let quoted_pre_id = html_style_id(self.document, "HTMLQuotedPreformatted");
                 for content in &mut self.output[start..] {
                     if let BodyContent::Paragraph(inner) = content {
-                        let mut paragraph = Paragraph { inner };
+                        let mut paragraph = Paragraph::detached(inner);
                         let style_id = paragraph
                             .inner
                             .properties
@@ -3524,7 +3525,7 @@ impl Importer<'_> {
         properties.num_id = Some(if *first { list_id } else { 0 });
         properties.num_ilvl = Some(level);
         if !*first {
-            let mut paragraph = Paragraph { inner: paragraph };
+            let mut paragraph = Paragraph::detached(paragraph);
             paragraph.set_indent_left(Length::inches((level + 1) as f64 * 0.25));
         }
         *first = false;
@@ -4310,7 +4311,7 @@ impl Importer<'_> {
         }
         let mut output = CT_P::new();
         {
-            let mut paragraph = Paragraph { inner: &mut output };
+            let mut paragraph = Paragraph::detached(&mut output);
             apply_paragraph_style(&mut paragraph, &model.style);
             if let Some(style) = model.paragraph_style {
                 paragraph.set_style(&html_style_id(self.document, &style));

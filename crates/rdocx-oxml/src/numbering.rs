@@ -1813,9 +1813,27 @@ pub(crate) fn parse_scoped_ppr_with_styles_observation(
 pub(crate) fn parse_scoped_ppr_with_reference_order(
     raw: &[u8],
     word_prefixes: &[String],
+    ordinary: Option<&mut Option<std::ops::Range<usize>>>,
+    styles: Option<&mut crate::styles::StylesLayerObservation>,
+    reference_order: Option<&mut Option<crate::document::SectionReferenceOrder>>,
+) -> Result<CT_PPr> {
+    parse_scoped_ppr_with_property_sources(
+        raw,
+        word_prefixes,
+        ordinary,
+        styles,
+        reference_order,
+        None,
+    )
+}
+
+pub(crate) fn parse_scoped_ppr_with_property_sources(
+    raw: &[u8],
+    word_prefixes: &[String],
     mut ordinary: Option<&mut Option<std::ops::Range<usize>>>,
     mut styles: Option<&mut crate::styles::StylesLayerObservation>,
     mut reference_order: Option<&mut Option<crate::document::SectionReferenceOrder>>,
+    sources: Option<&mut crate::paragraph_properties::PropertyChildSources>,
 ) -> Result<CT_PPr> {
     if let Some(output) = reference_order.as_deref_mut() {
         *output = None;
@@ -1841,14 +1859,14 @@ pub(crate) fn parse_scoped_ppr_with_reference_order(
                         crate::document::reader_input_origin(raw, &reader),
                     )
                 });
-                let model = CT_PPr::from_xml_with_reference_order(
+                let model = CT_PPr::from_xml_with_property_sources(
                     &mut reader,
                     &prefixes,
-                    &owner_bindings,
-                    Some(&inherited_word_binding),
+                    (&owner_bindings, Some(&inherited_word_binding)),
                     ordinary.as_ref().map(|_| &mut selected),
                     styles.as_deref_mut(),
                     reference_order.as_deref_mut(),
+                    sources,
                 );
                 if let (Some(observation), Some(layer)) = (styles.as_deref_mut(), layer) {
                     observation.finish_layer(
@@ -2289,9 +2307,19 @@ fn merge_property_child_attributes(
 }
 
 fn first_element_start(raw: &[u8]) -> Result<(BytesStart<'static>, bool)> {
+    first_element_start_at(raw, None)
+}
+
+fn first_element_start_at(
+    raw: &[u8],
+    mut at: Option<&mut usize>,
+) -> Result<(BytesStart<'static>, bool)> {
     let mut reader = Reader::from_reader(raw);
     let mut buf = Vec::new();
     loop {
+        if let Some(at) = at.as_deref_mut() {
+            *at = reader.buffer_position() as usize;
+        }
         match reader.read_event_into(&mut buf) {
             Ok(Event::Start(element)) => return Ok((element.into_owned(), false)),
             Ok(Event::Empty(element)) => return Ok((element.into_owned(), true)),
@@ -2717,7 +2745,25 @@ pub(crate) fn merge_tabs_source_observed(
     current: Option<&crate::borders::CT_Tabs>,
     forced_occurrence: Option<usize>,
     emission: Option<&crate::text::FieldXmlEmission>,
+    styles: Option<&mut crate::styles::StylesWriterObservation<'_>>,
+) -> Result<Vec<u8>> {
+    merge_tabs_source_observed_with_copy(
+        original,
+        current,
+        forced_occurrence,
+        emission,
+        styles,
+        None,
+    )
+}
+
+pub(crate) fn merge_tabs_source_observed_with_copy(
+    original: &[u8],
+    current: Option<&crate::borders::CT_Tabs>,
+    forced_occurrence: Option<usize>,
+    emission: Option<&crate::text::FieldXmlEmission>,
     mut styles: Option<&mut crate::styles::StylesWriterObservation<'_>>,
+    opening: Option<&mut crate::paragraph_properties::PropertyOpeningCopy>,
 ) -> Result<Vec<u8>> {
     let original_typed = crate::borders::CT_Tabs::from_source_xml_with_styles_observation(
         original,
@@ -2747,6 +2793,9 @@ pub(crate) fn merge_tabs_source_observed(
             emission.reserve_inner_xml(original.len())?;
         }
         let copied = original.to_vec();
+        if let Some(opening) = opening {
+            opening.copied(0..original.len(), 0);
+        }
         if let Some(observer) = styles.as_deref_mut() {
             observer
                 .layer
@@ -2788,13 +2837,13 @@ pub(crate) fn merge_tabs_source_observed(
         .map(|tab| tab.source_occurrence)
         .collect::<Vec<_>>();
     Ok(merge_repeated_property_with_work_in(
-        original,
-        &generated,
+        (original, &generated),
         &overlay.word_prefixes,
         PropertyKind::Paragraph,
         0,
         Some(&sources),
         (&PreservationPrefixes::new(&[]), true, emission, styles),
+        opening,
     )?
     .0)
 }
@@ -3003,19 +3052,18 @@ fn merge_repeated_property_with_work(
     preservation: (&PreservationPrefixes, bool),
 ) -> Result<(Vec<u8>, usize)> {
     merge_repeated_property_with_work_in(
-        original,
-        generated,
+        (original, generated),
         word_prefixes,
         kind,
         depth,
         generated_sources,
         (preservation.0, preservation.1, None, None),
+        None,
     )
 }
 
 fn merge_repeated_property_with_work_in(
-    original: &[u8],
-    generated: &[u8],
+    roots: (&[u8], &[u8]),
     word_prefixes: &[String],
     kind: PropertyKind,
     depth: usize,
@@ -3026,7 +3074,9 @@ fn merge_repeated_property_with_work_in(
         Option<&crate::text::FieldXmlEmission>,
         Option<&mut crate::styles::StylesWriterObservation<'_>>,
     ),
+    opening: Option<&mut crate::paragraph_properties::PropertyOpeningCopy>,
 ) -> Result<(Vec<u8>, usize)> {
+    let (original, generated) = roots;
     if let Some(observer) = preservation.3 {
         let position = std::cell::Cell::new(0);
         let mut writer = Writer::new(crate::styles::StylesWriteOutput {
@@ -3051,6 +3101,7 @@ fn merge_repeated_property_with_work_in(
                 preservation.2,
                 Some(&mut local),
             ),
+            opening,
         )?;
         Ok((writer.into_inner().bytes, work))
     } else if let Some(emission) = preservation.2 {
@@ -3065,6 +3116,7 @@ fn merge_repeated_property_with_work_in(
             depth,
             generated_sources,
             (preservation.0, preservation.1, preservation.2, None),
+            opening,
         )?;
         Ok((writer.into_inner().into_mapped_parts().0, work))
     } else {
@@ -3078,6 +3130,7 @@ fn merge_repeated_property_with_work_in(
             depth,
             generated_sources,
             (preservation.0, preservation.1, preservation.2, None),
+            opening,
         )?;
         Ok((writer.into_inner(), work))
     }
@@ -3100,6 +3153,7 @@ fn write_repeated_property<W: std::io::Write>(
         Option<&crate::text::FieldXmlEmission>,
         Option<&mut crate::styles::StylesWriterObservation<'_>>,
     ),
+    opening: Option<&mut crate::paragraph_properties::PropertyOpeningCopy>,
 ) -> Result<usize> {
     let (preservation_prefixes, preserve_direct_source, emission, mut styles) = preservation;
     let styles_frame = styles.as_deref_mut().map(|observer| {
@@ -3113,8 +3167,9 @@ fn write_repeated_property<W: std::io::Write>(
         )
     });
     let overlay = occurrence_overlay(original, word_prefixes)?;
+    let mut source_start = 0;
     let merged_start = if preserve_direct_source {
-        first_element_start(original)?.0
+        first_element_start_at(original, opening.as_ref().map(|_| &mut source_start))?.0
     } else {
         let merged_generated =
             merge_property_child_attributes(original, generated, word_prefixes, kind)?;
@@ -3132,6 +3187,12 @@ fn write_repeated_property<W: std::io::Write>(
     let root_name = merged_start.name();
     let end_name = std::str::from_utf8(root_name.as_ref())?;
     writer.write_event(Event::Start(merged_start.borrow()))?;
+    if preserve_direct_source && let Some(opening) = opening {
+        opening.copied(
+            source_start + 1..source_start + 1 + merged_start.as_ref().len(),
+            1,
+        );
+    }
     let mut next_boundary = 0;
     for (item, ((_, generated_tab), original_index)) in
         generated_tabs.iter().zip(matches).enumerate()

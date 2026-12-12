@@ -165,6 +165,7 @@ fn write_revision_fixture(path: &Path) {
     paragraph.add_run("Alpha");
     paragraph.add_run("Bravo");
     paragraph.add_run("Charlie");
+    drop(paragraph);
     document.save(path).unwrap();
 
     let revisions = [
@@ -3894,6 +3895,7 @@ fn comment_add_counts_the_runs_that_text_json_lists() {
     for text in ["before ", "TAR", "GET", " after"] {
         paragraph.add_run(text);
     }
+    drop(paragraph);
     document.save(&input).unwrap();
     let mut package = OpcPackage::open(&input).unwrap();
     let part = package.main_document_part().unwrap();
@@ -9376,6 +9378,7 @@ fn issue434_compare_equal_splits_and_word_revision_text() {
     let mut split = rdocx::Document::new();
     let mut paragraph = split.add_paragraph("invoi");
     paragraph.add_run("ce thirty days");
+    drop(paragraph);
     split.save(&edited).unwrap();
     for granularity in ["run", "word", "character"] {
         let redline = temp.path.join(format!("equal-{granularity}.docx"));

@@ -2077,6 +2077,7 @@ fn text_box_body(
     };
     let controls = input.as_ref().map(|input| input.cursor(&raw)).transpose()?;
     let mut parse_context = Some(crate::document::WordParseContext {
+        namespace_read: None,
         cursor: controls,
         capture,
     });
@@ -2593,7 +2594,7 @@ impl CT_Drawing {
                                     (inl.embed_id, inl.link_id) =
                                         image_relationship_ids(&scoped_raw)?;
                                     inl.chart_rel_id = chart_relationship_id(&scoped_raw)?;
-                                    let (stored, map) =
+                                    let (stored, map, _) =
                                         crate::text::raw_with_external_bindings_and_map(
                                             &raw,
                                             &lost_bindings,
@@ -2658,7 +2659,7 @@ impl CT_Drawing {
                                     (anc.embed_id, anc.link_id) =
                                         image_relationship_ids(&scoped_raw)?;
                                     anc.chart_rel_id = chart_relationship_id(&scoped_raw)?;
-                                    let (stored, map) =
+                                    let (stored, map, _) =
                                         crate::text::raw_with_external_bindings_and_map(
                                             &raw,
                                             &lost_bindings,

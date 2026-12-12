@@ -6226,6 +6226,27 @@ pub(crate) fn merge_style_border_source_observed(
     emission: Option<&crate::text::FieldXmlEmission>,
     styles: Option<&mut StylesWriterObservation<'_>>,
 ) -> Result<Vec<u8>> {
+    merge_style_border_source_with_opening(
+        raw,
+        (before, after),
+        inherited,
+        selected_owner,
+        emission,
+        styles,
+        None,
+    )
+}
+
+pub(crate) fn merge_style_border_source_with_opening(
+    raw: &[u8],
+    typed: (Option<&Vec<u8>>, &[u8]),
+    inherited: &[String],
+    selected_owner: bool,
+    emission: Option<&crate::text::FieldXmlEmission>,
+    styles: Option<&mut StylesWriterObservation<'_>>,
+    opening: Option<&mut crate::paragraph_properties::PropertyOpeningCopy>,
+) -> Result<Vec<u8>> {
+    let (before, after) = typed;
     if let Some(observer) = styles {
         let position = std::cell::Cell::new(0);
         let mut writer = Writer::new(StylesWriteOutput {
@@ -6239,11 +6260,11 @@ pub(crate) fn merge_style_border_source_observed(
         write_style_border_source(
             &mut writer,
             raw,
-            before,
-            after,
+            (before, after),
             inherited,
             selected_owner,
             (emission, Some(&mut local)),
+            opening,
         )?;
         Ok(writer.into_inner().bytes)
     } else if let Some(emission) = emission {
@@ -6252,11 +6273,11 @@ pub(crate) fn merge_style_border_source_observed(
         write_style_border_source(
             &mut writer,
             raw,
-            before,
-            after,
+            (before, after),
             inherited,
             selected_owner,
             (Some(emission), None),
+            opening,
         )?;
         Ok(writer.into_inner().into_mapped_parts().0)
     } else {
@@ -6264,11 +6285,11 @@ pub(crate) fn merge_style_border_source_observed(
         write_style_border_source(
             &mut writer,
             raw,
-            before,
-            after,
+            (before, after),
             inherited,
             selected_owner,
             (None, None),
+            opening,
         )?;
         Ok(writer.into_inner())
     }
@@ -6277,15 +6298,16 @@ pub(crate) fn merge_style_border_source_observed(
 fn write_style_border_source<W: std::io::Write>(
     writer: &mut Writer<W>,
     raw: &[u8],
-    before: Option<&Vec<u8>>,
-    after: &[u8],
+    typed: (Option<&Vec<u8>>, &[u8]),
     inherited: &[String],
     selected_owner: bool,
     context: (
         Option<&crate::text::FieldXmlEmission>,
         Option<&mut StylesWriterObservation<'_>>,
     ),
+    opening: Option<&mut crate::paragraph_properties::PropertyOpeningCopy>,
 ) -> Result<()> {
+    let (before, after) = typed;
     let (emission, mut styles) = context;
     let styles_frame = styles.as_deref_mut().map(|observer| {
         let start = observer.position.get();
@@ -6350,6 +6372,10 @@ fn write_style_border_source<W: std::io::Write>(
     let root_name = root.name();
     let end = std::str::from_utf8(root_name.as_ref())?;
     writer.write_event(Event::Start(root.borrow()))?;
+    if let Some(opening) = opening {
+        // defaults_source_children accepts only a root event at byte zero.
+        opening.copied(1..1 + root.as_ref().len(), 1);
+    }
     let mut inserted = std::collections::HashSet::new();
     for (source_index, child) in source.iter().enumerate() {
         let mut actual_name =

@@ -4904,6 +4904,7 @@ fn issue432_public_equation_radicals_keep_authored_degree() {
             let mut paragraph = document.add_paragraph("before");
             paragraph.add_equation(equation).unwrap();
             paragraph.add_run("after");
+            drop(paragraph);
             let bytes = document.to_bytes().unwrap();
             let reopened = Document::from_bytes(&bytes).unwrap();
             let paragraph = reopened.paragraph(0).unwrap();
@@ -4978,6 +4979,7 @@ fn public_equation_authoring_saves_reopens_and_remains_mutable() {
     let mut defaults = rdocx::MathProperties::new();
     defaults.math_font = Some("Cambria Math".to_owned());
     defaults.justification = Some(rdocx::MathJustification::CenterGroup);
+    drop(paragraph);
     document.set_math_properties(defaults).unwrap();
 
     let bytes = document.to_bytes().unwrap();
@@ -5008,6 +5010,7 @@ fn public_equation_authoring_saves_reopens_and_remains_mutable() {
         panic!("display math run")
     };
     run.text = "changed display".to_owned();
+    drop(paragraph);
     let mutated = reopened.to_bytes().unwrap();
     let final_document = Document::from_bytes(&mutated).unwrap();
     let rdocx::OfficeMath::Inline(equation) =
@@ -5578,6 +5581,7 @@ fn odt_writer_round_trip_preserves_supported_document_content() {
         .italic(true)
         .subscript();
 
+    drop(paragraph);
     let list_id = document.add_list_definition(&[ListLevel::bullet(), ListLevel::decimal()]);
     document.add_paragraph("top item").set_numbering(list_id, 0);
     document
@@ -5605,6 +5609,7 @@ fn odt_writer_round_trip_preserves_supported_document_content() {
             .size(10.0)
             .underline(true)
             .highlight("FEDCBA");
+        drop(cell_list);
         table.cell(1, 0).unwrap().set_v_merge_continue();
         table.cell(1, 1).unwrap().set_text("bottom right");
     }
@@ -6622,6 +6627,7 @@ fn rtf_writer_emits_stable_header_tables_before_body() {
         .font("Arial")
         .color("123456")
         .highlight("ABCDEF");
+    drop(first);
     document
         .add_paragraph("list item")
         .set_numbering(list_id, 2);
@@ -6665,6 +6671,7 @@ fn rtf_writer_round_trip_preserves_supported_document_content() {
     paragraph.add_run(" trip").italic(true).underline(true);
     paragraph.add_run(" strike").strike(true);
     paragraph.add_run("\tline\nend");
+    drop(paragraph);
     document
         .add_paragraph("nested item")
         .set_numbering(list_id, 1);
@@ -6805,8 +6812,10 @@ fn rtf_writer_resets_table_cell_paragraph_state() {
         let mut first_cell = table.cell(0, 0).unwrap();
         let mut first = first_cell.add_paragraph("center");
         first.set_alignment(Alignment::Center);
+        drop(first);
         let mut second = first_cell.add_paragraph("list");
         second.set_numbering(list_id, 0);
+        drop(second);
         first_cell.remove_first_empty_paragraph();
         table.cell(0, 1).unwrap().set_text("default");
     }
@@ -6905,6 +6914,7 @@ fn rtf_writer_reports_public_unsupported_paragraph_properties_once() {
     paragraph.set_shading("FFFF00");
     paragraph.set_section_break(SectionBreak::Continuous);
 
+    drop(paragraph);
     let messages = document
         .to_rtf_bytes()
         .unwrap()
@@ -7405,6 +7415,7 @@ fn rtf_writer_reports_run_properties_individually_without_false_supported_diagno
         .small_caps(true)
         .hidden(true)
         .superscript();
+    drop(paragraph);
     assert!(supported.to_rtf_bytes().unwrap().diagnostics.is_empty());
 
     let mut lossy = Document::new();
@@ -7417,6 +7428,7 @@ fn rtf_writer_reports_run_properties_individually_without_false_supported_diagno
     run.set_width_scale(80);
     run.set_position(4);
 
+    drop(paragraph);
     let messages = lossy
         .to_rtf_bytes()
         .unwrap()
@@ -9395,6 +9407,7 @@ fn content_measurement_preserves_layout_diagnostic_order() {
             .add_equation(rdocx::OfficeMath::Inline(equation))
             .unwrap();
     }
+    drop(paragraph);
     let body = document
         .stories()
         .unwrap()
@@ -10165,6 +10178,7 @@ fn create_and_round_trip_formatted_document() {
     para.add_run("italic").italic(true).font("Arial").size(11.0);
     para.add_run(".").font("Arial").size(11.0);
 
+    drop(para);
     // Justified paragraph with indentation
     doc.add_paragraph("This paragraph has special formatting.")
         .alignment(Alignment::Justify)
@@ -10273,6 +10287,7 @@ fn run_color_and_font_round_trip() {
         .font("Times New Roman")
         .size(16.0);
 
+    drop(para);
     let bytes = doc.to_bytes().unwrap();
     let doc2 = Document::from_bytes(&bytes).unwrap();
 
@@ -10464,6 +10479,7 @@ fn run_underline_styles_round_trip() {
     para.add_run("Wave underline")
         .underline_style(UnderlineStyle::Wave);
 
+    drop(para);
     let bytes = doc.to_bytes().unwrap();
     let doc2 = Document::from_bytes(&bytes).unwrap();
 
@@ -10486,6 +10502,7 @@ fn run_advanced_formatting_round_trip() {
     para.add_run("Wide").width_scale(150);
     para.add_run("Raised").position(6);
 
+    drop(para);
     let bytes = doc.to_bytes().unwrap();
     let doc2 = Document::from_bytes(&bytes).unwrap();
 
@@ -10503,6 +10520,7 @@ fn run_style_assignment_round_trip() {
     let mut para = doc.add_paragraph("");
     para.add_run("Styled run").style("Heading1Char");
 
+    drop(para);
     let bytes = doc.to_bytes().unwrap();
     let doc2 = Document::from_bytes(&bytes).unwrap();
 
@@ -11434,6 +11452,7 @@ fn comprehensive_document_round_trip() {
         .size(11.0);
     para.add_run(".").font("Calibri").size(11.0);
 
+    drop(para);
     // Block quote with indentation and shading
     doc.add_paragraph("This is a block quote.")
         .style("BlockQuote")
@@ -11856,6 +11875,7 @@ fn table_cell_multiple_paragraphs() {
     let mut para = cell.add_paragraph("");
     para.add_run("Second line").bold(true);
 
+    drop(para);
     let bytes = doc.to_bytes().unwrap();
     let doc2 = Document::from_bytes(&bytes).unwrap();
 
@@ -12145,6 +12165,7 @@ fn paragraph_numbering_value_can_be_cleared() {
     para.set_numbering(num_id, 0);
     para.set_numbering_value(None);
 
+    drop(para);
     let bytes = doc.to_bytes().unwrap();
     let doc2 = Document::from_bytes(&bytes).unwrap();
     assert_eq!(doc2.paragraphs()[0].numbering(), None);
@@ -12322,6 +12343,7 @@ fn split_run_lets_a_bookmark_and_a_comment_cover_part_of_a_run() {
     assert_eq!(paragraph.split_run(1, 5).unwrap(), 2);
     let error = paragraph.split_run(1, 6).unwrap_err();
     assert!(error.to_string().contains("literal text length"), "{error}");
+    drop(paragraph);
     let texts: Vec<String> = doc
         .paragraph(0)
         .unwrap()
@@ -13104,6 +13126,7 @@ fn run_formatting_all_caps_small_caps() {
     para.add_run("UPPERCASE").all_caps(true);
     para.add_run("SmallCaps").small_caps(true);
 
+    drop(para);
     let bytes = doc.to_bytes().unwrap();
     let doc2 = Document::from_bytes(&bytes).unwrap();
     let paras = doc2.paragraphs();
@@ -13119,6 +13142,7 @@ fn run_formatting_double_strike_and_spacing() {
     para.add_run("Super").superscript();
     para.add_run("Sub").subscript();
 
+    drop(para);
     let bytes = doc.to_bytes().unwrap();
     let doc2 = Document::from_bytes(&bytes).unwrap();
     let paras = doc2.paragraphs();
@@ -13586,6 +13610,7 @@ fn direct_facade_accessors_are_total() {
     paragraph.run_mut(1).unwrap().set_text(" changed");
     assert!(paragraph.run_mut(2).is_none());
 
+    drop(paragraph);
     assert_eq!(doc.paragraph(0).unwrap().text(), "first changed");
 }
 
@@ -21626,6 +21651,7 @@ for image in (first, second):
         }));
         paragraph.mark().set_bold(true);
 
+        drop(paragraph);
         let package =
             OpcPackage::from_reader(std::io::Cursor::new(document.to_bytes().unwrap())).unwrap();
         let body =
@@ -21888,6 +21914,7 @@ for image in (first, second):
             last_row_first_column: true,
             ..TableConditionalFormatting::default()
         }));
+        drop(paragraph);
         let mut package =
             OpcPackage::from_reader(std::io::Cursor::new(document.to_bytes().unwrap())).unwrap();
         let body =
@@ -21939,6 +21966,7 @@ for image in (first, second):
             first_row: true,
             ..TableConditionalFormatting::default()
         }));
+        drop(paragraph);
         let mut package =
             OpcPackage::from_reader(std::io::Cursor::new(document.to_bytes().unwrap())).unwrap();
         let body =
@@ -22700,6 +22728,7 @@ mod f266a_mixed_script_typography {
         latin.add_run(LATIN).font("Carlito").language("en-US");
         latin.run_mut(0).unwrap().set_kern_value(Some(0.0));
 
+        drop(latin);
         let mut arabic = document.add_paragraph("").right_to_left(true);
         {
             let mut run = arabic.add_run(ARABIC);
@@ -22710,6 +22739,7 @@ mod f266a_mixed_script_typography {
             run.set_kern_value(Some(0.0));
         }
 
+        drop(arabic);
         let mut hebrew = document.add_paragraph("").right_to_left(true);
         {
             let mut run = hebrew.add_run(HEBREW);
@@ -22720,6 +22750,7 @@ mod f266a_mixed_script_typography {
             run.set_kern_value(Some(0.0));
         }
 
+        drop(hebrew);
         let mut korean = document.add_paragraph("");
         {
             let mut run = korean.add_run(KOREAN);
@@ -22728,6 +22759,7 @@ mod f266a_mixed_script_typography {
             run.set_kern_value(Some(0.0));
         }
 
+        drop(korean);
         let mut japanese = document.add_paragraph("");
         {
             let mut run = japanese.add_run(JAPANESE);
@@ -22736,6 +22768,7 @@ mod f266a_mixed_script_typography {
             run.set_kern_value(Some(0.0));
         }
 
+        drop(japanese);
         let mut kanji = document.add_paragraph("");
         {
             let mut run = kanji.add_run(KANJI);
@@ -22745,6 +22778,7 @@ mod f266a_mixed_script_typography {
             run.set_kern_value(Some(0.0));
         }
 
+        drop(kanji);
         document
     }
 
@@ -23126,6 +23160,7 @@ mod f266b_ruby_and_emphasis_typography {
             .language("en-US");
         latin.run_mut(0).unwrap().set_kern_value(Some(0.0));
 
+        drop(latin);
         let mut annotated = document.add_paragraph("");
         {
             let index = annotated.add_ruby(RUBY_BASE, RUBY_TEXT);
@@ -23151,6 +23186,7 @@ mod f266b_ruby_and_emphasis_typography {
             });
         }
 
+        drop(annotated);
         for (text, family, language, mark) in [
             (EMPHASIS_JAPANESE, "Noto Sans JP", "ja-JP", ST_Em::Dot),
             (EMPHASIS_KOREAN, "Noto Sans KR", "ko-KR", ST_Em::Circle),
@@ -23171,6 +23207,7 @@ mod f266b_ruby_and_emphasis_typography {
             run.set_kern_value(Some(0.0));
         }
 
+        drop(latin_marked);
         document
     }
 
@@ -24003,6 +24040,7 @@ mod f266c_character_grid_and_vertical_text {
             .language("en-US");
         latin.run_mut(0).unwrap().set_kern_value(Some(0.0));
 
+        drop(latin);
         let mut japanese = document.add_paragraph("");
         {
             let mut run = japanese.add_run(GRIDDED_JAPANESE);
@@ -24011,6 +24049,7 @@ mod f266c_character_grid_and_vertical_text {
             run.set_kern_value(Some(0.0));
         }
 
+        drop(japanese);
         let mut combined = document.add_paragraph("");
         {
             let mut run = combined.add_run(COMBINED);
@@ -24024,6 +24063,7 @@ mod f266c_character_grid_and_vertical_text {
             }));
         }
 
+        drop(combined);
         {
             let mut table = document.add_table(1, 3);
             for (column, direction, text) in [
@@ -31260,6 +31300,7 @@ fn staged_ids_keep_targets() {
     let mut paragraph = document.add_paragraph("");
     paragraph.add_hyperlink("b", &b);
     paragraph.add_hyperlink("a", &a);
+    drop(paragraph);
     let package =
         OpcPackage::from_reader(std::io::Cursor::new(document.to_bytes().unwrap())).unwrap();
     let relationships = package.get_part_rels("/word/document.xml").unwrap();
@@ -31312,6 +31353,7 @@ fn staged_ids_keep_targets() {
     let mut paragraph = document.add_paragraph("");
     paragraph.add_hyperlink("story-b", &story_b);
     paragraph.add_hyperlink("story-a", &story_a);
+    drop(paragraph);
     let mut reopened = fx265_save_reopen(&mut document);
     let package =
         OpcPackage::from_reader(std::io::Cursor::new(reopened.to_bytes().unwrap())).unwrap();
@@ -31372,6 +31414,7 @@ fn staged_ids_keep_targets() {
             .add_picture(id, Length::inches(1.0), Length::inches(1.0));
     }
     let colours = [("red", red.as_slice()), ("blue", blue.as_slice())];
+    drop(paragraph);
     assert_eq!(
         fx265_shown_colours(&mut document, 9, &colours),
         ["red", "blue"]
@@ -50461,6 +50504,7 @@ fn issue432_hyperlink_publication_uses_typed_sources_and_style_ids() {
     paragraph
         .add_internal_hyperlink("internal", "target", None)
         .bold(true);
+    drop(paragraph);
     let body = doc.part_xml("word/document.xml").unwrap();
     assert_eq!(body.matches("<w:rStyle w:val=\"Hyperlink\"").count(), 2);
     assert!(body.contains("123456"));
@@ -56953,6 +56997,7 @@ fn rich_header_and_footer_paragraphs_round_trip_and_render() {
     hp.add_run("Acme Corp").bold(true).color("1B365D");
     hp.add_run(" | Confidential").italic(true);
     hp.set_border_bottom(BorderStyle::Single, 4, "CCCCCC");
+    drop(hp);
     doc.set_header_paragraphs(hdr).unwrap();
 
     let mut ftr = HeaderFooterBuilder::new();
@@ -56963,6 +57008,7 @@ fn rich_header_and_footer_paragraphs_round_trip_and_render() {
     fp.add_field_char_separate();
     fp.add_run("1");
     fp.add_field_char_end();
+    drop(fp);
     doc.set_first_page_footer_paragraphs(ftr).unwrap();
 
     let saved = doc.to_bytes().unwrap();

@@ -312,6 +312,7 @@ mod tests {
         paragraph.add_tab();
         paragraph.add_line_break();
         paragraph.add_run("tail");
+        drop(paragraph);
 
         let written = document.to_rtf_bytes().expect("RTF serializes");
         assert!(written.diagnostics.is_empty());

@@ -11848,6 +11848,7 @@ mod tests {
         let mut paragraph = document.add_paragraph("");
         paragraph.add_run("Review ");
         paragraph.add_run("this sentence.");
+        drop(paragraph);
         let root = document
             .add_comment(
                 RunRange {
@@ -11882,6 +11883,7 @@ mod tests {
         let mut paragraph = document.add_paragraph("");
         paragraph.add_run("left");
         paragraph.add_run("right");
+        drop(paragraph);
         let id = document
             .add_comment(
                 RunRange {
@@ -12225,6 +12227,7 @@ mod tests {
         let mut paragraph = document.add_paragraph("");
         paragraph.add_run("left");
         paragraph.add_run("right");
+        drop(paragraph);
         let BodyContent::Paragraph(paragraph) =
             std::sync::Arc::make_mut(&mut document.document.body.content[0])
         else {
@@ -12324,6 +12327,7 @@ mod tests {
                 run_index: 1,
             },
         };
+        drop(paragraph);
         let ids = COMMENTS
             .iter()
             .map(|(author, _)| document.add_comment(range, author, None, "x").unwrap())

@@ -2934,6 +2934,7 @@ mod comment_on_text {
         let mut paragraph = document.add_paragraph("");
         paragraph.add_run("Hello ").bold(true);
         paragraph.add_run("world").italic(true);
+        drop(paragraph);
         let id = comment(&mut document, "lo wo", 0).unwrap();
         assert_eq!(anchored(&mut document, id), ["Hel", "lo wo", "rld"]);
         let paragraph = document.paragraph(0).unwrap();
@@ -3091,6 +3092,7 @@ mod remove_run {
             start: position(start),
             end: position(end),
         };
+        drop(paragraph);
         document
             .add_comment(range(1, 2), "Ada", None, "On the dropped run")
             .unwrap();
@@ -19269,6 +19271,7 @@ fn adjacent_run_and_paragraph_page_breaks_share_one_transition() {
         if run_break {
             first.add_run("").add_break(BreakKind::Page);
         }
+        drop(first);
         if separated {
             document.add_paragraph("Intervening content.");
         }
@@ -21944,6 +21947,7 @@ fn a_ranged_comment_reply_and_resolution_keep_one_intact_thread() {
     let mut paragraph = document.add_paragraph("");
     paragraph.add_run("first ");
     paragraph.add_run("second");
+    drop(paragraph);
 
     let comment_id = document
         .add_comment(
@@ -22088,6 +22092,7 @@ fn removing_a_comment_removes_only_its_anchors_and_thread_metadata() {
     paragraph.add_run("left ");
     paragraph.add_run("middle ");
     paragraph.add_run("right");
+    drop(paragraph);
     let first = document
         .add_comment(
             RunRange {
@@ -24219,6 +24224,7 @@ fn two_identical_documents_produce_identical_deterministic_pdfs() {
         styled.add_run("bold text").bold(true);
         styled.add_run(" and italic text").italic(true);
         styled.add_run(" and plain text");
+        drop(styled);
         doc.add_paragraph("A closing paragraph with enough words to shape.");
         doc
     };
@@ -31533,6 +31539,7 @@ fn complex_shaping_preserves_clusters_offsets_and_logical_source_spans_across_wo
         }
         paragraph.add_run(text).font(family).language(language);
     }
+    drop(paragraph);
 
     let result = document
         .layout_deterministic()
@@ -34212,6 +34219,7 @@ fn word_grouping_preserves_external_hyperlink_relationships_through_reopen() {
         let mut paragraph = document.add_paragraph(before);
         paragraph.add_hyperlink("and", &relationship);
         paragraph.add_run(after);
+        drop(paragraph);
         document
     };
     let original = build("red green ", " blue yellow");
@@ -45844,6 +45852,7 @@ mod f266b_ruby_and_emphasis_regressions {
             p0.add_bookmark_start(1, "ruby_bm").unwrap();
             p0.add_ruby("京都", "きょうと");
             p0.add_bookmark_end(1).unwrap();
+            drop(p0);
             let mut p1 = ref_doc.add_paragraph("");
             p1.set_style("Heading1");
             p1.add_run("")
@@ -46893,6 +46902,7 @@ mod table_row_border_and_margin_regressions {
         next.set_line_spacing(14.0);
         next.set_space_before(Length::pt(0.0));
         next.set_space_after(Length::pt(0.0));
+        drop(next);
         document
     }
 
@@ -47228,6 +47238,7 @@ mod keep_with_next_regressions {
         body.set_space_before(Length::pt(0.0));
         body.set_space_after(Length::pt(0.0));
         body.set_widow_control(false);
+        drop(body);
         assert_eq!(pages_from(&document, 44), vec![1, 1]);
     }
 
@@ -48981,6 +48992,7 @@ fn fx153_remove_run_survives_save_and_reopen() {
     let mut paragraph = document.add_paragraph("Keep");
     paragraph.add_run(" Drop");
     paragraph.remove_run(1).unwrap();
+    drop(paragraph);
     let reopened = Document::from_bytes(&document.to_bytes().unwrap()).unwrap();
     assert_eq!(reopened.paragraph(0).unwrap().text(), "Keep");
 }
@@ -49018,6 +49030,7 @@ fn a_plain_line_lets_the_space_after_its_last_word_hang() {
             .size(11.0)
             .underline(true)
             .highlight("yellow");
+        drop(paragraph);
         let result = document
             .layout_deterministic()
             .expect("deterministic plain layout");
@@ -49105,6 +49118,7 @@ fn issue_226_plain_and_explicit_false_direction_match_word_line_counts() {
             if explicit_false {
                 run.set_rtl_value(Some(false));
             }
+            drop(paragraph);
             let rendered = document.layout_deterministic().unwrap();
             let mut lines: Vec<(f64, String)> = Vec::new();
             for page in &rendered.layout.pages {
@@ -57257,6 +57271,7 @@ fn f280_ordinary_ref_consumes_related_targets_and_retains_cross_story_positions(
         ] {
             fields.add_run("").add_field(instruction, cache).unwrap();
         }
+        drop(fields);
         let original = document.to_bytes().unwrap();
         let pure = document.evaluate_fields(&Default::default()).unwrap();
         assert_eq!(pure.len(), 7, "{kind:?}: {pure:?}");
@@ -62853,6 +62868,7 @@ fn generated_tables_preserve_text_in_caption_field_runs() {
     let mut run = paragraph.add_run("Figure ");
     run.add_field("SEQ Figure", "STALE").unwrap();
     run.add_text(". Same run caption");
+    drop(paragraph);
     let story = f254_story(&document, StoryKind::Body);
     document
         .insert_table_of_figures(
@@ -411913,6 +411929,7 @@ fn numbered_navigation_caches_reopen_without_change() {
     let mut heading = document.add_paragraph("CACHE TITLE");
     heading.set_style("Heading1");
     assert!(heading.set_numbering(instance, 0));
+    drop(heading);
     document
         .add_paragraph("")
         .add_run("")
@@ -418807,6 +418824,7 @@ fn issue434_compare_ignores_equal_run_splits() {
             granularity,
             ..Default::default()
         };
+        drop(p);
         original
             .compare_with_options(&edited, "B", "2026-11-06T10:00:00Z", &options)
             .unwrap();
@@ -418834,6 +418852,7 @@ fn issue434_compare_one_word_beside_split_invoice() {
             granularity: rdocx::ComparisonGranularity::Word,
             ..Default::default()
         };
+        drop(p);
         original
             .compare_with_options(&edited, "B", "2026-11-06T10:00:00Z", &options)
             .unwrap();
@@ -421486,7 +421505,7 @@ LEG V4-paragraph-declares-v | add_paragraph | reopens
   PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] foreign=0
   PART /word/_rels/document.xml.rels 884 90d68f4a redundant=0 [] unresolved=[] foreign=0
-  PART /word/document.xml 612 5c16a8e5 redundant=1 ["w:r xmlns:v"] unresolved=[] foreign=0
+  PART /word/document.xml 572 c5741d43 redundant=0 [] unresolved=[] foreign=0
   PART /word/fontTable.xml 205 1a1747a8 redundant=0 [] unresolved=[] foreign=0
   PART /word/settings.xml 277 c5433ebf redundant=0 [] unresolved=[] foreign=0
   PART /word/styles.xml 6466 49687b10 redundant=0 [] unresolved=[] foreign=0
@@ -421497,7 +421516,7 @@ LEG V6-paragraph-rebinds-run-restores | add_paragraph | reopens
   PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] foreign=0
   PART /word/_rels/document.xml.rels 884 90d68f4a redundant=0 [] unresolved=[] foreign=0
-  PART /word/document.xml 883 6aecf017 redundant=1 ["w:r xmlns:v"] unresolved=[] foreign=0
+  PART /word/document.xml 909 29ff8d8e redundant=0 [] unresolved=[] foreign=0
   PART /word/fontTable.xml 205 1a1747a8 redundant=0 [] unresolved=[] foreign=0
   PART /word/settings.xml 277 c5433ebf redundant=0 [] unresolved=[] foreign=0
   PART /word/styles.xml 6466 49687b10 redundant=0 [] unresolved=[] foreign=0
@@ -421508,7 +421527,7 @@ LEG V7-paragraph-rebinds-property-restores | add_paragraph | reopens
   PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] foreign=0
   PART /word/_rels/document.xml.rels 884 90d68f4a redundant=0 [] unresolved=[] foreign=0
-  PART /word/document.xml 879 590644b2 redundant=0 [] unresolved=[] foreign=0
+  PART /word/document.xml 933 3fedc8d1 redundant=0 [] unresolved=[] foreign=0
   PART /word/fontTable.xml 205 1a1747a8 redundant=0 [] unresolved=[] foreign=0
   PART /word/settings.xml 277 c5433ebf redundant=0 [] unresolved=[] foreign=0
   PART /word/styles.xml 6466 49687b10 redundant=0 [] unresolved=[] foreign=0
@@ -421519,7 +421538,7 @@ LEG V8-paragraph-rebinds-in-use-run-restores | add_paragraph | reopens
   PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] foreign=0
   PART /word/_rels/document.xml.rels 884 90d68f4a redundant=0 [] unresolved=[] foreign=0
-  PART /word/document.xml 945 e2205a3b redundant=1 ["w:r xmlns:v"] unresolved=[] foreign=1
+  PART /word/document.xml 919 146c55db redundant=0 [] unresolved=[] foreign=1
   PART /word/fontTable.xml 205 1a1747a8 redundant=0 [] unresolved=[] foreign=0
   PART /word/settings.xml 277 c5433ebf redundant=0 [] unresolved=[] foreign=0
   PART /word/styles.xml 6466 49687b10 redundant=0 [] unresolved=[] foreign=0
@@ -421530,7 +421549,7 @@ LEG V9-paragraph-rebinds-in-use-property-restores | add_paragraph | reopens
   PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] foreign=0
   PART /word/_rels/document.xml.rels 884 90d68f4a redundant=0 [] unresolved=[] foreign=0
-  PART /word/document.xml 969 9a64d671 redundant=1 ["w:r xmlns:x"] unresolved=[] foreign=1
+  PART /word/document.xml 943 320bff24 redundant=0 [] unresolved=[] foreign=1
   PART /word/fontTable.xml 205 1a1747a8 redundant=0 [] unresolved=[] foreign=0
   PART /word/settings.xml 277 c5433ebf redundant=0 [] unresolved=[] foreign=0
   PART /word/styles.xml 6466 49687b10 redundant=0 [] unresolved=[] foreign=0
@@ -421552,7 +421571,7 @@ LEG Q1-tabs-own-word-w-root | add_paragraph | reopens
   PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] foreign=0
   PART /word/_rels/document.xml.rels 884 90d68f4a redundant=0 [] unresolved=[] foreign=0
-  PART /word/document.xml 870 c6d4d68e redundant=0 [] unresolved=[] foreign=0
+  PART /word/document.xml 941 8f9f9e89 redundant=1 ["w:tabs xmlns:w"] unresolved=[] foreign=0
   PART /word/fontTable.xml 205 1a1747a8 redundant=0 [] unresolved=[] foreign=0
   PART /word/settings.xml 277 c5433ebf redundant=0 [] unresolved=[] foreign=0
   PART /word/styles.xml 6466 49687b10 redundant=0 [] unresolved=[] foreign=0
@@ -421563,7 +421582,7 @@ LEG Q2-tabs-own-word-ns0-root | add_paragraph | reopens
   PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] foreign=0
   PART /word/_rels/document.xml.rels 884 90d68f4a redundant=0 [] unresolved=[] foreign=0
-  PART /word/document.xml 943 1460c8dc redundant=0 [] unresolved=[] foreign=0
+  PART /word/document.xml 1014 ffd3ba97 redundant=1 ["w:tabs xmlns:w"] unresolved=[] foreign=0
   PART /word/fontTable.xml 205 1a1747a8 redundant=0 [] unresolved=[] foreign=0
   PART /word/settings.xml 277 c5433ebf redundant=0 [] unresolved=[] foreign=0
   PART /word/styles.xml 6466 49687b10 redundant=0 [] unresolved=[] foreign=0
@@ -421585,7 +421604,7 @@ LEG G1-tabs-own-word-under-foreign-w-paragraph | add_paragraph | reopens
   PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] foreign=0
   PART /word/_rels/document.xml.rels 884 90d68f4a redundant=0 [] unresolved=[] foreign=0
-  PART /word/document.xml 915 86db8f15 redundant=0 [] unresolved=[] foreign=0
+  PART /word/document.xml 1162 a954555b redundant=1 ["w:tabs xmlns:w"] unresolved=[] foreign=0
   PART /word/fontTable.xml 205 1a1747a8 redundant=0 [] unresolved=[] foreign=0
   PART /word/settings.xml 277 c5433ebf redundant=0 [] unresolved=[] foreign=0
   PART /word/styles.xml 6466 49687b10 redundant=0 [] unresolved=[] foreign=0
@@ -422431,7 +422450,7 @@ LEG O-V4-edit-first | edit first: ok (), ok | reopens
   PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] foreign=0
   PART /word/_rels/document.xml.rels 884 90d68f4a redundant=0 [] unresolved=[] foreign=0
-  PART /word/document.xml 599 d149c16a redundant=0 [] unresolved=[] foreign=0
+  PART /word/document.xml 599 07b3a3f2 redundant=0 [] unresolved=[] foreign=0
   PART /word/fontTable.xml 205 1a1747a8 redundant=0 [] unresolved=[] foreign=0
   PART /word/settings.xml 277 c5433ebf redundant=0 [] unresolved=[] foreign=0
   PART /word/styles.xml 6466 49687b10 redundant=0 [] unresolved=[] foreign=0
@@ -422442,7 +422461,7 @@ LEG O-V4-edit-last | edit last: ok, ok () | reopens
   PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] foreign=0
   PART /word/_rels/document.xml.rels 884 90d68f4a redundant=0 [] unresolved=[] foreign=0
-  PART /word/document.xml 599 d149c16a redundant=0 [] unresolved=[] foreign=0
+  PART /word/document.xml 599 07b3a3f2 redundant=0 [] unresolved=[] foreign=0
   PART /word/fontTable.xml 205 1a1747a8 redundant=0 [] unresolved=[] foreign=0
   PART /word/settings.xml 277 c5433ebf redundant=0 [] unresolved=[] foreign=0
   PART /word/styles.xml 6466 49687b10 redundant=0 [] unresolved=[] foreign=0
@@ -426718,6 +426737,7 @@ fn f351_native_normalized_break_and_code_matrix() {
     let mut p = ordinary.add_paragraph("A");
     p.add_line_break();
     p.add_run("B");
+    drop(p);
     let markdown = ordinary.to_markdown();
     assert_eq!(markdown, "A  \nB\n\n");
     let result = Document::from_markdown(&markdown).unwrap();
@@ -431829,9 +431849,11 @@ fn fx420_prefix_pagination_matches_full_render_and_stops_early() {
     // Build a 200-page synthetic Word document without forward-dependent fields.
     let mut doc = Document::new();
     for page in 1..=200 {
-        let heading = doc.add_paragraph(&format!("Section {page}: Quarterly Summary"));
-        if page > 1 {
-            heading.page_break_before(true);
+        {
+            let heading = doc.add_paragraph(&format!("Section {page}: Quarterly Summary"));
+            if page > 1 {
+                heading.page_break_before(true);
+            }
         }
         doc.add_paragraph(&format!(
             "Page {page} body prose verifying bounded prefix pagination parity against full-document layout."
@@ -434571,6 +434593,7 @@ fn fx362_public_template_expansion_bom_body_attrs_and_scalar_fields() {
     let note_id = rich_seed.add_footnote("Note {{ title }}");
     let mut p = rich_seed.add_paragraph("Intro {{ title }}");
     p.add_footnote_ref(note_id);
+    drop(p);
     let mut table = rich_seed.add_table(3, 1);
     table.cell(0, 0).unwrap().set_text("{% for row in rows %}");
     table.cell(1, 0).unwrap().set_text("{{ row }}");
@@ -434661,4 +434684,250 @@ fn fx362_public_template_expansion_bom_body_attrs_and_scalar_fields() {
     let after_texts: Vec<String> = held.paragraphs().iter().map(|p| p.text()).collect();
     assert_eq!(after_texts, before_texts);
     assert_eq!(held.part_xml("/word/document.xml").unwrap(), before_main);
+}
+
+#[test]
+fn fx355_rich_property_and_merged_carriers_keep_physical_namespace_occurrences() {
+    const X: &str = r#" xmlns:x="urn:owner""#;
+    for (f, s) in [("", ""), (X, ""), ("", X), (X, X)] {
+        let xml = format!(
+            r#"<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body><w:p{X}><w:pPr><w:keepNext/><w:pBdr x:key="border"{f}><w:top w:val="single" x:edge="top"/></w:pBdr><w:tabs x:key="tabs"{s}><w:tab w:val="left" w:pos="120" x:stop="left"/></w:tabs><x:extra x:key="same"{f}/><x:extra x:key="same"{s}/></w:pPr><w:r><w:t>original</w:t></w:r></w:p></w:body></w:document>"#
+        );
+        let mut package = oxml_opc::OpcPackage::with_main_part(
+            "word/document.xml",
+            "application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml",
+        );
+        package.set_part("/word/document.xml", xml.into_bytes());
+        let mut zip = std::io::Cursor::new(Vec::new());
+        package.write_to(&mut zip).unwrap();
+        for append_before in [false, true] {
+            let mut doc = rdocx::Document::from_bytes(zip.get_ref()).unwrap();
+            if append_before {
+                doc.add_paragraph("tail");
+            }
+            let loc = doc.direct_body_item_location(0).unwrap().unwrap();
+            doc.edit_story_paragraph(&loc, |p| {
+                p.set_border_bottom(rdocx::BorderStyle::Double, 12, "AABBCC");
+                assert!(p.try_set_tab_stop(
+                    0,
+                    rdocx::TabAlignment::Right,
+                    rdocx::Length::twips(240),
+                    None
+                )?);
+                p.add_run("added");
+                Ok(())
+            })
+            .unwrap();
+            if !append_before {
+                doc.add_paragraph("tail");
+            }
+            let saved = doc.to_bytes().unwrap();
+            let mut reopened = rdocx::Document::from_bytes(&saved).unwrap();
+            let mut expected = None;
+            for image in [saved, doc.to_bytes().unwrap(), reopened.to_bytes().unwrap()] {
+                let pkg = oxml_opc::OpcPackage::from_reader(std::io::Cursor::new(&image)).unwrap();
+                let text =
+                    std::str::from_utf8(pkg.get_part("/word/document.xml").unwrap()).unwrap();
+                for (tag, placements) in [
+                    ("<x:extra ", vec![f, s]),
+                    ("<w:pBdr ", vec![f]),
+                    ("<w:tabs ", vec![s]),
+                ] {
+                    let actual = text
+                        .split(tag)
+                        .skip(1)
+                        .map(|s| s.split_once('>').unwrap().0.contains(X))
+                        .collect::<Vec<_>>();
+                    assert_eq!(
+                        actual,
+                        placements.into_iter().map(|v| v == X).collect::<Vec<_>>(),
+                        "{tag} append_before={append_before}: {text}"
+                    );
+                }
+                for marker in [
+                    "AABBCC",
+                    r#"w:pos="240""#,
+                    r#"x:stop="left""#,
+                    "added",
+                    "tail",
+                ] {
+                    assert!(text.contains(marker));
+                }
+                if let Some(expected) = &expected {
+                    assert_eq!(expected, text);
+                } else {
+                    expected = Some(text.to_owned());
+                }
+            }
+        }
+    }
+}
+
+#[test]
+fn fx355_control_paragraph_cow_preserves_each_selected_foreign_owner() {
+    let input = concat!(
+        r#"<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>"#,
+        r#"<w:sdt><w:sdtPr><w:tag w:val="group"/></w:sdtPr><w:sdtContent>"#,
+        r#"<w:p xmlns:z="urn:first"><w:r><w:t>A</w:t></w:r><w:r><w:footnoteReference w:id="7"/></w:r><z:producer z:owner="A"/></w:p>"#,
+        r#"<w:p xmlns:z="urn:second"><w:r><w:t>B</w:t></w:r><z:producer z:owner="B"/></w:p>"#,
+        "</w:sdtContent></w:sdt></w:body></w:document>",
+    );
+    let mut package = oxml_opc::OpcPackage::with_main_part(
+        "/word/document.xml",
+        "application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml",
+    );
+    package.set_part("/word/document.xml", input.as_bytes().to_vec());
+    let mut original = std::io::Cursor::new(Vec::new());
+    package.write_to(&mut original).unwrap();
+    for mode in [
+        "first",
+        "second",
+        "both",
+        "repeat",
+        "absent",
+        "invalid",
+        "clear",
+        "footnote",
+        "missing",
+        "split-zero",
+        "split-end",
+        "split-invalid",
+        "invalid-bookmark",
+        "child",
+        "unsupported",
+        "forget",
+    ] {
+        let mut doc = rdocx::Document::from_bytes(original.get_ref()).unwrap();
+        let mut held = doc.clone_for_staging();
+        if mode != "second" {
+            let mut first = doc.paragraph_mut(0).unwrap();
+            first.set_alignment(rdocx::Alignment::Center);
+            match mode {
+                "absent" => assert!(first.run_mut(9).is_none()),
+                "invalid" => assert!(!first.set_outline_level_value(Some(12))),
+                "clear" => {
+                    first.clear_mark();
+                    first.clear_line_spacing();
+                }
+                "footnote" => assert!(first.remove_run(1).is_err()),
+                "missing" => assert!(first.remove_run(9).is_err()),
+                "split-zero" => assert_eq!(first.split_run(0, 0).unwrap(), 0),
+                "split-end" => assert_eq!(first.split_run(0, 1).unwrap(), 1),
+                "split-invalid" => assert!(first.split_run(0, 2).is_err()),
+                "invalid-bookmark" => assert!(first.add_bookmark_start(6, "").is_err()),
+                "child" => assert!(first.run_mut(0).is_some()),
+                "unsupported" => assert!(first.set_outline_level_value(Some(1))),
+                "forget" => std::mem::forget(first),
+                _ => {}
+            }
+        }
+        if mode == "second" || mode == "both" {
+            doc.paragraph_mut(1)
+                .unwrap()
+                .set_alignment(rdocx::Alignment::Right);
+        }
+        if mode == "repeat" {
+            doc.paragraph_mut(0)
+                .unwrap()
+                .set_alignment(rdocx::Alignment::Right);
+        }
+        let saved = doc.to_bytes();
+        if matches!(mode, "child" | "unsupported" | "forget") {
+            assert!(
+                saved
+                    .unwrap_err()
+                    .to_string()
+                    .contains("cannot identify retained `p`"),
+                "{mode}"
+            );
+        } else {
+            let saved = saved.unwrap();
+            let package = oxml_opc::OpcPackage::from_reader(std::io::Cursor::new(&saved)).unwrap();
+            let xml = std::str::from_utf8(package.get_part("/word/document.xml").unwrap()).unwrap();
+            for (index, (uri, letter)) in [("urn:first", "A"), ("urn:second", "B")]
+                .into_iter()
+                .enumerate()
+            {
+                let start = format!(r#"<w:p xmlns:z="{uri}">"#);
+                assert_eq!(xml.matches(&start).count(), 1);
+                let (_, paragraph) = xml.split_once(&start).unwrap();
+                let (paragraph, _) = paragraph.split_once("</w:p>").unwrap();
+                assert!(paragraph.contains(&format!(r#"<z:producer z:owner="{letter}"/>"#)));
+                assert_eq!(
+                    paragraph.contains("<w:jc "),
+                    if index == 0 {
+                        mode != "second"
+                    } else {
+                        mode == "both" || mode == "second"
+                    }
+                );
+            }
+            assert_eq!(doc.to_bytes().unwrap(), saved);
+            assert_eq!(
+                rdocx::Document::from_bytes(&saved)
+                    .unwrap()
+                    .to_bytes()
+                    .unwrap(),
+                saved
+            );
+        }
+        let held =
+            oxml_opc::OpcPackage::from_reader(std::io::Cursor::new(held.to_bytes().unwrap()))
+                .unwrap();
+        assert_eq!(
+            held.get_part("/word/document.xml").unwrap(),
+            input.as_bytes()
+        );
+    }
+}
+
+#[test]
+fn fx355_ruby_boundaries_preserve_the_originating_revision_refresh() {
+    use rdocx::{Paragraph, RubyPosition};
+    use rdocx_oxml::document::{BodyContent, CT_Document};
+    use std::sync::Arc;
+    const WORD: &str = "http://schemas.openxmlformats.org/wordprocessingml/2006/main";
+
+    for path in ["direct", "sdt", "revision", "foreign-revision"] {
+        for off in [0, 2, 1, 3] {
+            let prefix = if path == "foreign-revision" { "q" } else { "w" };
+            let ruby=r#"<w:r><w:ruby><w:rubyPr><w:rubyAlign w:val="center"/><w:hps w:val="10"/><w:hpsRaise w:val="22"/><w:hpsBaseText w:val="22"/><w:lid w:val="ja-JP"/></w:rubyPr><w:rt><w:r><w:t>pron</w:t></w:r></w:rt><w:rubyBase><w:r><w:t>AB</w:t></w:r></w:rubyBase></w:ruby></w:r>"#.replace("w:",&format!("{prefix}:"));
+            let inner = match path {
+                "sdt" => format!("<w:sdt><w:sdtContent>{ruby}</w:sdtContent></w:sdt>"),
+                "revision" => format!("<w:ins w:id='1' w:author='Editor'>  {ruby}  </w:ins>"),
+                "foreign-revision" => format!(
+                    r#"<q:ins xmlns:q="{WORD}" xmlns:w="urn:original" q:id='1' q:author='Editor'>  {ruby}  </q:ins>"#
+                ),
+                _ => ruby,
+            };
+            let xml = format!(
+                r#"<w:document xmlns:w="{WORD}"><w:body><w:p>{inner}</w:p></w:body></w:document>"#
+            );
+            let mut model = CT_Document::from_xml(xml.as_bytes()).unwrap();
+            let before = model.to_xml().unwrap();
+            let BodyContent::Paragraph(p) = Arc::make_mut(&mut model.body.content[0]) else {
+                panic!("invalid input");
+            };
+            let mut h = Paragraph::detached(p);
+            let pos = RubyPosition {
+                run_path: h.run_path(0).expect("typed real outer owner"),
+                content_index: 0,
+            };
+            let result = h
+                .split_ruby_base_run(&pos, 0, off)
+                .map_err(|e| e.to_string());
+            drop(h);
+            let after = model.to_xml().unwrap();
+            if off > 2 {
+                assert!(result.as_ref().unwrap_err().contains("offset"));
+                assert_eq!(before, after);
+            } else if path == "foreign-revision" {
+                assert!(result.as_ref().unwrap_err().contains("reserved w prefix"));
+                assert_eq!(before, after);
+            } else {
+                assert_eq!(result, Ok(usize::from(off != 0)));
+                assert_eq!(before == after, off != 1 && path != "revision");
+            }
+        }
+    }
 }

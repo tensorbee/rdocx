@@ -3721,9 +3721,7 @@ impl<'a> Importer<'a> {
         self.collect_inline(node, path, &paragraph_style, &mut pieces)?;
         let mut paragraph = CT_P::new();
         {
-            let mut target = Paragraph {
-                inner: &mut paragraph,
-            };
+            let mut target = Paragraph::detached(&mut paragraph);
             apply_paragraph_style(&mut target, &paragraph_style);
             if node.is(TEXT_NS, "h") {
                 let level = node
@@ -5661,6 +5659,7 @@ mod tests {
         let mut paragraph = document.add_paragraph("not a list");
         paragraph.set_style("Numbered");
         paragraph.set_numbering(0, 0);
+        drop(paragraph);
 
         let written = document.to_odt_bytes().unwrap();
         let mut archive = ZipArchive::new(Cursor::new(&written.bytes)).unwrap();
@@ -6696,6 +6695,7 @@ mod tests {
             .color("123456")
             .highlight("ABCDEF")
             .superscript();
+        drop(paragraph);
 
         let written = document.to_odt_bytes().unwrap();
         assert_eq!(
@@ -6811,6 +6811,7 @@ mod tests {
         paragraph.set_alignment(Alignment::Right);
         paragraph.add_run("alpha").bold(true).color("123456");
         paragraph.add_run(" beta").italic(true);
+        drop(paragraph);
         let list = document.add_list_definition(&[ListLevel::decimal()]);
         document.add_paragraph("one").set_numbering(list, 0);
         let mut table = document.add_table(1, 1);
@@ -6946,7 +6947,7 @@ mod tests {
         let CellContent::Paragraph(paragraph) = &mut table.rows[0].cells[0].content[0] else {
             unreachable!();
         };
-        Paragraph { inner: paragraph }.set_numbering(cell_list, 0);
+        Paragraph::detached(paragraph).set_numbering(cell_list, 0);
         let reopened = Document::from_odt_bytes(&cell_document.to_odt_bytes().unwrap().bytes)
             .unwrap()
             .document;
@@ -7031,6 +7032,7 @@ mod tests {
             .unwrap();
         let mut paragraph = document.add_paragraph("a\r\nb\rc\n");
         paragraph.set_style("LossyStyle");
+        drop(paragraph);
 
         let written = document.to_odt_bytes().unwrap();
         assert!(written.diagnostics.iter().any(|diagnostic| {

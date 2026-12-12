@@ -9853,6 +9853,14 @@ Registered under Q-S961-INT-66 by the standing user ruling to fix every S96.1 fi
 
 The F-X342 V4 and V6 to V9 probes confirm redundant retained-run declarations after paragraph namespace replay. Body items are written before final nested namespace owners are replayed (`crates/rdocx/src/document.rs:11696`, `crates/rdocx/src/document.rs:32992`, helper `crates/rdocx/src/document.rs:4823`). A generated closure can therefore repeat a final paragraph binding, or survive after its unused conflicting binding disappears. Foreign-namespace controls remain correct and rule out indiscriminate stripping. Witnesses and emitted XML are retained in s961-f342-design-1 custody.
 
+The public header-reference witness uses the Z1 constructor in
+`template_range_copies_get_their_own_header_and_references`. Its original
+6,219-byte package has SHA-256
+`b01ea858b911f8dd90813e265cb45f0cefb37f157f6b66b97f5ae3bbaa0aeef5`.
+The two-item render resolves both references to the header bookmark
+`HdrMark`. The authored and generated hyperlink declaration controls use
+separate original paragraph inputs.
+
 Make retained run and paragraph-property publication use the final modeled-owner namespace scopes consistently with namespace replay and producer-scope preservation. Remove only redundant generated closures, preserving every binding required by local rebinding and all unmodelled producer XML. Pin both edit orders and reopened output, aliases, absent, same and different bindings, and the V4 and V6 to V9 controls. F-X342 explicitly owns only currently emitted scopes, so this is a separate precise design. Independent design, actual predecessor RED and fixed GREEN, microscope and its own labelled behavior commit remain required. Declare any intentional sample delta before verification, never re-record the baseline.
 
 Registered under Q-S961-INT-67 by the standing user ruling to fix every S96.1 finding and adopt the INT recommendation without another question. Registration is not implementation or acceptance.
@@ -19356,3 +19364,9 @@ Audit of the published `hadim/rdocx-skills/benchmark` results (measured on `rdoc
 - **F-X419** (L, S96.2): accelerate Word and PowerPoint creation (`docx.create` >= 25x faster, `pptx.create` >= 8x faster), Python `Document.open + try_replace_text/comment + save` (>= 10x faster, closing `#445 case 2`), `docx.accept` (>= 3x faster) and `docx.read` (>= 4x faster) on 50-page and 60-slide local synthetic benchmarks, complementing `F-X394`.
 - **F-X420** (M, S96.2): add early-stop prefix pagination in `oxml-layout` and `rdocx` when bounded `--pages` rendering does not require full-document forward fields (`NUMPAGES`, `TOC`, `PAGEREF`), targeting >= 6x speedup on 200-page page-1 renders.
 - **F-X421** (M, S96.2): support `Document::compare` across renumbered generated heading bookmarks (`_Toc1`, `_Toc2`, ...) and shifted footnote IDs when inserting a new footnote before an existing one (closing `#453` and `#430`).
+
+F-X321 must account for F-X355's substantive native Rust Paragraph Drop.
+Existing clients may need explicit lexical scopes or drop before another
+parent borrow. The lower COW bridge adds ParagraphCowGroup and
+ParagraphCowEdit, with separate fallible staging transfer. No binding
+operation is required for this native borrowing change.

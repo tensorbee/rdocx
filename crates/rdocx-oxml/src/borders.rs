@@ -692,7 +692,27 @@ impl CT_PBdr {
         selected: Option<&Self>,
         selected_owner: bool,
         emission: Option<&crate::text::FieldXmlEmission>,
+        styles: Option<&mut crate::styles::StylesWriterObservation<'_>>,
+    ) -> Result<Vec<u8>> {
+        Self::merge_source_with_opening(
+            raw,
+            original_selected,
+            selected,
+            selected_owner,
+            emission,
+            styles,
+            None,
+        )
+    }
+
+    pub(crate) fn merge_source_with_opening(
+        raw: &[u8],
+        original_selected: &[u8],
+        selected: Option<&Self>,
+        selected_owner: bool,
+        emission: Option<&crate::text::FieldXmlEmission>,
         mut styles: Option<&mut crate::styles::StylesWriterObservation<'_>>,
+        opening: Option<&mut crate::paragraph_properties::PropertyOpeningCopy>,
     ) -> Result<Vec<u8>> {
         if !selected_owner || selected.is_none_or(Self::is_empty) {
             styles = None;
@@ -710,6 +730,9 @@ impl CT_PBdr {
                 emission.reserve_inner_xml(raw.len())?;
             }
             let copied = raw.to_vec();
+            if let Some(opening) = opening {
+                opening.copied(0..raw.len(), 0);
+            }
             if let Some(observer) = styles.as_deref_mut() {
                 observer.layer.copied_reader_emission(
                     crate::styles::StylesLayerFamily::ParagraphBorders,
@@ -721,14 +744,14 @@ impl CT_PBdr {
         let before_xml = before.snapshot(emission)?;
         let empty = Self::default();
         let after_xml = selected.unwrap_or(&empty).snapshot(emission)?;
-        crate::styles::merge_style_border_source_observed(
+        crate::styles::merge_style_border_source_with_opening(
             raw,
-            Some(&before_xml),
-            &after_xml,
+            (Some(&before_xml), &after_xml),
             &[],
             selected_owner,
             emission,
             styles,
+            opening,
         )
     }
 

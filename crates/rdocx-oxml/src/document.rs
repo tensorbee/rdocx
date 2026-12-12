@@ -3578,7 +3578,7 @@ impl WordFieldInput {
                 "mapped capture input length changed".into(),
             ));
         }
-        let (bytes, map) = crate::text::raw_with_external_bindings_and_map(
+        let (bytes, map, _) = crate::text::raw_with_external_bindings_and_map(
             raw,
             bindings,
             None,
@@ -3636,6 +3636,7 @@ impl WordFieldInput {
 
 // Numeric accounting is independent of constructor/source cursor availability.
 pub(crate) struct WordParseContext<'account, 'src> {
+    pub(crate) namespace_read: Option<&'src NamespaceReadCapture<'src>>,
     pub(crate) cursor: Option<ControlSourceCursor<'src>>,
     pub(crate) capture: Option<&'account ParseCaptureWork<'account>>,
 }
@@ -3728,7 +3729,25 @@ impl<'a> ControlSourceCursor<'a> {
         start: &quick_xml::events::BytesStart<'_>,
         opening_start: u64,
     ) -> Result<(Vec<u8>, Option<WordFieldInput>)> {
-        let (Some(input), Some(registry)) = (self.input, self.field_origins.as_ref()) else {
+        self.capture_element_views(reader, start, opening_start, true, None)
+    }
+
+    pub(crate) fn capture_element_views(
+        &self,
+        reader: &mut Reader<&[u8]>,
+        start: &quick_xml::events::BytesStart<'_>,
+        opening_start: u64,
+        full_field_map: bool,
+        mut birth: Option<(&NamespaceReadCapture<'_>, &mut NamespaceReadRanges)>,
+    ) -> Result<(Vec<u8>, Option<WordFieldInput>)> {
+        let legacy_input = self
+            .input
+            .filter(|_| full_field_map && self.field_origins.is_some());
+        let birth_input = birth
+            .as_ref()
+            .filter(|(seen, _)| seen.is_recording())
+            .map(|(seen, _)| seen.input);
+        let Some(input) = legacy_input.or(birth_input) else {
             return Ok((crate::raw_xml::capture_element(reader, start)?, None));
         };
         let Some(physical) = input.len().checked_sub(reader.get_ref().len()) else {
@@ -3744,19 +3763,47 @@ impl<'a> ControlSourceCursor<'a> {
         };
         let capture_start = opening.start;
         let capture_windows = !reader.config().trim_text_start && !reader.config().trim_text_end;
-        let (bytes, ranges) =
-            crate::raw_xml::capture_element_with_source_ranges(reader, start, input, opening)?;
-        let Some(ranges) = ranges.filter(|_| self.source_map.len() == input.len()) else {
-            // The existing fixed-point proof remains valid independently of
-            // whether the optional new transcript supports this reader mode.
-            let mapped = self.field_input(reader, opening_start..reader.buffer_position(), &bytes);
+        let (bytes, ranges) = if legacy_input.is_some() {
+            crate::raw_xml::capture_element_with_source_ranges(reader, start, input, opening)?
+        } else {
+            let (bytes, ranges) = crate::raw_xml::capture_element_with_deferred_source_ranges(
+                reader, start, input, opening,
+            )?;
+            match ranges {
+                Ok(ranges) => (bytes, ranges),
+                Err(error) => {
+                    if let Some((_, output)) = birth {
+                        *output = Err(error);
+                    }
+                    return Ok((bytes, None));
+                }
+            }
+        };
+        let active_birth = birth_input.is_some_and(|seen| std::ptr::eq(seen, input));
+        let Some(ranges) = ranges else {
+            let mapped = legacy_input.and_then(|_| {
+                self.field_input(reader, opening_start..reader.buffer_position(), &bytes)
+            });
+            return Ok((bytes, mapped));
+        };
+        let Some(registry) = self
+            .field_origins
+            .as_ref()
+            .filter(|_| legacy_input.is_some() && self.source_map.len() == input.len())
+        else {
+            if active_birth && let Some((_, output)) = birth.take() {
+                *output = Ok(Some(ranges));
+            }
+            let mapped = legacy_input.and_then(|_| {
+                self.field_input(reader, opening_start..reader.buffer_position(), &bytes)
+            });
             return Ok((bytes, mapped));
         };
         let mut map = WordSourceMap::generated(0);
         let mut written = 0;
-        for (source, produced) in ranges {
+        for (source, produced) in &ranges {
             map.extend(&WordSourceMap::generated(produced.start - written))?;
-            map.extend(&self.source_map.slice(source)?)?;
+            map.extend(&self.source_map.slice(source.clone())?)?;
             written = produced.end;
         }
         map.extend(&WordSourceMap::generated(bytes.len() - written))?;
@@ -3792,6 +3839,9 @@ impl<'a> ControlSourceCursor<'a> {
             }
         }
 
+        if active_birth && let Some((_, output)) = birth {
+            *output = Ok(Some(ranges));
+        }
         Ok((
             bytes,
             Some(WordFieldInput {
@@ -5730,6 +5780,7 @@ impl FragmentNamespaceClosure {
         xml: &[u8],
         pool: &CaptureDeclarations,
         capture: Option<&ParseCaptureWork<'_>>,
+        inserted: Option<&mut Option<(usize, usize)>>,
     ) -> Result<Vec<u8>> {
         let length = xml
             .len()
@@ -5740,7 +5791,11 @@ impl FragmentNamespaceClosure {
         }
         let mut closed = Vec::with_capacity(length);
         closed.extend_from_slice(&xml[..self.insertion]);
+        let at = closed.len();
         self.write_declarations(&mut closed, pool);
+        if let Some(inserted) = inserted {
+            *inserted = Some((at, closed.len() - at));
+        }
         closed.extend_from_slice(&xml[self.insertion..]);
         debug_assert_eq!(closed.len(), length);
         Ok(closed)
@@ -5787,11 +5842,13 @@ fn close_content_fragment_namespaces_in(
 ) -> Result<Vec<u8>> {
     let mut pool = CaptureDeclarations::default();
     let closure = FragmentNamespaceClosure::read(xml, scope, &mut pool)?;
-    closure.write(xml, &pool, capture)
+    closure.write(xml, &pool, capture, None)
 }
 
 #[derive(Default)]
 struct ReturnedWordRead {
+    namespace_rowless: Vec<(usize, std::sync::Weak<BodyContent>)>,
+    namespace: Option<std::sync::Arc<ParagraphSourceRoots>>,
     comments: Option<crate::comments::CommentsReadFacts>,
     body: Vec<(usize, crate::text::WordBlockSourceMaps)>,
     notes: Vec<Vec<(usize, crate::text::WordBlockSourceMaps)>>,
@@ -6219,6 +6276,2573 @@ pub(crate) fn returned_block_inputs<'b>(
         }
     }
     Ok((texts, raws))
+}
+
+/// Namespace declarations introduced by a completed Word publication follow
+/// their physical opening, attribute and closing events through ordinary byte
+/// copies. A cut envelope remains unavailable for a later publication decision.
+#[doc(hidden)]
+pub struct WordNamespacePublicationBytes {
+    bytes: Vec<u8>,
+    namespace: NamespaceTranscript,
+}
+
+#[derive(Default)]
+pub(crate) struct NamespaceTranscript {
+    // Starts are sorted at insertion. Ordered ends cover normal sibling roots
+    // directly. Nested roots use a lazy subtree maximum on immutable input.
+    unordered_ends: bool,
+    subtree_ends: std::sync::OnceLock<std::io::Result<Vec<usize>>>,
+    occurrences: Vec<NamespaceOccurrence>,
+    pending: Option<std::io::ErrorKind>,
+}
+
+/// Borrowed only by the actual parser invocation. The reader must still point
+/// inside this exact allocation to select an opening.
+pub(crate) struct NamespaceReadCapture<'a> {
+    input: &'a [u8],
+    namespace: &'a NamespaceTranscript,
+    // Output ranges of this constructor's actual capture back to the whole input.
+    // No ranges are needed by the initial reader.
+    original: Option<Vec<(std::ops::Range<usize>, std::ops::Range<usize>)>>,
+    needed: std::cell::Cell<bool>,
+    bind_parser_arc: bool,
+    parsed: std::cell::RefCell<Vec<NamespaceParsedHyperlink>>,
+    parsed_properties: std::cell::RefCell<Vec<crate::paragraph_properties::PropertyChildNamespace>>,
+    roots: std::cell::RefCell<Vec<ParagraphSourceRoot>>,
+    groups: std::cell::RefCell<Vec<(usize, std::ops::Range<usize>)>>,
+    pending: std::cell::Cell<Option<std::io::ErrorKind>>,
+}
+
+/// A modeled paragraph produced by the actual enclosing item.
+#[doc(hidden)]
+pub enum ParagraphPublicationTarget<'p> {
+    Direct(&'p CT_P),
+    TableCell {
+        table: &'p CT_Tbl,
+        row: usize,
+        cell: usize,
+        content: usize,
+    },
+    ControlParagraph {
+        control: &'p CT_Sdt,
+        paragraph: &'p CT_P,
+    },
+    TableControlParagraph {
+        table: &'p CT_Tbl,
+        control: &'p CT_Sdt,
+        paragraph: &'p CT_P,
+    },
+}
+
+struct ParagraphRootVisit<'p> {
+    paragraph: Option<&'p CT_P>,
+    control: Option<&'p CT_Sdt>,
+    active_control: std::cell::Cell<bool>,
+    declarations: &'p [(String, String)],
+    written: std::cell::Cell<Option<(usize, usize)>>,
+    repeated: std::cell::Cell<bool>,
+}
+
+#[derive(Clone, Copy)]
+pub(crate) enum NamespaceModelNode<'a> {
+    Table(&'a CT_Tbl),
+    Row(&'a crate::table::CT_Row),
+    Cell(&'a crate::table::CT_Tc),
+    Control(&'a CT_Sdt),
+    Paragraph(&'a CT_P),
+    Run(&'a crate::text::CT_R),
+    RunSegment(&'a crate::text::CT_R, usize, usize),
+    Field(&'a crate::text::Field),
+    GeneratedFieldRun(&'a crate::text::Field, usize, usize),
+    OrderedField(&'a crate::text::Field, &'static str, usize, usize),
+    Retained(&'a [u8], &'static str, usize, usize),
+}
+
+impl<'a> NamespaceModelNode<'a> {
+    pub(crate) fn from_path(
+        item: &'a BodyContent,
+        path: &[crate::text::WordBlockComponent],
+    ) -> Option<Self> {
+        use crate::content_control::SdtContent;
+        use crate::table::CellContent;
+        use crate::text::WordBlockComponent as Step;
+        let mut node = match item {
+            BodyContent::Table(value) => Self::Table(value),
+            BodyContent::ContentControl(value) => Self::Control(value),
+            BodyContent::Paragraph(value) => Self::Paragraph(value),
+            BodyContent::RawXml(_) => return None,
+        };
+        for step in path {
+            node = match (node, step) {
+                (Self::Table(value), Step::TableRow(index)) => Self::Row(value.rows.get(*index)?),
+                (Self::Row(value), Step::RowCell(index)) => Self::Cell(value.cells.get(*index)?),
+                (Self::Cell(value), Step::CellContent(index)) => match value.content.get(*index)? {
+                    CellContent::Paragraph(p) => Self::Paragraph(p),
+                    CellContent::ContentControl(sdt) => Self::Control(sdt),
+                    CellContent::Table(table) => Self::Table(table),
+                },
+                (Self::Control(value), Step::SdtContent(index)) => {
+                    match value.content.get(*index)? {
+                        SdtContent::Paragraph(p) => Self::Paragraph(p),
+                        SdtContent::Run(run) => Self::Run(run),
+                        SdtContent::ContentControl(sdt) => Self::Control(sdt),
+                        SdtContent::Table(table) => Self::Table(table),
+                        SdtContent::Row(row) => Self::Row(row),
+                        SdtContent::Cell(cell) => Self::Cell(cell),
+                        _ => return None,
+                    }
+                }
+                (Self::Table(value), Step::TableControl(index)) => {
+                    Self::Control(&value.content_controls.get(*index)?.2)
+                }
+                (Self::Row(value), Step::RowControl(index)) => {
+                    Self::Control(&value.content_controls.get(*index)?.2)
+                }
+                (Self::Paragraph(value), Step::ParagraphRun(index)) => {
+                    Self::Run(value.runs.get(*index)?)
+                }
+                (Self::Run(value), Step::RunField(index)) => match value.content.get(*index)? {
+                    crate::text::RunContent::Field(field) => Self::Field(field),
+                    _ => return None,
+                },
+                (Self::Field(value), Step::FieldResult { typed, index }) => {
+                    Self::Run(value.namespace_result_member(*typed, *index)?)
+                }
+                (Self::Field(value), Step::FieldPhysicalRun(index)) => {
+                    Self::Run(value.namespace_physical_run(*index)?)
+                }
+                (
+                    Self::Field(value),
+                    step @ (Step::FieldCachedRun(..) | Step::FieldCachedChild(_)),
+                ) => Self::Field(value.namespace_cached_member(step)?),
+                (Self::Field(value), Step::FieldOrdered(_)) => Self::Field(value),
+                (Self::Field(value), Step::FieldArgument(index)) => {
+                    match value.instruction.arguments.get(*index)? {
+                        crate::text::FieldArgument::Nested(field) => Self::Field(field),
+                        _ => return None,
+                    }
+                }
+                (Self::Field(value), Step::FieldSwitch(index)) => {
+                    match value.instruction.switches.get(*index)?.argument.as_ref()? {
+                        crate::text::FieldArgument::Nested(field) => Self::Field(field),
+                        _ => return None,
+                    }
+                }
+                (Self::Paragraph(value), Step::ParagraphControl(index)) => {
+                    Self::Control(&value.content_controls.get(*index)?.3)
+                }
+                _ => return None,
+            }
+        }
+        Some(node)
+    }
+
+    pub(crate) fn retained(
+        item: &'a BodyContent,
+        path: &[crate::text::WordBlockComponent],
+        address: usize,
+        kind: &'static str,
+        start: usize,
+        end: usize,
+    ) -> Option<Self> {
+        let raw = match path.split_last() {
+            None => match item {
+                BodyContent::RawXml(raw) => raw.as_slice(),
+                _ => return None,
+            },
+            Some((crate::text::WordBlockComponent::SdtContent(index), parent)) => {
+                let Self::Control(control) = Self::from_path(item, parent)? else {
+                    return None;
+                };
+                control.retained_namespace_content(*index, address)?
+            }
+            _ => match Self::from_path(item, path)? {
+                Self::Field(field) => field.retained_namespace_slot(address)?,
+                _ => return None,
+            },
+        };
+        (raw.as_ptr().addr() == address && start < end && end <= raw.len())
+            .then_some(Self::Retained(raw, kind, start, end))
+    }
+
+    pub(crate) fn key(self) -> (&'static str, usize, Option<(usize, usize)>) {
+        match self {
+            Self::Table(node) => ("tbl", std::ptr::from_ref(node).addr(), None),
+            Self::Row(node) => ("tr", std::ptr::from_ref(node).addr(), None),
+            Self::Cell(node) => ("tc", std::ptr::from_ref(node).addr(), None),
+            Self::Control(node) => ("sdt", std::ptr::from_ref(node).addr(), None),
+            Self::Paragraph(node) => ("p", std::ptr::from_ref(node).addr(), None),
+            Self::Retained(raw, kind, start, end) => {
+                (kind, raw.as_ptr().addr(), Some((start, end)))
+            }
+            Self::Field(node) => ("field", std::ptr::from_ref(node).addr(), None),
+            Self::OrderedField(node, kind, start, end) => {
+                (kind, std::ptr::from_ref(node).addr(), Some((start, end)))
+            }
+            Self::GeneratedFieldRun(node, role, slot) => {
+                ("r", std::ptr::from_ref(node).addr(), Some((role, slot)))
+            }
+            Self::Run(node) => ("r", std::ptr::from_ref(node).addr(), None),
+            Self::RunSegment(node, start, end) => {
+                ("r", std::ptr::from_ref(node).addr(), Some((start, end)))
+            }
+        }
+    }
+}
+
+pub(crate) struct NamespaceWriterStep<'a>(
+    &'a std::cell::RefCell<Vec<crate::text::WordBlockComponent>>,
+);
+
+impl Drop for NamespaceWriterStep<'_> {
+    fn drop(&mut self) {
+        self.0.borrow_mut().pop();
+    }
+}
+
+type HyperlinkDeclarationRequest<'p> = (
+    &'p crate::text::HyperlinkSpan,
+    crate::text::HyperlinkWriterBoundary,
+    &'p [(String, String)],
+    std::cell::Cell<u8>,
+);
+
+type NodeDeclarationRequest<'p> = (
+    NamespaceModelNode<'p>,
+    &'p [crate::text::WordBlockComponent],
+    &'p [(String, String)],
+    std::cell::Cell<u8>,
+);
+
+type PartWriteMark<'a, W> = (PartWrite, &'a mut dyn FnMut(&Writer<W>));
+
+pub(crate) struct ParagraphRootDelivery<'p> {
+    properties: Option<(
+        &'p CT_P,
+        &'p [crate::paragraph_properties::PropertyChildNamespace],
+    )>,
+    visits: Vec<ParagraphRootVisit<'p>>,
+    hyperlinks: Vec<HyperlinkDeclarationRequest<'p>>,
+    record_nodes: bool,
+    path: std::cell::RefCell<Vec<crate::text::WordBlockComponent>>,
+    nodes: Vec<NodeDeclarationRequest<'p>>,
+    pending: std::cell::Cell<Option<std::io::ErrorKind>>,
+}
+
+impl<'p> ParagraphRootDelivery<'p> {
+    fn new() -> Self {
+        Self {
+            properties: None,
+            visits: Vec::new(),
+            hyperlinks: Vec::new(),
+            record_nodes: false,
+            path: Default::default(),
+            nodes: Vec::new(),
+            pending: Default::default(),
+        }
+    }
+
+    pub(crate) fn property_sources(
+        &self,
+        paragraph: &CT_P,
+    ) -> Option<&[crate::paragraph_properties::PropertyChildNamespace]> {
+        self.properties
+            .filter(|(source, _)| std::ptr::eq(*source, paragraph))
+            .map(|(_, rows)| rows)
+    }
+
+    pub(crate) fn descend(
+        &self,
+        step: crate::text::WordBlockComponent,
+    ) -> Option<NamespaceWriterStep<'_>> {
+        if (!self.record_nodes && self.nodes.is_empty()) || self.pending.get().is_some() {
+            return None;
+        }
+        let mut path = self.path.borrow_mut();
+        if path.try_reserve(1).is_err() {
+            self.pending.set(Some(std::io::ErrorKind::OutOfMemory));
+            return None;
+        }
+        path.push(step);
+        Some(NamespaceWriterStep(&self.path))
+    }
+
+    pub(crate) fn node_path(&self) -> Option<Vec<crate::text::WordBlockComponent>> {
+        if !self.record_nodes || self.pending.get().is_some() {
+            return None;
+        }
+        self.field_producer_path()
+    }
+    pub(crate) fn field_producer_path(&self) -> Option<Vec<crate::text::WordBlockComponent>> {
+        if !self.can_record_namespace() {
+            return None;
+        }
+        let current = self.path.borrow();
+        let mut path = Vec::new();
+        if path.try_reserve_exact(current.len()).is_err() {
+            self.pending.set(Some(std::io::ErrorKind::OutOfMemory));
+            return None;
+        }
+        path.extend_from_slice(&current);
+        Some(path)
+    }
+
+    fn select_node(
+        &mut self,
+        node: NamespaceModelNode<'p>,
+        path: &'p [crate::text::WordBlockComponent],
+        own: &'p [(String, String)],
+    ) {
+        if self.nodes.try_reserve(1).is_err() {
+            self.pending.set(Some(std::io::ErrorKind::OutOfMemory));
+            return;
+        }
+        self.nodes.push((node, path, own, Default::default()));
+    }
+
+    pub(crate) fn node_declarations(
+        &self,
+        node: NamespaceModelNode<'_>,
+        opening: bool,
+    ) -> &[(String, String)] {
+        self.nodes
+            .iter()
+            .find(|(expected, path, _, _)| {
+                expected.key() == node.key() && *path == self.path.borrow().as_slice()
+            })
+            .map_or(&[], |(_, _, own, visits)| {
+                if opening {
+                    visits.set(visits.get().saturating_add(1));
+                }
+                *own
+            })
+    }
+
+    pub(crate) fn field_child_declarations(
+        &self,
+        key: (&str, usize, Option<(usize, usize)>),
+        path: &[crate::text::WordBlockComponent],
+    ) -> &[(String, String)] {
+        self.nodes
+            .iter()
+            .find(|(node, steps, _, _)| node.key() == key && *steps == path)
+            .map_or(&[], |(_, _, own, visits)| {
+                visits.set(visits.get().saturating_add(1));
+                *own
+            })
+    }
+    pub(crate) fn can_record_namespace(&self) -> bool {
+        self.pending.get().is_none()
+    }
+
+    pub(crate) fn wants_retained(&self, raw: &[u8]) -> bool {
+        self.record_nodes || self.nodes.iter().any(|(node, _, _, _)| matches!(node, NamespaceModelNode::Retained(held, ..) if std::ptr::eq(*held, raw)))
+    }
+
+    pub(crate) fn retained_declarations(
+        &self,
+        raw: &[u8],
+        kind: &str,
+        opening: usize,
+    ) -> &[(String, String)] {
+        self.nodes
+            .iter()
+            .find_map(|(node, path, own, visits)| match node {
+                NamespaceModelNode::Retained(held, expected, start, _)
+                    if std::ptr::eq(*held, raw)
+                        && *expected == kind
+                        && *start == opening
+                        && *path == self.path.borrow().as_slice() =>
+                {
+                    visits.set(visits.get().saturating_add(1));
+                    Some(*own)
+                }
+                _ => None,
+            })
+            .unwrap_or(&[])
+    }
+
+    pub(crate) fn defer_namespace_allocation(&self) {
+        if self.pending.get().is_none() {
+            self.pending.set(Some(std::io::ErrorKind::OutOfMemory));
+        }
+    }
+
+    pub(crate) fn defer_namespace_geometry(&self) {
+        if self.pending.get().is_none() {
+            self.pending.set(Some(std::io::ErrorKind::InvalidData));
+        }
+    }
+
+    fn select(
+        &mut self,
+        item: WordBodyItemRef<'p>,
+        target: &ParagraphPublicationTarget<'p>,
+        declarations: &'p [(String, String)],
+    ) {
+        let (paragraph, control) = match (item, target) {
+            (WordBodyItemRef::Paragraph(current), ParagraphPublicationTarget::Direct(p))
+                if std::ptr::eq(current, *p) =>
+            {
+                (Some(*p), None)
+            }
+            (
+                WordBodyItemRef::Table(current),
+                ParagraphPublicationTarget::TableCell {
+                    table,
+                    row,
+                    cell,
+                    content,
+                },
+            ) if std::ptr::eq(current, *table) => {
+                let actual = table
+                    .rows
+                    .get(*row)
+                    .and_then(|row| row.cells.get(*cell))
+                    .and_then(|cell| cell.content.get(*content));
+                match actual {
+                    Some(crate::table::CellContent::Paragraph(p)) => (Some(p), None),
+                    _ => (None, None),
+                }
+            }
+            (
+                WordBodyItemRef::ContentControl(current),
+                ParagraphPublicationTarget::ControlParagraph { control, paragraph },
+            ) if std::ptr::eq(current, *control) => (Some(*paragraph), Some(*control)),
+            (
+                WordBodyItemRef::Table(current),
+                ParagraphPublicationTarget::TableControlParagraph {
+                    table,
+                    control,
+                    paragraph,
+                },
+            ) if std::ptr::eq(current, *table) => (Some(*paragraph), Some(*control)),
+            _ => (None, None),
+        };
+        if self.visits.try_reserve(1).is_err() {
+            self.pending.set(Some(std::io::ErrorKind::OutOfMemory));
+            return;
+        }
+        self.visits.push(ParagraphRootVisit {
+            paragraph,
+            control,
+            active_control: Default::default(),
+            declarations,
+            written: Default::default(),
+            repeated: Default::default(),
+        });
+    }
+
+    fn matches(&self, visit: &ParagraphRootVisit<'_>, paragraph: &CT_P) -> bool {
+        visit
+            .paragraph
+            .is_some_and(|expected| std::ptr::eq(paragraph, expected))
+            && (visit.control.is_none() || visit.active_control.get())
+    }
+
+    pub(crate) fn enter_control<'v>(
+        &'v self,
+        control: &'v CT_Sdt,
+    ) -> ParagraphControlVisit<'v, 'p> {
+        for visit in &self.visits {
+            if visit
+                .control
+                .is_some_and(|owner| std::ptr::eq(control, owner))
+            {
+                visit.active_control.set(true);
+            }
+        }
+        ParagraphControlVisit {
+            control,
+            visits: &self.visits,
+        }
+    }
+
+    pub(crate) fn visits_paragraph(&self, paragraph: &CT_P) -> bool {
+        self.visits
+            .iter()
+            .any(|value| self.matches(value, paragraph))
+    }
+
+    pub(crate) fn own(&self, paragraph: &CT_P) -> &[(String, String)] {
+        self.visits
+            .iter()
+            .find(|value| self.matches(value, paragraph))
+            .map_or_else(
+                || self.node_declarations(NamespaceModelNode::Paragraph(paragraph), true),
+                |value| value.declarations,
+            )
+    }
+
+    fn select_hyperlink(
+        &mut self,
+        link: &'p crate::text::HyperlinkSpan,
+        boundary: crate::text::HyperlinkWriterBoundary,
+        own: &'p [(String, String)],
+    ) {
+        if self.hyperlinks.try_reserve(1).is_err() {
+            self.pending.set(Some(std::io::ErrorKind::OutOfMemory));
+            return;
+        }
+        self.hyperlinks
+            .push((link, boundary, own, Default::default()));
+    }
+
+    pub(crate) fn hyperlink(
+        &self,
+        link: &crate::text::HyperlinkSpan,
+        boundary: crate::text::HyperlinkWriterBoundary,
+    ) -> &[(String, String)] {
+        self.hyperlinks
+            .iter()
+            .find(|(expected, at, _, _)| std::ptr::eq(*expected, link) && *at == boundary)
+            .map_or(&[], |(_, _, own, visits)| {
+                visits.set(visits.get().saturating_add(1));
+                *own
+            })
+    }
+
+    pub(crate) fn written(&self, paragraph: &CT_P, range: std::ops::Range<usize>) {
+        for value in &self.visits {
+            if self.matches(value, paragraph)
+                && value
+                    .written
+                    .replace(Some((range.start, range.end)))
+                    .is_some()
+            {
+                value.repeated.set(true);
+            }
+        }
+    }
+
+    fn finish(self, len: usize) -> Result<Vec<std::ops::Range<usize>>> {
+        if let Some(kind) = self.pending.get() {
+            return Err(std::io::Error::from(kind).into());
+        }
+        if self.nodes.iter().any(|(_, _, _, visits)| visits.get() != 1)
+            || self
+                .hyperlinks
+                .iter()
+                .any(|(_, _, _, visits)| visits.get() != 1)
+        {
+            return Err(OxmlError::InvalidValue(
+                "namespace publication target was not uniquely written".into(),
+            ));
+        }
+        let mut ranges = Vec::new();
+        ranges
+            .try_reserve_exact(self.visits.len())
+            .map_err(|_| std::io::Error::from(std::io::ErrorKind::OutOfMemory))?;
+        for visit in self.visits {
+            let Some((start, end)) = visit
+                .written
+                .get()
+                .filter(|(start, end)| start < end && *end <= len && !visit.repeated.get())
+            else {
+                return Err(OxmlError::InvalidValue(
+                    "paragraph publication target was not uniquely written".into(),
+                ));
+            };
+            ranges.push(start..end);
+        }
+        Ok(ranges)
+    }
+}
+
+pub(crate) struct ParagraphControlVisit<'v, 'p> {
+    control: &'v CT_Sdt,
+    visits: &'v [ParagraphRootVisit<'p>],
+}
+
+impl Drop for ParagraphControlVisit<'_, '_> {
+    fn drop(&mut self) {
+        for visit in self.visits {
+            if visit
+                .control
+                .is_some_and(|owner| std::ptr::eq(self.control, owner))
+            {
+                visit.active_control.set(false);
+            }
+        }
+    }
+}
+
+impl<'p> ParagraphPublicationTarget<'p> {
+    fn whole_item(&self) -> WordBodyItemRef<'p> {
+        match self {
+            Self::Direct(p) => WordBodyItemRef::Paragraph(p),
+            Self::TableCell { table, .. } | Self::TableControlParagraph { table, .. } => {
+                WordBodyItemRef::Table(table)
+            }
+            Self::ControlParagraph { control, .. } => WordBodyItemRef::ContentControl(control),
+        }
+    }
+}
+
+#[doc(hidden)]
+pub struct ParagraphRootPublication<'p> {
+    frame: &'p CT_Document,
+    ancestors: &'p [&'p [(String, String)]],
+    work: crate::text::WordOperationWork,
+    conservative: Vec<u8>,
+    mode: ParagraphSessionMode<'p>,
+    direct_properties: Option<&'p [crate::paragraph_properties::PropertyChildNamespace]>,
+}
+
+enum ParagraphSessionMode<'p> {
+    Singular(ParagraphPublicationTarget<'p>),
+    Grouped {
+        item: &'p BodyContent,
+        rows: &'p [ParagraphSourceRoot],
+        capture: &'p ParseCaptureWork<'p>,
+        attempt: std::sync::Arc<()>,
+    },
+}
+
+#[doc(hidden)]
+pub struct WordNamespacePublicationTarget<'model, 'read> {
+    origin: NamespaceTargetOrigin<'model, 'read>,
+    node: Option<NamespaceModelNode<'model>>,
+    node_path: Vec<crate::text::WordBlockComponent>,
+    kind: &'static str,
+    member: usize,
+    boundary: Option<crate::text::HyperlinkWriterBoundary>,
+}
+
+enum NamespaceTargetOrigin<'model, 'read> {
+    Ordinary {
+        row: Option<&'model ParagraphSourceRoot>,
+        item: &'model BodyContent,
+        attempt: std::sync::Arc<()>,
+    },
+    Scoped {
+        frame: &'model CT_Document,
+        item: &'model BodyContent,
+        source: &'read ScopedWordSource,
+        conservative: std::sync::Weak<ScopedWordSource>,
+        ancestors: &'model [&'model [(String, String)]],
+        paragraph: Option<&'model CT_P>,
+        hyperlink: Option<&'model crate::text::HyperlinkSpan>,
+    },
+}
+
+// Tokens and paragraph envelopes only escape after the old writer succeeds.
+fn reserve_namespace_results<T>(results: &mut Vec<T>, additional: usize) -> Result<()> {
+    results
+        .try_reserve(additional)
+        .map_err(|_| std::io::Error::from(std::io::ErrorKind::OutOfMemory).into())
+}
+
+struct ScopedNamespacePublication {
+    actual: std::sync::Weak<ScopedWordSource>,
+    read: std::sync::Weak<ParagraphSourceRoots>,
+    owner: std::sync::Weak<BodyContent>,
+    body_index: usize,
+}
+
+impl<'p> ParagraphRootPublication<'p> {
+    pub fn conservative_xml(&self) -> &[u8] {
+        &self.conservative
+    }
+
+    pub fn finish(mut self, own_declarations: &[(String, String)]) -> Result<Vec<u8>> {
+        let ParagraphSessionMode::Singular(target) = self.mode else {
+            return Err(OxmlError::InvalidValue(
+                "legacy paragraph finish requires singular publication session".into(),
+            ));
+        };
+        if own_declarations.is_empty() {
+            return Ok(self.conservative);
+        }
+        let mut delivery = ParagraphRootDelivery::new();
+        let item = target.whole_item();
+        delivery.select(item, &target, own_declarations);
+        delivery.properties = self
+            .direct_properties
+            .map(|rows| (target.paragraph(), rows));
+        let (bytes, _) = self.frame.write_root_session(
+            item,
+            self.ancestors,
+            None,
+            &mut self.work,
+            false,
+            None,
+            Some(&delivery),
+        )?;
+        delivery.finish(bytes.as_bytes().len())?;
+        Ok(bytes.into_bytes())
+    }
+
+    pub fn finish_with_namespace_declarations(
+        mut self,
+        paragraph_requests: &[(&'p ParagraphSourceRoot, &[(String, String)])],
+        namespace_requests: &[(&WordNamespacePublicationTarget<'p, 'p>, &[(String, String)])],
+    ) -> Result<WordNamespacePublicationBytes> {
+        let ParagraphSessionMode::Grouped {
+            item,
+            rows,
+            capture,
+            attempt,
+        } = self.mode
+        else {
+            return Err(OxmlError::InvalidValue(
+                "grouped namespace finish requires grouped publication session".into(),
+            ));
+        };
+        let mut delivery = ParagraphRootDelivery::new();
+        let mut valid = true;
+        for (row, declarations) in paragraph_requests {
+            if !rows.iter().any(|known| std::ptr::eq(known, *row))
+                || paragraph_requests
+                    .iter()
+                    .filter(|(known, _)| std::ptr::eq(*known, *row))
+                    .count()
+                    != 1
+            {
+                valid = false;
+                continue;
+            }
+            if let Some((_, _, target)) = row.locate(item) {
+                delivery.select(item.into(), &target, declarations);
+            } else {
+                valid = false;
+            }
+        }
+        for (target, declarations) in namespace_requests {
+            let NamespaceTargetOrigin::Ordinary {
+                row,
+                item: issued_item,
+                attempt: ref issued,
+            } = target.origin
+            else {
+                valid = false;
+                continue;
+            };
+            if !std::sync::Arc::ptr_eq(&attempt, issued)
+                || !std::ptr::eq(issued_item, item)
+                || row.is_some_and(|row| !rows.iter().any(|known| std::ptr::eq(known, row)))
+                || namespace_requests
+                    .iter()
+                    .filter(|(known, _)| std::ptr::eq(*known, *target))
+                    .count()
+                    != 1
+            {
+                valid = false;
+                continue;
+            }
+            if target.kind == "p"
+                && row.is_some_and(|row| {
+                    paragraph_requests
+                        .iter()
+                        .any(|(p, _)| std::ptr::eq(row, *p))
+                })
+            {
+                valid = false;
+                continue;
+            }
+            if let Some(node) = target.node {
+                delivery.select_node(node, &target.node_path, declarations);
+            } else if target.kind == "p"
+                && target.member == 0
+                && let Some((_, _, paragraph)) = row.and_then(|row| row.locate(item))
+            {
+                delivery.select(item.into(), &paragraph, declarations);
+            } else if target.kind == "hyperlink"
+                && let Some((_, _, paragraph)) = row.and_then(|row| row.locate(item))
+                && let Some(link) = paragraph.paragraph().hyperlinks.get(target.member)
+                && let Some(boundary) = target.boundary
+            {
+                delivery.select_hyperlink(link, boundary, declarations);
+            } else {
+                valid = false;
+            }
+        }
+        let (bytes, _) = self.frame.write_root_session(
+            item.into(),
+            self.ancestors,
+            Some((item, rows)),
+            &mut self.work,
+            false,
+            Some(capture),
+            Some(&delivery),
+        )?;
+        capture.check_refusal()?;
+        delivery.finish(bytes.as_bytes().len())?;
+        if !valid {
+            return Err(OxmlError::InvalidValue(
+                "namespace publication target does not belong to this attempt".into(),
+            ));
+        }
+        Ok(bytes)
+    }
+}
+
+type ParagraphSourceRoots = (
+    Vec<ParagraphSourceRoot>,
+    Vec<(usize, std::ops::Range<usize>)>,
+);
+
+#[doc(hidden)]
+pub struct ParagraphSourceRoot {
+    batch: (usize, usize),
+    owner: std::sync::Weak<BodyContent>,
+    range: std::ops::Range<usize>,
+    path: Vec<crate::text::WordBlockComponent>,
+    hyperlinks: Vec<NamespaceParsedHyperlink>,
+    properties: Vec<crate::paragraph_properties::PropertyChildNamespace>,
+}
+
+impl ParagraphSourceRoot {
+    fn control_paragraph<'p>(
+        mut control: &'p CT_Sdt,
+        mut path: &[crate::text::WordBlockComponent],
+        mut allow_table: bool,
+    ) -> Option<&'p CT_P> {
+        use crate::content_control::SdtContent;
+        use crate::text::WordBlockComponent::{
+            CellContent, RowCell, SdtContent as ControlSlot, TableRow,
+        };
+        loop {
+            let [ControlSlot(slot), rest @ ..] = path else {
+                return None;
+            };
+            match control.content.get(*slot)? {
+                SdtContent::Paragraph(paragraph) if rest.is_empty() => return Some(paragraph),
+                SdtContent::ContentControl(nested) => {
+                    control = nested;
+                    path = rest;
+                }
+                SdtContent::Table(table) if allow_table => {
+                    let [
+                        TableRow(row),
+                        RowCell(cell),
+                        CellContent(content),
+                        tail @ ..,
+                    ] = rest
+                    else {
+                        return None;
+                    };
+                    match table
+                        .rows
+                        .get(*row)?
+                        .cells
+                        .get(*cell)?
+                        .content
+                        .get(*content)?
+                    {
+                        crate::table::CellContent::Paragraph(p) if tail.is_empty() => {
+                            return Some(p);
+                        }
+                        crate::table::CellContent::ContentControl(nested) => {
+                            control = nested;
+                            path = tail;
+                            allow_table = false;
+                        }
+                        _ => return None,
+                    }
+                }
+                _ => return None,
+            }
+        }
+    }
+
+    fn target<'p>(&self, item: &'p BodyContent) -> Option<ParagraphPublicationTarget<'p>> {
+        use crate::text::WordBlockComponent::{CellContent, RowCell, TableRow};
+        match (item, self.path.as_slice()) {
+            (BodyContent::Paragraph(paragraph), []) => {
+                Some(ParagraphPublicationTarget::Direct(paragraph))
+            }
+            (BodyContent::ContentControl(control), path) => {
+                Some(ParagraphPublicationTarget::ControlParagraph {
+                    control,
+                    paragraph: Self::control_paragraph(control, path, true)?,
+                })
+            }
+            (
+                BodyContent::Table(table),
+                [
+                    TableRow(row),
+                    RowCell(cell),
+                    CellContent(content),
+                    tail @ ..,
+                ],
+            ) => {
+                match table
+                    .rows
+                    .get(*row)?
+                    .cells
+                    .get(*cell)?
+                    .content
+                    .get(*content)?
+                {
+                    crate::table::CellContent::Paragraph(_) if tail.is_empty() => {
+                        Some(ParagraphPublicationTarget::TableCell {
+                            table,
+                            row: *row,
+                            cell: *cell,
+                            content: *content,
+                        })
+                    }
+                    crate::table::CellContent::ContentControl(control) => {
+                        Some(ParagraphPublicationTarget::TableControlParagraph {
+                            table,
+                            control,
+                            paragraph: Self::control_paragraph(control, tail, false)?,
+                        })
+                    }
+                    _ => None,
+                }
+            }
+            _ => None,
+        }
+    }
+
+    pub fn locate<'row, 'p>(
+        &'row self,
+        current: &'p BodyContent,
+    ) -> Option<(
+        &'row std::sync::Weak<BodyContent>,
+        &'row std::ops::Range<usize>,
+        ParagraphPublicationTarget<'p>,
+    )> {
+        Some((&self.owner, &self.range, self.target(current)?))
+    }
+}
+
+/// Rows preserved by a controlled edit to the selected paragraph in a body control.
+#[doc(hidden)]
+pub struct ParagraphCowGroup {
+    current: std::sync::Weak<BodyContent>,
+    rows: Vec<ParagraphSourceRoot>,
+}
+
+/// Exclusive edit of a selected paragraph. Only alignment preserves the group's
+/// namespace publication authority.
+#[doc(hidden)]
+pub struct ParagraphCowEdit<'a> {
+    slot: &'a mut std::sync::Arc<BodyContent>,
+    selected: &'a ParagraphSourceRoot,
+    destination: &'a mut Option<ParagraphCowGroup>,
+    rows: Option<Vec<ParagraphSourceRoot>>,
+}
+
+impl ParagraphCowGroup {
+    pub fn edit<'a>(
+        slot: &'a mut std::sync::Arc<BodyContent>,
+        birth: &'a [ParagraphSourceRoot],
+        current: &'a mut Option<Self>,
+        selected_row: usize,
+        pending: &mut Option<std::io::ErrorKind>,
+    ) -> std::result::Result<ParagraphCowEdit<'a>, &'a mut std::sync::Arc<BodyContent>> {
+        let Some(selected) = birth.get(selected_row) else {
+            return Err(slot);
+        };
+        if !matches!(slot.as_ref(), BodyContent::ContentControl(_))
+            || birth.iter().enumerate().any(|(index, row)| {
+                row.batch != (index, birth.len())
+                    || !std::sync::Weak::ptr_eq(&selected.owner, &row.owner)
+                    || row.target(slot).is_none()
+            })
+        {
+            return Err(slot);
+        }
+        if let Some(group) = current.as_ref() {
+            if group.current.as_ptr() != std::sync::Arc::as_ptr(slot)
+                || group.rows.len() != birth.len()
+                || group.rows.iter().zip(birth).any(|(derived, original)| {
+                    !std::sync::Weak::ptr_eq(&derived.owner, &original.owner)
+                        || derived.batch != original.batch
+                })
+            {
+                return Err(slot);
+            }
+        } else if selected.owner.as_ptr() != std::sync::Arc::as_ptr(slot) {
+            return Err(slot);
+        }
+        // Move the already owned row allocation, dropping its old successor
+        // Weak before make_mut. Only first selection has borrowed birth rows.
+        let mut rows = match current.take() {
+            Some(previous) => Some(previous.rows),
+            None => match Self::copy_rows(birth) {
+                Ok(rows) => Some(rows),
+                Err(error) => {
+                    pending.get_or_insert(error.kind());
+                    None
+                }
+            },
+        };
+        for row in rows.iter_mut().flatten() {
+            let paragraph = row
+                .target(slot)
+                .expect("validated enclosing control path")
+                .paragraph();
+            row.hyperlinks
+                .retain(|member| member.member(paragraph).is_some());
+            row.properties
+                .retain(|member| member.member(paragraph).is_some());
+        }
+        let actual = std::sync::Arc::make_mut(slot);
+        for row in rows.iter_mut().flatten() {
+            let paragraph = row
+                .target(actual)
+                .expect("same path through actual COW")
+                .paragraph();
+            row.properties
+                .retain_mut(|member| member.bind_copied_member(paragraph));
+            for member in &mut row.hyperlinks {
+                member.key = paragraph.hyperlinks[member.index].extra_attributes[member.attribute]
+                    .0
+                    .as_ptr()
+                    .addr();
+            }
+        }
+        Ok(ParagraphCowEdit {
+            slot,
+            selected,
+            destination: current,
+            rows,
+        })
+    }
+
+    fn copy_rows(source: &[ParagraphSourceRoot]) -> std::io::Result<Vec<ParagraphSourceRoot>> {
+        let mut rows = Vec::new();
+        rows.try_reserve_exact(source.len())
+            .map_err(|_| std::io::ErrorKind::OutOfMemory)?;
+        for original in source {
+            let mut row = original.copy_metadata()?;
+            row.owner = original.owner.clone();
+            rows.push(row);
+        }
+        Ok(rows)
+    }
+
+    pub fn copy_for_staging(&self) -> std::io::Result<Self> {
+        Ok(Self {
+            current: self.current.clone(),
+            rows: Self::copy_rows(&self.rows)?,
+        })
+    }
+
+    #[allow(clippy::type_complexity)]
+    pub fn begin_publication<'p>(
+        &'p self,
+        frame: &'p CT_Document,
+        slot: &'p std::sync::Arc<BodyContent>,
+        ancestors: &'p [&'p [(String, String)]],
+        capture: &'p ParseCaptureWork<'p>,
+    ) -> Result<(
+        ParagraphRootPublication<'p>,
+        Vec<(
+            &'p ParagraphSourceRoot,
+            ParagraphPublicationTarget<'p>,
+            std::ops::Range<usize>,
+        )>,
+        Vec<(
+            WordNamespacePublicationTarget<'p, 'p>,
+            &'static str,
+            std::ops::Range<usize>,
+        )>,
+    )> {
+        let current = self.current.as_ptr() == std::sync::Arc::as_ptr(slot);
+        frame.begin_namespace_group(slot, &self.rows, ancestors, capture, current)
+    }
+}
+
+impl ParagraphCowEdit<'_> {
+    pub fn paragraph(&self) -> &CT_P {
+        self.selected
+            .target(self.slot)
+            .expect("exclusive selected control path")
+            .paragraph()
+    }
+
+    /// Replace the resolved run and retire only after the original writer commits.
+    #[doc(hidden)]
+    pub fn replace_accepted_run(
+        &mut self,
+        path: &crate::text::AcceptedRunPath,
+        replacement: crate::text::CT_R,
+    ) -> Result<bool> {
+        let replaced = self
+            .selected_mut()
+            .replace_accepted_run(path, replacement)?;
+        if replaced {
+            self.rows = None;
+        }
+        Ok(replaced)
+    }
+
+    #[doc(hidden)]
+    pub fn remove_accepted_run(&mut self, path: &crate::text::AcceptedRunPath) -> Result<()> {
+        self.selected_mut().remove_accepted_run(path)?;
+        self.rows = None;
+        Ok(())
+    }
+
+    #[doc(hidden)]
+    pub fn insert_bookmark_start(&mut self, run_index: usize, id: i32, name: &str) -> bool {
+        let inserted = self
+            .selected_mut()
+            .insert_bookmark_start(run_index, id, name);
+        if inserted {
+            self.rows = None;
+        }
+        inserted
+    }
+
+    #[doc(hidden)]
+    pub fn insert_bookmark_end(&mut self, run_index: usize, id: i32) -> bool {
+        let inserted = self.selected_mut().insert_bookmark_end(run_index, id);
+        if inserted {
+            self.rows = None;
+        }
+        inserted
+    }
+
+    fn selected_mut(&mut self) -> &mut CT_P {
+        enum Node<'p> {
+            Control(&'p mut CT_Sdt),
+            Table(&'p mut CT_Tbl),
+            Row(&'p mut crate::table::CT_Row),
+            Cell(&'p mut crate::table::CT_Tc),
+            Paragraph(&'p mut CT_P),
+        }
+        use crate::content_control::SdtContent;
+        use crate::table::CellContent;
+        use crate::text::WordBlockComponent as Step;
+        let BodyContent::ContentControl(root) =
+            std::sync::Arc::get_mut(self.slot).expect("exclusive body control")
+        else {
+            unreachable!("selected enclosing control")
+        };
+        let mut node = Node::Control(root);
+        for step in &self.selected.path {
+            node = match (node, step) {
+                (Node::Control(control), Step::SdtContent(i)) => match &mut control.content[*i] {
+                    SdtContent::ContentControl(control) => Node::Control(control),
+                    SdtContent::Paragraph(paragraph) => Node::Paragraph(paragraph),
+                    SdtContent::Table(table) => Node::Table(table),
+                    _ => unreachable!("selected immutable control route"),
+                },
+                (Node::Table(table), Step::TableRow(i)) => Node::Row(&mut table.rows[*i]),
+                (Node::Row(row), Step::RowCell(i)) => Node::Cell(&mut row.cells[*i]),
+                (Node::Cell(cell), Step::CellContent(i)) => match &mut cell.content[*i] {
+                    CellContent::ContentControl(control) => Node::Control(control),
+                    CellContent::Paragraph(paragraph) => Node::Paragraph(paragraph),
+                    _ => unreachable!("selected immutable cell route"),
+                },
+                _ => unreachable!("selected immutable paragraph route"),
+            };
+        }
+        let Node::Paragraph(paragraph) = node else {
+            unreachable!("recorded paragraph")
+        };
+        paragraph
+    }
+
+    pub fn untracked_paragraph_mut(&mut self) -> &mut CT_P {
+        self.rows = None;
+        self.selected_mut()
+    }
+
+    pub fn set_alignment_value(&mut self, value: Option<crate::shared::ST_Jc>) {
+        let target = self.selected_mut();
+        if value.is_some() || target.properties.is_some() {
+            target.properties.get_or_insert_with(Default::default).jc = value;
+        }
+    }
+}
+
+impl Drop for ParagraphCowEdit<'_> {
+    fn drop(&mut self) {
+        if let Some(rows) = self.rows.take() {
+            *self.destination = Some(ParagraphCowGroup {
+                current: std::sync::Arc::downgrade(self.slot),
+                rows,
+            });
+        }
+    }
+}
+
+pub(crate) struct NamespaceParsedHyperlink {
+    index: usize,
+    attribute: usize,
+    // The owned parsed key remains in the actual typed attribute after moving
+    // the paragraph. A clone or other allocation needs its own installation.
+    key: usize,
+    pub(crate) opening: std::ops::Range<usize>,
+}
+
+pub(crate) struct NamespaceReadOpening<'a> {
+    opening: &'a std::ops::Range<usize>,
+    declaration: &'a std::ops::Range<usize>,
+    closing: &'a std::ops::Range<usize>,
+    attribute: Option<usize>,
+}
+
+impl NamespaceReadOpening<'_> {
+    pub(crate) fn copied_attribute(
+        &mut self,
+        event: &BytesStart<'_>,
+        key: &[u8],
+        raw_value: &[u8],
+        slot: usize,
+    ) {
+        // quick-xml exposes borrowed key and raw value slices from the
+        // current event. Include the original leading space and closing quote.
+        let event_ptr = event.as_ref().as_ptr().addr();
+        let at = key
+            .as_ptr()
+            .addr()
+            .checked_sub(event_ptr)
+            .and_then(|n| self.opening.start.checked_add(n));
+        let end = raw_value
+            .as_ptr()
+            .addr()
+            .checked_sub(event_ptr)
+            .and_then(|n| n.checked_add(raw_value.len()))
+            .and_then(|n| n.checked_add(2))
+            .and_then(|n| self.opening.start.checked_add(n));
+        if at == Some(self.declaration.start) && end == Some(self.declaration.end) {
+            self.attribute = Some(slot);
+        }
+    }
+}
+
+type NamespaceReadRanges =
+    std::io::Result<Option<Vec<(std::ops::Range<usize>, std::ops::Range<usize>)>>>;
+
+impl<'a> NamespaceReadCapture<'a> {
+    fn new(input: &'a [u8], namespace: &'a NamespaceTranscript) -> Self {
+        Self {
+            input,
+            namespace,
+            original: None,
+            needed: std::cell::Cell::new(false),
+            bind_parser_arc: true,
+            parsed: Default::default(),
+            parsed_properties: Default::default(),
+            roots: Default::default(),
+            groups: Default::default(),
+            pending: std::cell::Cell::new(namespace.pending),
+        }
+    }
+
+    pub(crate) fn is_recording(&self) -> bool {
+        self.pending.get().is_none()
+    }
+
+    pub(crate) fn capture_without_field_cursor(
+        &self,
+        reader: &mut Reader<&[u8]>,
+        start: &BytesStart<'_>,
+        event_start: u64,
+    ) -> Result<(Vec<u8>, NamespaceReadRanges)> {
+        if !self.is_recording() {
+            return Ok((crate::raw_xml::capture_element(reader, start)?, Ok(None)));
+        }
+        let opening = reader_input_origin(self.input, reader).and_then(|origin| {
+            Some(
+                origin.checked_add(usize::try_from(event_start).ok()?)?
+                    ..origin.checked_add(usize::try_from(reader.buffer_position()).ok()?)?,
+            )
+        });
+        match opening {
+            Some(opening) => Ok(crate::raw_xml::capture_element_with_deferred_source_ranges(
+                reader, start, self.input, opening,
+            )?),
+            None => Ok((crate::raw_xml::capture_element(reader, start)?, Ok(None))),
+        }
+    }
+
+    fn original_byte(&self, position: usize) -> Option<usize> {
+        let Some(ranges) = self.original.as_ref() else {
+            return (position < self.input.len()).then_some(position);
+        };
+        let index = ranges.partition_point(|(_, output)| output.end <= position);
+        let (source, output) = ranges.get(index)?;
+        output
+            .contains(&position)
+            .then(|| source.start + position - output.start)
+    }
+
+    fn original_copy(&self, range: std::ops::Range<usize>) -> Option<std::ops::Range<usize>> {
+        if let Some(ranges) = self.original.as_ref() {
+            let first = ranges.partition_point(|(_, output)| output.end <= range.start);
+            let (_, output) = ranges.get(first)?;
+            if output.start > range.start || range.end > output.end {
+                return None;
+            }
+        }
+        self.original_envelope(range)
+    }
+
+    fn original_envelope(&self, range: std::ops::Range<usize>) -> Option<std::ops::Range<usize>> {
+        if range.is_empty() {
+            return None;
+        }
+        Some(self.original_byte(range.start)?..self.original_byte(range.end - 1)?.checked_add(1)?)
+    }
+
+    pub(crate) fn captured<'raw>(
+        &'raw self,
+        raw: &'raw [u8],
+        ranges: NamespaceReadRanges,
+        suffix: (usize, usize),
+    ) -> NamespaceReadCapture<'raw> {
+        let mut child = NamespaceReadCapture::new(raw, self.namespace);
+        if let Some(kind) = self.pending.get() {
+            child.pending.set(Some(kind));
+            child.original = Some(Vec::new());
+            return child;
+        }
+        let ranges = match ranges {
+            Ok(ranges) => ranges,
+            Err(error) => {
+                child.pending.set(Some(error.kind()));
+                child.original = Some(Vec::new());
+                return child;
+            }
+        };
+        let mut original = Vec::new();
+        'ranges: for (source, produced) in ranges.into_iter().flatten() {
+            let start = produced.start.max(suffix.0);
+            if start >= produced.end {
+                continue;
+            }
+            let source = source.start + start - produced.start..source.end;
+            let start = suffix.1 + start - suffix.0;
+            if let Some(parent) = self.original.as_ref() {
+                let first = parent.partition_point(|(_, output)| output.end <= source.start);
+                for (whole, output) in &parent[first..] {
+                    let lo = source.start.max(output.start);
+                    let hi = source.end.min(output.end);
+                    if lo >= hi {
+                        break;
+                    }
+                    if original.try_reserve(1).is_err() {
+                        child.pending.set(Some(std::io::ErrorKind::OutOfMemory));
+                        break 'ranges;
+                    }
+                    original.push((
+                        whole.start + lo - output.start..whole.start + hi - output.start,
+                        start + lo - source.start..start + hi - source.start,
+                    ));
+                }
+            } else if original.try_reserve(1).is_ok() {
+                let end = start + source.len();
+                original.push((source, start..end));
+            } else {
+                child.pending.set(Some(std::io::ErrorKind::OutOfMemory));
+                break;
+            }
+        }
+        child.original = Some(original);
+        child
+    }
+
+    pub(crate) fn accept(
+        &self,
+        child: NamespaceReadCapture<'_>,
+        component: Option<crate::text::WordBlockComponent>,
+    ) {
+        if !child.needed.get() {
+            return;
+        }
+        self.needed.set(true);
+        if self.pending.get().is_some() {
+            return;
+        }
+        if let Some(component) = component {
+            child.enclose(0, component);
+        }
+        if let Some(kind) = child.pending.get() {
+            self.pending.set(Some(kind));
+            return;
+        }
+        let mut incoming = child.roots.into_inner();
+        let mut roots = self.roots.borrow_mut();
+        if roots.try_reserve(incoming.len()).is_err() {
+            self.pending.set(Some(std::io::ErrorKind::OutOfMemory));
+            return;
+        }
+        roots.append(&mut incoming);
+    }
+
+    pub(crate) fn finished_properties(
+        &self,
+        observation: crate::paragraph_properties::PropertyChildSources,
+    ) {
+        if !self.is_recording() {
+            return;
+        }
+        self.pending.set(observation.pending);
+        if !self.is_recording() {
+            return;
+        }
+        *self.parsed_properties.borrow_mut() = observation.rows;
+    }
+
+    pub(crate) fn root_count(&self) -> usize {
+        self.roots.borrow().len()
+    }
+
+    pub(crate) fn paragraph(
+        &self,
+        reader: &Reader<&[u8]>,
+        event_start: u64,
+        paragraph: &CT_P,
+        component: Option<crate::text::WordBlockComponent>,
+    ) {
+        self.needed.set(true);
+        if !self.is_recording() {
+            return;
+        }
+        let Some(origin) = reader_input_origin(self.input, reader) else {
+            return;
+        };
+        let Some(start) = usize::try_from(event_start)
+            .ok()
+            .and_then(|n| n.checked_add(origin))
+        else {
+            return;
+        };
+        let Some(end) = usize::try_from(reader.buffer_position())
+            .ok()
+            .and_then(|n| n.checked_add(origin))
+        else {
+            return;
+        };
+        let Some(range) = self.original_envelope(start..end) else {
+            return;
+        };
+        let mut hyperlinks = std::mem::take(&mut *self.parsed.borrow_mut());
+        hyperlinks.retain(|row| row.member(paragraph).is_some());
+        let mut properties = std::mem::take(&mut *self.parsed_properties.borrow_mut());
+        properties.retain(|row| row.member(paragraph).is_some());
+        let mut roots = self.roots.borrow_mut();
+        let mut path = Vec::new();
+        if roots.try_reserve(1).is_err()
+            || path.try_reserve(usize::from(component.is_some())).is_err()
+        {
+            self.pending.set(Some(std::io::ErrorKind::OutOfMemory));
+            return;
+        }
+        path.extend(component);
+        roots.push(ParagraphSourceRoot {
+            batch: (0, 0),
+            owner: std::sync::Weak::new(),
+            range,
+            path,
+            hyperlinks,
+            properties,
+        });
+    }
+
+    pub(crate) fn enclose(&self, first: usize, component: crate::text::WordBlockComponent) {
+        if self.pending.get().is_some() {
+            return;
+        }
+        for root in &mut self.roots.borrow_mut()[first..] {
+            if root.path.try_reserve(1).is_err() {
+                self.pending.set(Some(std::io::ErrorKind::OutOfMemory));
+                return;
+            }
+            root.path.insert(0, component.clone());
+        }
+    }
+
+    fn complete_item(&self, first: usize, index: usize) {
+        let end = self.root_count();
+        if first == end || self.pending.get().is_some() {
+            return;
+        }
+        let mut groups = self.groups.borrow_mut();
+        if groups.try_reserve(1).is_err() {
+            self.pending.set(Some(std::io::ErrorKind::OutOfMemory));
+            return;
+        }
+        for (ordinal, row) in self.roots.borrow_mut()[first..end].iter_mut().enumerate() {
+            row.batch = (ordinal, end - first);
+        }
+        groups.push((index, first..end));
+    }
+
+    fn bind(&self, index: usize, item: &std::sync::Arc<BodyContent>) {
+        if !self.bind_parser_arc || !self.is_recording() {
+            return;
+        }
+        let groups = self.groups.borrow();
+        if let Ok(group) = groups.binary_search_by_key(&index, |(slot, _)| *slot) {
+            for root in &mut self.roots.borrow_mut()[groups[group].1.clone()] {
+                root.owner = std::sync::Arc::downgrade(item);
+            }
+        }
+    }
+
+    fn finish_roots(self) -> Result<ParagraphSourceRoots> {
+        if let Some(kind) = self.pending.get() {
+            return Err(std::io::Error::from(kind).into());
+        }
+        Ok((self.roots.into_inner(), self.groups.into_inner()))
+    }
+
+    pub(crate) fn opening(
+        &self,
+        reader: &Reader<&[u8]>,
+        start: u64,
+    ) -> Option<NamespaceReadOpening<'_>> {
+        if !self.is_recording() {
+            return None;
+        }
+        let origin = reader_input_origin(self.input, reader)?;
+        let actual = origin.checked_add(usize::try_from(start).ok()?)?
+            ..origin.checked_add(usize::try_from(reader.buffer_position()).ok()?)?;
+        let actual = self.original_copy(actual)?;
+        let first = self
+            .namespace
+            .occurrences
+            .partition_point(|occurrence| occurrence.extent().start < actual.start);
+        let mut selected = self.namespace.occurrences[first..]
+            .iter()
+            .take_while(|occurrence| occurrence.extent().start == actual.start)
+            .filter_map(|occurrence| match occurrence {
+                NamespaceOccurrence::Hyperlink {
+                    opening,
+                    declaration,
+                    closing,
+                } if *opening == actual => Some(NamespaceReadOpening {
+                    opening,
+                    declaration,
+                    closing,
+                    attribute: None,
+                }),
+                _ => None,
+            });
+        let result = selected.next()?;
+        selected.next().is_none().then_some(result)
+    }
+
+    pub(crate) fn complete(
+        &self,
+        reader: &Reader<&[u8]>,
+        opening: NamespaceReadOpening<'_>,
+        index: usize,
+        hyperlink: &crate::text::HyperlinkSpan,
+    ) {
+        if !self.is_recording() {
+            return;
+        }
+        let (Some(origin), Some(attribute)) =
+            (reader_input_origin(self.input, reader), opening.attribute)
+        else {
+            return;
+        };
+        if usize::try_from(reader.buffer_position())
+            .ok()
+            .and_then(|n| n.checked_add(origin))
+            .and_then(|n| self.original_byte(n.checked_sub(1)?)?.checked_add(1))
+            != Some(opening.closing.end)
+        {
+            return;
+        }
+        let mut parsed = self.parsed.borrow_mut();
+        if parsed.try_reserve(1).is_err() {
+            self.pending.set(Some(std::io::ErrorKind::OutOfMemory));
+            return;
+        }
+        parsed.push(NamespaceParsedHyperlink {
+            index,
+            attribute,
+            key: hyperlink.extra_attributes[attribute].0.as_ptr().addr(),
+            opening: opening.opening.clone(),
+        });
+    }
+}
+
+impl<'p> ParagraphPublicationTarget<'p> {
+    fn paragraph(&self) -> &'p CT_P {
+        match self {
+            Self::Direct(paragraph)
+            | Self::ControlParagraph { paragraph, .. }
+            | Self::TableControlParagraph { paragraph, .. } => paragraph,
+            Self::TableCell {
+                table,
+                row,
+                cell,
+                content,
+            } => {
+                let crate::table::CellContent::Paragraph(paragraph) =
+                    &table.rows[*row].cells[*cell].content[*content]
+                else {
+                    unreachable!("the selected table cell contains the admitted paragraph")
+                };
+                paragraph
+            }
+        }
+    }
+}
+
+pub(crate) struct NamespaceParagraphEdit<'parent, 'account> {
+    pub(crate) body: &'parent ParseCaptureWork<'account>,
+    links: Vec<NamespaceParsedHyperlink>,
+    pending: Option<std::io::ErrorKind>,
+}
+
+impl NamespaceParagraphEdit<'_, '_> {
+    pub(crate) fn actual_clone(&mut self, from: &CT_P, to: &CT_P) -> Vec<NamespaceParsedHyperlink> {
+        let mut links = Vec::new();
+        if self.pending.is_none() {
+            if links.try_reserve_exact(self.links.len()).is_err() {
+                self.pending = Some(std::io::ErrorKind::OutOfMemory);
+                return links;
+            }
+            for row in &self.links {
+                if row.member(from).is_some()
+                    && let Some((key, _)) = to
+                        .hyperlinks
+                        .get(row.index)
+                        .and_then(|link| link.extra_attributes.get(row.attribute))
+                {
+                    links.push(NamespaceParsedHyperlink {
+                        index: row.index,
+                        attribute: row.attribute,
+                        key: key.as_ptr().addr(),
+                        opening: row.opening.clone(),
+                    });
+                }
+            }
+        }
+        links
+    }
+
+    pub(crate) fn install(&mut self, mut links: Vec<NamespaceParsedHyperlink>, actual: &CT_P) {
+        links.retain(|row| row.member(actual).is_some());
+        self.links = links;
+    }
+}
+
+/// A checked, ordinary paragraph replacement holds its actual existing
+/// Body account and the generated attributes associated during that parse.
+#[doc(hidden)]
+pub struct ParagraphNamespaceTransform<'parent, 'account> {
+    paragraph: CT_P,
+    edit: NamespaceParagraphEdit<'parent, 'account>,
+}
+
+impl<'parent, 'account> ParagraphNamespaceTransform<'parent, 'account> {
+    pub fn from_fragment(
+        input: WordNamespacePublicationBytes,
+        capture: &'parent ParseCaptureWork<'account>,
+    ) -> Result<Self> {
+        let (paragraph, links, pending) = input.read_paragraph_namespace(capture)?;
+        Ok(Self {
+            paragraph,
+            edit: NamespaceParagraphEdit {
+                body: capture,
+                links,
+                pending,
+            },
+        })
+    }
+
+    #[allow(clippy::type_complexity)]
+    pub fn replace_prepared_occurrences(
+        &mut self,
+        occurrences: &[(
+            usize,
+            std::ops::Range<usize>,
+            String,
+            Option<crate::properties::CT_RPr>,
+        )],
+    ) -> Result<()> {
+        crate::placeholder::replace_prepared_occurrences_with_namespace(
+            &mut self.paragraph,
+            occurrences,
+            Some(&mut self.edit),
+        )
+    }
+
+    pub fn finish(self) -> Result<WordNamespacePublicationBytes> {
+        let mut output =
+            self.paragraph
+                .write_namespace_publication(&self.edit.links, false, self.edit.body)?;
+        output.namespace.pending = self.edit.pending.or(output.namespace.pending);
+        Ok(output)
+    }
+}
+
+impl NamespaceParsedHyperlink {
+    pub(crate) fn member<'p>(
+        &self,
+        paragraph: &'p CT_P,
+    ) -> Option<(&'p crate::text::HyperlinkSpan, usize)> {
+        let hyperlink = paragraph.hyperlinks.get(self.index)?;
+        let (key, _) = hyperlink.extra_attributes.get(self.attribute)?;
+        (key.as_ptr().addr() == self.key).then_some((hyperlink, self.attribute))
+    }
+}
+
+pub(crate) enum NamespaceOccurrence {
+    /// The Word declaration emitted on the hyperlink's actual generated start.
+    Hyperlink {
+        opening: std::ops::Range<usize>,
+        declaration: std::ops::Range<usize>,
+        closing: std::ops::Range<usize>,
+    },
+    Unavailable(std::ops::Range<usize>),
+}
+
+#[cfg(test)]
+thread_local! {
+    static NAMESPACE_ROW_MOVES: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+    static NAMESPACE_EXTENT_READS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+
+impl NamespaceOccurrence {
+    fn extent(&self) -> std::ops::Range<usize> {
+        #[cfg(test)]
+        NAMESPACE_EXTENT_READS.set(NAMESPACE_EXTENT_READS.get().saturating_add(1));
+        match self {
+            Self::Hyperlink {
+                opening, closing, ..
+            } => opening.start..closing.end,
+            Self::Unavailable(range) => range.clone(),
+        }
+    }
+
+    fn copied(&self, source: &std::ops::Range<usize>, at: usize) -> Option<Self> {
+        let extent = self.extent();
+        let overlap = extent.start.max(source.start)..extent.end.min(source.end);
+        if overlap.is_empty() {
+            return None;
+        }
+        // The old buffer append has already succeeded. Every translated
+        // endpoint lies in that output allocation.
+        let map = |n| at + (n - source.start);
+        let mapped = |r: &std::ops::Range<usize>| map(r.start)..map(r.end);
+        match self {
+            Self::Hyperlink {
+                opening,
+                declaration,
+                closing,
+            } if overlap == extent => Some(Self::Hyperlink {
+                opening: mapped(opening),
+                declaration: mapped(declaration),
+                closing: mapped(closing),
+            }),
+            _ => Some(Self::Unavailable(mapped(&overlap))),
+        }
+    }
+}
+
+impl WordNamespacePublicationBytes {
+    /// Hold the original allocation. Its bytes carry no generated declarations.
+    pub fn untracked(bytes: Vec<u8>) -> Self {
+        Self {
+            bytes,
+            namespace: NamespaceTranscript::default(),
+        }
+    }
+
+    pub fn as_bytes(&self) -> &[u8] {
+        &self.bytes
+    }
+
+    pub fn into_bytes(self) -> Vec<u8> {
+        self.bytes
+    }
+
+    #[cfg(test)]
+    pub(crate) fn occurrences(&self) -> &[NamespaceOccurrence] {
+        &self.namespace.occurrences
+    }
+}
+
+impl NamespaceTranscript {
+    pub(crate) fn with_bytes(self, bytes: Vec<u8>) -> WordNamespacePublicationBytes {
+        WordNamespacePublicationBytes {
+            bytes,
+            namespace: self,
+        }
+    }
+
+    fn after_root_insertion(&mut self, original: std::ops::Range<usize>, at: usize, len: usize) {
+        if len == 0 || self.pending.is_some() {
+            return;
+        }
+        self.unordered_ends = false;
+        self.subtree_ends.take();
+        for occurrence in std::mem::take(&mut self.occurrences) {
+            if self.pending.is_some() {
+                break;
+            }
+            let envelope = occurrence.extent();
+            if envelope.end <= at {
+                self.record(occurrence);
+            } else if envelope.start >= at {
+                if let Some(moved) = occurrence.copied(&(at..original.end), at + len) {
+                    self.record(moved);
+                }
+            } else if let NamespaceOccurrence::Hyperlink {
+                mut opening,
+                mut declaration,
+                mut closing,
+            } = occurrence
+                && at <= opening.end
+                && (at <= declaration.start || at >= declaration.end)
+            {
+                opening.end += len;
+                if at <= declaration.start {
+                    declaration.start += len;
+                    declaration.end += len;
+                }
+                closing.start += len;
+                closing.end += len;
+                self.record(NamespaceOccurrence::Hyperlink {
+                    opening,
+                    declaration,
+                    closing,
+                });
+            } else {
+                self.record(NamespaceOccurrence::Unavailable(
+                    envelope.start..envelope.end + len,
+                ));
+            }
+        }
+    }
+
+    pub(crate) fn allocation_refused(&self) -> bool {
+        self.pending.is_some()
+    }
+
+    pub(crate) fn defer_allocation_error(&mut self) {
+        self.pending = Some(std::io::ErrorKind::OutOfMemory);
+    }
+
+    pub(crate) fn record(&mut self, occurrence: NamespaceOccurrence) {
+        if self.pending.is_none() {
+            if self.occurrences.try_reserve(1).is_ok() {
+                let start = occurrence.extent().start;
+                let at = if self
+                    .occurrences
+                    .last()
+                    .is_none_or(|last| last.extent().start <= start)
+                {
+                    self.occurrences.len()
+                } else {
+                    self.occurrences
+                        .partition_point(|entry| entry.extent().start <= start)
+                };
+                let end = occurrence.extent().end;
+                self.unordered_ends |= at
+                    .checked_sub(1)
+                    .is_some_and(|left| self.occurrences[left].extent().end > end)
+                    || self
+                        .occurrences
+                        .get(at)
+                        .is_some_and(|right| right.extent().end < end);
+                self.subtree_ends.take();
+                #[cfg(test)]
+                NAMESPACE_ROW_MOVES.set(
+                    NAMESPACE_ROW_MOVES
+                        .get()
+                        .saturating_add(self.occurrences.len() - at),
+                );
+                self.occurrences.insert(at, occurrence);
+            } else {
+                self.pending = Some(std::io::ErrorKind::OutOfMemory);
+            }
+        }
+    }
+
+    pub(crate) fn copy_occurrences(
+        &mut self,
+        source: &Self,
+        range: &std::ops::Range<usize>,
+        start: usize,
+    ) {
+        self.pending = self.pending.or(source.pending);
+        if self.pending.is_some() || range.is_empty() || source.occurrences.is_empty() {
+            return;
+        }
+        let mut copy = |record: &NamespaceOccurrence| {
+            if let Some(copied) = record.copied(range, start) {
+                self.record(copied);
+            }
+            self.pending.is_none()
+        };
+        if !source.unordered_ends {
+            let first = source
+                .occurrences
+                .partition_point(|entry| entry.extent().end <= range.start);
+            for record in &source.occurrences[first..] {
+                if record.extent().start >= range.end || !copy(record) {
+                    break;
+                }
+            }
+            return;
+        }
+
+        // A cut can overlap a root starting before the first selected child.
+        // The maximum end of each ordered subtree prunes all disjoint gaps.
+        fn build(rows: &[NamespaceOccurrence], maxima: &mut [usize]) -> usize {
+            if rows.is_empty() {
+                return 0;
+            }
+            let mid = rows.len() / 2;
+            let (left, tail) = maxima.split_at_mut(mid);
+            let (center, right) = tail.split_first_mut().expect("nonempty subtree");
+            *center = rows[mid]
+                .extent()
+                .end
+                .max(build(&rows[..mid], left))
+                .max(build(&rows[mid + 1..], right));
+            *center
+        }
+        fn visit(
+            rows: &[NamespaceOccurrence],
+            maxima: &[usize],
+            range: &std::ops::Range<usize>,
+            copy: &mut impl FnMut(&NamespaceOccurrence) -> bool,
+        ) -> bool {
+            if rows.is_empty() {
+                return true;
+            }
+            let mid = rows.len() / 2;
+            if maxima[mid] <= range.start || rows[0].extent().start >= range.end {
+                return true;
+            }
+            if !visit(&rows[..mid], &maxima[..mid], range, copy) {
+                return false;
+            }
+            let extent = rows[mid].extent();
+            if extent.start >= range.end {
+                return true;
+            }
+            (extent.end <= range.start || copy(&rows[mid]))
+                && visit(&rows[mid + 1..], &maxima[mid + 1..], range, copy)
+        }
+        let maxima = source.subtree_ends.get_or_init(|| {
+            let mut maxima = Vec::new();
+            maxima
+                .try_reserve_exact(source.occurrences.len())
+                .map_err(|_| std::io::ErrorKind::OutOfMemory)?;
+            maxima.resize(source.occurrences.len(), 0);
+            build(&source.occurrences, &mut maxima);
+            Ok(maxima)
+        });
+        match maxima {
+            Ok(maxima) => {
+                visit(&source.occurrences, maxima, range, &mut copy);
+            }
+            Err(error) => self.pending = Some(error.kind()),
+        }
+    }
+}
+
+impl WordNamespacePublicationBytes {
+    pub(crate) fn read_paragraph_namespace(
+        &self,
+        body: &ParseCaptureWork<'_>,
+    ) -> Result<(
+        CT_P,
+        Vec<NamespaceParsedHyperlink>,
+        Option<std::io::ErrorKind>,
+    )> {
+        let capture = NamespaceReadCapture::new(&self.bytes, &self.namespace);
+        let paragraph = CT_P::from_xml_fragment_in(&self.bytes, Some(body), Some(&capture))?;
+        Ok((
+            paragraph,
+            capture.parsed.into_inner(),
+            capture.pending.get(),
+        ))
+    }
+
+    /// Append borrowed source slices or raw literal pieces in their given order.
+    pub fn append_pieces(
+        &mut self,
+        pieces: &[(Option<&Self>, std::ops::Range<usize>, &[u8])],
+    ) -> Result<()> {
+        for (owner, range, literal) in pieces {
+            match owner {
+                Some(owner) if literal.is_empty() && owner.bytes.get(range.clone()).is_some() => {}
+                None if *range == (0..0) => {}
+                _ => {
+                    return Err(OxmlError::InvalidValue(
+                        "invalid namespace publication piece".into(),
+                    ));
+                }
+            }
+        }
+        for (owner, range, literal) in pieces {
+            if let Some(owner) = owner {
+                let start = self.bytes.len();
+                self.bytes.extend_from_slice(&owner.bytes[range.clone()]);
+                self.namespace
+                    .copy_occurrences(&owner.namespace, range, start);
+            } else {
+                self.bytes.extend_from_slice(literal);
+            }
+        }
+        Ok(())
+    }
+
+    /// Move an owned operand through the original vector extension.
+    pub fn append(&mut self, other: Self) -> Result<()> {
+        let start = self.bytes.len();
+        let len = other.bytes.len();
+        self.bytes.extend(other.bytes);
+        self.namespace.pending = self.namespace.pending.or(other.namespace.pending);
+        for occurrence in other.namespace.occurrences {
+            if self.namespace.pending.is_some() {
+                break;
+            }
+            if let Some(copied) = occurrence.copied(&(0..len), start) {
+                self.namespace.record(copied);
+            }
+        }
+        Ok(())
+    }
+
+    /// Splice one replacement. An edit strictly inside the hyperlink content
+    /// preserves its original opening and close. Cutting either event retires
+    /// that occurrence's eligibility.
+    pub fn replace_range(
+        &mut self,
+        range: std::ops::Range<usize>,
+        replacement: Self,
+    ) -> Result<()> {
+        if self.bytes.get(range.clone()).is_none() {
+            return Err(OxmlError::InvalidValue(
+                "invalid namespace publication splice".into(),
+            ));
+        }
+        let old_len = self.bytes.len();
+        let replacement_len = replacement.bytes.len();
+        self.bytes.splice(range.clone(), replacement.bytes);
+        self.namespace.pending = self.namespace.pending.or(replacement.namespace.pending);
+        let after = range.start + replacement_len;
+        if self.namespace.pending.is_some() {
+            return Ok(());
+        }
+        self.namespace.unordered_ends = false;
+        self.namespace.subtree_ends.take();
+        let old = std::mem::take(&mut self.namespace.occurrences);
+        let enclosing = |entry: &NamespaceOccurrence| {
+            matches!(entry,
+            NamespaceOccurrence::Hyperlink { opening, closing, .. }
+                if opening.end <= range.start && range.end <= closing.start)
+        };
+        // Produce the new order directly. A boundary cut has a left piece
+        // before the replacement and a right piece at the start of the suffix.
+        // A strictly interior edit preserves the whole original hyperlink.
+        for entry in &old {
+            if self.namespace.pending.is_some() || entry.extent().start >= range.start {
+                break;
+            }
+            if let NamespaceOccurrence::Hyperlink {
+                opening,
+                declaration,
+                closing,
+            } = entry
+                && enclosing(entry)
+            {
+                let shift = |n: usize| after + (n - range.end);
+                self.namespace.record(NamespaceOccurrence::Hyperlink {
+                    opening: opening.clone(),
+                    declaration: declaration.clone(),
+                    closing: shift(closing.start)..shift(closing.end),
+                });
+            } else if let Some(left) = entry.copied(&(0..range.start), 0) {
+                self.namespace.record(left);
+            }
+        }
+        for entry in replacement.namespace.occurrences {
+            if self.namespace.pending.is_some() {
+                break;
+            }
+            if let Some(moved) = entry.copied(&(0..replacement_len), range.start) {
+                self.namespace.record(moved);
+            }
+        }
+        for entry in old {
+            if self.namespace.pending.is_some() {
+                break;
+            }
+            if !enclosing(&entry)
+                && let Some(right) = entry.copied(&(range.end..old_len), after)
+            {
+                self.namespace.record(right);
+            }
+        }
+        Ok(())
+    }
+
+    /// The existing conditional root writer returns its actual inserted byte range.
+    pub fn declare_w14_on_root(&mut self, capture: &ParseCaptureWork<'_>) -> Result<()> {
+        let old_len = self.bytes.len();
+        if let Some((at, len)) =
+            crate::text::declare_w14_on_part_root_with_insertion_in(&mut self.bytes, Some(capture))?
+        {
+            self.namespace.after_root_insertion(0..old_len, at, len);
+        }
+        Ok(())
+    }
+
+    pub fn close_namespaces(
+        &self,
+        range: std::ops::Range<usize>,
+        scope: &std::collections::BTreeMap<String, String>,
+        capture: &ParseCaptureWork<'_>,
+    ) -> Result<Self> {
+        let xml = self
+            .bytes
+            .get(range.clone())
+            .ok_or_else(|| OxmlError::InvalidValue("invalid namespace closure range".into()))?;
+        let mut pool = CaptureDeclarations::default();
+        let closure = FragmentNamespaceClosure::read(xml, scope, &mut pool)?;
+        let mut extent = None;
+        let bytes = closure.write(xml, &pool, Some(capture), Some(&mut extent))?;
+        let mut namespace = NamespaceTranscript::default();
+        namespace.copy_occurrences(&self.namespace, &range, 0);
+        if let Some((at, len)) = extent {
+            namespace.after_root_insertion(0..xml.len(), at, len);
+        }
+        Ok(namespace.with_bytes(bytes))
+    }
+
+    pub fn append_source_range(
+        &mut self,
+        source: &ScopedWordSource,
+        range: std::ops::Range<usize>,
+    ) -> Result<()> {
+        let chunk = source.as_bytes().get(range.clone()).ok_or_else(|| {
+            OxmlError::InvalidValue("selected source piece range is invalid".into())
+        })?;
+        let start = self.bytes.len();
+        self.bytes.extend_from_slice(chunk);
+        self.namespace
+            .copy_occurrences(&source.namespace, &range, start);
+        Ok(())
+    }
+
+    pub fn read_document(&self, capture: &ParseCaptureWork<'_>) -> Result<NamespaceDocumentRead> {
+        NamespaceDocumentRead::read(&self.bytes, &self.namespace, capture)
+    }
+
+    pub fn freeze(self) -> WordNamespacePublicationPart {
+        WordNamespacePublicationPart {
+            part: std::sync::Arc::new(self.bytes),
+            namespace: self.namespace,
+        }
+    }
+}
+
+/// The actual old read and its associations stay together until the caller
+/// selects the existing pop or whole-document installation.
+#[doc(hidden)]
+pub struct NamespaceDocumentRead {
+    document: CT_Document,
+    roots: Vec<ParagraphSourceRoot>,
+    groups: Vec<(usize, std::ops::Range<usize>)>,
+    pending: Option<std::io::ErrorKind>,
+}
+
+impl NamespaceDocumentRead {
+    fn read(
+        bytes: &[u8],
+        namespace: &NamespaceTranscript,
+        body: &ParseCaptureWork<'_>,
+    ) -> Result<Self> {
+        let mut capture = NamespaceReadCapture::new(bytes, namespace);
+        capture.bind_parser_arc = false;
+        let document =
+            CT_Document::read_with_paragraph_roots(bytes, None, Some(&capture), Some(body))?;
+        Ok(Self {
+            document,
+            roots: capture.roots.into_inner(),
+            groups: capture.groups.into_inner(),
+            pending: capture.pending.get(),
+        })
+    }
+
+    pub fn document(&self) -> &CT_Document {
+        &self.document
+    }
+
+    pub fn pop_body_item(&mut self) -> Option<NamespaceReadBodyItem> {
+        let arc = self.document.body.content.pop()?;
+        let body_index = self.document.body.content.len();
+        let mut pending = self.pending;
+        let mut roots = Vec::new();
+        if self
+            .groups
+            .last()
+            .is_some_and(|(index, _)| *index == body_index)
+        {
+            let (_, range) = self.groups.pop().expect("selected parser group");
+            if range.end == self.roots.len() {
+                if roots.try_reserve_exact(range.len()).is_ok() {
+                    roots.extend(self.roots.drain(range));
+                } else {
+                    self.roots.truncate(range.start);
+                    pending = Some(std::io::ErrorKind::OutOfMemory);
+                }
+            } else {
+                pending = Some(std::io::ErrorKind::InvalidData);
+            }
+        }
+        // This is the same unwrap-or-clone as the old pop. Only the actual
+        // clone branch rebinds attribute storage to a second typed value.
+        let item = match std::sync::Arc::try_unwrap(arc) {
+            Ok(item) => item,
+            Err(original) => {
+                let cloned = original.as_ref().clone();
+                for row in &mut roots {
+                    row.rebind_clone(&original, &cloned);
+                }
+                cloned
+            }
+        };
+        Some(NamespaceReadBodyItem {
+            item,
+            roots,
+            pending,
+        })
+    }
+
+    pub fn into_document(self) -> (CT_Document, Result<ParagraphSourceRoots>) {
+        let Self {
+            document,
+            mut roots,
+            groups,
+            pending,
+        } = self;
+        let metadata = if let Some(error) = pending {
+            Err(std::io::Error::from(error).into())
+        } else {
+            for (index, range) in &groups {
+                let owner = &document.body.content[*index];
+                for root in &mut roots[range.clone()] {
+                    root.owner = std::sync::Arc::downgrade(owner);
+                }
+            }
+            Ok((roots, groups))
+        };
+        (document, metadata)
+    }
+}
+
+impl ParagraphSourceRoot {
+    fn rebind_clone(&mut self, old: &BodyContent, new: &BodyContent) {
+        let Some(old_target) = self.target(old) else {
+            self.hyperlinks.clear();
+            self.properties.clear();
+            return;
+        };
+        let Some(new_target) = self.target(new) else {
+            self.hyperlinks.clear();
+            self.properties.clear();
+            return;
+        };
+        self.properties
+            .retain_mut(|row| row.rebind_clone(old_target.paragraph(), new_target.paragraph()));
+        self.hyperlinks.retain_mut(|row| {
+            if row.member(old_target.paragraph()).is_none() {
+                return false;
+            }
+            let Some((name, _)) = new_target
+                .paragraph()
+                .hyperlinks
+                .get(row.index)
+                .and_then(|link| link.extra_attributes.get(row.attribute))
+            else {
+                return false;
+            };
+            row.key = name.as_ptr().addr();
+            true
+        });
+    }
+
+    fn copy_metadata(&self) -> std::io::Result<Self> {
+        let mut path = Vec::new();
+        let mut hyperlinks = Vec::new();
+        let failed = |_| std::io::Error::from(std::io::ErrorKind::OutOfMemory);
+        path.try_reserve_exact(self.path.len()).map_err(failed)?;
+        hyperlinks
+            .try_reserve_exact(self.hyperlinks.len())
+            .map_err(failed)?;
+        let mut properties = Vec::new();
+        properties
+            .try_reserve_exact(self.properties.len())
+            .map_err(failed)?;
+        properties.extend(self.properties.iter().cloned());
+        path.extend(self.path.iter().cloned());
+        hyperlinks.extend(self.hyperlinks.iter().map(|row| NamespaceParsedHyperlink {
+            index: row.index,
+            attribute: row.attribute,
+            key: row.key,
+            opening: row.opening.clone(),
+        }));
+        Ok(Self {
+            batch: self.batch,
+            owner: std::sync::Weak::new(),
+            range: self.range.clone(),
+            path,
+            hyperlinks,
+            properties,
+        })
+    }
+}
+
+/// One checked, detached edit. Only the original retained property allocations
+/// may authorize omission of namespace declarations introduced during this read.
+#[doc(hidden)]
+pub struct NamespaceEditedParagraph {
+    paragraph: CT_P,
+    properties: Vec<crate::paragraph_properties::PropertyChildNamespace>,
+    pending: Option<std::io::ErrorKind>,
+}
+
+impl NamespaceEditedParagraph {
+    pub fn read(xml: &[u8]) -> Result<Self> {
+        let namespace = NamespaceTranscript::default();
+        let read = NamespaceReadCapture::new(xml, &namespace);
+        let paragraph = CT_P::from_xml_fragment_in(xml, None, Some(&read))?;
+        let mut properties = read.parsed_properties.into_inner();
+        properties.retain(|row| row.member(&paragraph).is_some());
+        Ok(Self {
+            paragraph,
+            properties,
+            pending: read.pending.get(),
+        })
+    }
+
+    pub fn paragraph(&self) -> &CT_P {
+        &self.paragraph
+    }
+
+    pub fn untracked_paragraph_mut(&mut self) -> &mut CT_P {
+        self.properties.clear();
+        &mut self.paragraph
+    }
+
+    pub fn runs_mut(&mut self) -> &mut Vec<crate::text::CT_R> {
+        // The only stored receipts concern raw children of the disjoint root pPr.
+        &mut self.paragraph.runs
+    }
+
+    pub fn replace_content_preserving_properties(&mut self, mut candidate: CT_P) {
+        candidate.properties = self.paragraph.properties.take();
+        self.paragraph = candidate;
+    }
+
+    pub fn set_alignment_value(&mut self, value: Option<crate::shared::ST_Jc>) {
+        if value.is_some()
+            || self
+                .paragraph
+                .properties
+                .as_ref()
+                .is_some_and(|ppr| ppr.jc.is_some())
+        {
+            self.paragraph.properties.get_or_insert_default().jc = value;
+        }
+    }
+
+    pub fn borders_mut(&mut self) -> &mut Option<Box<crate::CT_PBdr>> {
+        &mut self.paragraph.properties.get_or_insert_default().borders
+    }
+
+    pub fn replace_tabs(
+        &mut self,
+        tabs: Option<crate::CT_Tabs>,
+        forced_occurrence: Option<usize>,
+    ) -> Result<()> {
+        if let Some(ppr) = self.paragraph.properties.as_mut() {
+            ppr.replace_observed_tabs(tabs, forced_occurrence, &mut self.properties)
+        } else {
+            self.paragraph.properties = Some(crate::CT_PPr {
+                tabs,
+                ..Default::default()
+            });
+            Ok(())
+        }
+    }
+
+    pub fn finish_with_own(
+        self,
+        own: &[(String, String)],
+        ancestors: &[&[(String, String)]],
+    ) -> Result<(Vec<u8>, Result<()>)> {
+        let frame = CT_Document::new();
+        let session = frame.begin_paragraph_with_property_sources(
+            ParagraphPublicationTarget::Direct(&self.paragraph),
+            ancestors,
+            Some(&self.properties),
+        )?;
+        let bytes = session.finish(own)?;
+        Ok((
+            bytes,
+            self.pending
+                .map_or(Ok(()), |cause| Err(std::io::Error::from(cause).into())),
+        ))
+    }
+
+    pub fn finish_document(self) -> Result<(Vec<u8>, Result<()>)> {
+        let mut document = CT_Document::new();
+        document.body.content = vec![std::sync::Arc::new(BodyContent::Paragraph(Box::new(
+            self.paragraph,
+        )))];
+        document.body.sect_pr = None;
+        let BodyContent::Paragraph(paragraph) = &*document.body.content[0] else {
+            unreachable!()
+        };
+        let mut delivery = ParagraphRootDelivery::new();
+        delivery.properties = Some((paragraph.as_ref(), &self.properties));
+        let bytes = document
+            .write_part_with_delivery(PartWrite::Whole, None, None, Some(&delivery))?
+            .0;
+        Ok((
+            bytes,
+            self.pending
+                .map_or(Ok(()), |cause| Err(std::io::Error::from(cause).into())),
+        ))
+    }
+}
+
+/// An owned body item with the physical associations from its parser or its
+/// controlled clone. Only its real installation creates the enclosing Weak.
+#[doc(hidden)]
+pub struct NamespaceReadBodyItem {
+    item: BodyContent,
+    roots: Vec<ParagraphSourceRoot>,
+    pending: Option<std::io::ErrorKind>,
+}
+
+impl NamespaceReadBodyItem {
+    pub fn untracked(item: BodyContent) -> Self {
+        Self {
+            item,
+            roots: Vec::new(),
+            pending: None,
+        }
+    }
+
+    pub fn as_item(&self) -> &BodyContent {
+        &self.item
+    }
+
+    pub fn into_installed(
+        self,
+        body_index: usize,
+    ) -> (std::sync::Arc<BodyContent>, Result<ParagraphSourceRoots>) {
+        let Self {
+            item,
+            mut roots,
+            pending,
+        } = self;
+        let owner = std::sync::Arc::new(item);
+        let mut groups = Vec::new();
+        let metadata = if let Some(error) = pending {
+            Err(std::io::Error::from(error).into())
+        } else if !roots.is_empty() && groups.try_reserve_exact(1).is_err() {
+            Err(std::io::Error::from(std::io::ErrorKind::OutOfMemory).into())
+        } else {
+            if !roots.is_empty() {
+                for row in &mut roots {
+                    row.owner = std::sync::Arc::downgrade(&owner);
+                }
+                groups.push((body_index, 0..roots.len()));
+            }
+            Ok((roots, groups))
+        };
+        (owner, metadata)
+    }
+}
+
+impl Clone for NamespaceReadBodyItem {
+    fn clone(&self) -> Self {
+        let item = self.item.clone();
+        let mut pending = self.pending;
+        let mut roots = Vec::new();
+        if pending.is_none() {
+            if roots.try_reserve_exact(self.roots.len()).is_err() {
+                pending = Some(std::io::ErrorKind::OutOfMemory);
+            } else {
+                for root in &self.roots {
+                    match root.copy_metadata() {
+                        Ok(mut cloned) => {
+                            cloned.rebind_clone(&self.item, &item);
+                            roots.push(cloned);
+                        }
+                        Err(error) => {
+                            pending = Some(error.kind());
+                            break;
+                        }
+                    }
+                }
+            }
+        }
+        Self {
+            item,
+            roots,
+            pending,
+        }
+    }
+}
+
+/// An immutable OPC allocation and its physically transported namespace facts.
+#[doc(hidden)]
+pub struct WordNamespacePublicationPart {
+    part: std::sync::Arc<Vec<u8>>,
+    namespace: NamespaceTranscript,
+}
+
+impl Clone for WordNamespacePublicationPart {
+    fn clone(&self) -> Self {
+        let part = std::sync::Arc::clone(&self.part);
+        let mut namespace = NamespaceTranscript::default();
+        namespace.copy_occurrences(&self.namespace, &(0..part.len()), 0);
+        Self { part, namespace }
+    }
+}
+
+impl WordNamespacePublicationPart {
+    pub fn read_document(&self, capture: &ParseCaptureWork<'_>) -> Result<NamespaceDocumentRead> {
+        NamespaceDocumentRead::read(&self.part, &self.namespace, capture)
+    }
+
+    pub fn part(&self) -> &std::sync::Arc<Vec<u8>> {
+        &self.part
+    }
+
+    pub fn into_part(self) -> std::sync::Arc<Vec<u8>> {
+        self.part
+    }
+
+    pub fn copy_range(
+        &self,
+        range: std::ops::Range<usize>,
+    ) -> Result<WordNamespacePublicationBytes> {
+        let bytes = self
+            .part
+            .get(range.clone())
+            .ok_or_else(|| OxmlError::InvalidValue("invalid namespace part copy".into()))?;
+        let mut copied = WordNamespacePublicationBytes::untracked(bytes.to_vec());
+        copied
+            .namespace
+            .copy_occurrences(&self.namespace, &range, 0);
+        Ok(copied)
+    }
+
+    pub fn finish(self) -> Result<std::sync::Arc<Vec<u8>>> {
+        if let Some(kind) = self.namespace.pending {
+            return Err(std::io::Error::from(kind).into());
+        }
+        Ok(self.part)
+    }
 }
 
 enum ScopedWordBytes {
@@ -7473,6 +10097,8 @@ impl ParseCaptureWork<'_> {
 /// There is deliberately no public constructor or Clone implementation.
 #[doc(hidden)]
 pub struct ScopedWordSource {
+    namespace_publication: Option<ScopedNamespacePublication>,
+    namespace: NamespaceTranscript,
     read_facts: std::sync::Mutex<Option<ReturnedWordRead>>,
     initial_delivery: bool,
     bytes: ScopedWordBytes,
@@ -7552,6 +10178,7 @@ pub enum RelatedTemplateParagraph {
 /// One closed logical paragraph with its pre-insertion storage still intact.
 #[doc(hidden)]
 pub struct PendingRelatedTemplateParagraph {
+    namespace: NamespaceTranscript,
     bytes: ScopedWordBytes,
     declarations: Vec<u8>,
     insertion: usize,
@@ -7625,6 +10252,7 @@ struct ImportedPayload {
 // Both carrier assembly and imported splicing use this one byte/map recipe.
 // The caller chooses its actual admission boundary before materialization.
 struct SourceAssembly<'s> {
+    namespace: NamespaceTranscript,
     chunks: Vec<&'s [u8]>,
     coverage: WordPublicationCoverage,
     source_map: WordSourceMap,
@@ -7636,6 +10264,7 @@ struct SourceAssembly<'s> {
 impl<'s> SourceAssembly<'s> {
     fn new(capacity: usize) -> Self {
         Self {
+            namespace: NamespaceTranscript::default(),
             chunks: Vec::with_capacity(capacity),
             coverage: WordPublicationCoverage::default(),
             source_map: WordSourceMap::generated(0),
@@ -8529,6 +11158,7 @@ impl<'a> ScopedWordOperation<'a> {
                     capture: Some(&body_capture),
                 },
                 &mut self.field_work,
+                None,
             )
             .map_err(|error| self.field_work.writer_error(error))?;
         let (bytes, source_map) = writer.into_inner().into_mapped_parts();
@@ -8536,6 +11166,8 @@ impl<'a> ScopedWordOperation<'a> {
         // ingress registration or credit for that generated buffer.
         let admitted = admit_word_source(&bytes, &[], None, None)?;
         let source = ScopedWordSource {
+            namespace_publication: None,
+            namespace: NamespaceTranscript::default(),
             publication: source_map.publication_output(),
             initial_delivery: false,
             word_source_map: WordSourceMap::generated(bytes.len()),
@@ -8562,6 +11194,8 @@ impl<'a> ScopedWordOperation<'a> {
         })?;
         let (bytes, constructors, _, source_map) = self.prepare_part(index, range, scope, None)?;
         Ok(ScopedWordSource {
+            namespace_publication: None,
+            namespace: NamespaceTranscript::default(),
             publication: Default::default(),
             initial_delivery: true,
             word_source_map: self.original_word_source_map(&source_map)?,
@@ -8583,6 +11217,8 @@ impl<'a> ScopedWordOperation<'a> {
     ) -> Result<ScopedWordSource> {
         let (bytes, constructors, _, source_map) = self.prepare(range, scope, None)?;
         Ok(ScopedWordSource {
+            namespace_publication: None,
+            namespace: NamespaceTranscript::default(),
             publication: Default::default(),
             initial_delivery: true,
             word_source_map: self.original_word_source_map(&source_map)?,
@@ -8954,12 +11590,61 @@ impl<'a> ScopedWordOperation<'a> {
         field_origins: &[(&crate::text::Field, &'a crate::text::Field)],
         raw_origins: &[(&[u8], &'a [u8])],
     ) -> Result<ScopedWordSource> {
+        self.source_model_body_item_with_targets(
+            frame,
+            item.into(),
+            ancestors,
+            (text_origins, field_origins, raw_origins),
+            None,
+        )
+    }
+
+    #[doc(hidden)]
+    #[allow(clippy::too_many_arguments)]
+    pub fn source_model_paragraph_with_root_declarations(
+        &mut self,
+        frame: &CT_Document,
+        target: ParagraphPublicationTarget<'_>,
+        ancestors: &[&[(String, String)]],
+        own_declarations: &[(String, String)],
+        text_origins: &[(&crate::text::CT_Text, &'a crate::text::CT_Text)],
+        field_origins: &[(&crate::text::Field, &'a crate::text::Field)],
+        raw_origins: &[(&[u8], &'a [u8])],
+    ) -> Result<ScopedWordSource> {
+        let item = target.whole_item();
+        let mut delivery = ParagraphRootDelivery::new();
+        delivery.select(item, &target, own_declarations);
+        let source = self.source_model_body_item_with_targets(
+            frame,
+            item,
+            ancestors,
+            (text_origins, field_origins, raw_origins),
+            Some(&delivery),
+        )?;
+        delivery.finish(source.as_bytes().len())?;
+        Ok(source)
+    }
+
+    #[allow(clippy::type_complexity)]
+    fn source_model_body_item_with_targets(
+        &mut self,
+        frame: &CT_Document,
+        item: WordBodyItemRef<'_>,
+        ancestors: &[&[(String, String)]],
+        origins: (
+            &[(&crate::text::CT_Text, &'a crate::text::CT_Text)],
+            &[(&crate::text::Field, &'a crate::text::Field)],
+            &[(&[u8], &'a [u8])],
+        ),
+        delivery: Option<&ParagraphRootDelivery<'_>>,
+    ) -> Result<ScopedWordSource> {
+        let (text_origins, field_origins, raw_origins) = origins;
         self.validate_template_word_origins(text_origins, field_origins, raw_origins)?;
         let owner = match item {
-            BodyContent::Paragraph(value) => Some(WordOwner::Paragraph(value)),
-            BodyContent::Table(value) => Some(WordOwner::Table(value)),
-            BodyContent::ContentControl(value) => Some(WordOwner::Control(value)),
-            BodyContent::RawXml(_) => None,
+            WordBodyItemRef::Paragraph(value) => Some(WordOwner::Paragraph(value)),
+            WordBodyItemRef::Table(value) => Some(WordOwner::Table(value)),
+            WordBodyItemRef::ContentControl(value) => Some(WordOwner::Control(value)),
+            WordBodyItemRef::RawXml(_) => None,
         };
         if let Some(owner) = owner {
             admit_word_model(owner)?;
@@ -8974,17 +11659,23 @@ impl<'a> ScopedWordOperation<'a> {
             raw_origins,
         )?;
         let mut writer = Writer::new(output);
-        frame.write_body_item_in(
+        lease.work.begin_namespace_item_output(&mut writer, false);
+        let result = frame.write_body_item_in(
             item,
             ancestors,
             &mut writer,
-            Some(lease.work),
+            WordBodyItemWork::Inherited(lease.work),
             Some(&capture),
-        )?;
+            delivery,
+        );
+        let (namespace, _) = lease.work.finish_namespace_emission();
+        result?;
         let (bytes, source_map, word_events) = writer.into_inner().into_word_parts();
         drop(lease);
         let admitted = admit_word_source(&bytes, &[], None, None)?;
         Ok(ScopedWordSource {
+            namespace_publication: None,
+            namespace,
             publication: source_map.publication_output(),
             initial_delivery: false,
             word_source_map: WordSourceMap::generated(bytes.len()),
@@ -9028,6 +11719,8 @@ impl<'a> ScopedWordOperation<'a> {
         let (bytes, source_map, word_events) = writer.into_inner().into_word_parts();
         drop(lease);
         let source = ScopedWordSource {
+            namespace_publication: None,
+            namespace: NamespaceTranscript::default(),
             publication: source_map.publication_output(),
             initial_delivery: false,
             word_source_map: WordSourceMap::generated(bytes.len()),
@@ -9114,6 +11807,8 @@ impl<'a> ScopedWordOperation<'a> {
         let (bytes, source_map, word_events) = writer.into_inner().into_word_parts();
         drop(lease);
         let source = ScopedWordSource {
+            namespace_publication: None,
+            namespace: NamespaceTranscript::default(),
             publication: source_map.publication_output(),
             initial_delivery: false,
             word_source_map: WordSourceMap::generated(bytes.len()),
@@ -9233,6 +11928,371 @@ impl<'a> ScopedWordOperation<'a> {
         body_index: usize,
         ancestors: &[&[(String, String)]],
     ) -> Result<ScopedWordSource> {
+        self.source_model_body_item_read_with_targets(
+            frame,
+            (item, body_index),
+            source,
+            ancestors,
+            None,
+            None,
+        )
+        .map(|(source, _)| source)
+    }
+
+    #[doc(hidden)]
+    #[allow(clippy::type_complexity)]
+    #[expect(
+        clippy::needless_lifetimes,
+        reason = "The public contract states independent request and declaration lifetimes."
+    )]
+    pub fn source_model_paragraph_from_read_with_root_declarations<
+        'request,
+        'model,
+        'declarations,
+    >(
+        &mut self,
+        frame: &CT_Document,
+        item: &BodyContent,
+        source: &ScopedWordSource,
+        body_index: usize,
+        ancestors: &[&[(String, String)]],
+        targets: &'request [(
+            ParagraphPublicationTarget<'model>,
+            &'declarations [(String, String)],
+        )],
+    ) -> Result<(
+        ScopedWordSource,
+        Vec<(
+            &'request ParagraphPublicationTarget<'model>,
+            std::ops::Range<usize>,
+        )>,
+    )> {
+        let mut delivery = ParagraphRootDelivery::new();
+        for (target, declarations) in targets {
+            delivery.select(item.into(), target, declarations);
+        }
+        let (output, _) = self.source_model_body_item_read_with_targets(
+            frame,
+            (item, body_index),
+            source,
+            ancestors,
+            Some(&delivery),
+            None,
+        )?;
+        let ranges = delivery.finish(output.as_bytes().len())?;
+        Ok((
+            output,
+            targets
+                .iter()
+                .map(|(target, _)| target)
+                .zip(ranges)
+                .collect(),
+        ))
+    }
+
+    #[doc(hidden)]
+    #[allow(clippy::type_complexity)]
+    #[expect(
+        clippy::needless_lifetimes,
+        reason = "The public contract states independent request and declaration lifetimes."
+    )]
+    pub fn source_model_body_item_from_read_with_namespace_declarations<
+        'model,
+        'read,
+        'paragraph_requests,
+        'namespace_requests,
+        'target,
+        'declarations,
+    >(
+        &mut self,
+        frame: &'model CT_Document,
+        item: &'model BodyContent,
+        reader_source: &'read ScopedWordSource,
+        body_index: usize,
+        ancestors: &'model [&'model [(String, String)]],
+        requests: (
+            &'paragraph_requests [(
+                ParagraphPublicationTarget<'model>,
+                &'declarations [(String, String)],
+            )],
+            Option<(
+                &'target std::sync::Arc<ScopedWordSource>,
+                &'namespace_requests [(
+                    &'target WordNamespacePublicationTarget<'model, 'read>,
+                    &'declarations [(String, String)],
+                )],
+            )>,
+        ),
+    ) -> Result<(
+        std::sync::Arc<ScopedWordSource>,
+        Vec<(
+            &'paragraph_requests ParagraphPublicationTarget<'model>,
+            std::ops::Range<usize>,
+        )>,
+        Vec<(
+            WordNamespacePublicationTarget<'model, 'read>,
+            &'static str,
+            std::ops::Range<usize>,
+        )>,
+    )> {
+        let (paragraph_requests, namespace_requests) = requests;
+        let (reads, rowless_owner) = {
+            let facts = reader_source
+                .read_facts
+                .lock()
+                .expect("returned Word facts poisoned");
+            match facts.as_ref() {
+                Some(read) => (
+                    read.namespace.clone(),
+                    read.namespace_rowless
+                        .binary_search_by_key(&body_index, |(index, _)| *index)
+                        .ok()
+                        .is_some_and(|index| {
+                            std::ptr::eq(read.namespace_rowless[index].1.as_ptr(), item)
+                        }),
+                ),
+                None => (None, false),
+            }
+        };
+        let rows = reads
+            .as_ref()
+            .and_then(|read| {
+                read.1
+                    .binary_search_by_key(&body_index, |(index, _)| *index)
+                    .ok()
+                    .map(|index| &read.0[read.1[index].1.clone()])
+            })
+            .unwrap_or(&[]);
+        let mut delivery = ParagraphRootDelivery::new();
+        delivery.record_nodes = true;
+        for (target, own) in paragraph_requests {
+            delivery.select(item.into(), target, own);
+        }
+        let current = frame
+            .body
+            .content
+            .get(body_index)
+            .filter(|owner| std::ptr::eq(owner.as_ref(), item));
+        let mut valid = current.is_some()
+            && reads.is_some()
+            && if rows.is_empty() {
+                rowless_owner
+            } else {
+                rows.iter()
+                    .all(|row| std::ptr::eq(row.owner.as_ptr(), item))
+            };
+        if let Some((conservative, requests)) = namespace_requests {
+            let attempt =
+                conservative.namespace_publication.as_ref().filter(|old| {
+                    old.actual
+                        .upgrade()
+                        .is_some_and(|actual| std::sync::Arc::ptr_eq(&actual, conservative))
+                        && old.body_index == body_index
+                        && old.read.upgrade().zip(reads.as_ref()).is_some_and(
+                            |(previous, current)| std::sync::Arc::ptr_eq(&previous, current),
+                        )
+                        && old
+                            .owner
+                            .upgrade()
+                            .zip(current)
+                            .is_some_and(|(previous, current)| {
+                                std::sync::Arc::ptr_eq(&previous, current)
+                            })
+                });
+            valid &= attempt.is_some();
+            for (target, own) in requests {
+                let NamespaceTargetOrigin::Scoped {
+                    frame: original_frame,
+                    item: original_item,
+                    source,
+                    conservative: ref issued,
+                    ancestors: original_ancestors,
+                    paragraph,
+                    hyperlink,
+                } = target.origin
+                else {
+                    valid = false;
+                    continue;
+                };
+                if !std::ptr::eq(frame, original_frame)
+                    || !std::ptr::eq(item, original_item)
+                    || !std::ptr::eq(source, reader_source)
+                    || !issued
+                        .upgrade()
+                        .is_some_and(|actual| std::sync::Arc::ptr_eq(&actual, conservative))
+                    || original_ancestors.len() != ancestors.len()
+                    || !original_ancestors
+                        .iter()
+                        .zip(ancestors)
+                        .all(|(old, new)| std::ptr::eq(*old, *new))
+                    || attempt.is_none()
+                    || requests
+                        .iter()
+                        .filter(|(other, _)| std::ptr::eq(*other, *target))
+                        .count()
+                        != 1
+                {
+                    valid = false;
+                    continue;
+                }
+                if target.kind == "p"
+                    && paragraph.is_some_and(|paragraph| {
+                        paragraph_requests
+                            .iter()
+                            .any(|(target, _)| std::ptr::eq(target.paragraph(), paragraph))
+                    })
+                {
+                    valid = false;
+                    continue;
+                }
+                if let Some(node) = target.node {
+                    delivery.select_node(node, &target.node_path, own);
+                } else if let (Some(link), Some(boundary)) = (hyperlink, target.boundary) {
+                    delivery.select_hyperlink(link, boundary, own);
+                } else if let Some(target) = rows
+                    .iter()
+                    .filter_map(|row| row.locate(item))
+                    .map(|(_, _, target)| target)
+                    .find(|target| paragraph.is_some_and(|p| std::ptr::eq(target.paragraph(), p)))
+                {
+                    delivery.select(item.into(), &target, own);
+                } else {
+                    valid = false;
+                }
+            }
+        }
+        let request_count = delivery.visits.len();
+        for row in rows {
+            if let Some((_, _, target)) = row.locate(item) {
+                delivery.select(item.into(), &target, &[]);
+            } else {
+                valid = false;
+            }
+        }
+        let (mut source, links) = self.source_model_body_item_read_with_targets(
+            frame,
+            (item, body_index),
+            reader_source,
+            ancestors,
+            Some(&delivery),
+            Some((rows, namespace_requests.is_some())),
+        )?;
+        let ranges = delivery.finish(source.as_bytes().len())?;
+        if !valid {
+            return Err(OxmlError::InvalidValue(
+                "namespace publication does not match the successful current scoped read".into(),
+            ));
+        }
+        let source = std::sync::Arc::new_cyclic(|actual| {
+            source.namespace_publication = Some(ScopedNamespacePublication {
+                actual: actual.clone(),
+                read: std::sync::Arc::downgrade(reads.as_ref().expect("current checked read")),
+                owner: std::sync::Arc::downgrade(current.expect("current checked slot")),
+                body_index,
+            });
+            source
+        });
+        let mut targets = Vec::new();
+        for (row, range) in rows.iter().zip(ranges.iter().skip(request_count)) {
+            let (_, _, target) = row.locate(item).expect("current checked row");
+            let paragraph = target.paragraph();
+            reserve_namespace_results(&mut targets, 1)?;
+            targets.push((
+                WordNamespacePublicationTarget {
+                    origin: NamespaceTargetOrigin::Scoped {
+                        frame,
+                        item,
+                        source: reader_source,
+                        conservative: std::sync::Arc::downgrade(&source),
+                        ancestors,
+                        paragraph: Some(paragraph),
+                        hyperlink: None,
+                    },
+                    node: None,
+                    node_path: Vec::new(),
+                    kind: "p",
+                    member: 0,
+                    boundary: None,
+                },
+                "p",
+                range.clone(),
+            ));
+            for site in &links.hyperlinks {
+                if let Some(link) = paragraph.hyperlinks.get(site.slot)
+                    && site.receiver == std::ptr::from_ref(link).addr()
+                {
+                    reserve_namespace_results(&mut targets, 1)?;
+                    targets.push((
+                        WordNamespacePublicationTarget {
+                            origin: NamespaceTargetOrigin::Scoped {
+                                frame,
+                                item,
+                                source: reader_source,
+                                conservative: std::sync::Arc::downgrade(&source),
+                                ancestors,
+                                paragraph: Some(paragraph),
+                                hyperlink: Some(link),
+                            },
+                            node: None,
+                            node_path: Vec::new(),
+                            kind: "hyperlink",
+                            member: site.slot,
+                            boundary: Some(site.boundary),
+                        },
+                        "hyperlink",
+                        site.range.clone(),
+                    ));
+                }
+            }
+        }
+        for recorded in links.nodes {
+            let Some(node) = recorded.resolve(item) else {
+                continue;
+            };
+            let kind = node.key().0;
+            reserve_namespace_results(&mut targets, 1)?;
+            targets.push((
+                WordNamespacePublicationTarget {
+                    origin: NamespaceTargetOrigin::Scoped {
+                        frame,
+                        item,
+                        source: reader_source,
+                        conservative: std::sync::Arc::downgrade(&source),
+                        ancestors,
+                        paragraph: None,
+                        hyperlink: None,
+                    },
+                    node: Some(node),
+                    node_path: recorded.path,
+                    kind,
+                    member: 0,
+                    boundary: None,
+                },
+                kind,
+                recorded.range,
+            ));
+        }
+        let mut paragraphs = Vec::new();
+        reserve_namespace_results(&mut paragraphs, paragraph_requests.len())?;
+        paragraphs.extend(
+            paragraph_requests
+                .iter()
+                .map(|(target, _)| target)
+                .zip(ranges),
+        );
+        Ok((source, paragraphs, targets))
+    }
+
+    fn source_model_body_item_read_with_targets(
+        &mut self,
+        frame: &CT_Document,
+        slot: (&BodyContent, usize),
+        source: &ScopedWordSource,
+        ancestors: &[&[(String, String)]],
+        delivery: Option<&ParagraphRootDelivery<'_>>,
+        namespace: Option<(&[ParagraphSourceRoot], bool)>,
+    ) -> Result<(ScopedWordSource, crate::text::WrittenNamespaceOwners)> {
+        let (item, body_index) = slot;
         self.check_source(source)?;
         let reads = source
             .read_facts
@@ -9260,28 +12320,52 @@ impl<'a> ScopedWordOperation<'a> {
             .field_work
             .template_read_source_output(&texts, &raws, &fields)?;
         let mut writer = Writer::new(output);
-        frame.write_body_item_in(
-            item,
+        lease.work.begin_namespace_item_output(
+            &mut writer,
+            namespace.is_some_and(|(_, final_write)| final_write),
+        );
+        if let Some((rows, _)) = namespace {
+            for row in rows {
+                if let Some((_, _, target)) = row.locate(item) {
+                    lease
+                        .work
+                        .select_property_sources(target.paragraph(), &row.properties);
+                    lease
+                        .work
+                        .select_namespace_paragraph(target.paragraph(), &row.hyperlinks);
+                }
+            }
+        }
+        let result = frame.write_body_item_in(
+            item.into(),
             ancestors,
             &mut writer,
-            Some(lease.work),
+            WordBodyItemWork::Inherited(lease.work),
             Some(&capture),
-        )?;
+            delivery,
+        );
+        let (namespace, links) = lease.work.finish_namespace_emission();
+        result?;
         let (bytes, source_map, word_events) = writer.into_inner().into_word_parts();
         drop(lease);
         let admitted = admit_word_source(&bytes, &[], None, None)?;
-        Ok(ScopedWordSource {
-            publication: source_map.publication_output(),
-            initial_delivery: false,
-            word_source_map: WordSourceMap::generated(bytes.len()),
-            bytes: ScopedWordBytes::Owned(bytes),
-            source_map,
-            word_events,
-            constructors: Some(admitted.constructors),
-            payload: None,
-            read_facts: Default::default(),
-            operation: std::sync::Arc::clone(&self.identity),
-        })
+        Ok((
+            ScopedWordSource {
+                namespace_publication: None,
+                namespace,
+                publication: source_map.publication_output(),
+                initial_delivery: false,
+                word_source_map: WordSourceMap::generated(bytes.len()),
+                bytes: ScopedWordBytes::Owned(bytes),
+                source_map,
+                word_events,
+                constructors: Some(admitted.constructors),
+                payload: None,
+                read_facts: Default::default(),
+                operation: std::sync::Arc::clone(&self.identity),
+            },
+            links,
+        ))
     }
 
     /// Emit the actual related-note family through its existing root writer.
@@ -9325,6 +12409,8 @@ impl<'a> ScopedWordOperation<'a> {
         let (bytes, source_map, word_events) = writer.into_inner().into_word_parts();
         drop(lease);
         let source = ScopedWordSource {
+            namespace_publication: None,
+            namespace: NamespaceTranscript::default(),
             publication: source_map.publication_output(),
             initial_delivery: false,
             word_source_map: WordSourceMap::generated(bytes.len()),
@@ -9373,6 +12459,8 @@ impl<'a> ScopedWordOperation<'a> {
         let (bytes, source_map, word_events) = writer.into_inner().into_word_parts();
         drop(lease);
         let source = ScopedWordSource {
+            namespace_publication: None,
+            namespace: NamespaceTranscript::default(),
             publication: source_map.publication_output(),
             initial_delivery: false,
             word_source_map: WordSourceMap::generated(bytes.len()),
@@ -9414,6 +12502,7 @@ impl<'a> ScopedWordOperation<'a> {
             source.initial_delivery,
         );
         let mut context = WordParseContext {
+            namespace_read: None,
             cursor: Some(controls),
             capture: Some(&capture),
         };
@@ -9438,6 +12527,8 @@ impl<'a> ScopedWordOperation<'a> {
             .read_facts
             .lock()
             .expect("returned Word facts poisoned") = Some(ReturnedWordRead {
+            namespace_rowless: Vec::new(),
+            namespace: None,
             comments: Some(facts),
             ..Default::default()
         });
@@ -9506,6 +12597,8 @@ impl<'a> ScopedWordOperation<'a> {
         let (bytes, source_map, word_events) = writer.into_inner().into_word_parts();
         drop(lease);
         let source = ScopedWordSource {
+            namespace_publication: None,
+            namespace: NamespaceTranscript::default(),
             publication: source_map.publication_output(),
             initial_delivery: false,
             word_source_map: WordSourceMap::generated(bytes.len()),
@@ -9549,6 +12642,8 @@ impl<'a> ScopedWordOperation<'a> {
         let admitted = admit_word_source(&output.bytes, &[], None, None)?;
         let source_map = output.source_map.expect("scoped glossary map");
         Ok(ScopedWordSource {
+            namespace_publication: None,
+            namespace: NamespaceTranscript::default(),
             publication: source_map.publication_output(),
             initial_delivery: false,
             word_source_map: WordSourceMap::generated(output.bytes.len()),
@@ -9610,6 +12705,8 @@ impl<'a> ScopedWordOperation<'a> {
             .checked_add(range.end)
             .ok_or_else(|| OxmlError::InvalidValue("Word input position overflow".into()))?;
         Ok(ScopedWordSource {
+            namespace_publication: None,
+            namespace: NamespaceTranscript::default(),
             publication: Default::default(),
             initial_delivery: false,
             bytes: ScopedWordBytes::Owned(raw.to_vec()),
@@ -9641,6 +12738,53 @@ impl<'a> ScopedWordOperation<'a> {
         )],
     ) -> Result<(SourceAssembly<'s>, std::sync::Arc<ConstructorFailures>)> {
         let assembly = self.source_assembly(pieces)?;
+        self.compose_assembled_source(assembly)
+    }
+
+    /// Keep a publication transcript with its own actual copy. An unscoped
+    /// operand still enters the ordinary generated Word/Field map path.
+    #[expect(
+        clippy::type_complexity,
+        reason = "The public operand tuple has four independently borrowed inputs."
+    )]
+    pub fn compose_sources_with_namespace_publication(
+        &mut self,
+        pieces: &[(
+            Option<&ScopedWordSource>,
+            std::ops::Range<usize>,
+            Option<&WordNamespacePublicationBytes>,
+            &[u8],
+        )],
+    ) -> Result<ScopedWordSource> {
+        let mut assembly = SourceAssembly::new(pieces.len());
+        for (scoped, range, ordinary, raw) in pieces {
+            if let Some(ordinary) = ordinary {
+                if scoped.is_some() || !raw.is_empty() {
+                    return Err(OxmlError::InvalidValue(
+                        "conflicting namespace publication operands".into(),
+                    ));
+                }
+                let chunk = ordinary.as_bytes().get(range.clone()).ok_or_else(|| {
+                    OxmlError::InvalidValue("selected source piece range is invalid".into())
+                })?;
+                let start = assembly.length;
+                self.append_source_piece(&mut assembly, None, 0..0, chunk)?;
+                assembly
+                    .namespace
+                    .copy_occurrences(&ordinary.namespace, range, start);
+            } else {
+                self.append_source_piece(&mut assembly, *scoped, range.clone(), raw)?;
+            }
+        }
+        assembly.coverage.add_ordinary_ranges(Vec::new());
+        let (assembly, constructors) = self.compose_assembled_source(assembly)?;
+        Ok(self.materialize_source(assembly, Some(constructors)))
+    }
+
+    fn compose_assembled_source<'s>(
+        &mut self,
+        assembly: SourceAssembly<'s>,
+    ) -> Result<(SourceAssembly<'s>, std::sync::Arc<ConstructorFailures>)> {
         let (constructors, coverage, copied) = self.source_composition_admission(&assembly)?;
         // Admission and all fallible map/length preparation precede the one
         // actual copy reservation. Imported rewrite has its own reservation.
@@ -9806,6 +12950,9 @@ impl<'a> ScopedWordOperation<'a> {
             let chunk = source.bytes.get(range.clone()).ok_or_else(|| {
                 OxmlError::InvalidValue("selected source piece range is invalid".into())
             })?;
+            assembly
+                .namespace
+                .copy_occurrences(&source.namespace, &range, assembly.length);
             assembly.append_selected_maps(
                 &source.source_map,
                 &source.word_source_map,
@@ -9867,6 +13014,7 @@ impl<'a> ScopedWordOperation<'a> {
         )?;
         self.source_composition_admission(&root)?;
         let SourceAssembly {
+            namespace: _,
             chunks,
             length,
             coverage,
@@ -9964,6 +13112,8 @@ impl<'a> ScopedWordOperation<'a> {
             bytes.extend_from_slice(chunk);
         }
         ScopedWordSource {
+            namespace_publication: None,
+            namespace: assembly.namespace,
             publication: std::sync::Arc::new(std::sync::Mutex::new(assembly.coverage)),
             initial_delivery: false,
             bytes: ScopedWordBytes::Owned(bytes),
@@ -10086,8 +13236,21 @@ impl<'a> ScopedWordOperation<'a> {
             ];
             admit_word_input(WordXmlInput::pieces(&chunks), &[], None, None)?.constructors
         };
+        let namespace = if closure.bytes == 0 {
+            source.namespace
+        } else {
+            let mut output = NamespaceTranscript::default();
+            output.copy_occurrences(&source.namespace, &(0..closure.insertion), 0);
+            output.copy_occurrences(
+                &source.namespace,
+                &(closure.insertion..source.bytes.len()),
+                closure.insertion + closure.bytes,
+            );
+            output
+        };
         Ok(NamespaceClosePlan {
             paragraph: PendingRelatedTemplateParagraph {
+                namespace,
                 bytes: source.bytes,
                 declarations,
                 insertion: closure.insertion,
@@ -10123,6 +13286,8 @@ impl<'a> ScopedWordOperation<'a> {
             ScopedWordBytes::Owned(bytes)
         };
         Ok(ScopedWordSource {
+            namespace_publication: None,
+            namespace: paragraph.namespace,
             publication: std::sync::Arc::new(std::sync::Mutex::new(paragraph.coverage)),
             initial_delivery: false,
             source_map: paragraph.source_map,
@@ -10157,7 +13322,7 @@ impl<'a> ScopedWordOperation<'a> {
     /// observations only, never a complete ordinary or fieldless certificate.
     #[doc(hidden)]
     pub fn source_document(&mut self, source: &ScopedWordSource) -> Result<CT_Document> {
-        Ok(self.source_document_in(source, false)?.0)
+        Ok(self.source_document_in(source, false, None)?.0)
     }
 
     /// Parse this operation's actual whole-document source and jointly mint an
@@ -10167,7 +13332,7 @@ impl<'a> ScopedWordOperation<'a> {
         &mut self,
         source: &ScopedWordSource,
     ) -> Result<(CT_Document, ScopedDocumentReadIdentity)> {
-        let (document, identity) = self.source_document_in(source, true)?;
+        let (document, identity, _) = self.source_document_in(source, true, None)?;
         Ok((
             document,
             identity.expect("joint document read always mints an installation identity"),
@@ -10193,11 +13358,48 @@ impl<'a> ScopedWordOperation<'a> {
         Ok(identity.matches_installation(reads.as_ref()))
     }
 
+    /// Capture namespace rows from the same model and physical read.
+    #[doc(hidden)]
+    pub fn source_document_with_paragraph_source_roots(
+        &mut self,
+        source: &ScopedWordSource,
+    ) -> Result<(CT_Document, Result<ParagraphSourceRoots>)> {
+        let capture = NamespaceReadCapture::new(source.as_bytes(), &source.namespace);
+        let (model, _, roots) = self.source_document_in(source, false, Some(capture))?;
+        Ok((model, roots.expect("requested namespace observation")))
+    }
+
+    /// Issue the installed read identity and capture namespace rows in one read.
+    /// An optional row allocation failure leaves the successful physical read current.
+    #[doc(hidden)]
+    pub fn source_document_with_read_identity_and_paragraph_source_roots(
+        &mut self,
+        source: &ScopedWordSource,
+    ) -> Result<(
+        CT_Document,
+        ScopedDocumentReadIdentity,
+        Result<ParagraphSourceRoots>,
+    )> {
+        let capture = NamespaceReadCapture::new(source.as_bytes(), &source.namespace);
+        let (model, identity, roots) = self.source_document_in(source, true, Some(capture))?;
+        Ok((
+            model,
+            identity.expect("joint document read issues an identity"),
+            roots.expect("requested namespace observation"),
+        ))
+    }
+
+    #[allow(clippy::type_complexity)]
     fn source_document_in(
         &mut self,
         source: &ScopedWordSource,
         with_identity: bool,
-    ) -> Result<(CT_Document, Option<ScopedDocumentReadIdentity>)> {
+        namespace: Option<NamespaceReadCapture<'_>>,
+    ) -> Result<(
+        CT_Document,
+        Option<ScopedDocumentReadIdentity>,
+        Option<Result<ParagraphSourceRoots>>,
+    )> {
         self.check_source(source)?;
         if self.field_work.resource_refused() {
             return Err(self.field_work.writer_error(OxmlError::InvalidValue(
@@ -10224,6 +13426,7 @@ impl<'a> ScopedWordOperation<'a> {
             }),
             Some(&mut properties),
             None,
+            namespace.as_ref(),
             Some(&body_capture),
         )?;
         let scalar_field_class = self
@@ -10243,11 +13446,38 @@ impl<'a> ScopedWordOperation<'a> {
                 installation,
             }
         });
-        *source
+        let mut current = source
             .read_facts
             .lock()
-            .expect("returned Word facts poisoned") = Some(installed);
-        Ok((document, identity))
+            .expect("returned Word facts poisoned");
+        let roots = namespace.map(|capture| {
+            capture.finish_roots().and_then(|rows| {
+                let mut stored = Vec::new();
+                let mut groups = Vec::new();
+                let oom = |_| std::io::Error::from(std::io::ErrorKind::OutOfMemory);
+                stored.try_reserve_exact(rows.0.len()).map_err(oom)?;
+                groups.try_reserve_exact(rows.1.len()).map_err(oom)?;
+                for actual in &rows.0 {
+                    let mut copy = actual.copy_metadata()?;
+                    copy.owner = actual.owner.clone();
+                    stored.push(copy);
+                }
+                groups.extend(rows.1.iter().cloned());
+                let mut rowless = Vec::new();
+                let mut represented = groups.iter().peekable();
+                for (index, slot) in document.body.content.iter().enumerate() {
+                    if represented.next_if(|(group, _)| *group == index).is_none() {
+                        rowless.try_reserve(1).map_err(oom)?;
+                        rowless.push((index, std::sync::Arc::downgrade(slot)));
+                    }
+                }
+                installed.namespace_rowless = rowless;
+                installed.namespace = Some(std::sync::Arc::new((stored, groups)));
+                Ok(rows)
+            })
+        });
+        *current = Some(installed);
+        Ok((document, identity, roots))
     }
 
     /// Inspect an actual operation source using its existing admission facts.
@@ -10288,6 +13518,8 @@ impl<'a> ScopedWordOperation<'a> {
             .read_facts
             .lock()
             .expect("returned Word facts poisoned") = Some(ReturnedWordRead {
+            namespace_rowless: Vec::new(),
+            namespace: None,
             body: vec![(0, maps)],
             notes: Vec::new(),
             comments: None,
@@ -10320,6 +13552,7 @@ impl<'a> ScopedWordOperation<'a> {
             source.initial_delivery,
         );
         let mut context = WordParseContext {
+            namespace_read: None,
             cursor: Some(controls),
             capture: Some(&capture),
         };
@@ -10344,6 +13577,8 @@ impl<'a> ScopedWordOperation<'a> {
             .read_facts
             .lock()
             .expect("returned Word facts poisoned") = Some(ReturnedWordRead {
+            namespace_rowless: Vec::new(),
+            namespace: None,
             body: Vec::new(),
             notes: reads,
             comments: None,
@@ -10405,6 +13640,8 @@ impl<'a> ScopedWordOperation<'a> {
         let (bytes, source_map, word_events) = writer.into_inner().into_word_parts();
         drop(lease);
         let source = ScopedWordSource {
+            namespace_publication: None,
+            namespace: NamespaceTranscript::default(),
             publication: source_map.publication_output(),
             initial_delivery: false,
             word_source_map: WordSourceMap::generated(bytes.len()),
@@ -10484,6 +13721,8 @@ impl<'a> ScopedWordOperation<'a> {
         let (bytes, source_map, word_events) = writer.into_inner().into_word_parts();
         drop(lease);
         let source = ScopedWordSource {
+            namespace_publication: None,
+            namespace: NamespaceTranscript::default(),
             publication: source_map.publication_output(),
             initial_delivery: false,
             word_source_map: WordSourceMap::generated(bytes.len()),
@@ -10583,6 +13822,8 @@ impl<'a> ScopedWordOperation<'a> {
         };
         Ok((
             ScopedWordSource {
+                namespace_publication: None,
+                namespace: NamespaceTranscript::default(),
                 publication: source_map.publication_output(),
                 initial_delivery: false,
                 word_source_map: WordSourceMap::generated(bytes.len()),
@@ -10638,6 +13879,7 @@ impl<'a> ScopedWordOperation<'a> {
             source.initial_delivery,
         );
         let mut context = WordParseContext {
+            namespace_read: None,
             cursor: Some(controls),
             capture: Some(&capture),
         };
@@ -10807,6 +14049,8 @@ impl<'a> ScopedWordOperation<'a> {
         };
         let admitted = admit_word_source(&bytes, &[], None, None)?;
         let source = ScopedWordSource {
+            namespace_publication: None,
+            namespace: NamespaceTranscript::default(),
             publication: source_map.publication_output(),
             initial_delivery: false,
             word_source_map: WordSourceMap::generated(bytes.len()),
@@ -10855,6 +14099,7 @@ impl<'a> ScopedWordOperation<'a> {
             source.initial_delivery,
         );
         let mut context = WordParseContext {
+            namespace_read: None,
             cursor: Some(cursor),
             capture: Some(&capture),
         };
@@ -10904,6 +14149,8 @@ impl<'a> ScopedWordOperation<'a> {
         }
         let length = bytes.len();
         Ok(ScopedWordSource {
+            namespace_publication: None,
+            namespace: NamespaceTranscript::default(),
             initial_delivery: false,
             bytes: ScopedWordBytes::Owned(bytes),
             publication: std::sync::Arc::new(std::sync::Mutex::new(publication)),
@@ -11057,6 +14304,8 @@ impl<'a> ScopedWordOperation<'a> {
         )?;
         let bytes = source.as_bytes().to_vec();
         Ok(ScopedWordSource {
+            namespace_publication: None,
+            namespace: NamespaceTranscript::default(),
             initial_delivery: false,
             bytes: ScopedWordBytes::Owned(bytes),
             publication,
@@ -11102,12 +14351,22 @@ impl<'a> ScopedWordOperation<'a> {
     }
 
     /// Final transport of a source already materialized by this operation.
-    pub fn finish_source(&mut self, mut source: ScopedWordSource) -> Result<Vec<u8>> {
+    pub fn finish_source(&mut self, source: ScopedWordSource) -> Result<Vec<u8>> {
+        Ok(self
+            .finish_source_with_namespace_publication(source)?
+            .into_bytes())
+    }
+
+    pub fn finish_source_with_namespace_publication(
+        &mut self,
+        mut source: ScopedWordSource,
+    ) -> Result<WordNamespacePublicationBytes> {
         self.check_source(&source)?;
+        let namespace = std::mem::take(&mut source.namespace);
         match source.bytes {
-            ScopedWordBytes::Owned(bytes) => Ok(bytes),
+            ScopedWordBytes::Owned(bytes) => Ok(namespace.with_bytes(bytes)),
             ScopedWordBytes::Published(bytes) => match std::sync::Arc::try_unwrap(bytes) {
-                Ok(bytes) => Ok(bytes),
+                Ok(bytes) => Ok(namespace.with_bytes(bytes)),
                 Err(bytes) => {
                     source.bytes = ScopedWordBytes::Published(bytes);
                     let (coverage, copied) = self.source_publication_extent(&source)?;
@@ -11116,7 +14375,7 @@ impl<'a> ScopedWordOperation<'a> {
                         &coverage.fields,
                         copied,
                     )?;
-                    Ok(source.as_bytes().to_vec())
+                    Ok(namespace.with_bytes(source.as_bytes().to_vec()))
                 }
             },
         }
@@ -11276,7 +14535,7 @@ impl<'a> ScopedWordOperation<'a> {
         let constructors = constructors
             .with_original_offset(part, range.start)?
             .after_insertion(closure.insertion, closure.bytes)?;
-        let closed = closure.write(raw, &self.declarations, None)?;
+        let closed = closure.write(raw, &self.declarations, None, None)?;
         for start in replaced {
             self.ranges.remove(&(part, start));
         }
@@ -21825,6 +25084,7 @@ impl CT_Body {
             .body_capture()
             .ok_or_else(|| OxmlError::InvalidValue(BODY_WORK_UNAVAILABLE.into()))?;
         let mut context = WordParseContext {
+            namespace_read: None,
             cursor: Some(admitted.controls()),
             capture: Some(&capture),
         };
@@ -21901,7 +25161,7 @@ impl CT_Body {
             let inherited = section_scope.get_or_insert_with(|| {
                 merged_owner_bindings(&namespace_bindings(word_prefixes), owner_bindings)
             });
-            let (closed, _) = crate::text::raw_with_external_bindings_and_map(
+            let (closed, _, _) = crate::text::raw_with_external_bindings_and_map(
                 &raw, inherited, None, None, capture,
             )?;
             Ok(BodyContent::RawXml(Box::new(closed)))
@@ -21911,6 +25171,8 @@ impl CT_Body {
 
         loop {
             let event_start = reader.buffer_position();
+            let namespace = context.as_ref().and_then(|context| context.namespace_read);
+            let root_start = namespace.map(NamespaceReadCapture::root_count);
             match reader.read_event_into(&mut buf) {
                 Ok(Event::Start(ref e)) => {
                     let name = e.name();
@@ -21944,6 +25206,10 @@ impl CT_Body {
                             ));
                             pending_reads.push((content.len(), maps));
                         }
+                        if let (Some(capture), Some(first)) = (namespace, root_start) {
+                            capture.paragraph(reader, event_start, &paragraph, None);
+                            capture.complete_item(first, content.len());
+                        }
                         content.push(BodyContent::Paragraph(Box::new(paragraph)));
                         pending_ordinary.extend(properties);
                     } else if is_word_element(name.as_ref(), b"tbl", &prefixes) {
@@ -21973,44 +25239,48 @@ impl CT_Body {
                                 pending_reads.push((content.len(), maps));
                             }
                         }
+                        if let (Some(capture), Some(first)) = (namespace, root_start) {
+                            capture.complete_item(first, content.len());
+                        }
                         content.push(BodyContent::Table(Box::new(table)));
                     } else if is_word_element(name.as_ref(), b"sdt", &prefixes) {
-                        let (captured, captured_map) =
-                            if ordinary.is_some() || read_output.is_some() {
-                                if let Some(cursor) = context
-                                    .as_deref()
-                                    .and_then(|context| context.cursor.as_ref())
-                                {
-                                    let (raw, mapped) =
-                                        cursor.capture_element(reader, e, event_start)?;
-                                    let map = mapped.map(|input| {
-                                        std::sync::Arc::new(input.projection_parts().0.clone())
-                                    });
-                                    (raw, map)
-                                } else {
-                                    (capture_element(reader, e)?, None)
-                                }
+                        let mut birth = Ok(None);
+                        let cursor = context
+                            .as_deref()
+                            .and_then(|context| context.cursor.as_ref());
+                        let use_full_map = ordinary.is_some() || read_output.is_some();
+                        let (captured, captured_map) = if let Some(cursor) = cursor {
+                            let (raw, mapped) = cursor.capture_element_views(
+                                reader,
+                                e,
+                                event_start,
+                                use_full_map,
+                                namespace.map(|seen| (seen, &mut birth)),
+                            )?;
+                            let map = if use_full_map {
+                                mapped.map(|input| {
+                                    std::sync::Arc::new(input.projection_parts().0.clone())
+                                })
                             } else {
-                                let captured = capture_element(reader, e)?;
-                                let map = context
-                                    .as_deref()
-                                    .and_then(|context| context.cursor.as_ref())
-                                    .and_then(|facts| {
-                                        facts.captured_map(
-                                            reader,
-                                            event_start..reader.buffer_position(),
-                                            &captured,
-                                        )
-                                    });
-                                (captured, map)
+                                cursor.captured_map(
+                                    reader,
+                                    event_start..reader.buffer_position(),
+                                    &raw,
+                                )
                             };
-                        let (raw, captured_map) = crate::text::raw_with_external_bindings_and_map(
-                            &captured,
-                            owner_bindings,
-                            None,
-                            captured_map,
-                            capture,
-                        )?;
+                            (raw, map)
+                        } else {
+                            (capture_element(reader, e)?, None)
+                        };
+                        let (raw, captured_map, suffix) =
+                            crate::text::raw_with_external_bindings_and_map(
+                                &captured,
+                                owner_bindings,
+                                None,
+                                captured_map,
+                                capture,
+                            )?;
+                        let child = namespace.map(|seen| seen.captured(&raw, birth, suffix));
                         let mut maps = (ordinary.is_some() || read_output.is_some()).then(|| {
                             crate::text::WordBlockSourceMaps {
                                 collect_properties: ordinary.is_some(),
@@ -22028,7 +25298,7 @@ impl CT_Body {
                             SdtOwner::Body,
                             context.as_deref_mut(),
                             captured_map,
-                            maps.as_mut(),
+                            (maps.as_mut(), child.as_ref()),
                             pending.as_ref().map(|_| &mut block_order),
                         ) {
                             if let (Some(output), Some((paragraph, order))) = (pending, block_order)
@@ -22040,6 +25310,12 @@ impl CT_Body {
                                 if read_output.is_some() {
                                     pending_reads.push((content.len(), maps));
                                 }
+                            }
+                            if let (Some(parent), Some(child), Some(first)) =
+                                (namespace, child, root_start)
+                            {
+                                parent.accept(child, None);
+                                parent.complete_item(first, content.len());
                             }
                             content.push(BodyContent::ContentControl(Box::new(sdt)));
                         } else {
@@ -22079,9 +25355,12 @@ impl CT_Body {
                     let name = e.name();
                     let prefixes = word_prefixes_at(e, word_prefixes, None)?;
                     if is_word_element(name.as_ref(), b"p", &prefixes) {
-                        content.push(BodyContent::Paragraph(Box::new(CT_P::from_empty_root(
-                            e, &prefixes,
-                        )?)));
+                        let paragraph = CT_P::from_empty_root(e, &prefixes)?;
+                        if let (Some(capture), Some(first)) = (namespace, root_start) {
+                            capture.paragraph(reader, event_start, &paragraph, None);
+                            capture.complete_item(first, content.len());
+                        }
+                        content.push(BodyContent::Paragraph(Box::new(paragraph)));
                     } else if is_word_element(name.as_ref(), b"tbl", &prefixes) {
                         content.push(BodyContent::Table(Box::default()));
                     } else if is_word_element(name.as_ref(), b"sectPr", &prefixes) {
@@ -22125,7 +25404,19 @@ impl CT_Body {
         }
         Ok(CT_Body {
             root_attributes: None,
-            content: content.into_iter().map(std::sync::Arc::new).collect(),
+            content: content
+                .into_iter()
+                .enumerate()
+                .map(|(index, item)| {
+                    let item = std::sync::Arc::new(item);
+                    if let Some(capture) =
+                        context.as_ref().and_then(|context| context.namespace_read)
+                    {
+                        capture.bind(index, &item);
+                    }
+                    item
+                })
+                .collect(),
             sect_pr,
         })
     }
@@ -22179,7 +25470,7 @@ impl CT_Body {
             None
         };
         let capture = capture.or(owned.as_ref());
-        self.write_marked_admitted(writer, mode, mark, work, parent, capture)?;
+        self.write_marked_admitted(writer, (mode, mark), work, parent, capture, None)?;
         if let Some(owned) = owned {
             owned.finish()?;
         }
@@ -22191,12 +25482,13 @@ impl CT_Body {
     fn write_marked_admitted<W: std::io::Write>(
         &self,
         writer: &mut Writer<W>,
-        mode: PartWrite,
-        mark: &mut dyn FnMut(&Writer<W>),
+        placement: PartWriteMark<'_, W>,
         work: Option<&mut crate::text::WordOperationWork>,
         parent: Option<&crate::text::EmittedBindingSnapshot>,
         capture: Option<&ParseCaptureWork<'_>>,
+        delivery: Option<&ParagraphRootDelivery<'_>>,
     ) -> Result<()> {
+        let (mode, mark) = placement;
         let prepared = self
             .root_attributes
             .as_deref()
@@ -22224,7 +25516,7 @@ impl CT_Body {
             destination: &destination,
             capture,
         };
-        self.write_contents_marked_admitted(writer, mode, mark, work, &context)?;
+        self.write_contents_marked_admitted(writer, mode, mark, work, &context, delivery)?;
         writer.write_event(Event::End(BytesEnd::new("w:body")))?;
         Ok(())
     }
@@ -22241,7 +25533,7 @@ impl CT_Body {
         context: &crate::text::BodyPublicationContext<'_>,
     ) -> Result<()> {
         admit_word_model(WordOwner::Body(self))?;
-        self.write_contents_marked_admitted(writer, mode, mark, work, context)
+        self.write_contents_marked_admitted(writer, mode, mark, work, context, None)
     }
 
     fn write_contents_marked_admitted<W: std::io::Write>(
@@ -22251,13 +25543,20 @@ impl CT_Body {
         mark: &mut dyn FnMut(&Writer<W>),
         mut work: Option<&mut crate::text::WordOperationWork>,
         context: &crate::text::BodyPublicationContext<'_>,
+        delivery: Option<&ParagraphRootDelivery<'_>>,
     ) -> Result<()> {
         if let Some(capture) = context.capture {
             capture.admit_namespace(0)?;
         }
         if mode == PartWrite::Whole {
             for item in &self.content {
-                write_body_content(item, writer, work.as_deref_mut(), context)?;
+                write_body_content(
+                    item.as_ref().into(),
+                    writer,
+                    work.as_deref_mut(),
+                    context,
+                    delivery,
+                )?;
                 mark(writer);
             }
         }
@@ -22287,11 +25586,37 @@ impl Default for CT_Body {
     }
 }
 
+#[derive(Clone, Copy)]
+enum WordBodyItemRef<'a> {
+    Paragraph(&'a CT_P),
+    Table(&'a CT_Tbl),
+    ContentControl(&'a CT_Sdt),
+    RawXml(&'a [u8]),
+}
+
+impl<'a> From<&'a BodyContent> for WordBodyItemRef<'a> {
+    fn from(item: &'a BodyContent) -> Self {
+        match item {
+            BodyContent::Paragraph(p) => Self::Paragraph(p),
+            BodyContent::Table(t) => Self::Table(t),
+            BodyContent::ContentControl(s) => Self::ContentControl(s),
+            BodyContent::RawXml(bytes) => Self::RawXml(bytes),
+        }
+    }
+}
+
+enum WordBodyItemWork<'a> {
+    Ordinary,
+    Inherited(&'a mut crate::text::WordOperationWork),
+    BeginPublication(&'a mut crate::text::WordOperationWork),
+}
+
 fn write_body_content<W: std::io::Write>(
-    item: &BodyContent,
+    item: WordBodyItemRef<'_>,
     writer: &mut Writer<W>,
     work: Option<&mut crate::text::WordOperationWork>,
     context: &crate::text::BodyPublicationContext<'_>,
+    delivery: Option<&crate::document::ParagraphRootDelivery<'_>>,
 ) -> Result<()> {
     if let Some(capture) = context.capture {
         capture.admit_namespace(0)?;
@@ -22304,7 +25629,7 @@ fn write_body_content<W: std::io::Write>(
     });
     let role = crate::text::XmlWriteRole::Publication;
     match (item, work) {
-        (BodyContent::Paragraph(p), Some(work)) => p.write_xml_core_in(
+        (WordBodyItemRef::Paragraph(p), Some(work)) => p.write_xml_core_in(
             writer,
             None,
             &crate::text::PropertyReplayContext {
@@ -22315,8 +25640,9 @@ fn write_body_content<W: std::io::Write>(
                 capture: context.capture,
             },
             work,
+            delivery,
         )?,
-        (BodyContent::Table(t), Some(work)) => t.write_xml_role_in(
+        (WordBodyItemRef::Table(t), Some(work)) => t.write_xml_role_in(
             writer,
             &crate::text::PropertyReplayContext {
                 role,
@@ -22326,8 +25652,9 @@ fn write_body_content<W: std::io::Write>(
                 capture: context.capture,
             },
             work,
+            delivery,
         )?,
-        (BodyContent::ContentControl(sdt), Some(work)) => sdt.write_xml_role_in(
+        (WordBodyItemRef::ContentControl(sdt), Some(work)) => sdt.write_xml_role_in(
             writer,
             &crate::text::PropertyReplayContext {
                 role,
@@ -22337,8 +25664,9 @@ fn write_body_content<W: std::io::Write>(
                 capture: context.capture,
             },
             work,
+            delivery,
         )?,
-        (BodyContent::Paragraph(p), None) => {
+        (WordBodyItemRef::Paragraph(p), None) => {
             let mut child_work =
                 crate::text::WordOperationWork::model_fields(p.writer_field_roots())?;
             p.write_xml_core_in(
@@ -22352,9 +25680,10 @@ fn write_body_content<W: std::io::Write>(
                     capture: context.capture,
                 },
                 &mut child_work,
+                delivery,
             )?;
         }
-        (BodyContent::Table(t), None) => {
+        (WordBodyItemRef::Table(t), None) => {
             let mut child_work =
                 crate::text::WordOperationWork::model_fields(t.writer_field_roots())?;
             t.write_xml_role_in(
@@ -22367,9 +25696,10 @@ fn write_body_content<W: std::io::Write>(
                     capture: context.capture,
                 },
                 &mut child_work,
+                delivery,
             )?;
         }
-        (BodyContent::ContentControl(sdt), None) => {
+        (WordBodyItemRef::ContentControl(sdt), None) => {
             let mut child_work =
                 crate::text::WordOperationWork::model_fields(sdt.writer_field_roots())?;
             sdt.write_xml_role_in(
@@ -22382,9 +25712,10 @@ fn write_body_content<W: std::io::Write>(
                     capture: context.capture,
                 },
                 &mut child_work,
+                delivery,
             )?;
         }
-        (BodyContent::RawXml(raw), work) => {
+        (WordBodyItemRef::RawXml(raw), work) => {
             if let Some(original) = original.as_deref() {
                 let scope_bytes = original
                     .iter()
@@ -22399,7 +25730,16 @@ fn write_body_content<W: std::io::Write>(
                     })?;
                 let budget = crate::text::retained_source_envelope(scope_bytes, raw.len())?;
                 let destination = context.destination.retained_raw_bindings_for(raw);
-                let plan = crate::text::retained_binding_plan(raw, original, &destination, budget)?;
+                let mut observed = work.as_deref().and_then(|work| {
+                    crate::text::RetainedNamespaceWrite::begin(work, writer, raw, delivery)
+                });
+                let plan = crate::text::retained_binding_plan_observed(
+                    raw,
+                    original,
+                    &destination,
+                    budget,
+                    observed.as_mut(),
+                )?;
                 let emission = work
                     .as_deref()
                     .map(crate::text::WordOperationWork::field_xml_emission);
@@ -22408,13 +25748,15 @@ fn write_body_content<W: std::io::Write>(
                     .filter(|work| work.template_word_capture().is_some())
                     .map(|work| work.template_word_raw_map(raw))
                     .transpose()?;
-                let (produced, prepaid, produced_map) = crate::text::emit_retained_roots_mapped_in(
-                    raw,
-                    plan,
-                    emission.as_ref(),
-                    map.as_ref(),
-                    context.capture,
-                )?;
+                let (produced, prepaid, produced_map) =
+                    crate::text::emit_retained_roots_observed_in(
+                        raw,
+                        plan,
+                        emission.as_ref(),
+                        map.as_ref(),
+                        context.capture,
+                        observed.as_mut(),
+                    )?;
                 let mapped = produced_map
                     .map(|map| {
                         emission
@@ -22432,6 +25774,14 @@ fn write_body_content<W: std::io::Write>(
                 if let Some(mapped) = mapped {
                     mapped.finish()?;
                 }
+                if let (Some(observed), Some(work)) = (observed, work) {
+                    observed.complete(work, writer);
+                }
+            } else if let Some(work) = work
+                && let Some(seen) =
+                    crate::text::RetainedNamespaceWrite::begin(work, writer, raw, delivery)
+            {
+                seen.write_direct(work, writer, context)?;
             } else {
                 writer.get_mut().write_all(raw)?;
             }
@@ -22544,6 +25894,19 @@ impl CT_Document {
         Self::from_xml_with_reference_order(xml, None)
     }
 
+    #[doc(hidden)]
+    pub fn from_xml_with_paragraph_source_roots(
+        xml: &[u8],
+        reference_order: Option<&mut Option<(usize, usize, SectionReferenceOrder)>>,
+        capture: Option<&ParseCaptureWork<'_>>,
+    ) -> Result<(Self, Result<ParagraphSourceRoots>)> {
+        let namespace = NamespaceTranscript::default();
+        let observed = NamespaceReadCapture::new(xml, &namespace);
+        let document =
+            Self::read_with_paragraph_roots(xml, reference_order, Some(&observed), capture)?;
+        Ok((document, observed.finish_roots()))
+    }
+
     /// Ordinary package opening only. The path coordinates identify an accepted
     /// modeled direct body control and its immediate paragraph.
     #[doc(hidden)]
@@ -22566,6 +25929,15 @@ impl CT_Document {
         reference_order: Option<&mut Option<(usize, usize, SectionReferenceOrder)>>,
         capture: Option<&ParseCaptureWork<'_>>,
     ) -> Result<Self> {
+        Self::read_with_paragraph_roots(xml, reference_order, None, capture)
+    }
+
+    fn read_with_paragraph_roots(
+        xml: &[u8],
+        reference_order: Option<&mut Option<(usize, usize, SectionReferenceOrder)>>,
+        namespace: Option<&NamespaceReadCapture<'_>>,
+        capture: Option<&ParseCaptureWork<'_>>,
+    ) -> Result<Self> {
         #[cfg(debug_assertions)]
         let observation_row = 0;
         #[cfg(debug_assertions)]
@@ -22578,6 +25950,7 @@ impl CT_Document {
                 None,
                 None,
                 reference_order,
+                namespace,
                 capture,
             )
         })();
@@ -22592,7 +25965,7 @@ impl CT_Document {
         origins: Option<ScopedDocumentInput>,
         capture: Option<&ParseCaptureWork<'_>>,
     ) -> Result<Self> {
-        Self::from_xml_admitted_with_properties(xml, admitted, origins, None, None, capture)
+        Self::from_xml_admitted_with_properties(xml, admitted, origins, None, None, None, capture)
     }
 
     fn from_xml_admitted_with_properties(
@@ -22601,6 +25974,7 @@ impl CT_Document {
         origins: Option<ScopedDocumentInput>,
         mut property_output: Option<&mut Vec<WordOrdinaryFact>>,
         mut reference_order: Option<&mut Option<(usize, usize, SectionReferenceOrder)>>,
+        namespace: Option<&NamespaceReadCapture<'_>>,
         inherited_capture: Option<&ParseCaptureWork<'_>>,
     ) -> Result<Self> {
         #[cfg(debug_assertions)]
@@ -22629,6 +26003,7 @@ impl CT_Document {
                 );
             }
             let mut parse_context = WordParseContext {
+                namespace_read: namespace,
                 cursor: Some(control_facts),
                 capture: Some(capture),
             };
@@ -22892,8 +26267,18 @@ impl CT_Document {
     fn write_part(
         &self,
         mode: PartWrite,
+        marks: Option<&mut Vec<usize>>,
+        capture: Option<&ParseCaptureWork<'_>>,
+    ) -> Result<(Vec<u8>, Option<Vec<u8>>)> {
+        self.write_part_with_delivery(mode, marks, capture, None)
+    }
+
+    fn write_part_with_delivery(
+        &self,
+        mode: PartWrite,
         mut marks: Option<&mut Vec<usize>>,
         capture: Option<&ParseCaptureWork<'_>>,
+        delivery: Option<&ParagraphRootDelivery<'_>>,
     ) -> Result<(Vec<u8>, Option<Vec<u8>>)> {
         #[cfg(debug_assertions)]
         let observation_row = usize::from(mode == PartWrite::Frame) * 2
@@ -22903,7 +26288,7 @@ impl CT_Document {
         let result = (|| {
             let mut writer = Writer::new(Vec::new());
             let mut frame_at = None;
-            let owned_capture = self.write_part_contents(
+            let owned_capture = self.write_part_contents_with_delivery(
                 &mut writer,
                 mode,
                 &mut |writer| {
@@ -22915,6 +26300,7 @@ impl CT_Document {
                 },
                 None,
                 capture,
+                delivery,
             )?;
             if let Some(marks) = marks {
                 marks.push(writer.get_ref().len());
@@ -22957,6 +26343,18 @@ impl CT_Document {
         work: Option<&mut crate::text::WordOperationWork>,
         capture: Option<&ParseCaptureWork<'_>>,
     ) -> Result<Option<ParseCaptureWork<'static>>> {
+        self.write_part_contents_with_delivery(writer, mode, mark, work, capture, None)
+    }
+
+    fn write_part_contents_with_delivery<W: std::io::Write>(
+        &self,
+        writer: &mut Writer<W>,
+        mode: PartWrite,
+        mark: &mut dyn FnMut(&Writer<W>),
+        work: Option<&mut crate::text::WordOperationWork>,
+        capture: Option<&ParseCaptureWork<'_>>,
+        delivery: Option<&ParagraphRootDelivery<'_>>,
+    ) -> Result<Option<ParseCaptureWork<'static>>> {
         #[cfg(debug_assertions)]
         let observation_row = 4
             + usize::from(mode == PartWrite::Frame) * 2
@@ -22986,8 +26384,14 @@ impl CT_Document {
             }
             // `validate_resource_limits` admitted this body above.
             let parent = crate::text::emitted_bindings();
-            self.body
-                .write_marked_admitted(writer, mode, mark, work, Some(&parent), capture)?;
+            self.body.write_marked_admitted(
+                writer,
+                (mode, mark),
+                work,
+                Some(&parent),
+                capture,
+                delivery,
+            )?;
             writer.write_event(Event::End(BytesEnd::new("w:document")))?;
             Ok(owned_capture)
         })();
@@ -23061,7 +26465,14 @@ impl CT_Document {
             .filter(|section| order.admits(section))
             .map(|section| OrdinarySectionReferenceWrite::enter(section, order));
         let mut writer = Writer::new(Vec::new());
-        self.write_body_item_in(item, &[], &mut writer, None, capture)?;
+        self.write_body_item_in(
+            item.into(),
+            &[],
+            &mut writer,
+            WordBodyItemWork::Ordinary,
+            capture,
+            None,
+        )?;
         Ok(writer.into_inner())
     }
 
@@ -23114,7 +26525,14 @@ impl CT_Document {
         capture: &ParseCaptureWork<'_>,
     ) -> Result<Vec<u8>> {
         let mut writer = Writer::new(Vec::new());
-        self.write_body_item_in(item, &[], &mut writer, None, Some(capture))?;
+        self.write_body_item_in(
+            item.into(),
+            &[],
+            &mut writer,
+            WordBodyItemWork::Ordinary,
+            Some(capture),
+            None,
+        )?;
         Ok(writer.into_inner())
     }
 
@@ -23128,7 +26546,14 @@ impl CT_Document {
         ancestors: &[&[(String, String)]],
     ) -> Result<Vec<u8>> {
         let mut writer = Writer::new(Vec::new());
-        self.write_body_item_in(item, ancestors, &mut writer, None, None)?;
+        self.write_body_item_in(
+            item.into(),
+            ancestors,
+            &mut writer,
+            WordBodyItemWork::Ordinary,
+            None,
+            None,
+        )?;
         Ok(writer.into_inner())
     }
 
@@ -23142,17 +26567,297 @@ impl CT_Document {
         capture: &ParseCaptureWork<'_>,
     ) -> Result<Vec<u8>> {
         let mut writer = Writer::new(Vec::new());
-        self.write_body_item_in(item, ancestors, &mut writer, None, Some(capture))?;
+        self.write_body_item_in(
+            item.into(),
+            ancestors,
+            &mut writer,
+            WordBodyItemWork::Ordinary,
+            Some(capture),
+            None,
+        )?;
         Ok(writer.into_inner())
+    }
+
+    #[cfg(test)]
+    fn write_namespace_item(
+        &self,
+        item: &BodyContent,
+        ancestors: &[&[(String, String)]],
+        roots: &[ParagraphSourceRoot],
+        work: &mut crate::text::WordOperationWork,
+        begin: bool,
+        capture: &ParseCaptureWork<'_>,
+    ) -> Result<WordNamespacePublicationBytes> {
+        self.write_root_session(
+            item.into(),
+            ancestors,
+            roots
+                .iter()
+                .all(|row| std::ptr::eq(row.owner.as_ptr(), item))
+                .then_some((item, roots)),
+            work,
+            begin,
+            Some(capture),
+            None,
+        )
+        .map(|(bytes, _)| bytes)
+    }
+
+    pub fn begin_paragraph_root_publication<'p>(
+        &'p self,
+        target: ParagraphPublicationTarget<'p>,
+        ancestors: &'p [&'p [(String, String)]],
+    ) -> Result<ParagraphRootPublication<'p>> {
+        self.begin_paragraph_with_property_sources(target, ancestors, None)
+    }
+
+    fn begin_paragraph_with_property_sources<'p>(
+        &'p self,
+        target: ParagraphPublicationTarget<'p>,
+        ancestors: &'p [&'p [(String, String)]],
+        properties: Option<&'p [crate::paragraph_properties::PropertyChildNamespace]>,
+    ) -> Result<ParagraphRootPublication<'p>> {
+        let item = target.whole_item();
+        let mut delivery = ParagraphRootDelivery::new();
+        delivery.select(item, &target, &[]);
+        delivery.properties = properties.map(|rows| (target.paragraph(), rows));
+        let mut work = crate::text::WordOperationWork::empty();
+        let (bytes, _) = self.write_root_session(
+            item,
+            ancestors,
+            None,
+            &mut work,
+            true,
+            None,
+            Some(&delivery),
+        )?;
+        delivery.finish(bytes.as_bytes().len())?;
+        Ok(ParagraphRootPublication {
+            frame: self,
+            ancestors,
+            work,
+            conservative: bytes.into_bytes(),
+            mode: ParagraphSessionMode::Singular(target),
+            direct_properties: properties,
+        })
+    }
+
+    #[allow(clippy::type_complexity)]
+    pub fn begin_body_item_namespace_publication<'p>(
+        &'p self,
+        item: &'p BodyContent,
+        rows: &'p [ParagraphSourceRoot],
+        ancestors: &'p [&'p [(String, String)]],
+        capture: &'p ParseCaptureWork<'p>,
+    ) -> Result<(
+        ParagraphRootPublication<'p>,
+        Vec<(
+            &'p ParagraphSourceRoot,
+            ParagraphPublicationTarget<'p>,
+            std::ops::Range<usize>,
+        )>,
+        Vec<(
+            WordNamespacePublicationTarget<'p, 'p>,
+            &'static str,
+            std::ops::Range<usize>,
+        )>,
+    )> {
+        let certified = rows
+            .iter()
+            .all(|row| std::ptr::eq(row.owner.as_ptr(), item));
+        self.begin_namespace_group(item, rows, ancestors, capture, certified)
+    }
+
+    #[allow(clippy::type_complexity)]
+    fn begin_namespace_group<'p>(
+        &'p self,
+        item: &'p BodyContent,
+        rows: &'p [ParagraphSourceRoot],
+        ancestors: &'p [&'p [(String, String)]],
+        capture: &'p ParseCaptureWork<'p>,
+        certified: bool,
+    ) -> Result<(
+        ParagraphRootPublication<'p>,
+        Vec<(
+            &'p ParagraphSourceRoot,
+            ParagraphPublicationTarget<'p>,
+            std::ops::Range<usize>,
+        )>,
+        Vec<(
+            WordNamespacePublicationTarget<'p, 'p>,
+            &'static str,
+            std::ops::Range<usize>,
+        )>,
+    )> {
+        let mut delivery = ParagraphRootDelivery::new();
+        delivery.record_nodes = true;
+        let mut work = crate::text::WordOperationWork::empty();
+        let mut valid = certified
+            && self
+                .body
+                .content
+                .iter()
+                .filter(|held| std::ptr::eq(held.as_ref(), item))
+                .count()
+                == 1;
+        for row in rows {
+            if let Some((_, _, target)) = row.locate(item) {
+                delivery.select(item.into(), &target, &[]);
+            } else {
+                valid = false;
+            }
+        }
+        let (bytes, links) = self.write_root_session(
+            item.into(),
+            ancestors,
+            valid.then_some((item, rows)),
+            &mut work,
+            true,
+            Some(capture),
+            Some(&delivery),
+        )?;
+        capture.check_refusal()?;
+        let ranges = delivery.finish(bytes.as_bytes().len())?;
+        if !valid {
+            return Err(OxmlError::InvalidValue(
+                "paragraph namespace row is detached".into(),
+            ));
+        }
+        let attempt = std::sync::Arc::new(());
+        let mut paragraphs = Vec::new();
+        reserve_namespace_results(&mut paragraphs, rows.len())?;
+        let mut targets = Vec::new();
+        for (row, range) in rows.iter().zip(ranges) {
+            let (_, _, target) = row.locate(item).expect("immutable group selected above");
+            reserve_namespace_results(&mut targets, 1)?;
+            targets.push((
+                WordNamespacePublicationTarget {
+                    origin: NamespaceTargetOrigin::Ordinary {
+                        row: Some(row),
+                        item,
+                        attempt: attempt.clone(),
+                    },
+                    node: None,
+                    node_path: Vec::new(),
+                    kind: "p",
+                    member: 0,
+                    boundary: None,
+                },
+                "p",
+                range.clone(),
+            ));
+            for site in &links.hyperlinks {
+                if let Some(link) = target.paragraph().hyperlinks.get(site.slot)
+                    && site.receiver == std::ptr::from_ref(link).addr()
+                {
+                    reserve_namespace_results(&mut targets, 1)?;
+                    targets.push((
+                        WordNamespacePublicationTarget {
+                            origin: NamespaceTargetOrigin::Ordinary {
+                                row: Some(row),
+                                item,
+                                attempt: attempt.clone(),
+                            },
+                            node: None,
+                            node_path: Vec::new(),
+                            kind: "hyperlink",
+                            member: site.slot,
+                            boundary: Some(site.boundary),
+                        },
+                        "hyperlink",
+                        site.range.clone(),
+                    ));
+                }
+            }
+            paragraphs.push((row, target, range));
+        }
+        for recorded in links.nodes {
+            let Some(node) = recorded.resolve(item) else {
+                continue;
+            };
+            let kind = node.key().0;
+            reserve_namespace_results(&mut targets, 1)?;
+            targets.push((
+                WordNamespacePublicationTarget {
+                    origin: NamespaceTargetOrigin::Ordinary {
+                        row: None,
+                        item,
+                        attempt: attempt.clone(),
+                    },
+                    node: Some(node),
+                    node_path: recorded.path,
+                    kind,
+                    member: 0,
+                    boundary: None,
+                },
+                kind,
+                recorded.range,
+            ));
+        }
+        Ok((
+            ParagraphRootPublication {
+                frame: self,
+                ancestors,
+                work,
+                conservative: bytes.into_bytes(),
+                direct_properties: None,
+                mode: ParagraphSessionMode::Grouped {
+                    item,
+                    rows,
+                    capture,
+                    attempt,
+                },
+            },
+            paragraphs,
+            targets,
+        ))
+    }
+
+    #[allow(clippy::too_many_arguments, clippy::type_complexity)]
+    fn write_root_session(
+        &self,
+        item: WordBodyItemRef<'_>,
+        ancestors: &[&[(String, String)]],
+        roots: Option<(&BodyContent, &[ParagraphSourceRoot])>,
+        work: &mut crate::text::WordOperationWork,
+        begin: bool,
+        capture: Option<&ParseCaptureWork<'_>>,
+        delivery: Option<&ParagraphRootDelivery<'_>>,
+    ) -> Result<(
+        WordNamespacePublicationBytes,
+        crate::text::WrittenNamespaceOwners,
+    )> {
+        let mut writer = Writer::new(work.model_source_output());
+        work.begin_namespace_item_output(&mut writer, !begin);
+        if let Some((current, rows)) = roots {
+            for row in rows {
+                if let Some(target) = row.target(current) {
+                    work.select_property_sources(target.paragraph(), &row.properties);
+                    work.select_namespace_paragraph(target.paragraph(), &row.hyperlinks);
+                }
+            }
+        }
+        let source = if begin {
+            WordBodyItemWork::BeginPublication(work)
+        } else {
+            WordBodyItemWork::Inherited(work)
+        };
+        let result =
+            self.write_body_item_in(item, ancestors, &mut writer, source, capture, delivery);
+        let (namespace, links) = work.finish_namespace_emission();
+        result?;
+        let (bytes, _, _) = writer.into_inner().into_word_parts();
+        Ok((namespace.with_bytes(bytes), links))
     }
 
     fn write_body_item_in<W: std::io::Write>(
         &self,
-        item: &BodyContent,
+        item: WordBodyItemRef<'_>,
         ancestors: &[&[(String, String)]],
         writer: &mut Writer<W>,
-        mut work: Option<&mut crate::text::WordOperationWork>,
+        work: WordBodyItemWork<'_>,
         capture: Option<&ParseCaptureWork<'_>>,
+        delivery: Option<&crate::document::ParagraphRootDelivery<'_>>,
     ) -> Result<()> {
         // Census all borrowed input before the first owned frame copy. Ancestor
         // frames, the reconstructed writer-time root and the item's own source
@@ -23222,8 +26927,10 @@ impl CT_Document {
             }
         }
         let item_bytes = match item {
-            BodyContent::Paragraph(paragraph) => paragraph.retained_paragraph_source_bytes()?,
-            BodyContent::Table(_) | BodyContent::ContentControl(_) | BodyContent::RawXml(_) => 0,
+            WordBodyItemRef::Paragraph(paragraph) => paragraph.retained_paragraph_source_bytes()?,
+            WordBodyItemRef::Table(_)
+            | WordBodyItemRef::ContentControl(_)
+            | WordBodyItemRef::RawXml(_) => 0,
         };
         let allowance = crate::text::retained_source_envelope(scope_bytes, item_bytes)?;
         let needed = ancestor_work
@@ -23237,15 +26944,29 @@ impl CT_Document {
             ));
         }
         match item {
-            BodyContent::Paragraph(paragraph) => {
+            WordBodyItemRef::Paragraph(paragraph) => {
                 admit_word_model(WordOwner::Paragraph(paragraph))?;
             }
-            BodyContent::Table(table) => admit_word_model(WordOwner::Table(table))?,
-            BodyContent::ContentControl(control) => {
+            WordBodyItemRef::Table(table) => admit_word_model(WordOwner::Table(table))?,
+            WordBodyItemRef::ContentControl(control) => {
                 admit_word_model(WordOwner::Control(control))?;
             }
-            BodyContent::RawXml(_) => {}
+            WordBodyItemRef::RawXml(_) => {}
         }
+        let mut work = match work {
+            WordBodyItemWork::Ordinary => None,
+            WordBodyItemWork::Inherited(work) => Some(work),
+            WordBodyItemWork::BeginPublication(work) => {
+                let roots = match item {
+                    WordBodyItemRef::Paragraph(paragraph) => paragraph.writer_field_roots(),
+                    WordBodyItemRef::Table(table) => table.writer_field_roots(),
+                    WordBodyItemRef::ContentControl(control) => control.writer_field_roots(),
+                    WordBodyItemRef::RawXml(_) => Vec::new(),
+                };
+                work.register_model_fields(roots)?;
+                Some(work)
+            }
+        };
         let _binding_scope = self.root_binding_scope()?;
         let _body_scope = body_opening
             .as_ref()
@@ -23266,7 +26987,9 @@ impl CT_Document {
             capture,
         };
         let result = match item {
-            BodyContent::Paragraph(paragraph) if paragraph_root_has_foreign_word(paragraph)? => {
+            WordBodyItemRef::Paragraph(paragraph)
+                if paragraph_root_has_foreign_word(paragraph)? =>
+            {
                 // A fresh authored paragraph may keep a root-local foreign `w`
                 // binding while its own Word content uses an existing alias.
                 // Publication's canonical `w` would rebind that opaque root
@@ -23318,6 +27041,7 @@ impl CT_Document {
                             capture,
                         },
                         work,
+                        delivery,
                     )
                 } else if let Some(capture) = capture {
                     let mut word = crate::text::WordOperationWork::model_fields(
@@ -23334,6 +27058,7 @@ impl CT_Document {
                             capture: Some(capture),
                         },
                         &mut word,
+                        delivery,
                     )
                 } else {
                     paragraph.write_xml_core(
@@ -23344,7 +27069,7 @@ impl CT_Document {
                     )
                 }
             }
-            _ => write_body_content(item, writer, work, &context),
+            _ => write_body_content(item, writer, work, &context, delivery),
         };
         // Scoped overlays must restore in reverse installation order.
         while ancestor_scopes.pop().is_some() {}
@@ -23381,7 +27106,7 @@ impl CT_Document {
         body_start.write(&mut writer, false)?;
         let destination = crate::text::emitted_bindings();
         write_body_content(
-            item,
+            item.into(),
             &mut writer,
             None,
             &crate::text::BodyPublicationContext {
@@ -23391,6 +27116,7 @@ impl CT_Document {
                 destination: &destination,
                 capture: None,
             },
+            None,
         )?;
         writer.write_event(Event::End(BytesEnd::new("w:body")))?;
         writer.write_event(Event::End(BytesEnd::new("w:document")))?;
@@ -24869,14 +28595,28 @@ mod tests {
         }
         let mut independent_writer = quick_xml::Writer::new(RefuseOutput);
         let old_error = document
-            .write_body_item_in(item, &[], &mut independent_writer, None, None)
+            .write_body_item_in(
+                item.into(),
+                &[],
+                &mut independent_writer,
+                super::WordBodyItemWork::Ordinary,
+                None,
+                None,
+            )
             .unwrap_err()
             .to_string();
         assert!(old_error.contains("foreign-word actual output refusal"));
         let mut inherited_writer = quick_xml::Writer::new(RefuseOutput);
         assert_eq!(
             document
-                .write_body_item_in(item, &[], &mut inherited_writer, None, Some(&capture))
+                .write_body_item_in(
+                    item.into(),
+                    &[],
+                    &mut inherited_writer,
+                    super::WordBodyItemWork::Ordinary,
+                    Some(&capture),
+                    None
+                )
                 .unwrap_err()
                 .to_string(),
             old_error,
@@ -25015,7 +28755,14 @@ mod tests {
         super::BODY_HELD_OBSERVATION.with(|slot| slot.set(super::HeldModelObservation::default()));
         assert_eq!(
             document
-                .write_body_item_in(item, &[], &mut output, None, Some(&capture))
+                .write_body_item_in(
+                    item.into(),
+                    &[],
+                    &mut output,
+                    super::WordBodyItemWork::Ordinary,
+                    Some(&capture),
+                    None
+                )
                 .unwrap_err()
                 .to_string(),
             format!("invalid value: {}", super::BODY_WORK_EXCEEDED)
@@ -25401,6 +29148,7 @@ mod tests {
         };
         let bindings = crate::numbering::namespace_bindings(&prefixes);
         let mut context = super::WordParseContext {
+            namespace_read: None,
             cursor: None,
             capture: Some(capture),
         };
@@ -27287,6 +31035,7 @@ mod tests {
         let mut maps = WordBlockSourceMaps::default();
         let capture = admitted.body_capture().unwrap();
         let mut parse_context = super::WordParseContext {
+            namespace_read: None,
             cursor: Some(cursor),
             capture: Some(&capture),
         };
@@ -27432,7 +31181,7 @@ mod tests {
             ("q".to_owned(), crate::namespace::W_NS.to_owned()),
             ("unused".to_owned(), "urn:unused".to_owned()),
         ];
-        let (closed, mapped) = crate::text::raw_with_external_bindings_and_map(
+        let (closed, mapped, _) = crate::text::raw_with_external_bindings_and_map(
             raw,
             &bindings,
             None,
@@ -27457,7 +31206,7 @@ mod tests {
             27 + insertion..27 + raw.len()
         );
         assert_eq!(map.len(), closed.len());
-        let (same, same_map) = crate::text::raw_with_external_bindings_and_map(
+        let (same, same_map, _) = crate::text::raw_with_external_bindings_and_map(
             raw,
             &[],
             None,
@@ -27467,7 +31216,7 @@ mod tests {
         .unwrap();
         assert_eq!(same, raw);
         assert_eq!(*same_map.unwrap(), original);
-        let (unproved, absent) =
+        let (unproved, absent, _) =
             crate::text::raw_with_external_bindings_and_map(raw, &bindings, None, None, None)
                 .unwrap();
         assert_eq!(unproved, closed);
@@ -28519,6 +32268,7 @@ mod tests {
                     capture: None,
                 },
                 &mut operation.field_work,
+                None,
             )
             .unwrap();
         let (bytes, map) = writer.into_inner().into_mapped_parts();
@@ -28531,6 +32281,7 @@ mod tests {
         };
         let capture = operation.body_capture_work();
         let mut parse_context = super::WordParseContext {
+            namespace_read: None,
             cursor: Some(cursor),
             capture: Some(&capture),
         };
@@ -29421,7 +33172,7 @@ mod tests {
             let mut pool = super::CaptureDeclarations::default();
             let closure = super::FragmentNamespaceClosure::read(xml, &scope, &mut pool).unwrap();
             assert_eq!(closure.bytes, expected.len() - xml.len());
-            assert_eq!(closure.write(xml, &pool, None).unwrap(), expected);
+            assert_eq!(closure.write(xml, &pool, None, None).unwrap(), expected);
             assert_eq!(super::close_content_fragment_namespaces(xml, &scope).unwrap(), expected);
             assert_eq!(super::close_content_fragment_namespaces(expected, &scope).unwrap(), expected);
         }
@@ -30956,6 +34707,7 @@ mod tests {
         assert!(!admitted.projected_aliases);
         let capture = admitted.body_capture().unwrap();
         let mut controls = super::WordParseContext {
+            namespace_read: None,
             cursor: Some(admitted.controls()),
             capture: Some(&capture),
         };
@@ -37270,6 +41022,2073 @@ mod tests {
     }
 
     #[test]
+    fn fx355_sparse_range_copies_bound_visits_and_keep_enclosing_cuts() {
+        const COUNT: usize = 512;
+        let children = r#"<q:hyperlink q:anchor="mark"><q:r><q:t>link</q:t></q:r></q:hyperlink><q:r><q:t>outside</q:t></q:r>"#.repeat(COUNT);
+        let raw = format!(r#"<q:p xmlns:q="{W_NS}">{children}</q:p>"#);
+        let input = std::sync::Arc::new(
+            format!(r#"<w:document xmlns:w="{W_NS}"><w:body>{raw}</w:body></w:document>"#)
+                .into_bytes(),
+        );
+        let frame = CT_Document::from_xml(&input).unwrap();
+        let body = ParseCaptureWork::for_document(&frame, None, None, None, &[&input]).unwrap();
+        let paragraph = crate::text::CT_P::from_xml_fragment(raw.as_bytes()).unwrap();
+        let mut source = paragraph
+            .write_namespace_publication(&[], false, &body)
+            .unwrap();
+        assert_eq!(source.namespace.occurrences.len(), COUNT);
+        let gaps = source
+            .namespace
+            .occurrences
+            .iter()
+            .map(|entry| {
+                let at = entry.extent().end;
+                at..at + 1
+            })
+            .collect::<Vec<_>>();
+        for nested in [false, true] {
+            if nested {
+                source
+                    .namespace
+                    .record(super::NamespaceOccurrence::Unavailable(
+                        0..source.as_bytes().len(),
+                    ));
+            }
+            let mut output = super::WordNamespacePublicationBytes::untracked(Vec::new());
+            super::NAMESPACE_EXTENT_READS.set(0);
+            for gap in &gaps {
+                output
+                    .append_pieces(&[(Some(&source), gap.clone(), &[])])
+                    .unwrap();
+            }
+            let touched = super::NAMESPACE_EXTENT_READS.get();
+            assert!(
+                touched < COUNT * 48,
+                "{touched} envelope reads for {COUNT} disjoint gaps, nested={nested}"
+            );
+            assert_eq!(
+                output.namespace.occurrences.len(),
+                if nested { COUNT } else { 0 }
+            );
+            assert!(
+                output
+                    .namespace
+                    .occurrences
+                    .iter()
+                    .all(|v| matches!(v, super::NamespaceOccurrence::Unavailable(_)))
+            );
+            assert_eq!(output.as_bytes().len(), COUNT);
+        }
+    }
+
+    #[test]
+    fn fx355_front_splice_moves_no_suffix_rows_and_preserves_cut_envelopes() {
+        let links =
+            r#"<q:hyperlink q:anchor="t"><q:r><q:t>same</q:t></q:r></q:hyperlink>"#.repeat(192);
+        let xml = format!(r#"<q:p xmlns:q="{W_NS}">{links}</q:p>"#);
+        let input = std::sync::Arc::new(
+            format!(r#"<w:document xmlns:w="{W_NS}"><w:body>{xml}</w:body></w:document>"#)
+                .into_bytes(),
+        );
+        let frame = CT_Document::from_xml(&input).unwrap();
+        let budget = ParseCaptureWork::for_document(&frame, None, None, None, &[&input]).unwrap();
+        let p = CT_P::from_xml_fragment(xml.as_bytes()).unwrap();
+        let source = p.write_namespace_publication(&[], false, &budget).unwrap();
+        assert_eq!(source.namespace.occurrences.len(), 192);
+        for cut in [
+            0..0,
+            source.namespace.occurrences[0].extent().start + 1
+                ..source.namespace.occurrences[0].extent().start + 2,
+        ] {
+            let clone = || {
+                let mut copied = super::WordNamespacePublicationBytes::untracked(Vec::new());
+                copied
+                    .append_pieces(&[(Some(&source), 0..source.as_bytes().len(), &[])])
+                    .unwrap();
+                copied
+            };
+            let mut old = clone();
+            let replacement = clone();
+            super::NAMESPACE_ROW_MOVES.set(0);
+            old.replace_range(cut.clone(), replacement).unwrap();
+            assert_eq!(super::NAMESPACE_ROW_MOVES.get(), 0);
+            let actual = &old.namespace.occurrences;
+            assert!(
+                actual
+                    .windows(2)
+                    .all(|p| p[0].extent().start <= p[1].extent().start)
+            );
+            assert_eq!(actual.len(), if cut.is_empty() { 384 } else { 385 });
+            assert_eq!(
+                actual
+                    .iter()
+                    .filter(|r| matches!(r, super::NamespaceOccurrence::Unavailable(_)))
+                    .count(),
+                if cut.is_empty() { 0 } else { 2 }
+            );
+        }
+    }
+
+    #[test]
+    fn fx355_installed_generated_hyperlink_is_omitted_only_by_its_actual_whole_item() {
+        for authored in [false, true] {
+            let authored_w = if authored {
+                format!(r#" xmlns:w="{W_NS}""#)
+            } else {
+                String::new()
+            };
+            let fragment = format!(
+                r#"<q:p xmlns:q="{W_NS}"><q:hyperlink{authored_w} q:anchor="HdrMark"><q:r><q:t>{{{{title}}}}</q:t></q:r></q:hyperlink></q:p>"#
+            );
+            let original_part = std::sync::Arc::new(
+                format!(r#"<w:document xmlns:w="{W_NS}"><w:body>{fragment}</w:body></w:document>"#)
+                    .into_bytes(),
+            );
+            let original_model = CT_Document::from_xml(&original_part).unwrap();
+            let body = ParseCaptureWork::for_document(
+                &original_model,
+                None,
+                None,
+                None,
+                &[&original_part],
+            )
+            .unwrap();
+            let mut paragraph = CT_P::from_xml_fragment(fragment.as_bytes()).unwrap();
+            crate::placeholder::replace_prepared_occurrences(
+                &mut paragraph,
+                &[(0, 0..9, "TITLE".to_owned(), None)],
+            )
+            .unwrap();
+            let published = paragraph
+                .write_namespace_publication(&[], false, &body)
+                .unwrap();
+            // These are the complete standalone outputs of the predecessor's
+            // public CT_P parser, replacement kernel and XML writer.
+            let reference = if authored {
+                format!(
+                    r#"<w:p><w:hyperlink w:anchor="HdrMark" xmlns:w="{W_NS}"><w:r><w:t>TITLE</w:t></w:r></w:hyperlink></w:p>"#
+                )
+            } else {
+                format!(
+                    r#"<w:p><w:hyperlink xmlns:w="{W_NS}" w:anchor="HdrMark"><w:r><w:t>TITLE</w:t></w:r></w:hyperlink></w:p>"#
+                )
+            };
+            assert_eq!(published.as_bytes(), reference.as_bytes());
+            for (table, private_stage) in [(false, false), (true, false), (false, true)] {
+                let host = format!(r#"<w:document xmlns:w="{W_NS}"><w:body>"#);
+                let before = if table { "<w:tbl><w:tr><w:tc>" } else { "" };
+                let sibling = "<w:p><w:r><w:t>sibling</w:t></w:r></w:p>";
+                let after = if table {
+                    format!("{sibling}</w:tc></w:tr></w:tbl>")
+                } else {
+                    String::new()
+                };
+                let mut input = WordNamespacePublicationBytes::untracked(host.into_bytes());
+                input
+                    .append_pieces(&[
+                        (None, 0..0, before.as_bytes()),
+                        (Some(&published), 0..published.as_bytes().len(), &[]),
+                        (None, 0..0, after.as_bytes()),
+                        (None, 0..0, b"</w:body></w:document>"),
+                    ])
+                    .unwrap();
+                if private_stage {
+                    let end = input
+                        .as_bytes()
+                        .windows(b"</w:p>".len())
+                        .position(|part| part == b"</w:p>")
+                        .unwrap();
+                    input
+                        .replace_range(
+                            end..end,
+                            WordNamespacePublicationBytes::untracked(
+                                b"<w:smartTag><w:r><w:t>retained</w:t></w:r></w:smartTag>".to_vec(),
+                            ),
+                        )
+                        .unwrap();
+                }
+                if !private_stage {
+                    let data = serde_json::json!({"title":"TITLE"});
+                    let mut op = ScopedWordOperation::with_template_inputs(
+                        vec![("word/document.xml", original_part.as_slice())],
+                        Vec::new(),
+                        &data,
+                    )
+                    .unwrap();
+                    let read_source = op
+                        .compose_sources_with_namespace_publication(&[(
+                            None,
+                            0..input.as_bytes().len(),
+                            Some(&input),
+                            &[],
+                        )])
+                        .unwrap();
+                    let (frame, identity, rows) = op
+                        .source_document_with_read_identity_and_paragraph_source_roots(&read_source)
+                        .unwrap();
+                    assert!(
+                        op.document_read_identity_is_current(&read_source, &identity)
+                            .unwrap()
+                    );
+                    let (rows, groups) = rows.unwrap();
+                    assert_eq!(groups.len(), 1);
+                    let item = &frame.body.content[0];
+                    let (_, _, target) = rows[0].locate(item).unwrap();
+                    let requests = [(target, &[][..])];
+                    let (first, paragraphs, targets) = op
+                        .source_model_body_item_from_read_with_namespace_declarations(
+                            &frame,
+                            item,
+                            &read_source,
+                            0,
+                            &[],
+                            (&requests, None),
+                        )
+                        .unwrap();
+                    assert_eq!(paragraphs.len(), 1);
+                    assert!(std::ptr::eq(paragraphs[0].0, &requests[0].0));
+                    assert_eq!(
+                        targets
+                            .iter()
+                            .filter(|(_, kind, _)| *kind == "hyperlink")
+                            .count(),
+                        1
+                    );
+                    let copied = std::sync::Arc::new(op.repeat_source(&first).unwrap());
+                    assert!(
+                        op.source_model_body_item_from_read_with_namespace_declarations(
+                            &frame,
+                            item,
+                            &read_source,
+                            0,
+                            &[],
+                            (&[], Some((&copied, &[])))
+                        )
+                        .is_err()
+                    );
+                    let (second, _, _) = op
+                        .source_model_body_item_from_read_with_namespace_declarations(
+                            &frame,
+                            item,
+                            &read_source,
+                            0,
+                            &[],
+                            (&[], Some((&first, &[]))),
+                        )
+                        .unwrap();
+                    let old = std::str::from_utf8(first.as_bytes()).unwrap();
+                    let start = format!(r#"<w:hyperlink w:anchor="HdrMark" xmlns:w="{W_NS}">"#);
+                    assert_eq!(old.matches(&start).count(), 1);
+                    let expected = if authored {
+                        old.to_owned()
+                    } else {
+                        old.replacen(&start, r#"<w:hyperlink w:anchor="HdrMark">"#, 1)
+                    };
+                    assert_eq!(second.as_bytes(), expected.as_bytes());
+                    let moved =
+                        std::sync::Arc::new(std::sync::Arc::try_unwrap(first).ok().unwrap());
+                    assert!(
+                        op.source_model_body_item_from_read_with_namespace_declarations(
+                            &frame,
+                            item,
+                            &read_source,
+                            0,
+                            &[],
+                            (&[], Some((&moved, &[])))
+                        )
+                        .is_err()
+                    );
+                }
+                let part = input.freeze();
+                let mut read = part.read_document(&body).unwrap();
+                let capsule = read.pop_body_item().unwrap();
+                let copy = capsule.clone();
+                let (item, metadata) = copy.into_installed(0);
+                let (rows, groups) = metadata.unwrap();
+                assert_eq!(groups, [(0, 0..if table { 2 } else { 1 })]);
+                let (mut frame, remaining) = read.into_document();
+                assert!(remaining.unwrap().1.is_empty());
+                frame.body.content.push(std::sync::Arc::clone(&item));
+                let (session, paragraphs, targets) = frame
+                    .begin_body_item_namespace_publication(&item, &rows, &[], &body)
+                    .unwrap();
+                assert_eq!(paragraphs.len(), if table { 2 } else { 1 });
+                let old = std::str::from_utf8(session.conservative_xml())
+                    .unwrap()
+                    .to_owned();
+                let links = targets
+                    .iter()
+                    .filter(|(_, kind, _)| *kind == "hyperlink")
+                    .collect::<Vec<_>>();
+                assert_eq!(links.len(), 1);
+                if let Some((_, _, envelope)) = links.first().copied() {
+                    assert!(old[envelope.clone()].starts_with("<w:hyperlink "));
+                    assert!(old[envelope.clone()].ends_with("</w:hyperlink>"));
+                }
+                let final_output = session
+                    .finish_with_namespace_declarations(&[], &[])
+                    .unwrap();
+                let emitted = String::from_utf8(final_output.into_bytes()).unwrap();
+                let local = format!(r#" xmlns:w="{W_NS}""#);
+                let original_open = format!(r#"<w:hyperlink w:anchor="HdrMark"{local}>"#);
+                assert_eq!(old.matches(&original_open).count(), 1, "{old}");
+                let expected = if authored {
+                    old.clone()
+                } else {
+                    old.replacen(&original_open, r#"<w:hyperlink w:anchor="HdrMark">"#, 1)
+                };
+                assert_eq!(emitted, expected);
+                assert_eq!(emitted.matches("TITLE").count(), 1);
+                assert_eq!(
+                    emitted.matches("retained").count(),
+                    usize::from(private_stage)
+                );
+                assert_eq!(emitted.matches(sibling).count(), usize::from(table));
+                let (untracked, metadata) =
+                    NamespaceReadBodyItem::untracked(capsule.as_item().clone()).into_installed(0);
+                let mut independent = crate::text::WordOperationWork::empty();
+                let roots = metadata.unwrap().0;
+                frame
+                    .write_namespace_item(&untracked, &[], &roots, &mut independent, true, &body)
+                    .unwrap();
+                let unknown = frame
+                    .write_namespace_item(&untracked, &[], &roots, &mut independent, false, &body)
+                    .unwrap();
+                assert_eq!(unknown.as_bytes(), old.as_bytes());
+            }
+        }
+    }
+
+    #[test]
+    fn fx355_genuine_scalar_copies_share_a_late_body_refusal() {
+        let original = format!(r#"<q:p xmlns:q="{W_NS}"><q:hyperlink q:anchor="HdrMark"><q:r><q:t>{{{{title}}}}</q:t></q:r></q:hyperlink></q:p>"#).into_bytes();
+        let original = std::sync::Arc::new(original);
+        assert_eq!(original.len(), 159);
+        let limit = original.len().checked_mul(W_NS.len() + 64).unwrap();
+        assert_eq!(limit, 19716);
+        let frame = CT_Document::new();
+        let body = ParseCaptureWork::for_document(&frame, None, None, None, &[&original]).unwrap();
+        let status = |body: &ParseCaptureWork<'_>| {
+            let state = body.state().lock().unwrap();
+            (state.capture_limit, state.namespace_spent, state.refused)
+        };
+        assert_eq!(status(&body), (limit, 0, false));
+        let mut edit = ParagraphNamespaceTransform::from_fragment(
+            WordNamespacePublicationBytes::untracked(original.as_slice().to_vec()),
+            &body,
+        )
+        .unwrap();
+        edit.replace_prepared_occurrences(&[(0, 0..9, "TITLE".into(), None)])
+            .unwrap();
+        let output = edit.finish().unwrap();
+        assert_eq!(output.namespace.occurrences.len(), 1);
+        let complete = 0..output.as_bytes().len();
+        let prior = status(&body).1;
+        let small = std::collections::BTreeMap::from([("z0".into(), "u".into())]);
+        let copy = output
+            .close_namespaces(complete.clone(), &small, &body)
+            .unwrap();
+        assert_eq!(copy.as_bytes().len() - output.as_bytes().len(), 13);
+        assert!(
+            std::str::from_utf8(copy.as_bytes())
+                .unwrap()
+                .contains(r#" xmlns:z0="u""#)
+        );
+        assert_eq!(status(&body), (limit, prior + 13, false));
+        drop(copy);
+
+        let overhead = br#" xmlns:z1="""#.len();
+        assert_eq!(overhead, 12);
+        let size = limit.checked_sub(overhead).unwrap();
+        let large = std::collections::BTreeMap::from([("z1".into(), "u".repeat(size))]);
+        let fresh = ParseCaptureWork::for_document(&frame, None, None, None, &[&original]).unwrap();
+        let fitting = output
+            .close_namespaces(complete.clone(), &large, &fresh)
+            .unwrap();
+        assert_eq!(fitting.as_bytes().len() - output.as_bytes().len(), limit);
+        assert!(
+            std::str::from_utf8(fitting.as_bytes())
+                .unwrap()
+                .contains(r#" xmlns:z1="uuu"#)
+        );
+        assert_eq!(status(&fresh), (limit, limit, false));
+
+        let too_large = output.close_namespaces(complete.clone(), &large, &body);
+        assert!(
+            matches!(too_large,Err(OxmlError::InvalidValue(ref message)) if message==super::BODY_WORK_EXCEEDED)
+        );
+        assert_eq!(status(&body), (limit, prior + 13, true));
+        let retry = output.close_namespaces(complete, &small, &body);
+        assert!(
+            matches!(retry, Err(OxmlError::InvalidValue(ref message)) if message==super::BODY_WORK_EXCEEDED)
+        );
+        let malformed =
+            WordNamespacePublicationBytes::untracked(br#"<w:p broken="unterminated/>"#.to_vec());
+        assert!(
+            matches!(malformed.close_namespaces(0..malformed.as_bytes().len(),&small,&body),
+            Err(OxmlError::InvalidValue(ref message)) if message.starts_with("content fragment scan failed:") || message.starts_with("content fragment attribute scan failed:"))
+        );
+        assert_eq!(status(&body), (limit, prior + 13, true));
+    }
+
+    #[test]
+    fn fx355_retained_control_children_follow_their_read_and_actual_copy() {
+        let xml = format!(
+            r#"<w:document xmlns:w="{W_NS}" xmlns:x="urn:producer"><w:body><w:sdt><w:sdtPr/><w:sdtContent><x:outer><w:tbl><w:tr><w:tc><w:p><w:hyperlink w:anchor="x"><w:r><w:t>same</w:t></w:r><w:r><w:t>same</w:t></w:r></w:hyperlink></w:p></w:tc></w:tr></w:tbl><x:p/></x:outer></w:sdtContent></w:sdt></w:body></w:document>"#
+        );
+        let part = std::sync::Arc::new(xml.into_bytes());
+        let (doc, read) =
+            CT_Document::from_xml_with_paragraph_source_roots(&part, None, None).unwrap();
+        assert!(read.unwrap().0.is_empty());
+        let item = &doc.body.content[0];
+        let BodyContent::ContentControl(control) = item.as_ref() else {
+            panic!("actual control")
+        };
+        assert!(matches!(
+            control.content.as_slice(),
+            [crate::content_control::SdtContent::RawXml(_)]
+        ));
+        let body = ParseCaptureWork::for_document(&doc, None, None, None, &[&part]).unwrap();
+        let (session, _, targets) = doc
+            .begin_body_item_namespace_publication(item, &[], &[], &body)
+            .unwrap();
+        let old = std::str::from_utf8(session.conservative_xml())
+            .unwrap()
+            .to_owned();
+        let mut pairs = Vec::new();
+        for (target, kind, range) in &targets {
+            assert!(
+                old[range.clone()].starts_with(&format!("<w:{kind}")),
+                "{kind} {range:?} {old}"
+            );
+            if *kind == "r" {
+                pairs.push(target);
+            }
+        }
+        for (kind, count) in [
+            ("p", 1),
+            ("tbl", 1),
+            ("tc", 1),
+            ("sdt", 1),
+            ("hyperlink", 1),
+            ("r", 2),
+        ] {
+            assert_eq!(
+                targets.iter().filter(|(_, k, _)| *k == kind).count(),
+                count,
+                "{kind} {old}"
+            );
+        }
+        let uri = [("xmlns:g".to_owned(), "urn:a&b".to_owned())];
+        let done = session
+            .finish_with_namespace_declarations(&[], &[(pairs[1], &uri)])
+            .unwrap();
+        let expected = old.replacen(
+            "<w:r><w:t>same</w:t></w:r></w:hyperlink>",
+            r#"<w:r xmlns:g="urn:a&amp;b"><w:t>same</w:t></w:r></w:hyperlink>"#,
+            1,
+        );
+        assert_ne!(old, expected);
+        assert_eq!(done.as_bytes(), expected.as_bytes());
+        let data = serde_json::Value::Null;
+        let mut op = ScopedWordOperation::with_template_inputs(
+            vec![("word/document.xml", part.as_slice())],
+            Vec::new(),
+            &data,
+        )
+        .unwrap();
+        let reader = op
+            .source_part(
+                "word/document.xml",
+                0..part.len(),
+                &std::collections::BTreeMap::new(),
+            )
+            .unwrap();
+        let (current, rows) = op
+            .source_document_with_paragraph_source_roots(&reader)
+            .unwrap();
+        assert!(rows.unwrap().0.is_empty());
+        let item = &current.body.content[0];
+        let (first, _, receipts) = op
+            .source_model_body_item_from_read_with_namespace_declarations(
+                &current,
+                item,
+                &reader,
+                0,
+                &[],
+                (&[], None),
+            )
+            .unwrap();
+        let right = receipts
+            .iter()
+            .filter(|(_, kind, _)| *kind == "r")
+            .nth(1)
+            .unwrap();
+        let (saved, _, final_targets) = op
+            .source_model_body_item_from_read_with_namespace_declarations(
+                &current,
+                item,
+                &reader,
+                0,
+                &[],
+                (&[], Some((&first, &[(&right.0, &uri)]))),
+            )
+            .unwrap();
+        assert_eq!(saved.as_bytes(), expected.as_bytes());
+        for (_, kind, range) in &final_targets {
+            let actual = &expected[range.clone()];
+            assert!(
+                actual.starts_with(&format!("<w:{kind}")),
+                "{range:?} {actual}"
+            );
+            assert!(
+                actual.ends_with(&format!("</w:{kind}>")),
+                "{range:?} {actual}"
+            );
+        }
+        assert_eq!(final_targets.len(), targets.len());
+    }
+
+    #[test]
+    fn fx355_direct_raw_body_owner_keeps_its_actual_input_and_output() {
+        let xml = format!(
+            r#"<w:document xmlns:w="{W_NS}"><w:body><x:opaque xmlns:x="urn:foreign"><w:p><w:r/></w:p><x:p/><w:p><w:r/></w:p></x:opaque></w:body></w:document>"#
+        );
+        let part = std::sync::Arc::new(xml.into_bytes());
+        let (doc, read) =
+            CT_Document::from_xml_with_paragraph_source_roots(&part, None, None).unwrap();
+        assert!(read.unwrap().0.is_empty());
+        assert!(doc.body.root_attributes.is_none());
+        let item = &doc.body.content[0];
+        let BodyContent::RawXml(raw) = item.as_ref() else {
+            panic!("retained Body child")
+        };
+        let body = ParseCaptureWork::for_document(&doc, None, None, None, &[&part]).unwrap();
+        let (session, paragraphs, targets) = doc
+            .begin_body_item_namespace_publication(item, &[], &[], &body)
+            .unwrap();
+        assert!(paragraphs.is_empty());
+        assert_eq!(session.conservative_xml(), raw.as_slice());
+        let visible = targets
+            .iter()
+            .map(|(_, kind, span)| (*kind, &raw[span.clone()]))
+            .collect::<Vec<_>>();
+        assert_eq!(
+            visible,
+            [
+                ("p", &b"<w:p><w:r/></w:p>"[..]),
+                ("r", &b"<w:r/>"[..]),
+                ("p", &b"<w:p><w:r/></w:p>"[..]),
+                ("r", &b"<w:r/>"[..]),
+            ]
+        );
+        let declarations = [("xmlns:g".into(), "urn:a&b".into())];
+        let saved = session
+            .finish_with_namespace_declarations(&[], &[(&targets[3].0, &declarations)])
+            .unwrap();
+        let original = std::str::from_utf8(raw).unwrap();
+        let at = original.rfind("<w:r/>").unwrap() + "<w:r".len();
+        let mut expected = original.to_owned();
+        expected.insert_str(at, r#" xmlns:g="urn:a&amp;b""#);
+        assert_eq!(saved.as_bytes(), expected.as_bytes());
+    }
+
+    #[test]
+    fn fx355_retained_run_slot_places_only_its_selected_envelope() {
+        let xml = format!(
+            r#"<w:document xmlns:w="{W_NS}"><w:body><w:p><w:r><x:carrier xmlns:x="urn:foreign" xmlns:q="{W_NS}"><q:p><q:r/></q:p><x:p/><q:p><q:r/></q:p></x:carrier></w:r></w:p></w:body></w:document>"#
+        );
+        let part = std::sync::Arc::new(xml.into_bytes());
+        let (doc, rows) =
+            CT_Document::from_xml_with_paragraph_source_roots(&part, None, None).unwrap();
+        let (rows, _) = rows.unwrap();
+        let item = &doc.body.content[0];
+        let BodyContent::Paragraph(paragraph) = item.as_ref() else {
+            panic!("paragraph");
+        };
+        assert_eq!(paragraph.runs[0].extra_xml.len(), 1);
+        assert!(paragraph.runs[0].extra_xml[0].starts_with(b"<x:carrier"));
+        let body = ParseCaptureWork::for_document(&doc, None, None, None, &[&part]).unwrap();
+        let (session, _, targets) = doc
+            .begin_body_item_namespace_publication(item, &rows, &[], &body)
+            .unwrap();
+        let old = std::str::from_utf8(session.conservative_xml())
+            .unwrap()
+            .to_owned();
+        let q_runs = targets
+            .iter()
+            .filter(|(_, kind, range)| *kind == "r" && &old[range.clone()] == "<q:r/>")
+            .collect::<Vec<_>>();
+        assert_eq!(
+            q_runs.len(),
+            2,
+            "{old} {:#?}",
+            targets
+                .iter()
+                .map(|(_, k, r)| (k, &old[r.clone()]))
+                .collect::<Vec<_>>()
+        );
+        assert_eq!(
+            targets
+                .iter()
+                .filter(|(_, _, r)| &old[r.clone()] == "<x:p/>")
+                .count(),
+            0
+        );
+        let additions = [("xmlns:g".into(), "urn:a&b".into())];
+        let saved = session
+            .finish_with_namespace_declarations(&[], &[(&q_runs[1].0, &additions)])
+            .unwrap();
+        let mut expected = old.clone();
+        expected.insert_str(
+            old.rfind("<q:r/>").unwrap() + 4,
+            r#" xmlns:g="urn:a&amp;b""#,
+        );
+        assert_eq!(saved.as_bytes(), expected.as_bytes());
+
+        let data = serde_json::Value::Null;
+        let mut operation = ScopedWordOperation::with_template_inputs(
+            vec![("word/document.xml", part.as_slice())],
+            Vec::new(),
+            &data,
+        )
+        .unwrap();
+        let reader = operation
+            .source_part("word/document.xml", 0..part.len(), &Default::default())
+            .unwrap();
+        let (current, roots) = operation
+            .source_document_with_paragraph_source_roots(&reader)
+            .unwrap();
+        assert_eq!(roots.unwrap().0.len(), 1);
+        let item = &current.body.content[0];
+        let (conservative, _, tokens) = operation
+            .source_model_body_item_from_read_with_namespace_declarations(
+                &current,
+                item,
+                &reader,
+                0,
+                &[],
+                (&[], None),
+            )
+            .unwrap();
+        assert_eq!(conservative.as_bytes(), old.as_bytes());
+        let right = tokens
+            .iter()
+            .filter(|(_, kind, range)| *kind == "r" && &old[range.clone()] == "<q:r/>")
+            .nth(1)
+            .unwrap();
+        let (actual, _, final_tokens) = operation
+            .source_model_body_item_from_read_with_namespace_declarations(
+                &current,
+                item,
+                &reader,
+                0,
+                &[],
+                (&[], Some((&conservative, &[(&right.0, &additions)]))),
+            )
+            .unwrap();
+        assert_eq!(actual.as_bytes(), expected.as_bytes());
+        assert_eq!(final_tokens.len(), tokens.len());
+        assert!(final_tokens.iter().any(|(_, kind, range)| *kind == "r"
+            && &expected[range.clone()] == r#"<q:r xmlns:g="urn:a&amp;b"/>"#));
+    }
+
+    #[test]
+    fn fx355_copied_raw_run_siblings_follow_the_selected_field_segment() {
+        use crate::text::{CT_P, CT_R, CT_Text, Field, RunContent};
+        let raw =
+            format!(r#"<x:kept xmlns:x="urn:x" xmlns:q="{W_NS}"><q:r/></x:kept>"#).into_bytes();
+        let mut run = CT_R::new("");
+        run.content = vec![
+            RunContent::Text(CT_Text::new("same")),
+            RunContent::Field(Field::new("CUSTOM", "cache")),
+            RunContent::Text(CT_Text::new("same")),
+        ];
+        run.extra_xml = vec![raw.clone(), raw];
+        run.extra_xml_positions = vec![0, 3];
+        let mut paragraph = CT_P::new();
+        paragraph.runs.push(run);
+        let mut frame = CT_Document::new();
+        frame
+            .body
+            .content
+            .push(std::sync::Arc::new(BodyContent::Paragraph(Box::new(
+                paragraph,
+            ))));
+        let item = &frame.body.content[0];
+        let body = ParseCaptureWork::for_document(&frame, None, None, None, &[]).unwrap();
+        let (session, _, targets) = frame
+            .begin_body_item_namespace_publication(item, &[], &[], &body)
+            .unwrap();
+        let old = std::str::from_utf8(session.conservative_xml())
+            .unwrap()
+            .to_string();
+        let twins = targets
+            .iter()
+            .filter(|(_, kind, range)| *kind == "r" && &old[range.clone()] == "<q:r/>")
+            .collect::<Vec<_>>();
+        assert_eq!(twins.len(), 2, "{old}");
+        assert!(twins[0].2.end < old.find("cache").unwrap());
+        assert!(old.find("cache").unwrap() < twins[1].2.start);
+        let declarations = [("xmlns:k".into(), "urn:second".into())];
+        let actual = session
+            .finish_with_namespace_declarations(&[], &[(&twins[1].0, &declarations)])
+            .unwrap();
+        let mut expected = old;
+        expected.insert_str(twins[1].2.start + 4, r#" xmlns:k="urn:second""#);
+        assert_eq!(actual.as_bytes(), expected.as_bytes());
+    }
+
+    #[test]
+    fn fx355_retained_field_source_maps_the_actual_written_run_occurrences() {
+        let visible = "<w:r><w:t>same</w:t></w:r>";
+        let simple = format!(r#"<w:fldSimple w:instr=" CUSTOM ">{visible}{visible}</w:fldSimple>"#);
+        let complex = format!(
+            concat!(
+                r#"<w:r><w:fldChar w:fldCharType="begin"/></w:r>"#,
+                r#"<w:r><w:instrText> CUSTOM </w:instrText></w:r>"#,
+                r#"<w:r><w:fldChar w:fldCharType="separate"/></w:r>{0}{0}"#,
+                r#"<w:r><w:fldChar w:fldCharType="end"/></w:r>"#
+            ),
+            visible
+        );
+        for child in [simple, complex] {
+            let xml = format!(
+                r#"<w:document xmlns:w="{W_NS}"><w:body><w:p>{child}</w:p></w:body></w:document>"#
+            );
+            let frame = CT_Document::from_xml(xml.as_bytes()).unwrap();
+            let item = &frame.body.content[0];
+            let body = ParseCaptureWork::for_document(&frame, None, None, None, &[]).unwrap();
+            let (session, _, targets) = frame
+                .begin_body_item_namespace_publication(item, &[], &[], &body)
+                .unwrap();
+            let before = std::str::from_utf8(session.conservative_xml())
+                .unwrap()
+                .to_owned();
+            let pair = targets
+                .iter()
+                .filter(|(_, kind, range)| *kind == "r" && &before[range.clone()] == visible)
+                .collect::<Vec<_>>();
+            assert_eq!(pair.len(), 2, "{before}");
+            let edits = [("xmlns:k".into(), "urn:selected".into())];
+            let result = session
+                .finish_with_namespace_declarations(&[], &[(&pair[1].0, &edits)])
+                .unwrap();
+            let mut expected = before;
+            expected.insert_str(pair[1].2.start + 4, r#" xmlns:k="urn:selected""#);
+            assert_eq!(result.as_bytes(), expected.as_bytes());
+        }
+    }
+
+    #[test]
+    fn fx355_parsed_field_cache_replacement_keeps_the_two_actual_result_runs() {
+        use crate::text::{CT_R, RunContent};
+        let cached = "<w:r><w:t>original</w:t></w:r>";
+        let simple = format!("<w:fldSimple w:instr='CUSTOM'>{cached}</w:fldSimple>");
+        let complex = format!(
+            "<w:r><w:fldChar w:fldCharType='begin'/></w:r><w:r><w:instrText>CUSTOM</w:instrText></w:r><w:r><w:fldChar w:fldCharType='separate'/></w:r>{cached}<w:r><w:fldChar w:fldCharType='end'/></w:r>"
+        );
+        for xml in [simple, complex] {
+            for (dirty, locked) in [(false, false), (true, false), (false, true), (true, true)] {
+                let input = format!(
+                    "<w:document xmlns:w='{W_NS}'><w:body><w:p>{xml}</w:p></w:body></w:document>"
+                );
+                let mut frame = CT_Document::from_xml(input.as_bytes()).unwrap();
+                let BodyContent::Paragraph(p) =
+                    std::sync::Arc::make_mut(&mut frame.body.content[0])
+                else {
+                    unreachable!()
+                };
+                let field = p
+                    .runs
+                    .iter_mut()
+                    .flat_map(|r| &mut r.content)
+                    .find_map(|c| match c {
+                        RunContent::Field(f) => Some(f),
+                        _ => None,
+                    })
+                    .unwrap();
+                field
+                    .set_cached_runs(vec![CT_R::new("replacement"), CT_R::new("replacement")])
+                    .unwrap();
+                if dirty {
+                    field.dirty = Some(true);
+                }
+                if locked {
+                    field.set_locked(Some(true));
+                }
+                let budget = ParseCaptureWork::for_document(&frame, None, None, None, &[]).unwrap();
+                let (session, _, targets) = frame
+                    .begin_body_item_namespace_publication(
+                        &frame.body.content[0],
+                        &[],
+                        &[],
+                        &budget,
+                    )
+                    .unwrap();
+                let before = std::str::from_utf8(session.conservative_xml())
+                    .unwrap()
+                    .to_owned();
+                let physical_runs = before
+                    .match_indices("<w:r")
+                    .filter(|(at, _)| matches!(before.as_bytes()[at + 4], b' ' | b'>' | b'/'))
+                    .count();
+                assert_eq!(
+                    targets.iter().filter(|(_, kind, _)| *kind == "r").count(),
+                    physical_runs,
+                    "{before}"
+                );
+                let runs = targets
+                    .iter()
+                    .filter(|(_, kind, r)| {
+                        *kind == "r" && before[r.clone()].contains("<w:t>replacement</w:t>")
+                    })
+                    .collect::<Vec<_>>();
+                assert_eq!(before.matches("<w:t>replacement</w:t>").count(), 2);
+                assert_eq!(runs.len(), 2, "{before}");
+                let second = runs[1];
+                let declarations = [("xmlns:chosen".into(), "urn:second".into())];
+                let final_bytes = session
+                    .finish_with_namespace_declarations(&[], &[(&second.0, &declarations)])
+                    .unwrap();
+                let end_of_opening = second.2.start + before[second.2.clone()].find('>').unwrap();
+                let mut expected = before;
+                expected.insert_str(end_of_opening, r#" xmlns:chosen="urn:second""#);
+                assert_eq!(final_bytes.as_bytes(), expected.as_bytes());
+            }
+        }
+    }
+
+    #[test]
+    fn fx355_locked_and_legacy_result_fields_publish_all_actual_run_owners() {
+        use crate::text::{LegacyFormFieldValue, RunContent};
+        use std::sync::Arc;
+        const EQUAL: &str = "<w:r><w:t>same</w:t></w:r>";
+        let begin = "<w:r><w:fldChar w:fldCharType='begin'/></w:r>";
+        let form_begin = "<w:r><w:fldChar w:fldCharType='begin'><w:ffData><w:name w:val='Form'/><w:textInput><w:default w:val='old'/></w:textInput></w:ffData></w:fldChar></w:r>";
+        let separator = "<w:r><w:fldChar w:fldCharType='separate'/></w:r>";
+        let end = "<w:r><w:fldChar w:fldCharType='end'/></w:r>";
+        let cases = [
+            (
+                "locked-only",
+                format!(
+                    "{begin}<w:r><w:instrText>DATE</w:instrText></w:r>{separator}{EQUAL}{EQUAL}{end}"
+                ),
+            ),
+            (
+                "missing-result",
+                format!("{form_begin}<w:r><w:instrText>FORMTEXT</w:instrText></w:r>{end}"),
+            ),
+        ];
+        for (description, field_xml) in cases {
+            let xml = format!(
+                "<w:document xmlns:w='{W_NS}'><w:body><w:p>{field_xml}</w:p></w:body></w:document>"
+            );
+            let mut doc = CT_Document::from_xml(xml.as_bytes()).unwrap();
+            let BodyContent::Paragraph(p) = Arc::make_mut(&mut doc.body.content[0]) else {
+                panic!()
+            };
+            let field = p
+                .runs
+                .iter_mut()
+                .flat_map(|r| &mut r.content)
+                .find_map(|content| match content {
+                    RunContent::Field(field) => Some(field),
+                    _ => None,
+                })
+                .unwrap();
+            let wanted = if description == "locked-only" {
+                field.set_locked(Some(true));
+                "<w:t>same</w:t>"
+            } else {
+                field
+                    .set_legacy_form_value(LegacyFormFieldValue::Text("entered".to_owned()))
+                    .unwrap();
+                "<w:t>entered</w:t>"
+            };
+            let work = ParseCaptureWork::for_document(&doc, None, None, None, &[]).unwrap();
+            let (session, _, targets) = doc
+                .begin_body_item_namespace_publication(&doc.body.content[0], &[], &[], &work)
+                .unwrap();
+            let frame = std::str::from_utf8(session.conservative_xml())
+                .unwrap()
+                .to_owned();
+            let mut runs = targets
+                .iter()
+                .filter(|(_, kind, _)| *kind == "r")
+                .collect::<Vec<_>>();
+            runs.sort_by_key(|(_, _, range)| range.start);
+            let physical = frame
+                .match_indices("<w:r")
+                .filter(|(at, _)| matches!(frame.as_bytes()[at + 4], b' ' | b'>'))
+                .count();
+            let mut result_runs = runs
+                .iter()
+                .filter(|(_, _, range)| frame[range.clone()].contains(wanted));
+            let selected = result_runs.next_back();
+            let exact = if let Some((target, _, range)) = selected {
+                let attr = [("xmlns:q".to_owned(), "urn:selected".to_owned())];
+                let emitted = session
+                    .finish_with_namespace_declarations(&[], &[(target, &attr)])
+                    .unwrap();
+                let output = std::str::from_utf8(emitted.as_bytes()).unwrap();
+                let added = " xmlns:q=\"urn:selected\"";
+                output.find(added).is_some_and(|at| {
+                    at > range.start && at <= range.start + frame[range.clone()].find('>').unwrap()
+                }) && output.matches(added).count() == 1
+                    && output.replacen(added, "", 1) == frame
+            } else {
+                false
+            };
+            assert_eq!(runs.len(), physical, "{description}: {frame}");
+            assert!(exact, "{description}: {frame}");
+        }
+    }
+
+    #[test]
+    fn fx355_changed_sibling_fields_take_their_actual_route_once_per_round() {
+        let simple = "<w:fldSimple w:instr='PAGE'><w:r><w:t>stored</w:t></w:r></w:fldSimple>";
+
+        for n in [16, 32, 64] {
+            let field_xml = format!(
+                "<w:r><w:fldChar w:fldCharType='begin'/></w:r><w:r><w:instrText>QUOTE</w:instrText></w:r><w:r><w:fldChar w:fldCharType='separate'/></w:r>{}<w:r><w:fldChar w:fldCharType='end'/></w:r>",
+                simple.repeat(n)
+            );
+
+            for operation in ["held", "changed"] {
+                let xml = format!(
+                    "<w:document xmlns:w='{W_NS}'><w:body><w:p>{field_xml}</w:p></w:body></w:document>"
+                );
+                let mut doc = CT_Document::from_xml(xml.as_bytes()).unwrap();
+                let BodyContent::Paragraph(p) = std::sync::Arc::make_mut(&mut doc.body.content[0])
+                else {
+                    panic!()
+                };
+                let field = p
+                    .runs
+                    .iter_mut()
+                    .flat_map(|r| &mut r.content)
+                    .find_map(|content| match content {
+                        crate::text::RunContent::Field(field) => Some(field),
+                        _ => None,
+                    })
+                    .unwrap();
+
+                assert_eq!(field.cached_fields_in_source_order().len(), n);
+                if operation == "changed" {
+                    for i in 0..n {
+                        field.cached_field_mut(i).unwrap().set_locked(Some(true));
+                    }
+                }
+                crate::text::FIELD_ROUTE_WORK.set((0, 0));
+                let work = ParseCaptureWork::for_document(&doc, None, None, None, &[]).unwrap();
+                let (session, _, targets) = doc
+                    .begin_body_item_namespace_publication(&doc.body.content[0], &[], &[], &work)
+                    .unwrap();
+                let frame = std::str::from_utf8(session.conservative_xml())
+                    .unwrap()
+                    .to_owned();
+                let mut runs = targets
+                    .iter()
+                    .filter(|(_, kind, _)| *kind == "r")
+                    .collect::<Vec<_>>();
+                runs.sort_by_key(|(_, _, range)| range.start);
+                let physical = frame
+                    .match_indices("<w:r")
+                    .filter(|(at, _)| matches!(frame.as_bytes()[at + 4], b' ' | b'>'))
+                    .count();
+                let selected = runs.iter().rev().find(|(_, _, r)| {
+                    let range = frame[r.clone()].to_owned();
+                    range.contains("<w:t>stored</w:t>") || range.contains("<w:t>replacement</w:t>")
+                });
+                let exact = if let Some((target, _, range)) = selected {
+                    let attr = [("xmlns:q".to_owned(), "urn:selected".to_owned())];
+                    let emitted = session
+                        .finish_with_namespace_declarations(&[], &[(target, &attr)])
+                        .unwrap();
+                    let output = std::str::from_utf8(emitted.as_bytes()).unwrap();
+                    let added = " xmlns:q=\"urn:selected\"";
+                    output.find(added).is_some_and(|at| {
+                        at > range.start
+                            && at <= range.start + frame[range.clone()].find('>').unwrap()
+                    }) && output.matches(added).count() == 1
+                        && output.replacen(added, "", 1) == frame
+                } else {
+                    false
+                };
+                assert_eq!(frame.matches("<w:t>stored</w:t>").count(), n);
+                assert_eq!(runs.len(), physical);
+                assert!(exact);
+                let (recorded, selected) = crate::text::FIELD_ROUTE_WORK.get();
+                if operation == "changed" {
+                    assert_eq!(
+                        (recorded, selected),
+                        (2 * n, 2 * n),
+                        "record and use each real child once per round"
+                    );
+                } else {
+                    assert_eq!((recorded, selected), (0, 0));
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn fx355_recursive_field_source_replacements_keep_each_current_child() {
+        use crate::text::{CT_R, FieldArgument, RunContent};
+        use std::sync::Arc;
+
+        let begin = "<w:r><w:fldChar w:fldCharType='begin'/></w:r>";
+        let sep = "<w:r><w:fldChar w:fldCharType='separate'/></w:r>";
+        let end = "<w:r><w:fldChar w:fldCharType='end'/></w:r>";
+        let val = "<w:r><w:t>old</w:t></w:r>";
+        let simple = format!("<w:fldSimple w:instr='DATE'>{val}</w:fldSimple>");
+        let complex = format!("{begin}<w:r><w:instrText> DATE </w:instrText></w:r>{sep}{val}{end}");
+        let t = "<w:r><w:instrText> IF </w:instrText></w:r>";
+        let shared = r#"<w:r xmlns:x="urn:producer" x:keep="yes"><w:rPr><w:b/></w:rPr><w:t>PRE</w:t><w:fldChar w:fldCharType="begin"/><w:instrText> DATE </w:instrText><w:fldChar w:fldCharType="separate"/><w:t>old</w:t><w:fldChar w:fldCharType="end"/><w:t>POST</w:t></w:r>"#;
+        for (shape, xml) in [
+            (
+                "simple-cache-simple",
+                format!("<w:fldSimple w:instr='QUOTE'>{simple}</w:fldSimple>"),
+            ),
+            (
+                "complex-cache-simple",
+                format!("{begin}{t}{sep}{simple}{end}"),
+            ),
+            (
+                "complex-cache-complex",
+                format!("{begin}{t}{sep}{complex}{end}"),
+            ),
+            (
+                "instruction",
+                format!("{begin}{t}{complex}{sep}<w:r><w:t>outer</w:t></w:r>{end}"),
+            ),
+            (
+                "simple-shared",
+                format!("<w:fldSimple w:instr='OUTER'>{shared}</w:fldSimple>"),
+            ),
+            ("complex-shared", format!("{begin}{t}{sep}{shared}{end}")),
+            (
+                "recursive",
+                format!(
+                    "<w:fldSimple w:instr='OUTER'><w:fldSimple w:instr='INNER'>{complex}</w:fldSimple></w:fldSimple>"
+                ),
+            ),
+        ] {
+            for edit in ["hold", "typed", "scalar", "lock"] {
+                let xml = format!(
+                    "<w:document xmlns:w='http://schemas.openxmlformats.org/wordprocessingml/2006/main'><w:body><w:p>{xml}</w:p></w:body></w:document>"
+                );
+                let mut doc = CT_Document::from_xml(xml.as_bytes()).unwrap();
+                let BodyContent::Paragraph(p) = Arc::make_mut(&mut doc.body.content[0]) else {
+                    panic!()
+                };
+                let f = p
+                    .runs
+                    .iter_mut()
+                    .flat_map(|r| &mut r.content)
+                    .find_map(|v| match v {
+                        RunContent::Field(f) => Some(f),
+                        _ => None,
+                    })
+                    .unwrap();
+                assert!(f.stored_ordered_result().is_none());
+                if edit != "hold" {
+                    let child = if shape == "instruction" {
+                        f.instruction.arguments.iter_mut().find_map(|a| {
+                            if let FieldArgument::Nested(f) = a {
+                                Some(f.as_mut())
+                            } else {
+                                None
+                            }
+                        })
+                    } else {
+                        f.cached_field_mut(0)
+                    };
+                    let child = if shape == "recursive" {
+                        child.and_then(|v| v.cached_field_mut(0))
+                    } else {
+                        child
+                    };
+                    let c = child.expect("actual nested member");
+                    match edit {
+                        "typed" => c
+                            .set_cached_runs(vec![CT_R::new("new"), CT_R::new("new")])
+                            .unwrap(),
+                        "scalar" => c.cached_result = "new".into(),
+                        "lock" => c.set_locked(Some(true)),
+                        _ => unreachable!(),
+                    }
+                }
+                let work = ParseCaptureWork::for_document(&doc, None, None, None, &[]).unwrap();
+                let (session, _, targets) = doc
+                    .begin_body_item_namespace_publication(&doc.body.content[0], &[], &[], &work)
+                    .unwrap();
+                let frame = std::str::from_utf8(session.conservative_xml())
+                    .unwrap()
+                    .to_string();
+                let phys = frame
+                    .match_indices("<w:r")
+                    .filter(|(at, _)| matches!(frame.as_bytes()[at + 4], b' ' | b'>'))
+                    .count();
+                let runs = targets
+                    .iter()
+                    .filter(|(_, k, _)| *k == "r")
+                    .collect::<Vec<_>>();
+                let want = if matches!(edit, "scalar" | "typed") {
+                    "new"
+                } else {
+                    "old"
+                };
+                let needle = format!("<w:t>{want}</w:t>");
+                let chosen = runs
+                    .iter()
+                    .rev()
+                    .find(|(_, _, r)| frame[r.clone()].contains(&needle));
+                let exact = chosen.map(|(t, _, r)| {
+                    let attrs = [("xmlns:p".to_owned(), "urn:proof".to_owned())];
+                    let out = session
+                        .finish_with_namespace_declarations(&[], &[(t, &attrs)])
+                        .unwrap();
+                    let out = std::str::from_utf8(out.as_bytes()).unwrap();
+                    let added = " xmlns:p=\"urn:proof\"";
+                    out.find(added).is_some_and(|a| {
+                        a > r.start && a <= r.start + frame[r.clone()].find('>').unwrap()
+                    }) && out.replacen(added, "", 1) == frame
+                });
+                assert_eq!(runs.len(), phys, "{shape}.{edit}: {frame}");
+                assert_eq!(exact, Some(true), "{shape}.{edit}: {frame}");
+            }
+        }
+    }
+
+    #[test]
+    fn fx355_ordered_field_slots_survive_pending_and_explicit_normalization() {
+        use crate::text::RunContent;
+        let body = r#"<w:ins w:id="40" w:author="Prior"><w:sdt><w:sdtPr><w:tag w:val="kept"/></w:sdtPr><w:sdtContent><w:fldSimple w:instr=" INNER "><w:r><w:rPr><w:i/></w:rPr><w:t>stored</w:t></w:r></w:fldSimple></w:sdtContent></w:sdt></w:ins><w:del w:id="41" w:author="Prior"><w:r><w:delText>gone</w:delText></w:r></w:del>"#;
+        for (field_xml, count) in [
+            (
+                format!("<w:fldSimple w:instr='QUOTE'>{body}</w:fldSimple>"),
+                2,
+            ),
+            (
+                format!(
+                    "<w:r><w:fldChar w:fldCharType='begin'/></w:r><w:r><w:instrText>QUOTE</w:instrText></w:r><w:r><w:fldChar w:fldCharType='separate'/></w:r>{body}<w:r><w:fldChar w:fldCharType='end'/></w:r>"
+                ),
+                6,
+            ),
+        ] {
+            for operation in ["unchanged", "lock", "pending", "normalized"] {
+                let xml = format!(
+                    "<w:document xmlns:w='{W_NS}'><w:body><w:p>{field_xml}</w:p></w:body></w:document>"
+                );
+                let mut doc = CT_Document::from_xml(xml.as_bytes()).unwrap();
+                let BodyContent::Paragraph(p) = std::sync::Arc::make_mut(&mut doc.body.content[0])
+                else {
+                    panic!()
+                };
+                let field = p
+                    .runs
+                    .iter_mut()
+                    .flat_map(|r| &mut r.content)
+                    .find_map(|v| match v {
+                        RunContent::Field(f) => Some(f),
+                        _ => None,
+                    })
+                    .unwrap();
+                assert!(field.stored_ordered_result().is_some());
+                let wanted = match operation {
+                    "lock" => {
+                        field.set_locked(Some(true));
+                        "stored"
+                    }
+                    "pending" | "normalized" => {
+                        field.cached_field_mut(0).unwrap().cached_result = "replacement".into();
+                        if operation == "normalized" {
+                            field.normalize_cached_result_owner().unwrap();
+                        }
+                        "replacement"
+                    }
+                    _ => "stored",
+                };
+                let work = ParseCaptureWork::for_document(&doc, None, None, None, &[]).unwrap();
+                let (session, _, targets) = doc
+                    .begin_body_item_namespace_publication(&doc.body.content[0], &[], &[], &work)
+                    .unwrap();
+                let frame = std::str::from_utf8(session.conservative_xml())
+                    .unwrap()
+                    .to_owned();
+                let runs = targets
+                    .iter()
+                    .filter(|(_, kind, _)| *kind == "r")
+                    .collect::<Vec<_>>();
+                assert_eq!(runs.len(), count, "{operation}: {frame}");
+                let wanted = format!("<w:t>{wanted}</w:t>");
+                let (target, _, range) = runs
+                    .into_iter()
+                    .find(|(_, _, r)| frame[r.clone()].contains(&wanted))
+                    .unwrap();
+                let attrs = [("xmlns:q".to_owned(), "urn:selected".to_owned())];
+                let output = session
+                    .finish_with_namespace_declarations(&[], &[(target, &attrs)])
+                    .unwrap();
+                let output = std::str::from_utf8(output.as_bytes()).unwrap();
+                let added = " xmlns:q=\"urn:selected\"";
+                let at = output.find(added).unwrap();
+                assert!(
+                    at > range.start && at <= range.start + frame[range.clone()].find('>').unwrap()
+                );
+                assert_eq!(output.replacen(added, "", 1), frame);
+            }
+        }
+    }
+
+    #[test]
+    fn fx355_field_result_uses_the_selected_physical_cache_and_occurrence() {
+        use crate::text::{CT_P, CT_R, Field, FieldForm, RunContent};
+        for typed in [false, true] {
+            let runs = vec![CT_R::new("same"), CT_R::new("same")];
+            let mut field = Field::from_raw("CUSTOM", FieldForm::Complex, runs.clone()).unwrap();
+            if typed {
+                field.set_cached_runs(runs).unwrap();
+            }
+            // The two cloned fields share their immutable new source cache.
+            let mut paragraph = CT_P::new();
+            for occurrence in [field.clone(), field] {
+                let mut run = CT_R::new("");
+                run.content = vec![RunContent::Field(occurrence)];
+                paragraph.runs.push(run);
+            }
+            let mut frame = CT_Document::new();
+            frame
+                .body
+                .content
+                .push(std::sync::Arc::new(BodyContent::Paragraph(Box::new(
+                    paragraph,
+                ))));
+            let item = &frame.body.content[0];
+            let work = ParseCaptureWork::for_document(&frame, None, None, None, &[]).unwrap();
+            let (session, _, targets) = frame
+                .begin_body_item_namespace_publication(item, &[], &[], &work)
+                .unwrap();
+            let source = std::str::from_utf8(session.conservative_xml())
+                .unwrap()
+                .to_owned();
+            let matches = targets
+                .iter()
+                .filter(|(_, kind, range)| {
+                    *kind == "r" && &source[range.clone()] == "<w:r><w:t>same</w:t></w:r>"
+                })
+                .collect::<Vec<_>>();
+            assert_eq!(matches.len(), 4, "typed={typed} {source}");
+            let second = matches[2];
+            let declarations = [("xmlns:k".to_owned(), "urn:second".to_owned())];
+            let final_xml = session
+                .finish_with_namespace_declarations(&[], &[(&second.0, &declarations)])
+                .unwrap();
+            let mut expected = source;
+            expected.insert_str(second.2.start + 4, r#" xmlns:k="urn:second""#);
+            assert_eq!(final_xml.as_bytes(), expected.as_bytes());
+        }
+    }
+
+    #[test]
+    fn fx355_generated_field_roles_identify_each_nested_instruction_writer() {
+        use crate::text::{CT_P, CT_R, Field, FieldArgument, FieldSwitch, RunContent};
+        let mut parent = Field::new("CUSTOM", "outer");
+        let nested = Field::new("REF mark", "same");
+        parent.instruction.arguments = vec![
+            FieldArgument::Nested(Box::new(nested.clone())),
+            FieldArgument::Nested(Box::new(nested.clone())),
+        ];
+        parent.instruction.switches = vec![FieldSwitch {
+            name: "x".into(),
+            argument: Some(FieldArgument::Nested(Box::new(nested))),
+        }];
+        let mut run = CT_R::new("");
+        run.content = vec![RunContent::Field(parent)];
+        let mut paragraph = CT_P::new();
+        paragraph.runs.push(run);
+        let mut frame = CT_Document::new();
+        frame
+            .body
+            .content
+            .push(std::sync::Arc::new(BodyContent::Paragraph(Box::new(
+                paragraph,
+            ))));
+        let held = &frame.body.content[0];
+        let body = ParseCaptureWork::for_document(&frame, None, None, None, &[]).unwrap();
+        let (session, _, targets) = frame
+            .begin_body_item_namespace_publication(held, &[], &[], &body)
+            .unwrap();
+        let old = std::str::from_utf8(session.conservative_xml())
+            .unwrap()
+            .to_owned();
+        let runs = targets
+            .iter()
+            .filter(|(_, kind, _)| *kind == "r")
+            .collect::<Vec<_>>();
+        assert_eq!(runs.len(), old.matches("<w:r>").count(), "{old}");
+        assert!(
+            runs.iter()
+                .all(|(_, _, range)| old[range.clone()].starts_with("<w:r>")
+                    && old[range.clone()].ends_with("</w:r>"))
+        );
+        let equal = runs
+            .iter()
+            .filter(|(_, _, r)| old[r.clone()].contains(">same</w:t>"))
+            .collect::<Vec<_>>();
+        assert_eq!(equal.len(), 3, "{old}");
+        let selected = equal[1];
+        let declarations = [("xmlns:choice".into(), "urn:second".into())];
+        let final_bytes = session
+            .finish_with_namespace_declarations(&[], &[(&selected.0, &declarations)])
+            .unwrap();
+        let mut expected = old;
+        expected.insert_str(selected.2.start + 4, r#" xmlns:choice="urn:second""#);
+        assert_eq!(final_bytes.as_bytes(), expected.as_bytes());
+    }
+
+    #[test]
+    fn fx355_mixed_field_run_targets_the_actual_content_segment() {
+        use crate::text::{CT_P, CT_R, CT_Text, Field, RunContent};
+
+        let mut run = CT_R::new("");
+        run.content = vec![
+            RunContent::Text(CT_Text::new("same")),
+            RunContent::Field(Field::new("CUSTOM", "cached")),
+            RunContent::Text(CT_Text::new("same")),
+        ];
+        let mut paragraph = CT_P::new();
+        paragraph.runs.push(run);
+        let mut frame = CT_Document::new();
+        frame
+            .body
+            .content
+            .push(std::sync::Arc::new(BodyContent::Paragraph(Box::new(
+                paragraph,
+            ))));
+        let item = &frame.body.content[0];
+        let body = ParseCaptureWork::for_document(&frame, None, None, None, &[]).unwrap();
+        let (session, _, targets) = frame
+            .begin_body_item_namespace_publication(item, &[], &[], &body)
+            .unwrap();
+        let equal = b"<w:r><w:t>same</w:t></w:r>";
+        let pairs = targets
+            .iter()
+            .filter(|(_, kind, range)| {
+                *kind == "r" && &session.conservative_xml()[range.clone()] == equal
+            })
+            .collect::<Vec<_>>();
+        assert_eq!(pairs.len(), 2);
+        assert!(pairs[0].2.end <= pairs[1].2.start);
+        let right = [("xmlns:k".to_string(), "urn:right".to_string())];
+        let expected = r#"<w:r xmlns:k="urn:right"><w:t>same</w:t></w:r>"#;
+        let final_bytes = session
+            .finish_with_namespace_declarations(&[], &[(&pairs[1].0, &right)])
+            .unwrap();
+        let final_xml = std::str::from_utf8(final_bytes.as_bytes()).unwrap();
+        assert_eq!(final_xml.matches(expected).count(), 1, "{final_xml}");
+        assert!(final_xml.find("same").unwrap() < final_xml.find("cached").unwrap());
+        assert!(final_xml.find("cached").unwrap() < final_xml.find(expected).unwrap());
+    }
+
+    #[test]
+    fn fx355_unobserved_border_and_tab_keep_the_original_non_word_declaration() {
+        for (name, body) in [
+            ("tabs", "<w:tab w:val='left' w:pos='720'/>"),
+            ("pBdr", "<w:top w:val='single' w:sz='6'/>"),
+        ] {
+            for attrs in [
+                " xmlns:x='urn:x'",
+                " xmlns:x='urn:shadow'",
+                " x:keep='1' xmlns:x='urn:x'",
+                "",
+            ] {
+                let xml = format!(
+                    "<w:document xmlns:w='{W_NS}' xmlns:x='urn:x'><w:body><w:p><w:pPr><w:{name}{attrs}>{body}</w:{name}></w:pPr></w:p></w:body></w:document>"
+                );
+                let model = CT_Document::from_xml(xml.as_bytes()).unwrap();
+                let output = String::from_utf8(model.to_xml().unwrap()).unwrap();
+                let expected = format!("<w:{name}{attrs}>");
+                assert!(output.contains(&expected), "{expected} in {output}");
+            }
+        }
+    }
+
+    #[test]
+    fn fx355_owned_property_roots_preserve_each_physical_declaration() {
+        let own = |x: &str, y: &str| {
+            [("xmlns:x", x), ("xmlns:y", y)]
+                .into_iter()
+                .filter(|(_, v)| !v.is_empty())
+                .map(|(k, v)| (k.to_owned(), v.to_owned()))
+                .collect::<Vec<_>>()
+        };
+        for (authored_x, authored_y) in [(false, false), (true, false), (false, true), (true, true)]
+        {
+            for children in [false, true] {
+                let local_x = if authored_x {
+                    r#" xmlns:x="urn:x""#
+                } else {
+                    ""
+                };
+                let local_y = if authored_y {
+                    r#" xmlns:y="urn:y""#
+                } else {
+                    ""
+                };
+                let end = if children {
+                    "><y:nested/></x:extra>"
+                } else {
+                    "/>"
+                };
+                let xml = format!(
+                    r#"<w:p xmlns:w="{W_NS}" xmlns:x="urn:x" xmlns:y="urn:y"><w:pPr><w:keepNext/><x:extra y:key="v"{local_x}{local_y}{end}</w:pPr></w:p>"#
+                );
+                for (x, y) in [
+                    ("urn:x", "urn:y"),
+                    ("urn:x", ""),
+                    ("", "urn:y"),
+                    ("urn:x", "urn:shadow"),
+                ] {
+                    let owner = NamespaceEditedParagraph::read(xml.as_bytes()).unwrap();
+                    let (bytes, metadata) = owner.finish_with_own(&own(x, y), &[]).unwrap();
+                    metadata.unwrap();
+                    let text = std::str::from_utf8(&bytes).unwrap();
+                    let start = text
+                        .split_once("<x:extra ")
+                        .unwrap()
+                        .1
+                        .split_once('>')
+                        .unwrap()
+                        .0;
+                    assert_eq!(
+                        start.contains(r#"xmlns:x="urn:x""#),
+                        authored_x || x != "urn:x",
+                        "{xml} to {x}/{y}: {text}"
+                    );
+                    assert_eq!(
+                        start.contains(r#"xmlns:y="urn:y""#),
+                        authored_y || y != "urn:y",
+                        "{xml} to {x}/{y}: {text}"
+                    );
+                    assert!(start.contains(r#"y:key="v""#));
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn fx355_namespace_publication_modes_preserve_work_and_old_errors() {
+        let host=std::sync::Arc::new(format!(r#"<w:document xmlns:w="{W_NS}"><w:body><w:p><w:r><w:t>kept</w:t></w:r></w:p></w:body></w:document>"#).into_bytes());
+        let (frame, roots) =
+            CT_Document::from_xml_with_paragraph_source_roots(&host, None, None).unwrap();
+        let (roots, groups) = roots.unwrap();
+        assert_eq!(groups, [(0, 0..1)]);
+        let item = frame.body.content[0].as_ref();
+        let BodyContent::Paragraph(paragraph) = item else {
+            panic!("direct paragraph")
+        };
+        let body = ParseCaptureWork::for_document(&frame, None, None, None, &[&host]).unwrap();
+        let singular = || {
+            frame
+                .begin_paragraph_root_publication(
+                    ParagraphPublicationTarget::Direct(paragraph),
+                    &[],
+                )
+                .unwrap()
+        };
+        let grouped = || {
+            frame
+                .begin_body_item_namespace_publication(item, &roots, &[], &body)
+                .unwrap()
+        };
+        let first = singular();
+        let address = first.conservative_xml().as_ptr();
+        let moved = first.finish(&[]).unwrap();
+        assert_eq!(moved.as_ptr(), address);
+        let wrong = singular()
+            .finish_with_namespace_declarations(&[], &[])
+            .err()
+            .unwrap();
+        assert!(
+            matches!(wrong,OxmlError::InvalidValue(ref message) if message=="grouped namespace finish requires grouped publication session")
+        );
+        let (session, _, _) = grouped();
+        assert!(
+            matches!(session.finish(&[]),Err(OxmlError::InvalidValue(ref message)) if message=="legacy paragraph finish requires singular publication session")
+        );
+        let (session, paragraphs, targets) = grouped();
+        assert_eq!(paragraphs.len(), 1);
+        assert_eq!(
+            targets.iter().map(|(_, kind, _)| *kind).collect::<Vec<_>>(),
+            ["p", "r"]
+        );
+        let expected = session.conservative_xml().to_vec();
+        assert_eq!(targets[0].2, 0..expected.len());
+        assert_eq!(
+            &expected[targets[1].2.clone()],
+            b"<w:r><w:t>kept</w:t></w:r>"
+        );
+
+        let final_bytes = session
+            .finish_with_namespace_declarations(&[], &[])
+            .unwrap();
+        assert_eq!(final_bytes.as_bytes(), expected);
+        let declared = singular()
+            .finish(&[("xmlns:q".into(), "urn:local".into())])
+            .unwrap();
+        assert!(
+            std::str::from_utf8(&declared)
+                .unwrap()
+                .contains(r#"<w:p xmlns:q="urn:local">"#)
+        );
+        let (session, paragraphs, _) = grouped();
+        let equal = session
+            .finish_with_namespace_declarations(
+                &[(paragraphs[0].0, &[("xmlns:q".into(), "urn:local".into())])],
+                &[],
+            )
+            .unwrap();
+        assert_eq!(equal.as_bytes(), declared);
+        let (session, _, targets) = grouped();
+        let run = targets.iter().find(|(_, kind, _)| *kind == "r").unwrap();
+        let final_run = session
+            .finish_with_namespace_declarations(
+                &[],
+                &[(&run.0, &[("xmlns:q".into(), "urn:run".into())])],
+            )
+            .unwrap();
+        assert_eq!(
+            final_run.as_bytes(),
+            br#"<w:p><w:r xmlns:q="urn:run"><w:t>kept</w:t></w:r></w:p>"#
+        );
+        body.check_refusal().unwrap();
+    }
+
+    #[test]
+    fn fx355_observed_reader_forwards_section_order_and_the_existing_body_account() {
+        use crate::namespace::R_NS;
+        let xml = format!(
+            r#"<w:document xmlns:w="{W_NS}" xmlns:r="{R_NS}"><w:body><w:p><w:r><w:t>current</w:t></w:r></w:p><w:sdt><w:sdtPr/><w:sdtContent><w:p><w:pPr><w:sectPr><w:footerReference w:type="default" r:id="rF"/><w:headerReference w:type="default" r:id="rH"/></w:sectPr></w:pPr><w:r><w:t>section</w:t></w:r></w:p></w:sdtContent></w:sdt><w:sectPr/></w:body></w:document>"#
+        );
+        let source = std::sync::Arc::new(xml.into_bytes());
+        let xml = source.as_slice();
+        let empty = CT_Document::new();
+        let make_work =
+            || ParseCaptureWork::for_document(&empty, None, None, None, &[&source]).unwrap();
+        for has_order in [false, true] {
+            for has_work in [false, true] {
+                let old_work = make_work();
+                let mut old_order = None;
+                let old = CT_Document::from_xml_with_reference_order_in(
+                    xml,
+                    has_order.then_some(&mut old_order),
+                    has_work.then_some(&old_work),
+                )
+                .unwrap();
+                let work = make_work();
+                let mut order = None;
+                let (current, roots) = CT_Document::from_xml_with_paragraph_source_roots(
+                    xml,
+                    has_order.then_some(&mut order),
+                    has_work.then_some(&work),
+                )
+                .unwrap();
+                assert_eq!(current, old);
+                assert_eq!(order, old_order);
+                assert_eq!(order.is_some(), has_order);
+                if let Some((item, p, order)) = order {
+                    assert_eq!((item, p), (1, 0));
+                    assert_eq!(order.families().collect::<Vec<_>>(), [true, false]);
+                }
+                let (roots, groups) = roots.unwrap();
+                let group = groups.iter().find(|(i, _)| *i == 0).unwrap();
+                let root = &roots[group.1.start];
+                let (owner, range, _) = root.locate(&current.body.content[0]).unwrap();
+                assert!(std::sync::Arc::ptr_eq(
+                    &owner.upgrade().unwrap(),
+                    &current.body.content[0]
+                ));
+                assert_eq!(
+                    &xml[range.clone()],
+                    b"<w:p><w:r><w:t>current</w:t></w:r></w:p>"
+                );
+                assert!(
+                    root.locate(&old.body.content[0])
+                        .is_some_and(|(birth, _, _)| birth.as_ptr()
+                            != std::sync::Arc::as_ptr(&old.body.content[0]))
+                );
+                assert!(work.finish().is_ok());
+            }
+        }
+        let malformed = b"<w:broken>";
+        let old = CT_Document::from_xml_with_reference_order_in(malformed, None, None)
+            .unwrap_err()
+            .to_string();
+        let observed = CT_Document::from_xml_with_paragraph_source_roots(malformed, None, None)
+            .err()
+            .expect("old structural error");
+        assert_eq!(observed.to_string(), old);
+        let refused = make_work();
+        assert!(refused.admit_namespace(usize::MAX).is_err());
+        let old = CT_Document::from_xml_with_reference_order_in(xml, None, Some(&refused))
+            .unwrap_err()
+            .to_string();
+        let observed = CT_Document::from_xml_with_paragraph_source_roots(xml, None, Some(&refused))
+            .err()
+            .expect("sticky Body error");
+        assert_eq!(observed.to_string(), old);
+        assert!(refused.finish().is_err());
+    }
+
+    #[test]
+    fn fx355_typed_table_cell_and_control_namespace_targets_reach_their_own_openings() {
+        let xml = std::sync::Arc::new(format!(r#"<w:document xmlns:w="{W_NS}"><w:body><w:tbl><w:tr><w:tc><w:sdt><w:sdtPr/><w:sdtContent><w:p><w:r><w:t>first</w:t></w:r></w:p></w:sdtContent></w:sdt></w:tc><w:tc><w:p><w:r><w:t>second</w:t></w:r></w:p></w:tc></w:tr></w:tbl></w:body></w:document>"#).into_bytes());
+        let (doc, metadata) =
+            CT_Document::from_xml_with_paragraph_source_roots(&xml, None, None).unwrap();
+        let (rows, _) = metadata.unwrap();
+        let body = ParseCaptureWork::for_document(&doc, None, None, None, &[&xml]).unwrap();
+        let item = &doc.body.content[0];
+        let (session, paragraphs, targets) = doc
+            .begin_body_item_namespace_publication(item, &rows, &[], &body)
+            .unwrap();
+        assert_eq!(paragraphs.len(), 2);
+        let conservative = session.conservative_xml();
+        let tbl = targets.iter().find(|(_, kind, _)| *kind == "tbl").unwrap();
+        let control = targets.iter().find(|(_, kind, _)| *kind == "sdt").unwrap();
+        let cells = targets
+            .iter()
+            .filter(|(_, kind, _)| *kind == "tc")
+            .collect::<Vec<_>>();
+        assert_eq!(cells.len(), 2);
+        assert_eq!(tbl.2, 0..conservative.len());
+        for (target, expected) in [
+            (cells[0], "first"),
+            (cells[1], "second"),
+            (control, "first"),
+        ] {
+            assert!(
+                std::str::from_utf8(&conservative[target.2.clone()])
+                    .unwrap()
+                    .contains(expected)
+            );
+        }
+        let own = |value: &str| [("xmlns:k".to_string(), value.to_owned())];
+        let table_own = own("urn:table");
+        let cell_own = own("urn:cell");
+        let control_own = own("urn:sdt");
+        let saved = session
+            .finish_with_namespace_declarations(
+                &[],
+                &[
+                    (&tbl.0, &table_own),
+                    (&cells[1].0, &cell_own),
+                    (&control.0, &control_own),
+                ],
+            )
+            .unwrap();
+        let saved = std::str::from_utf8(saved.as_bytes()).unwrap();
+        assert!(
+            saved.starts_with(r#"<w:tbl xmlns:k="urn:table">"#),
+            "{saved}"
+        );
+        assert!(
+            saved.contains(r#"<w:tc><w:sdt xmlns:k="urn:sdt">"#),
+            "{saved}"
+        );
+        assert!(
+            saved.contains(r#"<w:tc xmlns:k="urn:cell"><w:p><w:r><w:t>second</w:t>"#),
+            "{saved}"
+        );
+        let data = serde_json::json!({});
+        let mut operation = ScopedWordOperation::with_template_inputs(
+            vec![("word/document.xml", xml.as_slice())],
+            Vec::new(),
+            &data,
+        )
+        .unwrap();
+        let input = WordNamespacePublicationBytes::untracked(xml.as_slice().to_vec());
+        let reader = operation
+            .compose_sources_with_namespace_publication(&[(None, 0..xml.len(), Some(&input), &[])])
+            .unwrap();
+        let (scoped, metadata) = operation
+            .source_document_with_paragraph_source_roots(&reader)
+            .unwrap();
+        assert_eq!(metadata.unwrap().0.len(), 2);
+        let item = &scoped.body.content[0];
+        let (first, _, targets) = operation
+            .source_model_body_item_from_read_with_namespace_declarations(
+                &scoped,
+                item,
+                &reader,
+                0,
+                &[],
+                (&[], None),
+            )
+            .unwrap();
+        let tbl = targets.iter().find(|(_, kind, _)| *kind == "tbl").unwrap();
+        let control = targets.iter().find(|(_, kind, _)| *kind == "sdt").unwrap();
+        let cells = targets
+            .iter()
+            .filter(|(_, kind, _)| *kind == "tc")
+            .collect::<Vec<_>>();
+        assert_eq!(cells.len(), 2);
+        let plans = [
+            (&tbl.0, &table_own[..]),
+            (&cells[1].0, &cell_own[..]),
+            (&control.0, &control_own[..]),
+        ];
+        let (final_source, _, _) = operation
+            .source_model_body_item_from_read_with_namespace_declarations(
+                &scoped,
+                item,
+                &reader,
+                0,
+                &[],
+                (&[], Some((&first, &plans))),
+            )
+            .unwrap();
+        assert_eq!(final_source.as_bytes(), saved.as_bytes());
+
+        let shared_frame = scoped.clone();
+        assert!(std::sync::Arc::ptr_eq(item, &shared_frame.body.content[0]));
+        let foreign = [("w".to_string(), "urn:foreign".to_string())];
+        let ancestors = [&foreign[..]];
+        let (reframed, _, _) = operation
+            .source_model_body_item_from_read_with_namespace_declarations(
+                &shared_frame,
+                item,
+                &reader,
+                0,
+                &ancestors,
+                (&[], Some((&first, &[]))),
+            )
+            .unwrap();
+        let actual = std::str::from_utf8(reframed.as_bytes()).unwrap();
+        assert!(
+            actual.starts_with(&format!(r#"<w:tbl xmlns:w="{W_NS}">"#)),
+            "{actual}"
+        );
+        assert!(!first.as_bytes().starts_with(b"<w:tbl xmlns:w="));
+        for (frame, ancestry) in [(&shared_frame, &[][..]), (&scoped, &ancestors[..])] {
+            let denied = operation.source_model_body_item_from_read_with_namespace_declarations(
+                frame,
+                item,
+                &reader,
+                0,
+                ancestry,
+                (&[], Some((&first, &plans))),
+            );
+            assert!(
+                matches!(denied, Err(OxmlError::InvalidValue(ref message)) if message == "namespace publication does not match the successful current scoped read")
+            );
+        }
+        // Even with no generic requests this payload was moved to a different Arc.
+        let different = std::sync::Arc::new(std::sync::Arc::try_unwrap(first).ok().unwrap());
+        let denied = operation.source_model_body_item_from_read_with_namespace_declarations(
+            &scoped,
+            item,
+            &reader,
+            0,
+            &[],
+            (&[], Some((&different, &[]))),
+        );
+        assert!(
+            matches!(denied, Err(OxmlError::InvalidValue(ref message)) if message == "namespace publication does not match the successful current scoped read")
+        );
+    }
+
+    #[test]
+    fn fx355_table_row_and_paragraph_controls_keep_their_physical_writer_paths() {
+        let xml = format!(
+            r#"<w:document xmlns:w="{W_NS}"><w:body><w:tbl><w:sdt><w:sdtPr/><w:sdtContent><w:tr><w:sdt><w:sdtPr/><w:sdtContent><w:tc><w:p><w:sdt><w:sdtPr/><w:sdtContent><w:r><w:t>inside</w:t></w:r></w:sdtContent></w:sdt></w:p></w:tc></w:sdtContent></w:sdt></w:tr></w:sdtContent></w:sdt></w:tbl></w:body></w:document>"#
+        );
+        let xml = std::sync::Arc::new(xml.into_bytes());
+        let doc = CT_Document::from_xml(&xml).unwrap();
+        let body = ParseCaptureWork::for_document(&doc, None, None, None, &[&xml]).unwrap();
+        let (session, rows, targets) = doc
+            .begin_body_item_namespace_publication(&doc.body.content[0], &[], &[], &body)
+            .unwrap();
+        assert!(rows.is_empty());
+        let source = std::str::from_utf8(session.conservative_xml()).unwrap();
+        let mut controls = targets
+            .iter()
+            .filter(|(_, kind, _)| *kind == "sdt")
+            .collect::<Vec<_>>();
+        controls.sort_by_key(|target| target.2.start);
+        assert_eq!(controls.len(), 3, "{source}");
+        for (outer, inner) in controls.iter().zip(controls.iter().skip(1)) {
+            assert!(outer.2.start < inner.2.start && inner.2.end < outer.2.end);
+        }
+        let paragraph = targets.iter().find(|(_, kind, _)| *kind == "p").unwrap();
+        assert!(controls[1].2.start < paragraph.2.start && paragraph.2.start < controls[2].2.start);
+        let table = [("xmlns:n".to_owned(), "urn:table-control".to_owned())];
+        let row = [("xmlns:n".to_owned(), "urn:row-control".to_owned())];
+        let inline = [("xmlns:n".to_owned(), "urn:inline-control".to_owned())];
+        let p = [("xmlns:n".to_owned(), "urn:generic-paragraph".to_owned())];
+        let final_bytes = session
+            .finish_with_namespace_declarations(
+                &[],
+                &[
+                    (&controls[0].0, &table),
+                    (&controls[1].0, &row),
+                    (&controls[2].0, &inline),
+                    (&paragraph.0, &p),
+                ],
+            )
+            .unwrap();
+        let output = std::str::from_utf8(final_bytes.as_bytes()).unwrap();
+        for opening in [
+            r#"<w:tbl><w:sdt xmlns:n="urn:table-control">"#,
+            r#"<w:tr><w:sdt xmlns:n="urn:row-control">"#,
+            r#"<w:tc><w:p xmlns:n="urn:generic-paragraph"><w:sdt xmlns:n="urn:inline-control">"#,
+        ] {
+            assert!(output.contains(opening), "{opening} in {output}");
+        }
+    }
+
+    #[test]
+    fn fx355_control_read_ranges_follow_accepted_nested_constructors_only() {
+        use crate::content_control::SdtContent;
+        for bom in ["", "\u{feff}"] {
+            let mut xml = format!(
+                r#"{bom}<w:document xmlns:w="{W_NS}" xmlns:q="{W_NS}"><w:body><w:sdt><w:sdtPr/><w:sdtContent>"#
+            );
+            let mut expected = Vec::new();
+            let paragraph =
+                |xml: &mut String, expected: &mut Vec<std::ops::Range<usize>>, bytes: &str| {
+                    let start = xml.len();
+                    xml.push_str(bytes);
+                    expected.push(start..xml.len());
+                };
+            paragraph(&mut xml, &mut expected, "<q:p/>");
+            xml.push_str("<w:sdt><w:sdtPr/><w:sdtContent>");
+            paragraph(
+                &mut xml,
+                &mut expected,
+                "<q:p><q:r><q:t>nested</q:t></q:r></q:p>",
+            );
+            xml.push_str("</w:sdtContent></w:sdt></w:sdtContent></w:sdt><w:tbl><w:tr><w:tc><w:sdt><w:sdtPr/><w:sdtContent>");
+            paragraph(
+                &mut xml,
+                &mut expected,
+                "<q:p><q:r><q:t>cell</q:t></q:r></q:p>",
+            );
+            xml.push_str(r#"</w:sdtContent></w:sdt></w:tc><w:tc/></w:tr></w:tbl><w:sdt><w:sdtPr><w:id w:val="invalid"/></w:sdtPr><w:sdtContent><q:p/></w:sdtContent></w:sdt></w:body></w:document>"#);
+            let old = CT_Document::from_xml(xml.as_bytes()).unwrap();
+            let check = |frame: CT_Document, rows: ParagraphSourceRoots| {
+                assert_eq!(frame, old);
+                let BodyContent::ContentControl(outer) = frame.body.content[0].as_ref() else {
+                    panic!("accepted body control")
+                };
+                let SdtContent::ContentControl(nested) = &outer.content[1] else {
+                    panic!("accepted nested control")
+                };
+                let SdtContent::Paragraph(inner_p) = &nested.content[0] else {
+                    panic!("actual inner paragraph")
+                };
+                assert_eq!(inner_p.text(), "nested");
+                let BodyContent::Table(table) = frame.body.content[1].as_ref() else {
+                    panic!("accepted table")
+                };
+                let crate::table::CellContent::ContentControl(cell_sdt) =
+                    &table.rows[0].cells[0].content[0]
+                else {
+                    panic!("accepted cell control")
+                };
+                let SdtContent::Paragraph(cell_p) = &cell_sdt.content[0] else {
+                    panic!("actual cell control paragraph")
+                };
+                assert_eq!(cell_p.text(), "cell");
+                assert_eq!(table.rows[0].cells.len(), 2);
+                assert!(matches!(
+                    frame.body.content[2].as_ref(),
+                    BodyContent::RawXml(_)
+                ));
+                let (roots, groups) = rows;
+                assert_eq!(groups, [(0, 0..2), (1, 2..3)]);
+                for (index, group) in groups {
+                    for slot in group {
+                        let (owner, range, target) =
+                            roots[slot].locate(&frame.body.content[index]).unwrap();
+                        assert_eq!(range, &expected[slot]);
+                        assert!(std::sync::Arc::ptr_eq(
+                            &owner.upgrade().unwrap(),
+                            &frame.body.content[index]
+                        ));
+                        assert!(
+                            roots[slot]
+                                .locate(&old.body.content[index])
+                                .is_some_and(|(birth, _, _)| birth.as_ptr()
+                                    != std::sync::Arc::as_ptr(&old.body.content[index]))
+                        );
+                        match target {
+                            ParagraphPublicationTarget::ControlParagraph { control, paragraph } => {
+                                assert!(std::ptr::eq(control, outer.as_ref()));
+                                if slot == 1 {
+                                    assert!(std::ptr::eq(paragraph, inner_p));
+                                }
+                            }
+                            ParagraphPublicationTarget::TableControlParagraph {
+                                table: actual_table,
+                                control,
+                                paragraph,
+                            } => {
+                                assert!(std::ptr::eq(actual_table, table.as_ref()));
+                                assert!(std::ptr::eq(control, cell_sdt));
+                                assert!(std::ptr::eq(paragraph, cell_p));
+                            }
+                            _ => panic!("incorrect owner for physical control range"),
+                        }
+                    }
+                }
+            };
+            let (frame, rows) =
+                CT_Document::from_xml_with_paragraph_source_roots(xml.as_bytes(), None, None)
+                    .unwrap();
+            check(frame, rows.unwrap());
+            let data = serde_json::json!({});
+            let mut operation = ScopedWordOperation::with_template_inputs(
+                vec![("word/document.xml", xml.as_bytes())],
+                Vec::new(),
+                &data,
+            )
+            .unwrap();
+            let input = WordNamespacePublicationBytes::untracked(xml.as_bytes().to_vec());
+            let source = operation
+                .compose_sources_with_namespace_publication(&[(
+                    None,
+                    0..xml.len(),
+                    Some(&input),
+                    &[],
+                )])
+                .unwrap();
+            let (frame, rows) = operation
+                .source_document_with_paragraph_source_roots(&source)
+                .unwrap();
+            check(frame, rows.unwrap());
+        }
+    }
+
+    #[test]
+    fn fx355_nested_paragraph_publication_requires_the_actual_enclosing_control() {
+        use crate::content_control::SdtContent;
+        let raw = format!(
+            r#"<w:document xmlns:w="{W_NS}"><w:body><w:sdt><w:sdtPr/><w:sdtContent><w:sdt><w:sdtPr/><w:sdtContent><w:p><w:r><w:t>nested</w:t></w:r></w:p></w:sdtContent></w:sdt></w:sdtContent></w:sdt></w:body></w:document>"#
+        );
+        let frame = CT_Document::from_xml(raw.as_bytes()).unwrap();
+        let BodyContent::ContentControl(outer) = frame.body.content[0].as_ref() else {
+            panic!("outer body control")
+        };
+        let SdtContent::ContentControl(inner) = &outer.content[0] else {
+            panic!("inner control")
+        };
+        let SdtContent::Paragraph(paragraph) = &inner.content[0] else {
+            panic!("same nested paragraph")
+        };
+        let target = ParagraphPublicationTarget::ControlParagraph {
+            control: outer,
+            paragraph,
+        };
+        let session = frame.begin_paragraph_root_publication(target, &[]).unwrap();
+        let xml = session
+            .finish(&[("xmlns:k".into(), "urn:inner".into())])
+            .unwrap();
+        let written = std::str::from_utf8(&xml).unwrap();
+        assert_eq!(written.matches("<w:sdt>").count(), 2);
+        assert!(written.contains(r#"<w:p xmlns:k="urn:inner"><w:r><w:t>nested</w:t>"#));
+        let detached = outer.clone();
+        let foreign = ParagraphPublicationTarget::ControlParagraph {
+            control: &detached,
+            paragraph,
+        };
+        assert!(
+            matches!(frame.begin_paragraph_root_publication(foreign,&[]),Err(OxmlError::InvalidValue(message)) if message=="paragraph publication target was not uniquely written")
+        );
+    }
+
+    #[test]
+    fn fx355_original_paragraph_groups_bind_direct_and_table_cells_at_their_push() {
+        let paragraph = "<w:p><w:r><w:t>same</w:t></w:r></w:p>";
+        let xml = format!(
+            r#"<w:document xmlns:w="{W_NS}"><w:body><w:p/><w:tbl><w:tr><w:tc>{paragraph}{paragraph}</w:tc><w:tc/></w:tr></w:tbl></w:body></w:document>"#
+        );
+        let (mut doc, metadata) =
+            CT_Document::from_xml_with_paragraph_source_roots(xml.as_bytes(), None, None).unwrap();
+        let (rows, groups) = metadata.unwrap();
+        assert_eq!(groups, [(0, 0..1), (1, 1..3)]);
+        let (owner, range, target) = rows[0].locate(&doc.body.content[0]).unwrap();
+        assert!(std::sync::Weak::ptr_eq(
+            owner,
+            &std::sync::Arc::downgrade(&doc.body.content[0])
+        ));
+        assert_eq!(&xml[range.clone()], "<w:p/>");
+        assert!(matches!(target, ParagraphPublicationTarget::Direct(_)));
+        for (at, root) in rows[1..].iter().enumerate() {
+            let (_, range, target) = root.locate(&doc.body.content[1]).unwrap();
+            assert_eq!(&xml[range.clone()], paragraph);
+            assert!(
+                matches!(target, ParagraphPublicationTarget::TableCell { row: 0, cell: 0, content, .. } if content == at)
+            );
+            assert!(root.locate(&doc.body.content[0]).is_none());
+        }
+        assert_eq!(rows[1].range.end, rows[2].range.start);
+        let cloned = doc.body.content[1].as_ref().clone();
+        assert!(
+            rows[1]
+                .locate(&cloned)
+                .is_some_and(|(birth, _, _)| !std::ptr::eq(birth.as_ptr(), &cloned))
+        );
+        let _ = doc.body.get_mut(1).unwrap();
+        assert!(rows[1].locate(&doc.body.content[1]).is_some_and(
+            |(birth, _, _)| birth.as_ptr() != std::sync::Arc::as_ptr(&doc.body.content[1])
+        ));
+        assert!(rows[0].locate(&doc.body.content[0]).is_some());
+
+        let namespace = NamespaceTranscript::default();
+        let original_part = std::sync::Arc::new(xml.as_bytes().to_vec());
+        let account =
+            ParseCaptureWork::for_document(&doc, None, None, None, &[&original_part]).unwrap();
+        let mut owned = NamespaceDocumentRead::read(xml.as_bytes(), &namespace, &account).unwrap();
+        assert_eq!(owned.document().body.content.len(), 2);
+        let shared = std::sync::Arc::clone(&owned.document().body.content[1]);
+        let table = owned.pop_body_item().unwrap();
+        assert!(matches!(table.as_item(), BodyContent::Table(_)));
+        let sibling = table.clone();
+        let (first, first_rows) = table.into_installed(4);
+        let (second, second_rows) = sibling.into_installed(7);
+        let (first_rows, first_groups) = first_rows.unwrap();
+        let (second_rows, second_groups) = second_rows.unwrap();
+        assert_eq!(first_groups, [(4, 0..2)]);
+        assert_eq!(second_groups, [(7, 0..2)]);
+        assert!(first_rows[0].locate(&first).is_some());
+        assert!(
+            first_rows[0]
+                .locate(&shared)
+                .is_some_and(|(birth, _, _)| birth.as_ptr() != std::sync::Arc::as_ptr(&shared))
+        );
+        assert!(
+            first_rows[0]
+                .locate(&second)
+                .is_some_and(|(birth, _, _)| birth.as_ptr() != std::sync::Arc::as_ptr(&second))
+        );
+        assert!(second_rows[0].locate(&second).is_some());
+        let (remaining, roots) = owned.into_document();
+        let (remaining_roots, remaining_groups) = roots.unwrap();
+        assert_eq!(remaining_groups, [(0, 0..1)]);
+        assert!(
+            remaining_roots[0]
+                .locate(&remaining.body.content[0])
+                .is_some()
+        );
+        let (_, absent) =
+            NamespaceReadBodyItem::untracked(first.as_ref().clone()).into_installed(4);
+        assert_eq!(absent.unwrap().1.len(), 0);
+    }
+
+    #[test]
     fn body_spans_match_existing_to_xml_on_current_fixtures() {
         let mut empty = CT_Document::new();
         assert!(empty.body.sect_pr.is_some());
@@ -42945,6 +48764,7 @@ mod tests {
         };
         let capture = operation.body_capture_work();
         let mut parse_context = super::WordParseContext {
+            namespace_read: None,
             cursor: Some(cursor),
             capture: Some(&capture),
         };
@@ -45381,6 +51201,59 @@ mod tests {
             None
         );
         assert_eq!(other.field_work.original_input_state_for_test(), (0, 0, 0));
+    }
+
+    #[test]
+    fn fx355_scoped_namespace_composition_spends_the_original_field_allowance() {
+        let xml = format!(
+            r#"<w:p xmlns:w="{W_NS}"><w:fldSimple w:instr="CUSTOM"><w:r><w:t>cache</w:t></w:r></w:fldSimple></w:p>"#
+        );
+        let mut operation = super::ScopedWordOperation::new(xml.as_bytes());
+        let source = operation.source(0..xml.len(), &Default::default()).unwrap();
+        let paragraph = operation.source_paragraph(&source).unwrap();
+        operation
+            .field_work
+            .register_original_fields(paragraph.writer_field_roots())
+            .unwrap();
+        let initial = operation.field_work.original_input_state_for_test();
+        let bytes: usize = source
+            .publication
+            .lock()
+            .unwrap()
+            .fields
+            .iter()
+            .map(|range| range.len())
+            .sum();
+        assert!(bytes > 0 && bytes < xml.len());
+        let ordinary = super::WordNamespacePublicationBytes::untracked(b" ".to_vec());
+        let combined = operation
+            .compose_sources_with_namespace_publication(&[
+                (Some(&source), 0..xml.len(), None, &[]),
+                (None, 0..1, Some(&ordinary), &[]),
+            ])
+            .unwrap();
+        assert_eq!(combined.as_bytes(), [xml.as_bytes(), b" "].concat());
+        assert_eq!(
+            operation.field_work.original_input_state_for_test(),
+            initial
+        );
+        operation
+            .field_work
+            .reserve_publication_copy(initial.0.checked_sub(bytes).unwrap())
+            .unwrap();
+        let retry = [(Some(&combined), 0..combined.as_bytes().len(), None, &[][..])];
+        assert!(
+            operation
+                .compose_sources_with_namespace_publication(&retry)
+                .is_err()
+        );
+        assert!(operation.field_work.resource_refused());
+        assert!(
+            operation
+                .compose_sources_with_namespace_publication(&retry)
+                .is_err()
+        );
+        assert_eq!(combined.as_bytes(), [xml.as_bytes(), b" "].concat());
     }
 
     #[test]

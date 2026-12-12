@@ -3106,13 +3106,10 @@ impl<'a> Cell<'a> {
                 None
             }
         }) {
-            Paragraph { inner: paragraph }.set_text(text)?;
+            Paragraph::detached(paragraph).set_text(text)?;
         } else {
             let mut paragraph = CT_P::new();
-            Paragraph {
-                inner: &mut paragraph,
-            }
-            .set_text(text)?;
+            Paragraph::detached(&mut paragraph).set_text(text)?;
             self.inner
                 .content
                 .insert(0, CellContent::Paragraph(paragraph));
@@ -3130,7 +3127,7 @@ impl<'a> Cell<'a> {
         self.inner.content.push(CellContent::Paragraph(p));
         let para = self.inner.content.last_mut().unwrap();
         if let CellContent::Paragraph(p) = para {
-            Paragraph { inner: p }
+            Paragraph::detached(p)
         } else {
             unreachable!()
         }
@@ -3210,7 +3207,7 @@ impl<'a> Cell<'a> {
             .paragraphs_mut()
             .into_iter()
             .nth(index)
-            .map(|inner| Paragraph { inner })
+            .map(Paragraph::detached)
     }
 
     /// Set cell width.
@@ -5290,6 +5287,7 @@ mod tests {
             paragraph.set_right_to_left(true);
             paragraph.mark().set_bold(true);
         }
+        drop(paragraph);
         document
     }
 

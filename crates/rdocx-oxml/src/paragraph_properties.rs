@@ -568,6 +568,134 @@ const PPR_SECTION_SLOT: u8 = 34;
 const PPR_CHANGE_SLOT: u8 = 35;
 const PPR_END_SLOT: u8 = 36;
 
+/// A single contiguous generated attribute interval carried by a real merge.
+pub(crate) struct PropertyOpeningCopy {
+    input: std::ops::Range<usize>,
+    pub(crate) output: std::ops::Range<usize>,
+}
+
+impl PropertyOpeningCopy {
+    fn new(input: std::ops::Range<usize>) -> Self {
+        Self {
+            input,
+            output: 0..0,
+        }
+    }
+
+    pub(crate) fn copied(&mut self, range: std::ops::Range<usize>, output_start: usize) {
+        if !self.input.is_empty() && range.start <= self.input.start && self.input.end <= range.end
+        {
+            self.output = (output_start + self.input.start - range.start)
+                ..(output_start + self.input.end - range.start);
+        }
+    }
+}
+
+/// Only the property parser and performing clone may bind these raw allocations.
+#[derive(Clone)]
+pub(crate) struct PropertyChildNamespace {
+    address: usize,
+    slot: usize,
+    pub(crate) inserted: std::ops::Range<usize>,
+}
+
+type PropertyReadBindings<'a> = (&'a [(String, String)], Option<&'a [(String, String)]>);
+
+impl PropertyChildNamespace {
+    pub(crate) fn member<'p>(&self, paragraph: &'p crate::text::CT_P) -> Option<&'p Vec<u8>> {
+        let raw = paragraph.properties.as_ref()?.revision_xml.get(self.slot)?;
+        (raw.as_ptr().addr() == self.address).then_some(raw)
+    }
+
+    pub(crate) fn rebind_clone(
+        &mut self,
+        old: &crate::text::CT_P,
+        new: &crate::text::CT_P,
+    ) -> bool {
+        if self.member(old).is_none() {
+            return false;
+        }
+        self.bind_copied_member(new)
+    }
+
+    pub(crate) fn bind_copied_member(&mut self, new: &crate::text::CT_P) -> bool {
+        let Some(raw) = new
+            .properties
+            .as_ref()
+            .and_then(|ppr| ppr.revision_xml.get(self.slot))
+        else {
+            return false;
+        };
+        self.address = raw.as_ptr().addr();
+        true
+    }
+}
+
+#[derive(Default)]
+pub(crate) struct PropertyChildSources {
+    pub(crate) rows: Vec<PropertyChildNamespace>,
+    pub(crate) pending: Option<std::io::ErrorKind>,
+}
+
+impl PropertyChildSources {
+    fn close(
+        opening: &BytesStart<'_>,
+        raw: &[u8],
+        bindings: &[(String, String)],
+        observation: Option<&mut Self>,
+    ) -> Result<Vec<u8>> {
+        let Some(observation) = observation else {
+            return crate::text::raw_with_external_bindings(raw, bindings);
+        };
+        let mut inserted = 0..0;
+        let (closed, _, _) = crate::text::raw_with_external_bindings_observed(
+            raw,
+            bindings,
+            None,
+            None,
+            None,
+            Some(&mut inserted),
+        )?;
+        // The entered branches keep the produced Vec through pending/positioned
+        // insertion. A modeled carrier can be removed only in final cleanup.
+        let holds_declaration = !inserted.is_empty()
+            || opening
+                .attributes()
+                .with_checks(false)
+                .flatten()
+                .any(|attribute| {
+                    let key = attribute.key.as_ref();
+                    key == b"xmlns" || key.starts_with(b"xmlns:")
+                });
+        if observation.pending.is_none() && holds_declaration {
+            if observation.rows.try_reserve(1).is_err() {
+                observation.pending = Some(std::io::ErrorKind::OutOfMemory);
+            } else {
+                observation.rows.push(PropertyChildNamespace {
+                    address: closed.as_ptr().addr(),
+                    slot: usize::MAX,
+                    inserted,
+                });
+            }
+        }
+        Ok(closed)
+    }
+
+    fn finish(&mut self, properties: &CT_PPr) {
+        self.rows.sort_unstable_by_key(|row| row.address);
+        for (slot, raw) in properties.revision_xml.iter().enumerate() {
+            if let Ok(index) = self
+                .rows
+                .binary_search_by_key(&raw.as_ptr().addr(), |row| row.address)
+            {
+                self.rows[index].slot = slot;
+            }
+        }
+        self.rows.retain(|row| row.slot != usize::MAX);
+        self.rows.sort_unstable_by_key(|row| row.slot);
+    }
+}
+
 fn record_ppr_modeled(
     ppr: &mut CT_PPr,
     pending_raw: &mut Vec<Vec<u8>>,
@@ -1101,10 +1229,31 @@ impl CT_PPr {
         word_prefixes: &[String],
         owner_bindings: &[(String, String)],
         consumer_bindings: Option<&[(String, String)]>,
+        ordinary: Option<&mut Option<std::ops::Range<usize>>>,
+        styles: Option<&mut crate::styles::StylesLayerObservation>,
+        reference_order: Option<&mut Option<crate::document::SectionReferenceOrder>>,
+    ) -> Result<Self> {
+        Self::from_xml_with_property_sources(
+            reader,
+            word_prefixes,
+            (owner_bindings, consumer_bindings),
+            ordinary,
+            styles,
+            reference_order,
+            None,
+        )
+    }
+
+    pub(crate) fn from_xml_with_property_sources(
+        reader: &mut Reader<&[u8]>,
+        word_prefixes: &[String],
+        bindings: PropertyReadBindings<'_>,
         mut ordinary: Option<&mut Option<std::ops::Range<usize>>>,
         mut styles: Option<&mut crate::styles::StylesLayerObservation>,
         mut reference_order: Option<&mut Option<crate::document::SectionReferenceOrder>>,
+        mut sources: Option<&mut PropertyChildSources>,
     ) -> Result<Self> {
+        let (owner_bindings, consumer_bindings) = bindings;
         if let Some(output) = &mut ordinary {
             **output = None;
         }
@@ -1229,8 +1378,12 @@ impl CT_PPr {
                         let captured = capture_element(reader, e);
                         reader.config_mut().trim_text_start = trim_start;
                         reader.config_mut().trim_text_end = trim_end;
-                        let raw =
-                            crate::text::raw_with_external_bindings(&captured?, &tabs_bindings)?;
+                        let raw = PropertyChildSources::close(
+                            e,
+                            &captured?,
+                            &tabs_bindings,
+                            sources.as_deref_mut(),
+                        )?;
                         let occurrence = occurrences[PPR_BORDER_SLOT as usize] - 1;
                         let frame = styles.as_deref_mut().map(|observation| {
                             observation.begin_property(
@@ -1275,9 +1428,11 @@ impl CT_PPr {
                         );
                     } else if is_word_element(name.as_ref(), b"tabs", &prefixes) {
                         let original_body = *reader.get_ref();
-                        let raw = crate::text::raw_with_external_bindings(
+                        let raw = PropertyChildSources::close(
+                            e,
                             &capture_element(reader, e)?,
                             &tabs_bindings,
+                            sources.as_deref_mut(),
                         )?;
                         let occurrence = occurrences[PPR_TABS_SLOT as usize] - 1;
                         let frame = styles.as_deref_mut().map(|observation| {
@@ -1394,15 +1549,21 @@ impl CT_PPr {
                             record_ppr_raw_at(&mut ppr, raw, PPR_CHANGE_SLOT, 0);
                         }
                     } else if matches_local_name(name.as_ref(), b"pPrChange") {
-                        let raw = crate::text::raw_with_external_bindings(
+                        let raw = PropertyChildSources::close(
+                            e,
                             &capture_element(reader, e)?,
                             owner_bindings,
+                            sources.as_deref_mut(),
                         )?;
                         pending_raw.push(raw);
                     } else if let Some(slot) = ppr_toggle_slot(name.as_ref(), &prefixes) {
                         let captured = capture_element(reader, e)?;
-                        let raw =
-                            crate::text::raw_with_external_bindings(&captured, owner_bindings)?;
+                        let raw = PropertyChildSources::close(
+                            e,
+                            &captured,
+                            owner_bindings,
+                            sources.as_deref_mut(),
+                        )?;
                         if toggle_element_is_explicitly_empty(&captured)? {
                             let value = parse_word_toggle(e, &prefixes)?;
                             if let Some(field) = ppr_toggle_field_mut(&mut ppr, slot) {
@@ -1423,9 +1584,11 @@ impl CT_PPr {
                             record_ppr_raw_at(&mut ppr, raw, slot, occurrence);
                         }
                     } else {
-                        let raw = crate::text::raw_with_external_bindings(
+                        let raw = PropertyChildSources::close(
+                            e,
                             &capture_element(reader, e)?,
                             owner_bindings,
+                            sources.as_deref_mut(),
                         )?;
                         if let Some(slot) = ppr_schema_slot(name.as_ref(), &prefixes) {
                             let occurrence = if slot == PPR_JUSTIFICATION_SLOT {
@@ -1447,9 +1610,11 @@ impl CT_PPr {
                         styles_slot = Some(slot);
                     }
                     if is_word_element(name.as_ref(), b"pBdr", &prefixes) {
-                        let raw = crate::text::raw_with_external_bindings(
+                        let raw = PropertyChildSources::close(
+                            e,
                             &capture_empty_element(e)?,
                             &tabs_bindings,
+                            sources.as_deref_mut(),
                         )?;
                         let occurrence = occurrences[PPR_BORDER_SLOT as usize] - 1;
                         let frame = styles.as_deref_mut().map(|observation| {
@@ -1479,9 +1644,11 @@ impl CT_PPr {
                             modeled_attribute_carrier_occurrence(occurrence),
                         );
                     } else if is_word_element(name.as_ref(), b"tabs", &prefixes) {
-                        let raw = crate::text::raw_with_external_bindings(
+                        let raw = PropertyChildSources::close(
+                            e,
                             &capture_empty_element(e)?,
                             &tabs_bindings,
+                            sources.as_deref_mut(),
                         )?;
                         let occurrence = occurrences[PPR_TABS_SLOT as usize] - 1;
                         let frame = styles.as_deref_mut().map(|observation| {
@@ -1616,9 +1783,11 @@ impl CT_PPr {
                         }
                         toggle_carrier_required[slot as usize] =
                             toggle_has_unsupported_attributes(e, &prefixes)?;
-                        let raw = crate::text::raw_with_external_bindings(
+                        let raw = PropertyChildSources::close(
+                            e,
                             &capture_empty_element(e)?,
                             owner_bindings,
+                            sources.as_deref_mut(),
                         )?;
                         record_modeled_toggle_candidate(
                             &mut ppr.revision_xml,
@@ -1662,9 +1831,11 @@ impl CT_PPr {
                         // modeled toggles keep theirs.
                         let value = get_word_val_attr(e, &prefixes)?;
                         if value.is_none() || toggle_has_unsupported_attributes(e, &prefixes)? {
-                            let raw = crate::text::raw_with_external_bindings(
+                            let raw = PropertyChildSources::close(
+                                e,
                                 &capture_empty_element(e)?,
                                 owner_bindings,
+                                sources.as_deref_mut(),
                             )?;
                             let occurrence = occurrences[PPR_CNF_STYLE_SLOT as usize] - 1;
                             if value.is_some() {
@@ -1741,14 +1912,18 @@ impl CT_PPr {
                             record_ppr_raw_at(&mut ppr, raw, PPR_CHANGE_SLOT, 0);
                         }
                     } else if matches_local_name(name.as_ref(), b"pPrChange") {
-                        pending_raw.push(crate::text::raw_with_external_bindings(
+                        pending_raw.push(PropertyChildSources::close(
+                            e,
                             &capture_empty_element(e)?,
                             owner_bindings,
+                            sources.as_deref_mut(),
                         )?);
                     } else {
-                        let raw = crate::text::raw_with_external_bindings(
+                        let raw = PropertyChildSources::close(
+                            e,
                             &capture_empty_element(e)?,
                             owner_bindings,
+                            sources.as_deref_mut(),
                         )?;
                         if let Some(slot) = ppr_schema_slot(name.as_ref(), &prefixes) {
                             record_ppr_raw_at(&mut ppr, raw, slot, 0);
@@ -1810,6 +1985,9 @@ impl CT_PPr {
 
         if let Some(output) = ordinary {
             *output = selected_style;
+        }
+        if let Some(sources) = sources {
+            sources.finish(&ppr);
         }
         Ok(ppr)
     }
@@ -2085,6 +2263,41 @@ impl CT_PPr {
         Ok(())
     }
 
+    pub(crate) fn replace_observed_tabs(
+        &mut self,
+        tabs: Option<CT_Tabs>,
+        forced_occurrence: Option<usize>,
+        rows: &mut [PropertyChildNamespace],
+    ) -> Result<()> {
+        let Some(slot) = self.modeled_source_index(PPR_TABS_SLOT) else {
+            self.tabs = tabs;
+            return Ok(());
+        };
+        let original = &self.revision_xml[slot];
+        let origin = rows
+            .iter_mut()
+            .find(|row| row.slot == slot && row.address == original.as_ptr().addr());
+        let mut copied = origin
+            .as_ref()
+            .map(|row| PropertyOpeningCopy::new(row.inserted.clone()));
+        let merged = crate::numbering::merge_tabs_source_observed_with_copy(
+            original,
+            tabs.as_ref(),
+            forced_occurrence,
+            None,
+            None,
+            copied.as_mut(),
+        )?;
+        let parsed = CT_Tabs::from_source_xml(&merged)?;
+        if let (Some(origin), Some(copied)) = (origin, copied) {
+            origin.address = merged.as_ptr().addr();
+            origin.inserted = copied.output;
+        }
+        self.revision_xml[slot] = merged;
+        self.tabs = (!parsed.tabs.is_empty()).then_some(parsed);
+        Ok(())
+    }
+
     pub fn to_xml<W: std::io::Write>(&self, writer: &mut Writer<W>) -> Result<()> {
         self.write_xml_role(writer, crate::text::XmlWriteRole::Publication, None)
     }
@@ -2115,8 +2328,28 @@ impl CT_PPr {
         source_context: Option<&[(&str, &str)]>,
         emission: Option<&crate::text::FieldXmlEmission>,
         positioned: bool,
-        mut styles: Option<&mut crate::styles::StylesWriterObservation<'_>>,
+        styles: Option<&mut crate::styles::StylesWriterObservation<'_>>,
     ) -> Result<()> {
+        self.write_xml_role_with_property_sources(
+            writer,
+            (role, source_context),
+            emission,
+            positioned,
+            styles,
+            None,
+        )
+    }
+
+    pub(crate) fn write_xml_role_with_property_sources<W: std::io::Write>(
+        &self,
+        writer: &mut Writer<W>,
+        binding_context: (crate::text::XmlWriteRole, Option<&[(&str, &str)]>),
+        emission: Option<&crate::text::FieldXmlEmission>,
+        positioned: bool,
+        mut styles: Option<&mut crate::styles::StylesWriterObservation<'_>>,
+        sources: Option<&[PropertyChildNamespace]>,
+    ) -> Result<()> {
+        let (role, source_context) = binding_context;
         if self.is_empty_in(positioned) {
             return Ok(());
         }
@@ -2171,6 +2404,7 @@ impl CT_PPr {
                     capture: None,
                 },
                 styles.as_deref_mut(),
+                sources,
             );
         }
 
@@ -3244,8 +3478,12 @@ impl CT_PPr {
                 emission,
                 capture: None,
             };
-            for raw in &self.revision_xml {
-                context.write_ppr_raw(writer, raw)?;
+            for (index, raw) in self.revision_xml.iter().enumerate() {
+                context.write_ppr_child(
+                    writer,
+                    raw,
+                    property_child_generated(sources, index, raw),
+                )?;
             }
         }
         if let Some(change) = &self.change {
@@ -3745,12 +3983,30 @@ fn write_justification<W: std::io::Write>(
     start.write(writer, true)
 }
 
+// None is the unobserved legacy writer. An observed missing member has no
+// authority to remove any declaration held by this raw.
+fn property_child_generated(
+    sources: Option<&[PropertyChildNamespace]>,
+    index: usize,
+    raw: &[u8],
+) -> Option<std::ops::Range<usize>> {
+    let rows = sources?;
+    Some(
+        rows.binary_search_by_key(&index, |row| row.slot)
+            .ok()
+            .map(|i| &rows[i])
+            .filter(|row| row.address == raw.as_ptr().addr())
+            .map_or(0..0, |row| row.inserted.clone()),
+    )
+}
+
 fn write_ppr_with_positioned_raw<W: std::io::Write>(
     writer: &mut Writer<W>,
     generated: &[u8],
     ppr: &CT_PPr,
     context: &crate::text::PropertyReplayContext<'_>,
     mut styles: Option<&mut crate::styles::StylesWriterObservation<'_>>,
+    sources: Option<&[PropertyChildNamespace]>,
 ) -> Result<()> {
     let owner = styles.as_deref_mut().and_then(|observer| {
         observer
@@ -3819,11 +4075,11 @@ fn write_ppr_with_positioned_raw<W: std::io::Write>(
                 write_ppr_raw_before(
                     writer,
                     ppr,
-                    &raw_order,
-                    &mut raw_index,
+                    (&raw_order, &mut raw_index),
                     (slot, occurrences[slot as usize]),
                     context,
                     styles.as_deref_mut(),
+                    sources,
                 )?;
                 let end = crate::text::generated_subtree_end(&mut reader, element.name().as_ref())?;
                 let styles_start = styles.as_ref().map(|observer| observer.position.get());
@@ -3847,11 +4103,11 @@ fn write_ppr_with_positioned_raw<W: std::io::Write>(
                 write_ppr_raw_before(
                     writer,
                     ppr,
-                    &raw_order,
-                    &mut raw_index,
+                    (&raw_order, &mut raw_index),
                     (slot, occurrences[slot as usize]),
                     context,
                     styles.as_deref_mut(),
+                    sources,
                 )?;
                 let styles_start = styles.as_ref().map(|observer| observer.position.get());
                 if slot == PPR_CNF_STYLE_SLOT
@@ -3942,14 +4198,18 @@ fn write_ppr_with_positioned_raw<W: std::io::Write>(
                 write_ppr_raw_before(
                     writer,
                     ppr,
-                    &raw_order,
-                    &mut raw_index,
+                    (&raw_order, &mut raw_index),
                     (PPR_END_SLOT, 0),
                     context,
                     styles.as_deref_mut(),
+                    sources,
                 )?;
                 while let Some(index) = raw_order.get(raw_index).copied() {
-                    context.write_ppr_raw(writer, &ppr.revision_xml[index])?;
+                    context.write_ppr_child(
+                        writer,
+                        &ppr.revision_xml[index],
+                        property_child_generated(sources, index, &ppr.revision_xml[index]),
+                    )?;
                     raw_index += 1;
                 }
                 if let Some(emission) = emission {
@@ -3999,12 +4259,13 @@ fn write_ppr_with_positioned_raw<W: std::io::Write>(
 fn write_ppr_raw_before<W: std::io::Write>(
     writer: &mut Writer<W>,
     ppr: &CT_PPr,
-    raw_order: &[usize],
-    raw_index: &mut usize,
+    cursor: (&[usize], &mut usize),
     before: (u8, usize),
     context: &crate::text::PropertyReplayContext<'_>,
     mut styles: Option<&mut crate::styles::StylesWriterObservation<'_>>,
+    sources: Option<&[PropertyChildNamespace]>,
 ) -> Result<()> {
+    let (raw_order, raw_index) = cursor;
     let role = context.role;
     let emission = context.emission;
     while let Some(index) = raw_order.get(*raw_index).copied() {
@@ -4057,16 +4318,23 @@ fn write_ppr_raw_before<W: std::io::Write>(
                 )
             });
             let result: Result<()> = (|| {
-                let merged = CT_PBdr::merge_source_observed(
+                let mut copied = property_child_generated(sources, index, &ppr.revision_xml[index])
+                    .map(PropertyOpeningCopy::new);
+                let merged = CT_PBdr::merge_source_with_opening(
                     &ppr.revision_xml[index],
                     &ppr.revision_xml[selected_index],
                     ppr.borders.as_deref(),
                     selected_index == index,
                     emission,
                     selected_styles.as_deref_mut(),
+                    copied.as_mut(),
                 )?;
                 context.check_raw(&merged)?;
-                let raw = crate::text::without_publication_word_declaration(&merged, role)?;
+                let raw = if let Some(copied) = copied {
+                    crate::text::place_observed_property(&merged, copied.output, role)?
+                } else {
+                    crate::text::without_publication_word_declaration(&merged, role)?
+                };
                 let _transport = emission
                     .map(|emission| emission.prepaid_xml_transport(&raw))
                     .transpose()?;
@@ -4098,7 +4366,9 @@ fn write_ppr_raw_before<W: std::io::Write>(
             && raw_is_modeled_attribute_carrier(ppr.revision_xml_positions[index])
         {
             if ppr.modeled_source_index(PPR_TABS_SLOT) == Some(index) || ppr.tabs.is_none() {
-                let merged = crate::numbering::merge_tabs_source_observed(
+                let mut copied = property_child_generated(sources, index, &ppr.revision_xml[index])
+                    .map(PropertyOpeningCopy::new);
+                let merged = crate::numbering::merge_tabs_source_observed_with_copy(
                     &ppr.revision_xml[index],
                     ppr.tabs.as_ref(),
                     None,
@@ -4108,9 +4378,14 @@ fn write_ppr_raw_before<W: std::io::Write>(
                     } else {
                         None
                     },
+                    copied.as_mut(),
                 )?;
                 context.check_raw(&merged)?;
-                let raw = crate::text::without_publication_word_declaration(&merged, role)?;
+                let raw = if let Some(copied) = copied {
+                    crate::text::place_observed_property(&merged, copied.output, role)?
+                } else {
+                    crate::text::without_publication_word_declaration(&merged, role)?
+                };
                 let _transport = emission
                     .map(|emission| emission.prepaid_xml_transport(&raw))
                     .transpose()?;
@@ -4128,10 +4403,18 @@ fn write_ppr_raw_before<W: std::io::Write>(
                     );
                 }
             } else {
-                context.write_ppr_raw(writer, &ppr.revision_xml[index])?;
+                context.write_ppr_child(
+                    writer,
+                    &ppr.revision_xml[index],
+                    property_child_generated(sources, index, &ppr.revision_xml[index]),
+                )?;
             }
         } else {
-            context.write_ppr_raw(writer, &ppr.revision_xml[index])?;
+            context.write_ppr_child(
+                writer,
+                &ppr.revision_xml[index],
+                property_child_generated(sources, index, &ppr.revision_xml[index]),
+            )?;
         }
         *raw_index += 1;
     }

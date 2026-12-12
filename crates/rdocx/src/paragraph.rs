@@ -917,7 +917,126 @@ pub fn auto_line_spacing(multiple: f64) -> Twips {
 
 /// A mutable reference to a paragraph in a document.
 pub struct Paragraph<'a> {
-    pub(crate) inner: &'a mut CT_P,
+    pub(crate) inner: ParagraphStorage<'a>,
+}
+
+pub(crate) enum ParagraphStorage<'a> {
+    Borrowed(&'a mut CT_P),
+    Observed(&'a mut rdocx_oxml::document::NamespaceEditedParagraph),
+    Control(Option<rdocx_oxml::document::ParagraphCowEdit<'a>>),
+}
+
+impl ParagraphStorage<'_> {
+    fn runs_mut(&mut self) -> &mut Vec<CT_R> {
+        match self {
+            Self::Observed(paragraph) => paragraph.runs_mut(),
+            other => &mut other.runs,
+        }
+    }
+
+    fn borders_mut(&mut self) -> &mut Option<Box<CT_PBdr>> {
+        match self {
+            Self::Observed(paragraph) => paragraph.borders_mut(),
+            other => &mut other.properties.get_or_insert_default().borders,
+        }
+    }
+
+    fn install_tabs(
+        &mut self,
+        mut candidate: CT_PPr,
+        forced: Option<usize>,
+    ) -> rdocx_oxml::Result<()> {
+        match self {
+            Self::Observed(paragraph) => paragraph.replace_tabs(candidate.tabs, forced),
+            other => {
+                candidate.refresh_tabs_source(forced)?;
+                other.properties = Some(candidate);
+                Ok(())
+            }
+        }
+    }
+
+    fn replace_accepted_run(
+        &mut self,
+        path: &AcceptedRunPath,
+        replacement: CT_R,
+    ) -> rdocx_oxml::Result<bool> {
+        match self {
+            Self::Borrowed(paragraph) => paragraph.replace_accepted_run(path, replacement),
+            Self::Observed(paragraph) => paragraph
+                .untracked_paragraph_mut()
+                .replace_accepted_run(path, replacement),
+            Self::Control(guard) => guard
+                .as_mut()
+                .expect("live paragraph edit")
+                .replace_accepted_run(path, replacement),
+        }
+    }
+    fn remove_accepted_run(&mut self, path: &AcceptedRunPath) -> rdocx_oxml::Result<()> {
+        match self {
+            Self::Borrowed(paragraph) => paragraph.remove_accepted_run(path),
+            Self::Observed(paragraph) => paragraph
+                .untracked_paragraph_mut()
+                .remove_accepted_run(path),
+            Self::Control(guard) => guard
+                .as_mut()
+                .expect("live paragraph edit")
+                .remove_accepted_run(path),
+        }
+    }
+    fn insert_bookmark_start(&mut self, index: usize, id: i32, name: &str) -> bool {
+        match self {
+            Self::Borrowed(paragraph) => paragraph.insert_bookmark_start(index, id, name),
+            Self::Observed(paragraph) => paragraph
+                .untracked_paragraph_mut()
+                .insert_bookmark_start(index, id, name),
+            Self::Control(guard) => guard
+                .as_mut()
+                .expect("live paragraph edit")
+                .insert_bookmark_start(index, id, name),
+        }
+    }
+    fn insert_bookmark_end(&mut self, index: usize, id: i32) -> bool {
+        match self {
+            Self::Borrowed(paragraph) => paragraph.insert_bookmark_end(index, id),
+            Self::Observed(paragraph) => paragraph
+                .untracked_paragraph_mut()
+                .insert_bookmark_end(index, id),
+            Self::Control(guard) => guard
+                .as_mut()
+                .expect("live paragraph edit")
+                .insert_bookmark_end(index, id),
+        }
+    }
+}
+impl std::ops::Deref for ParagraphStorage<'_> {
+    type Target = CT_P;
+    fn deref(&self) -> &CT_P {
+        match self {
+            Self::Borrowed(paragraph) => paragraph,
+            Self::Observed(paragraph) => paragraph.paragraph(),
+            Self::Control(guard) => guard.as_ref().expect("live paragraph edit").paragraph(),
+        }
+    }
+}
+impl std::ops::DerefMut for ParagraphStorage<'_> {
+    fn deref_mut(&mut self) -> &mut CT_P {
+        match self {
+            Self::Borrowed(paragraph) => paragraph,
+            Self::Observed(paragraph) => paragraph.untracked_paragraph_mut(),
+            Self::Control(guard) => guard
+                .as_mut()
+                .expect("live paragraph edit")
+                .untracked_paragraph_mut(),
+        }
+    }
+}
+impl Drop for Paragraph<'_> {
+    fn drop(&mut self) {
+        if let ParagraphStorage::Control(edit) = &mut self.inner {
+            drop(edit.take());
+        }
+    }
 }
 
 impl<'a> Paragraph<'a> {
@@ -925,7 +1044,9 @@ impl<'a> Paragraph<'a> {
     /// before it is placed.
     #[doc(hidden)]
     pub fn detached(inner: &'a mut CT_P) -> Self {
-        Self { inner }
+        Self {
+            inner: ParagraphStorage::Borrowed(inner),
+        }
     }
 
     /// Get the combined text of all runs, with the text of the runs inside
@@ -959,7 +1080,7 @@ impl<'a> Paragraph<'a> {
     /// both ends of such a range are in the paragraph, both go with the
     /// tracked change they mark. On error the paragraph is unchanged.
     pub fn set_text(&mut self, text: &str) -> crate::Result<()> {
-        let anchors = RangeAnchors::scan(self.inner)?;
+        let anchors = RangeAnchors::scan(&self.inner)?;
         let mut paragraph = CT_P::new();
         paragraph.properties = self.inner.properties.clone();
         paragraph.extra_xml = self
@@ -1045,7 +1166,11 @@ impl<'a> Paragraph<'a> {
             }];
             paragraph.runs.push(reference);
         }
-        *self.inner = paragraph;
+        if let ParagraphStorage::Observed(owner) = &mut self.inner {
+            owner.replace_content_preserving_properties(paragraph);
+        } else {
+            *self.inner = paragraph;
+        }
         Ok(())
     }
 
@@ -1064,6 +1189,7 @@ impl<'a> Paragraph<'a> {
 
     /// Get a mutable equation by equation index.
     pub fn equation_mut(&mut self, index: usize) -> Option<&mut OfficeMath> {
+        self.inner.equations.get(index)?;
         self.inner
             .equations
             .get_mut(index)
@@ -1094,14 +1220,14 @@ impl<'a> Paragraph<'a> {
             id,
             custom_mark: None,
         }];
-        self.inner.runs.push(r);
+        self.inner.runs_mut().push(r);
     }
 
     /// Add a run with the given text and return a mutable reference for chaining.
     pub fn add_run(&mut self, text: &str) -> Run<'_> {
-        self.inner.runs.push(CT_R::new(text));
+        self.inner.runs_mut().push(CT_R::new(text));
         Run {
-            inner: self.inner.runs.last_mut().unwrap(),
+            inner: self.inner.runs_mut().last_mut().unwrap(),
         }
     }
 
@@ -1119,7 +1245,7 @@ impl<'a> Paragraph<'a> {
             vec![CT_R::new(phonetic)],
             vec![CT_R::new(base)],
         ))];
-        self.inner.runs.push(run);
+        self.inner.runs_mut().push(run);
         self.rubies().count() - 1
     }
 
@@ -1141,6 +1267,7 @@ impl<'a> Paragraph<'a> {
 
     /// Get one direct ruby annotation mutably by ordinal.
     pub fn ruby_mut(&mut self, index: usize) -> Option<&mut CT_Ruby> {
+        self.ruby(index)?;
         self.inner
             .runs
             .iter_mut()
@@ -1155,7 +1282,7 @@ impl<'a> Paragraph<'a> {
 
     /// Descriptive coordinates of the `ruby_index`-th direct ruby annotation.
     pub fn ruby_position(&self, ruby_index: usize) -> Option<RubyPosition> {
-        direct_ruby_position(self.inner, ruby_index)
+        direct_ruby_position(&self.inner, ruby_index)
     }
 
     /// Split one base run inside the ruby located at `position` at a Unicode
@@ -1176,19 +1303,26 @@ impl<'a> Paragraph<'a> {
                 "ruby position does not name an accepted run in this paragraph".into(),
             ));
         };
-        if !matches!(
-            run.content.get(position.content_index),
-            Some(RunContent::Ruby(_))
-        ) {
+        let Some(RunContent::Ruby(original)) = run.content.get(position.content_index) else {
             return Err(crate::Error::Other(format!(
                 "content slot {} is not a ruby annotation",
                 position.content_index
             )));
-        }
+        };
+        let original_count = original.base_runs().len();
         let mut candidate = run.clone();
         let boundary = candidate
             .split_ruby_base_run(position.content_index, base_index, literal_offset)
             .map_err(|error| crate::Error::Other(error.to_string()))?;
+        if !position
+            .run_path
+            .segments()
+            .iter()
+            .any(|segment| matches!(segment, AcceptedRunPathSegment::Revision(_)))
+            && matches!(&candidate.content[position.content_index],RunContent::Ruby(after) if after.base_runs().len()==original_count)
+        {
+            return Ok(boundary);
+        }
         if !self
             .inner
             .replace_accepted_run(&position.run_path, candidate)?
@@ -1209,9 +1343,9 @@ impl<'a> Paragraph<'a> {
             .and_then(|properties| properties.rpr.clone());
         let mut run = CT_R::new(text);
         run.properties = properties;
-        self.inner.runs.push(run);
+        self.inner.runs_mut().push(run);
         Run {
-            inner: self.inner.runs.last_mut().unwrap(),
+            inner: self.inner.runs_mut().last_mut().unwrap(),
         }
     }
 
@@ -1219,14 +1353,14 @@ impl<'a> Paragraph<'a> {
     pub fn add_line_break(&mut self) {
         let mut run = CT_R::new("");
         run.content = vec![RunContent::Break(BreakType::Line)];
-        self.inner.runs.push(run);
+        self.inner.runs_mut().push(run);
     }
 
     /// Add a tab in its own run.
     pub(crate) fn add_tab(&mut self) {
         let mut run = CT_R::new("");
         run.content = vec![RunContent::Tab];
-        self.inner.runs.push(run);
+        self.inner.runs_mut().push(run);
     }
 
     /// Append an inline picture run using an existing document relationship.
@@ -1237,7 +1371,7 @@ impl<'a> Paragraph<'a> {
         let drawing = CT_Drawing::inline(inline);
         let mut run = CT_R::new("");
         run.content = vec![RunContent::Drawing(drawing)];
-        self.inner.runs.push(run);
+        self.inner.runs_mut().push(run);
         self.inner
             .runs
             .last_mut()
@@ -1271,7 +1405,7 @@ impl<'a> Paragraph<'a> {
             style_id: Some("Hyperlink".into()),
             ..Default::default()
         });
-        self.inner.runs.push(run);
+        self.inner.runs_mut().push(run);
         self.inner.hyperlinks.push(HyperlinkSpan {
             rel_id: Some(relationship_id.to_string()),
             anchor: None,
@@ -1284,7 +1418,7 @@ impl<'a> Paragraph<'a> {
             preserved_raw_before: None,
         });
         Ok(Run {
-            inner: self.inner.runs.last_mut().unwrap(),
+            inner: self.inner.runs_mut().last_mut().unwrap(),
         })
     }
 
@@ -1305,7 +1439,7 @@ impl<'a> Paragraph<'a> {
             style_id: Some("Hyperlink".into()),
             ..Default::default()
         });
-        self.inner.runs.push(run);
+        self.inner.runs_mut().push(run);
         self.inner.hyperlinks.push(HyperlinkSpan {
             rel_id: None,
             anchor: Some(anchor.to_owned()),
@@ -1318,7 +1452,7 @@ impl<'a> Paragraph<'a> {
             preserved_raw_before: None,
         });
         Run {
-            inner: self.inner.runs.last_mut().unwrap(),
+            inner: self.inner.runs_mut().last_mut().unwrap(),
         }
     }
 
@@ -1465,10 +1599,26 @@ impl<'a> Paragraph<'a> {
             .get(run_index)
             .cloned()
             .ok_or_else(|| crate::Error::Other("run index out of range".to_owned()))?;
+        let unchanged_boundary = paragraph.accepted_run(&path).is_some_and(|run| {
+            offset == 0
+                || offset
+                    == run
+                        .content
+                        .iter()
+                        .map(|item| match item {
+                            RunContent::Text(text) | RunContent::DeletedText(text) => {
+                                text.text.chars().count()
+                            }
+                            _ => 0,
+                        })
+                        .sum::<usize>()
+        });
         let boundary = paragraph
             .split_accepted_run(&path, run_index, offset)
             .map_err(|error| crate::Error::Other(error.to_string()))?;
-        *self.inner = paragraph;
+        if !unchanged_boundary {
+            *self.inner = paragraph;
+        }
         Ok(boundary)
     }
 
@@ -1523,7 +1673,23 @@ impl<'a> Paragraph<'a> {
 
     /// Set or clear direct paragraph alignment.
     pub fn set_alignment_value(&mut self, align: Option<Alignment>) {
-        if align.is_none() && self.inner.properties.is_none() {
+        if let ParagraphStorage::Observed(owner) = &mut self.inner {
+            owner.set_alignment_value(align.map(Alignment::to_st_jc));
+            return;
+        }
+        if let ParagraphStorage::Control(edit) = &mut self.inner {
+            edit.as_mut()
+                .expect("live paragraph edit")
+                .set_alignment_value(align.map(Alignment::to_st_jc));
+            return;
+        }
+        if align.is_none()
+            && self
+                .inner
+                .properties
+                .as_ref()
+                .is_none_or(|ppr| ppr.jc.is_none())
+        {
             return;
         }
         self.ensure_ppr().jc = align.map(Alignment::to_st_jc);
@@ -1542,7 +1708,13 @@ impl<'a> Paragraph<'a> {
 
     /// Set or clear the paragraph style ID in place.
     pub fn set_style_value(&mut self, style_id: Option<&str>) {
-        if style_id.is_none() && self.inner.properties.is_none() {
+        if style_id.is_none()
+            && self
+                .inner
+                .properties
+                .as_ref()
+                .is_none_or(|ppr| ppr.style_id.is_none())
+        {
             return;
         }
         self.ensure_ppr().style_id = style_id.map(str::to_owned);
@@ -1573,7 +1745,13 @@ impl<'a> Paragraph<'a> {
         if numbering.is_some_and(|(_, level)| level > 8) {
             return false;
         }
-        if numbering.is_none() && self.inner.properties.is_none() {
+        if numbering.is_none()
+            && self
+                .inner
+                .properties
+                .as_ref()
+                .is_none_or(|ppr| ppr.num_id.is_none() && ppr.num_ilvl.is_none())
+        {
             return true;
         }
         let ppr = self.ensure_ppr();
@@ -1595,7 +1773,13 @@ impl<'a> Paragraph<'a> {
 
     /// Set or clear direct space before the paragraph.
     pub fn set_space_before_value(&mut self, length: Option<Length>) {
-        if length.is_none() && self.inner.properties.is_none() {
+        if length.is_none()
+            && self
+                .inner
+                .properties
+                .as_ref()
+                .is_none_or(|ppr| ppr.space_before.is_none())
+        {
             return;
         }
         self.ensure_ppr().space_before = length.map(Length::as_twips);
@@ -1614,7 +1798,13 @@ impl<'a> Paragraph<'a> {
 
     /// Set or clear direct space after the paragraph.
     pub fn set_space_after_value(&mut self, length: Option<Length>) {
-        if length.is_none() && self.inner.properties.is_none() {
+        if length.is_none()
+            && self
+                .inner
+                .properties
+                .as_ref()
+                .is_none_or(|ppr| ppr.space_after.is_none())
+        {
             return;
         }
         self.ensure_ppr().space_after = length.map(Length::as_twips);
@@ -1633,7 +1823,13 @@ impl<'a> Paragraph<'a> {
 
     /// Set or clear direct left indentation.
     pub fn set_indent_left_value(&mut self, length: Option<Length>) {
-        if length.is_none() && self.inner.properties.is_none() {
+        if length.is_none()
+            && self
+                .inner
+                .properties
+                .as_ref()
+                .is_none_or(|ppr| ppr.ind_left.is_none())
+        {
             return;
         }
         self.ensure_ppr().ind_left = length.map(Length::as_twips);
@@ -1652,7 +1848,13 @@ impl<'a> Paragraph<'a> {
 
     /// Set or clear direct right indentation.
     pub fn set_indent_right_value(&mut self, length: Option<Length>) {
-        if length.is_none() && self.inner.properties.is_none() {
+        if length.is_none()
+            && self
+                .inner
+                .properties
+                .as_ref()
+                .is_none_or(|ppr| ppr.ind_right.is_none())
+        {
             return;
         }
         self.ensure_ppr().ind_right = length.map(Length::as_twips);
@@ -1717,7 +1919,13 @@ impl<'a> Paragraph<'a> {
 
     /// Set or clear direct keep-with-next formatting.
     pub fn set_keep_with_next_value(&mut self, val: Option<bool>) {
-        if val.is_none() && self.inner.properties.is_none() {
+        if val.is_none()
+            && self
+                .inner
+                .properties
+                .as_ref()
+                .is_none_or(|ppr| ppr.keep_next.is_none())
+        {
             return;
         }
         self.ensure_ppr().keep_next = val;
@@ -1736,7 +1944,13 @@ impl<'a> Paragraph<'a> {
 
     /// Set or clear direct keep-together formatting.
     pub fn set_keep_together_value(&mut self, val: Option<bool>) {
-        if val.is_none() && self.inner.properties.is_none() {
+        if val.is_none()
+            && self
+                .inner
+                .properties
+                .as_ref()
+                .is_none_or(|ppr| ppr.keep_lines.is_none())
+        {
             return;
         }
         self.ensure_ppr().keep_lines = val;
@@ -1755,7 +1969,13 @@ impl<'a> Paragraph<'a> {
 
     /// Set or clear direct page-break-before formatting.
     pub fn set_page_break_before_value(&mut self, val: Option<bool>) {
-        if val.is_none() && self.inner.properties.is_none() {
+        if val.is_none()
+            && self
+                .inner
+                .properties
+                .as_ref()
+                .is_none_or(|ppr| ppr.page_break_before.is_none())
+        {
             return;
         }
         self.ensure_ppr().page_break_before = val;
@@ -1774,7 +1994,13 @@ impl<'a> Paragraph<'a> {
 
     /// Set or clear direct widow-control formatting.
     pub fn set_widow_control_value(&mut self, val: Option<bool>) {
-        if val.is_none() && self.inner.properties.is_none() {
+        if val.is_none()
+            && self
+                .inner
+                .properties
+                .as_ref()
+                .is_none_or(|ppr| ppr.widow_control.is_none())
+        {
             return;
         }
         self.ensure_ppr().widow_control = val;
@@ -1801,6 +2027,14 @@ impl<'a> Paragraph<'a> {
 
     /// Clear direct line spacing.
     pub fn clear_line_spacing(&mut self) {
+        if self
+            .inner
+            .properties
+            .as_ref()
+            .is_none_or(|ppr| ppr.line_spacing.is_none() && ppr.line_rule.is_none())
+        {
+            return;
+        }
         if let Some(ppr) = self.inner.properties.as_mut() {
             ppr.line_spacing = None;
             ppr.line_rule = None;
@@ -1860,7 +2094,7 @@ impl<'a> Paragraph<'a> {
             extra_attributes: Vec::new(),
             source_xml: None,
         };
-        self.ensure_ppr().borders = Some(Box::new(CT_PBdr {
+        *self.inner.borders_mut() = Some(Box::new(CT_PBdr {
             top: Some(edge.clone()),
             bottom: Some(edge.clone()),
             left: Some(edge.clone()),
@@ -1910,8 +2144,8 @@ impl<'a> Paragraph<'a> {
             source_xml: None,
         };
         let borders = self
-            .ensure_ppr()
-            .borders
+            .inner
+            .borders_mut()
             .get_or_insert_with(|| Box::new(CT_PBdr::default()));
         borders.bottom = Some(edge);
     }
@@ -1957,8 +2191,8 @@ impl<'a> Paragraph<'a> {
             source_xml: None,
         };
         let borders = self
-            .ensure_ppr()
-            .borders
+            .inner
+            .borders_mut()
             .get_or_insert_with(|| Box::new(CT_PBdr::default()));
         borders.left = Some(edge);
     }
@@ -2118,7 +2352,13 @@ impl<'a> Paragraph<'a> {
 
     /// Set or clear direct logical leading-edge indentation.
     pub fn set_indent_start_value(&mut self, length: Option<Length>) {
-        if length.is_none() && self.inner.properties.is_none() {
+        if length.is_none()
+            && self
+                .inner
+                .properties
+                .as_ref()
+                .is_none_or(|ppr| ppr.ind_start.is_none())
+        {
             return;
         }
         self.ensure_ppr().ind_start = length.map(Length::as_twips);
@@ -2137,7 +2377,13 @@ impl<'a> Paragraph<'a> {
 
     /// Set or clear direct logical trailing-edge indentation.
     pub fn set_indent_end_value(&mut self, length: Option<Length>) {
-        if length.is_none() && self.inner.properties.is_none() {
+        if length.is_none()
+            && self
+                .inner
+                .properties
+                .as_ref()
+                .is_none_or(|ppr| ppr.ind_end.is_none())
+        {
             return;
         }
         self.ensure_ppr().ind_end = length.map(Length::as_twips);
@@ -2145,7 +2391,13 @@ impl<'a> Paragraph<'a> {
 
     /// Set or clear the direct hanging indentation.
     pub fn set_hanging_indent_value(&mut self, length: Option<Length>) {
-        if length.is_none() && self.inner.properties.is_none() {
+        if length.is_none()
+            && self
+                .inner
+                .properties
+                .as_ref()
+                .is_none_or(|ppr| ppr.ind_hanging.is_none())
+        {
             return;
         }
         self.ensure_ppr().ind_hanging = length.map(Length::as_twips);
@@ -2164,7 +2416,13 @@ impl<'a> Paragraph<'a> {
 
     /// Set or clear direct mirrored indentation.
     pub fn set_mirror_indents_value(&mut self, val: Option<bool>) {
-        if val.is_none() && self.inner.properties.is_none() {
+        if val.is_none()
+            && self
+                .inner
+                .properties
+                .as_ref()
+                .is_none_or(|ppr| ppr.mirror_indents.is_none())
+        {
             return;
         }
         self.ensure_ppr().mirror_indents = val;
@@ -2183,7 +2441,13 @@ impl<'a> Paragraph<'a> {
 
     /// Set or clear the direct document-grid right indentation adjustment.
     pub fn set_adjust_right_indent_value(&mut self, val: Option<bool>) {
-        if val.is_none() && self.inner.properties.is_none() {
+        if val.is_none()
+            && self
+                .inner
+                .properties
+                .as_ref()
+                .is_none_or(|ppr| ppr.adjust_right_ind.is_none())
+        {
             return;
         }
         self.ensure_ppr().adjust_right_ind = val;
@@ -2195,7 +2459,13 @@ impl<'a> Paragraph<'a> {
 
     /// Set or clear direct `w:kinsoku`, East Asian line-breaking rules.
     pub fn set_kinsoku_value(&mut self, val: Option<bool>) {
-        if val.is_none() && self.inner.properties.is_none() {
+        if val.is_none()
+            && self
+                .inner
+                .properties
+                .as_ref()
+                .is_none_or(|ppr| ppr.kinsoku.is_none())
+        {
             return;
         }
         self.ensure_ppr().kinsoku = val;
@@ -2203,7 +2473,13 @@ impl<'a> Paragraph<'a> {
 
     /// Set or clear direct `w:wordWrap`, breaking a Latin word only at a break opportunity.
     pub fn set_word_wrap_value(&mut self, val: Option<bool>) {
-        if val.is_none() && self.inner.properties.is_none() {
+        if val.is_none()
+            && self
+                .inner
+                .properties
+                .as_ref()
+                .is_none_or(|ppr| ppr.word_wrap.is_none())
+        {
             return;
         }
         self.ensure_ppr().word_wrap = val;
@@ -2211,7 +2487,13 @@ impl<'a> Paragraph<'a> {
 
     /// Set or clear direct `w:overflowPunct`, letting trailing punctuation hang past the measure.
     pub fn set_overflow_punct_value(&mut self, val: Option<bool>) {
-        if val.is_none() && self.inner.properties.is_none() {
+        if val.is_none()
+            && self
+                .inner
+                .properties
+                .as_ref()
+                .is_none_or(|ppr| ppr.overflow_punct.is_none())
+        {
             return;
         }
         self.ensure_ppr().overflow_punct = val;
@@ -2219,7 +2501,13 @@ impl<'a> Paragraph<'a> {
 
     /// Set or clear direct `w:topLinePunct`, compressing punctuation at the start of a line.
     pub fn set_top_line_punct_value(&mut self, val: Option<bool>) {
-        if val.is_none() && self.inner.properties.is_none() {
+        if val.is_none()
+            && self
+                .inner
+                .properties
+                .as_ref()
+                .is_none_or(|ppr| ppr.top_line_punct.is_none())
+        {
             return;
         }
         self.ensure_ppr().top_line_punct = val;
@@ -2227,7 +2515,13 @@ impl<'a> Paragraph<'a> {
 
     /// Set or clear direct `w:autoSpaceDE`, automatic spacing between East Asian and Latin text.
     pub fn set_auto_space_de_value(&mut self, val: Option<bool>) {
-        if val.is_none() && self.inner.properties.is_none() {
+        if val.is_none()
+            && self
+                .inner
+                .properties
+                .as_ref()
+                .is_none_or(|ppr| ppr.auto_space_de.is_none())
+        {
             return;
         }
         self.ensure_ppr().auto_space_de = val;
@@ -2235,7 +2529,13 @@ impl<'a> Paragraph<'a> {
 
     /// Set or clear direct `w:autoSpaceDN`, automatic spacing between East Asian text and digits.
     pub fn set_auto_space_dn_value(&mut self, val: Option<bool>) {
-        if val.is_none() && self.inner.properties.is_none() {
+        if val.is_none()
+            && self
+                .inner
+                .properties
+                .as_ref()
+                .is_none_or(|ppr| ppr.auto_space_dn.is_none())
+        {
             return;
         }
         self.ensure_ppr().auto_space_dn = val;
@@ -2243,7 +2543,13 @@ impl<'a> Paragraph<'a> {
 
     /// Set or clear direct `w:snapToGrid`, snapping line advance to the section character grid.
     pub fn set_snap_to_grid_value(&mut self, val: Option<bool>) {
-        if val.is_none() && self.inner.properties.is_none() {
+        if val.is_none()
+            && self
+                .inner
+                .properties
+                .as_ref()
+                .is_none_or(|ppr| ppr.snap_to_grid.is_none())
+        {
             return;
         }
         self.ensure_ppr().snap_to_grid = val;
@@ -2262,7 +2568,13 @@ impl<'a> Paragraph<'a> {
 
     /// Set or clear direct automatic spacing before the paragraph.
     pub fn set_space_before_auto_value(&mut self, val: Option<bool>) {
-        if val.is_none() && self.inner.properties.is_none() {
+        if val.is_none()
+            && self
+                .inner
+                .properties
+                .as_ref()
+                .is_none_or(|ppr| ppr.before_autospacing.is_none())
+        {
             return;
         }
         self.ensure_ppr().before_autospacing = val;
@@ -2281,7 +2593,13 @@ impl<'a> Paragraph<'a> {
 
     /// Set or clear direct automatic spacing after the paragraph.
     pub fn set_space_after_auto_value(&mut self, val: Option<bool>) {
-        if val.is_none() && self.inner.properties.is_none() {
+        if val.is_none()
+            && self
+                .inner
+                .properties
+                .as_ref()
+                .is_none_or(|ppr| ppr.after_autospacing.is_none())
+        {
             return;
         }
         self.ensure_ppr().after_autospacing = val;
@@ -2300,7 +2618,13 @@ impl<'a> Paragraph<'a> {
 
     /// Set or clear direct contextual spacing.
     pub fn set_contextual_spacing_value(&mut self, val: Option<bool>) {
-        if val.is_none() && self.inner.properties.is_none() {
+        if val.is_none()
+            && self
+                .inner
+                .properties
+                .as_ref()
+                .is_none_or(|ppr| ppr.contextual_spacing.is_none())
+        {
             return;
         }
         self.ensure_ppr().contextual_spacing = val;
@@ -2342,8 +2666,8 @@ impl<'a> Paragraph<'a> {
             return;
         }
         let borders = self
-            .ensure_ppr()
-            .borders
+            .inner
+            .borders_mut()
             .get_or_insert_with(|| Box::new(CT_PBdr::default()));
         let slot = match edge {
             ParagraphBorderEdge::Top => &mut borders.top,
@@ -2370,15 +2694,21 @@ impl<'a> Paragraph<'a> {
             None => *slot = None,
         }
         if borders.is_empty() {
-            self.ensure_ppr().borders = None;
+            *self.inner.borders_mut() = None;
         }
     }
 
     /// Remove every direct paragraph border edge.
     pub fn clear_borders(&mut self) {
-        if let Some(ppr) = self.inner.properties.as_mut() {
-            ppr.borders = None;
+        if self
+            .inner
+            .properties
+            .as_ref()
+            .is_none_or(|ppr| ppr.borders.is_none())
+        {
+            return;
         }
+        *self.inner.borders_mut() = None;
     }
 
     /// Set a shading pattern with its own foreground and background colors.
@@ -2467,8 +2797,7 @@ impl<'a> Paragraph<'a> {
                 source_occurrence: None,
             },
         );
-        candidate.refresh_tabs_source(None)?;
-        self.inner.properties = Some(candidate);
+        self.inner.install_tabs(candidate, None)?;
         Ok(index)
     }
 
@@ -2528,8 +2857,7 @@ impl<'a> Paragraph<'a> {
         tab.val = alignment.to_st();
         tab.pos = position;
         tab.leader = leader.map(TabLeader::to_st);
-        candidate.refresh_tabs_source(occurrence)?;
-        self.inner.properties = Some(candidate);
+        self.inner.install_tabs(candidate, occurrence)?;
         Ok(true)
     }
 
@@ -2556,8 +2884,7 @@ impl<'a> Paragraph<'a> {
         if tabs.tabs.is_empty() {
             candidate.tabs = None;
         }
-        candidate.refresh_tabs_source(None)?;
-        self.inner.properties = Some(candidate);
+        self.inner.install_tabs(candidate, None)?;
         Ok(true)
     }
 
@@ -2576,8 +2903,7 @@ impl<'a> Paragraph<'a> {
         }
         let mut candidate = properties.clone();
         candidate.tabs = None;
-        candidate.refresh_tabs_source(None)?;
-        self.inner.properties = Some(candidate);
+        self.inner.install_tabs(candidate, None)?;
         Ok(())
     }
 
@@ -2594,7 +2920,13 @@ impl<'a> Paragraph<'a> {
 
     /// Set or clear direct line-number suppression.
     pub fn set_suppress_line_numbers_value(&mut self, val: Option<bool>) {
-        if val.is_none() && self.inner.properties.is_none() {
+        if val.is_none()
+            && self
+                .inner
+                .properties
+                .as_ref()
+                .is_none_or(|ppr| ppr.suppress_line_numbers.is_none())
+        {
             return;
         }
         self.ensure_ppr().suppress_line_numbers = val;
@@ -2613,7 +2945,13 @@ impl<'a> Paragraph<'a> {
 
     /// Set or clear direct automatic-hyphenation suppression.
     pub fn set_suppress_auto_hyphens_value(&mut self, val: Option<bool>) {
-        if val.is_none() && self.inner.properties.is_none() {
+        if val.is_none()
+            && self
+                .inner
+                .properties
+                .as_ref()
+                .is_none_or(|ppr| ppr.suppress_auto_hyphens.is_none())
+        {
             return;
         }
         self.ensure_ppr().suppress_auto_hyphens = val;
@@ -2658,7 +2996,13 @@ impl<'a> Paragraph<'a> {
 
     /// Set or clear direct frame overlap suppression.
     pub fn set_suppress_overlap_value(&mut self, val: Option<bool>) {
-        if val.is_none() && self.inner.properties.is_none() {
+        if val.is_none()
+            && self
+                .inner
+                .properties
+                .as_ref()
+                .is_none_or(|ppr| ppr.suppress_overlap.is_none())
+        {
             return;
         }
         self.ensure_ppr().suppress_overlap = val;
@@ -2677,7 +3021,13 @@ impl<'a> Paragraph<'a> {
 
     /// Set or clear the direct text box tight wrap mode.
     pub fn set_textbox_tight_wrap_value(&mut self, wrap: Option<TextboxTightWrap>) {
-        if wrap.is_none() && self.inner.properties.is_none() {
+        if wrap.is_none()
+            && self
+                .inner
+                .properties
+                .as_ref()
+                .is_none_or(|ppr| ppr.textbox_tight_wrap.is_none())
+        {
             return;
         }
         self.ensure_ppr().textbox_tight_wrap = wrap.map(|wrap| wrap.to_str().to_owned());
@@ -2691,7 +3041,13 @@ impl<'a> Paragraph<'a> {
         if level.is_some_and(|level| level > 9) {
             return false;
         }
-        if level.is_none() && self.inner.properties.is_none() {
+        if level.is_none()
+            && self
+                .inner
+                .properties
+                .as_ref()
+                .is_none_or(|ppr| ppr.outline_lvl.is_none())
+        {
             return true;
         }
         self.ensure_ppr().outline_lvl = level;
@@ -2711,7 +3067,13 @@ impl<'a> Paragraph<'a> {
 
     /// Set or clear the direct paragraph base direction.
     pub fn set_right_to_left_value(&mut self, val: Option<bool>) {
-        if val.is_none() && self.inner.properties.is_none() {
+        if val.is_none()
+            && self
+                .inner
+                .properties
+                .as_ref()
+                .is_none_or(|ppr| ppr.bidi.is_none())
+        {
             return;
         }
         self.ensure_ppr().bidi = val;
@@ -2730,7 +3092,13 @@ impl<'a> Paragraph<'a> {
 
     /// Set or clear the direct paragraph text flow.
     pub fn set_text_direction_value(&mut self, direction: Option<ParagraphTextDirection>) {
-        if direction.is_none() && self.inner.properties.is_none() {
+        if direction.is_none()
+            && self
+                .inner
+                .properties
+                .as_ref()
+                .is_none_or(|ppr| ppr.text_direction.is_none())
+        {
             return;
         }
         self.ensure_ppr().text_direction = direction.map(|direction| direction.to_str().to_owned());
@@ -2749,7 +3117,13 @@ impl<'a> Paragraph<'a> {
 
     /// Set or clear the direct vertical character alignment.
     pub fn set_text_alignment_value(&mut self, alignment: Option<ParagraphTextAlignment>) {
-        if alignment.is_none() && self.inner.properties.is_none() {
+        if alignment.is_none()
+            && self
+                .inner
+                .properties
+                .as_ref()
+                .is_none_or(|ppr| ppr.text_alignment.is_none())
+        {
             return;
         }
         self.ensure_ppr().text_alignment = alignment.map(|alignment| alignment.to_str().to_owned());
@@ -2757,7 +3131,13 @@ impl<'a> Paragraph<'a> {
 
     /// Set or clear the web settings division this paragraph belongs to.
     pub fn set_div_id_value(&mut self, div_id: Option<u32>) {
-        if div_id.is_none() && self.inner.properties.is_none() {
+        if div_id.is_none()
+            && self
+                .inner
+                .properties
+                .as_ref()
+                .is_none_or(|ppr| ppr.div_id.is_none())
+        {
             return;
         }
         self.ensure_ppr().div_id = div_id;
@@ -2768,7 +3148,13 @@ impl<'a> Paragraph<'a> {
     /// A paragraph, a row and a cell all select regions through the same
     /// shape. A bit set on any of them selects the region for the cell.
     pub fn set_conditional_formatting(&mut self, regions: Option<TableConditionalFormatting>) {
-        if regions.is_none() && self.inner.properties.is_none() {
+        if regions.is_none()
+            && self
+                .inner
+                .properties
+                .as_ref()
+                .is_none_or(|ppr| ppr.cnf_style.is_none())
+        {
             return;
         }
         self.ensure_ppr().cnf_style = regions.map(|regions| regions.to_value());
@@ -2783,6 +3169,14 @@ impl<'a> Paragraph<'a> {
 
     /// Remove every direct paragraph mark property.
     pub fn clear_mark(&mut self) {
+        if self
+            .inner
+            .properties
+            .as_ref()
+            .is_none_or(|ppr| ppr.rpr.is_none())
+        {
+            return;
+        }
         if let Some(ppr) = self.inner.properties.as_mut() {
             ppr.rpr = None;
         }
@@ -3752,7 +4146,7 @@ mod tests {
             original,
             "reads must not promote unsupported source"
         );
-        let index = Paragraph { inner: &mut inner }
+        let index = Paragraph::detached(&mut inner)
             .try_add_tab_stop(
                 TabAlignment::List,
                 Length::twips(360),
@@ -3788,11 +4182,9 @@ mod tests {
         );
         // Explicitly assigning Left must replace an unknown token whose legacy model fallback is Left.
         assert!(
-            Paragraph {
-                inner: &mut reopened
-            }
-            .try_set_tab_stop(3, TabAlignment::Left, Length::twips(1440), None)
-            .unwrap()
+            Paragraph::detached(&mut reopened)
+                .try_set_tab_stop(3, TabAlignment::Left, Length::twips(1440), None)
+                .unwrap()
         );
         assert_eq!(
             ParagraphRef { inner: &reopened }
@@ -3806,11 +4198,9 @@ mod tests {
         assert!(!known.contains("futureAlignment") && !known.contains("futureLeader"));
         assert!(known.contains(opaque));
         assert!(
-            Paragraph {
-                inner: &mut reopened
-            }
-            .try_remove_tab_stop(1)
-            .unwrap()
+            Paragraph::detached(&mut reopened)
+                .try_remove_tab_stop(1)
+                .unwrap()
         );
         assert_eq!(
             reopened
@@ -3826,11 +4216,9 @@ mod tests {
                 .collect::<Vec<_>>(),
             [360, 720, 1440]
         );
-        Paragraph {
-            inner: &mut reopened,
-        }
-        .try_clear_tab_stops()
-        .unwrap();
+        Paragraph::detached(&mut reopened)
+            .try_clear_tab_stops()
+            .unwrap();
         let cleared = serialized(&reopened);
         assert!(cleared.contains("urn:foreign") && cleared.contains("<!--between-->"));
         assert!(!cleared.contains("futureAlignment"));
@@ -3882,7 +4270,7 @@ mod tests {
             3
         );
         assert_eq!(
-            Paragraph { inner: &mut inner }
+            Paragraph::detached(&mut inner)
                 .try_add_tab_stop(TabAlignment::Center, Length::twips(360), None)
                 .unwrap(),
             0
@@ -3961,16 +4349,14 @@ mod tests {
                 .is_err()
         );
         assert!(
-            Paragraph {
-                inner: &mut reopened
-            }
-            .try_set_tab_stop(
-                1,
-                TabAlignment::Right,
-                Length::twips(900),
-                Some(TabLeader::Hyphen)
-            )
-            .unwrap()
+            Paragraph::detached(&mut reopened)
+                .try_set_tab_stop(
+                    1,
+                    TabAlignment::Right,
+                    Length::twips(900),
+                    Some(TabLeader::Hyphen)
+                )
+                .unwrap()
         );
         let edited = serialized(&reopened);
         for raw in [container_attribute, child_attributes, opaque, foreign] {
@@ -4011,11 +4397,9 @@ mod tests {
             (TabAlignment::End, None)
         );
         assert!(
-            Paragraph {
-                inner: &mut restored
-            }
-            .try_remove_tab_stop(0)
-            .unwrap()
+            Paragraph::detached(&mut restored)
+                .try_remove_tab_stop(0)
+                .unwrap()
         );
         let removed = serialized(&restored);
         assert!(removed.contains(child_attributes) && removed.contains(container_attribute));
@@ -4064,7 +4448,7 @@ mod tests {
             (TabAlignment::Left, None)
         );
         assert_eq!(
-            Paragraph { inner: &mut inner }
+            Paragraph::detached(&mut inner)
                 .try_add_tab_stop(TabAlignment::Center, Length::twips(360), None)
                 .unwrap(),
             0
@@ -4102,16 +4486,14 @@ mod tests {
             (TabAlignment::Left, None)
         );
         assert!(
-            Paragraph {
-                inner: &mut reopened
-            }
-            .try_set_tab_stop(
-                1,
-                TabAlignment::Right,
-                Length::twips(900),
-                Some(TabLeader::Dot)
-            )
-            .unwrap()
+            Paragraph::detached(&mut reopened)
+                .try_set_tab_stop(
+                    1,
+                    TabAlignment::Right,
+                    Length::twips(900),
+                    Some(TabLeader::Dot)
+                )
+                .unwrap()
         );
         let replaced = serialized(&reopened);
         assert!(!replaced.contains('\0'));
@@ -4193,17 +4575,17 @@ mod tests {
     fn fx200_tab_position_validation_and_absent_clear_are_atomic() {
         let mut inner = fragment("<w:r><w:t>no properties</w:t></w:r>");
         let before = serialized(&inner);
-        Paragraph { inner: &mut inner }
+        Paragraph::detached(&mut inner)
             .try_clear_tab_stops()
             .unwrap();
         assert!(inner.properties.is_none());
         assert!(
-            Paragraph { inner: &mut inner }
+            Paragraph::detached(&mut inner)
                 .try_add_tab_stop(TabAlignment::Left, Length::emu(i64::MAX), None)
                 .is_err()
         );
         assert_eq!(serialized(&inner), before);
-        Paragraph { inner: &mut inner }
+        Paragraph::detached(&mut inner)
             .try_add_tab_stop(TabAlignment::Bar, Length::emu(-636), Some(TabLeader::Heavy))
             .unwrap();
         assert_eq!(
@@ -4220,12 +4602,12 @@ mod tests {
         );
         let before = serialized(&inner);
         assert!(
-            Paragraph { inner: &mut inner }
+            Paragraph::detached(&mut inner)
                 .try_set_tab_stop(0, TabAlignment::Right, Length::emu(i64::MIN), None)
                 .is_err()
         );
         assert!(
-            !Paragraph { inner: &mut inner }
+            !Paragraph::detached(&mut inner)
                 .try_remove_tab_stop(5)
                 .unwrap()
         );
@@ -4245,7 +4627,7 @@ mod tests {
             .as_ref()
             .unwrap()
             .clone();
-        Paragraph { inner: &mut inner }.set_shading_fill_value(Some("A1B2C3"));
+        Paragraph::detached(&mut inner).set_shading_fill_value(Some("A1B2C3"));
         let shading = inner.properties.as_ref().unwrap().shading.as_ref().unwrap();
         assert_eq!(shading.val, original.val);
         assert_eq!(shading.color, original.color);
@@ -4260,7 +4642,7 @@ mod tests {
             reopened.properties.as_ref().unwrap().shading,
             inner.properties.as_ref().unwrap().shading
         );
-        Paragraph { inner: &mut inner }.set_shading_fill_value(None);
+        Paragraph::detached(&mut inner).set_shading_fill_value(None);
         assert!(inner.properties.as_ref().unwrap().shading.is_none());
     }
 
@@ -4277,7 +4659,7 @@ mod tests {
         );
         assert_eq!(prior.top.as_ref().unwrap().space, Some(7));
 
-        Paragraph { inner: &mut inner }.set_border_value(
+        Paragraph::detached(&mut inner).set_border_value(
             ParagraphBorderEdge::Top,
             Some((BorderStyle::Double, 16, "A1B2C3")),
         );
@@ -4325,7 +4707,7 @@ mod tests {
         assert_eq!(prior.val, "diagStripe");
         assert_eq!(prior.color.as_deref(), Some("445566"));
 
-        Paragraph { inner: &mut inner }.set_shading_value(Some(("diagStripe", "A1B2C3", "445566")));
+        Paragraph::detached(&mut inner).set_shading_value(Some(("diagStripe", "A1B2C3", "445566")));
 
         let shading = inner.properties.as_ref().unwrap().shading.as_ref().unwrap();
         assert_eq!(shading.fill.as_deref(), Some("A1B2C3"));
@@ -4375,9 +4757,10 @@ mod tests {
     #[test]
     fn bottom_border_accepts_an_explicit_content_gap() {
         let mut inner = CT_P::new();
-        let mut paragraph = Paragraph { inner: &mut inner };
+        let mut paragraph = Paragraph::detached(&mut inner);
         paragraph.set_border_bottom_with_space(BorderStyle::Single, 14, 6, "auto");
 
+        drop(paragraph);
         let paragraph = ParagraphRef { inner: &inner };
         let border = paragraph.bottom_border().expect("bottom border");
         assert_eq!(border.style(), "single");
@@ -4434,12 +4817,13 @@ mod tests {
             r#"<w:r><w:fldChar w:fldCharType="separate"/></w:r>"#,
             r#"<w:r><w:t>1</w:t></w:r><w:r><w:fldChar w:fldCharType="end"/></w:r>"#,
         ));
-        let mut paragraph = Paragraph { inner: &mut inner };
+        let mut paragraph = Paragraph::detached(&mut inner);
 
         paragraph.set_text("new\ttext\nline").unwrap();
 
         assert_eq!(paragraph.text(), "new\ttext\nline");
         assert_eq!(paragraph.run_count(), 2);
+        drop(paragraph);
         let xml = serialized(&inner);
         let children = xml
             .split_once("</w:pPr>")
@@ -4461,14 +4845,16 @@ mod tests {
     #[test]
     fn set_text_with_empty_text_leaves_no_run_and_a_carriage_return_breaks() {
         let mut inner = fragment(r#"<w:r><w:t>old</w:t></w:r>"#);
-        let mut paragraph = Paragraph { inner: &mut inner };
+        let mut paragraph = Paragraph::detached(&mut inner);
         paragraph.set_text("").unwrap();
         assert_eq!(paragraph.run_count(), 0);
+        drop(paragraph);
         assert_eq!(serialized(&inner), "<w:p/>");
 
-        let mut paragraph = Paragraph { inner: &mut inner };
+        let mut paragraph = Paragraph::detached(&mut inner);
         paragraph.set_text(" a\r\nb ").unwrap();
         assert_eq!(paragraph.text(), " a\n\nb ");
+        drop(paragraph);
         assert_eq!(
             serialized(&inner),
             concat!(
@@ -4501,7 +4887,7 @@ mod tests {
             let mut inner = fragment(children);
             let before = serialized(&inner);
 
-            let error = Paragraph { inner: &mut inner }
+            let error = Paragraph::detached(&mut inner)
                 .set_text("replaced")
                 .unwrap_err();
 
@@ -4519,9 +4905,10 @@ mod tests {
             r#"<w:moveFrom w:id="9" w:author="Ada"><w:r><w:t>moved</w:t></w:r></w:moveFrom>"#,
             r#"<w:moveFromRangeEnd w:id="8"/>"#,
         ));
-        let mut paragraph = Paragraph { inner: &mut inner };
+        let mut paragraph = Paragraph::detached(&mut inner);
 
         paragraph.set_text("typed").unwrap();
+        drop(paragraph);
 
         let xml = serialized(&inner);
         let children = xml
@@ -4544,7 +4931,7 @@ mod tests {
             let mut inner = fragment(children);
             let before = serialized(&inner);
 
-            let error = Paragraph { inner: &mut inner }
+            let error = Paragraph::detached(&mut inner)
                 .set_text("replaced")
                 .unwrap_err();
 

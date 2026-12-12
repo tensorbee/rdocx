@@ -6284,6 +6284,24 @@ cache edits before rebuilding the model, preserving retained opaque namespace
 owners through save. The detached checked-field source-pair route remains the
 public mechanism for arbitrary cache authoring through paragraph replacement.
 
+A scoped final request checks its conservative source, registered reader and
+live body slot even with an empty generic target slice. It then writes under
+the supplied current frame and ancestor bindings. A generic target carries
+the frame and ancestor loans from its issuing call and requires both. Each
+paragraph request independently matches the paragraph visited by the writer.
+
+The Native Rust story paragraph snapshot returns standalone paragraph XML.
+Its selected root carries the namespace inputs needed to read retained
+descendants in their original scope during a subsequent paragraph edit.
+
+Rust callers can borrow the conservative output from a paragraph publication
+session. A singular session with empty declarations transfers that buffer to
+its caller. A grouped session borrows the installed body item, its paragraph
+records and the continuing Body account. Its matching finish emits the whole
+item using the Word work already retained by the session. The two session
+modes reject a finish for the other mode. Scoped methods return their actual
+operation-produced Source and require the successful reader for that model.
+
 The native doc-hidden CT_Document.body_item_xml_with_ancestor_declarations
 method coordinates exact current-source field-cache publication across actual
 table, cell and control namespace ancestors. It adds no Python or WASM method.
@@ -6484,3 +6502,82 @@ formatting. Markdown, RTF, ODT, EPUB and ordinary text extraction remain
 base-only in reading order, leaving CommonMark `BASE (ANNOTATION)` notation to
 F-X345. Python, WASM and CLI expose no new ruby classes or methods and
 delegate through the updated native facade.
+
+The doc-hidden Rust reader `CT_Document::from_xml_with_paragraph_source_roots`
+accepts XML, the optional section-reference order observer, and the optional
+existing Body work account. All four operand combinations run the same parser
+once. A successful parse returns the installed document and its fallible
+paragraph-root observations. A refused account or malformed source returns
+the parser error. Python, CLI, and WASM retain their existing entry points.
+
+### Word namespace publication APIs
+
+The Rust API in `rdocx_oxml::document` adds 59 inherent methods. The public
+types introduced for these calls are `ParagraphPublicationTarget`,
+`ParagraphRootPublication`, `ParagraphSourceRoot`,
+`WordNamespacePublicationTarget`, `WordNamespacePublicationBytes`,
+`ParagraphNamespaceTransform`, `WordNamespacePublicationPart`,
+`NamespaceDocumentRead`, `NamespaceReadBodyItem`, `ParagraphCowGroup`,
+`ParagraphCowEdit` and `NamespaceEditedParagraph`. The immutable part
+and the owned body item also implement `Clone`.
+
+| Receiver | Added methods |
+| --- | --- |
+| `CT_Document` | `begin_paragraph_root_publication`, `from_xml_with_paragraph_source_roots`, `begin_body_item_namespace_publication` |
+| `ParagraphRootPublication` | `conservative_xml`, `finish`, `finish_with_namespace_declarations` |
+| `ScopedWordOperation` | `source_model_paragraph_with_root_declarations`, `source_model_paragraph_from_read_with_root_declarations`, `source_document_with_paragraph_source_roots`, `source_document_with_read_identity_and_paragraph_source_roots`, `source_model_body_item_from_read_with_namespace_declarations`, `compose_sources_with_namespace_publication`, `finish_source_with_namespace_publication` |
+| `ParagraphSourceRoot` | `locate` |
+| `WordNamespacePublicationBytes` | `untracked`, `as_bytes`, `into_bytes`, `append_pieces`, `append`, `replace_range`, `close_namespaces`, `append_source_range`, `freeze`, `read_document`, `declare_w14_on_root` |
+| `ParagraphNamespaceTransform` | `from_fragment`, `replace_prepared_occurrences`, `finish` |
+| `WordNamespacePublicationPart` | `part`, `into_part`, `copy_range`, `finish`, `read_document` |
+| `NamespaceDocumentRead` | `document`, `pop_body_item`, `into_document` |
+| `NamespaceReadBodyItem` | `untracked`, `as_item`, `into_installed` |
+| `ParagraphCowGroup` | `copy_for_staging`, `edit`, `begin_publication` |
+| `ParagraphCowEdit` | `paragraph`, `untracked_paragraph_mut`, `set_alignment_value`, `replace_accepted_run`, `remove_accepted_run`, `insert_bookmark_start`, `insert_bookmark_end` |
+| `NamespaceEditedParagraph` | `read`, `paragraph`, `untracked_paragraph_mut`, `runs_mut`, `replace_content_preserving_properties`, `set_alignment_value`, `borders_mut`, `replace_tabs`, `finish_with_own`, `finish_document` |
+
+The scoped read-backed emitter returns the actual owned Word source, borrowed
+paragraph envelopes and current-owner targets with their output ranges. An
+explicit generic plan borrows its target and declaration slice for the call.
+Creating or using a plan retains the operation's existing Field and Body work
+accounts. The model, reader source and declaration borrows have independent
+lifetimes. The ordinary grouped writer lends its first output until the
+session is consumed.
+
+### Raw XML capture with deferred namespace metadata
+
+The hidden Rust helper `oxml_core::raw_xml::capture_element_with_deferred_source_ranges` takes the live reader, its actual start event, the original input and the physical opening range. The outer result carries the original XML read and byte writer errors. A successful capture returns the original bytes and an inner I/O result for copy ranges. An unsupported transport returns an absent range transcript. An allocation refusal while recording ranges remains pending for the consuming namespace reader. That reader selects the refusal only for a retained typed result after its original parse succeeds. A declined typed control keeps its original raw fallback.
+
+The existing module re-export also exposes this function as `rdocx_oxml::raw_xml::capture_element_with_deferred_source_ranges`. Both Rust paths name the same additive core function. The original core plain and mapped capture signatures remain available. No language binding exposes a new operation.
+
+The combined scoped reader returns the current physical document, its read
+identity and a separate result for namespace roots from that same parse.
+It issues the identity after the mandatory reader succeeds. Optional capture
+or retention failure leaves that identity current and returns its error in
+the third tuple member. Model-only, identity-only and roots-only consumers
+retain their existing entry points.
+
+Mutable native Rust paragraph handles now implement Drop. The handler
+returns the eligible control group after the last descendant loan. Existing
+Rust clients that borrow the parent document again must end the paragraph
+handle's scope or call drop first. This applies to an Option holding the
+handle and to detached constructors. The lower ParagraphCowGroup implements
+fallible copy_for_staging. Its edit and publication methods check distinct
+birth and current owners. An explicitly observed scoped reader retains a Weak
+per otherwise unrepresented body slot so empty-row publication can verify
+the same physical receiver.
+
+The checked paragraph operations distinguish failed edits, pure boundary
+splits and a revision refresh that commits bytes.
+
+The native rich paragraph callback uses an owned NamespaceEditedParagraph.
+Its reader returns the original paragraph and records each retained property
+child's physical occurrence plus the interval the closure writer inserted.
+The two finish methods return the writer's bytes and a separate optional
+metadata result. For each inserted declaration the final writer checks the
+actual parent binding. Original local declarations survive an identical
+binding on the parent. The runs loan preserves disjoint paragraph properties.
+The unchecked paragraph loan retires the occurrence records. The alignment,
+border and tab methods retain or transfer the original property occurrences
+at the successful mutation. Content replacement moves the original paragraph
+properties with their records. These additions are hidden Rust APIs.

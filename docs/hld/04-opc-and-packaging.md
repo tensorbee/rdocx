@@ -913,6 +913,25 @@ does not reorder retained opaque siblings or their base-property anchors,
 reinterpret foreign same-local names, or grant source authority. Opaque move
 markers and unsupported payloads keep their existing preservation path.
 
+The Word namespace byte carrier follows actual copied ranges into plain buffers
+and checked Word sources. Freezing moves the byte allocation into a shared OPC
+part. A body item popped from its parser can carry its associations through a
+controlled model clone and the allocation of its installed owner.
+
+A story paragraph snapshot closes the selected XML under its effective namespace
+scope. When replay restores a modeled owner in the main part, the checked
+event boundary map locates the same paragraph in the restored bytes. A
+same-story paragraph edit carries that scope on its rebuilt fragment before
+placement. Declarations on nested retained elements still shadow that scope.
+
+An ordinary grouped item lends its conservative bytes to the main part
+assembler. The kept block references the same retained part and checked byte
+range. Final publication consumes that group's session only while the current
+block still owns the matching output. A scoped item keeps its original reader
+and resulting Word source through the same range check. A generated
+hyperlink declaration can require this final writer even when no opaque
+namespace owner requires replay.
+
 The main document reader retains root, body, and modeled-owner namespace facts
 that preserved raw descendants depend on. Save replays those declarations on
 their logical owners through insertion, removal, and reordering without
@@ -4067,3 +4086,21 @@ CRC checks and post-read limits retain authority over publication.
 The bookmark postcondition projection runs only after mandatory source snapshots and empty-property handling. It correlates complete ordered physical marker ranges, modeled identities, boundaries and raw-before counts to surviving analysis slots. A NUL-prefixed length-safe envelope/frame key is signature material only, never XML supplied to a parser, renderer, writer or Source. Namespace closure remains necessary in resolved XML. Actual scans, closure buffers, decoded values, ledgers, serialization and changed-paragraph detach copies are comparison work without new Source credit.
 
 The ordinary-text bookmark no-op uses only the current source frame and its passive sparse ambiguity set. Actual owner paths exclude cached-result role7 and unsupported domains even when inner result maps are empty. Every run requires its actual owned source, exact raw range, scoped bytes and parent context. Missing or uncertain evidence preserves the original path. Internal keys stay in two local analysis copies, and success returns only the exact original source without revision allocation or publication. Actual scans, residual facts, payload copies and key equality are charged work without new Source credit.
+
+The Word relationship census and final save can each require a fresh
+paragraph namespace publication for the same body control. Each writer
+binds both input sibling ranges to the actual emitted paragraph extents
+of its own block. Reusing a block's bytes alone cannot issue those extents.
+A held earlier staging document retains its own input and paragraph group.
+
+For ordinary publication, a retained paragraph property child keeps its
+original opening and the interval its closure writer inserted. The final
+writer checks each generated binding against the actual parent. The same
+occurrence can pass through a typed tab or border edit and the corresponding
+merge. A plain lower XML round trip retains its existing Word-only handling
+of these two selected children.
+
+A parsed Field can combine its retained outer XML with a replacement result.
+The writer carries a surviving opening through the exact copied QName and
+records a synthesized run at the branch that wrote it. Selecting a nested
+result run preserves the surrounding marker runs and revision content.

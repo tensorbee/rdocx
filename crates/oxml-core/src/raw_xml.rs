@@ -24,12 +24,37 @@ pub fn capture_element_with_source_ranges(
     input: &[u8],
     opening: Range<usize>,
 ) -> Result<(Vec<u8>, Option<Vec<(Range<usize>, Range<usize>)>>)> {
-    let ranges = CaptureSourceRanges::begin(reader, start, input, opening);
+    let ranges = CaptureSourceRanges::begin(reader, start, input, opening, None);
     capture_element_in(reader, start, ranges)
+}
+
+/// Capture the original bytes even when an optional source-range allocation fails.
+#[doc(hidden)]
+#[allow(clippy::type_complexity)] // Keep the original capture error outside optional metadata.
+pub fn capture_element_with_deferred_source_ranges(
+    reader: &mut Reader<&[u8]>,
+    start: &BytesStart<'_>,
+    input: &[u8],
+    opening: Range<usize>,
+) -> Result<(
+    Vec<u8>,
+    std::io::Result<Option<Vec<(Range<usize>, Range<usize>)>>>,
+)> {
+    let refusal = std::cell::Cell::new(None);
+    let ranges = CaptureSourceRanges::begin(reader, start, input, opening, Some(&refusal));
+    let (bytes, ranges) = capture_element_in(reader, start, ranges)?;
+    Ok((
+        bytes,
+        match refusal.get() {
+            Some(kind) => Err(std::io::Error::from(kind)),
+            None => Ok(ranges),
+        },
+    ))
 }
 
 struct CaptureSourceRanges<'a> {
     input: &'a [u8],
+    refusal: Option<&'a std::cell::Cell<Option<std::io::ErrorKind>>>,
     reader_offset: usize,
     trim_start: bool,
     trim_end: bool,
@@ -52,6 +77,7 @@ impl<'a> CaptureSourceRanges<'a> {
         start: &BytesStart<'_>,
         input: &'a [u8],
         opening: Range<usize>,
+        refusal: Option<&'a std::cell::Cell<Option<std::io::ErrorKind>>>,
     ) -> Option<Self> {
         let config = reader.config();
         if config.expand_empty_elements {
@@ -66,6 +92,7 @@ impl<'a> CaptureSourceRanges<'a> {
         }
         let mut ranges = Self {
             input,
+            refusal,
             reader_offset: offset,
             trim_start: config.trim_text_start,
             trim_end: config.trim_text_end,
@@ -91,6 +118,15 @@ impl<'a> CaptureSourceRanges<'a> {
             previous_source.end = source.end;
             previous_output.end = output.end;
         } else {
+            if let Some(refusal) = self.refusal {
+                if refusal.get().is_some() {
+                    return;
+                }
+                if self.pieces.try_reserve(1).is_err() {
+                    refusal.set(Some(std::io::ErrorKind::OutOfMemory));
+                    return;
+                }
+            }
             self.pieces.push((source, output));
         }
     }

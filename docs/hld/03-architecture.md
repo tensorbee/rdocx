@@ -4565,6 +4565,23 @@ Reply anchoring reuses one successfully qualified source/item for completely equ
 
 Cell.add_picture resolves an ordinary direct-body table cell through the shared current-source Native qualifier. Its doc-hidden support method is also used by Native Cell replacement. Current typed table identity, writer proof, physical source owner and complete related discovery remain authoritative. Related and nested binding routes retain their full resolver. Held formatting changes never reuse a stored cell fingerprint.
 
+The Word parser records direct and table-cell paragraph ranges when it accepts
+their XML. It binds each range to the body item allocated by that parse or by
+a later controlled installation. A copied hyperlink declaration also carries
+its original emitted start tag, attribute and close. Its ordinary reader
+associates the declaration with the typed attribute at that physical position.
+
+An ordinary template scalar uses one checked paragraph transform. The
+transform parses before callbacks run, applies the prepared edits, and emits
+its final paragraph with the same Body account. The replay carries the
+result through borrowed cuts, owned copies, splices and the main-part writer.
+The original Word and Field operation continues to account for scoped copies.
+
+Native owns paragraph selection in the main part. A standalone snapshot of an
+imported paragraph uses the retained namespace owners and the physical event
+boundary map from declaration replay. Its model reader therefore sees the
+bindings used by opaque children at the selected location.
+
 Modeled namespace owner scans use an immutable ordered binding vector per scope. Elements without declarations share it after the actual attribute iterator succeeds. Declaring elements retain the existing decoder and ordered retain-then-append mutation on an owned vector. Every XML token, error, owner, offset, body-entry/exit condition and source quota remains checked. Sharing a binding value supplies no reader or writer authority.
 
 
@@ -4703,3 +4720,41 @@ counts changed. `ensure_notes_master_registration_in_place` avoids redundant
 unchanged, and `PyNotesTextFrame::set_text` checks no-op equality with
 `slide_notes_equal_xml` rather than serializing every slide in both
 presentations.
+
+F-X355 keeps a control paragraph's immutable birth slot and its current
+alignment successor separate. Mutable paragraph selection uses the original
+part, body index, actual typed paragraph and complete reader batch. The guard
+performs the original copy on write once. Its drop installs a Weak to the
+successor only after the mutable paragraph and descendant loans have ended.
+A staging copy owns its own return location and fallibly copies the group.
+
+A namespace publication records generated hyperlink declarations against the
+actual copied XML ranges. For disjoint sibling envelopes, range transport
+uses ordered endpoints to skip earlier siblings. When envelopes overlap, a
+lazily built index records the largest end in each subtree. It preserves cuts
+through enclosing owners while skipping disjoint ranges. An optional
+allocation failure stops metadata recording. The original XML reader, writer
+and byte copies still run and retain their error priority.
+
+Parsed Field publication keeps the current raw opening names through actual
+source copies. Typed cached runs come from the original run slots and the
+temporary cache writer. Legacy separator and resumed runs use their producing
+branches. An ordered result can reuse its held XML or normalize a pending
+child. In the latter case the original Source writer reports the spans it
+emits for its actual run, control, hyperlink or retained extra. Each name
+stays relative to that component as the output enters the outer Field. Only
+the final namespace writer applies a declaration at the selected opening.
+
+A changed nested instruction or cache writes its own result through the
+existing Field source recipe. The isolated complex writer keeps opening
+names through its actual slice copies and end-run crop. The simple cache
+writer uses the original run and content slot of its staged child. A shared
+physical run records the separate prefix, Field and suffix writers when an
+edit splits them. The final outer writer receives each completed nested
+name at the actual replacement copy.
+
+The original argument, switch or cache enumeration records each child's
+physical slot as it visits it. The replay indexes that slot in the same
+member of the original receiver. A complex Field with 16, 32 or 64 changed
+simple children records and uses each slot once per publication round.
+An unchanged retained field takes its direct copy path.

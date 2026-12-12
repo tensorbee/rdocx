@@ -87,6 +87,7 @@ impl CT_Comments {
             crate::OxmlError::InvalidValue("Body raw namespace accounting state unavailable".into())
         })?;
         let mut context = crate::document::WordParseContext {
+            namespace_read: None,
             cursor: Some(admitted.controls_for(xml)),
             capture: Some(capture),
         };
@@ -600,6 +601,7 @@ fn write_comment<W: Write>(
                     capture,
                 },
                 work,
+                None,
             )?;
         } else if let Some(capture) = capture {
             let mut word =
@@ -615,6 +617,7 @@ fn write_comment<W: Write>(
                     capture: Some(capture),
                 },
                 &mut word,
+                None,
             )?;
         } else {
             paragraph.to_xml_with_para_id(writer, para_id)?;
@@ -1177,6 +1180,7 @@ mod tests {
                         capture: None,
                     },
                     &mut work,
+                    None,
                 )
                 .unwrap();
             writer

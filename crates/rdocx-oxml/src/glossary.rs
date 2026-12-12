@@ -2187,6 +2187,7 @@ fn parse_doc_part_body(
                 prefixes = word_prefixes_at(&element, &prefixes, None)?.into_owned();
                 if is_word_element(element.name().as_ref(), b"docPartBody", &prefixes) {
                     let mut context = Some(crate::document::WordParseContext {
+                        namespace_read: None,
                         cursor: None,
                         capture,
                     });

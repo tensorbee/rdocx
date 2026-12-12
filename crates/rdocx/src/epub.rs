@@ -4960,8 +4960,9 @@ mod tests {
             )
             .unwrap();
         document.add_paragraph("deep").set_style("Heading7");
-        let direct = document.add_paragraph("direct deep");
+        let mut direct = document.add_paragraph("direct deep");
         direct.inner.properties.get_or_insert_default().outline_lvl = Some(8);
+        drop(direct);
         document.add_paragraph("style deep").set_style("DeepStyle");
 
         let result = document.to_epub_bytes().unwrap();
@@ -5142,6 +5143,7 @@ mod tests {
         let mut heading = document.add_paragraph("Numbered chapter");
         heading.set_style("Heading1");
         heading.set_numbering(number, 0);
+        drop(heading);
         document.add_paragraph("body");
 
         let result = document.to_epub_bytes().unwrap();
@@ -5429,6 +5431,7 @@ mod tests {
             .extra_xml
             .push(b"<w:unsupported/>".to_vec());
         paragraph.inner.runs[0].extra_xml_positions.push(0);
+        drop(paragraph);
 
         let result = document.to_epub_bytes().unwrap();
         let messages = result
@@ -6359,6 +6362,7 @@ mod tests {
         let mut first_heading = document.add_paragraph("First");
         first_heading.set_style("Heading1");
         first_heading.set_numbering(chapter_number, 0);
+        drop(first_heading);
         document.add_bullet_list_item("parent", 0);
         document.add_bullet_list_item("child", 1);
         let mut page_break = CT_R::new("before break");
@@ -6759,11 +6763,13 @@ mod tests {
             if layer == "direct" {
                 first.set_numbering(number, 0);
             }
+            drop(first);
             // An explicit numId=0 must remain outside the list and must not
             // consume the definition counter, including inherited defaults.
             let mut suppressed = document.add_paragraph("suppressed source item");
             suppressed.set_style("Selected");
             suppressed.set_numbering(0, 0);
+            drop(suppressed);
             // The second item inherits through the same four layers inside
             // a content control in an inner table, not a direct cell numPr.
             // The required outer trailing paragraph explicitly disables list
