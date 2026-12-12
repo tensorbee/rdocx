@@ -1,6 +1,6 @@
 # F-X355, Give retained-content publication the final modeled-owner namespace scope
 
-**Status**: draft
+**Status**: approved
 **Sprint**: S96.2
 **Size**: M
 **Depends on**: F-X342, F-X357
