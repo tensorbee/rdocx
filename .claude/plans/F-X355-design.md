@@ -5474,3 +5474,76 @@ dead and ambiguous groups, weak-only move, shared clone and a real copy
 failure competing with a mandatory writer error. Retain the other F-X355
 coverage and work bounds. Current pre-change compiler and public save
 results are in the feature progress record.
+
+## Checked edits of runs and bookmark markers inside a body control
+
+The ordinary Native Paragraph methods can pass a checked replacement or removal
+to a lower writer which still has authority to reject it. Taking an untracked
+mutable loan before that writer returns loses the paragraph group's publication
+proof on rejection. On the public two-sibling fixture in the progress record,
+removing the run containing footnote reference 7 returned its original error,
+then saving the aligned paragraph also failed. Removing a missing run and
+rejecting an empty bookmark name each preserved the subsequent save.
+
+Add these four doc-hidden methods to the existing lower ParagraphCowEdit. The
+existing CT_P methods, Native API and language bindings keep their signatures.
+There are eleven lower types and 49 lower methods in the F-X355 inventory.
+The core capture method and Word reexport are accounted separately.
+
+```rust
+impl ParagraphCowEdit<'_> {
+    pub fn replace_accepted_run(
+        &mut self, path: &AcceptedRunPath, replacement: CT_R,
+    ) -> Result<bool>;
+    pub fn remove_accepted_run(&mut self, path: &AcceptedRunPath) -> Result<()>;
+    pub fn insert_bookmark_start(&mut self, run_index: usize, id: i32, name: &str) -> bool;
+    pub fn insert_bookmark_end(&mut self, run_index: usize, id: i32) -> bool;
+}
+```
+
+Use the existing ordinary CT_P implementations on the selected paragraph and
+retire at the first real commit. The scoped write and prepared Field entry
+points remain outside these four calls. Keep validation and real candidate
+staging at their existing frontiers. A direct or inline-control terminal
+replacement assigns the supplied run. A revision edits a detached candidate
+and refreshes it before installing it. A returned false or error from these
+replacement paths leaves the group eligible. A successful physical replacement
+retires it even when a user callback left the detached replacement unchanged.
+Never infer origin by comparing two run values. Run removal stages its own
+candidate and installs only on success. For each bookmark marker, an
+unsuccessful projection pops the provisional raw entry and leaves the old
+projected markers in place. A successful projection commits the marker.
+Keep any old allocation, writer and projection effects and their error order.
+
+Ordinary split_run returns the existing boundary for offset zero or the
+literal length. Preserve the original accepted-path and offset validation
+and retain the current paragraph and its group on these two documented
+no-ops. For Ruby, classify the actual accepted outer run path after its
+current Ruby slot, base index and Unicode scalar offset have passed the
+existing checks. For a direct run or a path through inline controls with
+no Revision segment, these boundary offsets leave the base run intact.
+Preserve the group and omit the unchanged transfer. On any path through
+a Revision, perform the existing checked replacement also at zero and end.
+Its success refreshes and physically installs the revision and retires the
+group. Its actual failure preserves the group and the original error.
+An out-of-range offset precedes revision prefix validation. Use the
+existing public RubyPosition with a genuine recursive run_path. Compare
+the entire serialized revision on successful boundary replacement and after
+a refused replacement. The public predecessor produced changed XML for
+both revision boundaries on an insertion with original whitespace and
+returned the reserved-prefix error on the two boundaries of an otherwise
+equivalent revision whose w prefix named a foreign namespace. An interior split commits. No additional paragraph
+backup, classification by equal bytes or generic mutable callback is needed.
+A missing outgoing loan and a successful outgoing loan retain their earlier
+distinct behavior.
+
+Use a parsed two-paragraph body control and actual public save, second save
+and reopen. Exercise removal of a real note-reference run, stale and
+accepted run replacement, direct and recursive owners, rejection after
+staged projection, both successful marker insertions and invalid marker
+arguments. Check boundary and interior splits, Ruby validation and the
+successful detached replacement with an unchanged callback. At lower level
+verify each result and the current group's eligibility on failure and
+retirement on commit, including original error details. Recompile the four
+real external calls and record the new inventory in HLD 03, 04, 10 and 14
+and the F-X321 compatibility accounting.

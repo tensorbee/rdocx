@@ -1,0 +1,21 @@
+# F-X355 checked COW edits design review, pass 1
+
+1 defect, 0 smells, 0 nitpicks.
+
+Reviewed the amendment at .claude/plans/F-X355-design.md:5478 against the Native and lower implementations in the F-X355 worker and the approved handback at .claude/plans/F-X355-design.md:5398. The canonical plan patch against e34296c345 has SHA-256 716ef62c1d7a9d516d769d917b02b7058dcc74e461e1ca379deb065295a02f34. Worker citations below use paths relative to its root.
+
+## D1. A successful Ruby boundary can commit an enclosing revision
+
+The rule at .claude/plans/F-X355-design.md:5521 preserves outer validation and original writer failures, and allows skipping an unchanged candidate transfer on a genuine no-op. It leaves unspecified which successful boundary qualifies when the run path contains a revision. The listed controls at .claude/plans/F-X355-design.md:5533 can all pass with direct Ruby and a rejected revision. They do not distinguish a successful revision refresh from a direct boundary.
+
+The stock constructor finds only a direct Ruby. A caller can nevertheless use the public coordinates at crates/rdocx/src/paragraph.rs:27 with the recursive path from crates/rdocx/src/paragraph.rs:1457. The base returns the existing boundary on zero or end at crates/rdocx-oxml/src/text.rs:13121. Native still passes the replacement to the actual outer owner at crates/rdocx/src/paragraph.rs:1226. For a revision, crates/rdocx-oxml/src/revision.rs:1262 checks the original namespace before cloning. It clears the candidate read context, detaches the content paragraph, refreshes it and assigns the candidate at :1276. The successful refresh writes the enclosing paragraph at :1445, rebuilds the revision body at :1492 and restores ordered Field source identities at :1597. A zero or end offset proves that the Ruby base did not split. It does not prove that installing the refreshed enclosing revision is gratuitous.
+
+Specify the split by actual owner path. For a boundary under a revision, keep the existing replacement, original error order and successful revision installation. Retire the group on that physical commit. For a direct or inline-control path with no revision, validate the Ruby and retain the genuine no-op. Pin both a successful nested revision whose refreshed output is observably different and a failing revision writer. Include a bad base index or offset competing with that writer failure to bind the original priority at crates/rdocx/src/paragraph.rs:1222. Check eligibility, saved XML, repeat save and reopen on the reached outcomes. This resolution needs no additional public method.
+
+## Other affected checks
+
+The four proposed methods at .claude/plans/F-X355-design.md:5494 bring the previous 45 to 49. The lower direct assignment at crates/rdocx-oxml/src/text.rs:22848 and inline-control assignment at crates/rdocx-oxml/src/content_control.rs:2403 each commit an actual supplied run. Native calls the user's edit on its detached replacement at crates/rdocx/src/paragraph.rs:1473, so a successful callback can leave that value unchanged while the assignment still retires the old proof. The scoped and prepared Field paths retain their existing separate behavior.
+
+Ordinary removal rejects dangling references before its detached candidate, then installs that candidate only after recursion succeeds at crates/rdocx-oxml/src/text.rs:23220. Its existing final projection result is deliberately ignored at :23225. Marker insertion has different partial effects. It pushes a provisional raw entry, calls the projection and pops that entry on failure at :24370 and :24393. The marker list is assigned only on a successful projection at :25022. The proposed failure handling preserves that distinction and keeps the original Native bookmark argument checks at crates/rdocx/src/paragraph.rs:1358. The ordinary run split validates the accepted path and Unicode scalar offset before either no-op, with zero checked first even for an empty run, at crates/rdocx-oxml/src/text.rs:22906.
+
+The amendment retains the existing staging-debt and sole-slot handback rules, external API checks and HLD impact. The canonical diff is limited to the existing design file and introduces no temporary output. The F-X355 worker had no generated samples directory during this review. No further correctness, coverage, structure, performance, API or hygiene finding.
