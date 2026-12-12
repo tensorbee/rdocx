@@ -231,16 +231,6 @@ fn emit_paragraph(
     let mut heading_level = detect_heading_level(para.properties.as_ref(), styles);
     let list_info = detect_list(para, numbering);
 
-    // Collect inline text for the paragraph
-    let mut text = collect_paragraph_text(
-        para,
-        styles,
-        hyperlink_urls,
-        images,
-        boundaries,
-        heading_level.is_none() && list_info.is_none(),
-    );
-
     let style_id = para
         .properties
         .as_ref()
@@ -263,11 +253,11 @@ fn emit_paragraph(
             || style_name.is_some_and(|existing| existing.eq_ignore_ascii_case(name))
     };
     let quoted_pre = role("HTMLQuotedPreformatted", "HTML Quoted Preformatted");
-    if role("HTMLThematicBreak", "HTML Thematic Break") {
-        text = "---".to_owned();
+    let mut text = if role("HTMLThematicBreak", "HTML Thematic Break") {
+        "---".to_owned()
     } else if role("HTMLPreformatted", "HTML Preformatted") || quoted_pre {
         let (accepted, _) = para.accepted_view_with_field_owners();
-        let code = accepted.text();
+        let (code, _) = raw_runs_reading(accepted.runs(), true, false);
         let code = code.strip_suffix('\n').unwrap_or(&code);
         let length = code
             .split(|character| character != '`')
@@ -275,8 +265,17 @@ fn emit_paragraph(
             .max()
             .unwrap_or(0);
         let fence = "`".repeat((length + 1).max(3));
-        text = format!("{fence}\n{code}\n{fence}");
-    }
+        format!("{fence}\n{code}\n{fence}")
+    } else {
+        collect_paragraph_text(
+            para,
+            styles,
+            hyperlink_urls,
+            images,
+            boundaries,
+            heading_level.is_none() && list_info.is_none(),
+        )
+    };
     let inner_quotes = container_path
         .rsplit('l')
         .next()
@@ -813,10 +812,13 @@ fn collect_paragraph_segments<'a>(
             pieces.push((String::new(), Marks::default()));
         }
         // A reference may continue into the runs after this one.
-        let following = if run_has_ampersand(run) {
+        let following = if (run_idx + 1 < para.runs.len() || !outer_following.is_empty())
+            && run_has_ampersand(run, prepared_fields)
+        {
             reference_ahead(
                 para.runs[run_idx + 1..].iter().flat_map(|run| &run.content),
                 outer_following,
+                prepared_fields,
             )
         } else {
             String::new()
@@ -1038,57 +1040,255 @@ fn push_escaped_text(out: &mut String, text: &str, following: &str) {
     }
 }
 
-/// The text a content item writes, as far as a reference crossing into it can
-/// tell: run text, a field's stored display, the character a tab, break or
-/// special character writes, and nothing for an item that writes nothing, so
-/// the text on either side of it joins. A drawing writes an image only when
-/// its bytes resolve, so it counts as writing nothing, which can only escape
-/// an `&` that did not need it.
-fn reference_text(content: &RunContent) -> Cow<'_, str> {
+fn format_ruby_reading(base: String, rt: String) -> String {
+    if rt.is_empty() {
+        base
+    } else if base.is_empty() {
+        format!("({rt})")
+    } else {
+        format!("{base} ({rt})")
+    }
+}
+
+fn raw_runs_reading<'a>(
+    runs: impl IntoIterator<Item = &'a CT_R>,
+    block: bool,
+    prepared_fields: bool,
+) -> (String, bool) {
+    let mut text = String::new();
+    let mut has_ruby = false;
+    for run in runs {
+        for content in &run.content {
+            let (piece, content_has_ruby) = raw_content_reading(content, block, prepared_fields);
+            text.push_str(&piece);
+            has_ruby |= content_has_ruby;
+        }
+    }
+    (text, has_ruby)
+}
+
+fn raw_field_reading(
+    field: &rdocx_oxml::text::Field,
+    block: bool,
+    prepared_fields: bool,
+) -> (String, bool) {
+    let prepared = (!prepared_fields)
+        .then(|| crate::emitter::prepare_field_display(field))
+        .flatten();
+    let selected = if prepared_fields {
+        Some(field)
+    } else {
+        prepared.as_ref()
+    };
+    if let Some(candidate) = selected {
+        match candidate.cached_result_owner_projection() {
+            Ok(Some(owner)) => {
+                let (accepted, _) = owner.accepted_view_with_field_owners();
+                let (text, has_ruby) = raw_runs_reading(accepted.runs(), block, true);
+                if !block || prepared_fields || has_ruby {
+                    return (text, has_ruby);
+                }
+            }
+            Ok(None) if candidate.cached_result == candidate.effective_display() => {
+                if let Some(runs) = candidate.cached_result_runs() {
+                    let (text, has_ruby) = raw_runs_reading(runs.iter(), block, true);
+                    if !block || prepared_fields || has_ruby {
+                        return (text, has_ruby);
+                    }
+                }
+            }
+            Ok(None) | Err(_) => {}
+        }
+    }
+    let fallback = if block && !prepared_fields {
+        field
+            .effective_projected_text()
+            .map(Cow::into_owned)
+            .unwrap_or_default()
+    } else {
+        field.effective_display().into_owned()
+    };
+    (fallback, false)
+}
+
+fn raw_content_reading(
+    content: &RunContent,
+    block: bool,
+    prepared_fields: bool,
+) -> (Cow<'_, str>, bool) {
     match content {
-        RunContent::Text(text) | RunContent::DeletedText(text) => Cow::Borrowed(&text.text),
-        RunContent::Field(field) => field.effective_display(),
-        RunContent::Ruby(ruby) => Cow::Owned(
-            ruby.base_runs()
-                .iter()
-                .flat_map(|run| &run.content)
-                .map(reference_text)
-                .collect::<String>(),
-        ),
-        RunContent::Tab | RunContent::SpecialCharacter(SpecialCharacter::PositionalTab { .. }) => {
-            Cow::Borrowed("\t")
+        RunContent::Text(text) => (Cow::Borrowed(&text.text), false),
+        RunContent::DeletedText(_) if prepared_fields => (Cow::Borrowed(""), false),
+        RunContent::DeletedText(text) => (Cow::Borrowed(&text.text), false),
+        RunContent::Field(field) => {
+            let (text, has_ruby) = raw_field_reading(field, block, prepared_fields);
+            (Cow::Owned(text), has_ruby)
         }
+        RunContent::Ruby(ruby) => {
+            let (base, _) = raw_runs_reading(ruby.base_runs(), block, prepared_fields);
+            let (rt, _) = raw_runs_reading(ruby.ruby_text(), block, prepared_fields);
+            (Cow::Owned(format_ruby_reading(base, rt)), true)
+        }
+        RunContent::Tab => (Cow::Borrowed("\t"), false),
         RunContent::Break(_) | RunContent::SpecialCharacter(SpecialCharacter::CarriageReturn) => {
-            Cow::Borrowed("\n")
+            (Cow::Borrowed("\n"), false)
         }
-        RunContent::SpecialCharacter(SpecialCharacter::NoBreakHyphen) => Cow::Borrowed("\u{2011}"),
-        RunContent::SpecialCharacter(SpecialCharacter::SoftHyphen) => Cow::Borrowed("\u{00ad}"),
+        RunContent::SpecialCharacter(SpecialCharacter::PositionalTab { .. }) => {
+            (Cow::Borrowed(if block { "" } else { "\t" }), false)
+        }
+        RunContent::SpecialCharacter(SpecialCharacter::NoBreakHyphen) => {
+            (Cow::Borrowed(if block { "" } else { "\u{2011}" }), false)
+        }
+        RunContent::SpecialCharacter(SpecialCharacter::SoftHyphen) => {
+            (Cow::Borrowed(if block { "" } else { "\u{00ad}" }), false)
+        }
+        RunContent::FootnoteRef { custom_mark, .. }
+        | RunContent::EndnoteRef { custom_mark, .. } => (
+            Cow::Borrowed(if block {
+                custom_mark.as_deref().unwrap_or("")
+            } else {
+                ""
+            }),
+            false,
+        ),
         RunContent::Drawing(_)
         | RunContent::Symbol { .. }
-        | RunContent::FootnoteRef { .. }
-        | RunContent::EndnoteRef { .. }
-        | RunContent::CommentReference { .. } => Cow::Borrowed(""),
+        | RunContent::CommentReference { .. } => (Cow::Borrowed(""), false),
     }
+}
+
+/// The text a content item writes, as far as a reference crossing into it can
+/// tell: run text, a field's current display (including ruby reading text),
+/// the character a tab, break or special character writes, and nothing for an
+/// item that writes nothing, so the text on either side of it joins. A drawing
+/// writes an image only when its bytes resolve, so it counts as writing
+/// nothing, which can only escape an `&` that did not need it.
+fn reference_text(content: &RunContent, prepared_fields: bool) -> Cow<'_, str> {
+    raw_content_reading(content, false, prepared_fields).0
 }
 
 /// The text `contents` write, then `following`, as far as a reference can
 /// reach.
-fn reference_ahead<'a>(contents: impl Iterator<Item = &'a RunContent>, following: &str) -> String {
+fn reference_ahead<'a>(
+    contents: impl Iterator<Item = &'a RunContent>,
+    following: &str,
+    prepared_fields: bool,
+) -> String {
     let mut ahead = String::new();
     for content in contents {
         if ahead.chars().count() >= REFERENCE_REACH {
             break;
         }
-        ahead.push_str(&reference_text(content));
+        ahead.push_str(&reference_text(content, prepared_fields));
     }
     ahead.push_str(following);
     ahead.chars().take(REFERENCE_REACH).collect()
 }
 
-fn run_has_ampersand(run: &CT_R) -> bool {
+fn content_has_ampersand(content: &RunContent, prepared_fields: bool) -> bool {
+    match content {
+        RunContent::Text(text) => text.text.contains('&'),
+        RunContent::DeletedText(_) if prepared_fields => false,
+        RunContent::DeletedText(text) => text.text.contains('&'),
+        RunContent::Field(field) => field.effective_display().contains('&'),
+        RunContent::Ruby(ruby) => ruby
+            .base_runs()
+            .iter()
+            .any(|run| run_has_ampersand(run, prepared_fields)),
+        RunContent::Tab
+        | RunContent::Break(_)
+        | RunContent::SpecialCharacter(_)
+        | RunContent::Drawing(_)
+        | RunContent::Symbol { .. }
+        | RunContent::FootnoteRef { .. }
+        | RunContent::EndnoteRef { .. }
+        | RunContent::CommentReference { .. } => false,
+    }
+}
+
+fn run_has_ampersand(run: &CT_R, prepared_fields: bool) -> bool {
     run.content
         .iter()
-        .any(|content| reference_text(content).contains('&'))
+        .any(|content| content_has_ampersand(content, prepared_fields))
+}
+
+fn segments_have_content(segments: &[(Option<&str>, MarkedPieces)]) -> bool {
+    segments
+        .iter()
+        .any(|(_, pieces)| pieces.iter().any(|(text, _)| !text.is_empty()))
+}
+
+fn collect_ruby_segments<'a>(
+    ruby: &rdocx_oxml::ruby::CT_Ruby,
+    styles: &CT_Styles,
+    hyperlink_urls: &'a HashMap<String, String>,
+    images: &mut crate::emitter::InlineImageEncoding<'_>,
+    following: &str,
+    marks: Marks,
+    prepared_fields: bool,
+) -> Vec<(Option<&'a str>, MarkedPieces)> {
+    let mut rt_segments = Vec::new();
+    let rt_runs = ruby.ruby_text();
+    for (rt_index, rt_run) in rt_runs.iter().enumerate() {
+        let rt_ahead = if run_has_ampersand(rt_run, prepared_fields) {
+            reference_ahead(
+                rt_runs[rt_index + 1..].iter().flat_map(|run| &run.content),
+                ")",
+                prepared_fields,
+            )
+        } else {
+            String::new()
+        };
+        rt_segments.append(&mut collect_run_segments(
+            rt_run,
+            styles,
+            hyperlink_urls,
+            images,
+            &rt_ahead,
+            marks,
+            prepared_fields,
+        ));
+    }
+    let has_rt = segments_have_content(&rt_segments);
+    let base_tail = if has_rt { " (" } else { following };
+    let mut base_segments = Vec::new();
+    let base_runs = ruby.base_runs();
+    for (base_index, base_run) in base_runs.iter().enumerate() {
+        let base_ahead = if (base_index + 1 < base_runs.len() || !base_tail.is_empty())
+            && run_has_ampersand(base_run, prepared_fields)
+        {
+            reference_ahead(
+                base_runs[base_index + 1..]
+                    .iter()
+                    .flat_map(|run| &run.content),
+                base_tail,
+                prepared_fields,
+            )
+        } else {
+            String::new()
+        };
+        base_segments.append(&mut collect_run_segments(
+            base_run,
+            styles,
+            hyperlink_urls,
+            images,
+            &base_ahead,
+            marks,
+            prepared_fields,
+        ));
+    }
+    let has_base = segments_have_content(&base_segments);
+    let mut segments = Vec::new();
+    if has_base {
+        segments.append(&mut base_segments);
+    }
+    if has_rt {
+        let open = if has_base { " (" } else { "(" };
+        segments.push((None, vec![(open.to_owned(), marks)]));
+        segments.append(&mut rt_segments);
+        segments.push((None, vec![(")".to_owned(), marks)]));
+    }
+    segments
 }
 
 /// Collect the text of a single run as formatted pieces. `following` is the
@@ -1108,55 +1308,51 @@ fn collect_run_segments<'a>(
         .any(|content| matches!(content, RunContent::Field(_) | RunContent::Ruby(_)))
     {
         let mut pieces = Vec::new();
-        if prepared_fields
-            && run
-                .content
-                .iter()
-                .any(|content| matches!(content, RunContent::DeletedText(_)))
-        {
-            let mut accepted = CT_R::new("");
-            accepted.properties = run.properties.clone();
-            accepted.content = run
-                .content
-                .iter()
-                .filter(|content| !matches!(content, RunContent::DeletedText(_)))
-                .cloned()
-                .collect();
-            collect_run_pieces(&accepted, styles, images, &mut pieces, following, inherited);
-        } else {
-            collect_run_pieces(run, styles, images, &mut pieces, following, inherited);
-        }
+        collect_run_pieces(
+            run,
+            styles,
+            hyperlink_urls,
+            images,
+            &mut pieces,
+            following,
+            inherited,
+            prepared_fields,
+        );
         return vec![(None, pieces)];
     }
+    let base_marks = if inherited == Marks::default() {
+        Marks::from_rpr(run.properties.as_ref())
+    } else {
+        inherited.overlay(run.properties.as_ref())
+    };
     let marks = Marks {
         code: inherited.code || is_code(run.properties.as_ref(), styles),
-        ..inherited.overlay(run.properties.as_ref())
+        ..base_marks
     };
-    let mut segments = vec![(None, vec![(String::new(), Marks::default())])];
+    let mut segments = Vec::new();
     for (index, content) in run.content.iter().enumerate() {
         if prepared_fields && matches!(content, RunContent::DeletedText(_)) {
             continue;
         }
-        let ahead = reference_ahead(run.content[index + 1..].iter(), following);
+        let ahead = if (index + 1 < run.content.len() || !following.is_empty())
+            && content_has_ampersand(content, prepared_fields)
+        {
+            reference_ahead(run.content[index + 1..].iter(), following, prepared_fields)
+        } else {
+            String::new()
+        };
         if let RunContent::Ruby(ruby) = content {
-            for (base_index, base) in ruby.base_runs().iter().enumerate() {
-                let base_ahead = reference_ahead(
-                    ruby.base_runs()[base_index + 1..]
-                        .iter()
-                        .flat_map(|run| &run.content),
-                    &ahead,
-                );
-                segments.append(&mut collect_run_segments(
-                    base,
-                    styles,
-                    hyperlink_urls,
-                    images,
-                    &base_ahead,
-                    marks,
-                    prepared_fields,
-                ));
-            }
+            segments.append(&mut collect_ruby_segments(
+                ruby,
+                styles,
+                hyperlink_urls,
+                images,
+                &ahead,
+                marks,
+                prepared_fields,
+            ));
         } else if let RunContent::Field(field) = content {
+            segments.push((None, vec![(String::new(), Marks::default())]));
             let prepared = (!prepared_fields)
                 .then(|| crate::emitter::prepare_field_display(field))
                 .flatten();
@@ -1181,7 +1377,16 @@ fn collect_run_segments<'a>(
             leaf.properties = run.properties.clone();
             leaf.content = vec![content.clone()];
             let mut pieces = Vec::new();
-            collect_run_pieces(&leaf, styles, images, &mut pieces, &ahead, inherited);
+            collect_run_pieces(
+                &leaf,
+                styles,
+                hyperlink_urls,
+                images,
+                &mut pieces,
+                &ahead,
+                inherited,
+                prepared_fields,
+            );
             segments.push((None, pieces));
         }
     }
@@ -1213,10 +1418,17 @@ fn collect_field_segments<'a>(
                 if let Some(runs) = field.cached_result_runs() {
                     let mut segments = Vec::new();
                     for (index, run) in runs.iter().enumerate() {
-                        let ahead = reference_ahead(
-                            runs[index + 1..].iter().flat_map(|run| &run.content),
-                            following,
-                        );
+                        let ahead = if (index + 1 < runs.len() || !following.is_empty())
+                            && run_has_ampersand(run, true)
+                        {
+                            reference_ahead(
+                                runs[index + 1..].iter().flat_map(|run| &run.content),
+                                following,
+                                true,
+                            )
+                        } else {
+                            String::new()
+                        };
                         segments.append(&mut collect_run_segments(
                             run,
                             styles,
@@ -1315,13 +1527,16 @@ fn append_scalar_field_pieces(
     pieces.push((String::new(), Marks::default()));
 }
 
+#[allow(clippy::too_many_arguments)]
 fn collect_run_pieces(
     run: &CT_R,
     styles: &CT_Styles,
+    hyperlink_urls: &HashMap<String, String>,
     images: &mut crate::emitter::InlineImageEncoding<'_>,
     pieces: &mut Vec<(String, Marks)>,
     following: &str,
     inherited: Marks,
+    prepared_fields: bool,
 ) {
     let marks = if inherited == Marks::default() {
         Marks::from_rpr(run.properties.as_ref())
@@ -1330,7 +1545,14 @@ fn collect_run_pieces(
     };
     let mut raw = String::new();
     if inherited.code || is_code(run.properties.as_ref(), styles) {
-        for content in &run.content {
+        let code_marks = Marks {
+            code: true,
+            ..marks
+        };
+        for (index, content) in run.content.iter().enumerate() {
+            if prepared_fields && matches!(content, RunContent::DeletedText(_)) {
+                continue;
+            }
             match content {
                 RunContent::Text(text) | RunContent::DeletedText(text) => raw.push_str(&text.text),
                 RunContent::Tab
@@ -1344,49 +1566,78 @@ fn collect_run_pieces(
                 RunContent::SpecialCharacter(SpecialCharacter::NoBreakHyphen) => raw.push('-'),
                 RunContent::SpecialCharacter(SpecialCharacter::SoftHyphen) => raw.push('\u{00ad}'),
                 RunContent::Ruby(ruby) => {
-                    push_piece(
-                        pieces,
-                        &std::mem::take(&mut raw),
-                        Marks {
-                            code: true,
-                            ..marks
-                        },
-                    );
-                    for base in ruby.base_runs() {
-                        collect_run_pieces(
-                            base,
-                            styles,
-                            images,
-                            pieces,
-                            following,
-                            Marks {
-                                code: true,
-                                ..marks
-                            },
-                        );
+                    push_piece(pieces, &std::mem::take(&mut raw), code_marks);
+                    let ahead = if (index + 1 < run.content.len() || !following.is_empty())
+                        && content_has_ampersand(content, prepared_fields)
+                    {
+                        reference_ahead(run.content[index + 1..].iter(), following, prepared_fields)
+                    } else {
+                        String::new()
+                    };
+                    for (_, mut seg_pieces) in collect_ruby_segments(
+                        ruby,
+                        styles,
+                        hyperlink_urls,
+                        images,
+                        &ahead,
+                        code_marks,
+                        prepared_fields,
+                    ) {
+                        pieces.append(&mut seg_pieces);
                     }
                 }
-                _ => {}
+                RunContent::Field(field) => {
+                    push_piece(pieces, &std::mem::take(&mut raw), code_marks);
+                    pieces.push((String::new(), Marks::default()));
+                    let ahead = if (index + 1 < run.content.len() || !following.is_empty())
+                        && content_has_ampersand(content, prepared_fields)
+                    {
+                        reference_ahead(run.content[index + 1..].iter(), following, prepared_fields)
+                    } else {
+                        String::new()
+                    };
+                    let prepared = (!prepared_fields)
+                        .then(|| crate::emitter::prepare_field_display(field))
+                        .flatten();
+                    let selected = if prepared_fields {
+                        Some(field)
+                    } else {
+                        prepared.as_ref()
+                    };
+                    for (_, mut seg_pieces) in collect_field_segments(
+                        field,
+                        selected,
+                        styles,
+                        hyperlink_urls,
+                        images,
+                        &ahead,
+                        code_marks,
+                    ) {
+                        pieces.append(&mut seg_pieces);
+                    }
+                    pieces.push((String::new(), Marks::default()));
+                }
+                RunContent::Drawing(_)
+                | RunContent::Symbol { .. }
+                | RunContent::FootnoteRef { .. }
+                | RunContent::EndnoteRef { .. }
+                | RunContent::CommentReference { .. } => {}
             }
         }
         // The raw text joins the code runs before it, and `render_inline`
         // writes the span. An empty code run writes nothing.
-        push_piece(
-            pieces,
-            &raw,
-            Marks {
-                code: true,
-                ..marks
-            },
-        );
+        push_piece(pieces, &raw, code_marks);
         return;
     }
 
     for (index, content) in run.content.iter().enumerate() {
+        if prepared_fields && matches!(content, RunContent::DeletedText(_)) {
+            continue;
+        }
         match content {
             RunContent::Text(t) | RunContent::DeletedText(t) => {
                 let following = if t.text.contains('&') {
-                    reference_ahead(run.content[index + 1..].iter(), following)
+                    reference_ahead(run.content[index + 1..].iter(), following, prepared_fields)
                 } else {
                     String::new()
                 };
@@ -1432,8 +1683,33 @@ fn collect_run_pieces(
             RunContent::Field(field) => {
                 push_piece(pieces, &std::mem::take(&mut raw), marks);
                 pieces.push((String::new(), Marks::default()));
-                let ahead = reference_ahead(run.content[index + 1..].iter(), following);
-                append_scalar_field_pieces(field, styles, pieces, &ahead, marks);
+                let ahead = if (index + 1 < run.content.len() || !following.is_empty())
+                    && content_has_ampersand(content, prepared_fields)
+                {
+                    reference_ahead(run.content[index + 1..].iter(), following, prepared_fields)
+                } else {
+                    String::new()
+                };
+                let prepared = (!prepared_fields)
+                    .then(|| crate::emitter::prepare_field_display(field))
+                    .flatten();
+                let selected = if prepared_fields {
+                    Some(field)
+                } else {
+                    prepared.as_ref()
+                };
+                for (_, mut seg_pieces) in collect_field_segments(
+                    field,
+                    selected,
+                    styles,
+                    hyperlink_urls,
+                    images,
+                    &ahead,
+                    marks,
+                ) {
+                    pieces.append(&mut seg_pieces);
+                }
+                pieces.push((String::new(), Marks::default()));
             }
             RunContent::SpecialCharacter(character) => match character {
                 SpecialCharacter::CarriageReturn => {
@@ -1448,15 +1724,23 @@ fn collect_run_pieces(
             },
             RunContent::Ruby(ruby) => {
                 push_piece(pieces, &std::mem::take(&mut raw), marks);
-                let ahead = reference_ahead(run.content[index + 1..].iter(), following);
-                for (base_index, base) in ruby.base_runs().iter().enumerate() {
-                    let base_ahead = reference_ahead(
-                        ruby.base_runs()[base_index + 1..]
-                            .iter()
-                            .flat_map(|r| &r.content),
-                        &ahead,
-                    );
-                    collect_run_pieces(base, styles, images, pieces, &base_ahead, marks);
+                let ahead = if (index + 1 < run.content.len() || !following.is_empty())
+                    && content_has_ampersand(content, prepared_fields)
+                {
+                    reference_ahead(run.content[index + 1..].iter(), following, prepared_fields)
+                } else {
+                    String::new()
+                };
+                for (_, mut seg_pieces) in collect_ruby_segments(
+                    ruby,
+                    styles,
+                    hyperlink_urls,
+                    images,
+                    &ahead,
+                    marks,
+                    prepared_fields,
+                ) {
+                    pieces.append(&mut seg_pieces);
                 }
             }
             // A symbol is font-encoded rather than Unicode, so there is no
@@ -2144,5 +2428,962 @@ fn f370_internal_code_empty_and_real_hard_boundaries_keep_their_contract() {
         let actual = render_inline(&pieces);
         eprintln!("F370_CONTROL {name} expected={expected:?} actual={actual:?}");
         assert_eq!(actual, expected, "{name}");
+    }
+}
+
+#[cfg(test)]
+mod fx345_ruby_tests {
+    use super::*;
+    use rdocx_oxml::document::CT_Document;
+    use rdocx_oxml::drawing::{CT_Drawing, CT_Inline};
+    use rdocx_oxml::properties::CT_RPr;
+    use rdocx_oxml::ruby::{CT_Ruby, CT_RubyPr, ST_RubyAlign};
+    use rdocx_oxml::styles::CT_Styles;
+    use rdocx_oxml::text::{
+        BreakType, CT_P, CT_R, Field, FieldForm, HyperlinkSpan, RunContent, SpecialCharacter,
+    };
+    use rdocx_oxml::units::HalfPoint;
+
+    const W_NS: &str = "http://schemas.openxmlformats.org/wordprocessingml/2006/main";
+
+    fn complete_ruby_pr() -> CT_RubyPr {
+        CT_RubyPr {
+            align: Some(ST_RubyAlign::Center),
+            hps: Some(HalfPoint(10)),
+            hps_raise: Some(22),
+            hps_base_text: Some(HalfPoint(22)),
+            language: Some("ja-JP".to_owned()),
+            dirty: None,
+            raw_xml: Vec::new(),
+        }
+    }
+
+    fn make_ruby(base: Vec<CT_R>, rt: Vec<CT_R>) -> CT_Ruby {
+        CT_Ruby::from_parts(Some(complete_ruby_pr()), rt, base)
+    }
+
+    fn make_ruby_run(base: Vec<CT_R>, rt: Vec<CT_R>, rpr: Option<CT_RPr>) -> CT_R {
+        let mut run = CT_R::new("");
+        run.properties = rpr;
+        run.content = vec![RunContent::Ruby(make_ruby(base, rt))];
+        run
+    }
+
+    fn make_run(text: &str, rpr: Option<CT_RPr>) -> CT_R {
+        let mut run = CT_R::new(text);
+        run.properties = rpr;
+        run
+    }
+
+    fn code_rpr() -> CT_RPr {
+        CT_RPr {
+            style_id: Some("HTMLCode".to_owned()),
+            ..CT_RPr::default()
+        }
+    }
+
+    fn bold_rpr(val: bool) -> CT_RPr {
+        CT_RPr {
+            bold: Some(val),
+            ..CT_RPr::default()
+        }
+    }
+
+    fn input_from_paragraphs(
+        paragraphs: Vec<CT_P>,
+        styles: CT_Styles,
+        hyperlink_urls: HashMap<String, String>,
+        images: HashMap<String, crate::ImageData>,
+    ) -> HtmlInput {
+        let mut document = CT_Document::new();
+        for p in paragraphs {
+            document.body.add_paragraph(p);
+        }
+        HtmlInput {
+            document,
+            styles,
+            numbering: None,
+            images,
+            hyperlink_urls,
+        }
+    }
+
+    fn styles_with_code_and_pre() -> CT_Styles {
+        CT_Styles::new_default()
+    }
+
+    fn parse_paragraph(body_inner_xml: &str) -> CT_P {
+        let xml = format!(r#"<w:p xmlns:w="{W_NS}">{body_inner_xml}</w:p>"#);
+        CT_P::from_xml_fragment(xml.as_bytes()).expect("valid w:p XML fragment")
+    }
+
+    fn render_para(p: CT_P) -> String {
+        let input = input_from_paragraphs(
+            vec![p],
+            styles_with_code_and_pre(),
+            HashMap::new(),
+            HashMap::new(),
+        );
+        crate::to_markdown(&input)
+    }
+
+    #[test]
+    fn ruby_markdown_keeps_owned_reading_pieces() {
+        // A1: Authored run-owned Ruby with surrounding L and R.
+        let mut p = CT_P::new();
+        p.runs.push(CT_R::new("L"));
+        p.runs.push(make_ruby_run(
+            vec![CT_R::new("BASE")],
+            vec![CT_R::new("READING")],
+            None,
+        ));
+        p.runs.push(CT_R::new("R"));
+        assert_eq!(
+            p.text(),
+            "LBASER",
+            "provider base projection must already work"
+        );
+        assert_eq!(render_para(p), "LBASE (READING)R\n\n");
+
+        // A1: Schema-valid imported run-owned Ruby.
+        let imported = parse_paragraph(concat!(
+            r#"<w:r><w:t>L</w:t></w:r>"#,
+            r#"<w:r><w:ruby><w:rubyPr><w:rubyAlign w:val="center"/><w:hps w:val="10"/><w:hpsRaise w:val="22"/><w:hpsBaseText w:val="22"/><w:lid w:val="ja-JP"/></w:rubyPr>"#,
+            r#"<w:rt><w:r><w:t>READING</w:t></w:r></w:rt>"#,
+            r#"<w:rubyBase><w:r><w:t>BASE</w:t></w:r></w:rubyBase></w:ruby></w:r>"#,
+            r#"<w:r><w:t>R</w:t></w:r>"#,
+        ));
+        assert_eq!(imported.text(), "LBASER");
+        assert_eq!(render_para(imported), "LBASE (READING)R\n\n");
+
+        // A2: Mixed single outer run L / Ruby1 / M / Ruby2 / R and multi-run base & rt.
+        let mut mixed = CT_P::new();
+        let mut outer = CT_R::new("");
+        outer.content = vec![
+            RunContent::Text(rdocx_oxml::text::CT_Text::new("L")),
+            RunContent::Ruby(make_ruby(
+                vec![CT_R::new("B1"), CT_R::new("B2")],
+                vec![CT_R::new("R1"), CT_R::new("R2")],
+            )),
+            RunContent::Text(rdocx_oxml::text::CT_Text::new("M")),
+            RunContent::Ruby(make_ruby(vec![CT_R::new("C")], vec![CT_R::new("S")])),
+            RunContent::Text(rdocx_oxml::text::CT_Text::new("R")),
+        ];
+        mixed.runs.push(outer);
+        assert_eq!(render_para(mixed), "LB1B2 (R1R2)MC (S)R\n\n");
+
+        // A2: Empty cases (zero rt runs, empty text rt, formatting-only rt, unresolved image rt,
+        // empty base + nonempty rt, both empty, whitespace-only rt, break in rt, resolved image rt).
+        let empty_cases: Vec<(&str, Vec<CT_R>, Vec<CT_R>, &str)> = vec![
+            ("zero rt runs", vec![CT_R::new("BASE")], vec![], "BASE\n\n"),
+            (
+                "empty text rt",
+                vec![CT_R::new("BASE")],
+                vec![CT_R::new("")],
+                "BASE\n\n",
+            ),
+            (
+                "formatting-only rt",
+                vec![CT_R::new("BASE")],
+                vec![make_run("", Some(bold_rpr(true)))],
+                "BASE\n\n",
+            ),
+            (
+                "empty base nonempty rt",
+                vec![],
+                vec![CT_R::new("READING")],
+                "(READING)\n\n",
+            ),
+            (
+                "empty text base nonempty rt",
+                vec![CT_R::new("")],
+                vec![CT_R::new("READING")],
+                "(READING)\n\n",
+            ),
+            ("both empty", vec![], vec![], "\n"),
+            (
+                "whitespace-only rt preserved",
+                vec![CT_R::new("BASE")],
+                vec![CT_R::new(" ")],
+                "BASE ( )\n\n",
+            ),
+            (
+                "empty base whitespace-only rt",
+                vec![],
+                vec![CT_R::new(" ")],
+                "( )\n\n",
+            ),
+        ];
+        for (name, base, rt, expected) in empty_cases {
+            let mut para = CT_P::new();
+            para.runs.push(make_ruby_run(base, rt, None));
+            assert_eq!(render_para(para), expected, "empty case: {name}");
+        }
+
+        // Unresolved vs resolved image in rt.
+        let mut inline_img = CT_Inline::new("rIdImg", 100, 100);
+        inline_img.description = Some("pic".to_owned());
+        let mut draw_run = CT_R::new("");
+        draw_run.content = vec![RunContent::Drawing(CT_Drawing::inline(inline_img))];
+        let mut para_missing_img = CT_P::new();
+        para_missing_img.runs.push(make_ruby_run(
+            vec![CT_R::new("BASE")],
+            vec![draw_run.clone()],
+            None,
+        ));
+        assert_eq!(
+            render_para(para_missing_img),
+            "BASE\n\n",
+            "unresolved image-only rt must not emit empty parentheses"
+        );
+        let mut images = HashMap::new();
+        images.insert(
+            "rIdImg".to_owned(),
+            crate::ImageData {
+                data: vec![1, 2, 3],
+                content_type: "image/png".to_owned(),
+            },
+        );
+        let mut para_resolved_img = CT_P::new();
+        para_resolved_img
+            .runs
+            .push(make_ruby_run(vec![CT_R::new("BASE")], vec![draw_run], None));
+        let resolved_input = input_from_paragraphs(
+            vec![para_resolved_img],
+            styles_with_code_and_pre(),
+            HashMap::new(),
+            images,
+        );
+        assert_eq!(
+            crate::to_markdown(&resolved_input),
+            "BASE (![pic](data:image/png;base64,AQID))\n\n"
+        );
+
+        // Break in rt: paragraph vs heading.
+        let mut br_run = CT_R::new("");
+        br_run.content = vec![RunContent::Break(BreakType::Line)];
+        let mut para_br = CT_P::new();
+        para_br.runs.push(make_ruby_run(
+            vec![CT_R::new("BASE")],
+            vec![br_run.clone()],
+            None,
+        ));
+        assert_eq!(render_para(para_br), "BASE (  \n)\n\n");
+
+        let mut heading_br = CT_P::new();
+        heading_br.properties = Some(CT_PPr {
+            style_id: Some("Heading1".to_owned()),
+            ..CT_PPr::default()
+        });
+        heading_br
+            .runs
+            .push(make_ruby_run(vec![CT_R::new("BASE")], vec![br_run], None));
+        assert_eq!(render_para(heading_br), "# BASE (<br>)\n\n");
+
+        // A3 & Q-S961-INT-2316: Row 19 (all-bold), Row 20 (bold rt only), Row 22 (outer bold, rt explicit false).
+        let styles = styles_with_code_and_pre();
+        let urls = HashMap::new();
+        let empty_imgs = HashMap::new();
+        let bold = Marks {
+            bold: true,
+            ..Marks::default()
+        };
+
+        // Row 19: outer bold, inherited base and rt -> 4 exact pieces + **BASE** **(READING)**
+        let mut row19 = CT_P::new();
+        row19.runs.push(make_ruby_run(
+            vec![CT_R::new("BASE")],
+            vec![CT_R::new("READING")],
+            Some(bold_rpr(true)),
+        ));
+        let mut enc19 = crate::emitter::InlineImageEncoding::new(&empty_imgs);
+        let segs19 = collect_paragraph_segments(&row19, &styles, &urls, &mut enc19, &[], None);
+        assert_eq!(
+            segs19,
+            vec![(
+                None,
+                vec![
+                    ("BASE".to_owned(), bold),
+                    (" (".to_owned(), bold),
+                    ("READING".to_owned(), bold),
+                    (")".to_owned(), bold),
+                ]
+            )]
+        );
+        assert_eq!(render_para(row19), "**BASE** **(READING)**\n\n");
+
+        // Row 20: plain outer, bold rt -> BASE (**READING**)
+        let mut row20 = CT_P::new();
+        row20.runs.push(make_ruby_run(
+            vec![CT_R::new("BASE")],
+            vec![make_run("READING", Some(bold_rpr(true)))],
+            None,
+        ));
+        assert_eq!(render_para(row20), "BASE (**READING**)\n\n");
+
+        // Row 22: outer bold, explicit bold=false on rt -> 4 exact pieces + **BASE** <strong>(</strong>READING<strong>)</strong>
+        let mut row22 = CT_P::new();
+        row22.runs.push(make_ruby_run(
+            vec![CT_R::new("BASE")],
+            vec![make_run("READING", Some(bold_rpr(false)))],
+            Some(bold_rpr(true)),
+        ));
+        let mut enc22 = crate::emitter::InlineImageEncoding::new(&empty_imgs);
+        let segs22 = collect_paragraph_segments(&row22, &styles, &urls, &mut enc22, &[], None);
+        assert_eq!(
+            segs22,
+            vec![(
+                None,
+                vec![
+                    ("BASE".to_owned(), bold),
+                    (" (".to_owned(), bold),
+                    ("READING".to_owned(), Marks::default()),
+                    (")".to_owned(), bold),
+                ]
+            )]
+        );
+        assert_eq!(
+            render_para(row22),
+            "**BASE** <strong>(</strong>READING<strong>)</strong>\n\n"
+        );
+
+        // No fabricated hard boundary before a Ruby run: bold L + bold Ruby + bold R stays merged on left & right.
+        let mut merged_bold = CT_P::new();
+        merged_bold.runs.push(make_run("L", Some(bold_rpr(true))));
+        merged_bold.runs.push(make_ruby_run(
+            vec![CT_R::new("BASE")],
+            vec![CT_R::new("READING")],
+            Some(bold_rpr(true)),
+        ));
+        merged_bold.runs.push(make_run("R", Some(bold_rpr(true))));
+        assert_eq!(render_para(merged_bold), "**LBASE** **(READING)R**\n\n");
+
+        // Italic, bold+italic, strike, and explicit italic=false / strike=false overrides.
+        let mut outer_all_marks = CT_P::new();
+        outer_all_marks.runs.push(make_ruby_run(
+            vec![make_run(
+                "BASE",
+                Some(CT_RPr {
+                    italic: Some(false),
+                    ..CT_RPr::default()
+                }),
+            )],
+            vec![make_run(
+                "READING",
+                Some(CT_RPr {
+                    strike: Some(false),
+                    ..CT_RPr::default()
+                }),
+            )],
+            Some(CT_RPr {
+                bold: Some(true),
+                italic: Some(true),
+                strike: Some(true),
+                ..CT_RPr::default()
+            }),
+        ));
+        assert_eq!(
+            render_para(outer_all_marks),
+            "**~~BASE~~** ***<del>(</del>READING<del>)</del>***\n\n"
+        );
+
+        // A3: Hyperlink containing Ruby (and empty Ruby in hyperlink emits no link).
+        let mut link_p = CT_P::new();
+        link_p.runs.push(make_ruby_run(
+            vec![CT_R::new("BASE")],
+            vec![CT_R::new("READING")],
+            None,
+        ));
+        link_p.hyperlinks.push(HyperlinkSpan {
+            rel_id: Some("rId1".to_owned()),
+            anchor: None,
+            tooltip: None,
+            doc_location: None,
+            run_start: 0,
+            run_end: 1,
+            extra_attributes: Vec::new(),
+            extra_xml: Vec::new(),
+            preserved_raw_before: None,
+        });
+        let mut hurls = HashMap::new();
+        hurls.insert("rId1".to_owned(), "https://example.com".to_owned());
+        let link_in = input_from_paragraphs(
+            vec![link_p],
+            styles_with_code_and_pre(),
+            hurls.clone(),
+            HashMap::new(),
+        );
+        assert_eq!(
+            crate::to_markdown(&link_in),
+            "[BASE (READING)](https://example.com)\n\n"
+        );
+
+        let mut empty_link_p = CT_P::new();
+        empty_link_p.runs.push(make_ruby_run(vec![], vec![], None));
+        empty_link_p.hyperlinks.push(HyperlinkSpan {
+            rel_id: Some("rId1".to_owned()),
+            anchor: None,
+            tooltip: None,
+            doc_location: None,
+            run_start: 0,
+            run_end: 1,
+            extra_attributes: Vec::new(),
+            extra_xml: Vec::new(),
+            preserved_raw_before: None,
+        });
+        let empty_link_in = input_from_paragraphs(
+            vec![empty_link_p],
+            styles_with_code_and_pre(),
+            hurls,
+            HashMap::new(),
+        );
+        assert_eq!(crate::to_markdown(&empty_link_in), "\n");
+
+        // A4: Outer code run with Ruby (raw reading form inside one code span, no Markdown escaping),
+        // specials & breaks in outer code, and ordinary Ruby with child code runs.
+        let mut outer_code = CT_P::new();
+        let mut code_r = CT_R::new("");
+        code_r.properties = Some(code_rpr());
+        let mut nb_run = CT_R::new("a*b");
+        nb_run.content.push(RunContent::SpecialCharacter(
+            SpecialCharacter::NoBreakHyphen,
+        ));
+        nb_run
+            .content
+            .push(RunContent::Text(rdocx_oxml::text::CT_Text::new("c`d")));
+        let mut rt_code_special = CT_R::new("x");
+        rt_code_special
+            .content
+            .push(RunContent::Break(BreakType::Line));
+        rt_code_special
+            .content
+            .push(RunContent::Text(rdocx_oxml::text::CT_Text::new(
+                "y\u{2011}z",
+            )));
+        code_r.content = vec![
+            RunContent::Text(rdocx_oxml::text::CT_Text::new("L")),
+            RunContent::Ruby(make_ruby(vec![nb_run], vec![rt_code_special])),
+            RunContent::Text(rdocx_oxml::text::CT_Text::new("R")),
+        ];
+        outer_code.runs.push(code_r.clone());
+        assert_eq!(render_para(outer_code), "``La*b-c`d (x y\u{2011}z)R``\n\n");
+
+        // Direct collect_run_pieces on code run with Ruby and Field (proves no wildcard drop).
+        let mut direct_code = CT_R::new("");
+        direct_code.properties = Some(code_rpr());
+        let simple_f = Field::from_raw("PAGE", FieldForm::Complex, vec![CT_R::new("7")]).unwrap();
+        direct_code.content = vec![
+            RunContent::Ruby(make_ruby(vec![CT_R::new("B")], vec![CT_R::new("R")])),
+            RunContent::Field(simple_f),
+        ];
+        let mut direct_pieces = Vec::new();
+        let mut direct_enc = crate::emitter::InlineImageEncoding::new(&empty_imgs);
+        collect_run_pieces(
+            &direct_code,
+            &styles,
+            &urls,
+            &mut direct_enc,
+            &mut direct_pieces,
+            "",
+            Marks::default(),
+            false,
+        );
+        assert_eq!(render_inline(&direct_pieces), "`B (R)7`");
+
+        // Ordinary Ruby with separate child code runs in base and rt:
+        // touching plain code runs join under F337, while distinct bold-code vs plain-code stay separate.
+        let mut child_code = CT_P::new();
+        child_code.runs.push(make_ruby_run(
+            vec![
+                make_run("a", Some(code_rpr())),
+                make_run("b", Some(code_rpr())),
+            ],
+            vec![make_run("c*d", Some(code_rpr()))],
+            None,
+        ));
+        assert_eq!(render_para(child_code), "`ab` (`c*d`)\n\n");
+
+        let mut distinct_child_code = CT_P::new();
+        distinct_child_code.runs.push(make_ruby_run(
+            vec![
+                make_run(
+                    "a",
+                    Some(CT_RPr {
+                        bold: Some(true),
+                        style_id: Some("HTMLCode".to_owned()),
+                        ..CT_RPr::default()
+                    }),
+                ),
+                make_run("b", Some(code_rpr())),
+            ],
+            vec![make_run("r", Some(code_rpr()))],
+            None,
+        ));
+        assert_eq!(render_para(distinct_child_code), "**`a`**`b` (`r`)\n\n");
+
+        // A5: Literal/entity boundary adversaries.
+        let entity_cases: Vec<(&str, Vec<CT_R>, &str)> = vec![
+            (
+                "ampersand before ruby base completing entity",
+                vec![
+                    CT_R::new("&"),
+                    make_ruby_run(vec![CT_R::new("amp;")], vec![CT_R::new("READING")], None),
+                ],
+                "\\&amp; (READING)\n\n",
+            ),
+            (
+                "ampersand before ruby split by space-paren does not form entity",
+                vec![
+                    CT_R::new("&"),
+                    make_ruby_run(vec![CT_R::new("am")], vec![CT_R::new("p;")], None),
+                ],
+                "&am (p;)\n\n",
+            ),
+            (
+                "ampersand before ruby with empty rt continues into following run",
+                vec![
+                    CT_R::new("&"),
+                    make_ruby_run(vec![CT_R::new("am")], vec![], None),
+                    CT_R::new("p;"),
+                ],
+                "\\&amp;\n\n",
+            ),
+            (
+                "ampersand before empty-base ruby blocked by open paren",
+                vec![
+                    CT_R::new("&"),
+                    make_ruby_run(vec![], vec![CT_R::new("amp;")], None),
+                ],
+                "&(amp;)\n\n",
+            ),
+            (
+                "ampersand at end of base with empty rt continues into following run",
+                vec![
+                    make_ruby_run(vec![CT_R::new("&am")], vec![], None),
+                    CT_R::new("p;"),
+                ],
+                "\\&amp;\n\n",
+            ),
+            (
+                "ampersand at end of base with nonempty rt blocked by space-paren",
+                vec![make_ruby_run(
+                    vec![CT_R::new("&am")],
+                    vec![CT_R::new("p;")],
+                    None,
+                )],
+                "&am (p;)\n\n",
+            ),
+            (
+                "ampersand split across two rt runs escaped",
+                vec![make_ruby_run(
+                    vec![CT_R::new("BASE")],
+                    vec![CT_R::new("&am"), CT_R::new("p;")],
+                    None,
+                )],
+                "BASE (\\&amp;)\n\n",
+            ),
+            (
+                "ampersand at end of rt blocked by close paren from following run",
+                vec![
+                    make_ruby_run(vec![CT_R::new("BASE")], vec![CT_R::new("&am")], None),
+                    CT_R::new("p;"),
+                ],
+                "BASE (&am)p;\n\n",
+            ),
+            (
+                "literal markup punctuation in base and rt escaped",
+                vec![make_ruby_run(
+                    vec![CT_R::new("[b](https://x)*_")],
+                    vec![CT_R::new("![i](y)<b>~`")],
+                    None,
+                )],
+                "\\[b\\](https://x)\\*\\_ (!\\[i\\](y)\\<b>\\~\\`)\n\n",
+            ),
+        ];
+        for (name, runs, expected) in entity_cases {
+            let mut para = CT_P::new();
+            para.runs = runs;
+            assert_eq!(render_para(para), expected, "entity case: {name}");
+        }
+
+        // A7: Quote, Table cell, HTMLPreformatted, HTMLQuotedPreformatted + Q-S961-INT-2310.
+        let mut quote_p = CT_P::new();
+        quote_p.properties = Some(CT_PPr {
+            style_id: Some("Quote".to_owned()),
+            ..CT_PPr::default()
+        });
+        quote_p.runs.push(make_ruby_run(
+            vec![CT_R::new("BASE")],
+            vec![CT_R::new("READING")],
+            None,
+        ));
+        assert_eq!(render_para(quote_p), "> BASE (READING)\n\n");
+
+        // Preformatted & QuotedPreformatted with raw Ruby (backticks, asterisks, no escaping).
+        for (style_id, prefix) in [("HTMLPreformatted", ""), ("HTMLQuotedPreformatted", "> ")] {
+            let mut pre = CT_P::new();
+            pre.properties = Some(CT_PPr {
+                style_id: Some(style_id.to_owned()),
+                ..CT_PPr::default()
+            });
+            pre.runs.push(make_ruby_run(
+                vec![CT_R::new("BASE*```")],
+                vec![CT_R::new("READ_1")],
+                None,
+            ));
+            assert_eq!(
+                render_para(pre),
+                format!("{prefix}````\n{prefix}BASE*``` (READ_1)\n{prefix}````\n\n"),
+                "preformatted ruby in {style_id}"
+            );
+
+            // Q-S961-INT-2310: No-Ruby New Simple field must stay blank in fenced code block,
+            // while mixed Ruby + unrelated New Simple + Complex keeps New Simple hidden!
+            let new_simple = Field::from_raw(
+                "MERGEFIELD Plain",
+                FieldForm::Simple,
+                vec![CT_R::new("HIDDEN")],
+            )
+            .unwrap();
+            let mut simple_only = CT_P::new();
+            simple_only.properties = Some(CT_PPr {
+                style_id: Some(style_id.to_owned()),
+                ..CT_PPr::default()
+            });
+            let mut sr = CT_R::new("");
+            sr.content = vec![RunContent::Field(new_simple.clone())];
+            simple_only.runs.push(sr.clone());
+            assert_eq!(simple_only.text(), "", "old accepted.text for New Simple");
+            assert_eq!(
+                render_para(simple_only),
+                format!("{prefix}```\n{prefix}\n{prefix}```\n\n"),
+                "Q2310 no-Ruby New Simple must stay blank in {style_id}"
+            );
+
+            let complex_keep =
+                Field::from_raw("PAGE", FieldForm::Complex, vec![CT_R::new("KEEP")]).unwrap();
+            let mut cr = CT_R::new("");
+            cr.content = vec![RunContent::Field(complex_keep)];
+            let mut mixed_pre = CT_P::new();
+            mixed_pre.properties = Some(CT_PPr {
+                style_id: Some(style_id.to_owned()),
+                ..CT_PPr::default()
+            });
+            mixed_pre.runs = vec![
+                CT_R::new("L"),
+                sr,
+                CT_R::new("M"),
+                make_ruby_run(vec![CT_R::new("BASE")], vec![CT_R::new("READING")], None),
+                CT_R::new("N"),
+                cr,
+                CT_R::new("R"),
+            ];
+            assert_eq!(
+                render_para(mixed_pre),
+                format!("{prefix}```\n{prefix}LMBASE (READING)NKEEPR\n{prefix}```\n\n"),
+                "Q2310 mixed Ruby + unrelated New Simple + Complex in {style_id}"
+            );
+
+            // Q-S961-INT-2310: Unchanged Parsed Simple keeps its expanded text in fenced block,
+            // while Changed Parsed Simple stays blank per old accepted.text() visibility!
+            let mut unchanged_parsed_simple = parse_paragraph(
+                r#"<w:fldSimple w:instr=" MERGEFIELD Plain "><w:r><w:t>TEXT</w:t></w:r></w:fldSimple>"#,
+            );
+            unchanged_parsed_simple.properties = Some(CT_PPr {
+                style_id: Some(style_id.to_owned()),
+                ..CT_PPr::default()
+            });
+            assert_eq!(
+                unchanged_parsed_simple
+                    .accepted_view_with_field_owners()
+                    .0
+                    .text(),
+                "TEXT"
+            );
+            assert_eq!(
+                render_para(unchanged_parsed_simple),
+                format!("{prefix}```\n{prefix}TEXT\n{prefix}```\n\n"),
+                "Q2310 unchanged Parsed Simple keeps expanded text in {style_id}"
+            );
+
+            let mut changed_parsed_simple = parse_paragraph(
+                r#"<w:fldSimple w:instr=" MERGEFIELD Plain "><w:ins w:id="1" w:author="a"><w:r><w:t>OLD</w:t></w:r></w:ins></w:fldSimple>"#,
+            );
+            changed_parsed_simple.properties = Some(CT_PPr {
+                style_id: Some(style_id.to_owned()),
+                ..CT_PPr::default()
+            });
+            if let RunContent::Field(ref mut f) = changed_parsed_simple.runs[0].content[0] {
+                f.instruction.name = "DOCPROPERTY".to_owned();
+            }
+            assert_eq!(
+                changed_parsed_simple
+                    .accepted_view_with_field_owners()
+                    .0
+                    .text(),
+                ""
+            );
+            assert_eq!(
+                render_para(changed_parsed_simple),
+                format!("{prefix}```\n{prefix}\n{prefix}```\n\n"),
+                "Q2310 changed ordered Parsed Simple stays blank in {style_id}"
+            );
+        }
+    }
+
+    #[test]
+    fn ruby_markdown_field_preparation_preserves_current_ruby_and_fallbacks() {
+        // 1. Complex Field children inside BOTH base and rt, including edited child cache.
+        let mut base_child =
+            Field::from_raw("PAGE", FieldForm::Complex, vec![CT_R::new("B_OLD")]).unwrap();
+        base_child.cached_result = "B_NEW".to_owned();
+        let mut rt_child =
+            Field::from_raw("PAGE", FieldForm::Complex, vec![CT_R::new("R_OLD")]).unwrap();
+        rt_child.cached_result = "R_NEW".to_owned();
+        let mut b_run = CT_R::new("");
+        b_run.content = vec![RunContent::Field(base_child)];
+        let mut r_run = CT_R::new("");
+        r_run.content = vec![RunContent::Field(rt_child)];
+        let mut p_inner_fields = CT_P::new();
+        p_inner_fields
+            .runs
+            .push(make_ruby_run(vec![b_run], vec![r_run], None));
+        assert_eq!(render_para(p_inner_fields), "B\\_NEW (R\\_NEW)\n\n");
+
+        // 2. Ruby inside BOTH Simple and Complex OUTER Fields (including noncontiguous ordered revision runs),
+        //    plus explicit parent scalar override and real locked refusal.
+        for form in [FieldForm::Simple, FieldForm::Complex] {
+            let ruby_r = make_ruby_run(vec![CT_R::new("BASE")], vec![CT_R::new("READING")], None);
+            let outer_field = Field::from_raw("REF target", form, vec![ruby_r.clone()]).unwrap();
+            let prepared = crate::emitter::prepare_field_display(&outer_field)
+                .expect("valid Ruby outer field must prepare");
+            assert!(
+                prepared.cached_result_runs().is_some_and(|runs| runs
+                    .iter()
+                    .any(|r| r.content.iter().any(|c| matches!(c, RunContent::Ruby(_))))),
+                "prepared {form:?} outer field must retain typed Ruby"
+            );
+
+            // Ordinary paragraph + reference lookahead before field!
+            let mut p_outer = CT_P::new();
+            let mut fr = CT_R::new("");
+            fr.content = vec![RunContent::Field(outer_field.clone())];
+            p_outer.runs = vec![CT_R::new("L"), fr.clone(), CT_R::new("R")];
+            assert_eq!(
+                render_para(p_outer),
+                "LBASE (READING)R\n\n",
+                "outer {form:?} field containing Ruby"
+            );
+
+            // Reference lookahead before Field containing Ruby:
+            // & before Field(Ruby("amp;", "READING")) -> \&amp; (READING)
+            let amp_ruby_field = Field::from_raw(
+                "REF target",
+                form,
+                vec![make_ruby_run(
+                    vec![CT_R::new("amp;")],
+                    vec![CT_R::new("READING")],
+                    None,
+                )],
+            )
+            .unwrap();
+            let mut p_ref = CT_P::new();
+            let mut afr = CT_R::new("");
+            afr.content = vec![RunContent::Field(amp_ruby_field)];
+            p_ref.runs = vec![CT_R::new("&"), afr];
+            assert_eq!(render_para(p_ref), "\\&amp; (READING)\n\n");
+
+            // Explicit parent scalar override suppresses cached Ruby annotation.
+            let mut overridden = outer_field.clone();
+            overridden.cached_result = "CURRENT".to_owned();
+            let mut p_over = CT_P::new();
+            let mut or = CT_R::new("");
+            or.content = vec![RunContent::Field(overridden.clone())];
+            p_over.runs.push(or);
+            assert_eq!(
+                render_para(p_over),
+                "CURRENT\n\n",
+                "scalar override on {form:?} must not resurrect Ruby annotation"
+            );
+
+            // Fenced code blocks: valid Ruby outer field emits BASE (READING),
+            // while scalar override uses old Simple blank / Complex CURRENT law!
+            for (style_id, prefix) in [("HTMLPreformatted", ""), ("HTMLQuotedPreformatted", "> ")] {
+                let mut pre_valid = CT_P::new();
+                pre_valid.properties = Some(CT_PPr {
+                    style_id: Some(style_id.to_owned()),
+                    ..CT_PPr::default()
+                });
+                pre_valid.runs.push(fr.clone());
+                assert_eq!(
+                    render_para(pre_valid),
+                    format!("{prefix}```\n{prefix}BASE (READING)\n{prefix}```\n\n"),
+                    "{form:?} valid Ruby in {style_id}"
+                );
+
+                let mut pre_over = CT_P::new();
+                pre_over.properties = Some(CT_PPr {
+                    style_id: Some(style_id.to_owned()),
+                    ..CT_PPr::default()
+                });
+                let mut over_run = CT_R::new("");
+                over_run.content = vec![RunContent::Field(overridden.clone())];
+                pre_over.runs.push(over_run);
+                let expected_body = if form == FieldForm::Complex {
+                    "CURRENT"
+                } else {
+                    ""
+                };
+                assert_eq!(
+                    render_para(pre_over),
+                    format!("{prefix}```\n{prefix}{expected_body}\n{prefix}```\n\n"),
+                    "{form:?} scalar override in {style_id}"
+                );
+            }
+
+            // Real locked normalization refusal on parsed ordered Simple and Complex owners
+            // containing a Ruby and a locked nested field + parent scalar override.
+            let locked_xml = if form == FieldForm::Complex {
+                concat!(
+                    r#"<w:r><w:fldChar w:fldCharType="begin"/></w:r>"#,
+                    r#"<w:r><w:instrText xml:space="preserve"> REF target </w:instrText></w:r>"#,
+                    r#"<w:r><w:fldChar w:fldCharType="separate"/></w:r>"#,
+                    r#"<w:r><w:ruby><w:rubyPr><w:rubyAlign w:val="center"/><w:hps w:val="10"/><w:hpsRaise w:val="22"/><w:hpsBaseText w:val="22"/><w:lid w:val="ja-JP"/></w:rubyPr>"#,
+                    r#"<w:rt><w:r><w:t>READING</w:t></w:r></w:rt>"#,
+                    r#"<w:rubyBase><w:r><w:fldChar w:fldCharType="begin" w:fldLock="true"/></w:r><w:r><w:instrText xml:space="preserve"> PAGE </w:instrText></w:r><w:r><w:fldChar w:fldCharType="separate"/></w:r><w:r><w:t>7</w:t></w:r><w:r><w:fldChar w:fldCharType="end"/></w:r></w:rubyBase></w:ruby></w:r>"#,
+                    r#"<w:r><w:fldChar w:fldCharType="end"/></w:r>"#,
+                )
+            } else {
+                concat!(
+                    r#"<w:fldSimple w:instr=" REF target ">"#,
+                    r#"<w:ins w:id="1" w:author="a"><w:r><w:ruby><w:rubyPr><w:rubyAlign w:val="center"/><w:hps w:val="10"/><w:hpsRaise w:val="22"/><w:hpsBaseText w:val="22"/><w:lid w:val="ja-JP"/></w:rubyPr>"#,
+                    r#"<w:rt><w:r><w:t>READING</w:t></w:r></w:rt>"#,
+                    r#"<w:rubyBase><w:r><w:t>BASE</w:t></w:r></w:rubyBase></w:ruby></w:r></w:ins>"#,
+                    r#"<w:fldSimple w:instr=" PAGE "><w:r><w:t>7</w:t></w:r></w:fldSimple>"#,
+                    r#"</w:fldSimple>"#,
+                )
+            };
+            let locked_p = parse_paragraph(locked_xml);
+            let RunContent::Field(mut locked_outer) = locked_p.runs[0].content[0].clone() else {
+                panic!("expected parsed {form:?} outer field with locked descendant");
+            };
+            if form == FieldForm::Simple {
+                locked_outer
+                    .cached_field_mut(0)
+                    .expect("nested child field in Simple outer")
+                    .set_locked(Some(true));
+            }
+            locked_outer.cached_result = "REFUSED".to_owned();
+            assert!(
+                crate::emitter::prepare_field_display(&locked_outer).is_none(),
+                "locked descendant + parent override must fail preparation for {form:?}"
+            );
+            let before_locked = locked_outer.clone();
+            let mut p_locked = CT_P::new();
+            let mut lr = CT_R::new("");
+            lr.content = vec![RunContent::Field(locked_outer.clone())];
+            p_locked.runs.push(lr.clone());
+            assert_eq!(render_para(p_locked), "REFUSED\n\n");
+            assert_eq!(
+                locked_outer, before_locked,
+                "fallback must not mutate field"
+            );
+            for (style_id, prefix) in [("HTMLPreformatted", ""), ("HTMLQuotedPreformatted", "> ")] {
+                let mut pre_locked = CT_P::new();
+                pre_locked.properties = Some(CT_PPr {
+                    style_id: Some(style_id.to_owned()),
+                    ..CT_PPr::default()
+                });
+                pre_locked.runs.push(lr.clone());
+                let expected_refused = if form == FieldForm::Complex {
+                    "REFUSED"
+                } else {
+                    ""
+                };
+                assert_eq!(
+                    render_para(pre_locked),
+                    format!("{prefix}```\n{prefix}{expected_refused}\n{prefix}```\n\n"),
+                    "{form:?} locked refusal in {style_id}"
+                );
+            }
+        }
+
+        // 3. Genuine noncontiguous revision-owned ordered Ruby inside a parsed Complex outer Field.
+        let ordered_rev_p = parse_paragraph(concat!(
+            r#"<w:r><w:t>L</w:t></w:r>"#,
+            r#"<w:r><w:fldChar w:fldCharType="begin"/></w:r>"#,
+            r#"<w:r><w:instrText xml:space="preserve"> REF target </w:instrText></w:r>"#,
+            r#"<w:r><w:fldChar w:fldCharType="separate"/></w:r>"#,
+            r#"<w:del w:id="1" w:author="a"><w:r><w:delText>GONE</w:delText></w:r></w:del>"#,
+            r#"<w:ins w:id="2" w:author="a"><w:r><w:ruby><w:rubyPr><w:rubyAlign w:val="center"/><w:hps w:val="10"/><w:hpsRaise w:val="22"/><w:hpsBaseText w:val="22"/><w:lid w:val="ja-JP"/></w:rubyPr>"#,
+            r#"<w:rt><w:r><w:t>READING</w:t></w:r></w:rt>"#,
+            r#"<w:rubyBase><w:r><w:t>BASE</w:t></w:r></w:rubyBase></w:ruby></w:r></w:ins>"#,
+            r#"<w:r><w:fldChar w:fldCharType="end"/></w:r>"#,
+            r#"<w:r><w:t>R</w:t></w:r>"#,
+        ));
+        let RunContent::Field(ordered_f) = &ordered_rev_p.runs[1].content[0] else {
+            panic!("expected parsed complex field");
+        };
+        let ordered_prepared = crate::emitter::prepare_field_display(ordered_f)
+            .expect("noncontiguous ordered revision Ruby field must prepare");
+        let owner = ordered_prepared
+            .cached_result_owner_projection()
+            .expect("projection succeeds")
+            .expect("ordered owner exists");
+        assert!(
+            owner
+                .accepted_run_paths()
+                .iter()
+                .filter_map(|path| owner.accepted_run(path))
+                .any(|run| run.content.iter().any(|c| matches!(c, RunContent::Ruby(_)))),
+            "projected ordered owner must retain typed Ruby"
+        );
+        assert_eq!(render_para(ordered_rev_p), "LBASE (READING)R\n\n");
+
+        // 4. Q2310 nested Simple INNER inside Ruby-containing outer Field vs no-Ruby outer Simple.
+        let inner_simple =
+            Field::from_raw("PAGE", FieldForm::Simple, vec![CT_R::new("INNER")]).unwrap();
+        let mut inner_s_run = CT_R::new("");
+        inner_s_run.content = vec![RunContent::Field(inner_simple)];
+        let outer_simple_with_ruby = Field::from_raw(
+            "IF",
+            FieldForm::Simple,
+            vec![
+                inner_s_run.clone(),
+                make_ruby_run(vec![CT_R::new("BASE")], vec![CT_R::new("READING")], None),
+            ],
+        )
+        .unwrap();
+        let outer_simple_no_ruby =
+            Field::from_raw("IF", FieldForm::Simple, vec![inner_s_run]).unwrap();
+        for (style_id, prefix) in [("HTMLPreformatted", ""), ("HTMLQuotedPreformatted", "> ")] {
+            let mut pre_with = CT_P::new();
+            pre_with.properties = Some(CT_PPr {
+                style_id: Some(style_id.to_owned()),
+                ..CT_PPr::default()
+            });
+            let mut wr = CT_R::new("");
+            wr.content = vec![RunContent::Field(outer_simple_with_ruby.clone())];
+            pre_with.runs.push(wr);
+            assert_eq!(
+                render_para(pre_with),
+                format!("{prefix}```\n{prefix}INNERBASE (READING)\n{prefix}```\n\n"),
+                "nested Simple inside Ruby-containing outer Simple in {style_id}"
+            );
+
+            let mut pre_without = CT_P::new();
+            pre_without.properties = Some(CT_PPr {
+                style_id: Some(style_id.to_owned()),
+                ..CT_PPr::default()
+            });
+            let mut wor = CT_R::new("");
+            wor.content = vec![RunContent::Field(outer_simple_no_ruby.clone())];
+            pre_without.runs.push(wor);
+            assert_eq!(
+                render_para(pre_without),
+                format!("{prefix}```\n{prefix}\n{prefix}```\n\n"),
+                "nested Simple inside no-Ruby outer Simple stays blank in {style_id}"
+            );
+        }
     }
 }

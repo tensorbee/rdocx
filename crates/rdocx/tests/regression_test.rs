@@ -45557,8 +45557,9 @@ mod f266b_ruby_and_emphasis_regressions {
                 .is_err()
         );
 
-        // 4. Exports: HTML emits semantic <ruby>...<rt>...</rt></ruby>; Markdown, RTF, ODT,
-        //    and EPUB emit base text once without concatenating the annotation.
+        // 4. Exports: HTML emits semantic <ruby>...<rt>...</rt></ruby>; Markdown writes
+        //    base plus parenthesized annotation `BASE (READING)`; RTF, ODT, and EPUB
+        //    emit base text once without concatenating the annotation.
         let html = reopened.to_html();
         assert!(
             html.contains("<ruby>")
@@ -45570,8 +45571,8 @@ mod f266b_ruby_and_emphasis_regressions {
         );
         let markdown = reopened.to_markdown();
         assert!(
-            markdown.contains("東京") && !markdown.contains("とうきょう"),
-            "Markdown export remains base-only in F-X358: {markdown}"
+            markdown.contains("東京 (とうきょう)"),
+            "Markdown export writes ruby base and parenthesized annotation: {markdown}"
         );
         let rtf_bytes = reopened.to_rtf_bytes().expect("rtf export");
         let rtf = String::from_utf8_lossy(&rtf_bytes.bytes);
@@ -431537,4 +431538,404 @@ fn fx420_prefix_pagination_falls_back_on_numpages_and_pageref() {
         sp_text.contains("Section pages: 5"),
         "expected SECTIONPAGES fallback to render 5, got {sp_text:?}"
     );
+}
+
+#[test]
+fn ruby_markdown_follows_current_edits_and_reopen() {
+    // A1/A6: Native add_ruby, live edits, split_ruby_base_run, held clone, property-only edit,
+    // annotation clear, refused checked edit, save/reopen, and container parity.
+    let mut doc = Document::new();
+    {
+        let mut p = doc.add_paragraph("");
+        p.add_run("L");
+        p.add_ruby("東京", "とうきょう");
+        p.add_run("R");
+    }
+    assert_eq!(doc.paragraphs()[0].text(), "L東京R");
+    let md_initial = doc.to_markdown();
+    let (md_diag, diags) = doc.to_markdown_with_diagnostics();
+    assert_eq!(md_initial, "L東京 (とうきょう)R\n\n");
+    assert_eq!(md_diag, md_initial);
+    assert!(diags.is_empty());
+
+    // Held cloned ruby owner and saved prior document retain their prior generation across edits.
+    let held_ruby = doc.paragraphs()[0].ruby(0).unwrap().clone();
+    let held_doc = Document::from_bytes(&doc.to_bytes().unwrap()).unwrap();
+
+    // Edit annotation through ruby_mut -> fresh export observes edited annotation immediately.
+    {
+        let mut p = doc.paragraph_mut(0).unwrap();
+        let ruby = p.ruby_mut(0).unwrap();
+        ruby.ruby_text_mut()[0] = rdocx_oxml::text::CT_R::new("トウキョウ");
+    }
+    assert_eq!(doc.to_markdown(), "L東京 (トウキョウ)R\n\n");
+    assert_eq!(held_ruby.ruby_text()[0].text(), "とうきょう");
+    assert_eq!(held_doc.to_markdown(), "L東京 (とうきょう)R\n\n");
+
+    // Checked base split + edit first split base run.
+    let pos = doc.paragraphs()[0].ruby_position(0).unwrap();
+    let boundary = doc
+        .paragraph_mut(0)
+        .unwrap()
+        .split_ruby_base_run(&pos, 0, 1)
+        .expect("split at char offset 1 succeeds");
+    assert_eq!(boundary, 1);
+    {
+        let mut p = doc.paragraph_mut(0).unwrap();
+        let ruby = p.ruby_mut(0).unwrap();
+        assert_eq!(ruby.base_runs().len(), 2);
+        ruby.base_runs_mut()[0] = rdocx_oxml::text::CT_R::new("新東");
+    }
+    assert_eq!(doc.to_markdown(), "L新東京 (トウキョウ)R\n\n");
+
+    // Property-only edit does not change Markdown notation or fabricate annotation text.
+    {
+        let mut p = doc.paragraph_mut(0).unwrap();
+        let ruby = p.ruby_mut(0).unwrap();
+        ruby.properties_mut().as_mut().unwrap().hps_raise = Some(18);
+    }
+    assert_eq!(doc.to_markdown(), "L新東京 (トウキョウ)R\n\n");
+
+    // Refused checked split (out-of-range offset) leaves live model and export unchanged.
+    let before_refusal = doc.to_markdown();
+    let pos_after = doc.paragraphs()[0].ruby_position(0).unwrap();
+    assert!(
+        doc.paragraph_mut(0)
+            .unwrap()
+            .split_ruby_base_run(&pos_after, 0, 999)
+            .is_err(),
+        "out-of-range split offset must refuse"
+    );
+    assert_eq!(doc.to_markdown(), before_refusal);
+
+    // Save and reopen preserves the current base + annotation reading form.
+    let saved = doc.to_bytes().expect("save ruby document");
+    let reopened = Document::from_bytes(&saved).expect("reopen ruby document");
+    assert_eq!(reopened.paragraphs()[0].text(), "L新東京R");
+    assert_eq!(reopened.to_markdown(), "L新東京 (トウキョウ)R\n\n");
+    assert_eq!(
+        reopened.to_markdown_with_diagnostics(),
+        ("L新東京 (トウキョウ)R\n\n".to_owned(), Vec::new())
+    );
+
+    // Clear annotation -> emits base alone without delimiters, and persists across save/reopen.
+    {
+        let mut p = doc.paragraph_mut(0).unwrap();
+        let ruby = p.ruby_mut(0).unwrap();
+        ruby.ruby_text_mut().clear();
+    }
+    assert_eq!(doc.to_markdown(), "L新東京R\n\n");
+    let cleared_saved = doc
+        .to_bytes()
+        .expect("save cleared-annotation ruby document");
+    let cleared_reopened = Document::from_bytes(&cleared_saved).expect("reopen cleared doc");
+    assert_eq!(cleared_reopened.to_markdown(), "L新東京R\n\n");
+
+    // A7: Heading, Quote, List, and Table cell containers with Ruby.
+    let mut containers = Document::new();
+    {
+        let mut h = containers.add_paragraph("");
+        h.set_style("Heading2");
+        h.add_ruby("漢字", "かんじ");
+    }
+    {
+        let mut tbl = containers.add_table(2, 1);
+        tbl.cell(0, 0).unwrap().set_text("Header");
+        let mut cell = tbl.cell(1, 0).unwrap();
+        let mut p = cell.paragraph_mut(0).unwrap();
+        p.add_ruby("表|値", "ひょう");
+    }
+    let container_md = containers.to_markdown();
+    assert!(
+        container_md.contains("## 漢字 (かんじ)\n\n"),
+        "heading ruby: {container_md:?}"
+    );
+    assert!(
+        container_md.contains("| 表\\|値 (ひょう) |"),
+        "table cell ruby with escaped pipe: {container_md:?}"
+    );
+}
+
+#[test]
+fn ruby_markdown_exports_current_field_owners() {
+    // Native Document with schema-valid imported Simple and Complex outer Fields containing
+    // typed Ruby (including noncontiguous revision-owned ordered runs), Field children inside
+    // both base and rt, explicit parent scalar override, locked refusal, and read-only check.
+    let base_bytes = Document::new().to_bytes().unwrap();
+    let body_xml = concat!(
+        // Paragraph 0: Noncontiguous ordered revision-owned Ruby inside Complex Field
+        r#"<w:p>"#,
+        r#"<w:r><w:t>L</w:t></w:r>"#,
+        r#"<w:r><w:fldChar w:fldCharType="begin"/></w:r>"#,
+        r#"<w:r><w:instrText xml:space="preserve"> REF target </w:instrText></w:r>"#,
+        r#"<w:r><w:fldChar w:fldCharType="separate"/></w:r>"#,
+        r#"<w:del w:id="1" w:author="a"><w:r><w:delText>OLD</w:delText></w:r></w:del>"#,
+        r#"<w:ins w:id="2" w:author="a"><w:r><w:ruby><w:rubyPr><w:rubyAlign w:val="center"/><w:hps w:val="10"/><w:hpsRaise w:val="22"/><w:hpsBaseText w:val="22"/><w:lid w:val="ja-JP"/></w:rubyPr>"#,
+        r#"<w:rt><w:r><w:t>READING</w:t></w:r></w:rt>"#,
+        r#"<w:rubyBase><w:r><w:t>BASE</w:t></w:r></w:rubyBase></w:ruby></w:r></w:ins>"#,
+        r#"<w:r><w:fldChar w:fldCharType="end"/></w:r>"#,
+        r#"<w:r><w:t>R</w:t></w:r>"#,
+        r#"</w:p>"#,
+        // Paragraph 1: Simple outer Field containing Ruby
+        r#"<w:p>"#,
+        r#"<w:fldSimple w:instr=" REF simpleTarget ">"#,
+        r#"<w:r><w:ruby><w:rubyPr><w:rubyAlign w:val="center"/><w:hps w:val="10"/><w:hpsRaise w:val="22"/><w:hpsBaseText w:val="22"/><w:lid w:val="ja-JP"/></w:rubyPr>"#,
+        r#"<w:rt><w:r><w:t>SIM_RT</w:t></w:r></w:rt>"#,
+        r#"<w:rubyBase><w:r><w:t>SIM_BASE</w:t></w:r></w:rubyBase></w:ruby></w:r>"#,
+        r#"</w:fldSimple>"#,
+        r#"</w:p>"#,
+        // Paragraph 2: Complex Field children inside BOTH base and rt
+        r#"<w:p>"#,
+        r#"<w:r><w:ruby><w:rubyPr><w:rubyAlign w:val="center"/><w:hps w:val="10"/><w:hpsRaise w:val="22"/><w:hpsBaseText w:val="22"/><w:lid w:val="ja-JP"/></w:rubyPr>"#,
+        r#"<w:rt>"#,
+        r#"<w:r><w:fldChar w:fldCharType="begin"/></w:r><w:r><w:instrText xml:space="preserve"> PAGE </w:instrText></w:r><w:r><w:fldChar w:fldCharType="separate"/></w:r><w:r><w:t>RT_F</w:t></w:r><w:r><w:fldChar w:fldCharType="end"/></w:r>"#,
+        r#"</w:rt>"#,
+        r#"<w:rubyBase>"#,
+        r#"<w:r><w:fldChar w:fldCharType="begin"/></w:r><w:r><w:instrText xml:space="preserve"> PAGE </w:instrText></w:r><w:r><w:fldChar w:fldCharType="separate"/></w:r><w:r><w:t>BASE_F</w:t></w:r><w:r><w:fldChar w:fldCharType="end"/></w:r>"#,
+        r#"</w:rubyBase></w:ruby></w:r>"#,
+        r#"</w:p>"#,
+    );
+    let doc_bytes = {
+        let mut pkg = oxml_opc::OpcPackage::from_reader(std::io::Cursor::new(base_bytes)).unwrap();
+        let doc_xml = format!(
+            r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>{body_xml}<w:sectPr/></w:body></w:document>"#
+        );
+        pkg.set_part("/word/document.xml", doc_xml.into_bytes());
+        let mut out = std::io::Cursor::new(Vec::new());
+        pkg.write_to_buffer(&mut out).unwrap();
+        out.into_inner()
+    };
+
+    let mut doc = Document::from_bytes(&doc_bytes).expect("open imported ruby-field docx");
+    let xml_before = doc.to_bytes().unwrap();
+    assert_eq!(doc.paragraphs()[0].text(), "LBASER");
+    assert_eq!(doc.paragraphs()[1].text(), "SIM_BASE");
+    assert_eq!(doc.paragraphs()[2].text(), "BASE_F");
+
+    let (md, diagnostics) = doc.to_markdown_with_diagnostics();
+    assert!(
+        diagnostics.is_empty(),
+        "no unexpected diagnostics: {diagnostics:?}"
+    );
+    assert_eq!(
+        md,
+        "LBASE (READING)R\n\nSIM\\_BASE (SIM\\_RT)\n\nBASE\\_F (RT\\_F)\n\n"
+    );
+    assert_eq!(doc.to_markdown(), md);
+    // Read-only export must not mutate live document bytes.
+    assert_eq!(doc.to_bytes().unwrap(), xml_before);
+
+    // A3/A5: Verify Ruby across all 14 F-X335 neighbor-space classes, mark overlays, and
+    // literal markup/entity adversaries using pulldown_cmark with exact CommonMark+GFM options.
+    type Marks = (bool, bool, bool, bool); // (bold, italic, strike, code)
+    const PLAIN: Marks = (false, false, false, false);
+    const BOLD: Marks = (true, false, false, false);
+    const ITALIC: Marks = (false, true, false, false);
+    const BOTH: Marks = (true, true, false, false);
+    const STRIKE: Marks = (false, false, true, false);
+    const CODE: Marks = (false, false, false, true);
+
+    let rpr_xml = |(b, i, s, c): Marks| {
+        let mut inner = String::new();
+        if c {
+            inner.push_str(r#"<w:rStyle w:val="HTMLCode"/>"#);
+        }
+        if b {
+            inner.push_str("<w:b/>");
+        }
+        if i {
+            inner.push_str("<w:i/>");
+        }
+        if s {
+            inner.push_str("<w:strike/>");
+        }
+        if inner.is_empty() {
+            String::new()
+        } else {
+            format!("<w:rPr>{inner}</w:rPr>")
+        }
+    };
+    let run_xml = |text: &str, m: Marks| {
+        let esc = text.replace('&', "&amp;").replace('<', "&lt;");
+        format!(
+            r#"<w:r>{}<w:t xml:space="preserve">{esc}</w:t></w:r>"#,
+            rpr_xml(m)
+        )
+    };
+
+    let mut neighbor_doc = Document::new();
+    let empty_link_rel = neighbor_doc.add_hyperlink_relationship("https://example.com/");
+    let empty_link =
+        format!(r#"<w:hyperlink r:id="{empty_link_rel}"><w:r><w:t></w:t></w:r></w:hyperlink>"#);
+    type Neighbor<'a> = (&'a str, String, Vec<(char, Marks)>);
+    let left_neighbors: Vec<Neighbor<'_>> = vec![
+        ("edge", String::new(), vec![]),
+        (
+            "space",
+            run_xml("a ", PLAIN),
+            vec![('a', PLAIN), (' ', PLAIN)],
+        ),
+        (
+            "punct",
+            run_xml("a.", PLAIN),
+            vec![('a', PLAIN), ('.', PLAIN)],
+        ),
+        (
+            "esc*",
+            run_xml("a*", PLAIN),
+            vec![('a', PLAIN), ('*', PLAIN)],
+        ),
+        (
+            "esc_",
+            run_xml("a_", PLAIN),
+            vec![('a', PLAIN), ('_', PLAIN)],
+        ),
+        ("alnum", run_xml("a", PLAIN), vec![('a', PLAIN)]),
+        ("bold", run_xml("b", BOLD), vec![('b', BOLD)]),
+        ("italic", run_xml("i", ITALIC), vec![('i', ITALIC)]),
+        ("both", run_xml("c", BOTH), vec![('c', BOTH)]),
+        ("bold&", run_xml("&", BOLD), vec![('&', BOLD)]),
+        ("italic&", run_xml("&", ITALIC), vec![('&', ITALIC)]),
+        ("strike", run_xml("s", STRIKE), vec![('s', STRIKE)]),
+        ("code", run_xml("k", CODE), vec![('k', CODE)]),
+        ("empty_link", empty_link.clone(), vec![]),
+    ];
+    let right_neighbors: Vec<Neighbor<'_>> = vec![
+        ("edge", String::new(), vec![]),
+        (
+            "space",
+            run_xml(" a", PLAIN),
+            vec![(' ', PLAIN), ('a', PLAIN)],
+        ),
+        (
+            "punct",
+            run_xml(".a", PLAIN),
+            vec![('.', PLAIN), ('a', PLAIN)],
+        ),
+        (
+            "esc*",
+            run_xml("*a", PLAIN),
+            vec![('*', PLAIN), ('a', PLAIN)],
+        ),
+        (
+            "esc_",
+            run_xml("_a", PLAIN),
+            vec![('_', PLAIN), ('a', PLAIN)],
+        ),
+        ("alnum", run_xml("a", PLAIN), vec![('a', PLAIN)]),
+        ("bold", run_xml("b", BOLD), vec![('b', BOLD)]),
+        ("italic", run_xml("i", ITALIC), vec![('i', ITALIC)]),
+        ("both", run_xml("c", BOTH), vec![('c', BOTH)]),
+        ("bold&", run_xml("&", BOLD), vec![('&', BOLD)]),
+        ("italic&", run_xml("&", ITALIC), vec![('&', ITALIC)]),
+        ("strike", run_xml("s", STRIKE), vec![('s', STRIKE)]),
+        ("code", run_xml("k", CODE), vec![('k', CODE)]),
+        ("empty_link", empty_link, vec![]),
+    ];
+    assert_eq!(left_neighbors.len(), 14);
+    assert_eq!(right_neighbors.len(), 14);
+
+    let mut body_parts = String::new();
+    let mut expected_paragraphs: Vec<(String, Vec<(char, Marks)>)> = Vec::new();
+    for ruby_marks in [PLAIN, BOLD, ITALIC, BOTH, STRIKE] {
+        for (lname, lxml, lexp) in &left_neighbors {
+            for (rname, rxml, rexp) in &right_neighbors {
+                let ruby_xml = format!(
+                    concat!(
+                        r#"<w:r>{}<w:ruby><w:rubyPr><w:rubyAlign w:val="center"/><w:hps w:val="10"/><w:hpsRaise w:val="22"/><w:hpsBaseText w:val="22"/><w:lid w:val="ja-JP"/></w:rubyPr>"#,
+                        r#"<w:rt><w:r><w:t>RT</w:t></w:r></w:rt>"#,
+                        r#"<w:rubyBase><w:r><w:t>B</w:t></w:r></w:rubyBase></w:ruby></w:r>"#,
+                    ),
+                    rpr_xml(ruby_marks),
+                );
+                body_parts.push_str(&format!("<w:p>{lxml}{ruby_xml}{rxml}</w:p>"));
+                let mut exp = Vec::new();
+                exp.extend_from_slice(lexp);
+                exp.push(('B', ruby_marks));
+                // Separator space is outside emphasis spans (plain) per F-X370/Q-S961-INT-2316.
+                exp.push((' ', PLAIN));
+                exp.push(('(', ruby_marks));
+                exp.push(('R', ruby_marks));
+                exp.push(('T', ruby_marks));
+                exp.push((')', ruby_marks));
+                exp.extend_from_slice(rexp);
+                expected_paragraphs.push((format!("{ruby_marks:?} {lname}/{rname}"), exp));
+            }
+        }
+    }
+    // Literal adversary paragraph: must produce exact characters with zero links/images/raw tags.
+    body_parts.push_str(concat!(
+        r#"<w:p><w:r><w:t>&amp;</w:t></w:r>"#,
+        r#"<w:r><w:ruby><w:rubyPr><w:rubyAlign w:val="center"/><w:hps w:val="10"/><w:hpsRaise w:val="22"/><w:hpsBaseText w:val="22"/><w:lid w:val="ja-JP"/></w:rubyPr>"#,
+        r#"<w:rt><w:r><w:t>![i](y)&lt;b&gt;[l](x)</w:t></w:r></w:rt>"#,
+        r#"<w:rubyBase><w:r><w:t>amp;</w:t></w:r></w:rubyBase></w:ruby></w:r></w:p>"#,
+    ));
+    let adv_expected: Vec<(char, Marks)> = "&amp; (![i](y)<b>[l](x))"
+        .chars()
+        .map(|c| (c, PLAIN))
+        .collect();
+    expected_paragraphs.push(("literal adversary".to_owned(), adv_expected));
+
+    let neighbor_bytes = {
+        let raw = neighbor_doc.to_bytes().unwrap();
+        let mut pkg = oxml_opc::OpcPackage::from_reader(std::io::Cursor::new(raw)).unwrap();
+        let xml = format!(
+            r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><w:body>{body_parts}<w:sectPr/></w:body></w:document>"#
+        );
+        pkg.set_part("/word/document.xml", xml.into_bytes());
+        let mut out = std::io::Cursor::new(Vec::new());
+        pkg.write_to_buffer(&mut out).unwrap();
+        out.into_inner()
+    };
+    let parsed_neighbors = Document::from_bytes(&neighbor_bytes).unwrap();
+    let neighbor_md = parsed_neighbors.to_markdown();
+
+    let mut actual_paragraphs: Vec<Vec<(char, Marks)>> = Vec::new();
+    let (mut b, mut i, mut s) = (0usize, 0usize, 0usize);
+    for event in pulldown_cmark::Parser::new_ext(
+        &neighbor_md,
+        pulldown_cmark::Options::ENABLE_TABLES | pulldown_cmark::Options::ENABLE_STRIKETHROUGH,
+    ) {
+        use pulldown_cmark::{Event, Tag, TagEnd};
+        match event {
+            Event::Start(Tag::Paragraph) => actual_paragraphs.push(Vec::new()),
+            Event::Start(Tag::Strong) => b += 1,
+            Event::End(TagEnd::Strong) => b -= 1,
+            Event::Start(Tag::Emphasis) => i += 1,
+            Event::End(TagEnd::Emphasis) => i -= 1,
+            Event::Start(Tag::Strikethrough) => s += 1,
+            Event::End(TagEnd::Strikethrough) => s -= 1,
+            Event::Start(Tag::Link { .. } | Tag::Image { .. }) => {
+                panic!("unexpected synthesized link or image in ruby neighbor markdown");
+            }
+            Event::InlineHtml(html) => match html.as_ref() {
+                "<strong>" => b += 1,
+                "</strong>" => b -= 1,
+                "<em>" => i += 1,
+                "</em>" => i -= 1,
+                "<del>" => s += 1,
+                "</del>" => s -= 1,
+                other => panic!("unexpected raw HTML in ruby neighbor markdown: {other:?}"),
+            },
+            Event::Text(t) => {
+                let m = (b > 0, i > 0, s > 0, false);
+                actual_paragraphs
+                    .last_mut()
+                    .unwrap()
+                    .extend(t.chars().map(|c| (c, m)));
+            }
+            Event::Code(t) => {
+                let m = (b > 0, i > 0, s > 0, true);
+                actual_paragraphs
+                    .last_mut()
+                    .unwrap()
+                    .extend(t.chars().map(|c| (c, m)));
+            }
+            _ => {}
+        }
+    }
+    assert_eq!(actual_paragraphs.len(), expected_paragraphs.len());
+    for ((label, exp), act) in expected_paragraphs.iter().zip(actual_paragraphs.iter()) {
+        assert_eq!(act, exp, "pulldown-cmark mismatch on ruby neighbor {label}");
+    }
 }

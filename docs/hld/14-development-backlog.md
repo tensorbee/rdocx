@@ -9726,7 +9726,7 @@ Word Markdown conversion falls back to inline `<strong>`, `<em>` and `<del>` HTM
 **Test gate**: regression
 **Spec reference**: 10-bindings-spec.md Markdown conversion.
 
-Write each supported typed ruby base and annotation once in reading order as literal CommonMark reading notation. Preserve actual marks, code/source boundaries, literal references, current edits and existing container behavior, with exact neighbor controls against pinned pulldown-cmark and cmark-gfm. Core run ownership, required properties, base projection and editing belong to F-X358.
+Write each supported typed ruby base and annotation once in reading order as literal CommonMark reading notation, including fenced `HTMLPreformatted` and `HTMLQuotedPreformatted` paragraphs without changing unrelated no-ruby field visibility. Preserve actual marks, code/source boundaries, literal references, current edits and existing container behavior, with exact neighbor controls against pinned pulldown-cmark and cmark-gfm. Core run ownership, required properties, base projection and editing belong to F-X358.
 
 Use F-X349 shared current Field-display preparation for admitted Field-contained ruby, preserving its exact typed/current and effective semantic fallback boundaries. All providers must complete before claim. Preserve the separate base-plus-annotation acceptance, registered S size, regression gate, exact sample-delta review and immutable hash baselines.
 
