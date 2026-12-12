@@ -7984,3 +7984,24 @@ Use the existing F362 preservation, scalar discovery and Body refusal
 cases, the F405 fragment identity prefix error case, the aliased
 publication test and F355's scoped namespace composition case as the
 matched baseline inputs. Retain distinct local RED and GREEN assertions.
+
+### S96.2 adoption of the reconciled producer surface
+
+The two S96.2 appendices and their fourteen exact signatures are adopted
+against integrated provider `96040737c`. Independent review
+`.claude/reviews/F-X353-s962-integrated-producer-surface-contract-pass-1.md`
+reports zero defects, smells and nitpicks. The older proposed 39 additions
+remain part of the 53-callable implementation. The new dispositions
+supersede the earlier claim that finish_source always moves its result
+and the earlier exhaustive inventory count. They preserve the selected
+production outcomes, funding and physical custody.
+
+Force the combined read's optional failure at a real nonzero reservation
+for a selected root row or the first rowless body entry. Preserve the
+actual successful read and installed identity, and confirm Native reaches
+its existing later error seat. Track that experiment separately from an
+ordinary failed read and a successful empty root result.
+
+Claims still require the successful F-X355 local dependency checkpoint.
+F-X353's scoped implementation checks, independent microscope and final
+acceptance are pending.
