@@ -4285,3 +4285,32 @@ The draft has scope for the actual capture, emitted range and staged
 handoff work. It still needs precise bounds from the prototype and
 independent review, followed by the complete paired dispatch and raw
 output checks. The debug totals do not qualify a release timing reference.
+
+### First paired prototype on the current staged paths
+
+Use one original Taylor paragraph XML replacement and one original
+table-row append. The former edits body slots 215 through 217 and the
+latter edits table slot 1. Both leave the reference owner at slot 9
+untouched. Authenticate that owner and the nine bold suppliers from
+the opening bytes and current model. Bind only actual source ranges.
+
+In the XML-splice case, identify the copied prefix or suffix and its
+physical returned child. Earlier canonical preparation can have grouped
+the intermediate XML. Keep the original lexical facts from ordinary
+open and use the splice only to prove the copied occurrence. In the
+model-staged case, establish the original live supplier in the staging
+clone before the real writer. Carry its proof to the actual output.
+Then test the exact existing main-part install after the final namespace
+replay and before the published scope facts are derived. Retain the
+existing validations, package/signature order and real staged reopen.
+Also check the retained-part route where the writer offers no new main
+XML. The XML setter can already have installed the part on that route.
+
+Compare the installed main part and a fresh subsequent save. Repair
+only the verified original lexical slots, and confirm the ordinary
+result still has no authority as a canonical proof. Check stale,
+moved, duplicate and equal-but-replaced owners. Record input bytes
+visited, actual output ranges and extra work for both operations before
+extending to the other original subjects. These are untimed design
+checks. The release reference and the performance threshold remain
+pending.
