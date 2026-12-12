@@ -41,6 +41,7 @@ pub struct BuildingBlockInfo {
 pub(crate) fn load_glossary(
     package: &OpcPackage,
     document_part: &str,
+    capture: Option<&rdocx_oxml::document::ParseCaptureWork<'_>>,
 ) -> Result<Option<(String, CT_GlossaryDocument)>> {
     let Some(relationships) = package.get_part_rels(document_part) else {
         return Ok(None);
@@ -84,7 +85,13 @@ pub(crate) fn load_glossary(
             "the glossary relationship target has the wrong content type".to_owned(),
         ));
     }
-    Ok(Some((part_name, CT_GlossaryDocument::from_xml(xml)?)))
+    Ok(Some((
+        part_name,
+        (match capture {
+            Some(capture) => CT_GlossaryDocument::from_xml_with_body_work(xml, capture),
+            None => CT_GlossaryDocument::from_xml(xml),
+        })?,
+    )))
 }
 
 pub(crate) fn validate_internal_target(source_part: &str, target: &str) -> Result<()> {
@@ -432,7 +439,7 @@ impl Document {
                 "unsafe or duplicate glossary relationship".to_owned(),
             ));
         }
-        let loaded = load_glossary(&self.package, &self.doc_part_name)?;
+        let loaded = load_glossary(&self.package, &self.doc_part_name, None)?;
         if let Some((part, _)) = loaded {
             return Ok(part);
         }
@@ -659,7 +666,7 @@ impl Document {
             false,
             &std::collections::BTreeMap::new(),
         )?;
-        DocumentFragment::from_part_content(&candidate, &entry.glossary_part, content)
+        DocumentFragment::from_part_content(&candidate, &entry.glossary_part, content, None)
     }
 
     /// Insert an entry through the shared dependency import transaction.

@@ -3243,6 +3243,14 @@ is a real Rust source-breaking change for exhaustive downstream `CT_Body` struct
 literals and patterns, which must supply `root_attributes: None` (for synthetic
 or wrapper bodies) or propagate the actual owner record.
 
+Rust template callers carrying validated model work use
+`ScopedWordOperation::with_template_word_inputs_with_body_work`.
+Its `TemplateBodyInput` moves the owned account alongside the borrowed JSON
+root. The operation's `body_capture_work()` returns a handle to that same
+account for the duration of a writer call. A checked table fragment read accepts
+that handle through `CT_Tbl::from_xml_fragment_checked_with_work`.
+The ordinary checked table reader still owns its source admission.
+
 `Document::render_template_versioned(&Value, u32)` admits only grammar 1.
 `Document::render_template` keeps the legacy grammar.
 `Document::render_template_with_formatter` selects grammar 1 and invokes the

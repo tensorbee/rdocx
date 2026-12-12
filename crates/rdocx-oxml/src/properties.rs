@@ -1408,7 +1408,7 @@ pub(crate) fn write_cnf_style_source<W: std::io::Write>(
         }
         if preserve_assignment {
             let raw = crate::text::without_publication_word_declaration(raw, context.role)?;
-            return context.write_raw(writer, &raw);
+            return context.write_raw(writer, &raw, None);
         }
     }
     if value.is_some()
@@ -1419,7 +1419,7 @@ pub(crate) fn write_cnf_style_source<W: std::io::Write>(
         })
     {
         let raw = crate::text::without_publication_word_declaration(raw, context.role)?;
-        return context.write_raw(writer, &raw);
+        return context.write_raw(writer, &raw, None);
     }
     let attrs = start.attributes_raw();
     let offset = usize::try_from(header_end)
@@ -1499,7 +1499,7 @@ pub(crate) fn write_cnf_style_source<W: std::io::Write>(
         }
         let Some(value) = value else {
             let raw = crate::text::without_publication_word_declaration(raw, context.role)?;
-            return context.write_raw(writer, &raw);
+            return context.write_raw(writer, &raw, None);
         };
         let local = crate::text::raw_namespace_declarations(&start, None)?;
         let mut names = insertion_bindings;
@@ -1575,7 +1575,7 @@ pub(crate) fn write_cnf_style_source<W: std::io::Write>(
             .emission
             .map(|emission| emission.prepaid_xml_transport(&raw))
             .transpose()?;
-        return context.write_raw(writer, &raw);
+        return context.write_raw(writer, &raw, None);
     }
     let mut length = raw.len();
     for span in &edits {
@@ -1605,7 +1605,7 @@ pub(crate) fn write_cnf_style_source<W: std::io::Write>(
         .emission
         .map(|emission| emission.prepaid_xml_transport(&raw))
         .transpose()?;
-    context.write_raw(writer, &raw)
+    context.write_raw(writer, &raw, None)
 }
 
 #[cfg(test)]

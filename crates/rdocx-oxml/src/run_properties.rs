@@ -1927,6 +1927,7 @@ impl CT_RPr {
                 original: source_context,
                 foreign_word_namespace,
                 emission,
+                capture: None,
             },
             RPrWriteMode::Run,
             None,
@@ -1949,6 +1950,7 @@ impl CT_RPr {
                 original: source_context,
                 foreign_word_namespace,
                 emission,
+                capture: None,
             },
             RPrWriteMode::ParagraphMark,
             None,
@@ -3094,9 +3096,10 @@ impl CT_RPr {
                 original: source_context,
                 foreign_word_namespace,
                 emission,
+                capture: None,
             };
             for raw in &self.revision_xml {
-                context.write_raw(writer, raw)?;
+                context.write_raw(writer, raw, None)?;
             }
         }
         if let Some(change) = &self.change {
@@ -3817,7 +3820,7 @@ fn write_rpr_with_positioned_raw<W: std::io::Write>(
                     context,
                 )?;
                 while let Some(index) = raw_order.get(raw_index).copied() {
-                    context.write_raw(writer, &rpr.revision_xml[index])?;
+                    context.write_raw(writer, &rpr.revision_xml[index], None)?;
                     raw_index += 1;
                 }
                 if let Some(emission) = emission {
@@ -3874,7 +3877,7 @@ fn write_rpr_raw_before<W: std::io::Write>(
         if position > before {
             break;
         }
-        context.write_raw(writer, &rpr.revision_xml[index])?;
+        context.write_raw(writer, &rpr.revision_xml[index], None)?;
         *raw_index += 1;
     }
     Ok(())

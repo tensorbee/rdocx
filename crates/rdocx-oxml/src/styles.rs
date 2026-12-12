@@ -5008,6 +5008,7 @@ impl CT_Style {
                         properties.write_xml_role_core(
                             &mut generated,
                             &crate::text::PropertyReplayContext {
+                                capture: None,
                                 role: crate::text::XmlWriteRole::Publication,
                                 original: None,
                                 foreign_word_namespace: None,
@@ -5576,6 +5577,7 @@ impl CT_DocDefaults {
                         original: None,
                         foreign_word_namespace: None,
                         emission: None,
+                        capture: None,
                     },
                     crate::run_properties::RPrWriteMode::Run,
                     Some(&mut local),
@@ -5694,6 +5696,7 @@ impl CT_DocDefaults {
                         original: None,
                         foreign_word_namespace: None,
                         emission: None,
+                        capture: None,
                     },
                     crate::run_properties::RPrWriteMode::Run,
                     Some(observer),
@@ -8555,6 +8558,7 @@ fn write_conditional_table_style<W: std::io::Write>(
                 original: None,
                 foreign_word_namespace: None,
                 emission: None,
+                capture: None,
             },
             crate::run_properties::RPrWriteMode::Run,
             styles.as_deref_mut(),
@@ -9383,6 +9387,7 @@ mod tests {
             .write_xml_role_core(
                 &mut generated,
                 &crate::text::PropertyReplayContext {
+                    capture: None,
                     role: crate::text::XmlWriteRole::Publication,
                     original: None,
                     foreign_word_namespace: None,
@@ -13710,6 +13715,7 @@ mod tests {
                             original: None,
                             foreign_word_namespace: None,
                             emission: None,
+                            capture: None,
                         },
                         crate::run_properties::RPrWriteMode::Run,
                         Some(&mut StylesWriterObservation {

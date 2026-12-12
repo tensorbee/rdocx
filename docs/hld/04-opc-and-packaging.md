@@ -3387,6 +3387,13 @@ installation point, and fresh parsed models still compare by payload. A
 binding piece that holds a body slot allocation reads no source through it and
 gains no source, writer or relationship authority from it.
 
+A retained Body opening supplies two distinct inputs to publication. Original
+local declarations determine the meaning of its stored children. The emitted
+opening determines which bindings a child can reuse at its destination.
+Inserting the standard `xmlns:w14` declaration on a part root consumes 65
+bytes from the operation's Body allowance before materializing the new part.
+An unchanged root retains its source bytes and checks the same refusal state.
+
 Natural main-document `w:body` `Start` and `Empty` openings capture qualified
 attributes and declaration-only local namespace bindings into
 `CT_Body.root_attributes`, rejecting duplicate expanded attribute names and

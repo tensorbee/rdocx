@@ -9,6 +9,166 @@ use crate::error::{OxmlError, Result};
 use crate::namespace::M_NS;
 use crate::raw_xml::capture_element;
 
+pub(crate) enum MathHeldNode<'a> {
+    Office(&'a OfficeMath),
+    Equation(&'a CT_OMath),
+    Expression(&'a MathExpression),
+    Argument(&'a MathArgument),
+    RunProperties(&'a MathRunProperties),
+    ParagraphProperties(&'a MathParagraphProperties),
+    MatrixRow(&'a MathMatrixRow),
+    Paragraph(&'a CT_OMathPara),
+}
+
+impl MathHeldNode<'_> {
+    pub(crate) fn key(&self) -> (u16, usize) {
+        match self {
+            Self::Office(value) => (200, std::ptr::from_ref(*value) as usize),
+            Self::Equation(value) => (201, std::ptr::from_ref(*value) as usize),
+            Self::Expression(value) => (202, std::ptr::from_ref(*value) as usize),
+            Self::Argument(value) => (203, std::ptr::from_ref(*value) as usize),
+            Self::RunProperties(value) => (204, std::ptr::from_ref(*value) as usize),
+            Self::ParagraphProperties(value) => (205, std::ptr::from_ref(*value) as usize),
+            Self::MatrixRow(value) => (206, std::ptr::from_ref(*value) as usize),
+            Self::Paragraph(value) => (207, std::ptr::from_ref(*value) as usize),
+        }
+    }
+}
+
+pub(crate) fn collect_held_input<'a>(
+    node: MathHeldNode<'a>,
+    acquisition: &mut crate::document::HeldModelAcquisition<'a>,
+) -> Result<()> {
+    use crate::document::HeldModelNode as N;
+    let owner = node.key();
+    let preservation = match node {
+        MathHeldNode::Office(value) => {
+            match value {
+                OfficeMath::Inline(value) => {
+                    acquisition.enqueue(N::Math(MathHeldNode::Equation(value)))?
+                }
+                OfficeMath::Display(value) => {
+                    acquisition.enqueue(N::Math(MathHeldNode::Paragraph(value)))?
+                }
+            }
+            None
+        }
+        MathHeldNode::Equation(value) => {
+            for expression in &value.expressions {
+                acquisition.enqueue(N::Math(MathHeldNode::Expression(expression)))?;
+            }
+            Some(&value.preservation)
+        }
+        MathHeldNode::Paragraph(value) => {
+            acquisition.enqueue(N::Math(MathHeldNode::ParagraphProperties(
+                &value.properties,
+            )))?;
+            for equation in &value.equations {
+                acquisition.enqueue(N::Math(MathHeldNode::Equation(equation)))?;
+            }
+            Some(&value.preservation)
+        }
+        MathHeldNode::Argument(value) => {
+            for expression in &value.expressions {
+                acquisition.enqueue(N::Math(MathHeldNode::Expression(expression)))?;
+            }
+            Some(&value.preservation)
+        }
+        MathHeldNode::RunProperties(value) => Some(&value.preservation),
+        MathHeldNode::ParagraphProperties(value) => Some(&value.preservation),
+        MathHeldNode::MatrixRow(value) => {
+            for cell in &value.cells {
+                acquisition.enqueue(N::Math(MathHeldNode::Argument(cell)))?;
+            }
+            Some(&value.preservation)
+        }
+        MathHeldNode::Expression(expression) => Some(match expression {
+            MathExpression::Run(value) => {
+                acquisition.enqueue(N::Math(MathHeldNode::RunProperties(&value.properties)))?;
+                &value.preservation
+            }
+            MathExpression::Fraction(value) => {
+                acquisition.enqueue(N::Math(MathHeldNode::Argument(&value.numerator)))?;
+                acquisition.enqueue(N::Math(MathHeldNode::Argument(&value.denominator)))?;
+                &value.preservation
+            }
+            MathExpression::Subscript(value) | MathExpression::Superscript(value) => {
+                acquisition.enqueue(N::Math(MathHeldNode::Argument(&value.base)))?;
+                acquisition.enqueue(N::Math(MathHeldNode::Argument(&value.script)))?;
+                &value.preservation
+            }
+            MathExpression::SubSuperscript(value) => {
+                acquisition.enqueue(N::Math(MathHeldNode::Argument(&value.base)))?;
+                acquisition.enqueue(N::Math(MathHeldNode::Argument(&value.subscript)))?;
+                acquisition.enqueue(N::Math(MathHeldNode::Argument(&value.superscript)))?;
+                &value.preservation
+            }
+            MathExpression::PreSubSuperscript(value) => {
+                acquisition.enqueue(N::Math(MathHeldNode::Argument(&value.base)))?;
+                acquisition.enqueue(N::Math(MathHeldNode::Argument(&value.subscript)))?;
+                acquisition.enqueue(N::Math(MathHeldNode::Argument(&value.superscript)))?;
+                &value.preservation
+            }
+            MathExpression::Radical(value) => {
+                acquisition.enqueue(N::Math(MathHeldNode::Argument(&value.degree)))?;
+                acquisition.enqueue(N::Math(MathHeldNode::Argument(&value.base)))?;
+                &value.preservation
+            }
+            MathExpression::Matrix(value) => {
+                for row in &value.rows {
+                    acquisition.enqueue(N::Math(MathHeldNode::MatrixRow(row)))?;
+                }
+                &value.preservation
+            }
+            MathExpression::LowerLimit(value) | MathExpression::UpperLimit(value) => {
+                acquisition.enqueue(N::Math(MathHeldNode::Argument(&value.base)))?;
+                acquisition.enqueue(N::Math(MathHeldNode::Argument(&value.limit)))?;
+                &value.preservation
+            }
+            MathExpression::Nary(value) => {
+                acquisition.enqueue(N::Math(MathHeldNode::Argument(&value.base)))?;
+                acquisition.enqueue(N::Math(MathHeldNode::Argument(&value.subscript)))?;
+                acquisition.enqueue(N::Math(MathHeldNode::Argument(&value.superscript)))?;
+                &value.preservation
+            }
+            MathExpression::Delimiter(value) => {
+                for argument in &value.arguments {
+                    acquisition.enqueue(N::Math(MathHeldNode::Argument(argument)))?;
+                }
+                &value.preservation
+            }
+            MathExpression::Accent(value) => {
+                acquisition.enqueue(N::Math(MathHeldNode::Argument(&value.base)))?;
+                &value.preservation
+            }
+        }),
+    };
+    if let Some(preservation) = preservation {
+        acquisition.namespace_bag(owner, 0, &preservation.attributes)?;
+        acquisition.context_pairs(owner, 2, &preservation.inherited_bindings)?;
+        for (index, (_, raw)) in preservation.raw_children.iter().enumerate() {
+            acquisition.raw_slot(owner, 4, index, raw)?;
+        }
+        for (index, (_, raw)) in preservation.property_raw_children.iter().enumerate() {
+            acquisition.raw_slot(owner, 5, index, raw)?;
+        }
+        let mut binding_index = 0usize;
+        for (index, child) in preservation.modeled_children.iter().enumerate() {
+            acquisition.raw_slot(owner, 6, index, &child.raw)?;
+            for (prefix, uri) in &child.bindings {
+                acquisition.context_slot(owner, 7, binding_index, prefix)?;
+                acquisition.context_slot(owner, 8, binding_index, uri)?;
+                binding_index = binding_index.checked_add(1).ok_or_else(|| {
+                    OxmlError::InvalidValue(
+                        "Body raw namespace output exceeds admitted source work".into(),
+                    )
+                })?;
+            }
+        }
+    }
+    Ok(())
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 struct Preservation {
     attributes: Vec<(String, String)>,

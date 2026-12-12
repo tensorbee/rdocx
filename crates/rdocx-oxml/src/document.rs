@@ -1542,11 +1542,21 @@ pub(crate) enum WordOwner<'a> {
 
 #[cfg(test)]
 thread_local! {
+    static SOURCE_MATERIALIZATION_COUNT: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+    pub(crate) static W14_DECLARATION_OBSERVATION: std::cell::Cell<(usize, usize)> = const { std::cell::Cell::new((0, 0)) };
     pub(crate) static MODEL_GUARD_OWNER_VISITS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
     pub(crate) static MODEL_LAST_ROOT_MAXIMA: std::cell::Cell<(usize, usize)> = const { std::cell::Cell::new((0, 0)) };
     pub(crate) static MODEL_SUMMARY_OWNER_ENTRIES: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
     pub(crate) static MODEL_REFERENCE_OWNER_ENTRIES: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
     pub(crate) static MODEL_REFERENCE_FIELD_VISITS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+    static BODY_HELD_OBSERVATION: std::cell::Cell<HeldModelObservation> = const { std::cell::Cell::new(HeldModelObservation {
+        owner_attempts: 0, owners_completed: 0, repeated_owners: 0, slot_attempts: 0,
+        input_reserve_attempts: 0, input_reserve_failures: 0, input_entries: 0, input_capacity: 0,
+        first_slots: 0, raw_context_bytes: 0, queued_edges: 0, reserve_attempts: 0,
+        reserve_entries_requested: 0, reserve_failures: 0, maximum_frontier: 0,
+        frontier_capacity: 0, owner_capacity: 0, slot_capacity: 0, cycles: 0, overflow: false,
+        status_attempts: 0, status_clear: 0, status_refused: 0, status_unavailable: 0, status_error_bytes: 0, status_error_capacity_bytes: 0,
+    }) };
     pub(crate) static ORDERED_DIAGNOSTIC_FIELD_GUARD_VISITS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
     /// Namespaces retained by the capture planning pool. An intern hit does
     /// not increment it, and neither does physical declaration decoding or
@@ -2181,9 +2191,27 @@ struct CaptureBinding {
 struct CaptureNamespaceState {
     histories: std::collections::HashMap<String, Vec<CaptureBinding>>,
     word_aliases: std::collections::HashSet<String>,
+    // The consumed paragraph parser accepts an unbound run prefix. This
+    // selects typed children without supplying an original declaration.
+    assumed_run_prefix: Option<String>,
 }
 
 impl CaptureNamespaceState {
+    fn select_consumed_paragraph_child(&mut self, start: &BytesStart<'_>, empty: bool) {
+        self.assumed_run_prefix = None;
+        if !empty && start.local_name().as_ref() == b"r" {
+            let name = start.name();
+            let prefix = name
+                .prefix()
+                .map_or(Ok(""), |value| std::str::from_utf8(value.into_inner()));
+            if let Ok(prefix) = prefix
+                && original_capture_binding(prefix, self).is_none()
+            {
+                self.assumed_run_prefix = Some(prefix.to_owned());
+            }
+        }
+    }
+
     fn retain_part_declarations(&mut self, declarations: &[u32], pool: &CaptureDeclarations) {
         for &index in declarations {
             let history = self
@@ -2215,6 +2243,7 @@ impl CaptureNamespaceState {
         }
         Self {
             histories,
+            assumed_run_prefix: None,
             word_aliases: aliases
                 .iter()
                 .filter(|alias| !alias.starts_with('\0'))
@@ -2477,23 +2506,45 @@ fn original_capture_root_attributes(
     start: &BytesStart<'_>,
     namespace_state: &CaptureNamespaceState,
     pool: &CaptureDeclarations,
+    retain_declarations: bool,
 ) -> WordSourceResult<(usize, usize)> {
+    let mut local_declarations = Vec::new();
     let mut attribute_bytes = 0usize;
     let mut attributes = 0usize;
     let mut used = Vec::new();
     for attribute in start.attributes() {
         let attribute = attribute.map_err(OxmlError::from)?;
-        let name = attribute.key.as_ref();
-        if name == b"xmlns" || name.starts_with(b"xmlns:") {
+        let name = attribute.key.0;
+        let declaration = name == b"xmlns" || name.starts_with(b"xmlns:");
+        if declaration && !retain_declarations {
             continue;
         }
-        let value = attribute
+        let value = match attribute
             .decoded_and_normalized_value(XmlVersion::Implicit1_0, start.decoder())
-            .map_err(OxmlError::from)?
-            .into_owned();
+        {
+            Ok(value) => value.into_owned(),
+            // Only this newly reached sizing interpretation is deferred. The
+            // old walk continues and mandatory Body capture interprets it later.
+            Err(_) if retain_declarations => return Ok((0, 0)),
+            Err(error) => return Err(OxmlError::from(error).into()),
+        };
+        if declaration {
+            local_declarations.push(if name == b"xmlns" {
+                ""
+            } else {
+                match std::str::from_utf8(&name[6..]) {
+                    Ok(prefix) => prefix,
+                    Err(_) => return Ok((0, 0)),
+                }
+            });
+        }
         let (prefix, local) = match name.iter().position(|byte| *byte == b':') {
             Some(separator) => (
-                std::str::from_utf8(&name[..separator]).map_err(OxmlError::from)?,
+                match std::str::from_utf8(&name[..separator]) {
+                    Ok(prefix) => prefix,
+                    Err(_) if retain_declarations => return Ok((0, 0)),
+                    Err(error) => return Err(OxmlError::from(error).into()),
+                },
                 &name[separator + 1..],
             ),
             None => ("", name),
@@ -2504,7 +2555,10 @@ fn original_capture_root_attributes(
             original_capture_binding(prefix, namespace_state)
                 .map(|(index, _)| pool.namespace(index))
         };
-        for value_prefix in crate::text::root_attribute_value_prefixes(namespace, local, &value) {
+        for value_prefix in crate::text::root_attribute_value_prefixes(namespace, local, &value)
+            .into_iter()
+            .filter(|_| !declaration)
+        {
             if value_prefix == "xml"
                 || used
                     .iter()
@@ -2514,7 +2568,11 @@ fn original_capture_root_attributes(
             }
             used.push(value_prefix.to_owned());
         }
-        if prefix != "xml" && !used.iter().any(|candidate| candidate == prefix) {
+        if !declaration
+            && prefix != "xml"
+            && (!retain_declarations || !prefix.is_empty())
+            && !used.iter().any(|candidate| candidate == prefix)
+        {
             used.push(prefix.to_owned());
         }
         attribute_bytes = attribute_bytes
@@ -2533,6 +2591,9 @@ fn original_capture_root_attributes(
         .checked_add(22)
         .ok_or_else(|| WordSourceFailure::resource("original capture record overflow".into()))?;
     for prefix in used {
+        if local_declarations.contains(&prefix.as_str()) {
+            continue;
+        }
         let Some((index, _)) = original_capture_binding(&prefix, namespace_state) else {
             continue;
         };
@@ -2727,10 +2788,13 @@ fn original_capture_word_name(
         .histories
         .get(prefix)
         .and_then(|history| history.last())
-        .is_some_and(|binding| {
-            (binding.declared || namespace_state.word_aliases.contains(prefix))
-                && crate::namespace::is_word_namespace_str(pool.namespace(binding.index))
-        })
+        .map_or_else(
+            || namespace_state.assumed_run_prefix.as_deref() == Some(prefix),
+            |binding| {
+                (binding.declared || namespace_state.word_aliases.contains(prefix))
+                    && crate::namespace::is_word_namespace_str(pool.namespace(binding.index))
+            },
+        )
 }
 
 fn constructor_namespace_name(
@@ -2842,7 +2906,10 @@ fn property_constructor_aliases(
                 .get(prefix)
                 .and_then(|history| history.iter().rev().find(|binding| binding.declared));
             let word = physical.map_or_else(
-                || state.word_aliases.contains(prefix),
+                || {
+                    state.word_aliases.contains(prefix)
+                        || state.assumed_run_prefix.as_deref() == Some(prefix)
+                },
                 |binding| crate::namespace::is_word_namespace_str(pool.namespace(binding.index)),
             );
             if word && !aliases.iter().any(|known| known == prefix) {
@@ -2881,8 +2948,18 @@ fn root_attribute_plan_failed(
         }
         if let Some((index, _)) = original_capture_binding(prefix, namespaces) {
             bindings.push((pool.prefix(index), pool.namespace(index)));
-        } else if let Some(alias) = namespaces.word_aliases.get(prefix) {
-            bindings.push((alias.as_str(), W_NS));
+        } else if let Some(alias) = namespaces
+            .word_aliases
+            .get(prefix)
+            .map(String::as_str)
+            .or_else(|| {
+                namespaces
+                    .assumed_run_prefix
+                    .as_deref()
+                    .filter(|alias| *alias == prefix)
+            })
+        {
+            bindings.push((alias, W_NS));
         }
     }
     Ok(crate::text::RootAttributePlan::read(start, &bindings).is_err())
@@ -3490,6 +3567,7 @@ impl WordFieldInput {
         &self,
         raw: &[u8],
         bindings: &[(String, String)],
+        capture: Option<&ParseCaptureWork<'_>>,
     ) -> Result<(Vec<u8>, Self)> {
         if self.map.len() != raw.len() {
             return Err(OxmlError::InvalidValue(
@@ -3501,6 +3579,7 @@ impl WordFieldInput {
             bindings,
             None,
             Some(std::sync::Arc::clone(&self.map)),
+            capture,
         )?;
         // The closure's concrete insertion transcript normally preserves Some.
         // An unproved map stays Generated and cannot supply input authority.
@@ -3549,6 +3628,12 @@ impl WordFieldInput {
             .expect("field origin registry poisoned")
             .register_initial(field, (*self.map).clone(), self.initial_delivery)
     }
+}
+
+// Numeric accounting is independent of constructor/source cursor availability.
+pub(crate) struct WordParseContext<'account, 'src> {
+    pub(crate) cursor: Option<ControlSourceCursor<'src>>,
+    pub(crate) capture: Option<&'account ParseCaptureWork<'account>>,
 }
 
 /// A disjoint preorder range reserved by the actual parent constructor.
@@ -3909,8 +3994,19 @@ pub(crate) struct AdmittedWordSource {
     constructors: std::sync::Arc<ConstructorFailures>,
     projected_aliases: bool,
     source_map: std::sync::Arc<WordSourceMap>,
+    initial_body_capture: Option<std::sync::Mutex<ParseCaptureState>>,
 }
 impl AdmittedWordSource {
+    // Only the genuine admission producer installs this numeric XML-root seed.
+    // Classified/generated input has None and must retain its actual parent.
+    pub(crate) fn body_capture(&self) -> Option<ParseCaptureWork<'_>> {
+        self.initial_body_capture
+            .as_ref()
+            .map(|state| ParseCaptureWork {
+                owner: ParseCaptureOwner::Borrowed(state),
+            })
+    }
+
     pub(crate) fn controls(&self) -> ControlSourceCursor<'_> {
         ControlSourceCursor {
             occurrences: &self.constructors.controls,
@@ -4359,6 +4455,9 @@ fn qualify_constructor_failures(
                         .is_none_or(|frame| matches!(frame.kind, ConstructorKind::PartWrapper))
                 });
                 namespace_state.enter(&declarations, scopes.len(), pool, Some(&literal_namespaces));
+                if scopes.is_empty() && consumed_owner == Some(b"p") {
+                    namespace_state.select_consumed_paragraph_child(start, empty);
+                }
                 let local = start.local_name();
                 let word =
                     original_capture_word_name(start.name().as_ref(), false, namespace_state, pool);
@@ -5610,11 +5709,19 @@ impl FragmentNamespaceClosure {
         })
     }
 
-    fn write(&self, xml: &[u8], pool: &CaptureDeclarations) -> Result<Vec<u8>> {
+    fn write(
+        &self,
+        xml: &[u8],
+        pool: &CaptureDeclarations,
+        capture: Option<&ParseCaptureWork<'_>>,
+    ) -> Result<Vec<u8>> {
         let length = xml
             .len()
             .checked_add(self.bytes)
             .ok_or_else(|| OxmlError::InvalidValue("content fragment byte overflow".into()))?;
+        if let Some(capture) = capture {
+            capture.admit_namespace(self.bytes)?;
+        }
         let mut closed = Vec::with_capacity(length);
         closed.extend_from_slice(&xml[..self.insertion]);
         self.write_declarations(&mut closed, pool);
@@ -5645,8 +5752,26 @@ pub fn close_content_fragment_namespaces(
     xml: &[u8],
     scope: &std::collections::BTreeMap<String, String>,
 ) -> Result<Vec<u8>> {
+    close_content_fragment_namespaces_in(xml, scope, None)
+}
+
+#[doc(hidden)]
+pub fn close_content_fragment_namespaces_with_body_work(
+    xml: &[u8],
+    scope: &std::collections::BTreeMap<String, String>,
+    capture: &ParseCaptureWork<'_>,
+) -> Result<Vec<u8>> {
+    close_content_fragment_namespaces_in(xml, scope, Some(capture))
+}
+
+fn close_content_fragment_namespaces_in(
+    xml: &[u8],
+    scope: &std::collections::BTreeMap<String, String>,
+    capture: Option<&ParseCaptureWork<'_>>,
+) -> Result<Vec<u8>> {
     let mut pool = CaptureDeclarations::default();
-    FragmentNamespaceClosure::read(xml, scope, &mut pool)?.write(xml, &pool)
+    let closure = FragmentNamespaceClosure::read(xml, scope, &mut pool)?;
+    closure.write(xml, &pool, capture)
 }
 
 #[derive(Default)]
@@ -6065,6 +6190,1238 @@ impl std::ops::Deref for ScopedWordBytes {
     }
 }
 
+#[cfg(test)]
+#[derive(Clone, Copy, Default)]
+struct HeldModelObservation {
+    owner_attempts: usize,
+    owners_completed: usize,
+    repeated_owners: usize,
+    input_reserve_attempts: usize,
+    input_reserve_failures: usize,
+    input_entries: usize,
+    input_capacity: usize,
+    slot_attempts: usize,
+    first_slots: usize,
+    raw_context_bytes: usize,
+    queued_edges: usize,
+    reserve_attempts: usize,
+    reserve_entries_requested: usize,
+    reserve_failures: usize,
+    maximum_frontier: usize,
+    frontier_capacity: usize,
+    owner_capacity: usize,
+    slot_capacity: usize,
+    cycles: usize,
+    status_attempts: usize,
+    status_clear: usize,
+    status_refused: usize,
+    status_unavailable: usize,
+    status_error_bytes: usize,
+    status_error_capacity_bytes: usize,
+    overflow: bool,
+}
+
+const BODY_WORK_EXCEEDED: &str = "Body raw namespace output exceeds admitted source work";
+const BODY_WORK_UNAVAILABLE: &str = "Body raw namespace accounting state unavailable";
+
+pub(crate) enum HeldModelInput<'a> {
+    Word(WordOwner<'a>),
+    Document(&'a CT_Document),
+    Glossary(&'a crate::glossary::CT_GlossaryDocument),
+    DocPart(&'a crate::glossary::CT_DocPart),
+    DocPartReplacement {
+        part: &'a crate::glossary::CT_DocPart,
+        original_xml: &'a [u8],
+    },
+    Comments(&'a crate::comments::CT_Comments),
+    Footnotes(&'a crate::footnotes::CT_Footnotes),
+    HdrFtr(&'a crate::header_footer::CT_HdrFtr),
+    Instruction(
+        &'a [crate::text::FieldArgument],
+        &'a [crate::text::FieldSwitch],
+    ),
+    Runs(&'a [crate::text::CT_R]),
+    Content(&'a BodyContent),
+    SharedRaw(&'a std::sync::Arc<Vec<u8>>),
+}
+
+pub(crate) enum HeldModelNode<'a> {
+    Word(WordOwner<'a>),
+    Field(crate::text::FieldHeldNode<'a>),
+    Math(crate::math::MathHeldNode<'a>),
+    Arguments(&'a [crate::text::FieldArgument]),
+    Switches(&'a [crate::text::FieldSwitch]),
+    SharedRaw(&'a std::sync::Arc<Vec<u8>>),
+    Document(&'a CT_Document),
+    Glossary(&'a crate::glossary::CT_GlossaryDocument),
+    DocPart(&'a crate::glossary::CT_DocPart),
+    Comments(&'a crate::comments::CT_Comments),
+    Comment(&'a crate::comments::CT_Comment),
+    Footnotes(&'a crate::footnotes::CT_Footnotes),
+    Footnote(&'a crate::footnotes::CT_Footnote),
+    HdrFtr(&'a crate::header_footer::CT_HdrFtr),
+    Content(&'a BodyContent),
+    RunProperties(&'a crate::run_properties::CT_RPr),
+    ParagraphProperties(&'a crate::paragraph_properties::CT_PPr),
+    SectionProperties(&'a CT_SectPr),
+    TableProperties(&'a crate::table::CT_TblPr),
+    RowProperties(&'a crate::table::CT_TrPr),
+    CellProperties(&'a crate::table::CT_TcPr),
+    Border(&'a crate::borders::CT_BorderEdge),
+    Shading(&'a crate::properties::CT_Shd),
+    ParagraphBorders(&'a crate::borders::CT_PBdr),
+    TableBorders(&'a crate::table::CT_TblBorders),
+    PageBorders(&'a CT_PageBorders),
+    RubyState(&'a crate::ruby::RubyState),
+    RubySource(&'a crate::ruby::RubySourceFact),
+    RubyProperties(&'a crate::ruby::CT_RubyPr),
+    Hyperlink(&'a crate::text::HyperlinkSpan),
+    TableGrid(&'a crate::table::CT_TblGrid),
+    Inline(&'a crate::drawing::CT_Inline),
+    FitText(&'a crate::run_properties::CT_FitText),
+    EastAsian(&'a crate::run_properties::CT_EastAsianLayout),
+    Frame(&'a crate::paragraph_properties::CT_FramePr),
+    NoteProperties(&'a CT_NoteProperties),
+    PageNumber(&'a CT_PageNumberType),
+    LineNumber(&'a CT_LineNumber),
+    PaperSource(&'a CT_PaperSource),
+    DocumentGrid(&'a CT_DocGrid),
+}
+
+pub(crate) enum HeldModelStep<'a> {
+    Enter(HeldModelNode<'a>),
+    Finish((u16, usize)),
+}
+
+pub(crate) struct HeldModelAcquisition<'a> {
+    pending: Vec<HeldModelStep<'a>>,
+    owners: std::collections::HashMap<(u16, usize), bool>,
+    slots: std::collections::HashSet<((u16, usize), u16, usize)>,
+    bytes: usize,
+}
+
+impl HeldModelNode<'_> {
+    fn key(&self) -> (u16, usize) {
+        match self {
+            Self::Word(owner) => {
+                let (kind, address) = owner.key();
+                (u16::from(kind), address)
+            }
+            Self::Field(node) => node.key(),
+            Self::Math(node) => node.key(),
+            Self::Arguments(values) => (53, values.as_ptr() as usize),
+            Self::Switches(values) => (54, values.as_ptr() as usize),
+            Self::SharedRaw(value) => (55, std::sync::Arc::as_ptr(value) as usize),
+            Self::Document(value) => (12, std::ptr::from_ref(*value) as usize),
+            Self::Glossary(value) => (13, std::ptr::from_ref(*value) as usize),
+            Self::DocPart(value) => (14, std::ptr::from_ref(*value) as usize),
+            Self::Comments(value) => (15, std::ptr::from_ref(*value) as usize),
+            Self::Comment(value) => (16, std::ptr::from_ref(*value) as usize),
+            Self::Footnotes(value) => (17, std::ptr::from_ref(*value) as usize),
+            Self::Footnote(value) => (18, std::ptr::from_ref(*value) as usize),
+            Self::HdrFtr(value) => (19, std::ptr::from_ref(*value) as usize),
+            Self::Content(value) => (22, std::ptr::from_ref(*value) as usize),
+            Self::RunProperties(value) => (26, std::ptr::from_ref(*value) as usize),
+            Self::ParagraphProperties(value) => (27, std::ptr::from_ref(*value) as usize),
+            Self::SectionProperties(value) => (28, std::ptr::from_ref(*value) as usize),
+            Self::TableProperties(value) => (29, std::ptr::from_ref(*value) as usize),
+            Self::RowProperties(value) => (30, std::ptr::from_ref(*value) as usize),
+            Self::CellProperties(value) => (31, std::ptr::from_ref(*value) as usize),
+            Self::Border(value) => (32, std::ptr::from_ref(*value) as usize),
+            Self::Shading(value) => (33, std::ptr::from_ref(*value) as usize),
+            Self::ParagraphBorders(value) => (34, std::ptr::from_ref(*value) as usize),
+            Self::TableBorders(value) => (35, std::ptr::from_ref(*value) as usize),
+            Self::PageBorders(value) => (36, std::ptr::from_ref(*value) as usize),
+            Self::RubyState(value) => (37, std::ptr::from_ref(*value) as usize),
+            Self::RubySource(value) => (70, std::ptr::from_ref(*value) as usize),
+            Self::RubyProperties(value) => (38, std::ptr::from_ref(*value) as usize),
+            Self::Hyperlink(value) => (39, std::ptr::from_ref(*value) as usize),
+            Self::TableGrid(value) => (40, std::ptr::from_ref(*value) as usize),
+            Self::Inline(value) => (42, std::ptr::from_ref(*value) as usize),
+            Self::FitText(value) => (43, std::ptr::from_ref(*value) as usize),
+            Self::EastAsian(value) => (44, std::ptr::from_ref(*value) as usize),
+            Self::Frame(value) => (45, std::ptr::from_ref(*value) as usize),
+            Self::NoteProperties(value) => (46, std::ptr::from_ref(*value) as usize),
+            Self::PageNumber(value) => (47, std::ptr::from_ref(*value) as usize),
+            Self::LineNumber(value) => (48, std::ptr::from_ref(*value) as usize),
+            Self::PaperSource(value) => (49, std::ptr::from_ref(*value) as usize),
+            Self::DocumentGrid(value) => (50, std::ptr::from_ref(*value) as usize),
+        }
+    }
+}
+
+impl<'a> HeldModelAcquisition<'a> {
+    #[cfg(test)]
+    fn observe(&self, event: u8, amount: usize) {
+        BODY_HELD_OBSERVATION.with(|slot| {
+            let mut state = slot.get();
+            let target = match event {
+                0 => &mut state.owner_attempts,
+                1 => &mut state.owners_completed,
+                2 => &mut state.repeated_owners,
+                3 => &mut state.slot_attempts,
+                4 => &mut state.first_slots,
+                5 => &mut state.raw_context_bytes,
+                6 => &mut state.queued_edges,
+                7 => &mut state.reserve_attempts,
+                8 => &mut state.reserve_entries_requested,
+                9 => &mut state.reserve_failures,
+                _ => &mut state.cycles,
+            };
+            if let Some(value) = target.checked_add(amount) {
+                *target = value;
+            } else {
+                state.overflow = true;
+            }
+            state.maximum_frontier = state.maximum_frontier.max(self.pending.len());
+            state.frontier_capacity = state.frontier_capacity.max(self.pending.capacity());
+            state.owner_capacity = state.owner_capacity.max(self.owners.capacity());
+            state.slot_capacity = state.slot_capacity.max(self.slots.capacity());
+            slot.set(state);
+        });
+    }
+
+    pub(crate) fn enqueue(&mut self, node: HeldModelNode<'a>) -> Result<()> {
+        #[cfg(test)]
+        {
+            self.observe(7, 1);
+            self.observe(8, 1);
+        }
+        self.pending.try_reserve(1).map_err(|_| {
+            #[cfg(test)]
+            self.observe(9, 1);
+            OxmlError::InvalidValue(BODY_WORK_UNAVAILABLE.into())
+        })?;
+        self.pending.push(HeldModelStep::Enter(node));
+        #[cfg(test)]
+        self.observe(6, 1);
+        Ok(())
+    }
+
+    pub(crate) fn raw_slot(
+        &mut self,
+        owner: (u16, usize),
+        member: u16,
+        index: usize,
+        raw: &[u8],
+    ) -> Result<()> {
+        #[cfg(test)]
+        self.observe(3, 1);
+        let key = (owner, member, index);
+        if self.slots.contains(&key) {
+            return Ok(());
+        }
+        #[cfg(test)]
+        {
+            self.observe(7, 1);
+            self.observe(8, 1);
+        }
+        self.slots.try_reserve(1).map_err(|_| {
+            #[cfg(test)]
+            self.observe(9, 1);
+            OxmlError::InvalidValue(BODY_WORK_UNAVAILABLE.into())
+        })?;
+        let bytes = self
+            .bytes
+            .checked_add(raw.len())
+            .ok_or_else(|| OxmlError::InvalidValue(BODY_WORK_EXCEEDED.into()))?;
+        self.slots.insert(key);
+        self.bytes = bytes;
+        #[cfg(test)]
+        {
+            self.observe(4, 1);
+            self.observe(5, raw.len());
+        }
+        Ok(())
+    }
+
+    pub(crate) fn context_slot(
+        &mut self,
+        owner: (u16, usize),
+        member: u16,
+        index: usize,
+        text: &str,
+    ) -> Result<()> {
+        self.raw_slot(owner, member, index, text.as_bytes())
+    }
+
+    pub(crate) fn namespace_bag(
+        &mut self,
+        owner: (u16, usize),
+        member: u16,
+        values: &[(String, String)],
+    ) -> Result<()> {
+        for (index, (name, value)) in values.iter().enumerate() {
+            if name == "xmlns" || name.starts_with("xmlns:") {
+                self.context_slot(owner, member, index, name)?;
+                self.context_slot(
+                    owner,
+                    member
+                        .checked_add(1)
+                        .ok_or_else(|| OxmlError::InvalidValue(BODY_WORK_EXCEEDED.into()))?,
+                    index,
+                    value,
+                )?;
+            }
+        }
+        Ok(())
+    }
+
+    pub(crate) fn context_pairs(
+        &mut self,
+        owner: (u16, usize),
+        member: u16,
+        values: &[(String, String)],
+    ) -> Result<()> {
+        for (index, (prefix, uri)) in values.iter().enumerate() {
+            self.context_slot(owner, member, index, prefix)?;
+            self.context_slot(
+                owner,
+                member
+                    .checked_add(1)
+                    .ok_or_else(|| OxmlError::InvalidValue(BODY_WORK_EXCEEDED.into()))?,
+                index,
+                uri,
+            )?;
+        }
+        Ok(())
+    }
+
+    pub(crate) fn context_strings(
+        &mut self,
+        owner: (u16, usize),
+        member: u16,
+        values: &[String],
+    ) -> Result<()> {
+        for (index, value) in values.iter().enumerate() {
+            self.context_slot(owner, member, index, value)?;
+        }
+        Ok(())
+    }
+
+    fn collect(&mut self, node: HeldModelNode<'a>, owner: (u16, usize)) -> Result<()> {
+        use crate::text::RunContent;
+        use HeldModelNode as N;
+        match node {
+            N::Word(word) => match word {
+                WordOwner::Body(body) => {
+                    if let Some(raw) = &body.root_attributes {
+                        self.raw_slot(owner, 0, 0, raw)?;
+                    }
+                    if let Some(section) = &body.sect_pr {
+                        self.enqueue(N::SectionProperties(section))?;
+                    }
+                    for item in &body.content {
+                        self.enqueue(N::Content(item.as_ref()))?;
+                    }
+                }
+                WordOwner::Paragraph(p) => {
+                    for (index, (_, raw)) in p.extra_xml.iter().enumerate() {
+                        self.raw_slot(owner, 0, index, raw)?;
+                    }
+                    if let Some(properties) = &p.properties {
+                        self.enqueue(N::ParagraphProperties(properties))?;
+                    }
+                    for run in &p.runs {
+                        self.enqueue(N::Word(WordOwner::Run(run)))?;
+                    }
+                    for (_, _, _, control) in &p.content_controls {
+                        self.enqueue(N::Word(WordOwner::Control(control)))?;
+                    }
+                    for (_, _, revision) in &p.revisions {
+                        self.enqueue(N::Word(WordOwner::Revision(revision)))?;
+                    }
+                    for (_, _, math) in &p.equations {
+                        self.enqueue(N::Math(crate::math::MathHeldNode::Office(math)))?;
+                    }
+                    for hyperlink in &p.hyperlinks {
+                        self.enqueue(N::Hyperlink(hyperlink))?;
+                    }
+                }
+                WordOwner::Run(run) => {
+                    for (index, raw) in run.extra_xml.iter().enumerate() {
+                        self.raw_slot(owner, 0, index, raw)?;
+                    }
+                    if let Some(properties) = &run.properties {
+                        self.enqueue(N::RunProperties(properties))?;
+                    }
+                    for child in &run.content {
+                        match child {
+                            RunContent::Ruby(ruby) => ruby.collect_held_input(self)?,
+                            RunContent::Field(field) => {
+                                self.enqueue(N::Word(WordOwner::Field(field)))?
+                            }
+                            RunContent::Drawing(drawing) => {
+                                self.enqueue(N::Word(WordOwner::Drawing(drawing)))?
+                            }
+                            _ => {}
+                        }
+                    }
+                    for drawing in &run.alt_drawings {
+                        self.enqueue(N::Word(WordOwner::Drawing(drawing)))?;
+                    }
+                }
+                WordOwner::Control(control) => control.collect_held_input(self)?,
+                WordOwner::Field(field) => crate::text::collect_field_held_input(
+                    crate::text::FieldHeldNode::Field(field),
+                    self,
+                )?,
+                WordOwner::Revision(revision) => revision.collect_held_input(self)?,
+                WordOwner::Table(table) => {
+                    for (index, (_, raw)) in table.extra_xml.iter().enumerate() {
+                        self.raw_slot(owner, 0, index, raw)?;
+                    }
+                    if let Some(properties) = &table.properties {
+                        self.enqueue(N::TableProperties(properties))?;
+                    }
+                    if let Some(grid) = &table.grid {
+                        self.enqueue(N::TableGrid(grid))?;
+                    }
+                    for row in &table.rows {
+                        self.enqueue(N::Word(WordOwner::Row(row)))?;
+                    }
+                    for (_, _, control) in &table.content_controls {
+                        self.enqueue(N::Word(WordOwner::Control(control)))?;
+                    }
+                }
+                WordOwner::Row(row) => {
+                    if let Some(raw) = &row.table_property_exception {
+                        self.raw_slot(owner, 0, 0, raw)?;
+                    }
+                    for (index, (_, raw)) in row.extra_xml.iter().enumerate() {
+                        self.raw_slot(owner, 1, index, raw)?;
+                    }
+                    if let Some(properties) = &row.properties {
+                        self.enqueue(N::RowProperties(properties))?;
+                    }
+                    for cell in &row.cells {
+                        self.enqueue(N::Word(WordOwner::Cell(cell)))?;
+                    }
+                    for (_, _, control) in &row.content_controls {
+                        self.enqueue(N::Word(WordOwner::Control(control)))?;
+                    }
+                }
+                WordOwner::Cell(cell) => {
+                    for (index, (_, raw)) in cell.extra_xml.iter().enumerate() {
+                        self.raw_slot(owner, 0, index, raw)?;
+                    }
+                    if let Some(properties) = &cell.properties {
+                        self.enqueue(N::CellProperties(properties))?;
+                    }
+                    for item in &cell.content {
+                        match item {
+                            crate::table::CellContent::Paragraph(p) => {
+                                self.enqueue(N::Word(WordOwner::Paragraph(p)))?
+                            }
+                            crate::table::CellContent::Table(t) => {
+                                self.enqueue(N::Word(WordOwner::Table(t)))?
+                            }
+                            crate::table::CellContent::ContentControl(c) => {
+                                self.enqueue(N::Word(WordOwner::Control(c)))?
+                            }
+                        }
+                    }
+                }
+                WordOwner::Drawing(drawing) => {
+                    if let Some(inline) = &drawing.inline {
+                        self.enqueue(N::Inline(inline))?;
+                    }
+                    if let Some(anchor) = &drawing.anchor {
+                        self.enqueue(N::Word(WordOwner::Anchor(anchor)))?;
+                    }
+                }
+                WordOwner::Anchor(anchor) => {
+                    if let Some(raw) = &anchor.raw_xml {
+                        self.raw_slot(owner, 0, 0, raw)?;
+                    }
+                    self.context_pairs(owner, 1, &anchor.source_namespace_bindings)?;
+                    if let Some(shape) = &anchor.shape {
+                        for paragraph in &shape.text {
+                            self.enqueue(N::Word(WordOwner::Paragraph(paragraph)))?;
+                        }
+                        if let Some(body) = &shape.text_body {
+                            self.enqueue(N::Word(WordOwner::Body(body)))?;
+                        }
+                    }
+                }
+            },
+            N::Content(item) => match item {
+                BodyContent::Paragraph(p) => self.enqueue(N::Word(WordOwner::Paragraph(p)))?,
+                BodyContent::Table(t) => self.enqueue(N::Word(WordOwner::Table(t)))?,
+                BodyContent::ContentControl(c) => self.enqueue(N::Word(WordOwner::Control(c)))?,
+                BodyContent::RawXml(raw) => self.raw_slot(owner, 0, 0, raw)?,
+            },
+            N::Document(document) => {
+                self.context_pairs(owner, 0, &document.extra_namespaces)?;
+                self.namespace_bag(owner, 2, &document.root_attributes)?;
+                if let Some(raw) = &document.background_xml {
+                    self.raw_slot(owner, 4, 0, raw)?;
+                }
+                for (index, raw) in document.background_extra_xml.iter().enumerate() {
+                    self.raw_slot(owner, 5, index, raw)?;
+                }
+                self.enqueue(N::Word(WordOwner::Body(&document.body)))?;
+            }
+            N::Comments(comments) => {
+                self.namespace_bag(owner, 0, &comments.root_attributes)?;
+                for (index, (_, raw)) in comments.extra_xml.iter().enumerate() {
+                    self.raw_slot(owner, 2, index, raw)?;
+                }
+                for comment in &comments.comments {
+                    self.enqueue(N::Comment(comment))?;
+                }
+            }
+            N::Comment(comment) => {
+                self.namespace_bag(owner, 0, &comment.extra_attributes)?;
+                for (index, (_, raw)) in comment.extra_xml.iter().enumerate() {
+                    self.raw_slot(owner, 2, index, raw)?;
+                }
+                for paragraph in &comment.paragraphs {
+                    self.enqueue(N::Word(WordOwner::Paragraph(paragraph)))?;
+                }
+            }
+            N::Footnotes(notes) => {
+                for note in &notes.footnotes {
+                    self.enqueue(N::Footnote(note))?;
+                }
+            }
+            N::Footnote(note) => {
+                for paragraph in &note.paragraphs {
+                    self.enqueue(N::Word(WordOwner::Paragraph(paragraph)))?;
+                }
+            }
+            N::Glossary(glossary) => glossary.collect_held_input(self)?,
+            N::DocPart(part) => part.collect_held_input(self)?,
+            N::HdrFtr(part) => part.collect_held_input(self)?,
+            N::Field(node) => crate::text::collect_field_held_input(node, self)?,
+            N::Math(node) => crate::math::collect_held_input(node, self)?,
+            N::SharedRaw(raw) => self.raw_slot(owner, 0, 0, raw.as_slice())?,
+            N::Arguments(arguments) => {
+                for argument in arguments {
+                    if let crate::text::FieldArgument::Nested(field) = argument {
+                        self.enqueue(N::Word(WordOwner::Field(field)))?;
+                    }
+                }
+            }
+            N::Switches(switches) => {
+                for switch in switches {
+                    if let Some(crate::text::FieldArgument::Nested(field)) = &switch.argument {
+                        self.enqueue(N::Word(WordOwner::Field(field)))?;
+                    }
+                }
+            }
+            N::Inline(inline) => {
+                if let Some(raw) = &inline.raw_xml {
+                    self.raw_slot(owner, 0, 0, raw)?;
+                }
+            }
+            N::Hyperlink(hyperlink) => {
+                self.namespace_bag(owner, 0, &hyperlink.extra_attributes)?;
+                for (index, (_, _, raw)) in hyperlink.extra_xml.iter().enumerate() {
+                    self.raw_slot(owner, 2, index, raw)?;
+                }
+            }
+            N::RubyState(state) => state.collect_held_input(self, owner)?,
+            N::RubySource(source) => source.collect_held_input(self, owner)?,
+            N::RubyProperties(properties) => {
+                for (index, raw) in properties.raw_xml.iter().enumerate() {
+                    self.raw_slot(owner, 0, index, raw)?;
+                }
+            }
+            N::Border(border) => {
+                self.namespace_bag(owner, 0, &border.extra_attributes)?;
+                if let Some(raw) = &border.source_xml {
+                    self.raw_slot(owner, 2, 0, raw)?;
+                }
+            }
+            N::Shading(value) => self.namespace_bag(owner, 0, &value.extra_attributes)?,
+            N::FitText(value) => self.namespace_bag(owner, 0, &value.extra_attributes)?,
+            N::EastAsian(value) => self.namespace_bag(owner, 0, &value.extra_attributes)?,
+            N::Frame(value) => self.namespace_bag(owner, 0, &value.extra_attributes)?,
+            N::LineNumber(value) => self.namespace_bag(owner, 0, &value.extra_attributes)?,
+            N::PaperSource(value) => self.namespace_bag(owner, 0, &value.extra_attributes)?,
+            N::DocumentGrid(value) => self.namespace_bag(owner, 0, &value.extra_attributes)?,
+            N::ParagraphBorders(value) => {
+                if let Some(border) = &value.top {
+                    self.enqueue(N::Border(border))?;
+                }
+                if let Some(border) = &value.bottom {
+                    self.enqueue(N::Border(border))?;
+                }
+                if let Some(border) = &value.left {
+                    self.enqueue(N::Border(border))?;
+                }
+                if let Some(border) = &value.right {
+                    self.enqueue(N::Border(border))?;
+                }
+                if let Some(border) = &value.between {
+                    self.enqueue(N::Border(border))?;
+                }
+                if let Some(border) = &value.bar {
+                    self.enqueue(N::Border(border))?;
+                }
+            }
+            N::TableBorders(value) => {
+                for (index, raw) in value.extra_xml.iter().enumerate() {
+                    self.raw_slot(owner, 0, index, raw)?;
+                }
+                if let Some(border) = &value.top {
+                    self.enqueue(N::Border(border))?;
+                }
+                if let Some(border) = &value.bottom {
+                    self.enqueue(N::Border(border))?;
+                }
+                if let Some(border) = &value.left {
+                    self.enqueue(N::Border(border))?;
+                }
+                if let Some(border) = &value.right {
+                    self.enqueue(N::Border(border))?;
+                }
+                if let Some(border) = &value.inside_h {
+                    self.enqueue(N::Border(border))?;
+                }
+                if let Some(border) = &value.inside_v {
+                    self.enqueue(N::Border(border))?;
+                }
+            }
+            N::PageBorders(value) => {
+                for (index, raw) in value.extra_xml.iter().enumerate() {
+                    self.raw_slot(owner, 0, index, raw)?;
+                }
+                self.namespace_bag(owner, 1, &value.extra_attributes)?;
+                if let Some(border) = &value.top {
+                    self.enqueue(N::Border(border))?;
+                }
+                if let Some(border) = &value.bottom {
+                    self.enqueue(N::Border(border))?;
+                }
+                if let Some(border) = &value.left {
+                    self.enqueue(N::Border(border))?;
+                }
+                if let Some(border) = &value.right {
+                    self.enqueue(N::Border(border))?;
+                }
+            }
+            N::TableGrid(grid) => {
+                if let Some(raw) = &grid.grid_change_xml {
+                    self.raw_slot(owner, 0, 0, raw)?;
+                }
+                for (index, raw) in grid.extra_xml.iter().enumerate() {
+                    self.raw_slot(owner, 1, index, raw)?;
+                }
+            }
+            N::PageNumber(value) => {
+                if let Some(raw) = &value.raw_xml {
+                    self.raw_slot(owner, 0, 0, raw)?;
+                }
+            }
+            N::NoteProperties(value) => {
+                for (index, (_, raw)) in value.extra_xml.iter().enumerate() {
+                    self.raw_slot(owner, 0, index, raw)?;
+                }
+            }
+            N::RunProperties(value) => {
+                self.namespace_bag(owner, 0, &value.font_extra_attributes)?;
+                self.namespace_bag(owner, 2, &value.color_extra_attributes)?;
+                self.namespace_bag(owner, 4, &value.language_extra_attributes)?;
+                for (index, raw) in value.revision_xml.iter().enumerate() {
+                    self.raw_slot(owner, 6, index, raw)?;
+                }
+                for revision in &value.revision_markers {
+                    self.enqueue(N::Word(WordOwner::Revision(revision)))?;
+                }
+                if let Some(revision) = &value.change {
+                    self.enqueue(N::Word(WordOwner::Revision(revision)))?;
+                }
+                if let Some(shading) = &value.shading {
+                    self.enqueue(N::Shading(shading))?;
+                }
+                if let Some(border) = &value.border {
+                    self.enqueue(N::Border(border))?;
+                }
+                if let Some(fit) = &value.fit_text {
+                    self.enqueue(N::FitText(fit))?;
+                }
+                if let Some(east_asian) = &value.east_asian_layout {
+                    self.enqueue(N::EastAsian(east_asian))?;
+                }
+            }
+            N::ParagraphProperties(value) => {
+                self.namespace_bag(owner, 0, &value.num_pr_extra_attributes)?;
+                for (index, (_, _, raw)) in value.num_pr_extra_xml.iter().enumerate() {
+                    self.raw_slot(owner, 2, index, raw)?;
+                }
+                for (index, raw) in value.numbering_revision_xml.iter().enumerate() {
+                    self.raw_slot(owner, 3, index, raw)?;
+                }
+                for (index, raw) in value.revision_xml.iter().enumerate() {
+                    self.raw_slot(owner, 4, index, raw)?;
+                }
+                if let Some((_, raw, prefixes)) = &value.num_ilvl_raw {
+                    self.raw_slot(owner, 5, 0, raw)?;
+                    self.context_strings(owner, 6, prefixes)?;
+                }
+                if let Some((_, raw, prefixes)) = &value.num_id_raw {
+                    self.raw_slot(owner, 7, 0, raw)?;
+                    self.context_strings(owner, 8, prefixes)?;
+                }
+                if let Some(revision) = &value.change {
+                    self.enqueue(N::Word(WordOwner::Revision(revision)))?;
+                }
+                if let Some(revision) = &value.numbering_revision {
+                    self.enqueue(N::Word(WordOwner::Revision(revision)))?;
+                }
+                if let Some(frame) = &value.frame {
+                    self.enqueue(N::Frame(frame))?;
+                }
+                if let Some(borders) = &value.borders {
+                    self.enqueue(N::ParagraphBorders(borders))?;
+                }
+                if let Some(shading) = &value.shading {
+                    self.enqueue(N::Shading(shading))?;
+                }
+                if let Some(rpr) = &value.rpr {
+                    self.enqueue(N::RunProperties(rpr))?;
+                }
+                if let Some(section) = &value.sect_pr {
+                    self.enqueue(N::SectionProperties(section))?;
+                }
+            }
+            N::SectionProperties(value) => {
+                for (index, raw) in value.extra_xml.iter().enumerate() {
+                    self.raw_slot(owner, 0, index, raw)?;
+                }
+                if let Some(page) = &value.page_number {
+                    self.enqueue(N::PageNumber(page))?;
+                }
+                if let Some(note) = &value.footnote_pr {
+                    self.enqueue(N::NoteProperties(note))?;
+                }
+                if let Some(note) = &value.endnote_pr {
+                    self.enqueue(N::NoteProperties(note))?;
+                }
+                if let Some(paper) = &value.paper_source {
+                    self.enqueue(N::PaperSource(paper))?;
+                }
+                if let Some(borders) = &value.page_borders {
+                    self.enqueue(N::PageBorders(borders))?;
+                }
+                if let Some(lines) = &value.line_numbers {
+                    self.enqueue(N::LineNumber(lines))?;
+                }
+                if let Some(grid) = &value.doc_grid {
+                    self.enqueue(N::DocumentGrid(grid))?;
+                }
+                if let Some(revision) = &value.change {
+                    self.enqueue(N::Word(WordOwner::Revision(revision)))?;
+                }
+            }
+            N::TableProperties(value) => {
+                for (index, raw) in value.revision_xml.iter().enumerate() {
+                    self.raw_slot(owner, 0, index, raw)?;
+                }
+                for (index, (_, raw)) in value.extra_xml.iter().enumerate() {
+                    self.raw_slot(owner, 1, index, raw)?;
+                }
+                if let Some(revision) = &value.change {
+                    self.enqueue(N::Word(WordOwner::Revision(revision)))?;
+                }
+                if let Some(borders) = &value.borders {
+                    self.enqueue(N::TableBorders(borders))?;
+                }
+                if let Some(shading) = &value.shading {
+                    self.enqueue(N::Shading(shading))?;
+                }
+            }
+            N::RowProperties(value) => {
+                for (index, raw) in value.revision_xml.iter().enumerate() {
+                    self.raw_slot(owner, 0, index, raw)?;
+                }
+                for (index, (_, raw)) in value.extra_xml.iter().enumerate() {
+                    self.raw_slot(owner, 1, index, raw)?;
+                }
+                for revision in &value.revision_markers {
+                    self.enqueue(N::Word(WordOwner::Revision(revision)))?;
+                }
+            }
+            N::CellProperties(value) => {
+                for (index, (_, raw)) in value.extra_xml.iter().enumerate() {
+                    self.raw_slot(owner, 0, index, raw)?;
+                }
+                if let Some(borders) = &value.borders {
+                    self.enqueue(N::TableBorders(borders))?;
+                }
+                if let Some(shading) = &value.shading {
+                    self.enqueue(N::Shading(shading))?;
+                }
+            }
+        }
+        Ok(())
+    }
+}
+
+pub(crate) fn acquire_model_capture(
+    input: &[HeldModelInput<'_>],
+) -> Result<ParseCaptureWork<'static>> {
+    use HeldModelInput as I;
+    use HeldModelNode as N;
+    let bytes = {
+        let mut acquisition = HeldModelAcquisition {
+            pending: Vec::new(),
+            owners: Default::default(),
+            slots: Default::default(),
+            bytes: 0,
+        };
+        for root in input {
+            match root {
+                I::Word(word) => acquisition.enqueue(N::Word(*word))?,
+                I::Document(document) => acquisition.enqueue(N::Document(document))?,
+                I::Glossary(glossary) => acquisition.enqueue(N::Glossary(glossary))?,
+                I::DocPart(part) => acquisition.enqueue(N::DocPart(part))?,
+                I::DocPartReplacement { part, original_xml } => {
+                    acquisition.enqueue(N::DocPart(part))?;
+                    acquisition.raw_slot(
+                        (65000, original_xml.as_ptr() as usize),
+                        0,
+                        0,
+                        original_xml,
+                    )?;
+                }
+                I::Comments(comments) => acquisition.enqueue(N::Comments(comments))?,
+                I::Footnotes(notes) => acquisition.enqueue(N::Footnotes(notes))?,
+                I::HdrFtr(part) => acquisition.enqueue(N::HdrFtr(part))?,
+                I::Instruction(arguments, switches) => {
+                    if !arguments.is_empty() {
+                        acquisition.enqueue(N::Arguments(arguments))?;
+                    }
+                    if !switches.is_empty() {
+                        acquisition.enqueue(N::Switches(switches))?;
+                    }
+                }
+                I::Runs(runs) => {
+                    for run in *runs {
+                        acquisition.enqueue(N::Word(WordOwner::Run(run)))?;
+                    }
+                }
+                I::Content(item) => acquisition.enqueue(N::Content(item))?,
+                I::SharedRaw(raw) => acquisition.enqueue(N::SharedRaw(raw))?,
+            }
+        }
+        while let Some(step) = acquisition.pending.pop() {
+            match step {
+                HeldModelStep::Finish(key) => {
+                    *acquisition
+                        .owners
+                        .get_mut(&key)
+                        .expect("scheduled held owner") = true;
+                    #[cfg(test)]
+                    acquisition.observe(1, 1);
+                }
+                HeldModelStep::Enter(node) => {
+                    #[cfg(test)]
+                    acquisition.observe(0, 1);
+                    let key = node.key();
+                    match acquisition.owners.get(&key) {
+                        Some(true) => {
+                            #[cfg(test)]
+                            acquisition.observe(2, 1);
+                            continue;
+                        }
+                        Some(false) => {
+                            #[cfg(test)]
+                            acquisition.observe(10, 1);
+                            return Err(OxmlError::InvalidValue(BODY_WORK_UNAVAILABLE.into()));
+                        }
+                        None => {}
+                    }
+                    #[cfg(test)]
+                    {
+                        acquisition.observe(7, 1);
+                        acquisition.observe(8, 1);
+                    }
+                    acquisition.owners.try_reserve(1).map_err(|_| {
+                        #[cfg(test)]
+                        acquisition.observe(9, 1);
+                        OxmlError::InvalidValue(BODY_WORK_UNAVAILABLE.into())
+                    })?;
+                    #[cfg(test)]
+                    {
+                        acquisition.observe(7, 1);
+                        acquisition.observe(8, 1);
+                    }
+                    acquisition.pending.try_reserve(1).map_err(|_| {
+                        #[cfg(test)]
+                        acquisition.observe(9, 1);
+                        OxmlError::InvalidValue(BODY_WORK_UNAVAILABLE.into())
+                    })?;
+                    acquisition.owners.insert(key, false);
+                    acquisition.pending.push(HeldModelStep::Finish(key));
+                    acquisition.collect(node, key)?;
+                }
+            }
+        }
+        acquisition.bytes
+    };
+    let limit = bytes
+        .checked_mul(W_NS.len() + 64)
+        .ok_or_else(|| OxmlError::InvalidValue(BODY_WORK_EXCEEDED.into()))?;
+    Ok(ParseCaptureWork {
+        owner: ParseCaptureOwner::Owned(std::sync::Mutex::new(ParseCaptureState {
+            capture_baseline: 0,
+            capture_limit: limit,
+            namespace_spent: 0,
+            refused: false,
+        })),
+    })
+}
+
+/// Acquire only this operation's actual original part and original XML argument.
+pub(crate) fn acquire_doc_part_replacement_capture(
+    part: &crate::glossary::CT_DocPart,
+    original_xml: &[u8],
+) -> Result<ParseCaptureWork<'static>> {
+    acquire_model_capture(&[HeldModelInput::DocPartReplacement { part, original_xml }])
+}
+
+/// Separate cumulative Body namespace work. It never supplies source identity.
+pub struct ParseCaptureWork<'a> {
+    owner: ParseCaptureOwner<'a>,
+}
+
+enum ParseCaptureOwner<'a> {
+    Owned(std::sync::Mutex<ParseCaptureState>),
+    Borrowed(&'a std::sync::Mutex<ParseCaptureState>),
+    Scoped(std::sync::Arc<WordOperationIdentity>),
+}
+
+#[derive(Debug)]
+pub(crate) struct ParseCaptureState {
+    capture_baseline: usize,
+    capture_limit: usize,
+    namespace_spent: usize,
+    refused: bool,
+}
+
+pub(crate) struct WordOperationIdentity {
+    body: std::sync::Mutex<ParseCaptureState>,
+    inherited_model: bool,
+}
+
+pub struct TemplateBodyInput<'a> {
+    pub data: &'a serde_json::Value,
+    pub work: ParseCaptureWork<'static>,
+}
+
+impl ParseCaptureWork<'static> {
+    pub fn for_field(field: &crate::text::Field) -> Result<Self> {
+        acquire_model_capture(&[HeldModelInput::Word(WordOwner::Field(field))])
+    }
+
+    pub fn for_document(
+        document: &CT_Document,
+        footnotes: Option<&crate::footnotes::CT_Footnotes>,
+        comments: Option<&crate::comments::CT_Comments>,
+        glossary: Option<&crate::glossary::CT_GlossaryDocument>,
+        story_parts: &[&std::sync::Arc<Vec<u8>>],
+    ) -> Result<Self> {
+        Self::for_document_in(document, footnotes, comments, glossary, story_parts, None)
+    }
+
+    /// Acquire from the original host and the actual supplied building-block Body.
+    /// No derived serialization, metadata scalar or output supplies capacity.
+    #[doc(hidden)]
+    pub fn for_document_with_building_block_body(
+        document: &CT_Document,
+        footnotes: Option<&crate::footnotes::CT_Footnotes>,
+        comments: Option<&crate::comments::CT_Comments>,
+        glossary: Option<&crate::glossary::CT_GlossaryDocument>,
+        story_parts: &[&std::sync::Arc<Vec<u8>>],
+        body: &CT_Body,
+    ) -> Result<Self> {
+        Self::for_document_in(
+            document,
+            footnotes,
+            comments,
+            glossary,
+            story_parts,
+            Some(body),
+        )
+    }
+
+    fn for_document_in(
+        document: &CT_Document,
+        footnotes: Option<&crate::footnotes::CT_Footnotes>,
+        comments: Option<&crate::comments::CT_Comments>,
+        glossary: Option<&crate::glossary::CT_GlossaryDocument>,
+        story_parts: &[&std::sync::Arc<Vec<u8>>],
+        building_block_body: Option<&CT_Body>,
+    ) -> Result<Self> {
+        let count = story_parts
+            .len()
+            .checked_add(4)
+            .ok_or_else(|| OxmlError::InvalidValue(BODY_WORK_EXCEEDED.into()))?;
+        let count = if building_block_body.is_some() {
+            count
+                .checked_add(1)
+                .ok_or_else(|| OxmlError::InvalidValue(BODY_WORK_EXCEEDED.into()))?
+        } else {
+            count
+        };
+        let mut input = Vec::new();
+        #[cfg(test)]
+        BODY_HELD_OBSERVATION.with(|slot| {
+            let mut state = slot.get();
+            if let Some(next) = state.input_reserve_attempts.checked_add(1) {
+                state.input_reserve_attempts = next;
+            } else {
+                state.overflow = true;
+            }
+            slot.set(state);
+        });
+        input.try_reserve(count).map_err(|_| {
+            #[cfg(test)]
+            BODY_HELD_OBSERVATION.with(|slot| {
+                let mut state = slot.get();
+                if let Some(next) = state.input_reserve_failures.checked_add(1) {
+                    state.input_reserve_failures = next;
+                } else {
+                    state.overflow = true;
+                }
+                state.input_capacity = state.input_capacity.max(input.capacity());
+                slot.set(state);
+            });
+            OxmlError::InvalidValue(BODY_WORK_UNAVAILABLE.into())
+        })?;
+        input.push(HeldModelInput::Document(document));
+        if let Some(notes) = footnotes {
+            input.push(HeldModelInput::Footnotes(notes));
+        }
+        if let Some(comments) = comments {
+            input.push(HeldModelInput::Comments(comments));
+        }
+        if let Some(glossary) = glossary {
+            input.push(HeldModelInput::Glossary(glossary));
+        }
+        for raw in story_parts {
+            input.push(HeldModelInput::SharedRaw(raw));
+        }
+        if let Some(body) = building_block_body {
+            input.push(HeldModelInput::Word(WordOwner::Body(body)));
+        }
+        #[cfg(test)]
+        BODY_HELD_OBSERVATION.with(|slot| {
+            let mut state = slot.get();
+            if let Some(next) = state.input_entries.checked_add(input.len()) {
+                state.input_entries = next;
+            } else {
+                state.overflow = true;
+            }
+            state.input_capacity = state.input_capacity.max(input.capacity());
+            slot.set(state);
+        });
+        let work = acquire_model_capture(&input)?;
+        drop(input);
+        Ok(work)
+    }
+
+    pub fn for_layout(
+        document: &CT_Document,
+        notes: [Option<&crate::footnotes::CT_Footnotes>; 2],
+        headers_footers: &[&crate::header_footer::CT_HdrFtr],
+        story_bodies: &[&CT_Body],
+        detached_paragraph: Option<&crate::text::CT_P>,
+        detached_content: Option<&BodyContent>,
+        detached_table: Option<&crate::table::CT_Tbl>,
+    ) -> Result<Self> {
+        let count = headers_footers
+            .len()
+            .checked_add(story_bodies.len())
+            .and_then(|n| n.checked_add(6))
+            .ok_or_else(|| OxmlError::InvalidValue(BODY_WORK_EXCEEDED.into()))?;
+        let mut input = Vec::new();
+        #[cfg(test)]
+        BODY_HELD_OBSERVATION.with(|slot| {
+            let mut state = slot.get();
+            if let Some(next) = state.input_reserve_attempts.checked_add(1) {
+                state.input_reserve_attempts = next;
+            } else {
+                state.overflow = true;
+            }
+            slot.set(state);
+        });
+        input.try_reserve(count).map_err(|_| {
+            #[cfg(test)]
+            BODY_HELD_OBSERVATION.with(|slot| {
+                let mut state = slot.get();
+                if let Some(next) = state.input_reserve_failures.checked_add(1) {
+                    state.input_reserve_failures = next;
+                } else {
+                    state.overflow = true;
+                }
+                state.input_capacity = state.input_capacity.max(input.capacity());
+                slot.set(state);
+            });
+            OxmlError::InvalidValue(BODY_WORK_UNAVAILABLE.into())
+        })?;
+        input.push(HeldModelInput::Document(document));
+        for note in notes.into_iter().flatten() {
+            input.push(HeldModelInput::Footnotes(note));
+        }
+        for part in headers_footers {
+            input.push(HeldModelInput::HdrFtr(part));
+        }
+        for body in story_bodies {
+            input.push(HeldModelInput::Word(WordOwner::Body(body)));
+        }
+        if let Some(paragraph) = detached_paragraph {
+            input.push(HeldModelInput::Word(WordOwner::Paragraph(paragraph)));
+        }
+        if let Some(content) = detached_content {
+            input.push(HeldModelInput::Content(content));
+        }
+        if let Some(table) = detached_table {
+            input.push(HeldModelInput::Word(WordOwner::Table(table)));
+        }
+        #[cfg(test)]
+        BODY_HELD_OBSERVATION.with(|slot| {
+            let mut state = slot.get();
+            if let Some(next) = state.input_entries.checked_add(input.len()) {
+                state.input_entries = next;
+            } else {
+                state.overflow = true;
+            }
+            state.input_capacity = state.input_capacity.max(input.capacity());
+            slot.set(state);
+        });
+        let work = acquire_model_capture(&input)?;
+        drop(input);
+        Ok(work)
+    }
+}
+
+impl ParseCaptureWork<'_> {
+    fn state(&self) -> &std::sync::Mutex<ParseCaptureState> {
+        match &self.owner {
+            ParseCaptureOwner::Owned(state) => state,
+            ParseCaptureOwner::Borrowed(state) => state,
+            ParseCaptureOwner::Scoped(identity) => &identity.body,
+        }
+    }
+
+    pub(crate) fn admit_namespace(&self, additional: usize) -> Result<()> {
+        let mut state = self.state().lock().map_err(|_| {
+            OxmlError::InvalidValue("Body raw namespace accounting state unavailable".into())
+        })?;
+        if state.refused {
+            return Err(OxmlError::InvalidValue(
+                "Body raw namespace output exceeds admitted source work".into(),
+            ));
+        }
+        let next = state.namespace_spent.checked_add(additional);
+        if next
+            .and_then(|spent| state.capture_baseline.checked_add(spent))
+            .is_none_or(|total| total > state.capture_limit)
+        {
+            state.refused = true;
+            return Err(OxmlError::InvalidValue(
+                "Body raw namespace output exceeds admitted source work".into(),
+            ));
+        }
+        state.namespace_spent = next.expect("checked namespace total");
+        Ok(())
+    }
+
+    /// Append one namespace attribute using the existing preescaped producer bytes.
+    ///
+    /// The caller supplies the same declaration name and preescaped value accepted
+    /// by `BytesStart::push_attribute`. No validation parse or escaping is added.
+    /// Returns `Ok(false)` only on checked byte-length overflow, without a debit
+    /// or mutation. A Body refusal returns its existing error before the push.
+    /// The parent is borrowed, never renewed or finalized, and grants no Source.
+    #[doc(hidden)]
+    pub fn try_push_preescaped_namespace_attribute(
+        &self,
+        element: &mut BytesStart<'_>,
+        declaration_name: &str,
+        escaped_value: &str,
+    ) -> Result<bool> {
+        let Some(bytes) = declaration_name
+            .len()
+            .checked_add(escaped_value.len())
+            .and_then(|bytes| bytes.checked_add(4))
+        else {
+            return Ok(false);
+        };
+        self.admit_namespace(bytes)?;
+        element.push_attribute((declaration_name.as_bytes(), escaped_value.as_bytes()));
+        Ok(true)
+    }
+
+    pub fn finish(&self) -> Result<()> {
+        self.check_refusal()
+    }
+
+    /// Read the actual shared numerical refusal state without finalizing,
+    /// spending or renewing the operation.
+    #[doc(hidden)]
+    pub fn check_refusal(&self) -> Result<()> {
+        #[cfg(test)]
+        let status_branch;
+        let result = match self.state().lock() {
+            Ok(state) if state.refused => {
+                #[cfg(test)]
+                {
+                    status_branch = 1u8;
+                }
+                Err(OxmlError::InvalidValue(BODY_WORK_EXCEEDED.into()))
+            }
+            Ok(_) => {
+                #[cfg(test)]
+                {
+                    status_branch = 0u8;
+                }
+                Ok(())
+            }
+            Err(_) => {
+                #[cfg(test)]
+                {
+                    status_branch = 2u8;
+                }
+                Err(OxmlError::InvalidValue(BODY_WORK_UNAVAILABLE.into()))
+            }
+        };
+        #[cfg(test)]
+        BODY_HELD_OBSERVATION.with(|slot| {
+            let mut observed = slot.get();
+            let mut overflow = false;
+            let mut add = |value: &mut usize, amount: usize| {
+                if let Some(total) = value.checked_add(amount) {
+                    *value = total;
+                } else {
+                    overflow = true;
+                }
+            };
+            add(&mut observed.status_attempts, 1);
+            match status_branch {
+                0 => add(&mut observed.status_clear, 1),
+                1 => add(&mut observed.status_refused, 1),
+                2 => add(&mut observed.status_unavailable, 1),
+                _ => unreachable!("actual status has exactly three branches"),
+            }
+            if let Err(OxmlError::InvalidValue(message)) = &result {
+                add(&mut observed.status_error_bytes, message.len());
+                add(
+                    &mut observed.status_error_capacity_bytes,
+                    message.capacity(),
+                );
+            }
+            observed.overflow |= overflow;
+            slot.set(observed);
+        });
+        result
+    }
+}
+
 /// An operation-produced source. Its bytes and correspondence move together.
 /// There is deliberately no public constructor or Clone implementation.
 #[doc(hidden)]
@@ -6079,7 +7436,7 @@ pub struct ScopedWordSource {
     word_events: Vec<crate::text::TemplateWordEvent>,
     constructors: Option<std::sync::Arc<ConstructorFailures>>,
     payload: Option<Box<ImportedPayload>>,
-    operation: std::sync::Arc<()>,
+    operation: std::sync::Arc<WordOperationIdentity>,
 }
 
 impl ScopedWordSource {
@@ -6157,7 +7514,7 @@ pub struct PendingRelatedTemplateParagraph {
     word_source_map: WordSourceMap,
     word_events: Vec<crate::text::TemplateWordEvent>,
     constructors: std::sync::Arc<ConstructorFailures>,
-    operation: std::sync::Arc<()>,
+    operation: std::sync::Arc<WordOperationIdentity>,
 }
 
 impl PendingRelatedTemplateParagraph {
@@ -6638,7 +7995,7 @@ pub struct ScopedWordOperation<'a> {
     template_datums: std::collections::HashMap<usize, &'a serde_json::Value>,
     template_copy_work: TemplateCopyWork,
     field_origins: std::sync::Arc<std::sync::Mutex<crate::text::FieldOriginRegistry>>,
-    identity: std::sync::Arc<()>,
+    identity: std::sync::Arc<WordOperationIdentity>,
     declarations: CaptureDeclarations,
     ranges: std::collections::BTreeMap<(usize, usize), usize>,
     source_bytes: usize,
@@ -6653,8 +8010,30 @@ pub struct ScopedWordOperation<'a> {
 }
 
 impl<'a> ScopedWordOperation<'a> {
+    pub fn body_capture_work(&self) -> ParseCaptureWork<'static> {
+        ParseCaptureWork {
+            owner: ParseCaptureOwner::Scoped(std::sync::Arc::clone(&self.identity)),
+        }
+    }
     /// Borrow an original part without scanning or crediting unvisited bytes.
     pub fn new(original: &'a [u8]) -> Self {
+        Self::new_in(
+            original,
+            std::sync::Mutex::new(ParseCaptureState {
+                capture_baseline: 0,
+                capture_limit: 0,
+                namespace_spent: 0,
+                refused: false,
+            }),
+            false,
+        )
+    }
+
+    fn new_in(
+        original: &'a [u8],
+        body: std::sync::Mutex<ParseCaptureState>,
+        inherited_model: bool,
+    ) -> Self {
         let field_work = crate::text::WordOperationWork::empty();
         let field_origins = std::sync::Arc::clone(&field_work.field_origins);
         Self {
@@ -6670,7 +8049,10 @@ impl<'a> ScopedWordOperation<'a> {
             template_datums: Default::default(),
             template_copy_work: Default::default(),
             field_origins,
-            identity: std::sync::Arc::new(()),
+            identity: std::sync::Arc::new(WordOperationIdentity {
+                body,
+                inherited_model,
+            }),
             declarations: CaptureDeclarations::default(),
             ranges: Default::default(),
             source_bytes: 0,
@@ -6691,7 +8073,30 @@ impl<'a> ScopedWordOperation<'a> {
         originals: Vec<(&'a str, &'a [u8])>,
         current_paragraphs: Vec<&'a CT_P>,
     ) -> Result<Self> {
-        let mut operation = Self::new(originals.first().map_or(&[], |(_, bytes)| *bytes));
+        Self::with_inputs_in(
+            originals,
+            current_paragraphs,
+            std::sync::Mutex::new(ParseCaptureState {
+                capture_baseline: 0,
+                capture_limit: 0,
+                namespace_spent: 0,
+                refused: false,
+            }),
+            false,
+        )
+    }
+
+    fn with_inputs_in(
+        originals: Vec<(&'a str, &'a [u8])>,
+        current_paragraphs: Vec<&'a CT_P>,
+        body: std::sync::Mutex<ParseCaptureState>,
+        inherited_model: bool,
+    ) -> Result<Self> {
+        let mut operation = Self::new_in(
+            originals.first().map_or(&[], |(_, bytes)| *bytes),
+            body,
+            inherited_model,
+        );
         let mut names = std::collections::HashMap::new();
         for (index, (name, _)) in originals.iter().enumerate() {
             if names.insert(*name, index).is_some() {
@@ -6731,10 +8136,68 @@ impl<'a> ScopedWordOperation<'a> {
         current_bodies: Vec<&'a CT_Body>,
         current_texts: Vec<&'a crate::text::CT_Text>,
         current_fields: Vec<&'a crate::text::Field>,
-        mut current_word_sources: Vec<&'a [u8]>,
+        current_word_sources: Vec<&'a [u8]>,
         data: &'a serde_json::Value,
     ) -> Result<Self> {
-        let mut operation = Self::with_template_inputs(original_parts, current_paragraphs, data)?;
+        let body = std::sync::Mutex::new(ParseCaptureState {
+            capture_baseline: 0,
+            capture_limit: 0,
+            namespace_spent: 0,
+            refused: false,
+        });
+        Self::with_template_word_inputs_in(
+            original_parts,
+            current_paragraphs,
+            current_bodies,
+            current_texts,
+            current_fields,
+            current_word_sources,
+            (data, body, false),
+        )
+    }
+
+    pub fn with_template_word_inputs_with_body_work(
+        original_parts: Vec<(&'a str, &'a [u8])>,
+        current_paragraphs: Vec<&'a CT_P>,
+        current_bodies: Vec<&'a CT_Body>,
+        current_texts: Vec<&'a crate::text::CT_Text>,
+        current_fields: Vec<&'a crate::text::Field>,
+        current_word_sources: Vec<&'a [u8]>,
+        template: TemplateBodyInput<'a>,
+    ) -> Result<Self> {
+        let ParseCaptureOwner::Owned(body) = template.work.owner else {
+            return Err(OxmlError::InvalidValue(BODY_WORK_UNAVAILABLE.into()));
+        };
+        Self::with_template_word_inputs_in(
+            original_parts,
+            current_paragraphs,
+            current_bodies,
+            current_texts,
+            current_fields,
+            current_word_sources,
+            (template.data, body, true),
+        )
+    }
+
+    fn with_template_word_inputs_in(
+        original_parts: Vec<(&'a str, &'a [u8])>,
+        current_paragraphs: Vec<&'a CT_P>,
+        current_bodies: Vec<&'a CT_Body>,
+        current_texts: Vec<&'a crate::text::CT_Text>,
+        current_fields: Vec<&'a crate::text::Field>,
+        mut current_word_sources: Vec<&'a [u8]>,
+        template: (
+            &'a serde_json::Value,
+            std::sync::Mutex<ParseCaptureState>,
+            bool,
+        ),
+    ) -> Result<Self> {
+        let (data, body, inherited_model) = template;
+        let mut operation =
+            Self::with_inputs_in(original_parts, current_paragraphs, body, inherited_model)?;
+        operation
+            .template_datums
+            .insert(std::ptr::from_ref(data) as usize, data);
         operation.current_texts = current_texts
             .into_iter()
             .map(|text| (std::ptr::from_ref(text) as usize, text))
@@ -7004,16 +8467,21 @@ impl<'a> ScopedWordOperation<'a> {
         self.field_work
             .register_model_result_properties(paragraph)?;
         let mut prepared = paragraph.clone();
-        prepared.normalize_field_owners_in(&mut self.field_work)?;
+        let body_capture = self.body_capture_work();
+        prepared.normalize_field_owners_in(&mut self.field_work, Some(&body_capture))?;
         let mut writer = quick_xml::Writer::new(self.field_work.model_source_output());
         prepared
             .write_xml_core_in(
                 &mut writer,
                 None,
-                crate::text::XmlWriteRole::Source,
-                None,
+                &crate::text::PropertyReplayContext {
+                    role: crate::text::XmlWriteRole::Source,
+                    original: None,
+                    foreign_word_namespace: None,
+                    emission: None,
+                    capture: Some(&body_capture),
+                },
                 &mut self.field_work,
-                None,
             )
             .map_err(|error| self.field_work.writer_error(error))?;
         let (bytes, source_map) = writer.into_inner().into_mapped_parts();
@@ -7404,13 +8872,20 @@ impl<'a> ScopedWordOperation<'a> {
         let field_origins =
             self.template_model_field_origins(owner.into_iter().collect(), field_origins);
         self.register_template_model_fields(owner.into_iter().collect(), &field_origins)?;
+        let capture = self.body_capture_work();
         let (output, lease) = self.field_work.template_word_source_output(
             text_origins,
             &field_origins,
             raw_origins,
         )?;
         let mut writer = Writer::new(output);
-        frame.write_body_item_in(item, ancestors, &mut writer, Some(lease.work))?;
+        frame.write_body_item_in(
+            item,
+            ancestors,
+            &mut writer,
+            Some(lease.work),
+            Some(&capture),
+        )?;
         let (bytes, source_map, word_events) = writer.into_inner().into_word_parts();
         drop(lease);
         let admitted = admit_word_source(&bytes, &[], None, None)?;
@@ -7441,17 +8916,19 @@ impl<'a> ScopedWordOperation<'a> {
         let field_origins =
             self.template_model_field_origins(vec![WordOwner::Body(&document.body)], field_origins);
         self.register_template_model_fields(vec![WordOwner::Body(&document.body)], &field_origins)?;
+        let capture = self.body_capture_work();
         let (output, lease) = self.field_work.template_word_source_output(
             text_origins,
             &field_origins,
             raw_origins,
         )?;
         let mut writer = Writer::new(output);
-        document.write_part_contents(
+        let _owned_capture = document.write_part_contents(
             &mut writer,
             PartWrite::Whole,
             &mut |_| {},
             Some(lease.work),
+            Some(&capture),
         )?;
         let (bytes, source_map, word_events) = writer.into_inner().into_word_parts();
         drop(lease);
@@ -7507,15 +8984,17 @@ impl<'a> ScopedWordOperation<'a> {
         }
         let fields = self.template_model_field_origins(vec![WordOwner::Body(&document.body)], &[]);
         self.register_template_model_fields(vec![WordOwner::Body(&document.body)], &fields)?;
+        let capture = self.body_capture_work();
         let (output, lease) = self
             .field_work
             .template_read_source_output(&texts, &raws, &fields)?;
         let mut writer = Writer::new(output);
-        document.write_part_contents(
+        let _owned_capture = document.write_part_contents(
             &mut writer,
             PartWrite::Whole,
             &mut |_| {},
             Some(lease.work),
+            Some(&capture),
         )?;
         let (bytes, source_map, word_events) = writer.into_inner().into_word_parts();
         drop(lease);
@@ -7571,11 +9050,18 @@ impl<'a> ScopedWordOperation<'a> {
         };
         let fields = self.template_model_field_origins(owner.into_iter().collect(), &[]);
         self.register_template_model_fields(owner.into_iter().collect(), &fields)?;
+        let capture = self.body_capture_work();
         let (output, lease) = self
             .field_work
             .template_read_source_output(&texts, &raws, &fields)?;
         let mut writer = Writer::new(output);
-        frame.write_body_item_in(item, ancestors, &mut writer, Some(lease.work))?;
+        frame.write_body_item_in(
+            item,
+            ancestors,
+            &mut writer,
+            Some(lease.work),
+            Some(&capture),
+        )?;
         let (bytes, source_map, word_events) = writer.into_inner().into_word_parts();
         drop(lease);
         let admitted = admit_word_source(&bytes, &[], None, None)?;
@@ -7615,6 +9101,7 @@ impl<'a> ScopedWordOperation<'a> {
         }
         let field_origins = self.template_model_field_origins(owners.clone(), field_origins);
         self.register_template_model_fields(owners, &field_origins)?;
+        let capture = self.body_capture_work();
         let (output, lease) = self.field_work.template_word_source_output(
             text_origins,
             &field_origins,
@@ -7629,7 +9116,7 @@ impl<'a> ScopedWordOperation<'a> {
         if prepare_drawing_namespaces {
             lease.work.prepare_note_drawing_bindings();
         }
-        notes.write_xml_root_in(&mut writer, root, item, Some(lease.work))?;
+        notes.write_xml_root_in(&mut writer, root, item, Some(lease.work), Some(&capture))?;
         let (bytes, source_map, word_events) = writer.into_inner().into_word_parts();
         drop(lease);
         let source = ScopedWordSource {
@@ -7671,12 +9158,13 @@ impl<'a> ScopedWordOperation<'a> {
             .collect::<Vec<_>>();
         let fields = self.template_model_field_origins(owners.clone(), field_origins);
         self.register_template_model_fields(owners, &fields)?;
+        let capture = self.body_capture_work();
         let (output, lease) =
             self.field_work
                 .template_word_source_output(text_origins, &fields, raw_origins)?;
         let mut writer = Writer::new(output);
         lease.work.prepare_note_drawing_bindings();
-        comments.write_xml_in(&mut writer, Some(lease.work))?;
+        comments.write_xml_in(&mut writer, Some(lease.work), Some(&capture))?;
         let (bytes, source_map, word_events) = writer.into_inner().into_word_parts();
         drop(lease);
         let source = ScopedWordSource {
@@ -7715,14 +9203,19 @@ impl<'a> ScopedWordOperation<'a> {
             WordSourceReader::Part(PartReaderKind::Comments),
         )?
         .with_source_map(map)?;
-        let mut controls = admitted.controls_for(&source.bytes).with_field_origins(
+        let capture = self.body_capture_work();
+        let controls = admitted.controls_for(&source.bytes).with_field_origins(
             std::sync::Arc::clone(&self.field_origins),
             source.initial_delivery,
         );
+        let mut context = WordParseContext {
+            cursor: Some(controls),
+            capture: Some(&capture),
+        };
         let mut facts = crate::comments::CommentsReadFacts::default();
         let comments = crate::comments::CT_Comments::from_xml_with_read_output(
             &source.bytes,
-            &mut controls,
+            &mut context,
             Some(&mut facts),
         )?;
         for comment in &comments.comments {
@@ -7798,12 +9291,13 @@ impl<'a> ScopedWordOperation<'a> {
         }
         let fields = self.template_model_field_origins(owners.clone(), &[]);
         self.register_template_model_fields(owners, &fields)?;
+        let capture = self.body_capture_work();
         let (output, lease) = self
             .field_work
             .template_read_source_output(&texts, &raws, &fields)?;
         let mut writer = Writer::new(output);
         lease.work.prepare_note_drawing_bindings();
-        comments.write_xml_in(&mut writer, Some(lease.work))?;
+        comments.write_xml_in(&mut writer, Some(lease.work), Some(&capture))?;
         let (bytes, source_map, word_events) = writer.into_inner().into_word_parts();
         drop(lease);
         let source = ScopedWordSource {
@@ -7839,12 +9333,13 @@ impl<'a> ScopedWordOperation<'a> {
                 .collect(),
             field_origins,
         )?;
+        let capture = self.body_capture_work();
         let lease = self.field_work.template_word_source_context(
             text_origins,
             field_origins,
             raw_origins,
         )?;
-        let output = glossary.to_xml_in(Some(lease.work))?;
+        let output = glossary.to_xml_in(Some(lease.work), Some(&capture))?;
         drop(lease);
         let admitted = admit_word_source(&output.bytes, &[], None, None)?;
         let source_map = output.source_map.expect("scoped glossary map");
@@ -7928,6 +9423,18 @@ impl<'a> ScopedWordOperation<'a> {
         &mut self,
         pieces: &[(Option<&ScopedWordSource>, std::ops::Range<usize>, &[u8])],
     ) -> Result<ScopedWordSource> {
+        let (assembly, constructors) = self.prepare_source_composition(pieces)?;
+        Ok(self.materialize_source(assembly, Some(constructors)))
+    }
+
+    fn prepare_source_composition<'s>(
+        &mut self,
+        pieces: &[(
+            Option<&'s ScopedWordSource>,
+            std::ops::Range<usize>,
+            &'s [u8],
+        )],
+    ) -> Result<(SourceAssembly<'s>, std::sync::Arc<ConstructorFailures>)> {
         let assembly = self.source_assembly(pieces)?;
         let (constructors, coverage, copied) = self.source_composition_admission(&assembly)?;
         // Admission and all fallible map/length preparation precede the one
@@ -7937,7 +9444,17 @@ impl<'a> ScopedWordOperation<'a> {
             &coverage.fields,
             copied,
         )?;
-        Ok(self.materialize_source(assembly, Some(constructors)))
+        #[cfg(test)]
+        W14_DECLARATION_OBSERVATION.with(|count| {
+            let (preflights, attempts) = count.get();
+            count.set((
+                preflights
+                    .checked_add(1)
+                    .expect("test composition preflight count overflow"),
+                attempts,
+            ));
+        });
+        Ok((assembly, constructors))
     }
 
     /// Select and replay an item with no intervening child or alias operation.
@@ -7991,6 +9508,33 @@ impl<'a> ScopedWordOperation<'a> {
 
     /// Apply the actual part-root w14 declaration through checked composition.
     #[doc(hidden)]
+    #[doc(hidden)]
+    pub fn wrap_fragment_identity_source(
+        &mut self,
+        source: &ScopedWordSource,
+    ) -> Result<ScopedWordSource> {
+        const OPEN: &[u8] = b"<f276:document xmlns:f276=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\"><f276:body>";
+        const CLOSE: &[u8] = b"</f276:body></f276:document>";
+        let (mut assembly, constructors) = self.prepare_source_composition(&[
+            (None, 0..0, OPEN),
+            (Some(source), 0..source.bytes.len(), &[]),
+            (None, 0..0, CLOSE),
+        ])?;
+        let capture = self.body_capture_work();
+        let mut root = BytesStart::new("f276:document");
+        if !capture.try_push_preescaped_namespace_attribute(&mut root, "xmlns:f276", W_NS)? {
+            return Err(OxmlError::InvalidValue(
+                "fragment companion declaration byte overflow".into(),
+            ));
+        }
+        let mut writer = Writer::new(Vec::new());
+        writer.write_event(Event::Start(root))?;
+        writer.write_event(Event::Start(BytesStart::new("f276:body")))?;
+        let opening = writer.into_inner();
+        assembly.chunks[0] = opening.as_slice();
+        Ok(self.materialize_source(assembly, Some(constructors)))
+    }
+
     pub fn declare_source_w14_on_root(
         &mut self,
         source: ScopedWordSource,
@@ -8002,13 +9546,19 @@ impl<'a> ScopedWordOperation<'a> {
             )));
         }
         let Some((at, declaration)) = crate::text::plan_w14_on_part_root(&source.bytes)? else {
+            self.body_capture_work().check_refusal()?;
             return Ok(source);
         };
-        self.compose_sources(&[
+        let (mut assembly, constructors) = self.prepare_source_composition(&[
             (Some(&source), 0..at, &[]),
             (None, 0..0, declaration.as_bytes()),
             (Some(&source), at..source.bytes.len(), &[]),
-        ])
+        ])?;
+        let capture = self.body_capture_work();
+        let mut actual = Vec::new();
+        crate::text::write_w14_root_declaration(&mut actual, &capture)?;
+        assembly.chunks[1] = actual.as_slice();
+        Ok(self.materialize_source(assembly, Some(constructors)))
     }
 
     fn source_assembly<'s>(
@@ -8194,6 +9744,16 @@ impl<'a> ScopedWordOperation<'a> {
         assembly: SourceAssembly<'_>,
         constructors: Option<std::sync::Arc<ConstructorFailures>>,
     ) -> ScopedWordSource {
+        #[cfg(test)]
+        SOURCE_MATERIALIZATION_COUNT.with(|count| {
+            count.set(
+                count
+                    .get()
+                    .checked_add(1)
+                    .expect("test source materialization count overflow"),
+            )
+        });
+
         let mut bytes = Vec::with_capacity(assembly.length);
         for chunk in assembly.chunks {
             bytes.extend_from_slice(chunk);
@@ -8375,7 +9935,10 @@ impl<'a> ScopedWordOperation<'a> {
         self.check_source_identity(&source.operation)
     }
 
-    fn check_source_identity(&self, operation: &std::sync::Arc<()>) -> Result<()> {
+    fn check_source_identity(
+        &self,
+        operation: &std::sync::Arc<WordOperationIdentity>,
+    ) -> Result<()> {
         if !std::sync::Arc::ptr_eq(&self.identity, operation) {
             return Err(OxmlError::InvalidValue(
                 "source belongs to another scoped operation".into(),
@@ -8403,6 +9966,7 @@ impl<'a> ScopedWordOperation<'a> {
         let publication = std::sync::Arc::clone(&admitted.source_map);
         let mut properties = Vec::new();
         let reads = std::sync::Arc::new(std::sync::Mutex::new(ReturnedWordRead::default()));
+        let body_capture = self.body_capture_work();
         let document = CT_Document::from_xml_admitted_with_properties(
             &source.bytes,
             admitted,
@@ -8414,6 +9978,7 @@ impl<'a> ScopedWordOperation<'a> {
             }),
             Some(&mut properties),
             None,
+            Some(&body_capture),
         )?;
         self.field_origins
             .lock()
@@ -8491,14 +10056,19 @@ impl<'a> ScopedWordOperation<'a> {
             .with_word_source(&source.word_source_map, &source.word_events)?
             .with_publication_collector(&source.publication);
         let admitted = source.admitted_word_source()?.with_source_map(map)?;
-        let mut controls = admitted.controls_for(&source.bytes).with_field_origins(
+        let capture = self.body_capture_work();
+        let controls = admitted.controls_for(&source.bytes).with_field_origins(
             std::sync::Arc::clone(&self.field_origins),
             source.initial_delivery,
         );
+        let mut context = WordParseContext {
+            cursor: Some(controls),
+            capture: Some(&capture),
+        };
         let mut reads = Vec::new();
         let notes = crate::footnotes::CT_Footnotes::from_xml_with_read_output(
             &source.bytes,
-            &mut controls,
+            &mut context,
             Some(&mut reads),
         )?;
         for note in &notes.footnotes {
@@ -8561,6 +10131,7 @@ impl<'a> ScopedWordOperation<'a> {
         }
         let fields = self.template_model_field_origins(owners.clone(), &[]);
         self.register_template_model_fields(owners, &fields)?;
+        let capture = self.body_capture_work();
         let (output, lease) = self
             .field_work
             .template_read_source_output(&texts, &raws, &fields)?;
@@ -8570,7 +10141,7 @@ impl<'a> ScopedWordOperation<'a> {
         } else {
             ("w:footnotes", "w:footnote")
         };
-        notes.write_xml_root_in(&mut writer, root, item, Some(lease.work))?;
+        notes.write_xml_root_in(&mut writer, root, item, Some(lease.work), Some(&capture))?;
         let (bytes, source_map, word_events) = writer.into_inner().into_word_parts();
         drop(lease);
         let source = ScopedWordSource {
@@ -8632,6 +10203,7 @@ impl<'a> ScopedWordOperation<'a> {
         }
         let fields = self.template_model_field_origins(owners.clone(), &[]);
         self.register_template_model_fields(owners, &fields)?;
+        let capture = self.body_capture_work();
         let (output, lease) = self
             .field_work
             .template_read_source_output(&texts, &raws, &fields)?;
@@ -8647,6 +10219,7 @@ impl<'a> ScopedWordOperation<'a> {
             root,
             item,
             Some(lease.work),
+            Some(&capture),
         )?;
         let (bytes, source_map, word_events) = writer.into_inner().into_word_parts();
         drop(lease);
@@ -8732,13 +10305,14 @@ impl<'a> ScopedWordOperation<'a> {
             map: std::sync::Arc::new(map),
             registry: std::sync::Arc::clone(&self.field_origins),
         };
+        let capture = self.body_capture_work();
         let (bytes, count, texts, source_map) =
             crate::placeholder::replace_original_template_literals_in(
                 &source.bytes,
                 excluded,
                 replacements,
                 &input,
-                &mut self.field_work,
+                (&mut self.field_work, &capture),
                 &mut self.template_copy_work,
                 &self.template_datums,
             )?;
@@ -8798,16 +10372,21 @@ impl<'a> ScopedWordOperation<'a> {
         // validator and parser. The generated shell contributes no input role.
         let admitted = wrapped.admitted_word_source()?.with_source_map(map)?;
         let wrapped = wrapped.bytes;
-        let mut controls = admitted.controls_for(&wrapped).with_field_origins(
+        let capture = self.body_capture_work();
+        let controls = admitted.controls_for(&wrapped).with_field_origins(
             std::sync::Arc::clone(&self.field_origins),
             source.initial_delivery,
         );
+        let mut context = WordParseContext {
+            cursor: Some(controls),
+            capture: Some(&capture),
+        };
         let mut maps = crate::text::WordBlockSourceMaps {
             collect_word_texts: true,
             ..Default::default()
         };
         let mut table =
-            CT_Tbl::from_xml_fragment_checked_in(&wrapped, &mut controls, Some(&mut maps))?;
+            CT_Tbl::from_xml_fragment_checked_in(&wrapped, &mut context, Some(&mut maps))?;
         self.field_origins
             .lock()
             .expect("field origin registry poisoned")
@@ -9010,14 +10589,18 @@ impl<'a> ScopedWordOperation<'a> {
                 .clone()
                 .with_publication_collector(&source.publication),
         )?;
+        let capture = self.body_capture_work();
+        let cursor = admitted.controls_for(&source.bytes).with_field_origins(
+            std::sync::Arc::clone(&self.field_origins),
+            source.initial_delivery,
+        );
+        let mut context = WordParseContext {
+            cursor: Some(cursor),
+            capture: Some(&capture),
+        };
         let paragraph = CT_P::from_xml_fragment_with_properties(
             &source.bytes,
-            Some(
-                &mut admitted.controls_for(&source.bytes).with_field_origins(
-                    std::sync::Arc::clone(&self.field_origins),
-                    source.initial_delivery,
-                ),
-            ),
+            Some(&mut context),
             extra_maps,
             text_facts,
             ordinary,
@@ -9433,7 +11016,7 @@ impl<'a> ScopedWordOperation<'a> {
         let constructors = constructors
             .with_original_offset(part, range.start)?
             .after_insertion(closure.insertion, closure.bytes)?;
-        let closed = closure.write(raw, &self.declarations)?;
+        let closed = closure.write(raw, &self.declarations, None)?;
         for start in replaced {
             self.ranges.remove(&(part, start));
         }
@@ -9447,6 +11030,13 @@ impl<'a> ScopedWordOperation<'a> {
         self.insertion_scope_bytes = insertion_scope_bytes;
         self.capture_needed = capture_needed;
         self.insertion_needed = insertion_needed;
+        if !self.identity.inherited_model {
+            let mut body = self.identity.body.lock().map_err(|_| {
+                OxmlError::InvalidValue("Body raw namespace accounting state unavailable".into())
+            })?;
+            body.capture_baseline = capture_needed;
+            body.capture_limit = capture_allowance;
+        }
         Ok((closed, constructors, closure.original_w_binding, source_map))
     }
 
@@ -9473,7 +11063,8 @@ impl<'a> ScopedWordOperation<'a> {
         if !original_w_binding {
             // This wrapper can activate w owners that did not exist in the
             // original qualifier's context, changing control cursor order.
-            return CT_Document::from_xml(&wrapped);
+            let body_capture = self.body_capture_work();
+            return CT_Document::from_xml_with_body_work(&wrapped, &body_capture);
         }
         let constructors = constructors.after_insertion(0, prefix_bytes)?;
         let source_map = WordSourceMap::concat(&[
@@ -9489,7 +11080,8 @@ impl<'a> ScopedWordOperation<'a> {
             constructors,
         )?
         .with_source_map(source_map)?;
-        CT_Document::from_xml_admitted(&wrapped, admitted, None)
+        let body_capture = self.body_capture_work();
+        CT_Document::from_xml_admitted(&wrapped, admitted, None, Some(&body_capture))
     }
 
     pub fn replace_block(
@@ -9530,6 +11122,7 @@ impl<'a> ScopedWordOperation<'a> {
         }
         let (mut closed, constructors, _, source_map) =
             self.prepare(range, scope, Some(SdtOwner::Body))?;
+        let body_capture = self.body_capture_work();
         let count = crate::placeholder::try_replace_in_block_with_constructors_in(
             &mut closed,
             paragraph,
@@ -9537,6 +11130,7 @@ impl<'a> ScopedWordOperation<'a> {
             replacement,
             Some((constructors, source_map)),
             Some(crate::placeholder::ScopedLiteralContext {
+                capture: &body_capture,
                 work: &mut self.field_work,
                 delivered,
                 initial_delivery: true,
@@ -9569,7 +11163,7 @@ impl OriginalCaptureWork {
         }
         Ok(current)
     }
-    fn admit(&self, source_bytes: usize, pool: &CaptureDeclarations) -> Result<()> {
+    fn admit(&self, source_bytes: usize, pool: &CaptureDeclarations) -> Result<ParseCaptureState> {
         let allowance =
             crate::text::retained_owner_work(source_bytes, &[], self.current_bytes(pool)?)?;
         if self.needed > allowance {
@@ -9577,7 +11171,12 @@ impl OriginalCaptureWork {
                 "original source capture exceeds admitted source work".into(),
             ));
         }
-        Ok(())
+        Ok(ParseCaptureState {
+            capture_baseline: self.needed,
+            capture_limit: allowance,
+            namespace_spent: 0,
+            refused: false,
+        })
     }
 }
 
@@ -9690,7 +11289,12 @@ fn plan_capture_with_context(
                     .map_or("", |separator| {
                         std::str::from_utf8(&name[..separator]).unwrap_or("")
                     });
-                let word = original_capture_binding(element_prefix, namespace_state).is_some_and(
+                let binding = original_capture_binding(element_prefix, namespace_state);
+                if scope.is_empty() && consumed_owner == Some(b"p") {
+                    namespace_state.select_consumed_paragraph_child(start, empty);
+                }
+                let word = binding.map_or_else(
+                    || namespace_state.assumed_run_prefix.as_deref() == Some(element_prefix),
                     |(index, _)| crate::namespace::is_word_namespace_str(pool.namespace(index)),
                 );
                 let direct_run_child = owners
@@ -9787,7 +11391,7 @@ fn plan_capture_with_context(
                 }
                 if class.owner {
                     let (record, attribute_bytes) =
-                        original_capture_root_attributes(start, namespace_state, pool)?;
+                        original_capture_root_attributes(start, namespace_state, pool, false)?;
                     total_needed = total_needed.checked_add(record).ok_or_else(|| {
                         WordSourceFailure::resource("original capture work overflow".into())
                     })?;
@@ -9984,13 +11588,14 @@ fn admit_original_capture_records(
     prefixes: &[String],
     root_owner: Option<SdtOwner>,
     consumed_owner: Option<&[u8]>,
-) -> WordSourceResult<ConstructorFailures> {
+) -> WordSourceResult<(ConstructorFailures, ParseCaptureState)> {
     let mut pool = CaptureDeclarations::default();
     let (constructors, work) =
         plan_original_capture_records(xml, prefixes, root_owner, consumed_owner, &mut pool)?;
-    work.admit(xml.len().map_err(WordSourceFailure::Resource)?, &pool)
+    let state = work
+        .admit(xml.len().map_err(WordSourceFailure::Resource)?, &pool)
         .map_err(WordSourceFailure::Resource)?;
-    Ok(constructors)
+    Ok((constructors, state))
 }
 
 /// Admit each independent input before recursive construction. Internal parser
@@ -10038,14 +11643,16 @@ pub(crate) fn admit_reader_source(
         &mut pool,
         Some(reader),
     )?;
-    capture.admit(xml.len(), &pool)?;
-    Ok(admit_word_input_classified(
+    let state = capture.admit(xml.len(), &pool)?;
+    let mut admitted = admit_word_input_classified(
         WordXmlInput::Contiguous(xml),
         &[],
         None,
         None,
         std::sync::Arc::new(constructors),
-    )?)
+    )?;
+    admitted.initial_body_capture = Some(std::sync::Mutex::new(state));
+    Ok(admitted)
 }
 
 /// Raw editing preserves ordinary input refusal, but must surface a resource
@@ -10174,14 +11781,17 @@ fn admit_word_input(
     consumed_owner: Option<&[u8]>,
     root_owner: Option<SdtOwner>,
 ) -> WordSourceResult<AdmittedWordSource> {
-    let constructors = admit_original_capture_records(xml, prefixes, root_owner, consumed_owner)?;
-    admit_word_input_classified(
+    let (constructors, state) =
+        admit_original_capture_records(xml, prefixes, root_owner, consumed_owner)?;
+    let mut admitted = admit_word_input_classified(
         xml,
         prefixes,
         consumed_owner,
         root_owner,
         std::sync::Arc::new(constructors),
-    )
+    )?;
+    admitted.initial_body_capture = Some(std::sync::Mutex::new(state));
+    Ok(admitted)
 }
 
 pub(crate) fn admit_word_input_with_constructors(
@@ -10888,6 +12498,7 @@ fn admit_word_input_classified(
             namespace != W_NS || prefixes.iter().any(|alias| alias.as_str() == prefix)
         });
     Ok(AdmittedWordSource {
+        initial_body_capture: None,
         work: (copy_nodes, copy_bytes),
         constructors,
         projected_aliases,
@@ -15913,7 +17524,7 @@ impl CT_SectPr {
                 ));
             }
         }
-        context.write_raw(writer, raw)
+        context.write_raw(writer, raw, None)
     }
 
     fn section_leaf_has_output_context(row: &SectionLeafRow) -> bool {
@@ -15960,7 +17571,7 @@ impl CT_SectPr {
             let bytes = leaf[row].5.as_ref().expect("checked semantic result");
             if !bytes.is_empty() {
                 let before = styles.as_ref().map(|observer| observer.position.get());
-                context.write_raw(writer, bytes)?;
+                context.write_raw(writer, bytes, None)?;
                 if let (Some(observer), Some(before), Some((_, intervals))) = (
                     styles.as_deref_mut(),
                     before,
@@ -16846,7 +18457,7 @@ impl CT_SectPr {
             let mut root = crate::text::FieldXmlStart::new("w:sectPr", emission)?;
             for (raw, position) in self.extra_xml.iter().zip(&self.extra_xml_positions) {
                 if Self::raw_position_is_root_attributes(position, raw) {
-                    root.root_record(raw, None, role)?;
+                    root.root_record(raw, None, role, None)?;
                 }
             }
 
@@ -17307,6 +18918,7 @@ impl CT_SectPr {
                 }
             };
             let context = crate::text::PropertyReplayContext {
+                capture: None,
                 role,
                 original: if scoped {
                     Some(original.as_slice())
@@ -18626,6 +20238,7 @@ impl CT_PageBorders {
             original: source_context,
             foreign_word_namespace: None,
             emission,
+            capture: None,
         };
         if context.scoped_publication() || actual_output_prefix.is_some() {
             let destination = crate::text::emitted_bindings();
@@ -18701,7 +20314,7 @@ impl CT_PageBorders {
             }
         }
         for raw in &self.extra_xml {
-            context.write_raw(writer, raw)?;
+            context.write_raw(writer, raw, None)?;
         }
         if let Some(emission) = emission {
             emission.write_word_end(writer, &word_prefix, "pgBorders")?;
@@ -18780,6 +20393,7 @@ impl CT_NoteProperties {
                     original: source_context,
                     foreign_word_namespace: None,
                     emission,
+                    capture: None,
                 },
                 styles,
             ),
@@ -18925,7 +20539,7 @@ impl CT_NoteProperties {
     ) -> Result<()> {
         for (candidate, raw) in &self.extra_xml {
             if *candidate == slot {
-                context.write_raw(writer, raw)?;
+                context.write_raw(writer, raw, None)?;
             }
         }
         Ok(())
@@ -18946,10 +20560,11 @@ impl CT_PageNumberType {
             original: source_context,
             foreign_word_namespace: None,
             emission,
+            capture: None,
         };
         if let Some(raw) = &self.raw_xml {
             if self.start == self.parsed_start {
-                context.write_raw(writer, raw)?;
+                context.write_raw(writer, raw, None)?;
                 return Ok(());
             }
             let produced = replace_page_number_start_in(
@@ -19669,9 +21284,9 @@ impl Clone for CT_Body {
 impl CT_Body {
     pub fn new() -> Self {
         CT_Body {
+            root_attributes: None,
             content: Vec::new(),
             sect_pr: Some(CT_SectPr::default_letter()),
-            root_attributes: None,
         }
     }
 
@@ -19946,14 +21561,22 @@ impl CT_Body {
 
     pub fn from_xml(reader: &mut Reader<&[u8]>) -> Result<Self> {
         let admitted = admit_word_reader(reader, &["w".to_owned()], b"body", Some(W_NS))?;
-        let mut controls = admitted.controls();
-        Self::from_xml_with_prefixes_and_owner_bindings_until(
+        let capture = admitted
+            .body_capture()
+            .ok_or_else(|| OxmlError::InvalidValue(BODY_WORK_UNAVAILABLE.into()))?;
+        let mut context = WordParseContext {
+            cursor: Some(admitted.controls()),
+            capture: Some(&capture),
+        };
+        let body = Self::from_xml_with_prefixes_and_owner_bindings_until(
             reader,
             &["w".to_string()],
             &[],
             b"body",
-            Some(&mut controls),
-        )
+            Some(&mut context),
+        )?;
+        capture.finish()?;
+        Ok(body)
     }
 
     pub(crate) fn from_xml_with_prefixes_and_owner_bindings_until(
@@ -19961,14 +21584,14 @@ impl CT_Body {
         word_prefixes: &[String],
         owner_bindings: &[(String, String)],
         end_local_name: &[u8],
-        control_facts: Option<&mut ControlSourceCursor<'_>>,
+        context: Option<&mut WordParseContext<'_, '_>>,
     ) -> Result<Self> {
         Self::from_xml_with_property_output(
             reader,
             word_prefixes,
             owner_bindings,
             end_local_name,
-            control_facts,
+            context,
             None,
         )
     }
@@ -19978,7 +21601,7 @@ impl CT_Body {
         word_prefixes: &[String],
         owner_bindings: &[(String, String)],
         end_local_name: &[u8],
-        control_facts: Option<&mut ControlSourceCursor<'_>>,
+        context: Option<&mut WordParseContext<'_, '_>>,
         ordinary: Option<&mut Vec<WordOrdinaryFact>>,
     ) -> Result<Self> {
         Self::from_xml_with_read_output(
@@ -19986,7 +21609,7 @@ impl CT_Body {
             word_prefixes,
             owner_bindings,
             end_local_name,
-            control_facts,
+            context,
             ordinary,
             None,
             None,
@@ -19999,11 +21622,12 @@ impl CT_Body {
         word_prefixes: &[String],
         owner_bindings: &[(String, String)],
         end_local_name: &[u8],
-        mut control_facts: Option<&mut ControlSourceCursor<'_>>,
+        mut context: Option<&mut WordParseContext<'_, '_>>,
         mut ordinary: Option<&mut Vec<WordOrdinaryFact>>,
         mut read_output: Option<&mut ReturnedWordRead>,
         mut reference_order: Option<&mut Option<(usize, usize, SectionReferenceOrder)>>,
     ) -> Result<Self> {
+        let capture = context.as_ref().and_then(|context| context.capture);
         let mut pending_reads = Vec::new();
         if let Some(output) = &mut ordinary {
             output.clear();
@@ -20028,7 +21652,7 @@ impl CT_Body {
                             reader,
                             &prefixes,
                             Some(e),
-                            control_facts.as_deref_mut(),
+                            context.as_deref_mut(),
                             crate::text::WordParagraphReadOutput {
                                 ordinary: ordinary.as_ref().map(|_| &mut properties),
                                 extra_maps: read_output.as_ref().map(|_| &mut extras),
@@ -20041,8 +21665,9 @@ impl CT_Body {
                             maps.paragraph(extras);
                             maps.word_texts.push((
                                 Vec::new(),
-                                control_facts
+                                context
                                     .as_deref()
+                                    .and_then(|context| context.cursor.as_ref())
                                     .and_then(|cursor| cursor.paragraph_word_facts(reader, texts)),
                             ));
                             pending_reads.push((content.len(), maps));
@@ -20066,7 +21691,7 @@ impl CT_Body {
                                 &table_bindings,
                                 0,
                                 Some(e),
-                                control_facts.as_deref_mut(),
+                                context.as_deref_mut(),
                                 maps.as_mut(),
                             )?;
                         table.retain_root_attributes(e, &prefixes)?;
@@ -20080,7 +21705,10 @@ impl CT_Body {
                     } else if is_word_element(name.as_ref(), b"sdt", &prefixes) {
                         let (captured, captured_map) =
                             if ordinary.is_some() || read_output.is_some() {
-                                if let Some(cursor) = control_facts.as_deref() {
+                                if let Some(cursor) = context
+                                    .as_deref()
+                                    .and_then(|context| context.cursor.as_ref())
+                                {
                                     let (raw, mapped) =
                                         cursor.capture_element(reader, e, event_start)?;
                                     let map = mapped.map(|input| {
@@ -20092,13 +21720,16 @@ impl CT_Body {
                                 }
                             } else {
                                 let captured = capture_element(reader, e)?;
-                                let map = control_facts.as_deref().and_then(|facts| {
-                                    facts.captured_map(
-                                        reader,
-                                        event_start..reader.buffer_position(),
-                                        &captured,
-                                    )
-                                });
+                                let map = context
+                                    .as_deref()
+                                    .and_then(|context| context.cursor.as_ref())
+                                    .and_then(|facts| {
+                                        facts.captured_map(
+                                            reader,
+                                            event_start..reader.buffer_position(),
+                                            &captured,
+                                        )
+                                    });
                                 (captured, map)
                             };
                         let (raw, captured_map) = crate::text::raw_with_external_bindings_and_map(
@@ -20106,6 +21737,7 @@ impl CT_Body {
                             owner_bindings,
                             None,
                             captured_map,
+                            capture,
                         )?;
                         let mut maps = (ordinary.is_some() || read_output.is_some()).then(|| {
                             crate::text::WordBlockSourceMaps {
@@ -20122,7 +21754,7 @@ impl CT_Body {
                             &raw,
                             &prefixes,
                             SdtOwner::Body,
-                            control_facts.as_deref_mut(),
+                            context.as_deref_mut(),
                             captured_map,
                             maps.as_mut(),
                             pending.as_ref().map(|_| &mut block_order),
@@ -20220,6 +21852,9 @@ impl CT_Body {
             buf.clear();
         }
 
+        if let Some(capture) = capture {
+            capture.admit_namespace(0)?;
+        }
         if let Some(output) = ordinary {
             *output = pending_ordinary;
         }
@@ -20227,9 +21862,9 @@ impl CT_Body {
             output.body = pending_reads;
         }
         Ok(CT_Body {
+            root_attributes: None,
             content: content.into_iter().map(std::sync::Arc::new).collect(),
             sect_pr,
-            root_attributes: None,
         })
     }
 
@@ -20240,7 +21875,25 @@ impl CT_Body {
     }
 
     pub fn to_xml<W: std::io::Write>(&self, writer: &mut Writer<W>) -> Result<()> {
-        self.write_marked(writer, PartWrite::Whole, &mut |_| {}, None, None)
+        self.write_marked(writer, PartWrite::Whole, &mut |_| {}, None, None, None)
+    }
+
+    /// Write this actual supplied Body using the caller's original operation.
+    /// The parent remains borrowed and is neither acquired nor finalized here.
+    #[doc(hidden)]
+    pub fn to_xml_with_body_work(
+        &self,
+        writer: &mut Writer<Vec<u8>>,
+        capture: &ParseCaptureWork<'_>,
+    ) -> Result<()> {
+        self.write_marked(
+            writer,
+            PartWrite::Whole,
+            &mut |_| {},
+            None,
+            None,
+            Some(capture),
+        )
     }
 
     /// [`Self::to_xml`], showing `mark` the writer after the body's start
@@ -20253,9 +21906,22 @@ impl CT_Body {
         mark: &mut dyn FnMut(&Writer<W>),
         work: Option<&mut crate::text::WordOperationWork>,
         parent: Option<&crate::text::EmittedBindingSnapshot>,
+        capture: Option<&ParseCaptureWork<'_>>,
     ) -> Result<()> {
         admit_word_model(WordOwner::Body(self))?;
-        self.write_marked_admitted(writer, mode, mark, work, parent)
+        let owned = if capture.is_none() {
+            Some(acquire_model_capture(&[HeldModelInput::Word(
+                WordOwner::Body(self),
+            )])?)
+        } else {
+            None
+        };
+        let capture = capture.or(owned.as_ref());
+        self.write_marked_admitted(writer, mode, mark, work, parent, capture)?;
+        if let Some(owned) = owned {
+            owned.finish()?;
+        }
+        Ok(())
     }
 
     /// [`Self::write_marked`] for a caller that admitted this same unchanged
@@ -20267,8 +21933,20 @@ impl CT_Body {
         mark: &mut dyn FnMut(&Writer<W>),
         work: Option<&mut crate::text::WordOperationWork>,
         parent: Option<&crate::text::EmittedBindingSnapshot>,
+        capture: Option<&ParseCaptureWork<'_>>,
     ) -> Result<()> {
-        let start = self.root_start(crate::text::XmlWriteRole::Publication, parent, None)?;
+        let prepared = self
+            .root_attributes
+            .as_deref()
+            .map(crate::text::RootAttributePlan::read_body_record)
+            .transpose()?;
+        let start = self.root_start(
+            prepared.as_ref().map(|(plan, _)| plan),
+            crate::text::XmlWriteRole::Publication,
+            parent,
+            None,
+            capture,
+        )?;
         let _body_scope = if parent.is_some() {
             crate::text::emitted_binding_scope(start.element(), false, false)?
         } else {
@@ -20276,7 +21954,15 @@ impl CT_Body {
         };
         start.write(writer, false)?;
         mark(writer);
-        self.write_contents_marked_admitted(writer, mode, mark, work)?;
+        let destination = crate::text::emitted_bindings();
+        let context = crate::text::BodyPublicationContext {
+            original: prepared
+                .as_ref()
+                .map(|(_, declarations)| declarations.as_slice()),
+            destination: &destination,
+            capture,
+        };
+        self.write_contents_marked_admitted(writer, mode, mark, work, &context)?;
         writer.write_event(Event::End(BytesEnd::new("w:body")))?;
         Ok(())
     }
@@ -20290,9 +21976,10 @@ impl CT_Body {
         mode: PartWrite,
         mark: &mut dyn FnMut(&Writer<W>),
         work: Option<&mut crate::text::WordOperationWork>,
+        context: &crate::text::BodyPublicationContext<'_>,
     ) -> Result<()> {
         admit_word_model(WordOwner::Body(self))?;
-        self.write_contents_marked_admitted(writer, mode, mark, work)
+        self.write_contents_marked_admitted(writer, mode, mark, work, context)
     }
 
     fn write_contents_marked_admitted<W: std::io::Write>(
@@ -20301,15 +21988,21 @@ impl CT_Body {
         mode: PartWrite,
         mark: &mut dyn FnMut(&Writer<W>),
         mut work: Option<&mut crate::text::WordOperationWork>,
+        context: &crate::text::BodyPublicationContext<'_>,
     ) -> Result<()> {
+        if let Some(capture) = context.capture {
+            capture.admit_namespace(0)?;
+        }
         if mode == PartWrite::Whole {
             for item in &self.content {
-                write_body_content(item, writer, work.as_deref_mut())?;
+                write_body_content(item, writer, work.as_deref_mut(), context)?;
                 mark(writer);
             }
         }
 
         if let Some(ref sect) = self.sect_pr {
+            // Section leaf records carry their original bindings. The section
+            // writer compares them against the complete active Body frame.
             sect.to_xml(writer)?;
         }
 
@@ -20336,34 +22029,151 @@ fn write_body_content<W: std::io::Write>(
     item: &BodyContent,
     writer: &mut Writer<W>,
     work: Option<&mut crate::text::WordOperationWork>,
+    context: &crate::text::BodyPublicationContext<'_>,
 ) -> Result<()> {
+    if let Some(capture) = context.capture {
+        capture.admit_namespace(0)?;
+    }
+    let original = context.original.map(|bindings| {
+        bindings
+            .iter()
+            .map(|(prefix, uri)| (prefix.as_str(), uri.as_str()))
+            .collect::<Vec<_>>()
+    });
+    let role = crate::text::XmlWriteRole::Publication;
     match (item, work) {
         (BodyContent::Paragraph(p), Some(work)) => p.write_xml_core_in(
             writer,
             None,
-            crate::text::XmlWriteRole::Publication,
-            None,
+            &crate::text::PropertyReplayContext {
+                role,
+                original: original.as_deref(),
+                foreign_word_namespace: None,
+                emission: None,
+                capture: context.capture,
+            },
             work,
-            None,
         )?,
         (BodyContent::Table(t), Some(work)) => t.write_xml_role_in(
             writer,
-            crate::text::XmlWriteRole::Publication,
-            None,
+            &crate::text::PropertyReplayContext {
+                role,
+                original: original.as_deref(),
+                foreign_word_namespace: None,
+                emission: None,
+                capture: context.capture,
+            },
             work,
-            None,
         )?,
         (BodyContent::ContentControl(sdt), Some(work)) => sdt.write_xml_role_in(
             writer,
-            crate::text::XmlWriteRole::Publication,
-            None,
+            &crate::text::PropertyReplayContext {
+                role,
+                original: original.as_deref(),
+                foreign_word_namespace: None,
+                emission: None,
+                capture: context.capture,
+            },
             work,
-            None,
         )?,
-        (BodyContent::Paragraph(p), None) => p.to_xml(writer)?,
-        (BodyContent::Table(t), None) => t.to_xml(writer)?,
-        (BodyContent::ContentControl(sdt), None) => sdt.to_xml(writer)?,
-        (BodyContent::RawXml(raw), _) => writer.get_mut().write_all(raw)?,
+        (BodyContent::Paragraph(p), None) => {
+            let mut child_work =
+                crate::text::WordOperationWork::model_fields(p.writer_field_roots())?;
+            p.write_xml_core_in(
+                writer,
+                None,
+                &crate::text::PropertyReplayContext {
+                    role,
+                    original: original.as_deref(),
+                    foreign_word_namespace: None,
+                    emission: None,
+                    capture: context.capture,
+                },
+                &mut child_work,
+            )?;
+        }
+        (BodyContent::Table(t), None) => {
+            let mut child_work =
+                crate::text::WordOperationWork::model_fields(t.writer_field_roots())?;
+            t.write_xml_role_in(
+                writer,
+                &crate::text::PropertyReplayContext {
+                    role,
+                    original: original.as_deref(),
+                    foreign_word_namespace: None,
+                    emission: None,
+                    capture: context.capture,
+                },
+                &mut child_work,
+            )?;
+        }
+        (BodyContent::ContentControl(sdt), None) => {
+            let mut child_work =
+                crate::text::WordOperationWork::model_fields(sdt.writer_field_roots())?;
+            sdt.write_xml_role_in(
+                writer,
+                &crate::text::PropertyReplayContext {
+                    role,
+                    original: original.as_deref(),
+                    foreign_word_namespace: None,
+                    emission: None,
+                    capture: context.capture,
+                },
+                &mut child_work,
+            )?;
+        }
+        (BodyContent::RawXml(raw), work) => {
+            if let Some(original) = original.as_deref() {
+                let scope_bytes = original
+                    .iter()
+                    .try_fold(0usize, |sum, (prefix, uri)| {
+                        sum.checked_add(prefix.len())
+                            .and_then(|n| n.checked_add(uri.len()))
+                    })
+                    .ok_or_else(|| {
+                        OxmlError::InvalidValue(
+                            "retained binding affected-source work overflow".into(),
+                        )
+                    })?;
+                let budget = crate::text::retained_source_envelope(scope_bytes, raw.len())?;
+                let destination = context.destination.retained_raw_bindings_for(raw);
+                let plan = crate::text::retained_binding_plan(raw, original, &destination, budget)?;
+                let emission = work
+                    .as_deref()
+                    .map(crate::text::WordOperationWork::field_xml_emission);
+                let map = work
+                    .as_deref()
+                    .filter(|work| work.template_word_capture().is_some())
+                    .map(|work| work.template_word_raw_map(raw))
+                    .transpose()?;
+                let (produced, prepaid, produced_map) = crate::text::emit_retained_roots_mapped_in(
+                    raw,
+                    plan,
+                    emission.as_ref(),
+                    map.as_ref(),
+                    context.capture,
+                )?;
+                let mapped = produced_map
+                    .map(|map| {
+                        emission
+                            .as_ref()
+                            .expect("actual mapped Body writer")
+                            .mapped_source_record(&produced, map)
+                    })
+                    .transpose()?;
+                let _transport = emission
+                    .as_ref()
+                    .filter(|_| prepaid)
+                    .map(|emission| emission.prepaid_xml_transport(&produced))
+                    .transpose()?;
+                writer.get_mut().write_all(&produced)?;
+                if let Some(mapped) = mapped {
+                    mapped.finish()?;
+                }
+            } else {
+                writer.get_mut().write_all(raw)?;
+            }
+        }
     }
     Ok(())
 }
@@ -20479,13 +22289,35 @@ impl CT_Document {
         xml: &[u8],
         reference_order: Option<&mut Option<(usize, usize, SectionReferenceOrder)>>,
     ) -> Result<Self> {
+        Self::from_xml_with_reference_order_in(xml, reference_order, None)
+    }
+
+    #[doc(hidden)]
+    pub fn from_xml_with_body_work(xml: &[u8], capture: &ParseCaptureWork<'_>) -> Result<Self> {
+        Self::from_xml_with_reference_order_in(xml, None, Some(capture))
+    }
+
+    /// Read the current main part with the caller's existing Body work and section observer.
+    #[doc(hidden)]
+    pub fn from_xml_with_reference_order_in(
+        xml: &[u8],
+        reference_order: Option<&mut Option<(usize, usize, SectionReferenceOrder)>>,
+        capture: Option<&ParseCaptureWork<'_>>,
+    ) -> Result<Self> {
         #[cfg(debug_assertions)]
         let observation_row = 0;
         #[cfg(debug_assertions)]
         let observation = enter_word_part_parse(observation_row, xml.len());
         let result = (|| {
             let admitted = admit_word_source(xml, &[], None, None)?;
-            Self::from_xml_admitted_with_properties(xml, admitted, None, None, reference_order)
+            Self::from_xml_admitted_with_properties(
+                xml,
+                admitted,
+                None,
+                None,
+                reference_order,
+                capture,
+            )
         })();
         #[cfg(debug_assertions)]
         leave_word_part_parse(observation_row, observation, result.is_ok());
@@ -20496,8 +22328,9 @@ impl CT_Document {
         xml: &[u8],
         admitted: AdmittedWordSource,
         origins: Option<ScopedDocumentInput>,
+        capture: Option<&ParseCaptureWork<'_>>,
     ) -> Result<Self> {
-        Self::from_xml_admitted_with_properties(xml, admitted, origins, None, None)
+        Self::from_xml_admitted_with_properties(xml, admitted, origins, None, None, capture)
     }
 
     fn from_xml_admitted_with_properties(
@@ -20506,6 +22339,7 @@ impl CT_Document {
         origins: Option<ScopedDocumentInput>,
         mut property_output: Option<&mut Vec<WordOrdinaryFact>>,
         mut reference_order: Option<&mut Option<(usize, usize, SectionReferenceOrder)>>,
+        inherited_capture: Option<&ParseCaptureWork<'_>>,
     ) -> Result<Self> {
         #[cfg(debug_assertions)]
         let observation_row = 1;
@@ -20517,6 +22351,14 @@ impl CT_Document {
             }
             let mut pending_properties = Vec::new();
             let mut selected_order = None;
+            let initial_capture = if inherited_capture.is_none() {
+                admitted.body_capture()
+            } else {
+                None
+            };
+            let capture = inherited_capture
+                .or(initial_capture.as_ref())
+                .ok_or_else(|| OxmlError::InvalidValue(BODY_WORK_UNAVAILABLE.into()))?;
             let mut control_facts = admitted.controls_for(xml);
             if let Some(origins) = origins.as_ref() {
                 control_facts = control_facts.with_field_origins(
@@ -20524,6 +22366,10 @@ impl CT_Document {
                     origins.initial_delivery,
                 );
             }
+            let mut parse_context = WordParseContext {
+                cursor: Some(control_facts),
+                capture: Some(capture),
+            };
             let mut reader = Reader::from_reader(xml);
             reader.config_mut().trim_text(false);
 
@@ -20606,7 +22452,7 @@ impl CT_Document {
                                 &prefixes,
                                 &owner_bindings,
                                 b"body",
-                                Some(&mut control_facts),
+                                Some(&mut parse_context),
                                 property_output.as_ref().map(|_| &mut pending_properties),
                                 reads.as_deref_mut(),
                                 reference_order.as_ref().map(|_| &mut selected_order),
@@ -20698,6 +22544,10 @@ impl CT_Document {
                 background_extra_xml,
                 root_attributes,
             };
+            capture.admit_namespace(0)?;
+            if let Some(initial) = &initial_capture {
+                initial.finish()?;
+            }
             if let (Some(origins), Some(ordinary)) = (origins, ordinary) {
                 origins
                     .publication
@@ -20726,7 +22576,12 @@ impl CT_Document {
 
     /// Serialize to XML bytes.
     pub fn to_xml(&self) -> Result<Vec<u8>> {
-        Ok(self.write_part(PartWrite::Whole, None)?.0)
+        Ok(self.write_part(PartWrite::Whole, None, None)?.0)
+    }
+
+    #[doc(hidden)]
+    pub fn to_xml_with_body_work(&self, capture: &ParseCaptureWork<'_>) -> Result<Vec<u8>> {
+        Ok(self.write_part(PartWrite::Whole, None, Some(capture))?.0)
     }
 
     /// [`Self::to_xml`], and where the body's children are in its bytes:
@@ -20737,8 +22592,27 @@ impl CT_Document {
     pub fn to_xml_with_body_spans(
         &self,
     ) -> Result<(Vec<u8>, std::ops::Range<usize>, Vec<std::ops::Range<usize>>)> {
+        self.to_xml_with_body_spans_in(None)
+    }
+
+    #[doc(hidden)]
+    #[allow(clippy::type_complexity)] // Existing bytes and physical span tuple.
+    pub fn to_xml_with_body_spans_with_body_work(
+        &self,
+        capture: &ParseCaptureWork<'_>,
+    ) -> Result<(Vec<u8>, std::ops::Range<usize>, Vec<std::ops::Range<usize>>)> {
+        self.to_xml_with_body_spans_in(Some(capture))
+    }
+
+    #[allow(clippy::type_complexity)] // Existing bytes and physical span tuple.
+    fn to_xml_with_body_spans_in(
+        &self,
+        capture: Option<&ParseCaptureWork<'_>>,
+    ) -> Result<(Vec<u8>, std::ops::Range<usize>, Vec<std::ops::Range<usize>>)> {
         let mut marks = Vec::with_capacity(self.body.content.len() + 2);
-        let xml = self.write_part(PartWrite::Whole, Some(&mut marks))?.0;
+        let xml = self
+            .write_part(PartWrite::Whole, Some(&mut marks), capture)?
+            .0;
         // A `w14` declaration added to the root moves everything after it.
         let shift = xml.len() - marks.pop().unwrap_or(xml.len());
         let marks = marks
@@ -20757,6 +22631,7 @@ impl CT_Document {
         &self,
         mode: PartWrite,
         mut marks: Option<&mut Vec<usize>>,
+        capture: Option<&ParseCaptureWork<'_>>,
     ) -> Result<(Vec<u8>, Option<Vec<u8>>)> {
         #[cfg(debug_assertions)]
         let observation_row = usize::from(mode == PartWrite::Frame) * 2
@@ -20766,7 +22641,7 @@ impl CT_Document {
         let result = (|| {
             let mut writer = Writer::new(Vec::new());
             let mut frame_at = None;
-            self.write_part_contents(
+            let owned_capture = self.write_part_contents(
                 &mut writer,
                 mode,
                 &mut |writer| {
@@ -20777,6 +22652,7 @@ impl CT_Document {
                     }
                 },
                 None,
+                capture,
             )?;
             if let Some(marks) = marks {
                 marks.push(writer.get_ref().len());
@@ -20787,9 +22663,23 @@ impl CT_Document {
                     OxmlError::InvalidValue("frame child boundary was not marked".to_owned())
                 })?;
                 let tail = xml.split_off(at);
+                if let Some(owned) = owned_capture {
+                    owned.finish()?;
+                } else if let Some(parent) = capture {
+                    parent.admit_namespace(0)?;
+                }
                 return Ok((xml, Some(tail)));
             }
-            declare_w14_on_part_root(&mut xml)?;
+            if let Some(parent) = capture.or(owned_capture.as_ref()) {
+                crate::text::declare_w14_on_part_root_with_body_work(&mut xml, parent)?;
+            } else {
+                declare_w14_on_part_root(&mut xml)?;
+            }
+            if let Some(owned) = owned_capture {
+                owned.finish()?;
+            } else if let Some(parent) = capture {
+                parent.admit_namespace(0)?;
+            }
             Ok((xml, None))
         })();
         #[cfg(debug_assertions)]
@@ -20803,7 +22693,8 @@ impl CT_Document {
         mode: PartWrite,
         mark: &mut dyn FnMut(&Writer<W>),
         work: Option<&mut crate::text::WordOperationWork>,
-    ) -> Result<()> {
+        capture: Option<&ParseCaptureWork<'_>>,
+    ) -> Result<Option<ParseCaptureWork<'static>>> {
         #[cfg(debug_assertions)]
         let observation_row = 4
             + usize::from(mode == PartWrite::Frame) * 2
@@ -20813,6 +22704,12 @@ impl CT_Document {
         let result = (|| {
             self.validate_resource_limits()?;
             let _binding_scope = self.root_binding_scope()?;
+            let owned_capture = if capture.is_none() {
+                Some(acquire_model_capture(&[HeldModelInput::Document(self)])?)
+            } else {
+                None
+            };
+            let capture = capture.or(owned_capture.as_ref());
             writer.write_event(Event::Decl(BytesDecl::new(
                 "1.0",
                 Some("UTF-8"),
@@ -20828,9 +22725,9 @@ impl CT_Document {
             // `validate_resource_limits` admitted this body above.
             let parent = crate::text::emitted_bindings();
             self.body
-                .write_marked_admitted(writer, mode, mark, work, Some(&parent))?;
+                .write_marked_admitted(writer, mode, mark, work, Some(&parent), capture)?;
             writer.write_event(Event::End(BytesEnd::new("w:document")))?;
-            Ok(())
+            Ok(owned_capture)
         })();
         #[cfg(debug_assertions)]
         leave_document_writer(observation_row, observation, result.is_ok());
@@ -20843,7 +22740,22 @@ impl CT_Document {
     /// record applies that declaration to the stored frame.
     #[doc(hidden)]
     pub fn body_frame_xml(&self) -> Result<(Vec<u8>, Vec<u8>)> {
-        let (head, tail) = self.write_part(PartWrite::Frame, None)?;
+        self.body_frame_xml_in(None)
+    }
+
+    #[doc(hidden)]
+    pub fn body_frame_xml_with_body_work(
+        &self,
+        capture: &ParseCaptureWork<'_>,
+    ) -> Result<(Vec<u8>, Vec<u8>)> {
+        self.body_frame_xml_in(Some(capture))
+    }
+
+    fn body_frame_xml_in(
+        &self,
+        capture: Option<&ParseCaptureWork<'_>>,
+    ) -> Result<(Vec<u8>, Vec<u8>)> {
+        let (head, tail) = self.write_part(PartWrite::Frame, None, capture)?;
         tail.map(|tail| (head, tail))
             .ok_or_else(|| OxmlError::InvalidValue("frame tail was not written".to_owned()))
     }
@@ -20872,11 +22784,22 @@ impl CT_Document {
         paragraph: usize,
         order: SectionReferenceOrder,
     ) -> Result<Vec<u8>> {
+        self.ordinary_sdt_body_item_xml_in(item, paragraph, order, None)
+    }
+
+    #[doc(hidden)]
+    pub fn ordinary_sdt_body_item_xml_in(
+        &self,
+        item: &BodyContent,
+        paragraph: usize,
+        order: SectionReferenceOrder,
+        capture: Option<&ParseCaptureWork<'_>>,
+    ) -> Result<Vec<u8>> {
         let _scope = Self::ordinary_sdt_paragraph_section(item, paragraph)
             .filter(|section| order.admits(section))
             .map(|section| OrdinarySectionReferenceWrite::enter(section, order));
         let mut writer = Writer::new(Vec::new());
-        self.write_body_item_in(item, &[], &mut writer, None)?;
+        self.write_body_item_in(item, &[], &mut writer, None, capture)?;
         Ok(writer.into_inner())
     }
 
@@ -20888,6 +22811,17 @@ impl CT_Document {
         paragraph: usize,
         order: SectionReferenceOrder,
     ) -> Result<Vec<u8>> {
+        self.to_xml_with_ordinary_reference_order_in(body, paragraph, order, None)
+    }
+
+    #[doc(hidden)]
+    pub fn to_xml_with_ordinary_reference_order_in(
+        &self,
+        body: usize,
+        paragraph: usize,
+        order: SectionReferenceOrder,
+        capture: Option<&ParseCaptureWork<'_>>,
+    ) -> Result<Vec<u8>> {
         let _scope = self
             .body
             .content
@@ -20895,7 +22829,10 @@ impl CT_Document {
             .and_then(|item| Self::ordinary_sdt_paragraph_section(item, paragraph))
             .filter(|section| order.admits(section))
             .map(|section| OrdinarySectionReferenceWrite::enter(section, order));
-        self.to_xml()
+        match capture {
+            Some(capture) => self.to_xml_with_body_work(capture),
+            None => self.to_xml(),
+        }
     }
 
     /// The canonical source bytes for `item` under this part root. A paragraph
@@ -20908,6 +22845,17 @@ impl CT_Document {
         self.body_item_xml_with_ancestor_declarations(item, &[])
     }
 
+    #[doc(hidden)]
+    pub fn body_item_xml_with_body_work(
+        &self,
+        item: &BodyContent,
+        capture: &ParseCaptureWork<'_>,
+    ) -> Result<Vec<u8>> {
+        let mut writer = Writer::new(Vec::new());
+        self.write_body_item_in(item, &[], &mut writer, None, Some(capture))?;
+        Ok(writer.into_inner())
+    }
+
     /// Serialize an item under this writer's original part root and actual
     /// non-root local ancestor declarations, ordered outer to inner.
     /// Callers must prove these frames from current writer coordinates.
@@ -20918,7 +22866,21 @@ impl CT_Document {
         ancestors: &[&[(String, String)]],
     ) -> Result<Vec<u8>> {
         let mut writer = Writer::new(Vec::new());
-        self.write_body_item_in(item, ancestors, &mut writer, None)?;
+        self.write_body_item_in(item, ancestors, &mut writer, None, None)?;
+        Ok(writer.into_inner())
+    }
+
+    /// Emit the actual item under its current writer-time ancestor frames,
+    /// retaining the caller's existing Body account through the real writer.
+    #[doc(hidden)]
+    pub fn body_item_xml_with_ancestor_declarations_and_body_work(
+        &self,
+        item: &BodyContent,
+        ancestors: &[&[(String, String)]],
+        capture: &ParseCaptureWork<'_>,
+    ) -> Result<Vec<u8>> {
+        let mut writer = Writer::new(Vec::new());
+        self.write_body_item_in(item, ancestors, &mut writer, None, Some(capture))?;
         Ok(writer.into_inner())
     }
 
@@ -20928,6 +22890,7 @@ impl CT_Document {
         ancestors: &[&[(String, String)]],
         writer: &mut Writer<W>,
         mut work: Option<&mut crate::text::WordOperationWork>,
+        capture: Option<&ParseCaptureWork<'_>>,
     ) -> Result<()> {
         // Census all borrowed input before the first owned frame copy. Ancestor
         // frames, the reconstructed writer-time root and the item's own source
@@ -20960,6 +22923,12 @@ impl CT_Document {
                     OxmlError::InvalidValue("ancestor declaration scope overflow".into())
                 })?;
         }
+        let prepared = self
+            .body
+            .root_attributes
+            .as_deref()
+            .map(crate::text::RootAttributePlan::read_body_record)
+            .transpose()?;
         let body_opening = if self.body.root_attributes.is_some() {
             let parent = crate::text::EmittedBindingSnapshot::from_root_declarations(
                 root_declarations.clone(),
@@ -20967,9 +22936,11 @@ impl CT_Document {
                 true,
             );
             let body_start = self.body.root_start(
+                prepared.as_ref().map(|(plan, _)| plan),
                 crate::text::XmlWriteRole::Publication,
                 Some(&parent),
                 None,
+                capture,
             )?;
             let declarations = crate::text::raw_namespace_declarations(body_start.element(), None)?;
             Some((body_start, declarations))
@@ -21024,6 +22995,14 @@ impl CT_Document {
         for frame in ancestors {
             ancestor_scopes.push(crate::text::emitted_ancestor_scope(frame)?);
         }
+        let destination = crate::text::emitted_bindings();
+        let context = crate::text::BodyPublicationContext {
+            original: prepared
+                .as_ref()
+                .map(|(_, declarations)| declarations.as_slice()),
+            destination: &destination,
+            capture,
+        };
         let result = match item {
             BodyContent::Paragraph(paragraph) if paragraph_root_has_foreign_word(paragraph)? => {
                 // A fresh authored paragraph may keep a root-local foreign `w`
@@ -21051,7 +23030,7 @@ impl CT_Document {
                         .iter()
                         .map(|(prefix, namespace)| (prefix.as_str(), namespace.as_str())),
                 );
-                if let Some((_, declarations)) = &body_opening {
+                if let Some((_, declarations)) = &prepared {
                     borrowed.extend(
                         declarations
                             .iter()
@@ -21069,10 +23048,30 @@ impl CT_Document {
                     paragraph.write_xml_core_in(
                         writer,
                         None,
-                        crate::text::XmlWriteRole::Source,
-                        Some(&borrowed),
+                        &crate::text::PropertyReplayContext {
+                            role: crate::text::XmlWriteRole::Source,
+                            original: Some(&borrowed),
+                            foreign_word_namespace: None,
+                            emission: None,
+                            capture,
+                        },
                         work,
+                    )
+                } else if let Some(capture) = capture {
+                    let mut word = crate::text::WordOperationWork::model_fields(
+                        paragraph.writer_field_roots(),
+                    )?;
+                    paragraph.write_xml_core_in(
+                        writer,
                         None,
+                        &crate::text::PropertyReplayContext {
+                            role: crate::text::XmlWriteRole::Source,
+                            original: Some(&borrowed),
+                            foreign_word_namespace: None,
+                            emission: None,
+                            capture: Some(capture),
+                        },
+                        &mut word,
                     )
                 } else {
                     paragraph.write_xml_core(
@@ -21083,7 +23082,7 @@ impl CT_Document {
                     )
                 }
             }
-            _ => write_body_content(item, writer, work),
+            _ => write_body_content(item, writer, work, &context),
         };
         // Scoped overlays must restore in reverse installation order.
         while ancestor_scopes.pop().is_some() {}
@@ -21101,14 +23100,36 @@ impl CT_Document {
     pub fn standalone_body_item_xml(&self, item: &BodyContent) -> Result<Vec<u8>> {
         let _binding_scope = self.root_binding_scope()?;
         let parent = crate::text::emitted_bindings();
-        let body_start =
-            self.body
-                .root_start(crate::text::XmlWriteRole::Publication, Some(&parent), None)?;
+        let prepared = self
+            .body
+            .root_attributes
+            .as_deref()
+            .map(crate::text::RootAttributePlan::read_body_record)
+            .transpose()?;
+        let body_start = self.body.root_start(
+            prepared.as_ref().map(|(plan, _)| plan),
+            crate::text::XmlWriteRole::Publication,
+            Some(&parent),
+            None,
+            None,
+        )?;
         let _body_scope = crate::text::emitted_binding_scope(body_start.element(), false, false)?;
         let mut writer = Writer::new(Vec::new());
         writer.write_event(Event::Start(self.root_start()))?;
         body_start.write(&mut writer, false)?;
-        write_body_content(item, &mut writer, None)?;
+        let destination = crate::text::emitted_bindings();
+        write_body_content(
+            item,
+            &mut writer,
+            None,
+            &crate::text::BodyPublicationContext {
+                original: prepared
+                    .as_ref()
+                    .map(|(_, declarations)| declarations.as_slice()),
+                destination: &destination,
+                capture: None,
+            },
+        )?;
         writer.write_event(Event::End(BytesEnd::new("w:body")))?;
         writer.write_event(Event::End(BytesEnd::new("w:document")))?;
         let mut xml = writer.into_inner();
@@ -21331,6 +23352,2074 @@ mod tests {
             assert!(!absent.has_same_plain_page_size_record(&other), "{payload}");
             assert!(!other.has_same_plain_page_size_record(&absent), "{payload}");
         }
+    }
+    #[test]
+    fn fx405_w14_source_unfunded_and_refused_keep_actual_prefix_without_materialization() {
+        for prefix in [&b""[..], &b"\xef\xbb\xbf \n"[..]] {
+            let xml = format!(
+                r#"<q:document xmlns:q="{}"><q:body><q:p w14:paraId="1"/></q:body></q:document>"#,
+                crate::namespace::W_NS
+            );
+            let xml = [prefix, xml.as_bytes()].concat();
+            let mut operation = super::ScopedWordOperation::new(&xml);
+            let source = operation.compose_sources(&[(None, 0..0, &xml)]).unwrap();
+            let capture = operation.body_capture_work();
+            {
+                let state = capture.state().lock().unwrap();
+                assert_eq!(
+                    (
+                        state.capture_baseline,
+                        state.capture_limit,
+                        state.namespace_spent,
+                        state.refused
+                    ),
+                    (0, 0, 0, false)
+                );
+            }
+            let word = operation.field_work.original_input_state_for_test();
+            let pair = super::W14_DECLARATION_OBSERVATION.get();
+            let materials = super::SOURCE_MATERIALIZATION_COUNT.get();
+            let error = match operation.declare_source_w14_on_root(source) {
+                Err(error) => error,
+                Ok(_) => panic!("unfunded declaration returned a Source"),
+            };
+            assert_eq!(
+                error.to_string(),
+                format!("invalid value: {}", super::BODY_WORK_EXCEEDED)
+            );
+            let after = super::W14_DECLARATION_OBSERVATION.get();
+            assert_eq!((after.0 - pair.0, after.1 - pair.1), (1, 1));
+            assert_eq!(super::SOURCE_MATERIALIZATION_COUNT.get(), materials);
+            assert_eq!(
+                operation.field_work.original_input_state_for_test(),
+                word,
+                "this no-Field generated fixture has zero copied Field bytes, not invented positive work"
+            );
+            assert!(!operation.field_work.resource_refused());
+            {
+                let state = capture.state().lock().unwrap();
+                assert_eq!(
+                    (
+                        state.capture_baseline,
+                        state.capture_limit,
+                        state.namespace_spent,
+                        state.refused
+                    ),
+                    (0, 0, 0, true)
+                );
+            }
+            // An already-refused insertion still completes its old preparation first.
+            let source = operation.compose_sources(&[(None, 0..0, &xml)]).unwrap();
+            let pair = super::W14_DECLARATION_OBSERVATION.get();
+            let materials = super::SOURCE_MATERIALIZATION_COUNT.get();
+            assert!(operation.declare_source_w14_on_root(source).is_err());
+            let after = super::W14_DECLARATION_OBSERVATION.get();
+            assert_eq!((after.0 - pair.0, after.1 - pair.1), (1, 1));
+            assert_eq!(super::SOURCE_MATERIALIZATION_COUNT.get(), materials);
+            // Refused no-op reaches its planner, without another prepare/push/copy.
+            let noop = operation.compose_sources(&[(None, 0..0, b"<r/>")]).unwrap();
+            let pair = super::W14_DECLARATION_OBSERVATION.get();
+            let materials = super::SOURCE_MATERIALIZATION_COUNT.get();
+            assert_eq!(
+                operation
+                    .declare_source_w14_on_root(noop)
+                    .err()
+                    .unwrap()
+                    .to_string(),
+                format!("invalid value: {}", super::BODY_WORK_EXCEEDED)
+            );
+            assert_eq!(super::W14_DECLARATION_OBSERVATION.get(), pair);
+            assert_eq!(super::SOURCE_MATERIALIZATION_COUNT.get(), materials);
+            assert!(capture.finish().is_err());
+        }
+        let mut ordinary = super::ScopedWordOperation::new(b"<r/>");
+        let source = ordinary.compose_sources(&[(None, 0..0, b"<r/>")]).unwrap();
+        let pointer = source.bytes.as_ptr();
+        let pair = super::W14_DECLARATION_OBSERVATION.get();
+        let materials = super::SOURCE_MATERIALIZATION_COUNT.get();
+        let moved = ordinary.declare_source_w14_on_root(source).unwrap();
+        assert_eq!(moved.bytes.as_ptr(), pointer);
+        assert_eq!(super::W14_DECLARATION_OBSERVATION.get(), pair);
+        assert_eq!(super::SOURCE_MATERIALIZATION_COUNT.get(), materials);
+        ordinary.body_capture_work().finish().unwrap();
+        let mut foreign = super::ScopedWordOperation::new(b"<r/>");
+        let pair = super::W14_DECLARATION_OBSERVATION.get();
+        let materials = super::SOURCE_MATERIALIZATION_COUNT.get();
+        assert!(
+            foreign
+                .declare_source_w14_on_root(moved)
+                .err()
+                .unwrap()
+                .to_string()
+                .contains("another scoped operation")
+        );
+        assert_eq!(super::W14_DECLARATION_OBSERVATION.get(), pair);
+        assert_eq!(super::SOURCE_MATERIALIZATION_COUNT.get(), materials);
+    }
+
+    #[test]
+    fn fx405_w14_vec_real_output_keeps_planner_priority_and_failed_pending_bytes() {
+        let original = std::sync::Arc::new(
+            format!(
+                r#"<q:document xmlns:q="{}"><q:body><q:p w14:paraId="1"/></q:body></q:document>"#,
+                crate::namespace::W_NS
+            )
+            .into_bytes(),
+        );
+        let capture =
+            super::acquire_model_capture(&[super::HeldModelInput::SharedRaw(&original)]).unwrap();
+        let limit = original
+            .len()
+            .checked_mul(crate::namespace::W_NS.len() + 64)
+            .unwrap();
+        {
+            let state = capture.state().lock().unwrap();
+            assert_eq!(
+                (
+                    state.capture_baseline,
+                    state.capture_limit,
+                    state.namespace_spent,
+                    state.refused
+                ),
+                (0, limit, 0, false)
+            );
+        }
+        let declaration = format!(
+            r#" xmlns:w14="{}""#,
+            "http://schemas.microsoft.com/office/word/2010/wordml"
+        );
+        assert_eq!(declaration.len(), 65);
+        let mut expected = original.as_ref().clone();
+        crate::text::declare_w14_on_part_root(&mut expected).unwrap();
+        let mut first = original.as_ref().clone();
+        crate::text::declare_w14_on_part_root_with_body_work(&mut first, &capture).unwrap();
+        assert_eq!(first, expected);
+        assert_eq!(
+            capture.state().lock().unwrap().namespace_spent,
+            declaration.len()
+        );
+        let mut second = original.as_ref().clone();
+        crate::text::declare_w14_on_part_root_with_body_work(&mut second, &capture).unwrap();
+        assert_eq!(second, first);
+        assert_eq!(
+            capture.state().lock().unwrap().namespace_spent,
+            2 * declaration.len(),
+            "two true insertions, rather than a second call on already-inserted output"
+        );
+        let mut refused = false;
+        for _ in 0..=limit / declaration.len() {
+            let mut pending = original.as_ref().clone();
+            let spent = capture.state().lock().unwrap().namespace_spent;
+            match crate::text::declare_w14_on_part_root_with_body_work(&mut pending, &capture) {
+                Ok(()) => assert_eq!(pending, first),
+                Err(error) => {
+                    assert_eq!(
+                        error.to_string(),
+                        format!("invalid value: {}", super::BODY_WORK_EXCEEDED)
+                    );
+                    assert_eq!(pending.as_slice(), original.as_slice());
+                    assert_eq!(capture.state().lock().unwrap().namespace_spent, spent);
+                    assert_eq!(
+                        first, expected,
+                        "earlier actual output and paid prefix survive"
+                    );
+                    refused = true;
+                    break;
+                }
+            }
+        }
+        assert!(refused);
+        let pair = super::W14_DECLARATION_OBSERVATION.get();
+        let mut noop = b"<r/>".to_vec();
+        assert!(crate::text::declare_w14_on_part_root_with_body_work(&mut noop, &capture).is_err());
+        assert_eq!(noop, b"<r/>");
+        assert_eq!(super::W14_DECLARATION_OBSERVATION.get(), pair);
+        crate::text::declare_w14_on_part_root(&mut noop).unwrap();
+        let malformed = b"<r broken><w14:x/></r>";
+        let mut old = malformed.to_vec();
+        let old_error = crate::text::declare_w14_on_part_root(&mut old)
+            .unwrap_err()
+            .to_string();
+        let mut contextual = malformed.to_vec();
+        assert_eq!(
+            crate::text::declare_w14_on_part_root_with_body_work(&mut contextual, &capture)
+                .unwrap_err()
+                .to_string(),
+            old_error
+        );
+        assert_eq!(contextual, malformed);
+        assert_eq!(super::W14_DECLARATION_OBSERVATION.get(), pair);
+        assert!(capture.finish().is_err());
+    }
+
+    #[test]
+    fn fx405_w14_whole_and_optional_parts_charge_the_real_parent_frame_does_not() {
+        let document_xml = r#"<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body><w:p xmlns:w14="http://schemas.microsoft.com/office/word/2010/wordml" w14:paraId="1"/></w:body></w:document>"#;
+        let comments_text_id_xml = r#"<w:comments xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:comment w:id="1" w:author="A"><w:p xmlns:w14="http://schemas.microsoft.com/office/word/2010/wordml" w14:textId="2"/></w:comment></w:comments>"#;
+        let notes_xml = r#"<w:footnotes xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:footnote w:id="1"><w:p xmlns:w14="http://schemas.microsoft.com/office/word/2010/wordml" w14:paraId="3"/></w:footnote></w:footnotes>"#;
+        let comments_para_id_xml = r#"<w:comments xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:comment w:id="1" w:author="A"><w:p xmlns:w14="http://schemas.microsoft.com/office/word/2010/wordml" w14:paraId="2"/></w:comment></w:comments>"#;
+        let document = super::CT_Document::from_xml(document_xml.as_bytes()).unwrap();
+        let comments =
+            crate::comments::CT_Comments::from_xml(comments_text_id_xml.as_bytes()).unwrap();
+        let notes = crate::footnotes::CT_Footnotes::from_xml(notes_xml.as_bytes()).unwrap();
+        assert_eq!(comments.comments[0].paragraph_ids, vec![None]);
+        let has_record = |paragraph: &crate::text::CT_P| {
+            paragraph.extra_xml.iter().any(|(_, raw)| {
+                crate::text::is_root_attribute_record(raw)
+                    && raw
+                        .windows(b"xmlns:w14".len())
+                        .any(|bytes| bytes == b"xmlns:w14")
+                    && raw
+                        .windows(b"http://schemas.microsoft.com/office/word/2010/wordml".len())
+                        .any(|bytes| {
+                            bytes == b"http://schemas.microsoft.com/office/word/2010/wordml"
+                        })
+            })
+        };
+        assert!(has_record(document.body.paragraphs().next().unwrap()));
+        assert!(has_record(&comments.comments[0].paragraphs[0]));
+        assert!(has_record(&notes.footnotes[0].paragraphs[0]));
+        let capture = super::ParseCaptureWork::for_document(
+            &document,
+            Some(&notes),
+            Some(&comments),
+            None,
+            &[],
+        )
+        .unwrap();
+        let pair = super::W14_DECLARATION_OBSERVATION.get();
+        let (head, tail) = document.body_frame_xml_with_body_work(&capture).unwrap();
+        assert!(!head.is_empty() && !tail.is_empty());
+        assert_eq!(
+            super::W14_DECLARATION_OBSERVATION.get(),
+            pair,
+            "Frame returns before conditional publication"
+        );
+        assert_eq!(
+            capture.state().lock().unwrap().namespace_spent,
+            0,
+            "Frame makes no conditional declaration"
+        );
+        let before = capture.state().lock().unwrap().namespace_spent;
+        let attempts = super::W14_DECLARATION_OBSERVATION.get().1;
+        super::BODY_HELD_OBSERVATION.with(|slot| slot.set(super::HeldModelObservation::default()));
+        let actual = document.to_xml_with_body_work(&capture).unwrap();
+        assert_eq!(super::W14_DECLARATION_OBSERVATION.get().1 - attempts, 1);
+        assert_eq!(capture.state().lock().unwrap().namespace_spent - before, 65);
+        assert_eq!(
+            super::BODY_HELD_OBSERVATION
+                .with(std::cell::Cell::get)
+                .owner_attempts,
+            0
+        );
+        assert_eq!(
+            super::BODY_HELD_OBSERVATION
+                .with(std::cell::Cell::get)
+                .status_attempts,
+            0
+        );
+        assert_eq!(actual, document.to_xml().unwrap());
+        let before = capture.state().lock().unwrap().namespace_spent;
+        let attempts = super::W14_DECLARATION_OBSERVATION.get().1;
+        let actual = comments.to_xml_with_body_work(&capture).unwrap();
+        assert_eq!(super::W14_DECLARATION_OBSERVATION.get().1 - attempts, 1);
+        assert_eq!(actual, comments.to_xml().unwrap());
+        assert_eq!(capture.state().lock().unwrap().namespace_spent - before, 65);
+        let before = capture.state().lock().unwrap().namespace_spent;
+        let attempts = super::W14_DECLARATION_OBSERVATION.get().1;
+        let actual = notes.to_xml_footnotes_with_body_work(&capture).unwrap();
+        assert_eq!(super::W14_DECLARATION_OBSERVATION.get().1 - attempts, 1);
+        assert_eq!(actual, notes.to_xml_footnotes().unwrap());
+        assert_eq!(capture.state().lock().unwrap().namespace_spent - before, 65);
+        let before = capture.state().lock().unwrap().namespace_spent;
+        let attempts = super::W14_DECLARATION_OBSERVATION.get().1;
+        let actual = notes.to_xml_endnotes_with_body_work(&capture).unwrap();
+        assert_eq!(super::W14_DECLARATION_OBSERVATION.get().1 - attempts, 1);
+        assert_eq!(actual, notes.to_xml_endnotes().unwrap());
+        assert_eq!(capture.state().lock().unwrap().namespace_spent - before, 65);
+        capture.finish().unwrap();
+        let para_comments =
+            crate::comments::CT_Comments::from_xml(comments_para_id_xml.as_bytes()).unwrap();
+        assert_eq!(
+            para_comments.comments[0].paragraph_ids,
+            vec![Some("2".into())]
+        );
+        assert!(has_record(&para_comments.comments[0].paragraphs[0]));
+        let para_capture =
+            super::ParseCaptureWork::for_document(&document, None, Some(&para_comments), None, &[])
+                .unwrap();
+        let before = para_capture.state().lock().unwrap().namespace_spent;
+        let attempts = super::W14_DECLARATION_OBSERVATION.get().1;
+        let actual = para_comments.to_xml_with_body_work(&para_capture).unwrap();
+        assert_eq!(super::W14_DECLARATION_OBSERVATION.get().1 - attempts, 0);
+        assert_eq!(
+            para_capture.state().lock().unwrap().namespace_spent - before,
+            0
+        );
+        assert_eq!(actual, para_comments.to_xml().unwrap());
+        para_capture.finish().unwrap();
+    }
+
+    #[test]
+    fn fx405_building_block_body_root_keeps_original_inputs_and_shared_aliases() {
+        use std::sync::Arc;
+        let mut document = super::CT_Document::new();
+        document.body.sect_pr = None;
+        let shared = Arc::new(super::BodyContent::RawXml(Box::new(b"<x:held/>".to_vec())));
+        document.body.content.push(Arc::clone(&shared));
+        let notes = crate::footnotes::CT_Footnotes::new();
+        let comments = crate::comments::CT_Comments::new();
+        let glossary = crate::glossary::CT_GlossaryDocument::from_xml(
+            br#"<w:glossaryDocument xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:docParts/></w:glossaryDocument>"#,
+        ).unwrap();
+        let story = Arc::new(b"<x:story/>".to_vec());
+        let stories = [&story, &story];
+        let mut supplied = super::CT_Body::new();
+        supplied.sect_pr = None;
+        supplied.content = vec![Arc::clone(&shared), Arc::clone(&shared)];
+        super::BODY_HELD_OBSERVATION.with(|slot| slot.set(super::HeldModelObservation::default()));
+        let ordinary = super::ParseCaptureWork::for_document(
+            &document,
+            Some(&notes),
+            Some(&comments),
+            Some(&glossary),
+            &stories,
+        )
+        .unwrap();
+        let before = super::BODY_HELD_OBSERVATION.with(std::cell::Cell::get);
+        assert_eq!(before.input_entries, 6);
+        assert_eq!(before.input_reserve_attempts, 1);
+        let original_limit = ordinary.state().lock().unwrap().capture_limit;
+        super::BODY_HELD_OBSERVATION.with(|slot| slot.set(super::HeldModelObservation::default()));
+        let combined = super::ParseCaptureWork::for_document_with_building_block_body(
+            &document,
+            Some(&notes),
+            Some(&comments),
+            Some(&glossary),
+            &stories,
+            &supplied,
+        )
+        .unwrap();
+        let after = super::BODY_HELD_OBSERVATION.with(std::cell::Cell::get);
+        assert_eq!(after.input_entries, 7);
+        assert_eq!(
+            after.input_reserve_attempts, 1,
+            "one actual input frontier, not two account roots"
+        );
+        assert_eq!(after.raw_context_bytes, before.raw_context_bytes);
+        assert_eq!(after.first_slots, before.first_slots);
+        assert!(after.repeated_owners > before.repeated_owners);
+        assert_eq!(
+            combined.state().lock().unwrap().capture_limit,
+            original_limit,
+            "the supplied Body's shared payload was already held by the host"
+        );
+        assert_eq!(combined.state().lock().unwrap().capture_baseline, 0);
+        assert_eq!(combined.state().lock().unwrap().namespace_spent, 0);
+        combined.finish().unwrap();
+        let same_body = super::ParseCaptureWork::for_document_with_building_block_body(
+            &document,
+            Some(&notes),
+            Some(&comments),
+            Some(&glossary),
+            &stories,
+            &document.body,
+        )
+        .unwrap();
+        assert_eq!(
+            same_body.state().lock().unwrap().capture_limit,
+            original_limit
+        );
+        supplied
+            .content
+            .push(Arc::new(super::BodyContent::RawXml(Box::new(
+                b"<x:held/>".to_vec(),
+            ))));
+        let separate = super::ParseCaptureWork::for_document_with_building_block_body(
+            &document,
+            Some(&notes),
+            Some(&comments),
+            Some(&glossary),
+            &stories,
+            &supplied,
+        )
+        .unwrap();
+        assert_eq!(
+            separate.state().lock().unwrap().capture_limit,
+            original_limit + b"<x:held/>".len() * (crate::namespace::W_NS.len() + 64),
+            "equal bytes in a distinct held owner remain separate input"
+        );
+        assert_eq!(
+            ordinary.state().lock().unwrap().capture_limit,
+            original_limit,
+            "a later acquisition never extends an already-owned account"
+        );
+    }
+
+    #[test]
+    fn fx405_building_block_body_root_counts_retained_and_current_raw_not_scalars() {
+        use std::sync::Arc;
+        let original = super::CT_Document::new();
+        let parsed = super::CT_Document::from_xml(
+            br#"<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body keep="original"><w:p><w:fldSimple w:instr="PAGE"><w:r><w:t>old</w:t></w:r></w:fldSimple></w:p></w:body></w:document>"#,
+        ).unwrap();
+        let mut supplied = parsed.body;
+        let root_record_len = supplied
+            .root_attributes
+            .as_ref()
+            .expect("actual Body record")
+            .len();
+        let super::BodyContent::Paragraph(paragraph) = Arc::make_mut(&mut supplied.content[0])
+        else {
+            panic!("actual parsed paragraph");
+        };
+        let field = paragraph
+            .runs
+            .iter_mut()
+            .flat_map(|run| &mut run.content)
+            .find_map(|child| {
+                if let crate::text::RunContent::Field(field) = child {
+                    Some(field)
+                } else {
+                    None
+                }
+            })
+            .expect("actual parsed simple field");
+        let original_field = super::ParseCaptureWork::for_field(field).unwrap();
+        let field_limit = original_field.state().lock().unwrap().capture_limit;
+        assert!(field_limit > 0, "retained parsed source is actual input");
+        field.cached_result = "changed scalar, not new input credit".repeat(4);
+        assert_eq!(
+            super::ParseCaptureWork::for_field(field)
+                .unwrap()
+                .state()
+                .lock()
+                .unwrap()
+                .capture_limit,
+            field_limit,
+            "direct scalar output does not renew the original raw owner"
+        );
+        let current_raw = b"<x:current/>";
+        supplied
+            .content
+            .push(Arc::new(super::BodyContent::RawXml(Box::new(
+                current_raw.to_vec(),
+            ))));
+        let combined = super::ParseCaptureWork::for_document_with_building_block_body(
+            &original,
+            None,
+            None,
+            None,
+            &[],
+            &supplied,
+        )
+        .unwrap();
+        assert_eq!(
+            combined.state().lock().unwrap().capture_limit,
+            field_limit
+                + (root_record_len + current_raw.len()) * (crate::namespace::W_NS.len() + 64),
+            "original Field source, current Body record and current raw are all held exactly once"
+        );
+        let host = super::ParseCaptureWork::for_document(&original, None, None, None, &[]).unwrap();
+        assert_eq!(host.state().lock().unwrap().capture_limit, 0);
+        let mut scalar_body = super::CT_Body::new();
+        let mut scalar_paragraph = crate::text::CT_P::new();
+        scalar_paragraph
+            .runs
+            .push(crate::text::CT_R::new("scalar supplied result"));
+        scalar_body
+            .content
+            .push(Arc::new(super::BodyContent::Paragraph(Box::new(
+                scalar_paragraph,
+            ))));
+        let scalar = super::ParseCaptureWork::for_document_with_building_block_body(
+            &original,
+            None,
+            None,
+            None,
+            &[],
+            &scalar_body,
+        )
+        .unwrap();
+        assert_eq!(scalar.state().lock().unwrap().capture_limit, 0);
+        let mut rendered = quick_xml::Writer::new(Vec::new());
+        scalar_body
+            .to_xml_with_body_work(&mut rendered, &scalar)
+            .unwrap();
+        assert!(!rendered.into_inner().is_empty());
+        assert_eq!(
+            scalar.state().lock().unwrap().capture_limit,
+            0,
+            "generated XML grants no capacity"
+        );
+        scalar.finish().unwrap();
+    }
+
+    #[test]
+    fn fx405_building_block_body_writer_keeps_parent_records_errors_and_paid_prefix() {
+        let document = super::CT_Document::new();
+        for record in [
+            None,
+            Some(br#"<rdocxRootAttributes keep="actual"/>"#.to_vec()),
+            Some(br#"<rdocxRootAttributes xmlns:x="urn:fx405:opaque" keep="actual"/>"#.to_vec()),
+        ] {
+            let mut body = super::CT_Body::new();
+            body.root_attributes = record;
+            let mut ordinary = quick_xml::Writer::new(Vec::new());
+            body.to_xml(&mut ordinary).unwrap();
+            let ordinary = ordinary.into_inner();
+            let parent = super::ParseCaptureWork::for_document_with_building_block_body(
+                &document,
+                None,
+                None,
+                None,
+                &[],
+                &body,
+            )
+            .unwrap();
+            super::BODY_HELD_OBSERVATION
+                .with(|slot| slot.set(super::HeldModelObservation::default()));
+            let mut inherited = quick_xml::Writer::new(Vec::new());
+            body.to_xml_with_body_work(&mut inherited, &parent).unwrap();
+            assert_eq!(inherited.into_inner(), ordinary);
+            let observed = super::BODY_HELD_OBSERVATION.with(std::cell::Cell::get);
+            assert_eq!(
+                observed.owner_attempts, 0,
+                "inherited output cannot acquire a child root"
+            );
+            assert_eq!(
+                observed.status_attempts, 0,
+                "the child never finalizes the inherited operation"
+            );
+            let expected = if body
+                .root_attributes
+                .as_ref()
+                .is_some_and(|record| record.windows(7).any(|s| s == b"xmlns:x"))
+            {
+                "xmlns:x".len() + "urn:fx405:opaque".len() + 4
+            } else {
+                0
+            };
+            assert_eq!(parent.state().lock().unwrap().namespace_spent, expected);
+            parent.finish().unwrap();
+        }
+        let mut body = super::CT_Body::new();
+        body.root_attributes =
+            Some(br#"<rdocxRootAttributes xmlns:x="urn:fx405:opaque"/>"#.to_vec());
+        let parent = super::ParseCaptureWork::for_document_with_building_block_body(
+            &document,
+            None,
+            None,
+            None,
+            &[],
+            &body,
+        )
+        .unwrap();
+        let limit = parent.state().lock().unwrap().capture_limit;
+        let demand = "xmlns:x".len() + "urn:fx405:opaque".len() + 4;
+        assert!(
+            limit >= demand,
+            "genuine original record funds the first actual producer"
+        );
+        let mut first = quick_xml::Writer::new(Vec::new());
+        body.to_xml_with_body_work(&mut first, &parent).unwrap();
+        assert!(!first.into_inner().is_empty());
+        assert_eq!(parent.state().lock().unwrap().namespace_spent, demand);
+        let mut refused = false;
+        for _ in 0..=limit / demand {
+            let mut pending = quick_xml::events::BytesStart::new("x:pending");
+            let before = parent.state().lock().unwrap().namespace_spent;
+            match parent.try_push_preescaped_namespace_attribute(
+                &mut pending,
+                "xmlns:x",
+                "urn:fx405:opaque",
+            ) {
+                Ok(true) => assert_eq!(
+                    parent.state().lock().unwrap().namespace_spent,
+                    before + demand
+                ),
+                Ok(false) => panic!("actual finite declaration cannot overflow byte length"),
+                Err(_) => {
+                    assert_eq!(pending.as_ref(), b"x:pending");
+                    assert_eq!(parent.state().lock().unwrap().namespace_spent, before);
+                    refused = true;
+                    break;
+                }
+            }
+        }
+        assert!(
+            refused,
+            "genuine repeated namespace pushes reach the original finite bound"
+        );
+        let paid = parent.state().lock().unwrap().namespace_spent;
+        let mut output = quick_xml::Writer::new(b"already-written".to_vec());
+        super::BODY_HELD_OBSERVATION.with(|slot| slot.set(super::HeldModelObservation::default()));
+        assert_eq!(
+            body.to_xml_with_body_work(&mut output, &parent)
+                .unwrap_err()
+                .to_string(),
+            format!("invalid value: {}", super::BODY_WORK_EXCEEDED)
+        );
+        assert_eq!(output.into_inner(), b"already-written");
+        assert_eq!(parent.state().lock().unwrap().namespace_spent, paid);
+        assert_eq!(
+            super::BODY_HELD_OBSERVATION
+                .with(std::cell::Cell::get)
+                .owner_attempts,
+            0
+        );
+        let mut malformed = super::CT_Body::new();
+        malformed.root_attributes = Some(b"<wrong/>".to_vec());
+        let mut ordinary = quick_xml::Writer::new(Vec::new());
+        let old = malformed.to_xml(&mut ordinary).unwrap_err().to_string();
+        let mut inherited = quick_xml::Writer::new(Vec::new());
+        assert_eq!(
+            malformed
+                .to_xml_with_body_work(&mut inherited, &parent)
+                .unwrap_err()
+                .to_string(),
+            old,
+            "the existing malformed-record error still precedes inherited refusal"
+        );
+        assert!(inherited.into_inner().is_empty());
+        assert_eq!(parent.state().lock().unwrap().namespace_spent, paid);
+        assert!(parent.finish().is_err());
+        let mut fresh = quick_xml::Writer::new(Vec::new());
+        body.to_xml(&mut fresh).unwrap();
+        assert!(
+            !fresh.into_inner().is_empty(),
+            "ordinary independent output keeps its own genuine root"
+        );
+    }
+
+    #[test]
+    fn fx405_fragment_identity_source_keeps_wire_maps_events_and_single_materialization() {
+        use crate::text::{CT_P, CT_R, Field, RunContent};
+        const OPEN: &[u8] = b"<f276:document xmlns:f276=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\"><f276:body>";
+        const CLOSE: &[u8] = b"</f276:body></f276:document>";
+        let original = super::CT_Document::from_xml(br#"<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:x="urn:held"><w:body keep="actual"/></w:document>"#).unwrap();
+        let body = super::ParseCaptureWork::for_document(&original, None, None, None, &[]).unwrap();
+        let frozen = Field::new("CUSTOM", "payload");
+        let data = serde_json::Value::Null;
+        let mut operation = super::ScopedWordOperation::with_template_word_inputs_with_body_work(
+            Vec::new(),
+            Vec::new(),
+            Vec::new(),
+            Vec::new(),
+            vec![&frozen],
+            Vec::new(),
+            super::TemplateBodyInput {
+                data: &data,
+                work: body,
+            },
+        )
+        .unwrap();
+        let prepared = operation
+            .prepare_template_field(&frozen, &frozen, true)
+            .unwrap();
+        let mut paragraph = CT_P::new();
+        let mut run = CT_R::new("");
+        run.content = vec![RunContent::Field(prepared)];
+        paragraph.runs.push(run);
+        let item = super::BodyContent::Paragraph(Box::new(paragraph));
+        let super::BodyContent::Paragraph(paragraph) = &item else {
+            unreachable!()
+        };
+        let RunContent::Field(current) = &paragraph.runs[0].content[0] else {
+            unreachable!()
+        };
+        let source = operation
+            .source_model_body_item(
+                &super::CT_Document::new(),
+                &item,
+                &[],
+                &[],
+                &[(current, &frozen)],
+                &[],
+            )
+            .unwrap();
+        assert!(
+            !source.word_events.is_empty(),
+            "real prepared Field event is required"
+        );
+        let source_bytes = source.as_bytes().to_vec();
+        let capture = operation.body_capture_work();
+        let before = capture.state().lock().unwrap().namespace_spent;
+        super::SOURCE_MATERIALIZATION_COUNT.set(0);
+        let legacy = operation
+            .compose_sources(&[
+                (None, 0..0, OPEN),
+                (Some(&source), 0..source.bytes.len(), &[]),
+                (None, 0..0, CLOSE),
+            ])
+            .unwrap();
+        assert_eq!(super::SOURCE_MATERIALIZATION_COUNT.get(), 1);
+        assert_eq!(
+            capture.state().lock().unwrap().namespace_spent,
+            before,
+            "legacy composition remains unchanged"
+        );
+        let actual = operation.wrap_fragment_identity_source(&source).unwrap();
+        assert_eq!(
+            super::SOURCE_MATERIALIZATION_COUNT.get(),
+            2,
+            "one actual materialization per call"
+        );
+        let mut expected = OPEN.to_vec();
+        expected.extend_from_slice(&source_bytes);
+        expected.extend_from_slice(CLOSE);
+        assert_eq!(actual.as_bytes(), expected);
+        assert_eq!(actual.as_bytes(), legacy.as_bytes());
+        assert_eq!(actual.source_map, legacy.source_map);
+        assert_eq!(actual.word_source_map, legacy.word_source_map);
+        assert_eq!(actual.word_events, legacy.word_events);
+        assert_eq!(
+            format!("{:?}", actual.constructors),
+            format!("{:?}", legacy.constructors)
+        );
+        assert!(actual.constructors.is_some());
+        assert!(std::sync::Arc::ptr_eq(&actual.operation, &source.operation));
+        assert_eq!(
+            actual.current_publication().fields,
+            legacy.current_publication().fields
+        );
+        assert_eq!(
+            actual.current_publication().ordinary,
+            legacy.current_publication().ordinary
+        );
+        assert!(!actual.initial_delivery);
+        assert_eq!(actual.source_map.len(), expected.len());
+        assert_eq!(
+            actual.source_map.slice(0..OPEN.len()).unwrap(),
+            super::WordSourceMap::generated(OPEN.len())
+        );
+        assert_eq!(
+            actual
+                .source_map
+                .slice(OPEN.len()..OPEN.len() + source_bytes.len())
+                .unwrap(),
+            source.source_map
+        );
+        let demand = "xmlns:f276".len() + crate::namespace::W_NS.len() + 4;
+        assert_eq!(
+            capture.state().lock().unwrap().namespace_spent - before,
+            demand
+        );
+        drop(actual); // Native's no-edit/discarded path cannot refund this attempt.
+        let second = operation.wrap_fragment_identity_source(&source).unwrap();
+        assert_eq!(super::SOURCE_MATERIALIZATION_COUNT.get(), 3);
+        assert_eq!(
+            capture.state().lock().unwrap().namespace_spent - before,
+            demand * 2
+        );
+        assert_eq!(second.as_bytes(), expected);
+        assert_eq!(source.as_bytes(), source_bytes);
+        capture.finish().unwrap();
+    }
+
+    #[test]
+    fn fx405_fragment_identity_source_keeps_old_prefix_errors_before_body_push() {
+        let xml = b"<p/>";
+        let mut first = super::ScopedWordOperation::new(xml);
+        let mut second = super::ScopedWordOperation::new(xml);
+        let foreign = second.compose_sources(&[(None, 0..0, xml)]).unwrap();
+        let capture = first.body_capture_work();
+        assert_eq!(capture.state().lock().unwrap().capture_limit, 0);
+        super::SOURCE_MATERIALIZATION_COUNT.set(0);
+        let error = match first.wrap_fragment_identity_source(&foreign) {
+            Err(error) => error,
+            Ok(_) => panic!("foreign source was accepted"),
+        };
+        assert!(error.to_string().contains("another scoped operation"));
+        assert_eq!(super::SOURCE_MATERIALIZATION_COUNT.get(), 0);
+        capture.check_refusal().unwrap();
+        let source = first.compose_sources(&[(None, 0..0, xml)]).unwrap();
+        let before = first.field_work.original_input_state_for_test();
+        let error = match first.prepare_source_composition(&[(Some(&source), 0..usize::MAX, &[])]) {
+            Err(error) => error,
+            Ok(_) => panic!("invalid actual range was accepted"),
+        };
+        assert!(error.to_string().contains("range is invalid"));
+        assert_eq!(first.field_work.original_input_state_for_test(), before);
+        capture.check_refusal().unwrap();
+        assert!(
+            first
+                .prepare_source_composition(&[(None, 0..0, b"<broken>")])
+                .is_err(),
+            "old Word admission still executes before any wrapper namespace attempt"
+        );
+        capture.check_refusal().unwrap();
+        let field_xml = br#"<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body><w:p><w:fldSimple w:instr="CUSTOM"><w:r><w:t>cache</w:t></w:r></w:fldSimple></w:p></w:body></w:document>"#;
+        let mut no_credit = super::ScopedWordOperation::new(field_xml);
+        let source = no_credit
+            .compose_sources(&[(None, 0..0, field_xml)])
+            .unwrap();
+        no_credit.source_document(&source).unwrap();
+        assert!(!source.current_publication().fields.is_empty());
+        let capture = no_credit.body_capture_work();
+        capture.check_refusal().unwrap();
+        super::SOURCE_MATERIALIZATION_COUNT.set(0);
+        assert!(
+            no_credit.wrap_fragment_identity_source(&source).is_err(),
+            "actual copy refusal must precede zero Body allowance"
+        );
+        assert!(no_credit.field_work.resource_refused());
+        capture.check_refusal().unwrap();
+        assert_eq!(super::SOURCE_MATERIALIZATION_COUNT.get(), 0);
+        let expected =
+            match no_credit.compose_sources(&[(Some(&source), 0..source.bytes.len(), &[])]) {
+                Err(error) => error,
+                Ok(_) => panic!("old resource refusal was ignored"),
+            };
+        let actual = match no_credit.wrap_fragment_identity_source(&source) {
+            Err(error) => error,
+            Ok(_) => panic!("old resource refusal was ignored"),
+        };
+        assert_eq!(actual.to_string(), expected.to_string());
+        capture.check_refusal().unwrap();
+    }
+
+    #[test]
+    fn fx405_fragment_identity_source_retains_paid_word_prefix_on_body_refusal() {
+        const OPEN: &[u8] = b"<f276:document xmlns:f276=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\"><f276:body>";
+        const CLOSE: &[u8] = b"</f276:body></f276:document>";
+        let (mut operation, source) = imported_field_parent();
+        let (mut reference, reference_source) = imported_field_parent();
+        let capture = operation.body_capture_work();
+        let initial = {
+            let state = capture.state().lock().unwrap();
+            assert!(!state.refused);
+            (
+                state.capture_baseline,
+                state.capture_limit,
+                state.namespace_spent,
+            )
+        };
+        let demand = "xmlns:x".len() + "urn:fx405:opaque".len() + 4;
+        let maximum_attempts = initial.1 / demand + 1;
+        let mut refused = false;
+        for _ in 0..maximum_attempts {
+            let mut pending = quick_xml::events::BytesStart::new("p");
+            match capture.try_push_preescaped_namespace_attribute(
+                &mut pending,
+                "xmlns:x",
+                "urn:fx405:opaque",
+            ) {
+                Ok(true) => assert_eq!(pending.as_ref(), b"p xmlns:x=\"urn:fx405:opaque\""),
+                Ok(false) => panic!("fixed declaration cannot overflow"),
+                Err(_) => {
+                    assert_eq!(pending.as_ref(), b"p");
+                    refused = true;
+                    break;
+                }
+            }
+        }
+        assert!(refused);
+        let spent = capture.state().lock().unwrap().namespace_spent;
+        let original = source.as_bytes().to_vec();
+        super::SOURCE_MATERIALIZATION_COUNT.set(0);
+        let error = match operation.wrap_fragment_identity_source(&source) {
+            Err(error) => error,
+            Ok(_) => panic!("refused parent produced a Source"),
+        };
+        assert_eq!(
+            error.to_string(),
+            "invalid value: Body raw namespace output exceeds admitted source work"
+        );
+        assert_eq!(
+            super::SOURCE_MATERIALIZATION_COUNT.get(),
+            0,
+            "failure occurs before output materialization"
+        );
+        assert!(
+            !operation.field_work.resource_refused(),
+            "old successful copy reservation is still a paid prefix"
+        );
+        let _old_paid = reference
+            .compose_sources(&[
+                (None, 0..0, OPEN),
+                (
+                    Some(&reference_source),
+                    0..reference_source.bytes.len(),
+                    &[],
+                ),
+                (None, 0..0, CLOSE),
+            ])
+            .unwrap();
+        // Compare through actual remaining Source copies, not a numeric debit setter.
+        let remaining = |operation: &mut super::ScopedWordOperation<'_>,
+                         source: &super::ScopedWordSource| {
+            let mut count = 0;
+            while operation.repeat_source(source).is_ok() {
+                count += 1;
+                assert!(count < 10_000);
+            }
+            count
+        };
+        assert_eq!(
+            remaining(&mut operation, &source),
+            remaining(&mut reference, &reference_source),
+            "failed wrapper retained exactly the old paid copy prefix"
+        );
+        assert_eq!(source.as_bytes(), original);
+        let state = capture.state().lock().unwrap();
+        assert_eq!(state.capture_baseline, initial.0);
+        assert_eq!(state.capture_limit, initial.1);
+        assert_eq!(state.namespace_spent, spent);
+        assert!(state.refused);
+        drop(state);
+        let before = super::SOURCE_MATERIALIZATION_COUNT.get();
+        assert!(operation.wrap_fragment_identity_source(&source).is_err());
+        assert_eq!(super::SOURCE_MATERIALIZATION_COUNT.get(), before);
+        assert!(capture.finish().is_err());
+    }
+
+    #[test]
+    fn fx405_docpart_original_xml_and_inherited_replacement_keep_one_owner() {
+        let content = br#"<w:p xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:r><w:t>old</w:t></w:r></w:p>"#;
+        let part = crate::glossary::CT_DocPart::from_body_xml(content).unwrap();
+        let incoming = br#"<w:p xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:r><w:t>replacement</w:t></w:r></w:p>"#;
+        super::BODY_HELD_OBSERVATION.with(|slot| slot.set(super::HeldModelObservation::default()));
+        let ordinary =
+            super::acquire_model_capture(&[super::HeldModelInput::DocPart(&part)]).unwrap();
+        let base = super::BODY_HELD_OBSERVATION.with(std::cell::Cell::get);
+        let base_limit = ordinary.state().lock().unwrap().capture_limit;
+        super::BODY_HELD_OBSERVATION.with(|slot| slot.set(super::HeldModelObservation::default()));
+        let parent = super::acquire_doc_part_replacement_capture(&part, incoming).unwrap();
+        let combined = super::BODY_HELD_OBSERVATION.with(std::cell::Cell::get);
+        assert_eq!(
+            combined.raw_context_bytes,
+            base.raw_context_bytes + incoming.len()
+        );
+        assert_eq!(combined.first_slots, base.first_slots + 1);
+        assert_eq!(combined.owners_completed, base.owners_completed);
+        let expected_limit = base_limit + incoming.len() * (crate::namespace::W_NS.len() + 64);
+        assert_eq!(parent.state().lock().unwrap().capture_limit, expected_limit);
+        assert_eq!(parent.state().lock().unwrap().capture_baseline, 0);
+        let empty = super::acquire_doc_part_replacement_capture(&part, b"").unwrap();
+        assert_eq!(empty.state().lock().unwrap().capture_limit, base_limit);
+        let mut spare = Vec::with_capacity(incoming.len() + 8192);
+        spare.extend_from_slice(incoming);
+        let spare_parent = super::acquire_doc_part_replacement_capture(&part, &spare).unwrap();
+        assert_eq!(
+            spare_parent.state().lock().unwrap().capture_limit,
+            expected_limit,
+            "unused Vec capacity contributes no XML"
+        );
+        let mut independent = part.clone();
+        independent.replace_body_content_xml(incoming).unwrap();
+        let mut inherited = part.clone();
+        super::BODY_HELD_OBSERVATION.with(|slot| slot.set(super::HeldModelObservation::default()));
+        inherited
+            .replace_body_content_xml_with_body_work(incoming, &parent)
+            .unwrap();
+        assert_eq!(
+            super::BODY_HELD_OBSERVATION
+                .with(std::cell::Cell::get)
+                .owner_attempts,
+            0,
+            "inherited replacement cannot reacquire any model forest"
+        );
+        assert_eq!(inherited.retained_xml(), independent.retained_xml());
+        parent.check_refusal().unwrap();
+        let before_bad = inherited.retained_xml().to_vec();
+        let mut ordinary_bad = inherited.clone();
+        let old = ordinary_bad.replace_body_content_xml(b"<w:p").unwrap_err();
+        let error = inherited
+            .replace_body_content_xml_with_body_work(b"<w:p", &parent)
+            .unwrap_err();
+        assert_eq!(error.to_string(), old.to_string());
+        assert_eq!(inherited.retained_xml(), before_bad);
+        parent.check_refusal().unwrap();
+        let demand = "xmlns:x".len() + "urn:fx405:opaque".len() + 4;
+        let maximum_attempts = expected_limit / demand + 1;
+        let mut refused = false;
+        for _ in 0..maximum_attempts {
+            let mut pending = quick_xml::events::BytesStart::new("w:p");
+            match parent.try_push_preescaped_namespace_attribute(
+                &mut pending,
+                "xmlns:x",
+                "urn:fx405:opaque",
+            ) {
+                Ok(true) => assert_eq!(pending.as_ref(), b"w:p xmlns:x=\"urn:fx405:opaque\""),
+                Ok(false) => panic!("fixed actual declaration cannot overflow"),
+                Err(_) => {
+                    assert_eq!(
+                        pending.as_ref(),
+                        b"w:p",
+                        "failed pending producer is not published"
+                    );
+                    refused = true;
+                    break;
+                }
+            }
+        }
+        assert!(
+            refused,
+            "finite original part plus original XML cannot fund unlimited real pushes"
+        );
+        let prior = inherited.retained_xml().to_vec();
+        let spent = parent.state().lock().unwrap().namespace_spent;
+        let limit = parent.state().lock().unwrap().capture_limit;
+        assert!(
+            inherited
+                .replace_body_content_xml_with_body_work(incoming, &parent)
+                .is_err()
+        );
+        assert_eq!(
+            inherited.retained_xml(),
+            prior,
+            "sticky inherited refusal cannot install a replacement"
+        );
+        let state = parent.state().lock().unwrap();
+        assert_eq!(state.capture_limit, limit);
+        assert_eq!(state.namespace_spent, spent);
+        drop(state);
+        assert!(parent.finish().is_err());
+        let mut fresh = part;
+        fresh.replace_body_content_xml(incoming).unwrap();
+        assert_eq!(fresh.retained_xml(), independent.retained_xml());
+    }
+
+    #[test]
+    fn fx405_whole_glossary_zero_one_many_keeps_single_original_owner() {
+        use crate::glossary::{CT_DocPart, CT_GlossaryDocument};
+        for count in [0, 1, 3] {
+            let entries = (0..count).map(|index| format!("<w:docPart><w:docPartPr><w:name w:val=\"entry{index}\"/></w:docPartPr><w:docPartBody><w:p><w:r><w:t>held{index}</w:t></w:r></w:p></w:docPartBody></w:docPart>")).collect::<String>();
+            let xml = format!(
+                r#"<w:glossaryDocument xmlns:w="{}"><w:docParts>{entries}</w:docParts></w:glossaryDocument>"#,
+                crate::namespace::W_NS
+            );
+            let glossary = CT_GlossaryDocument::from_xml(xml.as_bytes()).unwrap();
+            let parent =
+                super::acquire_model_capture(&[super::HeldModelInput::Glossary(&glossary)])
+                    .unwrap();
+            super::BODY_HELD_OBSERVATION
+                .with(|slot| slot.set(super::HeldModelObservation::default()));
+            let ordinary = glossary.to_xml().unwrap();
+            let ordinary_observed = super::BODY_HELD_OBSERVATION.with(std::cell::Cell::get);
+            assert!(
+                ordinary_observed.owner_attempts > 0,
+                "whole None serialization owns original forest, including empty part list"
+            );
+            assert_eq!(ordinary, xml.as_bytes());
+            super::BODY_HELD_OBSERVATION
+                .with(|slot| slot.set(super::HeldModelObservation::default()));
+            assert_eq!(glossary.to_xml_with_body_work(&parent).unwrap(), ordinary);
+            assert_eq!(
+                super::BODY_HELD_OBSERVATION
+                    .with(std::cell::Cell::get)
+                    .owner_attempts,
+                0
+            );
+            let mut changed = glossary.clone();
+            if let Some(first) = changed.doc_parts.first_mut() {
+                first.properties.description = Some("changed property".into());
+                first
+                    .body
+                    .content
+                    .push(std::sync::Arc::new(super::BodyContent::Paragraph(
+                        Box::default(),
+                    )));
+            }
+            changed.doc_parts.push(CT_DocPart::from_body_xml(br#"<w:p xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:r><w:t>added</w:t></w:r></w:p>"#).unwrap());
+            let parent =
+                super::acquire_model_capture(&[super::HeldModelInput::Glossary(&changed)]).unwrap();
+            let output = changed.to_xml_with_body_work(&parent).unwrap();
+            parent.finish().unwrap();
+            let reopened = CT_GlossaryDocument::from_xml(&output).unwrap();
+            assert_eq!(reopened.doc_parts.len(), count + 1);
+            if count != 0 {
+                assert_eq!(
+                    reopened.doc_parts[0].properties.description.as_deref(),
+                    Some("changed property")
+                );
+            }
+            assert_eq!(changed.to_xml().unwrap(), output);
+        }
+        // The actual Empty container path has the same one-owner law.
+        let mut empty = CT_GlossaryDocument::from_xml(
+            format!(
+                r#"<w:glossaryDocument xmlns:w="{}"><w:docParts/></w:glossaryDocument>"#,
+                crate::namespace::W_NS
+            )
+            .as_bytes(),
+        )
+        .unwrap();
+        assert!(empty.to_xml().is_ok());
+        empty
+            .doc_parts
+            .push(CT_DocPart::from_body_xml(b"").unwrap());
+        let bytes = empty.to_xml().unwrap();
+        assert_eq!(
+            CT_GlossaryDocument::from_xml(&bytes)
+                .unwrap()
+                .doc_parts
+                .len(),
+            1
+        );
+    }
+
+    #[test]
+    fn fx405_namespace_attribute_push_charges_real_output_and_retains_failed_prefix() {
+        let xml = format!(
+            r#"<w:document xmlns:w="{}" xmlns:x="urn:fx405:opaque"><w:body><w:p><w:r><w:t>held</w:t></w:r></w:p></w:body></w:document>"#,
+            crate::namespace::W_NS
+        );
+        let document = super::CT_Document::from_xml(xml.as_bytes()).unwrap();
+        let capture =
+            super::ParseCaptureWork::for_document(&document, None, None, None, &[]).unwrap();
+        let mut actual = quick_xml::events::BytesStart::new("q:p");
+        let mut direct = quick_xml::events::BytesStart::new("q:p");
+        let before = capture.state().lock().unwrap().namespace_spent;
+        let declarations = [
+            ("xmlns", "urn:default"),
+            ("xmlns:q", crate::namespace::W_NS),
+            ("xmlns:x", "urn:quote:&quot;&amp;&#9;&#10;&#13;"),
+        ];
+        let mut expected_bytes = 0;
+        for (name, escaped) in declarations {
+            assert!(
+                capture
+                    .try_push_preescaped_namespace_attribute(&mut actual, name, escaped)
+                    .unwrap()
+            );
+            direct.push_attribute((name.as_bytes(), escaped.as_bytes()));
+            expected_bytes += name.len() + escaped.len() + 4;
+            assert_eq!(
+                actual.as_ref(),
+                direct.as_ref(),
+                "preescaped bytes are pushed without double escaping"
+            );
+        }
+        assert_eq!(
+            capture.state().lock().unwrap().namespace_spent - before,
+            expected_bytes
+        );
+        capture.check_refusal().unwrap();
+        let prefix = actual.as_ref().to_vec();
+        let mut refused = false;
+        let mut last_spent = capture.state().lock().unwrap().namespace_spent;
+        for _ in 0..16_384 {
+            let mut next = quick_xml::events::BytesStart::new("q:p");
+            match capture.try_push_preescaped_namespace_attribute(
+                &mut next,
+                "xmlns:x",
+                "urn:fx405:opaque",
+            ) {
+                Ok(true) => {
+                    assert!(next.as_ref().ends_with(b" xmlns:x=\"urn:fx405:opaque\""));
+                    last_spent = capture.state().lock().unwrap().namespace_spent;
+                }
+                Ok(false) => panic!("actual small declaration cannot overflow length"),
+                Err(error) => {
+                    assert_eq!(
+                        error.to_string(),
+                        format!("invalid value: {}", super::BODY_WORK_EXCEEDED)
+                    );
+                    assert_eq!(next.as_ref(), b"q:p");
+                    assert_eq!(capture.state().lock().unwrap().namespace_spent, last_spent);
+                    refused = true;
+                    break;
+                }
+            }
+        }
+        assert!(
+            refused,
+            "real repeated attribute output reaches the existing finite bound"
+        );
+        assert_eq!(
+            capture
+                .try_push_preescaped_namespace_attribute(&mut actual, "xmlns:later", "urn:later")
+                .unwrap_err()
+                .to_string(),
+            format!("invalid value: {}", super::BODY_WORK_EXCEEDED)
+        );
+        assert_eq!(
+            actual.as_ref(),
+            prefix.as_slice(),
+            "already appended prefix survives a failed later declaration"
+        );
+        assert_eq!(capture.state().lock().unwrap().namespace_spent, last_spent);
+        assert!(capture.finish().is_err());
+        let fresh =
+            super::ParseCaptureWork::for_document(&document, None, None, None, &[]).unwrap();
+        let mut independent = quick_xml::events::BytesStart::new("q:p");
+        assert!(
+            fresh
+                .try_push_preescaped_namespace_attribute(
+                    &mut independent,
+                    "xmlns:x",
+                    "urn:fx405:opaque"
+                )
+                .unwrap()
+        );
+        fresh.finish().unwrap();
+    }
+
+    #[test]
+    fn fx405_foreign_word_item_keeps_ordinary_owner_and_inherited_parent() {
+        let xml = format!(
+            r#"<w:document xmlns:w="{}" xmlns:x="urn:fx405:opaque"><w:body><q:p xmlns:q="{}" xmlns:w="urn:foreign" w:keep="yes"><q:r><q:t>kept</q:t></q:r></q:p></w:body></w:document>"#,
+            crate::namespace::W_NS,
+            crate::namespace::W_NS
+        );
+        let document = super::CT_Document::from_xml(xml.as_bytes()).unwrap();
+        let item = document.body.content[0].as_ref();
+        let super::BodyContent::Paragraph(paragraph) = item else {
+            panic!("typed paragraph");
+        };
+        assert!(super::paragraph_root_has_foreign_word(paragraph).unwrap());
+        assert_eq!(paragraph.text(), "kept");
+        super::BODY_HELD_OBSERVATION.with(|slot| slot.set(super::HeldModelObservation::default()));
+        let ordinary = document.body_item_xml(item).unwrap();
+        let observed = super::BODY_HELD_OBSERVATION.with(std::cell::Cell::get);
+        assert!(
+            observed.owner_attempts > 0 && observed.owners_completed > 0,
+            "ordinary foreign-word emission retains its real Paragraph owner"
+        );
+        let capture =
+            super::ParseCaptureWork::for_document(&document, None, None, None, &[]).unwrap();
+        super::BODY_HELD_OBSERVATION.with(|slot| slot.set(super::HeldModelObservation::default()));
+        assert_eq!(
+            document
+                .body_item_xml_with_body_work(item, &capture)
+                .unwrap(),
+            ordinary
+        );
+        assert_eq!(
+            super::BODY_HELD_OBSERVATION
+                .with(std::cell::Cell::get)
+                .owner_attempts,
+            0,
+            "inherited emission never acquires another Body owner"
+        );
+        capture.check_refusal().unwrap();
+
+        struct RefuseOutput;
+        impl std::io::Write for RefuseOutput {
+            fn write(&mut self, _: &[u8]) -> std::io::Result<usize> {
+                Err(std::io::Error::other("foreign-word actual output refusal"))
+            }
+            fn flush(&mut self) -> std::io::Result<()> {
+                Ok(())
+            }
+        }
+        let mut independent_writer = quick_xml::Writer::new(RefuseOutput);
+        let old_error = document
+            .write_body_item_in(item, &[], &mut independent_writer, None, None)
+            .unwrap_err()
+            .to_string();
+        assert!(old_error.contains("foreign-word actual output refusal"));
+        let mut inherited_writer = quick_xml::Writer::new(RefuseOutput);
+        assert_eq!(
+            document
+                .write_body_item_in(item, &[], &mut inherited_writer, None, Some(&capture))
+                .unwrap_err()
+                .to_string(),
+            old_error,
+            "a clear inherited parent preserves the existing output error"
+        );
+        capture.check_refusal().unwrap();
+        // This exact held forest contains only the document xmlns:x pair
+        // and the paragraph's actual retained root-attribute record. The
+        // expected record follows RootAttributePlan's attribute/used-prefix
+        // order, then the existing foreign-Word alias handback. This is an
+        // independent model-storage census, not output used as new input.
+        let expected_record = format!(
+            r#"<rdocxRootAttributes w:keep="yes" xmlns:w="urn:foreign" xmlns:q="{}"/>"#,
+            crate::namespace::W_NS
+        );
+        assert_eq!(expected_record.len(), 128);
+        assert_eq!(
+            document.extra_namespaces,
+            vec![("xmlns:x".to_owned(), "urn:fx405:opaque".to_owned())]
+        );
+        assert!(
+            document.root_attributes.is_empty()
+                && document.background_xml.is_none()
+                && document.background_extra_xml.is_empty()
+        );
+        assert!(document.body.root_attributes.is_none() && document.body.sect_pr.is_none());
+        assert_eq!(document.body.content.len(), 1);
+        assert_eq!(paragraph.extra_xml.len(), 1);
+        assert_eq!(
+            paragraph.extra_xml[0].1.as_slice(),
+            expected_record.as_bytes()
+        );
+        assert!(
+            paragraph.properties.is_none()
+                && paragraph.content_controls.is_empty()
+                && paragraph.revisions.is_empty()
+                && paragraph.equations.is_empty()
+                && !paragraph.runs.iter().any(|run| run
+                    .content
+                    .iter()
+                    .any(|content| matches!(content, crate::text::RunContent::Ruby(_))))
+                && paragraph.hyperlinks.is_empty()
+        );
+        assert_eq!(paragraph.runs.len(), 1);
+        assert!(
+            paragraph.runs[0].extra_xml.is_empty()
+                && paragraph.runs[0].properties.is_none()
+                && paragraph.runs[0].alt_drawings.is_empty()
+        );
+        assert!(
+            matches!(paragraph.runs[0].content.as_slice(), [crate::text::RunContent::Text(text)] if text.text == "kept")
+        );
+        let held_bytes = "xmlns:x".len() + "urn:fx405:opaque".len() + expected_record.len();
+        assert_eq!(held_bytes, 151);
+        let expected_limit = held_bytes * (crate::namespace::W_NS.len() + 64);
+        assert_eq!(expected_limit, 18_724);
+        let demand = "xmlns:x".len() + "urn:fx405:opaque".len() + 4;
+        assert_eq!(demand, 27);
+        assert!(
+            16_384 * demand > expected_limit,
+            "the original fixed ceiling exceeds the independently derived entire allowance"
+        );
+        let before_first = {
+            let state = capture.state().lock().unwrap();
+            assert_eq!(state.capture_baseline, 0);
+            assert_eq!(state.capture_limit, expected_limit);
+            assert_eq!(
+                state.namespace_spent, 0,
+                "earlier Source emissions add no new namespace declaration"
+            );
+            state.namespace_spent
+        };
+        let mut first = quick_xml::events::BytesStart::new("q:p");
+        assert!(
+            capture
+                .try_push_preescaped_namespace_attribute(&mut first, "xmlns:x", "urn:fx405:opaque")
+                .unwrap()
+        );
+        let after_first = capture.state().lock().unwrap().namespace_spent;
+        assert_eq!(after_first - before_first, demand);
+        assert!(
+            after_first > before_first,
+            "a real successful push has positive selected demand"
+        );
+        assert_eq!(first.as_ref(), b"q:p xmlns:x=\"urn:fx405:opaque\"");
+        let first_prefix: &[u8] = first.as_ref();
+        let mut refused = false;
+        for _ in 0..16_384 {
+            // Each event owns one genuine declaration, with no duplicate name
+            // and no generated buffer admitted as another input owner.
+            let mut pending = quick_xml::events::BytesStart::new("q:p");
+            let before = capture.state().lock().unwrap().namespace_spent;
+            match capture.try_push_preescaped_namespace_attribute(
+                &mut pending,
+                "xmlns:x",
+                "urn:fx405:opaque",
+            ) {
+                Ok(true) => {
+                    assert_eq!(pending.as_ref(), first_prefix);
+                    assert_eq!(
+                        capture.state().lock().unwrap().namespace_spent,
+                        before + demand
+                    );
+                }
+                Ok(false) => panic!("actual short declaration cannot overflow checked byte length"),
+                Err(error) => {
+                    assert_eq!(
+                        error.to_string(),
+                        format!("invalid value: {}", super::BODY_WORK_EXCEEDED)
+                    );
+                    assert_eq!(
+                        pending.as_ref(),
+                        b"q:p",
+                        "failed pending declaration never reaches the push"
+                    );
+                    assert_eq!(
+                        capture.state().lock().unwrap().namespace_spent,
+                        before,
+                        "failed admission preserves every prior successful charge"
+                    );
+                    assert_eq!(
+                        first.as_ref(),
+                        first_prefix,
+                        "actual earlier output remains intact"
+                    );
+                    refused = true;
+                    break;
+                }
+            }
+        }
+        assert!(
+            refused,
+            "real same-parent attribute output reaches its independently derived bound"
+        );
+        let mut output = quick_xml::Writer::new(Vec::new());
+        super::BODY_HELD_OBSERVATION.with(|slot| slot.set(super::HeldModelObservation::default()));
+        assert_eq!(
+            document
+                .write_body_item_in(item, &[], &mut output, None, Some(&capture))
+                .unwrap_err()
+                .to_string(),
+            format!("invalid value: {}", super::BODY_WORK_EXCEEDED)
+        );
+        assert!(
+            output.into_inner().is_empty(),
+            "no foreign paragraph is appended after inherited refusal"
+        );
+        assert_eq!(
+            super::BODY_HELD_OBSERVATION
+                .with(std::cell::Cell::get)
+                .owner_attempts,
+            0
+        );
+        assert!(capture.finish().is_err());
+        assert_eq!(
+            document.body_item_xml(item).unwrap(),
+            ordinary,
+            "a genuine independent operation does not inherit unrelated sticky state"
+        );
+    }
+
+    #[test]
+    fn fx405_status_reads_keep_real_work_and_failure_prefixes() {
+        let xml = format!(
+            r#"<q:tbl xmlns:q="{}" xmlns:x="urn:fx405:opaque"><q:tr><q:tc><q:sdt><q:sdtContent><q:p><q:r><q:t>paid</q:t></q:r></q:p></q:sdtContent><x:opaque/></q:sdt></q:tc></q:tr></q:tbl>"#,
+            crate::namespace::W_NS
+        );
+        let admitted = super::admit_word_source(xml.as_bytes(), &[], None, None).unwrap();
+        let capture = admitted
+            .body_capture()
+            .expect("real initial admission owns the same input");
+        assert_eq!(
+            fx405_read_table_sdt_with_parent(0, xml.as_bytes(), &capture).unwrap(),
+            (1, true)
+        );
+        super::BODY_HELD_OBSERVATION.with(|slot| slot.set(super::HeldModelObservation::default()));
+        let before = capture.state().lock().unwrap().namespace_spent;
+        for _ in 0..3 {
+            capture.check_refusal().unwrap();
+        }
+        assert_eq!(
+            capture.state().lock().unwrap().namespace_spent,
+            before,
+            "status is neither a debit nor a new allowance"
+        );
+        let clear = super::BODY_HELD_OBSERVATION.with(std::cell::Cell::get);
+        assert_eq!(
+            (
+                clear.status_attempts,
+                clear.status_clear,
+                clear.status_refused,
+                clear.status_unavailable
+            ),
+            (3, 3, 0, 0)
+        );
+        assert_eq!(
+            (clear.status_error_bytes, clear.status_error_capacity_bytes),
+            (0, 0)
+        );
+        let mut refused = false;
+        for _ in 0..16_384 {
+            match fx405_read_table_sdt_with_parent(0, xml.as_bytes(), &capture) {
+                Ok(typed) => assert_eq!(typed, (1, true)),
+                Err(error) => {
+                    assert_eq!(
+                        error.to_string(),
+                        format!("invalid value: {}", super::BODY_WORK_EXCEEDED)
+                    );
+                    refused = true;
+                    break;
+                }
+            }
+        }
+        assert!(
+            refused,
+            "actual same-input repeated namespace output has a finite bound"
+        );
+        let spent = capture.state().lock().unwrap().namespace_spent;
+        let before = super::BODY_HELD_OBSERVATION.with(std::cell::Cell::get);
+        for _ in 0..2 {
+            assert_eq!(
+                capture.check_refusal().unwrap_err().to_string(),
+                format!("invalid value: {}", super::BODY_WORK_EXCEEDED)
+            );
+        }
+        assert_eq!(capture.state().lock().unwrap().namespace_spent, spent);
+        let after = super::BODY_HELD_OBSERVATION.with(std::cell::Cell::get);
+        assert_eq!(after.status_attempts - before.status_attempts, 2);
+        assert_eq!(after.status_refused - before.status_refused, 2);
+        assert_eq!(
+            after.status_error_bytes - before.status_error_bytes,
+            2 * super::BODY_WORK_EXCEEDED.len()
+        );
+        assert!(
+            after.status_error_capacity_bytes - before.status_error_capacity_bytes
+                >= after.status_error_bytes - before.status_error_bytes
+        );
+        assert!(
+            capture.finish().is_err(),
+            "true final success boundary shares the same interpretation"
+        );
+        let fresh_input = super::admit_word_source(xml.as_bytes(), &[], None, None).unwrap();
+        let fresh = fresh_input.body_capture().unwrap();
+        assert_eq!(
+            fx405_read_table_sdt_with_parent(0, xml.as_bytes(), &fresh).unwrap(),
+            (1, true)
+        );
+        fresh.check_refusal().unwrap();
+        fresh.finish().unwrap();
+
+        let scalar = crate::text::Field::new("PAGE", "scalar only");
+        let poison = super::ParseCaptureWork::for_field(&scalar).unwrap();
+        let _ = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            let _guard = poison.state().lock().unwrap();
+            panic!("controlled private status mutex poison");
+        }));
+        let before = super::BODY_HELD_OBSERVATION.with(std::cell::Cell::get);
+        assert_eq!(
+            poison.check_refusal().unwrap_err().to_string(),
+            format!("invalid value: {}", super::BODY_WORK_UNAVAILABLE)
+        );
+        let after = super::BODY_HELD_OBSERVATION.with(std::cell::Cell::get);
+        assert_eq!(after.status_unavailable - before.status_unavailable, 1);
+        assert_eq!(after.status_attempts - before.status_attempts, 1);
+        assert_eq!(
+            after.status_error_bytes - before.status_error_bytes,
+            super::BODY_WORK_UNAVAILABLE.len()
+        );
+        assert!(
+            after.status_error_capacity_bytes - before.status_error_capacity_bytes
+                >= super::BODY_WORK_UNAVAILABLE.len()
+        );
+        assert!(!after.overflow);
+    }
+
+    #[test]
+    fn fx405_capture_demand_and_priority() {
+        use crate::text::{CT_P, CT_R, RunContent};
+        use std::sync::Arc;
+        let raw_a = Arc::new(super::BodyContent::RawXml(Box::new(b"<x:a/>".to_vec())));
+        let raw_b = Arc::new(super::BodyContent::RawXml(Box::new(b"<x:b/>".to_vec())));
+        let mut document = super::CT_Document::new();
+        document.body.content = vec![Arc::clone(&raw_a), Arc::clone(&raw_b)];
+        let mut anchor = crate::drawing::CT_Anchor::background("", 1, 1);
+        anchor
+            .source_namespace_bindings
+            .push(("a".into(), "urn:k".into()));
+        let mut run = CT_R::new("");
+        run.content
+            .push(RunContent::Drawing(crate::drawing::CT_Drawing::anchor(
+                anchor,
+            )));
+        let mut paragraph = CT_P::new();
+        paragraph.runs.push(run);
+        document
+            .body
+            .content
+            .push(Arc::new(super::BodyContent::Paragraph(Box::new(paragraph))));
+        // Two held six-byte raw allocations and one actual six-byte context.
+        super::BODY_HELD_OBSERVATION.with(|slot| slot.set(super::HeldModelObservation::default()));
+        let work = super::ParseCaptureWork::for_document(&document, None, None, None, &[]).unwrap();
+        let observed = super::BODY_HELD_OBSERVATION.with(std::cell::Cell::get);
+        assert_eq!(observed.raw_context_bytes, 18);
+        assert_eq!(observed.input_reserve_attempts, 1);
+        assert_eq!(observed.input_reserve_failures, 0);
+        assert_eq!(observed.input_entries, 1);
+        assert!(observed.input_capacity >= observed.input_entries);
+        assert_eq!(observed.first_slots, 4);
+        assert_eq!(observed.owner_attempts, observed.owners_completed);
+        assert!(observed.owner_attempts >= 10 && observed.queued_edges >= 10);
+        assert!(observed.frontier_capacity >= observed.maximum_frontier);
+        assert!(observed.owner_capacity >= observed.owners_completed);
+        assert!(observed.slot_capacity >= observed.first_slots);
+        assert!(
+            observed.reserve_attempts > 0
+                && observed.reserve_entries_requested >= observed.reserve_attempts
+        );
+        assert_eq!(observed.reserve_failures, 0);
+        assert_eq!(observed.cycles, 0);
+        assert!(!observed.overflow);
+        assert_eq!(work.state().lock().unwrap().capture_limit, 18 * 124);
+        work.admit_namespace(18 * 124)
+            .expect("inclusive actual bound");
+        assert!(
+            work.admit_namespace(1)
+                .unwrap_err()
+                .to_string()
+                .contains(super::BODY_WORK_EXCEEDED)
+        );
+        assert!(work.finish().is_err(), "same owner remains sticky");
+        let fresh =
+            super::ParseCaptureWork::for_document(&document, None, None, None, &[]).unwrap();
+        fresh.finish().unwrap();
+        document.body.content = vec![Arc::clone(&raw_a), Arc::clone(&raw_a)];
+        let shared =
+            super::ParseCaptureWork::for_document(&document, None, None, None, &[]).unwrap();
+        assert_eq!(shared.state().lock().unwrap().capture_limit, 6 * 124);
+        assert!(
+            super::BODY_HELD_OBSERVATION
+                .with(std::cell::Cell::get)
+                .repeated_owners
+                > 0
+        );
+        document.body.content = vec![
+            raw_a,
+            Arc::new(super::BodyContent::RawXml(Box::new(b"<x:a/>".to_vec()))),
+        ];
+        let separate =
+            super::ParseCaptureWork::for_document(&document, None, None, None, &[]).unwrap();
+        assert_eq!(separate.state().lock().unwrap().capture_limit, 12 * 124);
+        let field = crate::text::Field::new("PAGE", "scalar only");
+        let scalar = super::ParseCaptureWork::for_field(&field).unwrap();
+        assert_eq!(scalar.state().lock().unwrap().capture_limit, 0);
+        scalar.admit_namespace(0).unwrap();
+        assert!(scalar.admit_namespace(1).is_err());
+        let poison = super::ParseCaptureWork::for_field(&field).unwrap();
+        let _ = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            let _guard = poison.state().lock().unwrap();
+            panic!("controlled private Body mutex poison");
+        }));
+        assert!(
+            poison
+                .finish()
+                .unwrap_err()
+                .to_string()
+                .contains(super::BODY_WORK_UNAVAILABLE)
+        );
+        // Move this exact spent/refused numeric owner before constructing aliases.
+        let work = super::ParseCaptureWork::for_document(&document, None, None, None, &[]).unwrap();
+        work.admit_namespace(7).unwrap();
+        let expected_limit = work.state().lock().unwrap().capture_limit;
+        let data = serde_json::Value::Null;
+        let operation = super::ScopedWordOperation::with_template_word_inputs_with_body_work(
+            Vec::new(),
+            Vec::new(),
+            Vec::new(),
+            Vec::new(),
+            Vec::new(),
+            Vec::new(),
+            super::TemplateBodyInput { data: &data, work },
+        )
+        .unwrap();
+        let inherited = operation.body_capture_work();
+        assert!(operation.identity.inherited_model);
+        assert_eq!(
+            inherited.state().lock().unwrap().capture_limit,
+            expected_limit
+        );
+        assert_eq!(inherited.state().lock().unwrap().namespace_spent, 7);
+        let alias = operation.body_capture_work();
+        inherited.admit_namespace(expected_limit - 7).unwrap();
+        assert!(alias.admit_namespace(1).is_err());
+        assert!(inherited.finish().is_err());
+        let refused = super::ParseCaptureWork::for_field(&field).unwrap();
+        assert!(refused.admit_namespace(1).is_err());
+        let error = match super::ScopedWordOperation::with_template_word_inputs_with_body_work(
+            vec![("same", &b""[..]), ("same", &b""[..])],
+            Vec::new(),
+            Vec::new(),
+            Vec::new(),
+            Vec::new(),
+            Vec::new(),
+            super::TemplateBodyInput {
+                data: &data,
+                work: refused,
+            },
+        ) {
+            Ok(_) => panic!("duplicate original part must retain old constructor refusal"),
+            Err(error) => error,
+        };
+        assert_eq!(
+            error.to_string(),
+            "invalid value: duplicate original part name"
+        );
+        // N is namespace output only. Stored record/attribute bytes are
+        // separate held input and old capture work, never another N invoice.
+        for (record, namespace_bytes) in [
+            (
+                br#"<rdocxRootAttributes data-owner="B"/>"#.as_slice(),
+                0usize,
+            ),
+            (
+                br#"<rdocxRootAttributes xmlns:x="urn:i"/>"#.as_slice(),
+                7 + 4 + "urn:i".len(),
+            ),
+        ] {
+            let mut owner = super::CT_Document::new();
+            owner.body.root_attributes = Some(record.to_vec());
+            let capture =
+                super::ParseCaptureWork::for_document(&owner, None, None, None, &[]).unwrap();
+            assert_eq!(
+                capture.state().lock().unwrap().capture_limit,
+                record.len() * 124
+            );
+            owner.to_xml_with_body_work(&capture).unwrap();
+            assert_eq!(
+                capture.state().lock().unwrap().namespace_spent,
+                namespace_bytes
+            );
+            capture
+                .admit_namespace(record.len() * 124 - namespace_bytes)
+                .unwrap();
+            assert!(capture.admit_namespace(1).is_err());
+        }
+        let empty_document = super::CT_Document::new();
+        let mut output = quick_xml::Writer::new(Vec::new());
+        let owned = empty_document
+            .write_part_contents(
+                &mut output,
+                super::PartWrite::Whole,
+                &mut |_| {},
+                None,
+                None,
+            )
+            .unwrap()
+            .expect("independent writer returns actual owned model state");
+        assert_eq!(owned.state().lock().unwrap().capture_limit, 0);
+        owned.finish().unwrap();
+        let parent =
+            super::ParseCaptureWork::for_document(&empty_document, None, None, None, &[]).unwrap();
+        let mut output = quick_xml::Writer::new(Vec::new());
+        assert!(
+            empty_document
+                .write_part_contents(
+                    &mut output,
+                    super::PartWrite::Whole,
+                    &mut |_| {},
+                    None,
+                    Some(&parent),
+                )
+                .unwrap()
+                .is_none(),
+            "inherited writer must not create another account"
+        );
+        assert!(parent.admit_namespace(1).is_err());
+        assert_eq!(
+            empty_document
+                .to_xml_with_body_work(&parent)
+                .unwrap_err()
+                .to_string(),
+            "invalid value: Body raw namespace output exceeds admitted source work"
+        );
+        let mut bad_record = super::CT_Document::new();
+        bad_record.body.root_attributes = Some(b"<wrong/>".to_vec());
+        assert_eq!(
+            bad_record
+                .to_xml_with_body_work(&parent)
+                .unwrap_err()
+                .to_string(),
+            "invalid value: invalid retained Body root-attribute record"
+        );
+    }
+
+    fn fx405_read_table_sdt_with_parent(
+        owner: u8,
+        xml: &[u8],
+        capture: &super::ParseCaptureWork<'_>,
+    ) -> crate::Result<(usize, bool)> {
+        let mut reader = quick_xml::Reader::from_reader(xml);
+        let wanted = match owner {
+            0 => b"tc".as_slice(),
+            1 => b"tr".as_slice(),
+            2 => b"tbl".as_slice(),
+            _ => unreachable!("three actual table owner readers"),
+        };
+        let mut ancestors = Vec::new();
+        let (root, prefixes) = loop {
+            match reader.read_event()? {
+                quick_xml::events::Event::Start(root) => {
+                    let prefixes =
+                        crate::numbering::word_prefixes_at(&root, &ancestors, None)?.into_owned();
+                    if root.local_name().as_ref() == wanted {
+                        break (root, prefixes);
+                    }
+                    ancestors = prefixes;
+                }
+                quick_xml::events::Event::Eof => {
+                    return Err(crate::OxmlError::MissingElement("table owner start".into()));
+                }
+                _ => {}
+            }
+        };
+        let bindings = crate::numbering::namespace_bindings(&prefixes);
+        let mut context = super::WordParseContext {
+            cursor: None,
+            capture: Some(capture),
+        };
+        let (count, typed) = match owner {
+            0 => {
+                let cell = crate::table::CT_Tc::from_xml_with_prefixes_and_owner_bindings_at_depth_and_maps(
+                    &mut reader, &prefixes, &bindings, 0, Some(&root), Some(&mut context), None,
+                )?;
+                let controls = cell
+                    .content
+                    .iter()
+                    .filter_map(|child| match child {
+                        crate::table::CellContent::ContentControl(control) => Some(control),
+                        _ => None,
+                    })
+                    .collect::<Vec<_>>();
+                (
+                    controls.len(),
+                    controls.first().is_some_and(|control| {
+                        matches!(
+                            control.content.as_slice(),
+                            [crate::content_control::SdtContent::Paragraph(_)]
+                        )
+                    }),
+                )
+            }
+            1 => {
+                let row = crate::table::CT_Row::from_xml_with_prefixes_and_owner_bindings_at_depth_and_maps(
+                    &mut reader, &prefixes, &bindings, 0, Some(&root), Some(&mut context), None,
+                )?;
+                (
+                    row.content_controls.len(),
+                    row.content_controls.first().is_some_and(|(_, _, control)| {
+                        matches!(
+                            control.content.as_slice(),
+                            [crate::content_control::SdtContent::Cell(_)]
+                        )
+                    }),
+                )
+            }
+            2 => {
+                let table = crate::table::CT_Tbl::from_xml_with_prefixes_and_owner_bindings_at_depth_and_maps(
+                    &mut reader, &prefixes, &bindings, 0, Some(&root), Some(&mut context), None,
+                )?;
+                (
+                    table.content_controls.len(),
+                    table
+                        .content_controls
+                        .first()
+                        .is_some_and(|(_, _, control)| {
+                            matches!(
+                                control.content.as_slice(),
+                                [crate::content_control::SdtContent::Row(_)]
+                            )
+                        }),
+                )
+            }
+            _ => unreachable!("three actual table owner readers"),
+        };
+        assert!(
+            context.cursor.is_none(),
+            "namespace account does not create Source facts"
+        );
+        Ok((count, typed))
+    }
+
+    fn fx405_table_sdt_parent_case(owner: u8) {
+        let word = crate::namespace::W_NS;
+        let opaque = "urn:fx405:opaque";
+        let paragraph = "<q:p><q:r><q:t>paid</q:t></q:r></q:p>";
+        let (opening, closing, content) = match owner {
+            0 => ("<q:tbl", "</q:tc></q:tr></q:tbl>", paragraph.to_owned()),
+            1 => (
+                "<q:tbl",
+                "</q:tr></q:tbl>",
+                format!("<q:tc>{paragraph}</q:tc>"),
+            ),
+            2 => (
+                "<q:body",
+                "</q:tbl></q:body>",
+                format!("<q:tr><q:tc>{paragraph}</q:tc></q:tr>"),
+            ),
+            _ => unreachable!("three actual table owner readers"),
+        };
+        let descendants = match owner {
+            0 => "<q:tr><q:tc>",
+            1 => "<q:tr>",
+            2 => "<q:tbl>",
+            _ => unreachable!("three actual table owner readers"),
+        };
+        // The declarations belong to a real ancestor, not the retained target
+        // root, so all three old producer branches must actually insert them.
+        let xml = format!(
+            "{opening} xmlns:q=\"{word}\" xmlns:x=\"{opaque}\">{descendants}<q:sdt><q:sdtContent>{content}</q:sdtContent><x:opaque/></q:sdt>{closing}"
+        );
+        let declarations =
+            ("xmlns:q".len() + 4 + word.len()) + ("xmlns:x".len() + 4 + opaque.len());
+        // A genuine same-input initial admission supplies the existing parent.
+        // The selected parser deliberately has no constructor/source cursor.
+        let admitted = super::admit_word_source(xml.as_bytes(), &[], None, None).unwrap();
+        let capture = admitted.body_capture().expect("actual admitted parent");
+        assert_eq!(
+            fx405_read_table_sdt_with_parent(owner, xml.as_bytes(), &capture).unwrap(),
+            (1, true),
+            "paid positive must model the valid owner-specific SDT before any budget negative"
+        );
+        assert_eq!(
+            capture.state().lock().unwrap().namespace_spent,
+            declarations,
+            "both actual inherited declarations are paid at this producer"
+        );
+        capture.finish().unwrap();
+
+        let admitted = super::admit_word_source(xml.as_bytes(), &[], None, None).unwrap();
+        let capture = admitted.body_capture().expect("actual admitted parent");
+        let remaining = {
+            let state = capture.state().lock().unwrap();
+            assert!(!state.refused);
+            state
+                .capture_limit
+                .checked_sub(state.capture_baseline)
+                .unwrap()
+        };
+        assert!(remaining >= declarations);
+        capture.admit_namespace(remaining).unwrap();
+        assert!(
+            !capture.state().lock().unwrap().refused,
+            "exhausted is not yet sticky-refused"
+        );
+        let error = fx405_read_table_sdt_with_parent(owner, xml.as_bytes(), &capture).unwrap_err();
+        assert_eq!(
+            error.to_string(),
+            format!("invalid value: {}", super::BODY_WORK_EXCEEDED)
+        );
+        {
+            let state = capture.state().lock().unwrap();
+            assert!(state.refused);
+            assert_eq!(
+                state.namespace_spent, remaining,
+                "failed reservation does not debit past the limit"
+            );
+        }
+        let error = fx405_read_table_sdt_with_parent(owner, xml.as_bytes(), &capture).unwrap_err();
+        assert_eq!(
+            error.to_string(),
+            format!("invalid value: {}", super::BODY_WORK_EXCEEDED),
+            "another same-parent reader cannot reset sticky refusal"
+        );
+        assert!(capture.finish().is_err());
+    }
+
+    #[test]
+    fn fx405_cell_sdt_reader_keeps_cursor_none_body_parent() {
+        fx405_table_sdt_parent_case(0);
+    }
+
+    #[test]
+    fn fx405_row_sdt_reader_keeps_cursor_none_body_parent() {
+        fx405_table_sdt_parent_case(1);
+    }
+
+    #[test]
+    fn fx405_table_sdt_reader_keeps_cursor_none_body_parent() {
+        fx405_table_sdt_parent_case(2);
+    }
+
+    #[test]
+    fn fx405_ancestor_item_writer_keeps_current_parent_and_frames() {
+        let literal = br#"<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:x="urn:outer"><w:body><w:p xmlns:x="urn:inner"><w:r><w:t>held</w:t></w:r><x:opaque/></w:p></w:body></w:document>"#;
+        let document = super::CT_Document::from_xml(literal).unwrap();
+        let item = document.body.content.first().expect("actual paragraph");
+        assert!(matches!(item.as_ref(), super::BodyContent::Paragraph(_)));
+        let outer = vec![("x".to_owned(), "urn:outer".to_owned())];
+        let inner = vec![("x".to_owned(), "urn:inner".to_owned())];
+        for frames in [
+            vec![],
+            vec![outer.as_slice()],
+            vec![outer.as_slice(), inner.as_slice()],
+        ] {
+            let expected = document
+                .body_item_xml_with_ancestor_declarations(item, &frames)
+                .unwrap();
+            let capture =
+                super::ParseCaptureWork::for_document(&document, None, None, None, &[]).unwrap();
+            let actual = document
+                .body_item_xml_with_ancestor_declarations_and_body_work(item, &frames, &capture)
+                .unwrap();
+            assert_eq!(
+                actual, expected,
+                "same actual item and writer-time ancestor order"
+            );
+            capture.finish().unwrap();
+        }
+        assert_eq!(document.body.paragraphs().next().unwrap().text(), "held");
+        assert_eq!(
+            document.to_xml().unwrap(),
+            document.clone().to_xml().unwrap()
+        );
+    }
+
+    #[test]
+    fn fx405_body_metadata_lifecycle() {
+        let literal = br#"<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:k="urn:keep"><w:body k:body="B"><w:p><w:r><w:t>held</w:t></w:r></w:p></w:body></w:document>"#;
+        let mut document = super::CT_Document::from_xml(literal).expect("actual main Body input");
+        let held = document
+            .body
+            .root_attributes
+            .clone()
+            .expect("current Body record");
+        let cloned = document.clone();
+        assert_eq!(
+            cloned.body.root_attributes.as_deref(),
+            Some(held.as_slice())
+        );
+        let bytes = document.to_xml().expect("current Body full writer");
+        let reopened = super::CT_Document::from_xml(&bytes).expect("full reopen");
+        assert_eq!(reopened.body, document.body);
+        let (head, _) = document
+            .body_frame_xml()
+            .expect("current Body frame writer");
+        assert!(std::str::from_utf8(&head).unwrap().contains("k:body=\"B\""));
+        let mut writer = quick_xml::Writer::new(Vec::new());
+        document
+            .body
+            .to_xml(&mut writer)
+            .expect("standalone current Body");
+        assert!(
+            std::str::from_utf8(writer.get_ref())
+                .unwrap()
+                .contains("k:body=\"B\"")
+        );
+        let replacement = super::CT_Document::from_xml(br#"<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:k="urn:keep"><w:body k:body="C"/></w:document>"#).unwrap();
+        document.body.root_attributes = replacement.body.root_attributes;
+        assert_ne!(document.body, cloned.body);
+        assert!(
+            String::from_utf8(document.to_xml().unwrap())
+                .unwrap()
+                .contains("k:body=\"C\"")
+        );
+        document.body.root_attributes = None;
+        assert!(
+            !String::from_utf8(document.to_xml().unwrap())
+                .unwrap()
+                .contains("k:body=")
+        );
+        assert_eq!(document.body.paragraphs().next().unwrap().text(), "held");
+        let declarations = super::CT_Document::from_xml(br#"<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body xmlns:k="urn:only"/></w:document>"#).unwrap();
+        assert!(declarations.body.root_attributes.is_some());
+        assert_eq!(declarations.body.sect_pr, super::CT_Body::new().sect_pr);
+        let serialized = declarations.to_xml().unwrap();
+        assert!(
+            String::from_utf8(serialized.clone())
+                .unwrap()
+                .contains("xmlns:k=\"urn:only\"")
+        );
+        let reopened_declarations = super::CT_Document::from_xml(&serialized).unwrap();
+        assert_eq!(
+            reopened_declarations.body.root_attributes,
+            declarations.body.root_attributes
+        );
+        assert_eq!(
+            declarations.body.sect_pr.as_ref().unwrap().orientation,
+            Some(super::ST_PageOrientation::Portrait)
+        );
+        assert_eq!(
+            reopened_declarations
+                .body
+                .sect_pr
+                .as_ref()
+                .unwrap()
+                .orientation,
+            None
+        );
+        // The section reader now retains the physical page-size and margin
+        // leaves. A second publication preserves their bytes and Body metadata.
+        assert_eq!(
+            reopened_declarations.body.content,
+            declarations.body.content
+        );
+        assert_eq!(reopened_declarations.to_xml().unwrap(), serialized);
+        assert!(super::CT_Body::new().root_attributes.is_none());
     }
 
     #[test]
@@ -21574,7 +25663,7 @@ mod tests {
                 buffer.clear();
             }
             assert!(stack.is_empty());
-            let constructors = super::admit_original_capture_records(
+            let (constructors, _) = super::admit_original_capture_records(
                 super::WordXmlInput::Contiguous(raw),
                 prefixes,
                 None,
@@ -21599,11 +25688,19 @@ mod tests {
             );
             eprintln!("FRAME_OUTCOME {index} {actual:?}");
             let pieces = raw.chunks(1).collect::<Vec<_>>();
-            let piecewise = super::admit_word_input(
+            let (piece_constructors, _) = super::admit_original_capture_records(
+                super::WordXmlInput::pieces(&pieces),
+                prefixes,
+                None,
+                *consumed,
+            )
+            .unwrap();
+            let piecewise = super::admit_word_input_classified(
                 super::WordXmlInput::pieces(&pieces),
                 prefixes,
                 *consumed,
                 None,
+                std::sync::Arc::new(piece_constructors),
             );
             assert_eq!(format!("{piecewise:?}"), format!("{actual:?}"));
         }
@@ -21999,6 +26096,7 @@ mod tests {
                 Some(&mut operation.field_work),
                 None,
                 None,
+                None,
             )
             .unwrap()
             .unwrap();
@@ -22127,6 +26225,7 @@ mod tests {
             Some(&mut operation.field_work),
             Some(&mut outer_maps),
             None,
+            None,
         )
         .unwrap()
         .unwrap();
@@ -22145,6 +26244,7 @@ mod tests {
             &["w".into()],
             Some(&input),
             Some(&mut operation.field_work),
+            None,
             None,
             None,
         )
@@ -22384,6 +26484,7 @@ mod tests {
             Some(&mut operation.field_work),
             Some(&mut child_maps),
             None,
+            None,
         )
         .unwrap()
         .unwrap();
@@ -22402,6 +26503,7 @@ mod tests {
             &["w".into()],
             Some(&child_input),
             Some(&mut operation.field_work),
+            None,
             None,
             None,
         )
@@ -22461,6 +26563,7 @@ mod tests {
                     Some(&input),
                     None,
                     Some(&mut maps),
+                    None,
                     None
                 )
                 .unwrap()
@@ -22495,6 +26598,7 @@ mod tests {
                 Some(&input),
                 None,
                 Some(&mut maps),
+                None,
                 None,
             );
             if depth == 1 {
@@ -22906,7 +27010,7 @@ mod tests {
             .unwrap()
             .with_source_map(super::WordSourceMap::original_part(7, 100..100 + xml.len()))
             .unwrap();
-        let mut cursor = admitted
+        let cursor = admitted
             .controls_for(xml.as_bytes())
             .with_field_origins(std::sync::Arc::clone(&operation.field_origins), true);
         let mut reader = quick_xml::Reader::from_reader(xml.as_bytes());
@@ -22919,6 +27023,11 @@ mod tests {
             ("w".to_owned(), "urn:foreign".to_owned()),
         ];
         let mut maps = WordBlockSourceMaps::default();
+        let capture = admitted.body_capture().unwrap();
+        let mut parse_context = super::WordParseContext {
+            cursor: Some(cursor),
+            capture: Some(&capture),
+        };
         let table =
             crate::table::CT_Tbl::from_xml_with_prefixes_and_owner_bindings_at_depth_and_maps(
                 &mut reader,
@@ -22926,7 +27035,7 @@ mod tests {
                 &bindings,
                 0,
                 Some(&root),
-                Some(&mut cursor),
+                Some(&mut parse_context),
                 Some(&mut maps),
             )
             .unwrap();
@@ -23066,6 +27175,7 @@ mod tests {
             &bindings,
             None,
             Some(std::sync::Arc::new(original.clone())),
+            None,
         )
         .unwrap();
         let map = mapped.unwrap();
@@ -23090,12 +27200,14 @@ mod tests {
             &[],
             None,
             Some(std::sync::Arc::new(original.clone())),
+            None,
         )
         .unwrap();
         assert_eq!(same, raw);
         assert_eq!(*same_map.unwrap(), original);
         let (unproved, absent) =
-            crate::text::raw_with_external_bindings_and_map(raw, &bindings, None, None).unwrap();
+            crate::text::raw_with_external_bindings_and_map(raw, &bindings, None, None, None)
+                .unwrap();
         assert_eq!(unproved, closed);
         assert!(
             absent.is_none(),
@@ -23645,6 +27757,7 @@ mod tests {
         let mut raw = source.as_bytes().to_vec();
         let before = raw.clone();
         let event = std::cell::Cell::new(false);
+        let body_capture = operation.body_capture_work();
         let result = crate::placeholder::try_replace_in_block_with_constructors_in(
             &mut raw,
             None,
@@ -23658,6 +27771,7 @@ mod tests {
                 source.source_map,
             )),
             Some(crate::placeholder::ScopedLiteralContext {
+                capture: &body_capture,
                 work: &mut operation.field_work,
                 delivered: &event,
                 initial_delivery: true,
@@ -24047,7 +28161,7 @@ mod tests {
         let ingress = operation.field_work.original_input_state_for_test();
         outer.cached_field_mut(0).unwrap().cached_result = "changed".into();
         outer
-            .normalize_cached_result_owner_in(&mut operation.field_work)
+            .normalize_cached_result_owner_in(&mut operation.field_work, None)
             .unwrap();
         let child = outer.cached_fields_in_source_order()[1];
         let registry = operation.field_origins.lock().unwrap();
@@ -24135,26 +28249,35 @@ mod tests {
             .write_xml_core_in(
                 &mut writer,
                 None,
-                crate::text::XmlWriteRole::Source,
-                None,
+                &crate::text::PropertyReplayContext {
+                    role: crate::text::XmlWriteRole::Source,
+                    original: None,
+                    foreign_word_namespace: None,
+                    emission: None,
+                    capture: None,
+                },
                 &mut operation.field_work,
-                None,
             )
             .unwrap();
         let (bytes, map) = writer.into_inner().into_mapped_parts();
         let mapped =
             super::WordFieldInput::produced(map, std::sync::Arc::clone(&operation.field_origins));
-        let mut cursor = mapped.cursor(&bytes).unwrap();
+        let cursor = mapped.cursor(&bytes).unwrap();
         let mut reader = quick_xml::Reader::from_reader(bytes.as_slice());
         let quick_xml::events::Event::Start(root) = reader.read_event().unwrap() else {
             panic!("paragraph root");
+        };
+        let capture = operation.body_capture_work();
+        let mut parse_context = super::WordParseContext {
+            cursor: Some(cursor),
+            capture: Some(&capture),
         };
         let reopened = crate::text::CT_P::from_xml_with_revision_facts(
             &mut reader,
             &["w".to_owned()],
             Some(&root),
             None,
-            Some(&mut cursor),
+            Some(&mut parse_context),
             None,
             None,
         )
@@ -24473,10 +28596,14 @@ mod tests {
         revision
             .write_xml_role_in(
                 &mut writer,
-                XmlWriteRole::Source,
-                Some(&destination),
+                &crate::text::PropertyReplayContext {
+                    role: XmlWriteRole::Source,
+                    original: Some(&destination),
+                    foreign_word_namespace: None,
+                    emission: Some(&emission),
+                    capture: None,
+                },
                 lease.work,
-                Some(&emission),
             )
             .unwrap();
         writer
@@ -25032,7 +29159,7 @@ mod tests {
             let mut pool = super::CaptureDeclarations::default();
             let closure = super::FragmentNamespaceClosure::read(xml, &scope, &mut pool).unwrap();
             assert_eq!(closure.bytes, expected.len() - xml.len());
-            assert_eq!(closure.write(xml, &pool).unwrap(), expected);
+            assert_eq!(closure.write(xml, &pool, None).unwrap(), expected);
             assert_eq!(super::close_content_fragment_namespaces(xml, &scope).unwrap(), expected);
             assert_eq!(super::close_content_fragment_namespaces(expected, &scope).unwrap(), expected);
         }
@@ -25987,6 +30114,7 @@ mod tests {
                         raw.as_bytes().to_vec(),
                         &[],
                         false,
+                        None,
                         None
                     )
                     .unwrap()
@@ -26314,6 +30442,7 @@ mod tests {
                             &scope,
                             false,
                             None,
+                            None,
                         )
                         .unwrap()
                     };
@@ -26563,7 +30692,11 @@ mod tests {
         let source = "<w:body><w:sdt><w:sdtContent><w:p><q:sdt><q:sdtContent><q:r><q:rPr><q:sz q:val=\"bad\"/></q:rPr></q:r></q:sdtContent></q:sdt></w:p></w:sdtContent></w:sdt></w:body>";
         let admitted = super::admit_word_source(source.as_bytes(), &prefixes, None, None).unwrap();
         assert!(!admitted.projected_aliases);
-        let mut controls = admitted.controls();
+        let capture = admitted.body_capture().unwrap();
+        let mut controls = super::WordParseContext {
+            cursor: Some(admitted.controls()),
+            capture: Some(&capture),
+        };
         let bindings = crate::numbering::namespace_bindings(&prefixes);
         let mut reader = quick_xml::Reader::from_reader(source.as_bytes());
         reader.read_event().unwrap();
@@ -29200,7 +33333,7 @@ mod tests {
             );
             crate::text::PARSED_RUN_CONSTRUCTIONS.set(0);
             assert!(
-                crate::text::parse_simple_field(raw.as_bytes(), &[], None)
+                crate::text::parse_simple_field(raw.as_bytes(), &[], None, None)
                     .unwrap()
                     .is_none(),
                 "actual missing-header factory returns None before its cache"
@@ -29232,7 +33365,7 @@ mod tests {
             "<w:fldSimple xmlns:w=\"{word}\" xmlns:x=\"{uri}\" w:instr=\"PAGE\">{wide}</w:fldSimple>"
         );
         assert!(
-            crate::text::parse_simple_field(raw.as_bytes(), &[], None)
+            crate::text::parse_simple_field(raw.as_bytes(), &[], None, None)
                 .unwrap()
                 .is_some(),
             "valid flat cache really is typed"
@@ -30436,6 +34569,7 @@ mod tests {
             [(256, 32, true), (257, 32, false), (256, 33, false)]
         {
             let body = super::CT_Body {
+                root_attributes: None,
                 content: vec![
                     std::sync::Arc::new(super::BodyContent::ContentControl(Box::new(controls(
                         weighted,
@@ -30456,6 +34590,7 @@ mod tests {
             }
         }
         let body = super::CT_Body {
+            root_attributes: None,
             content: vec![
                 std::sync::Arc::new(super::BodyContent::ContentControl(Box::new(controls(200)))),
                 std::sync::Arc::new(super::BodyContent::ContentControl(Box::new(controls(200)))),
@@ -31582,6 +35717,7 @@ mod tests {
                 &malformed.extra_xml[index],
                 None,
                 crate::text::XmlWriteRole::Publication,
+                None,
             )
             .unwrap_err();
         let before = malformed.clone();
@@ -34515,7 +38651,15 @@ mod tests {
         assert_eq!(repeated.attributes, work.attributes);
         assert_eq!(repeated.namespaces, work.namespaces);
         assert_eq!(repeated.needed, work.needed);
-        work.admit(source.len(), &pool).unwrap();
+        let body_seed = work.admit(source.len(), &pool).unwrap();
+        assert_eq!(body_seed.capture_baseline, work.needed);
+        assert_eq!(
+            body_seed.capture_limit,
+            crate::text::retained_owner_work(source.len(), &[], work.current_bytes(&pool).unwrap())
+                .unwrap()
+        );
+        assert_eq!(body_seed.namespace_spent, 0);
+        assert!(!body_seed.refused);
     }
 
     #[test]
@@ -34751,11 +38895,11 @@ mod tests {
         let control = CT_Sdt::from_xml(&mut reader, &start).unwrap();
         assert_eq!(control.original_resource_runs().count(), count);
         let body = super::CT_Body {
+            root_attributes: None,
             content: vec![std::sync::Arc::new(super::BodyContent::ContentControl(
                 Box::new(control),
             ))],
             sect_pr: None,
-            root_attributes: None,
         };
         let data = serde_json::Value::Null;
         TEMPLATE_RETAINED_SOURCE_PROBES.set(0);
@@ -34804,11 +38948,11 @@ mod tests {
         };
         text.text = "current".to_owned();
         let body = super::CT_Body {
+            root_attributes: None,
             content: vec![std::sync::Arc::new(super::BodyContent::ContentControl(
                 Box::new(control),
             ))],
             sect_pr: None,
-            root_attributes: None,
         };
         let super::BodyContent::ContentControl(control) = body.content[0].as_ref() else {
             unreachable!()
@@ -34868,13 +39012,13 @@ mod tests {
         let alias = body.clone();
         assert!(std::sync::Arc::ptr_eq(&alias.content[0], &body.content[0]));
         let cloned = super::CT_Body {
+            root_attributes: body.root_attributes.clone(),
             content: body
                 .content
                 .iter()
                 .map(|item| std::sync::Arc::new(super::BodyContent::clone(item)))
                 .collect(),
             sect_pr: body.sect_pr.clone(),
-            root_attributes: body.root_attributes.clone(),
         };
         let super::BodyContent::ContentControl(cloned) = cloned.content[0].as_ref() else {
             unreachable!()
@@ -35708,6 +39852,7 @@ mod tests {
                 None,
                 None,
                 None,
+                None,
             )
             .unwrap();
             assert_eq!(result.is_some(), expected);
@@ -35755,6 +39900,7 @@ mod tests {
             Some(&mut operation.field_work),
             None,
             None,
+            None,
         )
         .unwrap()
         .unwrap();
@@ -35788,6 +39934,7 @@ mod tests {
             raw.as_bytes(),
             &["w".into()],
             Some(&input),
+            None,
             None,
             None,
             None,
@@ -35848,6 +39995,7 @@ mod tests {
                 raw.as_bytes(),
                 &["w".into()],
                 Some(&input),
+                None,
                 None,
                 None,
                 None,
@@ -36850,16 +40998,23 @@ mod tests {
                     })
                     .unwrap();
                 frozen.cached_result = "A&\tB".into();
-                let mut operation = super::ScopedWordOperation::with_template_word_inputs(
-                    Vec::new(),
-                    Vec::new(),
-                    Vec::new(),
-                    Vec::new(),
-                    vec![&frozen],
-                    Vec::new(),
-                    &data,
-                )
-                .unwrap();
+                let mut operation =
+                    super::ScopedWordOperation::with_template_word_inputs_with_body_work(
+                        Vec::new(),
+                        Vec::new(),
+                        Vec::new(),
+                        Vec::new(),
+                        vec![&frozen],
+                        Vec::new(),
+                        super::TemplateBodyInput {
+                            data: &data,
+                            work: super::acquire_model_capture(&[super::HeldModelInput::Word(
+                                super::WordOwner::Field(&frozen),
+                            )])
+                            .unwrap(),
+                        },
+                    )
+                    .unwrap();
                 let prepared = operation
                     .prepare_template_field(&frozen, &frozen, true)
                     .unwrap();
@@ -36952,16 +41107,23 @@ mod tests {
                 })
                 .unwrap();
             frozen.set_locked(Some(true));
-            let mut operation = super::ScopedWordOperation::with_template_word_inputs(
-                Vec::new(),
-                Vec::new(),
-                Vec::new(),
-                Vec::new(),
-                vec![&frozen],
-                Vec::new(),
-                &data,
-            )
-            .unwrap();
+            let mut operation =
+                super::ScopedWordOperation::with_template_word_inputs_with_body_work(
+                    Vec::new(),
+                    Vec::new(),
+                    Vec::new(),
+                    Vec::new(),
+                    vec![&frozen],
+                    Vec::new(),
+                    super::TemplateBodyInput {
+                        data: &data,
+                        work: super::acquire_model_capture(&[super::HeldModelInput::Word(
+                            super::WordOwner::Field(&frozen),
+                        )])
+                        .unwrap(),
+                    },
+                )
+                .unwrap();
             let mut run = CT_R::new("");
             run.content = vec![RunContent::Field(frozen.clone())];
             let mut paragraph = CT_P::new();
@@ -37060,16 +41222,23 @@ mod tests {
                     .unwrap();
                 frozen.cached_result = "A&\tB".into(); // Genuine incoming scalar before operation freeze.
                 frozen.set_locked(locked);
-                let mut operation = super::ScopedWordOperation::with_template_word_inputs(
-                    Vec::new(),
-                    Vec::new(),
-                    Vec::new(),
-                    Vec::new(),
-                    vec![&frozen],
-                    Vec::new(),
-                    &data,
-                )
-                .unwrap();
+                let mut operation =
+                    super::ScopedWordOperation::with_template_word_inputs_with_body_work(
+                        Vec::new(),
+                        Vec::new(),
+                        Vec::new(),
+                        Vec::new(),
+                        vec![&frozen],
+                        Vec::new(),
+                        super::TemplateBodyInput {
+                            data: &data,
+                            work: super::acquire_model_capture(&[super::HeldModelInput::Word(
+                                super::WordOwner::Field(&frozen),
+                            )])
+                            .unwrap(),
+                        },
+                    )
+                    .unwrap();
                 let prepared = operation
                     .prepare_template_field(&frozen, &frozen, false)
                     .unwrap();
@@ -37963,14 +42132,18 @@ mod tests {
             unreachable!()
         };
         let data = serde_json::Value::Null;
-        let mut operation = super::ScopedWordOperation::with_template_word_inputs(
+        let mut operation = super::ScopedWordOperation::with_template_word_inputs_with_body_work(
             Vec::new(),
             vec![&frozen],
             Vec::new(),
             vec![frozen_text],
             Vec::new(),
             Vec::new(),
-            &data,
+            super::TemplateBodyInput {
+                data: &data,
+                work: super::acquire_model_capture(&[super::HeldModelInput::Footnotes(&notes)])
+                    .unwrap(),
+            },
         )
         .unwrap();
         for endnotes in [false, true] {
@@ -38454,18 +42627,23 @@ mod tests {
                 .unwrap(),
         )
         .unwrap();
-        let mut cursor = admitted
+        let cursor = admitted
             .controls_for(xml.as_bytes())
             .with_field_origins(std::sync::Arc::clone(&operation.field_origins), true);
         let mut child = crate::text::WordBlockSourceMaps {
             collect_word_texts: true,
             ..Default::default()
         };
+        let capture = operation.body_capture_work();
+        let mut parse_context = super::WordParseContext {
+            cursor: Some(cursor),
+            capture: Some(&capture),
+        };
         let control = crate::content_control::CT_Sdt::from_raw_with_mapped_context_and_maps(
             xml.as_bytes(),
             &[],
             crate::content_control::SdtOwner::Standalone,
-            Some(&mut cursor),
+            Some(&mut parse_context),
             Some(std::sync::Arc::clone(&admitted.source_map)),
             Some(&mut child),
         )
@@ -38753,20 +42931,28 @@ mod tests {
         let frozen = Field::new("CUSTOM", "cache");
         let data = serde_json::Value::Null;
         for endnotes in [false, true] {
-            let mut operation = super::ScopedWordOperation::with_template_word_inputs(
-                Vec::new(),
-                Vec::new(),
-                Vec::new(),
-                Vec::new(),
-                vec![&frozen],
-                Vec::new(),
-                &data,
-            )
-            .unwrap();
+            let mut paragraph = CT_P::from_xml_fragment(br#"<w:p xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:w14="http://schemas.microsoft.com/office/word/2010/wordml" w14:paraId="1234"/>"#).unwrap();
+            let mut operation =
+                super::ScopedWordOperation::with_template_word_inputs_with_body_work(
+                    Vec::new(),
+                    Vec::new(),
+                    Vec::new(),
+                    Vec::new(),
+                    vec![&frozen],
+                    Vec::new(),
+                    super::TemplateBodyInput {
+                        data: &data,
+                        work: super::acquire_model_capture(&[
+                            super::HeldModelInput::Word(super::WordOwner::Field(&frozen)),
+                            super::HeldModelInput::Word(super::WordOwner::Paragraph(&paragraph)),
+                        ])
+                        .unwrap(),
+                    },
+                )
+                .unwrap();
             let prepared = operation
                 .prepare_template_field(&frozen, &frozen, true)
                 .unwrap();
-            let mut paragraph = CT_P::from_xml_fragment(br#"<w:p xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:w14="http://schemas.microsoft.com/office/word/2010/wordml" w14:paraId="1234"/>"#).unwrap();
             let mut run = CT_R::new("");
             run.content = vec![RunContent::Field(prepared)];
             paragraph.runs.push(run);
@@ -38788,6 +42974,67 @@ mod tests {
             assert_eq!(source.as_bytes(), expected);
             assert!(!source.current_publication().fields.is_empty());
             assert_eq!(source.word_events.len(), 1);
+        }
+    }
+
+    #[test]
+    fn fx405_scoped_w14_publication_spends_the_original_template_budget() {
+        let data = serde_json::Value::Null;
+        let xml = format!(
+            r#"<w:document xmlns:w="{}"><w:body><w:p w14:paraId="1"/></w:body></w:document>"#,
+            crate::namespace::W_NS
+        );
+        let (_, declaration) = crate::text::plan_w14_on_part_root(xml.as_bytes())
+            .unwrap()
+            .unwrap();
+        for remaining in [declaration.len(), declaration.len() - 1] {
+            let raw = std::sync::Arc::new(xml.as_bytes().to_vec());
+            let work = super::ParseCaptureWork::for_document(
+                &super::CT_Document::new(),
+                None,
+                None,
+                None,
+                &[&raw],
+            )
+            .unwrap();
+            let limit = raw.len() * (crate::namespace::W_NS.len() + 64);
+            work.admit_namespace(limit - remaining).unwrap();
+            let mut operation =
+                super::ScopedWordOperation::with_template_word_inputs_with_body_work(
+                    vec![("document", raw.as_slice())],
+                    Vec::new(),
+                    Vec::new(),
+                    Vec::new(),
+                    Vec::new(),
+                    Vec::new(),
+                    super::TemplateBodyInput { data: &data, work },
+                )
+                .unwrap();
+            let observer = operation.body_capture_work();
+            let source = operation
+                .compose_sources(&[(None, 0..0, raw.as_slice())])
+                .unwrap();
+            let no_op = operation
+                .compose_sources(&[(None, 0..0, b"<root/>")])
+                .unwrap();
+            let result = operation.declare_source_w14_on_root(source);
+            if remaining == declaration.len() {
+                let published = result.unwrap();
+                assert!(
+                    std::str::from_utf8(published.as_bytes())
+                        .unwrap()
+                        .contains(&declaration)
+                );
+                assert_eq!(observer.state().lock().unwrap().namespace_spent, limit);
+                operation.declare_source_w14_on_root(no_op).unwrap();
+                observer.finish().unwrap();
+            } else {
+                assert!(
+                    matches!(result, Err(ref error) if error.to_string().contains(super::BODY_WORK_EXCEEDED))
+                );
+                assert!(operation.declare_source_w14_on_root(no_op).is_err());
+                assert!(observer.finish().is_err());
+            }
         }
     }
 
@@ -38819,14 +43066,18 @@ mod tests {
             unreachable!()
         };
         let data = serde_json::Value::Null;
-        let mut operation = super::ScopedWordOperation::with_template_word_inputs(
+        let mut operation = super::ScopedWordOperation::with_template_word_inputs_with_body_work(
             Vec::new(),
             vec![&frozen],
             Vec::new(),
             Vec::new(),
             vec![frozen_field],
             Vec::new(),
-            &data,
+            super::TemplateBodyInput {
+                data: &data,
+                work: super::acquire_model_capture(&[super::HeldModelInput::Document(&document)])
+                    .unwrap(),
+            },
         )
         .unwrap();
         let source = operation
@@ -38901,20 +43152,115 @@ mod tests {
                     r#"<q:document xmlns:q="{namespace}"{root}><q:body>{body}</q:body></q:document>"#
                 );
                 let xml = [prefix, xml.as_bytes()].concat();
-                let mut expected = xml.clone();
+                let original = std::sync::Arc::new(xml);
+                let data = serde_json::Value::Null;
+                let work =
+                    super::acquire_model_capture(&[super::HeldModelInput::SharedRaw(&original)])
+                        .unwrap();
+                let expected_limit = original
+                    .len()
+                    .checked_mul(crate::namespace::W_NS.len() + 64)
+                    .unwrap();
+                let before_move = {
+                    let state = work.state().lock().unwrap();
+                    assert_eq!(
+                        (
+                            state.capture_baseline,
+                            state.capture_limit,
+                            state.namespace_spent,
+                            state.refused
+                        ),
+                        (0, expected_limit, 0, false)
+                    );
+                    (
+                        state.capture_baseline,
+                        state.capture_limit,
+                        state.namespace_spent,
+                        state.refused,
+                    )
+                };
+                let acquired = super::BODY_HELD_OBSERVATION
+                    .with(std::cell::Cell::get)
+                    .owner_attempts;
+                let mut operation =
+                    super::ScopedWordOperation::with_template_word_inputs_with_body_work(
+                        vec![("word/document.xml", original.as_slice())],
+                        Vec::new(),
+                        Vec::new(),
+                        Vec::new(),
+                        Vec::new(),
+                        vec![original.as_slice()],
+                        super::TemplateBodyInput { data: &data, work },
+                    )
+                    .unwrap();
+                assert_eq!(
+                    super::BODY_HELD_OBSERVATION
+                        .with(std::cell::Cell::get)
+                        .owner_attempts,
+                    acquired,
+                    "the actual Owned move does not reacquire a model root"
+                );
+                let capture = operation.body_capture_work();
+                assert!(operation.identity.inherited_model);
+                let super::ParseCaptureOwner::Scoped(identity) = &capture.owner else {
+                    panic!("actual scoped Body alias");
+                };
+                assert!(std::sync::Arc::ptr_eq(identity, &operation.identity));
+                let limit = {
+                    let state = capture.state().lock().unwrap();
+                    assert_eq!(
+                        (
+                            state.capture_baseline,
+                            state.capture_limit,
+                            state.namespace_spent,
+                            state.refused
+                        ),
+                        before_move
+                    );
+                    assert_eq!(
+                        (state.capture_baseline, state.namespace_spent, state.refused),
+                        (0, 0, false)
+                    );
+                    assert!(
+                        state.capture_limit >= (crate::namespace::W_NS.len() + 64) * original.len()
+                    );
+                    assert!(state.capture_limit >= 65);
+                    state.capture_limit
+                };
+                let mut expected = original.as_ref().clone();
                 crate::text::declare_w14_on_part_root(&mut expected).unwrap();
-                let mut operation = super::ScopedWordOperation::new(&xml);
-                let source = operation.compose_sources(&[(None, 0..0, &xml)]).unwrap();
+                let source = operation
+                    .compose_sources(&[(None, 0..0, original.as_slice())])
+                    .unwrap();
                 let pointer = source.bytes.as_ptr();
                 let state = operation.field_work.original_input_state_for_test();
+                let pair = super::W14_DECLARATION_OBSERVATION.get();
+                let materials = super::SOURCE_MATERIALIZATION_COUNT.get();
                 let source = operation.declare_source_w14_on_root(source).unwrap();
+                let after = super::W14_DECLARATION_OBSERVATION.get();
+                assert_eq!(
+                    (after.0 - pair.0, after.1 - pair.1),
+                    if insert { (1, 1) } else { (0, 0) }
+                );
+                assert_eq!(
+                    super::SOURCE_MATERIALIZATION_COUNT.get() - materials,
+                    usize::from(insert)
+                );
+                let body_state = capture.state().lock().unwrap();
+                assert_eq!(body_state.capture_limit, limit);
+                assert_eq!(body_state.capture_baseline, 0);
+                assert_eq!(body_state.namespace_spent, if insert { 65 } else { 0 });
+                assert!(!body_state.refused);
+                drop(body_state);
                 assert_eq!(source.as_bytes(), expected);
-                assert_eq!(source.as_bytes().len() > xml.len(), insert);
+                assert_eq!(source.as_bytes().len() > original.len(), insert);
                 assert_eq!(operation.field_work.original_input_state_for_test(), state);
                 if !insert {
                     assert_eq!(source.bytes.as_ptr(), pointer);
                 } else {
-                    let declaration = crate::text::plan_w14_on_part_root(&xml).unwrap().unwrap();
+                    let declaration = crate::text::plan_w14_on_part_root(original.as_slice())
+                        .unwrap()
+                        .unwrap();
                     let at = declaration.0;
                     let generated = source
                         .source_map
@@ -39668,6 +44014,7 @@ mod tests {
                 None,
                 None,
                 None,
+                None,
             )
             .unwrap();
             assert_eq!(parsed.is_some(), valid);
@@ -39895,6 +44242,7 @@ mod tests {
             None,
             Some(&input),
             Some(&mut fact),
+            None,
         )
         .unwrap();
         assert_eq!(run.properties.unwrap().style_id.as_deref(), Some("new"));
@@ -39927,6 +44275,7 @@ mod tests {
                 None,
                 Some(&input),
                 Some(&mut fact),
+                None,
             )
             .is_err()
         );

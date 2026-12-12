@@ -96,17 +96,48 @@ impl CT_Footnotes {
 
     /// Parse from XML bytes (the content of footnotes.xml).
     pub fn from_xml(xml: &[u8]) -> Result<Self> {
+        Self::from_xml_in(xml, None)
+    }
+
+    #[doc(hidden)]
+    pub fn from_xml_with_body_work(
+        xml: &[u8],
+        capture: &crate::document::ParseCaptureWork<'_>,
+    ) -> Result<Self> {
+        Self::from_xml_in(xml, Some(capture))
+    }
+
+    fn from_xml_in(
+        xml: &[u8],
+        inherited: Option<&crate::document::ParseCaptureWork<'_>>,
+    ) -> Result<Self> {
         let admitted = crate::document::admit_reader_source(
             xml,
             crate::document::WordSourceReader::Part(crate::document::PartReaderKind::Notes),
         )?;
-        let mut controls = admitted.controls_for(xml);
-        Self::from_xml_with_read_output(xml, &mut controls, None)
+        let initial = if inherited.is_none() {
+            admitted.body_capture()
+        } else {
+            None
+        };
+        let capture = inherited.or(initial.as_ref()).ok_or_else(|| {
+            crate::OxmlError::InvalidValue("Body raw namespace accounting state unavailable".into())
+        })?;
+        let mut context = crate::document::WordParseContext {
+            cursor: Some(admitted.controls_for(xml)),
+            capture: Some(capture),
+        };
+        let parsed = Self::from_xml_with_read_output(xml, &mut context, None)?;
+        capture.admit_namespace(0)?;
+        if let Some(initial) = &initial {
+            initial.finish()?;
+        }
+        Ok(parsed)
     }
 
     pub(crate) fn from_xml_with_read_output(
         xml: &[u8],
-        controls: &mut crate::document::ControlSourceCursor<'_>,
+        context: &mut crate::document::WordParseContext<'_, '_>,
         read_output: Option<&mut Vec<Vec<(usize, crate::text::WordBlockSourceMaps)>>>,
     ) -> Result<Self> {
         let mut retained_reads = Vec::new();
@@ -164,7 +195,7 @@ impl CT_Footnotes {
                         let paragraphs = parse_footnote_content(
                             &mut reader,
                             &prefixes,
-                            controls,
+                            context,
                             read_output.as_ref().map(|_| &mut reads),
                         )?;
                         retained_reads.push(reads);
@@ -189,6 +220,9 @@ impl CT_Footnotes {
             buf.clear();
         }
 
+        if let Some(capture) = context.capture {
+            capture.admit_namespace(0)?;
+        }
         if let Some(output) = read_output {
             *output = retained_reads;
         }
@@ -197,19 +231,47 @@ impl CT_Footnotes {
 
     /// Serialize to XML bytes as footnotes.
     pub fn to_xml_footnotes(&self) -> Result<Vec<u8>> {
-        self.to_xml_root("w:footnotes", "w:footnote")
+        self.to_xml_root("w:footnotes", "w:footnote", None)
+    }
+
+    #[doc(hidden)]
+    pub fn to_xml_footnotes_with_body_work(
+        &self,
+        capture: &crate::document::ParseCaptureWork<'_>,
+    ) -> Result<Vec<u8>> {
+        self.to_xml_root("w:footnotes", "w:footnote", Some(capture))
     }
 
     /// Serialize to XML bytes as endnotes.
     pub fn to_xml_endnotes(&self) -> Result<Vec<u8>> {
-        self.to_xml_root("w:endnotes", "w:endnote")
+        self.to_xml_root("w:endnotes", "w:endnote", None)
     }
 
-    fn to_xml_root(&self, root_tag: &str, item_tag: &str) -> Result<Vec<u8>> {
+    #[doc(hidden)]
+    pub fn to_xml_endnotes_with_body_work(
+        &self,
+        capture: &crate::document::ParseCaptureWork<'_>,
+    ) -> Result<Vec<u8>> {
+        self.to_xml_root("w:endnotes", "w:endnote", Some(capture))
+    }
+
+    fn to_xml_root(
+        &self,
+        root_tag: &str,
+        item_tag: &str,
+        capture: Option<&crate::document::ParseCaptureWork<'_>>,
+    ) -> Result<Vec<u8>> {
         let mut writer = Writer::new(Vec::new());
-        self.write_xml_root_in(&mut writer, root_tag, item_tag, None)?;
+        self.write_xml_root_in(&mut writer, root_tag, item_tag, None, capture)?;
         let mut xml = writer.into_inner();
-        declare_w14_on_part_root(&mut xml)?;
+        if let Some(capture) = capture {
+            crate::text::declare_w14_on_part_root_with_body_work(&mut xml, capture)?;
+        } else {
+            declare_w14_on_part_root(&mut xml)?;
+        }
+        if let Some(capture) = capture {
+            capture.admit_namespace(0)?;
+        }
         Ok(xml)
     }
 
@@ -219,6 +281,7 @@ impl CT_Footnotes {
         root_tag: &str,
         item_tag: &str,
         work: Option<&mut crate::text::WordOperationWork>,
+        capture: Option<&crate::document::ParseCaptureWork<'_>>,
     ) -> Result<()> {
         Self::write_notes_root_in(
             &self.footnotes.iter().collect::<Vec<_>>(),
@@ -226,6 +289,7 @@ impl CT_Footnotes {
             root_tag,
             item_tag,
             work,
+            capture,
         )
     }
 
@@ -235,6 +299,7 @@ impl CT_Footnotes {
         root_tag: &str,
         item_tag: &str,
         mut work: Option<&mut crate::text::WordOperationWork>,
+        capture: Option<&crate::document::ParseCaptureWork<'_>>,
     ) -> Result<()> {
         for note in notes {
             for paragraph in &note.paragraphs {
@@ -273,11 +338,17 @@ impl CT_Footnotes {
                     p.write_xml_core_in(
                         writer,
                         None,
-                        crate::text::XmlWriteRole::Publication,
-                        None,
+                        &crate::text::PropertyReplayContext {
+                            role: crate::text::XmlWriteRole::Publication,
+                            original: None,
+                            foreign_word_namespace: None,
+                            emission: None,
+                            capture,
+                        },
                         work,
-                        None,
                     )?;
+                } else if let Some(capture) = capture {
+                    p.to_xml_with_body_work(writer, capture)?;
                 } else {
                     p.to_xml(writer)?;
                 }
@@ -302,7 +373,7 @@ impl Default for CT_Footnotes {
 fn parse_footnote_content(
     reader: &mut Reader<&[u8]>,
     word_prefixes: &[String],
-    controls: &mut crate::document::ControlSourceCursor<'_>,
+    context: &mut crate::document::WordParseContext<'_, '_>,
     mut read_output: Option<&mut Vec<(usize, crate::text::WordBlockSourceMaps)>>,
 ) -> Result<Vec<CT_P>> {
     let mut paragraphs = Vec::new();
@@ -321,7 +392,7 @@ fn parse_footnote_content(
                         reader,
                         &prefixes,
                         Some(e),
-                        Some(controls),
+                        Some(&mut *context),
                         crate::text::WordParagraphReadOutput {
                             extra_maps: read_output.as_ref().map(|_| &mut extras),
                             text_facts: read_output.as_ref().map(|_| &mut texts),
@@ -331,8 +402,13 @@ fn parse_footnote_content(
                     )?;
                     if let Some(output) = read_output.as_deref_mut() {
                         maps.paragraph(extras);
-                        maps.word_texts
-                            .push((Vec::new(), controls.paragraph_word_facts(reader, texts)));
+                        maps.word_texts.push((
+                            Vec::new(),
+                            context
+                                .cursor
+                                .as_ref()
+                                .and_then(|cursor| cursor.paragraph_word_facts(reader, texts)),
+                        ));
                         output.push((paragraphs.len(), maps));
                     }
                     paragraphs.push(paragraph);

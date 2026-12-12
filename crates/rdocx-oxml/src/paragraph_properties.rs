@@ -941,7 +941,7 @@ fn write_num_pr_leaf<W: std::io::Write>(
             let start = styles
                 .as_ref()
                 .map(|observer| observer.writer.position.get());
-            context.write_raw(writer, raw)?;
+            context.write_raw(writer, raw, None)?;
             if let (Some(observer), Some(start)) = (styles.as_deref_mut(), start) {
                 let end = observer.writer.position.get();
                 let input = observer.completed.take();
@@ -1033,7 +1033,7 @@ fn write_num_pr_extras<W: std::io::Write>(
                 write_num_pr_transformed_leaf(writer, raw, word_prefixes, None, context, None)?;
             }
         } else {
-            context.write_raw(writer, raw)?;
+            context.write_raw(writer, raw, None)?;
         }
     }
     Ok(())
@@ -2168,6 +2168,7 @@ impl CT_PPr {
                     original: source_context,
                     foreign_word_namespace: None,
                     emission,
+                    capture: None,
                 },
                 styles.as_deref_mut(),
             );
@@ -2394,6 +2395,7 @@ impl CT_PPr {
                 },
                 foreign_word_namespace: None,
                 emission,
+                capture: None,
             };
             let word_prefix = if role == crate::text::XmlWriteRole::Source || scoped {
                 num_pr.qualify(&[], role, source_context)?
@@ -2558,7 +2560,7 @@ impl CT_PPr {
             tail.sort_by_key(|(position, _)| *position);
             for (_, child) in tail {
                 match child {
-                    Tail::Raw(raw) | Tail::Extra(raw) => context.write_raw(writer, raw)?,
+                    Tail::Raw(raw) | Tail::Extra(raw) => context.write_raw(writer, raw, None)?,
                     Tail::Revision(revision) => revision.write_xml_with_role_override(
                         writer,
                         None,
@@ -3061,6 +3063,7 @@ impl CT_PPr {
                     original: source_context,
                     foreign_word_namespace: None,
                     emission,
+                    capture: None,
                 },
                 &[],
             )?;
@@ -3190,6 +3193,7 @@ impl CT_PPr {
                         original: source_context,
                         foreign_word_namespace: None,
                         emission,
+                        capture: None,
                     },
                     crate::run_properties::RPrWriteMode::ParagraphMark,
                     Some(observer),
@@ -3238,6 +3242,7 @@ impl CT_PPr {
                 original: source_context,
                 foreign_word_namespace: None,
                 emission,
+                capture: None,
             };
             for raw in &self.revision_xml {
                 context.write_ppr_raw(writer, raw)?;
@@ -4730,6 +4735,7 @@ mod tests {
         let emission = work.field_xml_emission();
         let bindings = [("w", W)];
         let context = PropertyReplayContext {
+            capture: None,
             role: XmlWriteRole::Source,
             original: Some(&bindings),
             foreign_word_namespace: None,
@@ -4758,6 +4764,7 @@ mod tests {
         // The actual retained carrier declares x locally, so it overrides the
         // changed outer binding and remains a genuine successful partner.
         let context = PropertyReplayContext {
+            capture: None,
             role: XmlWriteRole::Publication,
             original: Some(&bindings),
             foreign_word_namespace: None,

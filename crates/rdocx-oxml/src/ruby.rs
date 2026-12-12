@@ -30,7 +30,7 @@ use crate::error::{OxmlError, Result};
 use crate::numbering::word_prefixes_at;
 use crate::properties::{get_word_val_attr, is_word_element, parse_word_toggle};
 use crate::raw_xml::{capture_element, capture_empty_element};
-use crate::text::{CT_R, RunContent, parse_run_raw_with_input};
+use crate::text::{CT_R, RunContent};
 use crate::units::HalfPoint;
 
 /// `ST_RubyAlign` - the horizontal distribution of the phonetic line over the
@@ -348,6 +348,7 @@ impl CT_RubyPr {
         role: crate::text::XmlWriteRole,
         source_context: Option<&[(&str, &str)]>,
         emission: Option<&crate::text::FieldXmlEmission>,
+        body_work: Option<&crate::document::ParseCaptureWork<'_>>,
     ) -> Result<()> {
         let mut start = crate::text::FieldXmlStart::new("w:rubyPr", emission)?;
         let prefix = if role == crate::text::XmlWriteRole::Source {
@@ -401,14 +402,15 @@ impl CT_RubyPr {
                 destination.push((&prefix, crate::namespace::W_NS));
                 let original = ["w".to_owned()];
                 let budget = crate::text::retained_owner_work(raw.len(), &original, 0)?;
-                writer
-                    .get_mut()
-                    .write_all(&crate::text::retained_raw_roots(
-                        raw,
-                        &original,
-                        &destination,
-                        budget,
-                    )?)?;
+                let plan = crate::text::retained_root_plan(raw, &original, &destination, budget)?;
+                let (bytes, prepaid, _) = crate::text::emit_retained_roots_mapped_in(
+                    raw, plan, emission, None, body_work,
+                )?;
+                let _transport = emission
+                    .filter(|_| prepaid)
+                    .map(|emission| emission.prepaid_xml_transport(&bytes))
+                    .transpose()?;
+                writer.get_mut().write_all(&bytes)?;
             } else {
                 writer.get_mut().write_all(raw)?;
             }
@@ -515,7 +517,7 @@ fn raise_value(element: &BytesStart<'_>, prefixes: &[String]) -> Result<Option<i
 }
 
 #[derive(Debug, Clone, Default)]
-struct RubyState {
+pub(crate) struct RubyState {
     properties: Option<CT_RubyPr>,
     ruby_text: Vec<CT_R>,
     base_runs: Vec<CT_R>,
@@ -523,10 +525,43 @@ struct RubyState {
 }
 
 #[derive(Debug)]
-struct RubySourceFact {
+pub(crate) struct RubySourceFact {
     raw: Arc<Vec<u8>>,
     word_prefixes: Vec<String>,
     baseline: Arc<RubyState>,
+}
+
+impl RubyState {
+    pub(crate) fn collect_held_input<'a>(
+        &'a self,
+        acquisition: &mut crate::document::HeldModelAcquisition<'a>,
+        owner: (u16, usize),
+    ) -> Result<()> {
+        use crate::document::{HeldModelNode, WordOwner};
+        for (index, raw) in self.raw_xml.iter().enumerate() {
+            acquisition.raw_slot(owner, 0, index, raw)?;
+        }
+        for run in self.ruby_text.iter().chain(&self.base_runs) {
+            acquisition.enqueue(HeldModelNode::Word(WordOwner::Run(run)))?;
+        }
+        if let Some(properties) = &self.properties {
+            acquisition.enqueue(HeldModelNode::RubyProperties(properties))?;
+        }
+        Ok(())
+    }
+}
+
+impl RubySourceFact {
+    pub(crate) fn collect_held_input<'a>(
+        &'a self,
+        acquisition: &mut crate::document::HeldModelAcquisition<'a>,
+        owner: (u16, usize),
+    ) -> Result<()> {
+        use crate::document::HeldModelNode;
+        acquisition.context_strings(owner, 0, &self.word_prefixes)?;
+        acquisition.enqueue(HeldModelNode::SharedRaw(&self.raw))?;
+        acquisition.enqueue(HeldModelNode::RubyState(&self.baseline))
+    }
 }
 
 /// Outcome of reading a captured `<w:ruby>` element without cloning on fallback.
@@ -592,6 +627,18 @@ fn ruby_state_source_eq(left: &RubyState, right: &RubyState) -> bool {
 }
 
 impl CT_Ruby {
+    pub(crate) fn collect_held_input<'a>(
+        &'a self,
+        acquisition: &mut crate::document::HeldModelAcquisition<'a>,
+    ) -> Result<()> {
+        use crate::document::HeldModelNode;
+        acquisition.enqueue(HeldModelNode::RubyState(&self.state))?;
+        if let Some(source) = &self.source_fact {
+            acquisition.enqueue(HeldModelNode::RubySource(source))?;
+        }
+        Ok(())
+    }
+
     /// Construct a fresh ruby annotation without a retained source baseline.
     #[doc(hidden)]
     pub fn from_parts(
@@ -711,6 +758,13 @@ impl CT_Ruby {
     /// Validate that this ruby is ready for checked publication or Field cache
     /// attachment.
     pub(crate) fn validate_for_publication(&self) -> Result<()> {
+        self.validate_for_publication_in(None)
+    }
+
+    pub(crate) fn validate_for_publication_in(
+        &self,
+        capture: Option<&crate::document::ParseCaptureWork<'_>>,
+    ) -> Result<()> {
         if self.is_unchanged_imported() {
             return Ok(());
         }
@@ -720,15 +774,15 @@ impl CT_Ruby {
             ));
         };
         properties.validate_for_publication()?;
-        validate_ruby_container_runs(&self.state.ruby_text)?;
-        validate_ruby_container_runs(&self.state.base_runs)?;
+        validate_ruby_container_runs(&self.state.ruby_text, capture)?;
+        validate_ruby_container_runs(&self.state.base_runs, capture)?;
         Ok(())
     }
 
     /// Parse `w:ruby` from a captured slice (convenience wrapper for tests).
     #[cfg(test)]
     pub(crate) fn from_raw(raw: &[u8], word_prefixes: &[String]) -> Result<Option<Self>> {
-        match Self::from_captured_with_texts(raw.to_vec(), word_prefixes, None, None)? {
+        match Self::from_captured_with_texts(raw.to_vec(), word_prefixes, None, None, None)? {
             RubyRead::Typed(ruby) => Ok(Some(ruby)),
             RubyRead::Raw(_) => Ok(None),
         }
@@ -742,6 +796,7 @@ impl CT_Ruby {
         word_prefixes: &[String],
         input: Option<&crate::document::WordFieldInput>,
         ruby_facts: Option<&mut crate::text::ParsedWordRubyFacts>,
+        capture: Option<&crate::document::ParseCaptureWork<'_>>,
     ) -> Result<RubyRead> {
         let parsed = {
             let mut reader = Reader::from_reader(raw.as_slice());
@@ -801,6 +856,7 @@ impl CT_Ruby {
                                     &prefixes,
                                     mapped.as_ref(),
                                     ruby_facts.as_ref().map(|_| &mut facts),
+                                    capture,
                                 )?
                                 else {
                                     rejected = true;
@@ -822,6 +878,7 @@ impl CT_Ruby {
                                     &prefixes,
                                     mapped.as_ref(),
                                     ruby_facts.as_ref().map(|_| &mut facts),
+                                    capture,
                                 )?
                                 else {
                                     rejected = true;
@@ -911,7 +968,7 @@ impl CT_Ruby {
         role: crate::text::XmlWriteRole,
         source_context: Option<&[(&str, &str)]>,
         emission: Option<&crate::text::FieldXmlEmission>,
-        word_capture: Option<&Arc<std::sync::Mutex<crate::text::TemplateWordCapture>>>,
+        capture: &crate::text::RunCaptureContext<'_>,
     ) -> Result<()> {
         if let Some(fact) = self.source_fact.as_deref()
             && ruby_source_matches(self, fact)
@@ -940,7 +997,7 @@ impl CT_Ruby {
             return Ok(());
         }
 
-        self.validate_for_publication()?;
+        self.validate_for_publication_in(capture.body)?;
 
         let mut start = crate::text::FieldXmlStart::new("w:ruby", emission)?;
         let prefix = if role == crate::text::XmlWriteRole::Source {
@@ -958,7 +1015,7 @@ impl CT_Ruby {
             (role == crate::text::XmlWriteRole::Source).then_some(context.as_slice());
 
         if let Some(properties) = &self.state.properties {
-            properties.to_xml(writer, role, child_context, emission)?;
+            properties.to_xml(writer, role, child_context, emission, capture.body)?;
         }
 
         crate::text::FieldXmlStart::word(&prefix, "rt", emission)?.write(writer, false)?;
@@ -968,7 +1025,7 @@ impl CT_Ruby {
             role,
             child_context,
             emission,
-            word_capture,
+            capture,
         )?;
         if let Some(emission) = emission {
             emission.write_word_end(writer, &prefix, "rt")?;
@@ -983,7 +1040,7 @@ impl CT_Ruby {
             role,
             child_context,
             emission,
-            word_capture,
+            capture,
         )?;
         if let Some(emission) = emission {
             emission.write_word_end(writer, &prefix, "rubyBase")?;
@@ -995,11 +1052,19 @@ impl CT_Ruby {
             if role == crate::text::XmlWriteRole::Source {
                 let original = ["w".to_owned()];
                 let budget = crate::text::retained_owner_work(raw.len(), &original, 0)?;
-                writer
-                    .get_mut()
-                    .write_all(&crate::text::retained_raw_roots(
-                        raw, &original, &context, budget,
-                    )?)?;
+                let plan = crate::text::retained_root_plan(raw, &original, &context, budget)?;
+                let (bytes, prepaid, _) = crate::text::emit_retained_roots_mapped_in(
+                    raw,
+                    plan,
+                    emission,
+                    None,
+                    capture.body,
+                )?;
+                let _transport = emission
+                    .filter(|_| prepaid)
+                    .map(|emission| emission.prepaid_xml_transport(&bytes))
+                    .transpose()?;
+                writer.get_mut().write_all(&bytes)?;
             } else {
                 writer.get_mut().write_all(raw)?;
             }
@@ -1013,16 +1078,19 @@ impl CT_Ruby {
     }
 }
 
-fn validate_ruby_container_runs(runs: &[CT_R]) -> Result<()> {
+fn validate_ruby_container_runs(
+    runs: &[CT_R],
+    capture: Option<&crate::document::ParseCaptureWork<'_>>,
+) -> Result<()> {
     for run in runs {
         for content in &run.content {
             match content {
                 RunContent::Text(text) | RunContent::DeletedText(text) => {
                     oxml_core::xml::reject_non_xml_characters("ruby text", &text.text)?;
                 }
-                RunContent::Ruby(nested) => nested.validate_for_publication()?,
+                RunContent::Ruby(nested) => nested.validate_for_publication_in(capture)?,
                 RunContent::Field(field) => {
-                    crate::text::validate_ruby_inner_field(field)?;
+                    crate::text::validate_ruby_inner_field_in(field, capture)?;
                 }
                 _ => {}
             }
@@ -1067,6 +1135,7 @@ fn parse_ruby_content(
     word_prefixes: &[String],
     input: Option<&crate::document::WordFieldInput>,
     text_facts: Option<&mut crate::text::WordParagraphTextFacts>,
+    capture: Option<&crate::document::ParseCaptureWork<'_>>,
 ) -> Result<Option<Vec<CT_R>>> {
     let mut reader = Reader::from_reader(raw);
     reader.config_mut().trim_text(false);
@@ -1101,11 +1170,13 @@ fn parse_ruby_content(
                         cursor.field_input(&reader, event_start..reader.buffer_position(), &child)
                     });
                     let mut parsed_texts = Vec::new();
-                    runs.push(parse_run_raw_with_input(
+                    runs.push(crate::text::parse_run_raw_with_observation(
                         &child,
                         &prefixes,
                         text_facts.as_ref().map(|_| &mut parsed_texts),
                         mapped.as_ref(),
+                        None,
+                        capture,
                     )?);
                     if text_facts.is_some() {
                         facts.push(
@@ -1168,6 +1239,7 @@ fn parse_ruby_content(
             } else {
                 None
             },
+            capture,
         )?;
     }
     if let Some(output) = text_facts {
@@ -1327,6 +1399,7 @@ mod tests {
             .to_xml(
                 &mut Writer::new(&mut output),
                 crate::text::XmlWriteRole::Publication,
+                None,
                 None,
                 None,
             )

@@ -392,6 +392,18 @@ Namespace scans retain a frame per element and copy inherited maps only when
 the element declares a namespace. Attribute validation and scope restoration
 retain their checked source semantics.
 
+Native template validation admits the loaded Word model before the template
+operation starts. The OXML layer measures the original held XML and namespace
+records, including shared Ruby sources, once per physical owner. Native moves
+the resulting Body work account into the scoped Word operation. Its writers
+share the same remaining allowance and refusal state across successive calls.
+Selecting a comment or note for a repeat spends that allowance each time its
+writer supplies an inherited declaration. An identity scan that wraps a
+companion also spends the declaration, even when the scan yields no edits.
+A staging clone installs a parsed main part or child cache entry only after
+the read finishes with its account clear. A later operation can retry a
+refused read against the original bytes.
+
 Main-document `CT_Body` owns its captured `w:body` opening metadata through the
 `#[doc(hidden)] pub root_attributes: Option<Vec<u8>>` opaque attribute record,
 kept distinct from `docPartBody` and `txbxContent` wrappers. Body opening

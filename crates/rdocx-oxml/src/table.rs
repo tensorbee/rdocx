@@ -330,7 +330,17 @@ fn write_boundary<W: std::io::Write>(
             .iter()
             .filter(|(at, before, _)| *at == pos && *before == raw_before)
         {
-            control.write_xml_role_in(writer, role, source_context, work, emission)?;
+            control.write_xml_role_in(
+                writer,
+                &crate::text::PropertyReplayContext {
+                    role,
+                    original: source_context,
+                    foreign_word_namespace: None,
+                    emission,
+                    capture: None,
+                },
+                work,
+            )?;
         }
         if let Some(raw) = extras.get(raw_before) {
             writer.get_mut().write_all(raw)?;
@@ -2561,6 +2571,7 @@ impl CT_TrPr {
             &self.extra_xml,
             self.cnf_style.as_deref(),
             &crate::text::PropertyReplayContext {
+                capture: None,
                 role,
                 original: source_context,
                 foreign_word_namespace: None,
@@ -3308,6 +3319,7 @@ impl CT_TcPr {
             &self.extra_xml,
             self.cnf_style.as_deref(),
             &crate::text::PropertyReplayContext {
+                capture: None,
                 role,
                 original: source_context,
                 foreign_word_namespace: None,
@@ -3670,8 +3682,14 @@ impl CT_Tc {
     #[doc(hidden)]
     pub fn from_xml_fragment_checked(xml: &[u8]) -> Result<Self> {
         let admitted = crate::document::admit_word_source(xml, &[], None, None)?;
-        let mut controls = admitted.controls();
         crate::text::validate_word_owner_fragment(xml, b"tc", true)?;
+        let capture = admitted.body_capture().ok_or_else(|| {
+            OxmlError::InvalidValue("Body raw namespace accounting state unavailable".into())
+        })?;
+        let mut controls = crate::document::WordParseContext {
+            cursor: Some(admitted.controls()),
+            capture: Some(&capture),
+        };
         let mut reader = Reader::from_reader(xml);
         loop {
             match reader.read_event()? {
@@ -3687,12 +3705,14 @@ impl CT_Tc {
                         Some(&mut controls),
                     )?;
                     model.retain_root_attributes(&root, &prefixes)?;
+                    capture.finish()?;
                     return Ok(model);
                 }
                 Event::Empty(root) => {
                     let prefixes = word_prefixes_at(&root, &[], None)?;
                     let mut model = Self::new();
                     model.retain_root_attributes(&root, &prefixes)?;
+                    capture.finish()?;
                     return Ok(model);
                 }
                 Event::Eof => return Err(OxmlError::MissingElement("element XML tc owner".into())),
@@ -3755,15 +3775,23 @@ impl CT_Tc {
             b"tc",
             Some(crate::namespace::W_NS),
         )?;
-        let mut controls = admitted.controls();
-        Self::from_xml_with_prefixes_and_owner_bindings_at_depth(
+        let capture = admitted.body_capture().ok_or_else(|| {
+            OxmlError::InvalidValue("Body raw namespace accounting state unavailable".into())
+        })?;
+        let mut context = crate::document::WordParseContext {
+            cursor: Some(admitted.controls()),
+            capture: Some(&capture),
+        };
+        let parsed = Self::from_xml_with_prefixes_and_owner_bindings_at_depth(
             reader,
             &["w".to_string()],
             &[],
             0,
             None,
-            Some(&mut controls),
-        )
+            Some(&mut context),
+        )?;
+        capture.finish()?;
+        Ok(parsed)
     }
 
     pub(crate) fn from_xml_with_prefixes_and_owner_bindings_at_depth(
@@ -3772,7 +3800,7 @@ impl CT_Tc {
         owner_bindings: &[(String, String)],
         table_depth: usize,
         root: Option<&BytesStart<'_>>,
-        control_facts: Option<&mut crate::document::ControlSourceCursor<'_>>,
+        context: Option<&mut crate::document::WordParseContext<'_, '_>>,
     ) -> Result<Self> {
         Self::from_xml_with_prefixes_and_owner_bindings_at_depth_and_maps(
             reader,
@@ -3780,7 +3808,7 @@ impl CT_Tc {
             owner_bindings,
             table_depth,
             root,
-            control_facts,
+            context,
             None,
         )
     }
@@ -3791,9 +3819,10 @@ impl CT_Tc {
         owner_bindings: &[(String, String)],
         table_depth: usize,
         root: Option<&BytesStart<'_>>,
-        mut control_facts: Option<&mut crate::document::ControlSourceCursor<'_>>,
+        mut context: Option<&mut crate::document::WordParseContext<'_, '_>>,
         destination_maps: Option<&mut crate::text::WordBlockSourceMaps>,
     ) -> Result<Self> {
+        let capture = context.as_ref().and_then(|context| context.capture);
         let mut pending_maps =
             destination_maps
                 .as_ref()
@@ -3841,7 +3870,7 @@ impl CT_Tc {
                             reader,
                             &prefixes,
                             Some(e),
-                            control_facts.as_deref_mut(),
+                            context.as_deref_mut(),
                             crate::text::WordParagraphReadOutput {
                                 extra_maps: maps.as_mut(),
                                 text_facts: collect_word.then_some(&mut word_texts),
@@ -3851,8 +3880,9 @@ impl CT_Tc {
                             },
                         )?;
                         let word_texts = collect_word.then(|| {
-                            control_facts
+                            context
                                 .as_deref()
+                                .and_then(|context| context.cursor.as_ref())
                                 .and_then(|cursor| cursor.paragraph_word_facts(reader, word_texts))
                                 .map(|mut facts| {
                                     facts.nested = std::mem::take(&mut nested);
@@ -3890,7 +3920,7 @@ impl CT_Tc {
                                 &table_bindings,
                                 table_depth.saturating_add(1),
                                 Some(e),
-                                control_facts.as_deref_mut(),
+                                context.as_deref_mut(),
                                 child_maps.as_mut(),
                             )?;
                         table.retain_root_attributes(e, &prefixes)?;
@@ -3905,18 +3935,22 @@ impl CT_Tc {
                         content.push(CellContent::Table(table));
                     } else if is_word_element(name.as_ref(), b"sdt", &prefixes) {
                         let captured = capture_element(reader, e)?;
-                        let captured_map = control_facts.as_deref().and_then(|facts| {
-                            facts.captured_map(
-                                reader,
-                                event_start..reader.buffer_position(),
-                                &captured,
-                            )
-                        });
+                        let captured_map = context
+                            .as_deref()
+                            .and_then(|context| context.cursor.as_ref())
+                            .and_then(|facts| {
+                                facts.captured_map(
+                                    reader,
+                                    event_start..reader.buffer_position(),
+                                    &captured,
+                                )
+                            });
                         let (raw, captured_map) = crate::text::raw_with_external_bindings_and_map(
                             &captured,
                             &raw_owner_bindings,
                             None,
                             captured_map,
+                            capture,
                         )?;
                         let mut child_maps =
                             source_maps
@@ -3930,7 +3964,7 @@ impl CT_Tc {
                             &raw,
                             &prefixes,
                             SdtOwner::Cell,
-                            control_facts.as_deref_mut(),
+                            context.as_deref_mut(),
                             captured_map,
                             child_maps.as_mut(),
                         ) {
@@ -3999,6 +4033,9 @@ impl CT_Tc {
             buf.clear();
         }
 
+        if let Some(capture) = capture {
+            capture.admit_namespace(0)?;
+        }
         if let (Some(destination), Some(pending)) = (destination_maps, pending_maps) {
             destination.paragraphs.extend(pending.paragraphs);
             destination.word_texts.extend(pending.word_texts);
@@ -4036,24 +4073,41 @@ impl CT_Tc {
         source_context: Option<&[(&str, &str)]>,
     ) -> Result<()> {
         let mut work = crate::text::WordOperationWork::model_fields(self.writer_field_roots())?;
-        self.write_xml_role_in(writer, role, source_context, &mut work, None)
+        self.write_xml_role_in(
+            writer,
+            &crate::text::PropertyReplayContext {
+                role,
+                original: source_context,
+                foreign_word_namespace: None,
+                emission: None,
+                capture: None,
+            },
+            &mut work,
+        )
     }
 
     pub(crate) fn write_xml_role_in<W: std::io::Write>(
         &self,
         writer: &mut Writer<W>,
-        role: XmlWriteRole,
-        source_context: Option<&[(&str, &str)]>,
+        replay: &crate::text::PropertyReplayContext<'_>,
         work: &mut crate::text::WordOperationWork,
-        emission: Option<&crate::text::FieldXmlEmission>,
     ) -> Result<()> {
+        let role = replay.role;
+        let source_context = replay.original;
+        let emission = replay.emission;
         let _source_scope =
             (role == XmlWriteRole::Source).then(|| crate::text::root_binding_scope(0));
         crate::document::admit_word_model(crate::document::WordOwner::Cell(self))?;
         let mut start = crate::text::FieldXmlStart::new("w:tc", emission)?;
+        let mut original_local = Vec::<(String, String)>::new();
         for (position, raw) in &self.extra_xml {
-            if Self::raw_is_root_attributes(*position, raw) {
-                start.root_record(raw, None, role)?;
+            if Self::raw_is_root_attributes(*position, raw)
+                && let Some(local) = start.root_record(raw, None, role, Some(replay))?
+            {
+                for (prefix, uri) in local {
+                    original_local.retain(|(known, _)| known != &prefix);
+                    original_local.push((prefix, uri));
+                }
             }
         }
         let prefix = if role == XmlWriteRole::Source {
@@ -4064,11 +4118,21 @@ impl CT_Tc {
         };
         let local = crate::text::raw_namespace_declarations(start.element(), None)?;
         let mut context = source_context.unwrap_or(&[]).to_vec();
-        for (name, uri) in &local {
-            context.retain(|(known, _)| *known != name);
-            context.push((name, uri));
+        if role == XmlWriteRole::Source {
+            for (name, uri) in &local {
+                context.retain(|(known, _)| *known != name);
+                context.push((name, uri));
+            }
+        } else {
+            for (name, uri) in &original_local {
+                context.retain(|(known, _)| *known != name);
+                context.push((name.as_str(), uri.as_str()));
+            }
         }
-        let source_context = (role == XmlWriteRole::Source).then_some(context.as_slice());
+        let source_context = (role == XmlWriteRole::Source
+            || source_context.is_some()
+            || !original_local.is_empty())
+        .then_some(context.as_slice());
         let _owner_scope = crate::text::emitted_binding_scope(start.element(), false, false)?;
         start.write(writer, false)?;
 
@@ -4079,15 +4143,40 @@ impl CT_Tc {
         for (idx, item) in self.content.iter().enumerate() {
             write_extras_at(writer, &self.extra_xml, idx)?;
             match item {
-                CellContent::Paragraph(p) => {
-                    p.write_xml_core_in(writer, None, role, source_context, work, emission)?
-                }
-                CellContent::Table(tbl) => {
-                    tbl.write_xml_role_in(writer, role, source_context, work, emission)?
-                }
-                CellContent::ContentControl(sdt) => {
-                    sdt.write_xml_role_in(writer, role, source_context, work, emission)?
-                }
+                CellContent::Paragraph(p) => p.write_xml_core_in(
+                    writer,
+                    None,
+                    &crate::text::PropertyReplayContext {
+                        role,
+                        original: source_context,
+                        foreign_word_namespace: None,
+                        emission,
+                        capture: replay.capture,
+                    },
+                    work,
+                )?,
+                CellContent::Table(tbl) => tbl.write_xml_role_in(
+                    writer,
+                    &crate::text::PropertyReplayContext {
+                        role,
+                        original: source_context,
+                        foreign_word_namespace: None,
+                        emission,
+                        capture: replay.capture,
+                    },
+                    work,
+                )?,
+                CellContent::ContentControl(sdt) => sdt.write_xml_role_in(
+                    writer,
+                    &crate::text::PropertyReplayContext {
+                        role,
+                        original: source_context,
+                        foreign_word_namespace: None,
+                        emission,
+                        capture: replay.capture,
+                    },
+                    work,
+                )?,
             }
         }
         write_extras_at(writer, &self.extra_xml, self.content.len())?;
@@ -4212,15 +4301,23 @@ impl CT_Row {
             b"tr",
             Some(crate::namespace::W_NS),
         )?;
-        let mut controls = admitted.controls();
-        Self::from_xml_with_prefixes_and_owner_bindings_at_depth(
+        let capture = admitted.body_capture().ok_or_else(|| {
+            OxmlError::InvalidValue("Body raw namespace accounting state unavailable".into())
+        })?;
+        let mut context = crate::document::WordParseContext {
+            cursor: Some(admitted.controls()),
+            capture: Some(&capture),
+        };
+        let parsed = Self::from_xml_with_prefixes_and_owner_bindings_at_depth(
             reader,
             &["w".to_string()],
             &[],
             0,
             None,
-            Some(&mut controls),
-        )
+            Some(&mut context),
+        )?;
+        capture.finish()?;
+        Ok(parsed)
     }
 
     pub(crate) fn from_xml_with_prefixes_and_owner_bindings_at_depth(
@@ -4229,7 +4326,7 @@ impl CT_Row {
         owner_bindings: &[(String, String)],
         table_depth: usize,
         root: Option<&BytesStart<'_>>,
-        control_facts: Option<&mut crate::document::ControlSourceCursor<'_>>,
+        context: Option<&mut crate::document::WordParseContext<'_, '_>>,
     ) -> Result<Self> {
         Self::from_xml_with_prefixes_and_owner_bindings_at_depth_and_maps(
             reader,
@@ -4237,7 +4334,7 @@ impl CT_Row {
             owner_bindings,
             table_depth,
             root,
-            control_facts,
+            context,
             None,
         )
     }
@@ -4248,9 +4345,10 @@ impl CT_Row {
         owner_bindings: &[(String, String)],
         table_depth: usize,
         root: Option<&BytesStart<'_>>,
-        mut control_facts: Option<&mut crate::document::ControlSourceCursor<'_>>,
+        mut context: Option<&mut crate::document::WordParseContext<'_, '_>>,
         destination_maps: Option<&mut crate::text::WordBlockSourceMaps>,
     ) -> Result<Self> {
+        let capture = context.as_ref().and_then(|context| context.capture);
         let mut pending_maps =
             destination_maps
                 .as_ref()
@@ -4308,7 +4406,7 @@ impl CT_Row {
                                 &cell_bindings,
                                 table_depth,
                                 Some(e),
-                                control_facts.as_deref_mut(),
+                                context.as_deref_mut(),
                                 child_maps.as_mut(),
                             )?;
                         cell.retain_root_attributes(e, &prefixes)?;
@@ -4323,18 +4421,22 @@ impl CT_Row {
                         cells.push(cell);
                     } else if is_word_element(name.as_ref(), b"sdt", &prefixes) {
                         let captured = capture_element(reader, e)?;
-                        let captured_map = control_facts.as_deref().and_then(|facts| {
-                            facts.captured_map(
-                                reader,
-                                event_start..reader.buffer_position(),
-                                &captured,
-                            )
-                        });
+                        let captured_map = context
+                            .as_deref()
+                            .and_then(|context| context.cursor.as_ref())
+                            .and_then(|facts| {
+                                facts.captured_map(
+                                    reader,
+                                    event_start..reader.buffer_position(),
+                                    &captured,
+                                )
+                            });
                         let (raw, captured_map) = crate::text::raw_with_external_bindings_and_map(
                             &captured,
                             owner_bindings,
                             None,
                             captured_map,
+                            capture,
                         )?;
                         let mut child_maps =
                             source_maps
@@ -4348,7 +4450,7 @@ impl CT_Row {
                             &raw,
                             &prefixes,
                             SdtOwner::Row,
-                            control_facts.as_deref_mut(),
+                            context.as_deref_mut(),
                             captured_map,
                             child_maps.as_mut(),
                         ) {
@@ -4444,6 +4546,9 @@ impl CT_Row {
             extra_xml.push((ROOT_ATTRIBUTES_POSITION, record));
         }
 
+        if let Some(capture) = capture {
+            capture.admit_namespace(0)?;
+        }
         if let (Some(destination), Some(pending)) = (destination_maps, pending_maps) {
             destination.paragraphs.extend(pending.paragraphs);
             destination.word_texts.extend(pending.word_texts);
@@ -4482,24 +4587,41 @@ impl CT_Row {
         source_context: Option<&[(&str, &str)]>,
     ) -> Result<()> {
         let mut work = crate::text::WordOperationWork::model_fields(self.writer_field_roots())?;
-        self.write_xml_role_in(writer, role, source_context, &mut work, None)
+        self.write_xml_role_in(
+            writer,
+            &crate::text::PropertyReplayContext {
+                role,
+                original: source_context,
+                foreign_word_namespace: None,
+                emission: None,
+                capture: None,
+            },
+            &mut work,
+        )
     }
 
     pub(crate) fn write_xml_role_in<W: std::io::Write>(
         &self,
         writer: &mut Writer<W>,
-        role: XmlWriteRole,
-        source_context: Option<&[(&str, &str)]>,
+        replay: &crate::text::PropertyReplayContext<'_>,
         work: &mut crate::text::WordOperationWork,
-        emission: Option<&crate::text::FieldXmlEmission>,
     ) -> Result<()> {
+        let role = replay.role;
+        let source_context = replay.original;
+        let emission = replay.emission;
         let _source_scope =
             (role == XmlWriteRole::Source).then(|| crate::text::root_binding_scope(0));
         crate::document::admit_word_model(crate::document::WordOwner::Row(self))?;
         let mut start = crate::text::FieldXmlStart::new("w:tr", emission)?;
+        let mut original_local = Vec::<(String, String)>::new();
         for (position, raw) in &self.extra_xml {
-            if Self::raw_is_root_attributes(*position, raw) {
-                start.root_record(raw, None, role)?;
+            if Self::raw_is_root_attributes(*position, raw)
+                && let Some(local) = start.root_record(raw, None, role, Some(replay))?
+            {
+                for (prefix, uri) in local {
+                    original_local.retain(|(known, _)| known != &prefix);
+                    original_local.push((prefix, uri));
+                }
             }
         }
         let prefix = if role == XmlWriteRole::Source {
@@ -4510,11 +4632,21 @@ impl CT_Row {
         };
         let local = crate::text::raw_namespace_declarations(start.element(), None)?;
         let mut context = source_context.unwrap_or(&[]).to_vec();
-        for (name, uri) in &local {
-            context.retain(|(known, _)| *known != name);
-            context.push((name, uri));
+        if role == XmlWriteRole::Source {
+            for (name, uri) in &local {
+                context.retain(|(known, _)| *known != name);
+                context.push((name, uri));
+            }
+        } else {
+            for (name, uri) in &original_local {
+                context.retain(|(known, _)| *known != name);
+                context.push((name.as_str(), uri.as_str()));
+            }
         }
-        let source_context = (role == XmlWriteRole::Source).then_some(context.as_slice());
+        let source_context = (role == XmlWriteRole::Source
+            || source_context.is_some()
+            || !original_local.is_empty())
+        .then_some(context.as_slice());
         let _owner_scope = crate::text::emitted_binding_scope(start.element(), false, false)?;
         start.write(writer, false)?;
 
@@ -4537,7 +4669,17 @@ impl CT_Row {
                 work,
                 emission,
             )?;
-            cell.write_xml_role_in(writer, role, source_context, work, emission)?;
+            cell.write_xml_role_in(
+                writer,
+                &crate::text::PropertyReplayContext {
+                    role,
+                    original: source_context,
+                    foreign_word_namespace: None,
+                    emission,
+                    capture: replay.capture,
+                },
+                work,
+            )?;
         }
         write_boundary(
             writer,
@@ -4638,14 +4780,39 @@ impl CT_Tbl {
     /// Parse one namespace-complete checked tbl owner before staging.
     #[doc(hidden)]
     pub fn from_xml_fragment_checked(xml: &[u8]) -> Result<Self> {
+        Self::from_xml_fragment_checked_with_work(xml, None)
+    }
+
+    #[doc(hidden)]
+    pub fn from_xml_fragment_checked_with_work(
+        xml: &[u8],
+        parent: Option<&crate::document::ParseCaptureWork<'_>>,
+    ) -> Result<Self> {
         let admitted = crate::document::admit_word_source(xml, &[], None, None)?;
-        let mut controls = admitted.controls();
-        Self::from_xml_fragment_checked_in(xml, &mut controls, None)
+        let owned = if parent.is_none() {
+            admitted.body_capture()
+        } else {
+            None
+        };
+        let capture = parent.or(owned.as_ref()).ok_or_else(|| {
+            OxmlError::InvalidValue("Body raw namespace accounting state unavailable".into())
+        })?;
+        let mut controls = crate::document::WordParseContext {
+            cursor: Some(admitted.controls()),
+            capture: Some(capture),
+        };
+        let table = Self::from_xml_fragment_checked_in(xml, &mut controls, None)?;
+        if let Some(work) = owned {
+            work.finish()?;
+        } else {
+            capture.check_refusal()?;
+        }
+        Ok(table)
     }
 
     pub(crate) fn from_xml_fragment_checked_in(
         xml: &[u8],
-        controls: &mut crate::document::ControlSourceCursor<'_>,
+        controls: &mut crate::document::WordParseContext<'_, '_>,
         mut maps: Option<&mut crate::text::WordBlockSourceMaps>,
     ) -> Result<Self> {
         #[cfg(test)]
@@ -4664,7 +4831,7 @@ impl CT_Tbl {
                             &bindings,
                             0,
                             Some(&root),
-                            Some(controls),
+                            Some(&mut *controls),
                             maps.as_deref_mut(),
                         )?;
                     model.retain_root_attributes(&root, &prefixes)?;
@@ -4735,15 +4902,23 @@ impl CT_Tbl {
             b"tbl",
             Some(crate::namespace::W_NS),
         )?;
-        let mut controls = admitted.controls();
-        Self::from_xml_with_prefixes_and_owner_bindings_at_depth(
+        let capture = admitted.body_capture().ok_or_else(|| {
+            OxmlError::InvalidValue("Body raw namespace accounting state unavailable".into())
+        })?;
+        let mut context = crate::document::WordParseContext {
+            cursor: Some(admitted.controls()),
+            capture: Some(&capture),
+        };
+        let parsed = Self::from_xml_with_prefixes_and_owner_bindings_at_depth(
             reader,
             &["w".to_string()],
             &[],
             0,
             None,
-            Some(&mut controls),
-        )
+            Some(&mut context),
+        )?;
+        capture.finish()?;
+        Ok(parsed)
     }
 
     #[cfg(test)]
@@ -4776,7 +4951,7 @@ impl CT_Tbl {
         owner_bindings: &[(String, String)],
         table_depth: usize,
         root: Option<&BytesStart<'_>>,
-        control_facts: Option<&mut crate::document::ControlSourceCursor<'_>>,
+        context: Option<&mut crate::document::WordParseContext<'_, '_>>,
     ) -> Result<Self> {
         Self::from_xml_with_prefixes_and_owner_bindings_at_depth_and_maps(
             reader,
@@ -4784,7 +4959,7 @@ impl CT_Tbl {
             owner_bindings,
             table_depth,
             root,
-            control_facts,
+            context,
             None,
         )
     }
@@ -4795,9 +4970,10 @@ impl CT_Tbl {
         owner_bindings: &[(String, String)],
         table_depth: usize,
         root: Option<&BytesStart<'_>>,
-        mut control_facts: Option<&mut crate::document::ControlSourceCursor<'_>>,
+        mut context: Option<&mut crate::document::WordParseContext<'_, '_>>,
         destination_maps: Option<&mut crate::text::WordBlockSourceMaps>,
     ) -> Result<Self> {
+        let capture = context.as_ref().and_then(|context| context.capture);
         let mut pending_maps =
             destination_maps
                 .as_ref()
@@ -4857,7 +5033,7 @@ impl CT_Tbl {
                                 &row_bindings,
                                 table_depth,
                                 Some(e),
-                                control_facts.as_deref_mut(),
+                                context.as_deref_mut(),
                                 child_maps.as_mut(),
                             )?;
                         if let (Some(output), Some(child)) =
@@ -4871,18 +5047,22 @@ impl CT_Tbl {
                         rows.push(row);
                     } else if is_word_element(name.as_ref(), b"sdt", &prefixes) {
                         let captured = capture_element(reader, e)?;
-                        let captured_map = control_facts.as_deref().and_then(|facts| {
-                            facts.captured_map(
-                                reader,
-                                event_start..reader.buffer_position(),
-                                &captured,
-                            )
-                        });
+                        let captured_map = context
+                            .as_deref()
+                            .and_then(|context| context.cursor.as_ref())
+                            .and_then(|facts| {
+                                facts.captured_map(
+                                    reader,
+                                    event_start..reader.buffer_position(),
+                                    &captured,
+                                )
+                            });
                         let (raw, captured_map) = crate::text::raw_with_external_bindings_and_map(
                             &captured,
                             &raw_owner_bindings,
                             None,
                             captured_map,
+                            capture,
                         )?;
                         let mut child_maps =
                             source_maps
@@ -4896,7 +5076,7 @@ impl CT_Tbl {
                             &raw,
                             &prefixes,
                             SdtOwner::Table,
-                            control_facts.as_deref_mut(),
+                            context.as_deref_mut(),
                             captured_map,
                             child_maps.as_mut(),
                         ) {
@@ -4979,6 +5159,9 @@ impl CT_Tbl {
             buf.clear();
         }
 
+        if let Some(capture) = capture {
+            capture.admit_namespace(0)?;
+        }
         if let (Some(destination), Some(pending)) = (destination_maps, pending_maps) {
             destination.paragraphs.extend(pending.paragraphs);
             destination.word_texts.extend(pending.word_texts);
@@ -5017,24 +5200,42 @@ impl CT_Tbl {
         source_context: Option<&[(&str, &str)]>,
     ) -> Result<()> {
         let mut work = crate::text::WordOperationWork::model_fields(self.writer_field_roots())?;
-        self.write_xml_role_in(writer, role, source_context, &mut work, None)
+        self.write_xml_role_in(
+            writer,
+            &crate::text::PropertyReplayContext {
+                role,
+                original: source_context,
+                foreign_word_namespace: None,
+                emission: None,
+                capture: None,
+            },
+            &mut work,
+        )
     }
 
     pub(crate) fn write_xml_role_in<W: std::io::Write>(
         &self,
         writer: &mut Writer<W>,
-        role: XmlWriteRole,
-        source_context: Option<&[(&str, &str)]>,
+        replay: &crate::text::PropertyReplayContext<'_>,
         work: &mut crate::text::WordOperationWork,
-        emission: Option<&crate::text::FieldXmlEmission>,
     ) -> Result<()> {
+        let role = replay.role;
+        let source_context = replay.original;
+        let emission = replay.emission;
         let _source_scope =
             (role == XmlWriteRole::Source).then(|| crate::text::root_binding_scope(0));
         crate::document::admit_word_model(crate::document::WordOwner::Table(self))?;
         let mut start = crate::text::FieldXmlStart::new("w:tbl", emission)?;
+        let mut original_local = Vec::<(String, String)>::new();
         for (position, raw) in &self.extra_xml {
-            if *position == ROOT_ATTRIBUTES_POSITION && is_root_attribute_record(raw) {
-                start.root_record(raw, None, role)?;
+            if *position == ROOT_ATTRIBUTES_POSITION
+                && is_root_attribute_record(raw)
+                && let Some(local) = start.root_record(raw, None, role, Some(replay))?
+            {
+                for (prefix, uri) in local {
+                    original_local.retain(|(known, _)| known != &prefix);
+                    original_local.push((prefix, uri));
+                }
             }
         }
         let prefix = if role == XmlWriteRole::Source {
@@ -5045,11 +5246,21 @@ impl CT_Tbl {
         };
         let local = crate::text::raw_namespace_declarations(start.element(), None)?;
         let mut context = source_context.unwrap_or(&[]).to_vec();
-        for (name, uri) in &local {
-            context.retain(|(known, _)| *known != name);
-            context.push((name, uri));
+        if role == XmlWriteRole::Source {
+            for (name, uri) in &local {
+                context.retain(|(known, _)| *known != name);
+                context.push((name, uri));
+            }
+        } else {
+            for (name, uri) in &original_local {
+                context.retain(|(known, _)| *known != name);
+                context.push((name.as_str(), uri.as_str()));
+            }
         }
-        let source_context = (role == XmlWriteRole::Source).then_some(context.as_slice());
+        let source_context = (role == XmlWriteRole::Source
+            || source_context.is_some()
+            || !original_local.is_empty())
+        .then_some(context.as_slice());
         let _owner_scope = crate::text::emitted_binding_scope(start.element(), false, false)?;
         start.write(writer, false)?;
 
@@ -5072,7 +5283,17 @@ impl CT_Tbl {
                 work,
                 emission,
             )?;
-            row.write_xml_role_in(writer, role, source_context, work, emission)?;
+            row.write_xml_role_in(
+                writer,
+                &crate::text::PropertyReplayContext {
+                    role,
+                    original: source_context,
+                    foreign_word_namespace: None,
+                    emission,
+                    capture: replay.capture,
+                },
+                work,
+            )?;
         }
         write_boundary(
             writer,
@@ -5277,6 +5498,7 @@ mod tests {
         let raw = br#"<cnfStyle xmlns='http://schemas.openxmlformats.org/wordprocessingml/2006/main' xmlns:mc='http://schemas.openxmlformats.org/markup-compatibility/2006' mc:Ignorable='w rdocxW'/>"#;
         for value in [Some("100000000000"), None] {
             let context = crate::text::PropertyReplayContext {
+                capture: None,
                 role: XmlWriteRole::Source,
                 original: None,
                 foreign_word_namespace: None,
@@ -5316,6 +5538,7 @@ mod tests {
         let raw = br#"<cnfStyle xmlns='http://schemas.openxmlformats.org/wordprocessingml/2006/main' xmlns:mc='http://schemas.openxmlformats.org/markup-compatibility/2006'><w:leaf mc:ProcessContent='rdocxW:item'/><!--keep--><?keep data?></cnfStyle>"#;
         for value in [Some("001000000001"), None] {
             let context = crate::text::PropertyReplayContext {
+                capture: None,
                 role: XmlWriteRole::Source,
                 original: None,
                 foreign_word_namespace: None,
@@ -5349,6 +5572,7 @@ mod tests {
         }
         let scoped = br#"<cnfStyle xmlns='http://schemas.openxmlformats.org/wordprocessingml/2006/main'><w:leaf xmlns:w='urn:local'/></cnfStyle>"#;
         let context = crate::text::PropertyReplayContext {
+            capture: None,
             role: XmlWriteRole::Source,
             original: None,
             foreign_word_namespace: None,
@@ -5464,6 +5688,7 @@ mod tests {
                 ),
             ] {
                 let context = crate::text::PropertyReplayContext {
+                    capture: None,
                     role,
                     original,
                     foreign_word_namespace: None,
@@ -5553,6 +5778,7 @@ mod tests {
         let _scope = crate::text::emitted_binding_scope(&destination, false, false).unwrap();
         let original = [("w", W), ("x", "urn:keep")];
         let context = crate::text::PropertyReplayContext {
+            capture: None,
             role: XmlWriteRole::Publication,
             original: Some(&original),
             foreign_word_namespace: None,

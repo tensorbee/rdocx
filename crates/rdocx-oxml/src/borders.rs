@@ -373,6 +373,7 @@ impl CT_BorderEdge {
                 original: source_context,
                 foreign_word_namespace: None,
                 emission,
+                capture: None,
             }
             .check_raw(&result)?;
             let _transport = emission

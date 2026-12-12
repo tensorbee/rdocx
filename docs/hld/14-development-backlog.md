@@ -17093,6 +17093,10 @@ Regression qualification includes genuine Word main input and controlled no-note
 **Test gate**: regression
 **Spec reference**: 03-architecture.md current physical owner and staged Source lifetime, 04-opc-and-packaging.md preserved Body metadata and namespace ownership, 10-bindings-spec.md template empty-result/callback/error contracts, 12-testing-strategy.md genuine current LOCAL and composed qualification.
 
+The provider gate includes moving the admitted template Body account into
+the scoped operation, preserving original namespace declarations for children,
+and checking exact declaration cost and persistent refusal on repeated writes.
+
 Q-S961-INT-1308 assigns the current generated-empty and retained-payload boundary plus its shared Body metadata foundation to one complete provider. The existing nonempty general extractors keep their contract. The template-local outcome distinguishes actual nonempty content, genuinely witnessed zero and qualified retained no-element payload after the real importer/replay/splice, retaining all incurred work, identities and errors. C retains its actual earlier correspondence refusal, while S1/S2 and root/Body metadata are positive owner requirements. No caught error, missing owner, filtered section or flattened text becomes empty success.
 
 The provider inherits Q460/Q492/Q493/Q497/Q504 and Q517/Q520 current storage/read/clone/equality/write/context/Native guard/census/source-work obligations and their explicit public storage compatibility cost. `CT_Body` exposes `#[doc(hidden)] pub root_attributes: Option<Vec<u8>>` with full workspace literal/pattern migration, explicit `ParagraphStartContext` body opening preparation, `write_contents_marked` glossary custody, preallocation body-record demand accounting with `w:document`-first error priority, ordered `unsafe_serializer_namespace_prefix` classification, and private `package_template_body_fragment`/`package_template_body_source` with in-scan `TemplateBodyGapScan` observation. No new public Source operation or allowance is added. Private prototype results are not shipping provider evidence.

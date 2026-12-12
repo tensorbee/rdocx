@@ -2116,6 +2116,7 @@ fn wrapper_text_runs(
         work.as_deref_mut(),
         mapped.as_ref().map(|_| &mut extra_maps),
         word_input.then_some(&mut word_facts),
+        None,
     )? {
         let in_field = matches!(source, WrapperSource::Field(_))
             || walk
@@ -3051,6 +3052,14 @@ fn edit_text_box_block(
         }
         (controls, _) => controls,
     };
+    let capture = match &*edit {
+        TextBoxEditor::Template(context) => Some(context.capture),
+        TextBoxEditor::Ordinary(_) => None,
+    };
+    let mut parse_context = Some(crate::document::WordParseContext {
+        cursor: controls,
+        capture,
+    });
     let collect = matches!(edit, TextBoxEditor::Template(_));
     let mut writer = Writer::new(Vec::new());
     let mut produced_map = None;
@@ -3062,7 +3071,7 @@ fn edit_text_box_block(
             &mut reader,
             &prefixes,
             Some(&start),
-            controls.as_mut(),
+            parse_context.as_mut(),
             crate::text::WordParagraphReadOutput {
                 extra_maps: collect.then_some(&mut extras),
                 text_facts: collect.then_some(&mut texts),
@@ -3087,8 +3096,9 @@ fn edit_text_box_block(
                     input.projection_parts().0,
                 );
         }
-        let facts = controls
+        let facts = parse_context
             .as_ref()
+            .and_then(|context| context.cursor.as_ref())
             .and_then(|cursor| cursor.paragraph_word_facts(&reader, texts))
             .map(|mut facts| {
                 facts.nested = nested;
@@ -3128,7 +3138,7 @@ fn edit_text_box_block(
             &bindings,
             0,
             None,
-            controls.as_mut(),
+            parse_context.as_mut(),
             collect.then_some(&mut maps),
         );
         if let TextBoxEditor::Template(context) = edit {
@@ -3180,7 +3190,7 @@ fn edit_text_box_block(
             raw,
             word_prefixes,
             crate::content_control::SdtOwner::Body,
-            controls.as_mut(),
+            parse_context.as_mut(),
             input.map(|input| std::sync::Arc::new(input.projection_parts().0.clone())),
             collect.then_some(&mut maps),
         );
@@ -3232,6 +3242,7 @@ fn edit_text_box_block(
             &bindings,
             None,
             Some(std::sync::Arc::new(map)),
+            capture,
         ) else {
             if let TextBoxEditor::Template(context) = edit {
                 check_source_failure(Some(context.work))?;
@@ -3290,6 +3301,7 @@ pub(crate) fn try_replace_in_block_with_constructors(
 }
 
 pub(crate) struct ScopedLiteralContext<'a> {
+    pub(crate) capture: &'a crate::document::ParseCaptureWork<'a>,
     pub(crate) work: &'a mut WordOperationWork,
     pub(crate) delivered: &'a std::cell::Cell<bool>,
     pub(crate) initial_delivery: bool,
@@ -3464,6 +3476,19 @@ pub(crate) fn try_replace_in_block_with_constructors_in(
             context.initial_delivery,
         );
     }
+    let initial_capture = if context.is_none() {
+        admitted.body_capture()
+    } else {
+        None
+    };
+    let capture = context
+        .as_ref()
+        .map(|context| context.capture)
+        .or(initial_capture.as_ref());
+    let mut parse_context = Some(crate::document::WordParseContext {
+        cursor: Some(control_facts),
+        capture,
+    });
     let mut writer = Writer::new(Vec::new());
     let mut maps = context
         .as_ref()
@@ -3475,7 +3500,7 @@ pub(crate) fn try_replace_in_block_with_constructors_in(
             &prefixes,
             Some(&start),
             None,
-            Some(&mut control_facts),
+            parse_context.as_mut(),
             paragraph_maps.as_mut(),
             None,
         )?;
@@ -3511,7 +3536,7 @@ pub(crate) fn try_replace_in_block_with_constructors_in(
             &bindings,
             0,
             Some(&start),
-            Some(&mut control_facts),
+            parse_context.as_mut(),
             maps.as_mut(),
         )?;
         check_source_failure(context.as_ref().map(|context| &*context.work))?;
@@ -3541,7 +3566,7 @@ pub(crate) fn try_replace_in_block_with_constructors_in(
             raw,
             &prefixes,
             crate::content_control::SdtOwner::Body,
-            Some(&mut control_facts),
+            parse_context.as_mut(),
             captured_block_map,
             maps.as_mut(),
         );
@@ -3576,7 +3601,7 @@ pub(crate) fn try_replace_in_block_with_constructors_in(
             &bindings,
             0,
             Some(&start),
-            Some(&mut control_facts),
+            parse_context.as_mut(),
             maps.as_mut(),
         )?;
         check_source_failure(context.as_ref().map(|context| &*context.work))?;
@@ -3632,6 +3657,12 @@ pub(crate) fn try_replace_in_block_with_constructors_in(
                     )
                 })?;
         *raw = restore_scoped_container_attributes(raw, &rewritten)?;
+    }
+    if let Some(capture) = capture {
+        capture.admit_namespace(0)?;
+    }
+    if let Some(initial) = &initial_capture {
+        initial.finish()?;
     }
     Ok(count)
 }
@@ -4031,6 +4062,7 @@ enum TextBoxEditor<'e, 'v> {
 }
 
 struct TemplateTextboxEdit<'e, 'v> {
+    capture: &'e crate::document::ParseCaptureWork<'e>,
     work: &'e mut WordOperationWork,
     copies: &'e mut crate::document::TemplateCopyWork,
     datums: &'e std::collections::HashMap<usize, &'v serde_json::Value>,
@@ -4141,10 +4173,14 @@ pub(crate) fn replace_original_template_literals_in<'e, 'v>(
     excluded: &[std::ops::Range<usize>],
     replacements: &'e [(&'e str, &'e str, &'e [&'v serde_json::Value])],
     input: &crate::document::WordFieldInput,
-    work: &'e mut WordOperationWork,
+    work: (
+        &'e mut WordOperationWork,
+        &'e crate::document::ParseCaptureWork<'e>,
+    ),
     copies: &'e mut crate::document::TemplateCopyWork,
     datums: &'e std::collections::HashMap<usize, &'v serde_json::Value>,
 ) -> crate::Result<(Vec<u8>, usize, Vec<String>, crate::document::WordSourceMap)> {
+    let (work, capture) = work;
     validate_original_textbox_exclusions(xml, excluded)?;
     check_source_failure(Some(work))?;
     let mut operands = std::collections::BTreeMap::new();
@@ -4176,6 +4212,7 @@ pub(crate) fn replace_original_template_literals_in<'e, 'v>(
         )
     };
     let mut editor = TextBoxEditor::Template(TemplateTextboxEdit {
+        capture,
         work,
         copies,
         datums,
@@ -4356,6 +4393,10 @@ fn rewrite_text_boxes_within(
     use quick_xml::events::Event;
     use quick_xml::{Reader, Writer};
 
+    let capture = match &*edit {
+        TextBoxEditor::Template(context) => Some(context.capture),
+        TextBoxEditor::Ordinary(_) => None,
+    };
     let mut reader = Reader::from_reader(xml);
     reader.config_mut().trim_text(false);
 
@@ -4468,6 +4509,7 @@ fn rewrite_text_boxes_within(
                                     collect.then_some(&mut extras),
                                     collect.then_some(&mut texts),
                                     collect.then_some(&mut nested),
+                                    capture,
                                 )?;
                                 let facts = paragraph_input
                                     .as_ref()

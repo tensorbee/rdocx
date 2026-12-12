@@ -6716,6 +6716,16 @@ edit via `assert_word_inventory_rebuilds()`.
 
 ## Current Body ownership and empty nested template regression gates
 
+The scoped publication boundary uses a held input with 65 or 64 bytes left
+for a 65-byte root declaration. The successful case checks the bytes and the
+remaining account. The refused case checks the same operation on a later root
+that needs no insertion and at finalization. The declaration matrix also
+covers aliases, an existing foreign binding and a leading byte order mark.
+Repeat-import tests leave exactly one declaration for the selected comment or
+footnote. The first visit emits the ordinary bytes and the second fails on the
+same account. Separate cases exercise a source wrapper with no identity edit,
+a declined header lookup and a failed additive note flush.
+
 Lower OXML regressions cover `CT_Body.root_attributes` capture on `Start` and
 `Empty` main `w:body` openings, declaration-only local and default namespaces,
 duplicate expanded attribute rejection, standalone ambient-binding isolation,

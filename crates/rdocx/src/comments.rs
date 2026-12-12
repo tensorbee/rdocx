@@ -1214,6 +1214,7 @@ impl Document {
         source: Option<&CT_Comments>,
         source_extended: Option<&CT_CommentsEx>,
         ids: &[String],
+        capture: Option<&rdocx_oxml::document::ParseCaptureWork<'_>>,
     ) -> Result<Option<Vec<u8>>> {
         if ids.is_empty() {
             return Ok(None);
@@ -1227,7 +1228,12 @@ impl Document {
             .comments
             .retain(|comment| included_ids.contains(&comment.id));
         selected.extra_xml.clear();
-        Ok(Some(selected.to_xml()?))
+        Ok(Some(
+            (match capture {
+                Some(capture) => selected.to_xml_with_body_work(capture),
+                None => selected.to_xml(),
+            })?,
+        ))
     }
 
     pub(crate) fn import_fragment_comments_staged(
@@ -1303,6 +1309,7 @@ impl Document {
         &self,
         source: &Document,
         imported: &FragmentCommentImport,
+        capture: Option<&rdocx_oxml::document::ParseCaptureWork<'_>>,
     ) -> Result<Vec<FragmentModernCommentPart>> {
         if imported.selected_comment_ids.is_empty() {
             return Ok(Vec::new());
@@ -1354,6 +1361,7 @@ impl Document {
             None,
             Some(&selected),
             true,
+            capture,
         )?;
         if !source_parts
             .iter()
@@ -3967,7 +3975,7 @@ impl CommentAnchorRead {
             AnchorReadScope::Parent(id) => (Some(id), Some(id)),
         };
         let ownership =
-            source.comment_owned_graph_at(&source.doc_part_name, None, None, None, false)?;
+            source.comment_owned_graph_at(&source.doc_part_name, None, None, None, false, None)?;
         if let Some(id) = selected
             && !ownership.parents.contains_key(&id)
         {
@@ -4817,6 +4825,13 @@ impl Document {
 
     /// Classify glossary review ownership from one actual internal relationship.
     pub(crate) fn glossary_comment_owner(&self) -> Result<Option<String>> {
+        self.glossary_comment_owner_in(None)
+    }
+
+    pub(crate) fn glossary_comment_owner_in(
+        &self,
+        capture: Option<&rdocx_oxml::document::ParseCaptureWork<'_>>,
+    ) -> Result<Option<String>> {
         let Some(owner) = self.glossary_part_name.as_deref() else {
             return Ok(None);
         };
@@ -4833,7 +4848,7 @@ impl Document {
             return Ok(None);
         };
         self.comment_definition_entries_at(owner, None)?;
-        self.comment_owned_graph_at(owner, None, None, None, false)?;
+        self.comment_owned_graph_at(owner, None, None, None, false, capture)?;
         // Two review graphs cannot claim the same physical part.
         for local in self
             .package
@@ -4990,12 +5005,20 @@ impl Document {
         &self,
         owner: &str,
     ) -> Result<BTreeMap<String, Vec<CommentSourceMarker>>> {
+        self.comment_source_inventory_at_in(owner, None)
+    }
+
+    fn comment_source_inventory_at_in(
+        &self,
+        owner: &str,
+        capture: Option<&rdocx_oxml::document::ParseCaptureWork<'_>>,
+    ) -> Result<BTreeMap<String, Vec<CommentSourceMarker>>> {
         if self.package.get_part(&self.doc_part_name).is_none() {
             return Err(Error::Other("main comment source part is missing".into()));
         }
         let mut markers = BTreeMap::new();
         let local = if owner == self.doc_part_name {
-            self.glossary_comment_owner()?
+            self.glossary_comment_owner_in(capture)?
         } else {
             None
         };
@@ -5373,6 +5396,7 @@ impl Document {
     pub(crate) fn reconcile_comment_paragraph_publication(
         &mut self,
         next: &mut CT_Comments,
+        capture: Option<&rdocx_oxml::document::ParseCaptureWork<'_>>,
     ) -> Result<bool> {
         let Some(old) = self.comments.as_deref() else {
             return Ok(false);
@@ -5391,7 +5415,7 @@ impl Document {
         if !needs_publication {
             return Ok(false);
         }
-        self.comment_owned_graph_at(&self.doc_part_name, Some(old), None, None, false)?;
+        self.comment_owned_graph_at(&self.doc_part_name, Some(old), None, None, false, capture)?;
         let next_ids = next
             .comments
             .iter()
@@ -5478,7 +5502,14 @@ impl Document {
         // Preserve the existing last-paragraph-only law. In particular a
         // present imported commentsIds part is never rewritten. If its old
         // target cannot remain valid, this staged publication refuses here.
-        self.comment_owned_graph_at(&self.doc_part_name, Some(next), Some(&updates), None, false)?;
+        self.comment_owned_graph_at(
+            &self.doc_part_name,
+            Some(next),
+            Some(&updates),
+            None,
+            false,
+            capture,
+        )?;
         for (part, xml) in updates {
             self.package.set_part(&part, xml);
         }
@@ -5495,6 +5526,7 @@ impl Document {
         companion_overrides: Option<&BTreeMap<String, Vec<u8>>>,
         selected: Option<&HashSet<i32>>,
         require_proven_unselected: bool,
+        capture: Option<&rdocx_oxml::document::ParseCaptureWork<'_>>,
     ) -> Result<CommentOwnership> {
         if selected.is_some_and(HashSet::is_empty) {
             return Ok(CommentOwnership {
@@ -5512,7 +5544,7 @@ impl Document {
             markers: if selected.is_some() {
                 BTreeMap::new()
             } else {
-                self.comment_source_inventory_at(owner)?
+                self.comment_source_inventory_at_in(owner, capture)?
             },
             parents: BTreeMap::new(),
             entries: BTreeMap::new(),
@@ -5530,9 +5562,17 @@ impl Document {
                     let xml = self.package.get_part(part).expect("checked part");
                     if let Some(selected) = selected {
                         let projected = Self::comment_definition_projection(xml, selected)?;
-                        CT_Comments::from_xml(&projected)?
+                        match capture {
+                            Some(capture) => {
+                                CT_Comments::from_xml_with_body_work(&projected, capture)?
+                            }
+                            None => CT_Comments::from_xml(&projected)?,
+                        }
                     } else {
-                        CT_Comments::from_xml(xml)?
+                        match capture {
+                            Some(capture) => CT_Comments::from_xml_with_body_work(xml, capture)?,
+                            None => CT_Comments::from_xml(xml)?,
+                        }
                     }
                 } else {
                     CT_Comments::new()
@@ -5989,7 +6029,7 @@ impl Document {
     }
 
     fn comment_ownership_at(&self, owner: &str) -> Result<CommentOwnership> {
-        let ownership = self.comment_owned_graph_at(owner, None, None, None, false)?;
+        let ownership = self.comment_owned_graph_at(owner, None, None, None, false, None)?;
         let counts = CommentOwnership::marker_counts(&ownership.markers);
         if !counts.is_empty()
             && self
@@ -6337,9 +6377,10 @@ impl Document {
             set_capacity_entries: selected.capacity(),
             ..Default::default()
         });
-        let mut before = self.comment_owned_graph_at(owner, None, None, Some(&selected), false)?;
+        let mut before =
+            self.comment_owned_graph_at(owner, None, None, Some(&selected), false, None)?;
         let mut after =
-            fragment.comment_owned_graph_at(owner, None, None, Some(&selected), false)?;
+            fragment.comment_owned_graph_at(owner, None, None, Some(&selected), false, None)?;
         if before.parents.get(&id) != Some(&None) || after.parents.get(&id) != Some(&None) {
             return Ok(false);
         }
@@ -6471,7 +6512,11 @@ impl Document {
     /// Prove only original defined marker decreases after the old whole
     /// candidate preparation. This does not mutate or globally validate either
     /// package, and graph projection is separate from physical marker counts.
-    pub(crate) fn validate_template_comment_publication(&self, before: &Document) -> Result<()> {
+    pub(crate) fn validate_template_comment_publication(
+        &self,
+        before: &Document,
+        capture: Option<&rdocx_oxml::document::ParseCaptureWork<'_>>,
+    ) -> Result<()> {
         #[cfg(debug_assertions)]
         template_comment_proof_active(true);
         #[cfg(debug_assertions)]
@@ -6482,7 +6527,7 @@ impl Document {
         });
         let result = (|| {
             let mut source = before.clone_for_staging();
-            source.flush_to_package(None)?;
+            source.flush_to_package_in(None, None, false, capture)?;
             #[cfg(debug_assertions)]
             {
                 let original = source
@@ -6655,10 +6700,10 @@ impl Document {
                         });
                     }
                     let original = source
-                        .comment_owned_graph_at(&owner, None, None, Some(&selected), false)
+                        .comment_owned_graph_at(&owner, None, None, Some(&selected), false, capture)
                         .map_err(template_comment_graph_error)?;
                     let remaining = self
-                        .comment_owned_graph_at(&owner, None, None, Some(&selected), false)
+                        .comment_owned_graph_at(&owner, None, None, Some(&selected), false, capture)
                         .map_err(template_comment_graph_error)?;
                     for id in old_ids
                         .ids
@@ -13061,7 +13106,7 @@ mod tests {
         let owner = source.doc_part_name.clone();
         let selected = HashSet::from([0, 1]);
         let strict = source
-            .comment_owned_graph_at(&owner, None, None, None, false)
+            .comment_owned_graph_at(&owner, None, None, None, false, None)
             .unwrap();
         assert_eq!(strict.parents.len(), 5);
         assert!(
@@ -13069,7 +13114,7 @@ mod tests {
             "None retains its actual physical inventory"
         );
         let projected = source
-            .comment_owned_graph_at(&owner, None, None, Some(&selected), false)
+            .comment_owned_graph_at(&owner, None, None, Some(&selected), false, None)
             .unwrap();
         assert!(
             projected.markers.is_empty(),
@@ -13100,17 +13145,17 @@ mod tests {
                 .into_bytes(),
         );
         assert!(
-            matches!(unrelated.comment_owned_graph_at(&owner, None, None, None, false), Err(Error::Other(message)) if message == "comment 3 has unknown parent FFFFFFFF")
+            matches!(unrelated.comment_owned_graph_at(&owner, None, None, None, false, None), Err(Error::Other(message)) if message == "comment 3 has unknown parent FFFFFFFF")
         );
         assert_eq!(
             unrelated
-                .comment_owned_graph_at(&owner, None, None, Some(&selected), false)
+                .comment_owned_graph_at(&owner, None, None, Some(&selected), false, None)
                 .unwrap()
                 .parents,
             projected.parents
         );
         let empty = unrelated
-            .comment_owned_graph_at(&owner, None, None, Some(&HashSet::new()), false)
+            .comment_owned_graph_at(&owner, None, None, Some(&HashSet::new()), false, None)
             .unwrap();
         assert!(empty.parents.is_empty() && empty.entries.is_empty() && empty.markers.is_empty());
         assert!(
@@ -13135,12 +13180,12 @@ mod tests {
                 original.replace("3A000002", collision).into_bytes(),
             );
             assert!(
-                matches!(ambiguous.comment_owned_graph_at(&owner, None, None, Some(&selected), false), Err(Error::Other(message)) if message == "comment paragraph identity is ambiguous"),
+                matches!(ambiguous.comment_owned_graph_at(&owner, None, None, Some(&selected), false, None), Err(Error::Other(message)) if message == "comment paragraph identity is ambiguous"),
                 "selected terminal or nonterminal parent key must be compared with unselected owners"
             );
             assert!(
                 ambiguous
-                    .comment_owned_graph_at(&owner, None, None, None, false)
+                    .comment_owned_graph_at(&owner, None, None, None, false, None)
                     .is_err()
             );
         }
@@ -13158,12 +13203,12 @@ mod tests {
                 .into_bytes(),
         );
         assert!(
-            matches!(nonterminal.comment_owned_graph_at(&owner, None, None, Some(&selected), false), Err(Error::Other(message)) if message == "comment companion paraId 1B000001 has unprovable linkage"),
+            matches!(nonterminal.comment_owned_graph_at(&owner, None, None, Some(&selected), false, None), Err(Error::Other(message)) if message == "comment companion paraId 1B000001 has unprovable linkage"),
             "a known selected nonterminal cannot be skipped as an unrelated row"
         );
         assert!(
             nonterminal
-                .comment_owned_graph_at(&owner, None, None, None, false)
+                .comment_owned_graph_at(&owner, None, None, None, false, None)
                 .is_err()
         );
 
@@ -13177,7 +13222,7 @@ mod tests {
             path,
         );
         assert!(
-            matches!(durable.comment_owned_graph_at(&owner, None, None, Some(&selected), false), Err(Error::Other(message)) if message == "comment has invalid or duplicate durable identity")
+            matches!(durable.comment_owned_graph_at(&owner, None, None, Some(&selected), false, None), Err(Error::Other(message)) if message == "comment has invalid or duplicate durable identity")
         );
         durable.package.set_part(
             path,
@@ -13186,7 +13231,7 @@ mod tests {
         );
         assert_eq!(
             durable
-                .comment_owned_graph_at(&owner, None, None, Some(&selected), false)
+                .comment_owned_graph_at(&owner, None, None, Some(&selected), false, None)
                 .unwrap()
                 .parents,
             projected.parents
@@ -13199,7 +13244,7 @@ mod tests {
         );
         assert_eq!(
             durable
-                .comment_owned_graph_at(&owner, None, None, Some(&selected), false)
+                .comment_owned_graph_at(&owner, None, None, Some(&selected), false, None)
                 .unwrap()
                 .parents,
             projected.parents,
@@ -13207,7 +13252,7 @@ mod tests {
         );
         assert!(
             durable
-                .comment_owned_graph_at(&owner, None, None, None, false)
+                .comment_owned_graph_at(&owner, None, None, None, false, None)
                 .is_err()
         );
     }
@@ -13280,7 +13325,7 @@ mod tests {
         let selected = HashSet::from([0, 1]);
         for mode in [false, true] {
             let graph = source
-                .comment_owned_graph_at(&owner, None, None, Some(&selected), mode)
+                .comment_owned_graph_at(&owner, None, None, Some(&selected), mode, None)
                 .unwrap();
             assert_eq!(graph.parents, BTreeMap::from([(0, None), (1, Some(0))]));
             assert!(graph.markers.is_empty());
@@ -13294,17 +13339,17 @@ mod tests {
                 );
             }
             let empty = source
-                .comment_owned_graph_at(&owner, None, None, Some(&HashSet::new()), mode)
+                .comment_owned_graph_at(&owner, None, None, Some(&HashSet::new()), mode, None)
                 .unwrap();
             assert!(
                 empty.parents.is_empty() && empty.entries.is_empty() && empty.markers.is_empty()
             );
         }
         let strict = source
-            .comment_owned_graph_at(&owner, None, None, None, false)
+            .comment_owned_graph_at(&owner, None, None, None, false, None)
             .unwrap();
         let ignored_flag = source
-            .comment_owned_graph_at(&owner, None, None, None, true)
+            .comment_owned_graph_at(&owner, None, None, None, true, None)
             .unwrap();
         assert_eq!(strict.parents, ignored_flag.parents);
         assert_eq!(strict.entries, ignored_flag.entries);
@@ -13350,7 +13395,7 @@ mod tests {
         );
         for mode in [false, true] {
             assert!(
-                matches!(duplicate.comment_owned_graph_at(&owner,None,None,Some(&selected),mode),Err(Error::Other(ref message)) if message=="comment 1 has invalid or duplicate durable identity")
+                matches!(duplicate.comment_owned_graph_at(&owner,None,None,Some(&selected),mode, None),Err(Error::Other(ref message)) if message=="comment 1 has invalid or duplicate durable identity")
             );
         }
         let mut invalid_first = duplicate.clone_for_staging();
@@ -13368,7 +13413,7 @@ mod tests {
                 .into_bytes(),
         );
         assert!(
-            matches!(invalid_first.comment_owned_graph_at(&owner,None,None,Some(&selected),true),Err(Error::Other(ref message)) if message=="comment 0 has invalid or duplicate durable identity")
+            matches!(invalid_first.comment_owned_graph_at(&owner,None,None,Some(&selected),true, None),Err(Error::Other(ref message)) if message=="comment 0 has invalid or duplicate durable identity")
         );
 
         let mut terminal = source.clone_for_staging();
@@ -13386,7 +13431,7 @@ mod tests {
                 .into_bytes(),
         );
         let logical = terminal
-            .comment_owned_graph_at(&owner, None, None, Some(&selected), false)
+            .comment_owned_graph_at(&owner, None, None, Some(&selected), false, None)
             .unwrap();
         assert_eq!(
             logical.entries["/word/F381-mode-ids.xml"]
@@ -13396,7 +13441,7 @@ mod tests {
             [1]
         );
         assert!(
-            matches!(terminal.comment_owned_graph_at(&owner,None,None,Some(&selected),true),Err(Error::Other(ref message)) if message=="comment companion paraId DEADBEEF has unprovable linkage")
+            matches!(terminal.comment_owned_graph_at(&owner,None,None,Some(&selected),true, None),Err(Error::Other(ref message)) if message=="comment companion paraId DEADBEEF has unprovable linkage")
         );
 
         let mut missing = source.clone_for_staging();
@@ -13425,18 +13470,18 @@ mod tests {
                 .is_none()
         );
         let logical = missing
-            .comment_owned_graph_at(&owner, None, None, Some(&selected), false)
+            .comment_owned_graph_at(&owner, None, None, Some(&selected), false, None)
             .unwrap();
         assert!(logical.entries["/word/F381-mode-cex.xml"].is_empty());
         assert!(
-            matches!(missing.comment_owned_graph_at(&owner,None,None,Some(&selected),true),Err(Error::Other(ref message)) if message=="comment companion durableId AA000001 has unprovable linkage")
+            matches!(missing.comment_owned_graph_at(&owner,None,None,Some(&selected),true, None),Err(Error::Other(ref message)) if message=="comment companion durableId AA000001 has unprovable linkage")
         );
 
         let mut ids_only = source.clone_for_staging();
         ids_only.package.get_or_create_part_rels(&owner).items.retain(|edge|edge.rel_type!="http://schemas.microsoft.com/office/2018/08/relationships/commentsExtensible");
         assert_eq!(
             ids_only
-                .comment_owned_graph_at(&owner, None, None, Some(&selected), true)
+                .comment_owned_graph_at(&owner, None, None, Some(&selected), true, None)
                 .unwrap()
                 .entries["/word/F381-mode-ids.xml"]
                 .len(),
@@ -13446,7 +13491,7 @@ mod tests {
         empty_parts.package.set_part("/word/F381-mode-ids.xml",b"<m:commentsIds xmlns:m=\"http://schemas.microsoft.com/office/word/2016/wordml/cid\"/>".to_vec());
         empty_parts.package.set_part("/word/F381-mode-cex.xml",b"<m:commentsExtensible xmlns:m=\"http://schemas.microsoft.com/office/word/2018/wordml/cex\"/>".to_vec());
         let graph = empty_parts
-            .comment_owned_graph_at(&owner, None, None, Some(&selected), true)
+            .comment_owned_graph_at(&owner, None, None, Some(&selected), true, None)
             .unwrap();
         assert!(
             graph.entries["/word/F381-mode-ids.xml"].is_empty()
@@ -13469,6 +13514,7 @@ mod tests {
                 None,
                 Some(&selected),
                 mode,
+                None,
             );
             template_comment_proof_active(false);
             let work = take_template_comment_work();
@@ -13562,6 +13608,7 @@ mod tests {
             None,
             Some(&HashSet::new()),
             true,
+            None,
         );
         template_comment_proof_active(false);
         assert!(empty.is_ok());

@@ -1182,6 +1182,7 @@ fn parse_program<'program>(
         &mut rdocx_oxml::document::ScopedWordOperation<'_>,
         &rdocx_oxml::document::ScopedWordSource,
     )>,
+    capture: Option<&rdocx_oxml::document::ParseCaptureWork<'_>>,
 ) -> Result<ParsedProgram<'program>> {
     let mut markers = Vec::new();
     let mut scalars = Vec::new();
@@ -1195,9 +1196,15 @@ fn parse_program<'program>(
                 let closed = operation.close_source_namespaces(selected, &item.scope)?;
                 operation.template_replaceable_texts(&closed)?
             } else {
-                let closed =
-                    crate::document::close_content_fragment_namespaces(&item.raw, &item.scope)?;
-                let paragraph = CT_P::from_xml_fragment(&closed)?;
+                let closed = crate::document::close_content_fragment_namespaces_in(
+                    &item.raw,
+                    &item.scope,
+                    capture,
+                )?;
+                let paragraph = (match capture {
+                    Some(work) => CT_P::from_xml_fragment_with_body_work(&closed, work),
+                    None => CT_P::from_xml_fragment(&closed),
+                })?;
                 placeholder::replaceable_texts(&paragraph)
             };
             let marker = program_marker(&texts, versioned)?;
@@ -1240,14 +1247,14 @@ fn parse_program<'program>(
                     hazard,
                 )
             } else {
-                let mut wrapped =
-                    format!(r#"<w:tbl xmlns:w="{}">"#, rdocx_oxml::namespace::W_NS).into_bytes();
-                wrapped.extend(crate::document::close_content_fragment_namespaces(
+                let mut wrapped = crate::document::word_fragment_opening("w:tbl", capture)?;
+                wrapped.extend(crate::document::close_content_fragment_namespaces_in(
                     &item.raw,
                     &item.scope,
+                    capture,
                 )?);
                 wrapped.extend_from_slice(b"</w:tbl>");
-                let table = CT_Tbl::from_xml_fragment_checked(&wrapped)?;
+                let table = CT_Tbl::from_xml_fragment_checked_with_work(&wrapped, capture)?;
                 let row = table
                     .rows
                     .first()
@@ -1301,6 +1308,7 @@ fn parse_program<'program>(
                             versioned,
                             inherited_field || item.field_owned,
                             scoped,
+                            capture,
                         )
                     }
                 })
@@ -1582,6 +1590,7 @@ fn validate_program_numbering(
         &mut rdocx_oxml::document::ScopedWordOperation<'_>,
         &rdocx_oxml::document::ScopedWordSource,
     )>,
+    capture: Option<&rdocx_oxml::document::ParseCaptureWork<'_>>,
 ) -> Result<()> {
     for block in blocks {
         match block {
@@ -1599,23 +1608,34 @@ fn validate_program_numbering(
                         let closed = operation.close_source_namespaces(selected, &item.scope)?;
                         operation.source_paragraph(&closed)?
                     } else {
-                        let closed = crate::document::close_content_fragment_namespaces(
+                        let closed = crate::document::close_content_fragment_namespaces_in(
                             &item.raw,
                             &item.scope,
+                            capture,
                         )?;
-                        CT_P::from_xml_fragment(&closed)?
+                        (match capture {
+                            Some(work) => CT_P::from_xml_fragment_with_body_work(&closed, work),
+                            None => CT_P::from_xml_fragment(&closed),
+                        })?
                     };
                     validate_paragraph_numbering(&paragraph, document, true)?;
                 }
                 for child in &program.children[*index] {
-                    validate_program_numbering(child, &child.blocks, document, repeated, scoped)?;
+                    validate_program_numbering(
+                        child,
+                        &child.blocks,
+                        document,
+                        repeated,
+                        scoped,
+                        capture,
+                    )?;
                 }
             }
             Block::For { body, .. } => {
-                validate_program_numbering(program, body, document, true, scoped)?
+                validate_program_numbering(program, body, document, true, scoped, capture)?
             }
             Block::If { body, .. } => {
-                validate_program_numbering(program, body, document, repeated, scoped)?
+                validate_program_numbering(program, body, document, repeated, scoped, capture)?
             }
         }
     }
@@ -1717,10 +1737,14 @@ fn format_program_execution<'data>(
                         run.properties = formatted.run_properties.clone();
                         paragraph.runs.push(run);
                         let mut writer = quick_xml::Writer::new(Vec::new());
-                        paragraph.to_xml(&mut writer)?;
-                        let closed = crate::document::close_content_fragment_namespaces(
+                        paragraph.to_xml_with_body_work(
+                            &mut writer,
+                            &evaluation.operation.body_capture_work(),
+                        )?;
+                        let closed = crate::document::close_content_fragment_namespaces_in(
                             &writer.into_inner(),
                             &program.source.items[*index].scope,
+                            Some(&evaluation.operation.body_capture_work()),
                         )?;
                         CT_P::from_xml_fragment_checked(&closed)?;
                     }
@@ -2049,6 +2073,7 @@ fn replay_program_blocks<'data>(
                                         source_bytes,
                                         &item.scope,
                                         actual.story.kind(),
+                                        Some(&evaluation.operation.body_capture_work()),
                                     )?
                                 };
                             &alias_source
@@ -2213,11 +2238,15 @@ fn replay_program_blocks<'data>(
                             }
                         }
                         TemplateReplay::Unscoped { bytes, .. } => {
-                            let closed = crate::document::close_content_fragment_namespaces(
+                            let closed = crate::document::close_content_fragment_namespaces_in(
                                 &bytes,
                                 &item.scope,
+                                Some(&evaluation.operation.body_capture_work()),
                             )?;
-                            let mut paragraph = CT_P::from_xml_fragment(&closed)?;
+                            let mut paragraph = CT_P::from_xml_fragment_with_body_work(
+                                &closed,
+                                &evaluation.operation.body_capture_work(),
+                            )?;
                             for (_, _, text, _, _, callback) in scalars {
                                 if let Some(event) = callback {
                                     evaluation
@@ -2236,7 +2265,10 @@ fn replay_program_blocks<'data>(
                                 .collect::<Vec<_>>();
                             placeholder::replace_prepared_occurrences(&mut paragraph, &legacy)?;
                             let mut writer = quick_xml::Writer::new(Vec::new());
-                            paragraph.to_xml(&mut writer)?;
+                            paragraph.to_xml_with_body_work(
+                                &mut writer,
+                                &evaluation.operation.body_capture_work(),
+                            )?;
                             TemplateReplay::Unscoped {
                                 bytes: writer.into_inner(),
                                 facts: ReplayFacts {
@@ -2327,9 +2359,10 @@ fn replay_program_blocks<'data>(
                             let end = item.range.start - current.ranges[0].start;
                             fragment.extend_from_slice(&current.bytes()[start..end]);
                         }
-                        fragment.extend(crate::document::close_content_fragment_namespaces(
+                        fragment.extend(crate::document::close_content_fragment_namespaces_in(
                             &item.raw,
                             &item.scope,
+                            Some(&evaluation.operation.body_capture_work()),
                         )?);
                     }
                 }
@@ -2469,7 +2502,10 @@ fn replay_program_blocks<'data>(
                         }
                         continue;
                     }
-                    let open = format!(r#"<w:document xmlns:w="{}">"#, rdocx_oxml::namespace::W_NS);
+                    let open = crate::document::word_fragment_opening(
+                        "w:document",
+                        Some(&evaluation.operation.body_capture_work()),
+                    )?;
                     let optional_body = rendered
                         .facts()
                         .generated
@@ -2490,7 +2526,7 @@ fn replay_program_blocks<'data>(
                         });
                     if let TemplateReplay::Scoped { source, .. } = rendered {
                         let wrapped = evaluation.operation.compose_sources(&[
-                            (None, 0..0, open.as_bytes()),
+                            (None, 0..0, open.as_slice()),
                             (Some(&source), 0..source.as_bytes().len(), &[]),
                             (None, 0..0, b"</w:document>"),
                         ])?;
@@ -2526,7 +2562,7 @@ fn replay_program_blocks<'data>(
                             retained = Some(true);
                         }
                     } else {
-                        let mut wrapped = open.into_bytes();
+                        let mut wrapped = open;
                         wrapped.extend(rendered.into_bytes(&mut evaluation.operation)?);
                         wrapped.extend_from_slice(b"</w:document>");
                         let fragment = if let Some((
@@ -2540,12 +2576,14 @@ fn replay_program_blocks<'data>(
                                 generated_body,
                                 generated_payload,
                                 retained_contribution,
+                                Some(&evaluation.operation.body_capture_work()),
                             )?
                         } else {
-                            Some(crate::document::package_authoritative_body_fragment(
+                            Some(crate::document::package_authoritative_body_fragment_in(
                                 &wrapped,
                                 false,
                                 &BTreeMap::new(),
+                                Some(&evaluation.operation.body_capture_work()),
                             )?)
                         };
                         if let Some(fragment) = fragment {
@@ -2814,7 +2852,11 @@ fn replay_program_in<'data>(
         let mut raw = base.bytes().to_vec();
         raw.splice(start..end, output.into_bytes(&mut evaluation.operation)?);
         if current.required_paragraph {
-            candidate.template_require_cell_paragraph(&mut raw, &current.scope)?;
+            candidate.template_require_cell_paragraph(
+                &mut raw,
+                &current.scope,
+                Some(&evaluation.operation.body_capture_work()),
+            )?;
         }
         Ok(TemplateProgramReplay::Complete(TemplateReplay::Unscoped {
             bytes: raw,
@@ -3265,7 +3307,7 @@ pub(crate) fn render_grammar(
         ) -> Result<()>,
     >,
 ) -> Result<usize> {
-    document.validate_model_resource_limits()?;
+    let body_work = document.validated_template_body_work()?;
     let records = document.template_word_record_inputs();
     let mut current_paragraphs = Vec::new();
     crate::document::visit_body_paragraphs(
@@ -3310,20 +3352,25 @@ pub(crate) fn render_grammar(
         }
     }
     current_word_sources.extend(records.records());
-    let mut operation = rdocx_oxml::document::ScopedWordOperation::with_template_word_inputs(
-        document
-            .package
-            .parts
-            .iter()
-            .map(|(name, bytes)| (name.as_str(), bytes.as_slice()))
-            .collect(),
-        current_paragraphs,
-        current_bodies,
-        Vec::new(),
-        Vec::new(),
-        current_word_sources,
-        data,
-    )?;
+    let mut operation =
+        rdocx_oxml::document::ScopedWordOperation::with_template_word_inputs_with_body_work(
+            document
+                .package
+                .parts
+                .iter()
+                .map(|(name, bytes)| (name.as_str(), bytes.as_slice()))
+                .collect(),
+            current_paragraphs,
+            current_bodies,
+            Vec::new(),
+            Vec::new(),
+            current_word_sources,
+            rdocx_oxml::document::TemplateBodyInput {
+                data,
+                work: body_work,
+            },
+        )?;
+    let body_capture = operation.body_capture_work();
     let (mut candidate, mut lineage) = TemplateWordLineage::clone_for_staging(document);
     lineage.records = Some(&records);
     let mut main_sources = crate::document::TemplateMainSources::default();
@@ -3333,7 +3380,12 @@ pub(crate) fn render_grammar(
     let originals =
         candidate.template_programs_scoped(&mut operation, &lineage, &mut main_sources)?;
     let callback_locations = if formatter.is_some() {
-        Some(document.template_callback_locations(&candidate, &mut main_sources, &originals)?)
+        Some(document.template_callback_locations(
+            &candidate,
+            &mut main_sources,
+            &originals,
+            Some(&body_capture),
+        )?)
     } else {
         None
     };
@@ -3405,7 +3457,8 @@ pub(crate) fn render_grammar(
                     .and_then(|bytes| main_sources.related_source(&source.part, bytes))
             };
             let mut scoped = actual_source.map(|source| (&mut operation, source.as_ref()));
-            let mut program = parse_program(source, versioned, false, &mut scoped)?;
+            let mut program =
+                parse_program(source, versioned, false, &mut scoped, Some(&body_capture))?;
             program.original = Some(original);
             Ok(program)
         })
@@ -3420,7 +3473,14 @@ pub(crate) fn render_grammar(
                 .and_then(|bytes| main_sources.related_source(&program.source.part, bytes))
         };
         let mut scoped = actual_source.map(|source| (&mut operation, source.as_ref()));
-        validate_program_numbering(program, &program.blocks, &candidate, false, &mut scoped)?;
+        validate_program_numbering(
+            program,
+            &program.blocks,
+            &candidate,
+            false,
+            &mut scoped,
+            Some(&body_capture),
+        )?;
     }
     let mut evaluation = TemplateEvaluation {
         data,
@@ -3635,6 +3695,7 @@ pub(crate) fn render_grammar(
             candidate.template_publish_program(
                 &source,
                 rendered.into_bytes(&mut evaluation.operation)?,
+                Some(&evaluation.operation.body_capture_work()),
             )?;
         }
     }
@@ -3669,7 +3730,7 @@ pub(crate) fn render_grammar(
         let mut scoped = actual_source
             .as_ref()
             .map(|actual| (&mut evaluation.operation, actual.as_ref()));
-        let program = parse_program(source, versioned, false, &mut scoped)?;
+        let program = parse_program(source, versioned, false, &mut scoped, Some(&body_capture))?;
         // A copy's fields carry no admitted source work, so a scalar cannot be
         // re-serialized beside one in any paragraph of the copy, at any depth.
         // Refuse before any publication or formatter callback.
@@ -3678,7 +3739,14 @@ pub(crate) fn render_grammar(
                 "a copied header or footer paragraph holds a scalar beside a field",
             ));
         }
-        validate_program_numbering(&program, &program.blocks, &candidate, false, &mut scoped)?;
+        validate_program_numbering(
+            &program,
+            &program.blocks,
+            &candidate,
+            false,
+            &mut scoped,
+            Some(&body_capture),
+        )?;
         if let Some(locations) = &mut evaluation.callback_locations {
             let origin = story_origins
                 .get(&(source.story.kind(), source.part.clone()))
@@ -3736,6 +3804,7 @@ pub(crate) fn render_grammar(
             candidate.template_publish_program(
                 &source,
                 rendered.into_bytes(&mut evaluation.operation)?,
+                Some(&evaluation.operation.body_capture_work()),
             )?;
         }
         copy_bindings.insert(key(&source), (index, bound));
@@ -3815,7 +3884,11 @@ pub(crate) fn render_grammar(
             }) => {
                 changed |= produced != current.bytes();
                 evaluation.sources.invalidate_model();
-                candidate.template_publish_program(&current, produced)?;
+                candidate.template_publish_program(
+                    &current,
+                    produced,
+                    Some(&evaluation.operation.body_capture_work()),
+                )?;
             }
         }
     }
@@ -3836,7 +3909,7 @@ pub(crate) fn render_grammar(
         .collect::<HashSet<_>>();
     for (part, programs) in candidate.unnamed_template_story_programs(&named_parts)? {
         if programs.iter().any(|program| {
-            parse_program(program, versioned, false, &mut None)
+            parse_program(program, versioned, false, &mut None, Some(&body_capture))
                 .map_or(true, |parsed| holds_template_syntax(&parsed))
         }) {
             unnamed.push(part);
@@ -3851,13 +3924,16 @@ pub(crate) fn render_grammar(
     changed |= candidate.remove_unreferenced_story_relationships(&referenced);
     let count = evaluation.occurrence + chart_count + raw_count;
     if !changed {
+        body_capture.finish()?;
         return Ok(count);
     }
     for (part, original, rendered) in charts {
         candidate.template_publish_scalar_part(&part, &original, rendered)?;
     }
-    let prepared = candidate.prepare_template_publication(document)?;
+    let prepared = candidate
+        .prepare_template_publication(document, &evaluation.operation.body_capture_work())?;
     drop(evaluation);
+    body_capture.finish()?;
     document.commit_template(prepared);
     Ok(count)
 }
@@ -5876,14 +5952,17 @@ fn scoped_template_initial_writer_retains_actual_checked_w14_insertion() {
     let held_model = document.document.to_xml().unwrap();
     let held_package = document.package.parts.clone();
     let data = Value::Null;
-    let mut operation = ScopedWordOperation::with_template_word_inputs(
+    let mut operation = ScopedWordOperation::with_template_word_inputs_with_body_work(
         Vec::new(),
         Vec::new(),
         vec![&document.document.body],
         Vec::new(),
         Vec::new(),
         Vec::new(),
-        &data,
+        rdocx_oxml::document::TemplateBodyInput {
+            data: &data,
+            work: document.validated_template_body_work().unwrap(),
+        },
     )
     .unwrap();
     let (mut candidate, lineage) = TemplateWordLineage::clone_for_staging(&document);
@@ -5974,7 +6053,7 @@ fn scoped_template_prepared_main_reaches_actual_grammar_parser_and_sticky_guard(
     );
 
     let mut scoped = Some((&mut operation, source));
-    let parsed = parse_program(&programs[0], false, false, &mut scoped).unwrap();
+    let parsed = parse_program(&programs[0], false, false, &mut scoped, None).unwrap();
     assert!(!parsed.scalars.is_empty());
     validate_program_numbering(
         &parsed,
@@ -5982,6 +6061,7 @@ fn scoped_template_prepared_main_reaches_actual_grammar_parser_and_sticky_guard(
         &candidate,
         true,
         &mut Some((&mut operation, source)),
+        None,
     )
     .unwrap();
     let mut exhausted = false;
@@ -5998,11 +6078,12 @@ fn scoped_template_prepared_main_reaches_actual_grammar_parser_and_sticky_guard(
             &parsed.blocks,
             &candidate,
             true,
-            &mut Some((&mut operation, source))
+            &mut Some((&mut operation, source)),
+            None
         )
         .is_err()
     );
-    validate_program_numbering(&parsed, &parsed.blocks, &candidate, true, &mut None).unwrap();
+    validate_program_numbering(&parsed, &parsed.blocks, &candidate, true, &mut None, None).unwrap();
     assert!(
         candidate
             .template_note_identities(Some(&mut crate::document::TemplateMainWriter {
@@ -6018,12 +6099,13 @@ fn scoped_template_prepared_main_reaches_actual_grammar_parser_and_sticky_guard(
             &programs[0],
             false,
             false,
-            &mut Some((&mut operation, source))
+            &mut Some((&mut operation, source)),
+            None
         )
         .is_err()
     );
     assert!(
-        parse_program(&programs[0], false, false, &mut None).is_ok(),
+        parse_program(&programs[0], false, false, &mut None, None).is_ok(),
         "ordinary parser remains unchanged"
     );
 }
@@ -6085,7 +6167,7 @@ fn scoped_template_original_related_note_reaches_actual_refresh_and_grammar() {
         .find(|program| program.part == part)
         .unwrap();
     let mut scoped = Some((&mut operation, source.as_ref()));
-    parse_program(program, false, false, &mut scoped).unwrap();
+    parse_program(program, false, false, &mut scoped, None).unwrap();
     operation.reserve_template_text_copy(4).unwrap();
     let text = current
         .footnotes
@@ -6106,26 +6188,30 @@ fn scoped_template_imported_note_keeps_actual_published_source_for_next_reader()
     original.add_paragraph("body").add_footnote_ref(id);
     original.to_bytes().unwrap();
     let data = Value::Null;
-    let operation = rdocx_oxml::document::ScopedWordOperation::with_template_word_inputs(
-        original
-            .package
-            .parts
-            .iter()
-            .map(|(part, bytes)| (part.as_str(), bytes.as_slice()))
-            .collect(),
-        original
-            .footnotes
-            .footnotes
-            .iter()
-            .flat_map(|note| note.paragraphs.iter())
-            .collect(),
-        vec![&original.document.body],
-        Vec::new(),
-        Vec::new(),
-        Vec::new(),
-        &data,
-    )
-    .unwrap();
+    let operation =
+        rdocx_oxml::document::ScopedWordOperation::with_template_word_inputs_with_body_work(
+            original
+                .package
+                .parts
+                .iter()
+                .map(|(part, bytes)| (part.as_str(), bytes.as_slice()))
+                .collect(),
+            original
+                .footnotes
+                .footnotes
+                .iter()
+                .flat_map(|note| note.paragraphs.iter())
+                .collect(),
+            vec![&original.document.body],
+            Vec::new(),
+            Vec::new(),
+            Vec::new(),
+            rdocx_oxml::document::TemplateBodyInput {
+                data: &data,
+                work: original.validated_template_body_work().unwrap(),
+            },
+        )
+        .unwrap();
     let (mut candidate, lineage) = TemplateWordLineage::clone_for_staging(&original);
     let mut evaluation = TemplateEvaluation {
         data: &data,
@@ -6240,7 +6326,7 @@ fn scoped_template_imported_note_keeps_actual_published_source_for_next_reader()
 #[test]
 fn scoped_template_initial_revision_and_ruby_keep_real_visible_inputs() {
     let xml = format!(
-        r#"<w:document xmlns:w="{}" xmlns:v="urn:test:kept"><w:body><w:p><w:ins w:id="1" w:author="A"><w:r><w:t>A&amp;B</w:t></w:r></w:ins><w:ruby><w:rubyPr/><w:rt><w:r><w:t>TOKEN</w:t></w:r></w:rt><w:rubyBase><w:r><w:t>BASE</w:t></w:r></w:rubyBase><v:opaque data="kept"/></w:ruby></w:p></w:body></w:document>"#,
+        r#"<w:document xmlns:w="{}" xmlns:v="urn:test:kept"><w:body><w:p><w:ins w:id="1" w:author="A"><w:r><w:t>A&amp;B</w:t></w:r></w:ins><w:r><w:ruby><w:rubyPr/><w:rt><w:r><w:t>TOKEN</w:t></w:r></w:rt><w:rubyBase><w:r><w:t>BASE</w:t></w:r></w:rubyBase><v:opaque data="kept"/></w:ruby></w:r></w:p></w:body></w:document>"#,
         rdocx_oxml::namespace::W_NS
     );
     let mut original = Document::new();
@@ -6248,16 +6334,20 @@ fn scoped_template_initial_revision_and_ruby_keep_real_visible_inputs() {
         rdocx_oxml::document::CT_Document::from_xml(xml.as_bytes()).unwrap(),
     );
     let data = Value::Null;
-    let mut operation = rdocx_oxml::document::ScopedWordOperation::with_template_word_inputs(
-        Vec::new(),
-        Vec::new(),
-        vec![&original.document.body],
-        Vec::new(),
-        Vec::new(),
-        Vec::new(),
-        &data,
-    )
-    .unwrap();
+    let mut operation =
+        rdocx_oxml::document::ScopedWordOperation::with_template_word_inputs_with_body_work(
+            Vec::new(),
+            Vec::new(),
+            vec![&original.document.body],
+            Vec::new(),
+            Vec::new(),
+            Vec::new(),
+            rdocx_oxml::document::TemplateBodyInput {
+                data: &data,
+                work: original.validated_template_body_work().unwrap(),
+            },
+        )
+        .unwrap();
     let (mut current, lineage) = TemplateWordLineage::clone_for_staging(&original);
     let mut sources = crate::document::TemplateMainSources::default();
     let programs = current
@@ -6604,20 +6694,24 @@ pub(crate) fn f382_import_repeated_comment_fixture(
             raw.extend(comment.extra_xml.iter().map(|(_, bytes)| bytes.as_slice()));
         }
     }
-    let operation = rdocx_oxml::document::ScopedWordOperation::with_template_word_inputs(
-        original
-            .package
-            .parts
-            .iter()
-            .map(|(part, bytes)| (part.as_str(), bytes.as_slice()))
-            .collect(),
-        paragraphs,
-        vec![&original.document.body],
-        Vec::new(),
-        Vec::new(),
-        raw,
-        &data,
-    )?;
+    let operation =
+        rdocx_oxml::document::ScopedWordOperation::with_template_word_inputs_with_body_work(
+            original
+                .package
+                .parts
+                .iter()
+                .map(|(part, bytes)| (part.as_str(), bytes.as_slice()))
+                .collect(),
+            paragraphs,
+            vec![&original.document.body],
+            Vec::new(),
+            Vec::new(),
+            raw,
+            rdocx_oxml::document::TemplateBodyInput {
+                data: &data,
+                work: original.validated_template_body_work().unwrap(),
+            },
+        )?;
     let (mut candidate, mut lineage) = TemplateWordLineage::clone_for_staging(original);
     lineage.records = Some(&records);
     let mut evaluation = TemplateEvaluation {
@@ -6659,7 +6753,11 @@ pub(crate) fn f382_import_repeated_comment_fixture(
         crate::document::TemplateFragmentSelection::Source(Box::new(selected))
     } else {
         crate::document::TemplateFragmentSelection::Bytes(
-            crate::document::close_content_fragment_namespaces(&item.raw, &item.scope)?,
+            crate::document::close_content_fragment_namespaces_in(
+                &item.raw,
+                &item.scope,
+                Some(&evaluation.operation.body_capture_work()),
+            )?,
         )
     };
     let mut copied_stories = Vec::new();
@@ -6729,20 +6827,24 @@ pub(crate) fn f381_repeated_modern_source_control(
         }
     }
     current_word_sources.extend(records.records());
-    let mut operation = rdocx_oxml::document::ScopedWordOperation::with_template_word_inputs(
-        document
-            .package
-            .parts
-            .iter()
-            .map(|(name, bytes)| (name.as_str(), bytes.as_slice()))
-            .collect(),
-        current_paragraphs,
-        current_bodies,
-        Vec::new(),
-        Vec::new(),
-        current_word_sources,
-        &data,
-    )?;
+    let mut operation =
+        rdocx_oxml::document::ScopedWordOperation::with_template_word_inputs_with_body_work(
+            document
+                .package
+                .parts
+                .iter()
+                .map(|(name, bytes)| (name.as_str(), bytes.as_slice()))
+                .collect(),
+            current_paragraphs,
+            current_bodies,
+            Vec::new(),
+            Vec::new(),
+            current_word_sources,
+            rdocx_oxml::document::TemplateBodyInput {
+                data: &data,
+                work: document.validated_template_body_work().unwrap(),
+            },
+        )?;
     let (mut candidate, mut lineage) = TemplateWordLineage::clone_for_staging(document);
     lineage.records = Some(&records);
     let mut main_sources = crate::document::TemplateMainSources::default();
@@ -6809,7 +6911,11 @@ pub(crate) fn f381_repeated_modern_source_control(
             ))
         } else {
             crate::document::TemplateFragmentSelection::Bytes(
-                crate::document::close_content_fragment_namespaces(&item.raw, &item.scope)?,
+                crate::document::close_content_fragment_namespaces_in(
+                    &item.raw,
+                    &item.scope,
+                    Some(&evaluation.operation.body_capture_work()),
+                )?,
             )
         };
         let imported = candidate.template_import_repeated_blocks(
@@ -6893,7 +6999,11 @@ pub(crate) fn f381_repeated_modern_source_control(
             let mut bytes = fresh.bytes().to_vec();
             bytes.splice(insertion..insertion, imported_item.raw.iter().copied());
             evaluation.sources.invalidate_model();
-            candidate.template_publish_program(&fresh, bytes)?;
+            candidate.template_publish_program(
+                &fresh,
+                bytes,
+                Some(&evaluation.operation.body_capture_work()),
+            )?;
         }
         // The next copy starts from the actual newly published root, whose
         // item roster has grown. Original selection/source above stays frozen.
@@ -6979,20 +7089,24 @@ pub(crate) fn f378_publish_repeated_selected_story_fixture(
         }
     }
     current_word_sources.extend(records.records());
-    let mut operation = rdocx_oxml::document::ScopedWordOperation::with_template_word_inputs(
-        document
-            .package
-            .parts
-            .iter()
-            .map(|(name, bytes)| (name.as_str(), bytes.as_slice()))
-            .collect(),
-        current_paragraphs,
-        current_bodies,
-        Vec::new(),
-        Vec::new(),
-        current_word_sources,
-        &data,
-    )?;
+    let mut operation =
+        rdocx_oxml::document::ScopedWordOperation::with_template_word_inputs_with_body_work(
+            document
+                .package
+                .parts
+                .iter()
+                .map(|(name, bytes)| (name.as_str(), bytes.as_slice()))
+                .collect(),
+            current_paragraphs,
+            current_bodies,
+            Vec::new(),
+            Vec::new(),
+            current_word_sources,
+            rdocx_oxml::document::TemplateBodyInput {
+                data: &data,
+                work: document.validated_template_body_work().unwrap(),
+            },
+        )?;
     let (mut candidate, mut lineage) = TemplateWordLineage::clone_for_staging(document);
     lineage.records = Some(&records);
     let mut main_sources = crate::document::TemplateMainSources::default();
@@ -7070,7 +7184,11 @@ pub(crate) fn f378_publish_repeated_selected_story_fixture(
         ))
     } else {
         crate::document::TemplateFragmentSelection::Bytes(
-            crate::document::close_content_fragment_namespaces(&item.raw, &item.scope)?,
+            crate::document::close_content_fragment_namespaces_in(
+                &item.raw,
+                &item.scope,
+                Some(&evaluation.operation.body_capture_work()),
+            )?,
         )
     };
     let mut allocations = Vec::new();
@@ -7116,9 +7234,10 @@ pub(crate) fn f378_publish_repeated_selected_story_fixture(
         None
     };
     let selected_bytes = if selected_source.is_none() {
-        crate::document::close_content_fragment_namespaces(
+        crate::document::close_content_fragment_namespaces_in(
             &imported_item.raw,
             &imported_item.scope,
+            Some(&evaluation.operation.body_capture_work()),
         )?
     } else {
         Vec::new()
@@ -7197,10 +7316,15 @@ pub(crate) fn f378_publish_repeated_selected_story_fixture(
         )?,
         TemplateReplay::Unscoped { bytes, .. } => {
             evaluation.sources.invalidate_model();
-            candidate.template_publish_program(&fresh, bytes)?;
+            candidate.template_publish_program(
+                &fresh,
+                bytes,
+                Some(&evaluation.operation.body_capture_work()),
+            )?;
         }
     }
-    let prepared = candidate.prepare_template_publication(document)?;
+    let prepared = candidate
+        .prepare_template_publication(document, &evaluation.operation.body_capture_work())?;
     drop(evaluation);
     document.commit_template(prepared);
     Ok(())
@@ -7362,20 +7486,24 @@ fn f393_replay_r1_case(count: usize, observe: bool) -> (Vec<u8>, F393ReplayCarri
     initial_save.expect("F393 R1 donor serialization must succeed before replay");
     let old_package = original.package.parts.clone();
     let data = Value::Null;
-    let operation = rdocx_oxml::document::ScopedWordOperation::with_template_word_inputs(
-        original
-            .package
-            .parts
-            .iter()
-            .map(|(part, bytes)| (part.as_str(), bytes.as_slice()))
-            .collect(),
-        Vec::new(),
-        vec![&original.document.body],
-        Vec::new(),
-        Vec::new(),
-        Vec::new(),
-        &data,
-    );
+    let operation =
+        rdocx_oxml::document::ScopedWordOperation::with_template_word_inputs_with_body_work(
+            original
+                .package
+                .parts
+                .iter()
+                .map(|(part, bytes)| (part.as_str(), bytes.as_slice()))
+                .collect(),
+            Vec::new(),
+            vec![&original.document.body],
+            Vec::new(),
+            Vec::new(),
+            Vec::new(),
+            rdocx_oxml::document::TemplateBodyInput {
+                data: &data,
+                work: original.validated_template_body_work().unwrap(),
+            },
+        );
     eprintln!(
         "F393 R1 count={count} observe={observe} operation_ok={}",
         operation.is_ok()
@@ -7432,7 +7560,7 @@ fn f393_replay_r1_case(count: usize, observe: bool) -> (Vec<u8>, F393ReplayCarri
     let current_bytes = current_source.as_bytes().to_vec();
     let parsed = {
         let mut scoped = Some((&mut evaluation.operation, current_source.as_ref()));
-        let parsed = parse_program(body, true, false, &mut scoped);
+        let parsed = parse_program(body, true, false, &mut scoped, None);
         eprintln!(
             "F393 R1 count={count} observe={observe} parse_ok={}",
             parsed.is_ok()
@@ -8190,21 +8318,25 @@ fn replay_actual_child_overlap_refuses_before_publication() {
         )));
     original.to_bytes().unwrap();
     let data = Value::Null;
-    let operation = rdocx_oxml::document::ScopedWordOperation::with_template_word_inputs(
-        original
-            .package
-            .parts
-            .iter()
-            .map(|(part, bytes)| (part.as_str(), bytes.as_slice()))
-            .collect(),
-        Vec::new(),
-        vec![&original.document.body],
-        Vec::new(),
-        Vec::new(),
-        Vec::new(),
-        &data,
-    )
-    .unwrap();
+    let operation =
+        rdocx_oxml::document::ScopedWordOperation::with_template_word_inputs_with_body_work(
+            original
+                .package
+                .parts
+                .iter()
+                .map(|(part, bytes)| (part.as_str(), bytes.as_slice()))
+                .collect(),
+            Vec::new(),
+            vec![&original.document.body],
+            Vec::new(),
+            Vec::new(),
+            Vec::new(),
+            rdocx_oxml::document::TemplateBodyInput {
+                data: &data,
+                work: original.validated_template_body_work().unwrap(),
+            },
+        )
+        .unwrap();
     let (mut candidate, lineage) = TemplateWordLineage::clone_for_staging(&original);
     let mut evaluation = TemplateEvaluation {
         data: &data,
@@ -8248,7 +8380,7 @@ fn replay_actual_child_overlap_refuses_before_publication() {
     let main = evaluation.sources.source.as_ref().unwrap();
     let parsed = {
         let mut scoped = Some((&mut evaluation.operation, main.as_ref()));
-        parse_program(body, true, false, &mut scoped).unwrap()
+        parse_program(body, true, false, &mut scoped, None).unwrap()
     };
     let blocks = evaluate_program_blocks(
         &parsed,
@@ -8836,21 +8968,25 @@ fn f380_projected_header_factory_keeps_actual_arcs_and_resolved_wires() {
             }
         }
         current_word_sources.extend(records.records());
-        let operation = rdocx_oxml::document::ScopedWordOperation::with_template_word_inputs(
-            document
-                .package
-                .parts
-                .iter()
-                .map(|(name, bytes)| (name.as_str(), bytes.as_slice()))
-                .collect(),
-            current_paragraphs,
-            current_bodies,
-            Vec::new(),
-            Vec::new(),
-            current_word_sources,
-            &data,
-        )
-        .unwrap();
+        let operation =
+            rdocx_oxml::document::ScopedWordOperation::with_template_word_inputs_with_body_work(
+                document
+                    .package
+                    .parts
+                    .iter()
+                    .map(|(name, bytes)| (name.as_str(), bytes.as_slice()))
+                    .collect(),
+                current_paragraphs,
+                current_bodies,
+                Vec::new(),
+                Vec::new(),
+                current_word_sources,
+                rdocx_oxml::document::TemplateBodyInput {
+                    data: &data,
+                    work: document.validated_template_body_work().unwrap(),
+                },
+            )
+            .unwrap();
         let (mut working, mut lineage) = TemplateWordLineage::clone_for_staging(&document);
         lineage.records = Some(&records);
         let sources = crate::document::TemplateMainSources::default();
@@ -9235,21 +9371,25 @@ fn f380_empty_suffix_copy_feeds_later_same_operation_factory() {
         }
     }
     current_word_sources.extend(records.records());
-    let operation = rdocx_oxml::document::ScopedWordOperation::with_template_word_inputs(
-        document
-            .package
-            .parts
-            .iter()
-            .map(|(name, bytes)| (name.as_str(), bytes.as_slice()))
-            .collect(),
-        current_paragraphs,
-        current_bodies,
-        Vec::new(),
-        Vec::new(),
-        current_word_sources,
-        &data,
-    )
-    .unwrap();
+    let operation =
+        rdocx_oxml::document::ScopedWordOperation::with_template_word_inputs_with_body_work(
+            document
+                .package
+                .parts
+                .iter()
+                .map(|(name, bytes)| (name.as_str(), bytes.as_slice()))
+                .collect(),
+            current_paragraphs,
+            current_bodies,
+            Vec::new(),
+            Vec::new(),
+            current_word_sources,
+            rdocx_oxml::document::TemplateBodyInput {
+                data: &data,
+                work: document.validated_template_body_work().unwrap(),
+            },
+        )
+        .unwrap();
     let (mut working, mut lineage) = TemplateWordLineage::clone_for_staging(&document);
     lineage.records = Some(&records);
     let mut evaluation = TemplateEvaluation {
@@ -10124,7 +10264,7 @@ fn related_template_next_reader_retains_only_the_actual_installed_source() {
     let run = |mode: LaterRead, remaining: usize| {
         let (mut candidate, mut lineage) = TemplateWordLineage::clone_for_staging(&original);
         lineage.records = Some(&records);
-        let mut operation = ScopedWordOperation::with_template_word_inputs(
+        let mut operation = ScopedWordOperation::with_template_word_inputs_with_body_work(
             original
                 .package
                 .parts
@@ -10136,7 +10276,10 @@ fn related_template_next_reader_retains_only_the_actual_installed_source() {
             Vec::new(),
             Vec::new(),
             records.records(),
-            &data,
+            rdocx_oxml::document::TemplateBodyInput {
+                data: &data,
+                work: original.validated_template_body_work().unwrap(),
+            },
         )
         .unwrap();
         let mut sources = TemplateMainSources::default();
@@ -10150,8 +10293,14 @@ fn related_template_next_reader_retains_only_the_actual_installed_source() {
             .related_source(&part, actual_input)
             .cloned()
             .expect("actual frozen related source");
-        let program =
-            parse_program(&current, true, false, &mut Some((&mut operation, &full))).unwrap();
+        let program = parse_program(
+            &current,
+            true,
+            false,
+            &mut Some((&mut operation, &full)),
+            None,
+        )
+        .unwrap();
         drop(full);
         let mut evaluation = TemplateEvaluation {
             data: &data,
@@ -10510,21 +10659,25 @@ fn q3312_selected_comment_pair_replays_through_actual_source_and_bytes_factories
                 .unwrap()
         };
 
-        let mut operation = rdocx_oxml::document::ScopedWordOperation::with_template_word_inputs(
-            original
-                .package
-                .parts
-                .iter()
-                .map(|(name, bytes)| (name.as_str(), bytes.as_slice()))
-                .collect(),
-            original.document.body.paragraphs().collect(),
-            vec![&original.document.body],
-            Vec::new(),
-            Vec::new(),
-            records.records(),
-            &data,
-        )
-        .unwrap();
+        let mut operation =
+            rdocx_oxml::document::ScopedWordOperation::with_template_word_inputs_with_body_work(
+                original
+                    .package
+                    .parts
+                    .iter()
+                    .map(|(name, bytes)| (name.as_str(), bytes.as_slice()))
+                    .collect(),
+                original.document.body.paragraphs().collect(),
+                vec![&original.document.body],
+                Vec::new(),
+                Vec::new(),
+                records.records(),
+                rdocx_oxml::document::TemplateBodyInput {
+                    data: &data,
+                    work: original.validated_template_body_work().unwrap(),
+                },
+            )
+            .unwrap();
         let (mut candidate, mut lineage) = TemplateWordLineage::clone_for_staging(&original);
         lineage.records = Some(&records);
         let mut sources = crate::document::TemplateMainSources::default();
@@ -10545,7 +10698,7 @@ fn q3312_selected_comment_pair_replays_through_actual_source_and_bytes_factories
             let bytes =
                 crate::document::close_content_fragment_namespaces(&item.raw, &item.scope).unwrap();
             let fragment =
-                crate::document::DocumentFragment::from_part_content(&original, main, bytes)
+                crate::document::DocumentFragment::from_part_content(&original, main, bytes, None)
                     .unwrap();
             let mut ordinary = Document::new();
             ordinary.add_paragraph("Ordinary destination");
@@ -10578,7 +10731,11 @@ fn q3312_selected_comment_pair_replays_through_actual_source_and_bytes_factories
                 .unwrap()
         } else {
             candidate
-                .template_body_programs_from_current_writer(&lineage, &sources)
+                .template_body_programs_from_current_writer(
+                    &lineage,
+                    &sources,
+                    Some(&operation.body_capture_work()),
+                )
                 .unwrap()
         });
         retain_original_template_locations(&ingress, &mut current).unwrap();
@@ -10590,7 +10747,7 @@ fn q3312_selected_comment_pair_replays_through_actual_source_and_bytes_factories
             assert!(current.items[4].body_slot.is_none());
         }
         assert_eq!(current.scoped_source().is_some(), scoped);
-        let mut parsed = parse_program(&current, true, false, &mut None).unwrap();
+        let mut parsed = parse_program(&current, true, false, &mut None, None).unwrap();
         parsed.original = Some(&ingress);
         let mut evaluation = TemplateEvaluation {
             data: &data,
@@ -10708,10 +10865,14 @@ fn q3312_selected_comment_pair_replays_through_actual_source_and_bytes_factories
                     .unwrap();
             }
             TemplateReplay::Unscoped { bytes: raw, .. } => {
-                candidate.template_publish_program(&fresh, raw).unwrap();
+                candidate
+                    .template_publish_program(&fresh, raw, None)
+                    .unwrap();
             }
         }
-        let mut published = candidate.prepare_template_publication(&original).unwrap();
+        let mut published = candidate
+            .prepare_template_publication(&original, &evaluation.operation.body_capture_work())
+            .unwrap();
         let saved = published.to_bytes().unwrap();
         let reopened = Document::from_bytes(&saved).unwrap();
         reopened.validate_comment_ownership().unwrap();
