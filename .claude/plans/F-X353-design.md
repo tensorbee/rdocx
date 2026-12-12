@@ -7773,3 +7773,42 @@ F-X355's worker has additional namespace-tracked APIs. Before adopting
 this draft, census its final integrated result and use the actual Native
 receivers for F-X333. Independent contract review and the existing
 dependency checkpoint precede a claim based on the revised inventory.
+
+### F-X355 rich publication boundary, pending integrated confirmation
+
+The reviewed worker source adds seven operation methods. Adopt the exact
+signatures and lifetimes from the integrated result. Four current Native
+paths need typed outcomes in addition to those on the earlier prefix.
+
+- For the scoped body item writer with namespace declarations, return
+  the actual shared Source, the existing references and ranges for
+  paragraph requests, and the fresh namespace targets with their published
+  ranges. The result retains its model, reader and request lifetimes.
+  It keeps no new borrow of the declaration list.
+- For namespace-aware source composition, retain the actual ScopedWordSource
+  and its original namespace transcript. Validate the actual operands and
+  each selected range in their existing order. Reserve and materialize once
+  at the current Field producer. An ordinary piece supplies no Field credit.
+- For namespace-aware finish, return the actual WordNamespacePublicationBytes.
+  Owned and uniquely held bytes move through the existing path. An aliased
+  publication takes the old charged copy and carries its namespace transcript
+  through that copy. Plain finish retains the typed Vec path above.
+- For the combined document read, return the actual model, its installed
+  ScopedDocumentReadIdentity and the inner paragraph-root result. A failed
+  optional root capture can accompany a successful physical read and
+  identity. Preserve it through the existing Native deferred publication
+  check. Keep the unobserved read route and its real success type.
+
+The compatibility-only paragraph writer with root declarations, the
+paragraph writer from a read with root declarations and the unpaired
+paragraph-root read keep their flattened public interfaces. They share
+the actual private cores. The unpaired read still collects roots without
+minting a document-read identity. Where this census stays accurate, the
+proposed additive surface becomes 53 callables.
+
+The selected typed boundary classifies the reached normalized Field
+producer. Body work, registry admission and namespace observer failures
+keep their existing error seats. A later optional observer refusal does
+not replace an earlier authoritative error. Verify the actual old and
+new effects, including no second read, unchanged typed success shapes
+and the real current Source, before approving this draft reconciliation.
