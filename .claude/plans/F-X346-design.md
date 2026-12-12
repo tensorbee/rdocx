@@ -6998,3 +6998,35 @@ cannot supply that association.
 This draft still requires the integrated provider checks and independent
 approval before a claim. The affected refusal traces after the change
 belong to implementation qualification.
+
+### Current-source representative prototype
+
+The bounded disposable prototype started from actual provider source
+`96040737c`. Its same-reader observer returned exact field and name
+positions for nine flat controls covering three form kinds and internal,
+surrounding and unpaired topology. A real drawing-ID edit enlarged its
+attribute value from one to two bytes before identity collection. The
+physical name range then moved by one byte. The two observed marker
+topologies produced independent positions inside the actual copied
+fragment. The first optional map allocation could be refused with no
+further optional reservations. When the same parse reached a later
+mandatory error, its original error still won.
+
+With naming enabled, the actual Native dropdown copies retain their
+default or current value and choices through save and reopen. The two
+unpaired copies receive FieldOwner and MailMerge1. A surrounding pair
+with an existing header form named MailMerge1 receives the new name
+MailMerge2 in both the body form and its own bookmark. The header
+retains MailMerge1. These results prove the finite representative owners
+and naming route. They leave the broader coverage and acceptance banks
+pending.
+
+Both public baseline banks reproduced exactly when the two prototype
+changes were disabled. Borrowing the late drawing-scan bytes instead of
+taking their extra owned copy leaves the same 15 renders and 12
+refusals in the 27-case bank and the same two renders and three
+refusals in the five-case bank. It is independent of the first reached
+refusal. Keep the three earlier producer seats in the work diagnosis.
+Any new deferred assembly must keep the real range, namespace closure,
+Body and Field admission, and final charged output. The copy funding
+blocker and independent approval remain open.
