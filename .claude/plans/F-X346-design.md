@@ -6957,3 +6957,44 @@ F346 paired Raw controls are selected for one compile batch after Root authentic
 F346 final paired Raw source19/direct13/two forward-inverse chains/exact Raw1 graft/two insertion removals/four diffs/roster protection are Root authenticated. Root fully read independent paired-source pass1 with0 defects,0 smells,0 nitpicks, SHA256 70a7add4e083f8764de1ae69cb843ffb3bf024d863a2c9289b92dd65bf5fc6c0, and selects final T4515 for guarded application after cleanup99. The intermediate EmptyRaw image remains unapplied and uncompiled. Production and all451 prior T bodies/current49 controls and other13 source images stay exact. Root owns one scoped CHECK/strict CLIPPY/LIB compile batch and prospective51 exact controls with own catalogues and saved artifact. All candidate outcomes remain unrun until actual execution. This is finite test qualification only, with all broader producer, namespace, provider, formal and final gates open.
 
 F346 paired Raw controls are adopted after Root authenticated all236 actual run members and fully read independent paired runtimepass1. Report .claude/reviews/F-X346-paired-raw-control-runtime-pass-1.md SHA256 8ee7f8e3e6211edfe7bd5d9ed5c55dca2777d51d1d85b72e22df4603144ecf40 reports0 defects,0 smells,0 nitpicks. One final paired compile gives CHECK/strict CLIPPY/LIB0 with zero diagnostics, core53/lower1447 catalogue and all51 exact controls PASS,0 failures,0 ignored. Prior49 actually reran. EmptyRaw50 and StartedRaw51 preserve actual original raw child/source, empty modeled cache/current Text, reset Seed and genuine queryNone/Complete two-member siblings with unavailable final parent. This denies unsupported own credit rather than admitting Raw. Current T4515/D7f321/CC0ba46, final5567/220/14 guard exact. Saved lower226 SHA256 8bac93e118976e8786af301dd5c1cec07f5e742795adee7de51b4c108cd422c9. Intermediate one-case image was never applied or compiled. No original-story RED, general namespace/Raw/Pict/primitive/canonical/typed/child/Q675/provider/funding/F353generic/F362LOCAL/Native/formal/final completion is inferred. No formal status change.
+
+## S96.2 draft reconciliation for the surviving public form cases
+
+The integrated F-X362 client and the unintegrated F-X355 cache7 client
+each ran the same 27 public cases. The nine outside-range cases pass.
+The 12 copied text and checkbox cases refuse before the first formatter
+callback and preserve the complete package. All six copied drop-down
+cases retain their choices and selected index. The bookmark-paired
+drop-down copies receive distinct bookmark names and keep duplicate
+form names. Treat the work refusal and the naming behavior as separately
+observed results. The progress note identifies the complete input and log.
+
+Tracing the actual first refusal on cache7 found three producer seats.
+The unpaired text case reaches per-item source selection, paired text
+and unpaired checkbox reach final Body composition, and paired checkbox
+reaches the wrapper that admits the rendered copy as a document. All
+three public routes hit each case's same seat. The earlier inventory
+fix did not eliminate these different producers.
+
+First verify the unnecessary repeat and finish in
+`Document::template_import_repeated_blocks` against the integrated source.
+Those bytes serve the read-only pending drawing scan while the program
+already consumes the original qualified Source. The scoped route can
+give the actual bytes to the scan by reference. Preserve complete
+selection, pending IDs, first-error order and unscoped input. Recheck all
+27 observations before choosing any change to per-item composition or
+wrapping. Reuse any actual approved provider work already performed.
+Each published copy still needs its real association and reservation.
+
+The selected `CT_P::from_xml_fragment_with_legacy_form_coverage` contract
+remains the source of the accepted form positions. Bind its complete
+receipt to the actual bytes after drawing rewrites. For paired names,
+prove the current physical form and bookmark association in that same
+input before using the first-copy or fresh name already chosen for the
+bookmark. Keep the proposed unique-first behavior and collision checks
+for unpaired names. A well-formed run namespace or a matching name alone
+cannot supply that association.
+
+This draft still requires the integrated provider checks and independent
+approval before a claim. The affected refusal traces after the change
+belong to implementation qualification.
