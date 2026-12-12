@@ -4163,32 +4163,15 @@ impl Document {
         }
         crate::document::declare_writer_root_bindings(&mut staged_xml, &WRITER_ROOT_WORD)?;
         CT_Document::from_xml(&staged_xml)?;
-        projected
-            .candidate
-            .package
-            .set_part(&projected.candidate.doc_part_name, staged_xml);
-        let mut provisional = reopen_staged_document(projected.candidate)?;
-
-        let page_values = deterministic_toc_page_values(&provisional)?;
-        let current_xml = provisional
-            .package
-            .get_part(&provisional.doc_part_name)
-            .ok_or(Error::NoDocumentPart)?;
-        let mut final_xml = current_xml.to_vec();
+        let mut final_xml = staged_xml;
         let final_spans = scan_dynamic_table_spans(&final_xml, DynamicOwnerPolicy::Toc)?;
         if final_spans.len() != toc_fields.len() {
             return Err(Error::Other(
                 "table of contents ownership changed during page substitution".to_owned(),
             ));
         }
-        let mut page_edits = Vec::with_capacity(placeholders.len());
+        let mut page_slots = Vec::with_capacity(placeholders.len());
         for placeholder in &placeholders {
-            let target = page_values.get(&placeholder.bookmark).ok_or_else(|| {
-                Error::Other(format!(
-                    "table of contents page target {} was not resolved",
-                    placeholder.bookmark
-                ))
-            })?;
             let span = &final_spans[placeholder.toc_index];
             let owned = &final_xml[span.result_start..span.result_end];
             let matches = byte_match_offsets(owned, placeholder.token.as_bytes());
@@ -4199,15 +4182,31 @@ impl Document {
                 )));
             }
             let start = span.result_start + matches[0];
-            page_edits.push(FieldSourceEdit {
-                start,
-                end: start + placeholder.token.len(),
-                replacement: target.as_bytes().to_vec(),
-            });
+            page_slots.push((
+                start..start + placeholder.token.len(),
+                &placeholder.bookmark,
+            ));
         }
-        page_edits.sort_by_key(|edit| edit.start);
-        for edit in page_edits.into_iter().rev() {
-            final_xml.splice(edit.start..edit.end, edit.replacement);
+        page_slots.sort_by_key(|(slot, _)| slot.start);
+        // In the layout copy each newly generated PAGEREF has a blank cache.
+        // Imported caches keep their actual values during ordinary pagination.
+        let mut layout_xml = final_xml.clone();
+        for (slot, _) in page_slots.iter().rev() {
+            layout_xml.splice(slot.clone(), [b' ']);
+        }
+        projected
+            .candidate
+            .package
+            .set_part(&projected.candidate.doc_part_name, layout_xml);
+        let mut provisional = reopen_staged_document(projected.candidate)?;
+        let page_values = deterministic_toc_page_values(&provisional)?;
+        for (slot, bookmark) in page_slots.into_iter().rev() {
+            let target = page_values.get(bookmark).ok_or_else(|| {
+                Error::Other(format!(
+                    "table of contents page target {bookmark} was not resolved"
+                ))
+            })?;
+            final_xml.splice(slot, target.bytes());
         }
         let final_spans = scan_dynamic_table_spans(&final_xml, DynamicOwnerPolicy::Toc)?;
         final_xml =

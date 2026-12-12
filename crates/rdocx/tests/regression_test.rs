@@ -14302,7 +14302,22 @@ fn toc_rebuild_targets_post_end_text_inside_each_accepted_wrapper() {
             .find(|bookmark| bookmark.name() == Some("_Toc1"))
             .expect("wrapper-local generated target remains matched after reopen");
         assert_eq!(target.text(), expected, "{label}");
-        let layout = reopened.layout_deterministic().unwrap();
+        // A saved TOC paints its stored page. The same field with an empty
+        // cache must still resolve the bookmark inside the accepted wrapper.
+        let cached = reopened.layout_deterministic().unwrap();
+        let mut painted_page = false;
+        for page in &cached.layout.pages {
+            oxml_layout::walk(&page.elements, &mut |element, _| {
+                if let oxml_layout::PositionedElement::Text(run) = element {
+                    painted_page |= run.text == "1";
+                }
+            });
+        }
+        assert!(painted_page, "{label}");
+        let cache = "<w:t>1</w:t>";
+        assert_eq!(xml.matches(cache).count(), 1, "{label}");
+        let uncached = document_with_field_parts(&xml.replace(cache, "<w:t> </w:t>"), None, None);
+        let layout = uncached.layout_deterministic().unwrap();
         let mut target_pages = 0usize;
         for page in &layout.layout.pages {
             oxml_layout::walk(&page.elements, &mut |element, _| {

@@ -3711,7 +3711,9 @@ suppression for internal hyperlink entries and `TOC` or internal `HYPERLINK \l`
 field results. When a cached TOC entry holds a non-empty stored display for a
 `PAGEREF` field inside a generated TOC span, a TOC internal hyperlink or a
 `_Toc`-anchored TOC paragraph, layout preserves that cached page number during
-PDF and raster rendering unless an explicit field update replaces it.
+PDF and raster rendering unless an explicit field update replaces it. An
+explicit TOC rebuild lays out its newly generated page references with blank
+caches. It writes each resolved page into the same entry that requested it.
 
 `Document::render_thumbnail_grid`, `render_thumbnail_grid_with_options` and
 `render_thumbnail_grid_from_layout` composite laid-out document pages into
