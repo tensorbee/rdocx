@@ -5316,3 +5316,161 @@ A real failure of optional retention after a valid read must return the
 original model and current identity with the deferred error. Later mandatory
 parse failure must still take precedence. Update the existing HLD impact
 files alongside the qualified implementation.
+
+## Native paragraph handback across copy on write
+
+The public Native paragraph handle needs the enclosing body slot through
+its last mutable loan. Authenticating the original read before the copy
+and borrowing an arbitrary matching paragraph afterward cannot prove that
+a generated hyperlink attribute survived that copy. Its String buffer can
+change address. The ordinary grouped writer takes authentic rows. Passing
+it an empty row slice loses that member's origin.
+
+Use two doc-hidden Rust types in the existing lower document module.
+`ParagraphCowGroup` owns the original birth association, the current slot
+Weak, the qualified rows. Native owns the first deferred group-copy failure on the
+actual staged Document. A `ParagraphCowEdit`
+owns the exclusive slot loan and the return location. The six proposed
+methods have these signatures in that module.
+
+```rust
+impl ParagraphCowGroup {
+    pub fn edit<'a>(
+        slot: &'a mut Arc<BodyContent>,
+        birth: &'a [ParagraphSourceRoot],
+        current: &'a mut Option<ParagraphCowGroup>,
+        selected_row: usize,
+        pending: &mut Option<std::io::ErrorKind>,
+    ) -> std::result::Result<ParagraphCowEdit<'a>, &'a mut Arc<BodyContent>>;
+
+    pub fn copy_for_staging(&self) -> std::io::Result<Self>;
+
+    pub fn begin_publication<'p>(
+        &'p self,
+        frame: &'p CT_Document,
+        slot: &'p Arc<BodyContent>,
+        ancestors: &'p [&'p [(String, String)]],
+        capture: &'p ParseCaptureWork<'p>,
+    ) -> Result<(
+        ParagraphRootPublication<'p>,
+        Vec<(
+            &'p ParagraphSourceRoot,
+            ParagraphPublicationTarget<'p>,
+            std::ops::Range<usize>,
+        )>,
+        Vec<(
+            WordNamespacePublicationTarget<'p, 'p>,
+            &'static str,
+            std::ops::Range<usize>,
+        )>,
+    )>;
+}
+
+impl ParagraphCowEdit<'_> {
+    pub fn paragraph(&self) -> &CT_P;
+    pub fn untracked_paragraph_mut(&mut self) -> &mut CT_P;
+    pub fn set_alignment_value(&mut self, value: Option<crate::shared::ST_Jc>);
+}
+```
+
+`ParagraphSourceRoot::locate` navigates the recorded route and returns its
+original birth Weak, original range and the actual selected paragraph.
+Authority is checked independently at publication and edit entry points.
+A cloned receiver can have the same route. Its membership in the current
+read or an authorized successor must be established before assigning any
+source or generated declaration to it.
+
+1. Native identifies the body slot and paragraph using its actual immutable
+   navigation. It checks the original part, read, body index and contiguous
+   installed batch. Exactly one structural row must return the same live
+   paragraph address. Release these borrows before taking the slot mutably.
+2. The lower edit checks the complete producer batch, unique routes, selected
+   index and original enclosing control. Record ordinal and batch length at
+   actual installation. On the first edit the birth Weak must name the
+   slot. On a later edit compare the original birth identity with the group's
+   birth identity using Weak pointer equality, and compare the independent
+   current Weak with the live slot. This also works when the birth owner
+   is gone. No identity comparison by bytes, labels or paragraph value is
+   sufficient. An ineligible call returns its unmodified slot, preserves
+   the supplied group and performs no COW. Native then applies its existing
+   fallback and invalidation rules on the returned slot.
+3. Before the original COW, retain only verified member coordinates. Take
+   the authorized group out of its return location and end temporary
+   validating borrows. Perform the original `Arc::make_mut` once. Bind
+   each verified coordinate at the actual copied member. Cover both a deep
+   clone of a shared root and a weak-only move of a uniquely held root.
+   Retain original birth and range separately from the new physical
+   attribute assignment. Create no successor Weak while the edit is live.
+4. The guard lends only its selected paragraph. Safe callers cannot replace
+   its ancestors. Supported alignment performs the original property update
+   including the `None` case when properties are absent. A read, a failed
+   existing input check, a missing child or a rejected local candidate keeps
+   eligibility. Check these at their existing frontier without allocating a
+   backup or taking a mutable descendant prematurely. Retire the group
+   before an unsupported commit or a successful mutable descendant loan.
+   The untracked public mutable accessor always retires before lending.
+5. Native `Paragraph::drop` finalizes its held guard. Guard Drop issues the
+   successor Weak and installs the group only when eligible. Forgetting
+   the wrapper leaves the return location empty. The existing public
+   setters and consuming builders retain their behavior and signatures.
+   Migrate Rust callers through lexical scope or explicit drop after child
+   loans end. Verify both Borrowed and control handles and their containers.
+6. The staging Document owns a first-error field for lost group transport.
+   Its existing infallible clone paths call `copy_for_staging` on each
+   actual group. This fallible operation copies the original weak and
+   scalar fields and the qualified rows. Native preserves a previous
+   first cause, or records the first copy or collection-reserve failure
+   immediately, before a group can be invalidated or removed. The lower
+   group has no public infallible Clone. On the initial edit that copies
+   borrowed birth rows, the lower method receives a short borrow of that
+   same document's first-error field. On allocation or size failure it
+   records the cause before returning the usable edit. The short borrow
+   ends at return and is independent of the paragraph loan. A partial copy
+   issues no successor group. Neither a stale public input nor a stored
+   error authorizes a row.
+7. Keep this document-wide cause through unsupported edits, forgetting,
+   group removal, staging and intermediate reopen. Determine whether it is
+   needed from the actual selected publication consumer using the existing
+   Q567 allocation-free fact. Proved complete retirement or replacement is
+   distinct from losing a single group. Reached old work, cleanup, writer,
+   I/O and reopen errors still take priority. Select a needed cause at
+   the existing final public boundary before live installation or success.
+   Exercise failure on the initial edit with no prior group and on copying
+   an existing group. Then invalidate or remove the affected root, require
+   publication on a surviving group, and check both old success and a
+   later genuine old error. Check that an unrelated document stays healthy.
+8. For whole original-fragment replay in `story_paragraph_snapshot_and_opening`,
+   require the original package part and the unchanged birth Weak at the
+   current direct slot. A valid alignment successor can certify declarations
+   for current output, never all old paragraph bytes. Exercise a changed
+   direct paragraph with its former part still held and verify that
+   snapshot text and XML both represent the edit. In block serialization
+   and final original-declaration selection, check the original part,
+   group and slot for ordinary rows, or the live successor group plus its
+   original input for a COW declaration. Scoped paths require the actual
+   operation, source, successful read and selected live slot. Generic plans
+   additionally require targets issued by the same conservative attempt.
+   Examine every `locate` caller in both document modules, including final
+   replay, request selection, the scoped writer, and the borrowed original
+   snapshot. Check the exact role before consuming the located range or
+   returned target. An ordinary lower writer with original rows checks
+   birth ownership. Group publication checks the separate current slot,
+   unique occurrence in the supplied frame and actual request scope. It
+   supplies the real rows and rebased generated members to the same whole
+   body-item conservative and final writer.
+
+Adding this bridge brings the lower inventory to eleven types and 45 methods.
+The core capture helper and its Word reexport retain their separate inventory.
+Record the effective Rust borrowing change, fallible group copy, guard Drop and
+external type/lifetime checks in HLD 03, 04, 10 and 14 and in the F-X321
+compatibility accounting. No language-binding operation is added.
+
+Exercise each sibling alone, both siblings, a repeated edit, an untouched
+staging clone, rejected and successful mutation, missing and successful
+child loans, forget and ordinary drop. Check the two independently bound
+foreign children and the authored/generated hyperlink pair through actual
+publication, second save and reopen. Challenge truncated, reordered, foreign,
+dead and ambiguous groups, weak-only move, shared clone and a real copy
+failure competing with a mandatory writer error. Retain the other F-X355
+coverage and work bounds. Current pre-change compiler and public save
+results are in the feature progress record.
