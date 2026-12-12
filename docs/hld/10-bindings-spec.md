@@ -3647,6 +3647,9 @@ byte-identical original owner XML across `Run`, `Word` and `Character`
 granularities, while real text edits, direct/effective style mismatches,
 distinct empty-`rPr` shapes and opaque metadata continue to produce revisions
 or retain existing refusals under independent destination guards.
+Ignoring whitespace removes the characters from the comparison. A whitespace-only
+run retains its formatting and source attributes. Equal adjacent text with the same
+format can coalesce. Explicit empty text, tabs, breaks and raw boundaries remain distinct.
 
 Drawing identity and relationship normalization used by comparison signatures is analysis-only. A drawing sharing a complex Field boundary retains its physical source model and owner graph for both mandatory checked reads. Native, Python and CLI public signatures, granularities, ignore policies, actual revision listing/resolution and atomic errors remain unchanged. Successful signature correlation alone does not prove later publication or both saved/reopened destinations. Analysis identifiers never replace authored source identities.
 Supported paragraph insertion, deletion, merge and split inside a retained

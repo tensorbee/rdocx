@@ -1902,7 +1902,9 @@ cached results, VML textboxes and DrawingML textboxes is evaluated through
 frame-local `SourceSnapshots` paragraph formatting context (imported across
 fresh Field frames via `copy_format_owner_from`), the shared `style::resolve_run_properties`
 cascade and concrete `ResplitValue` profiles without minting Source authority
-or bypassing required source/leaf readers.
+or bypassing required source/leaf readers. The destination guard reads each original
+slot in place and records paths where adjacent runs coalesce. It detaches each
+affected analysis block once and applies the merges to its owned descendants.
 
 A physically final matched paragraph may enter a bounded whole-owner
 replacement when exactly one side gains or loses supported hyperlinks. The

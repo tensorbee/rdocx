@@ -429000,6 +429000,30 @@ fn fx384_equivalent_split_negative_controls_and_real_edits() {
     let one_italic = r#"<w:r><w:rPr><w:i/></w:rPr><w:t>alpha beta</w:t></w:r>"#;
     let edited_text = r#"<w:r><w:rPr><w:b/></w:rPr><w:t>alpha gamma</w:t></w:r>"#;
 
+    // Ignoring the width of a whitespace stretch keeps the properties of its run.
+    let whitespace_control = |property: &str| {
+        fx384_doc_with_ns(
+            &format!(
+                r#"<w:p><w:sdt><w:sdtPr><w:tag w:val="space"/></w:sdtPr><w:sdtContent><w:r><w:t>A</w:t></w:r><w:r><w:rPr><w:{property}/></w:rPr><w:t xml:space="preserve"> </w:t></w:r><w:r><w:t>B</w:t></w:r></w:sdtContent></w:sdt></w:p>"#
+            ),
+            None,
+        )
+    };
+    let mut original_space = whitespace_control("b");
+    let comparison = original_space.compare_with_options(
+        &whitespace_control("i"),
+        "Editor",
+        "2026-12-12T00:00:00Z",
+        &rdocx::ComparisonOptions {
+            ignore_whitespace: true,
+            ..Default::default()
+        },
+    );
+    assert!(
+        comparison.is_err() || !original_space.story_revisions().unwrap().is_empty(),
+        "a changed whitespace run format cannot yield a successful zero-revision comparison"
+    );
+
     // A384-3 / E2: Real text edit inside inline control still produces genuine revisions and resolves both directions.
     let mut ctl_orig = fx384_doc_with_ns(
         &format!(

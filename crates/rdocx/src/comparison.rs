@@ -4,6 +4,7 @@ use std::collections::{BTreeMap, HashMap, HashSet};
 use std::ops::Range;
 use std::sync::Arc;
 
+use crate::document::ParagraphStep;
 use base64::Engine;
 use quick_xml::events::{BytesEnd, BytesStart, Event};
 use quick_xml::name::{Namespace, ResolveResult};
@@ -13304,25 +13305,60 @@ struct GuardField {
 }
 
 fn resplit_effective_eq(a: &ResplitValue, b: &ResplitValue) -> bool {
-    if a.atoms.len() != b.atoms.len() {
-        return false;
+    let mut left = a
+        .atoms
+        .iter()
+        .map(|atom| (atom, std::cell::OnceCell::new()))
+        .peekable();
+    let mut right = b
+        .atoms
+        .iter()
+        .map(|atom| (atom, std::cell::OnceCell::new()))
+        .peekable();
+    let (mut left_offset, mut right_offset) = (0, 0);
+    while let (Some((l, left_modeled)), Some((r, right_modeled))) = (left.peek(), right.peek()) {
+        let same_format = |l: &ResplitFormatKey, r: &ResplitFormatKey| {
+            (l.direct == r.direct && l.effective == r.effective)
+                || left_modeled.get_or_init(|| l.modeled())
+                    == right_modeled.get_or_init(|| r.modeled())
+        };
+        match (l, r) {
+            (ResplitAtom::Text { text: lt, key: lk }, ResplitAtom::Text { text: rt, key: rk }) => {
+                // Opaque source shells may split text differently after resolution.
+                // Compare the common span and keep each modeled format boundary.
+                let span = (lt.len() - left_offset).min(rt.len() - right_offset);
+                if !same_format(lk, rk)
+                    || lt.as_bytes()[left_offset..left_offset + span]
+                        != rt.as_bytes()[right_offset..right_offset + span]
+                {
+                    return false;
+                }
+                left_offset += span;
+                right_offset += span;
+                if left_offset == lt.len() {
+                    left.next();
+                    left_offset = 0;
+                }
+                if right_offset == rt.len() {
+                    right.next();
+                    right_offset = 0;
+                }
+                continue;
+            }
+            (ResplitAtom::EmptyText { key: l }, ResplitAtom::EmptyText { key: r })
+            | (ResplitAtom::Tab { key: l }, ResplitAtom::Tab { key: r })
+                if same_format(l, r) => {}
+            (
+                ResplitAtom::Break { kind: lb, key: lk },
+                ResplitAtom::Break { kind: rb, key: rk },
+            ) if lb == rb && same_format(lk, rk) => {}
+            (ResplitAtom::Barrier(l), ResplitAtom::Barrier(r)) if l == r => {}
+            _ => return false,
+        }
+        left.next();
+        right.next();
     }
-    a.atoms.iter().zip(&b.atoms).all(|(la, rb)| match (la, rb) {
-        (ResplitAtom::Text { text: t1, key: k1 }, ResplitAtom::Text { text: t2, key: k2 }) => {
-            t1 == t2 && k1.direct == k2.direct && k1.effective == k2.effective
-        }
-        (ResplitAtom::EmptyText { key: k1 }, ResplitAtom::EmptyText { key: k2 }) => {
-            k1.direct == k2.direct && k1.effective == k2.effective
-        }
-        (ResplitAtom::Tab { key: k1 }, ResplitAtom::Tab { key: k2 }) => {
-            k1.direct == k2.direct && k1.effective == k2.effective
-        }
-        (ResplitAtom::Break { kind: b1, key: k1 }, ResplitAtom::Break { kind: b2, key: k2 }) => {
-            b1 == b2 && k1.direct == k2.direct && k1.effective == k2.effective
-        }
-        (ResplitAtom::Barrier(s1), ResplitAtom::Barrier(s2)) => s1 == s2,
-        _ => false,
-    })
+    left.peek().is_none() && right.peek().is_none()
 }
 
 impl PartialEq for GuardField {
@@ -14607,9 +14643,9 @@ fn guard_field_resplit_result(
     )
 }
 
-fn try_merge_plain_run(prev: &mut CT_R, next: CT_R, ignore_formatting: bool) -> Option<CT_R> {
+fn plain_runs_can_merge(prev: &CT_R, next: &CT_R, ignore_formatting: bool) -> bool {
     let same_props = ignore_formatting || prev.properties == next.properties;
-    let can_merge = same_props
+    same_props
         && prev.extra_xml.is_empty()
         && next.extra_xml.is_empty()
         && prev.alt_drawings.is_empty()
@@ -14621,8 +14657,11 @@ fn try_merge_plain_run(prev: &mut CT_R, next: CT_R, ignore_formatting: bool) -> 
         && matches!(
             next.content.first(),
             Some(RunContent::Text(t)) if !t.text.is_empty()
-        );
-    if !can_merge {
+        )
+}
+
+fn try_merge_plain_run(prev: &mut CT_R, next: CT_R, ignore_formatting: bool) -> Option<CT_R> {
+    if !plain_runs_can_merge(prev, &next, ignore_formatting) {
         return Some(next);
     }
     let mut iter = next.content.into_iter();
@@ -14637,170 +14676,199 @@ fn try_merge_plain_run(prev: &mut CT_R, next: CT_R, ignore_formatting: bool) -> 
     None
 }
 
-fn coalesce_guard_control_runs(
-    source_control: &CT_Sdt,
-    target_control: &mut CT_Sdt,
-    snapshots: &SourceSnapshots,
-    styles: &rdocx_oxml::styles::CT_Styles,
-    options: &ComparisonOptions,
-    values: &mut Vec<ResplitValue>,
-) -> Result<()> {
-    let source_items = modeled_control_content(source_control);
-    let direct_run_or_raw =
-        |content: &&SdtContent| matches!(content, SdtContent::Run(_) | SdtContent::RawXml(_));
-    if !source_items.is_empty()
-        && source_items.iter().all(direct_run_or_raw)
-        && let Some(parent) = snapshots.format_parent(std::ptr::from_ref(source_control) as usize)
-    {
-        let mut run_refs = Vec::new();
-        let mut run_sources = Vec::new();
-        let mut cuts = Vec::new();
-        for item in &source_items {
-            match item {
-                SdtContent::Run(run) => {
-                    run_refs.push(run);
-                    run_sources.push(snapshots.runs.get(&(std::ptr::from_ref(run) as usize)));
-                }
-                SdtContent::RawXml(_) => cuts.push(run_refs.len()),
-                _ => unreachable!(),
-            }
-        }
-        if !run_refs.is_empty()
-            && let Some(value) = resplit_run_refs_value(
-                &run_refs,
-                &run_sources,
-                parent.as_ref(),
-                styles,
-                &cuts,
-                options,
-            )?
+struct GuardRunProjection<'a> {
+    snapshots: &'a SourceSnapshots,
+    styles: &'a rdocx_oxml::styles::CT_Styles,
+    options: &'a ComparisonOptions,
+    values: Vec<ResplitValue>,
+    path: Vec<ParagraphStep>,
+    merges: Vec<Vec<ParagraphStep>>,
+}
+
+impl GuardRunProjection<'_> {
+    fn control(&mut self, source_control: &CT_Sdt, target_control: &CT_Sdt) -> Result<()> {
+        let source_items = modeled_control_content(source_control);
+        let direct_run_or_raw =
+            |content: &&SdtContent| matches!(content, SdtContent::Run(_) | SdtContent::RawXml(_));
+        if !source_items.is_empty()
+            && source_items.iter().all(direct_run_or_raw)
+            && let Some(parent) = self
+                .snapshots
+                .format_parent(std::ptr::from_ref(source_control) as usize)
         {
-            values.push(value);
-            // Coalesce adjacent plain text runs in the private analysis clone only.
-            let mut merged: Vec<SdtContent> = Vec::with_capacity(target_control.content.len());
-            for item in std::mem::take(&mut target_control.content) {
+            let mut run_refs = Vec::new();
+            let mut run_sources = Vec::new();
+            let mut cuts = Vec::new();
+            for item in &source_items {
                 match item {
                     SdtContent::Run(run) => {
-                        if let Some(SdtContent::Run(prev_run)) = merged.last_mut() {
-                            if let Some(unmerged) =
-                                try_merge_plain_run(prev_run, run, options.ignore_formatting)
-                            {
-                                merged.push(SdtContent::Run(unmerged));
+                        run_refs.push(run);
+                        run_sources
+                            .push(self.snapshots.runs.get(&(std::ptr::from_ref(run) as usize)));
+                    }
+                    SdtContent::RawXml(_) => cuts.push(run_refs.len()),
+                    _ => unreachable!(),
+                }
+            }
+            if !run_refs.is_empty()
+                && let Some(value) = resplit_run_refs_value(
+                    &run_refs,
+                    &run_sources,
+                    parent.as_ref(),
+                    self.styles,
+                    &cuts,
+                    self.options,
+                )?
+            {
+                self.values.push(value);
+                if target_control.content.windows(2).any(|pair| {
+                    matches!(pair, [SdtContent::Run(left), SdtContent::Run(right)]
+                        if plain_runs_can_merge(left, right, self.options.ignore_formatting))
+                }) {
+                    self.merges.push(self.path.clone());
+                }
+                return Ok(());
+            }
+        }
+        for (index, (src, dst)) in source_control
+            .content
+            .iter()
+            .zip(&target_control.content)
+            .enumerate()
+        {
+            self.path.push(ParagraphStep::ControlItem(index));
+            match (src, dst) {
+                (SdtContent::Paragraph(sp), SdtContent::Paragraph(dp)) => self.paragraph(sp, dp)?,
+                (SdtContent::Table(st), SdtContent::Table(dt)) => self.table(st, dt)?,
+                (SdtContent::ContentControl(sc), SdtContent::ContentControl(dc)) => {
+                    self.control(sc, dc)?
+                }
+                _ => {}
+            }
+            self.path.pop();
+        }
+        Ok(())
+    }
+
+    fn paragraph(&mut self, source_para: &CT_P, target_para: &CT_P) -> Result<()> {
+        for (index, ((_, _, _, sc), (_, _, _, dc))) in source_para
+            .content_controls
+            .iter()
+            .zip(&target_para.content_controls)
+            .enumerate()
+        {
+            self.path.push(ParagraphStep::ParagraphControl(index));
+            self.control(sc, dc)?;
+            self.path.pop();
+        }
+        if source_para.content_controls.is_empty()
+            && source_para.hyperlinks.is_empty()
+            && source_para.bookmark_markers.is_empty()
+            && source_para.comment_ranges.is_empty()
+            && source_para.revisions.is_empty()
+            && !source_para.runs.is_empty()
+            && let Some(parent) = self
+                .snapshots
+                .format_parent(std::ptr::from_ref(source_para) as usize)
+        {
+            let run_sources: Vec<Option<&RunSource>> = source_para
+                .runs
+                .iter()
+                .map(|r| self.snapshots.runs.get(&(std::ptr::from_ref(r) as usize)))
+                .collect();
+            if let Some(value) = resplit_run_value(
+                &source_para.runs,
+                &run_sources,
+                parent.as_ref(),
+                self.styles,
+                &[],
+                self.options,
+            )? {
+                self.values.push(value);
+                if target_para.runs.windows(2).any(|pair| {
+                    plain_runs_can_merge(&pair[0], &pair[1], self.options.ignore_formatting)
+                }) {
+                    self.merges.push(self.path.clone());
+                }
+            }
+        }
+        Ok(())
+    }
+
+    fn table(&mut self, source_tbl: &CT_Tbl, target_tbl: &CT_Tbl) -> Result<()> {
+        for (row, (sr, dr)) in source_tbl.rows.iter().zip(&target_tbl.rows).enumerate() {
+            for (cell, (sc, dc)) in sr.cells.iter().zip(&dr.cells).enumerate() {
+                self.path
+                    .extend([ParagraphStep::Row(row), ParagraphStep::Cell(cell)]);
+                for (block, (sb, db)) in sc.content.iter().zip(&dc.content).enumerate() {
+                    self.path.push(ParagraphStep::CellItem(block));
+                    match (sb, db) {
+                        (CellContent::Paragraph(sp), CellContent::Paragraph(dp)) => {
+                            self.paragraph(sp, dp)?
+                        }
+                        (CellContent::Table(st), CellContent::Table(dt)) => self.table(st, dt)?,
+                        (CellContent::ContentControl(scc), CellContent::ContentControl(dcc)) => {
+                            self.control(scc, dcc)?
+                        }
+                        _ => {}
+                    }
+                    self.path.pop();
+                }
+                self.path.truncate(self.path.len() - 2);
+            }
+        }
+        Ok(())
+    }
+
+    fn apply_merges(&self, item: &mut Arc<BodyContent>) {
+        if self.merges.is_empty() {
+            return;
+        }
+        let item = Arc::make_mut(item);
+        for path in &self.merges {
+            match crate::document::body_node_mut(item, path) {
+                crate::document::BodyNodeMut::Control(target_control) => {
+                    let mut merged: Vec<SdtContent> =
+                        Vec::with_capacity(target_control.content.len());
+                    for item in std::mem::take(&mut target_control.content) {
+                        match item {
+                            SdtContent::Run(run) => {
+                                if let Some(SdtContent::Run(prev_run)) = merged.last_mut() {
+                                    if let Some(unmerged) = try_merge_plain_run(
+                                        prev_run,
+                                        run,
+                                        self.options.ignore_formatting,
+                                    ) {
+                                        merged.push(SdtContent::Run(unmerged));
+                                    }
+                                } else {
+                                    merged.push(SdtContent::Run(run));
+                                }
                             }
-                        } else {
-                            merged.push(SdtContent::Run(run));
+                            other => merged.push(other),
                         }
                     }
-                    other => merged.push(other),
+                    target_control.content = merged;
                 }
-            }
-            target_control.content = merged;
-            return Ok(());
-        }
-    }
-    for (src, dst) in source_control
-        .content
-        .iter()
-        .zip(&mut target_control.content)
-    {
-        match (src, dst) {
-            (SdtContent::Paragraph(sp), SdtContent::Paragraph(dp)) => {
-                coalesce_guard_paragraph(sp, dp, snapshots, styles, options, values)?;
-            }
-            (SdtContent::Table(st), SdtContent::Table(dt)) => {
-                coalesce_guard_table(st, dt, snapshots, styles, options, values)?;
-            }
-            (SdtContent::ContentControl(sc), SdtContent::ContentControl(dc)) => {
-                coalesce_guard_control_runs(sc, dc, snapshots, styles, options, values)?;
-            }
-            _ => {}
-        }
-    }
-    Ok(())
-}
-
-fn coalesce_guard_paragraph(
-    source_para: &CT_P,
-    target_para: &mut CT_P,
-    snapshots: &SourceSnapshots,
-    styles: &rdocx_oxml::styles::CT_Styles,
-    options: &ComparisonOptions,
-    values: &mut Vec<ResplitValue>,
-) -> Result<()> {
-    for ((_, _, _, sc), (_, _, _, dc)) in source_para
-        .content_controls
-        .iter()
-        .zip(&mut target_para.content_controls)
-    {
-        coalesce_guard_control_runs(sc, dc, snapshots, styles, options, values)?;
-    }
-    if source_para.content_controls.is_empty()
-        && source_para.hyperlinks.is_empty()
-        && source_para.bookmark_markers.is_empty()
-        && source_para.comment_ranges.is_empty()
-        && source_para.revisions.is_empty()
-        && !source_para.runs.is_empty()
-        && let Some(parent) = snapshots.format_parent(std::ptr::from_ref(source_para) as usize)
-    {
-        let run_sources: Vec<Option<&RunSource>> = source_para
-            .runs
-            .iter()
-            .map(|r| snapshots.runs.get(&(std::ptr::from_ref(r) as usize)))
-            .collect();
-        if let Some(value) = resplit_run_value(
-            &source_para.runs,
-            &run_sources,
-            parent.as_ref(),
-            styles,
-            &[],
-            options,
-        )? {
-            values.push(value);
-            let mut merged: Vec<CT_R> = Vec::with_capacity(target_para.runs.len());
-            for run in std::mem::take(&mut target_para.runs) {
-                if let Some(prev_run) = merged.last_mut() {
-                    if let Some(unmerged) =
-                        try_merge_plain_run(prev_run, run, options.ignore_formatting)
-                    {
-                        merged.push(unmerged);
+                crate::document::BodyNodeMut::Paragraph(target_para) => {
+                    let mut merged: Vec<CT_R> = Vec::with_capacity(target_para.runs.len());
+                    for run in std::mem::take(&mut target_para.runs) {
+                        if let Some(prev_run) = merged.last_mut() {
+                            if let Some(unmerged) =
+                                try_merge_plain_run(prev_run, run, self.options.ignore_formatting)
+                            {
+                                merged.push(unmerged);
+                            }
+                        } else {
+                            merged.push(run);
+                        }
                     }
-                } else {
-                    merged.push(run);
+                    target_para.runs = merged;
                 }
-            }
-            target_para.runs = merged;
-        }
-    }
-    Ok(())
-}
-
-fn coalesce_guard_table(
-    source_tbl: &CT_Tbl,
-    target_tbl: &mut CT_Tbl,
-    snapshots: &SourceSnapshots,
-    styles: &rdocx_oxml::styles::CT_Styles,
-    options: &ComparisonOptions,
-    values: &mut Vec<ResplitValue>,
-) -> Result<()> {
-    for (sr, dr) in source_tbl.rows.iter().zip(&mut target_tbl.rows) {
-        for (sc, dc) in sr.cells.iter().zip(&mut dr.cells) {
-            for (sb, db) in sc.content.iter().zip(&mut dc.content) {
-                match (sb, db) {
-                    (CellContent::Paragraph(sp), CellContent::Paragraph(dp)) => {
-                        coalesce_guard_paragraph(sp, dp, snapshots, styles, options, values)?;
-                    }
-                    (CellContent::Table(st), CellContent::Table(dt)) => {
-                        coalesce_guard_table(st, dt, snapshots, styles, options, values)?;
-                    }
-                    (CellContent::ContentControl(scc), CellContent::ContentControl(dcc)) => {
-                        coalesce_guard_control_runs(scc, dcc, snapshots, styles, options, values)?;
-                    }
-                    _ => {}
-                }
+                _ => unreachable!("only paragraphs and inline controls have run merge plans"),
             }
         }
     }
-    Ok(())
 }
 
 fn project_source_body(
@@ -14917,47 +14985,28 @@ fn project_source_body_with_resplit(
                     .iter()
                     .zip(&mut resplit_cleaned.body.content)
                 {
-                    let mut values = Vec::new();
-                    match src_item.as_ref() {
-                        BodyContent::Paragraph(sp) => {
-                            if let BodyContent::Paragraph(dp) = Arc::make_mut(dst_item) {
-                                coalesce_guard_paragraph(
-                                    sp,
-                                    dp,
-                                    full_snapshots,
-                                    styles,
-                                    options,
-                                    &mut values,
-                                )?;
-                            }
+                    let mut projection = GuardRunProjection {
+                        snapshots: full_snapshots,
+                        styles,
+                        options,
+                        values: Vec::new(),
+                        path: Vec::new(),
+                        merges: Vec::new(),
+                    };
+                    match (src_item.as_ref(), dst_item.as_ref()) {
+                        (BodyContent::Paragraph(sp), BodyContent::Paragraph(dp)) => {
+                            projection.paragraph(sp, dp)?
                         }
-                        BodyContent::Table(st) => {
-                            if let BodyContent::Table(dt) = Arc::make_mut(dst_item) {
-                                coalesce_guard_table(
-                                    st,
-                                    dt,
-                                    full_snapshots,
-                                    styles,
-                                    options,
-                                    &mut values,
-                                )?;
-                            }
+                        (BodyContent::Table(st), BodyContent::Table(dt)) => {
+                            projection.table(st, dt)?
                         }
-                        BodyContent::ContentControl(sc) => {
-                            if let BodyContent::ContentControl(dc) = Arc::make_mut(dst_item) {
-                                coalesce_guard_control_runs(
-                                    sc,
-                                    dc,
-                                    full_snapshots,
-                                    styles,
-                                    options,
-                                    &mut values,
-                                )?;
-                            }
+                        (BodyContent::ContentControl(sc), BodyContent::ContentControl(dc)) => {
+                            projection.control(sc, dc)?
                         }
-                        BodyContent::RawXml(_) => {}
+                        _ => {}
                     }
-                    per_item_values.push(values);
+                    projection.apply_merges(dst_item);
+                    per_item_values.push(projection.values);
                 }
                 let resplit_body = postcondition_body(&resplit_cleaned, signature_options);
                 Some(
@@ -21690,6 +21739,22 @@ struct ResplitFormatKey {
     run_root_attrs: Vec<(String, String)>,
 }
 
+impl ResplitFormatKey {
+    // When the existing policy signatures agree, the guard still checks
+    // modeled formatting. The publisher separately retains the opaque shells.
+    fn modeled(
+        &self,
+    ) -> (
+        Option<rdocx_oxml::properties::CT_RPr>,
+        rdocx_oxml::properties::CT_RPr,
+    ) {
+        (
+            self.direct.as_ref().map(modeled_rpr),
+            modeled_rpr(&self.effective),
+        )
+    }
+}
+
 #[derive(Clone, Debug, PartialEq)]
 enum ResplitAtom {
     Text {
@@ -22069,20 +22134,29 @@ fn resplit_run_refs_value(
                 RunContent::Text(text) => {
                     if text.text.is_empty() {
                         atoms.push(ResplitAtom::EmptyText { key: key.clone() });
-                    } else if options.ignore_whitespace
-                        && text.text.chars().all(char::is_whitespace)
-                    {
                         continue;
-                    } else if let Some(ResplitAtom::Text {
-                        text: prev_text,
-                        key: prev_key,
+                    }
+                    let visible;
+                    let text = if options.ignore_whitespace {
+                        visible = text
+                            .text
+                            .chars()
+                            .filter(|c| !c.is_whitespace())
+                            .collect::<String>();
+                        visible.as_str()
+                    } else {
+                        &text.text
+                    };
+                    if let Some(ResplitAtom::Text {
+                        text: previous,
+                        key: previous_key,
                     }) = atoms.last_mut()
-                        && *prev_key == key
+                        && *previous_key == key
                     {
-                        prev_text.push_str(&text.text);
+                        previous.push_str(text);
                     } else {
                         atoms.push(ResplitAtom::Text {
-                            text: text.text.clone(),
+                            text: text.to_owned(),
                             key: key.clone(),
                         });
                     }
@@ -34156,14 +34230,17 @@ fn containing_run(xml: &str, at: usize) -> Result<(usize, usize)> {
 }
 
 fn modeled_run_properties(run: &CT_R) -> Option<rdocx_oxml::properties::CT_RPr> {
-    run.properties.clone().map(|mut properties| {
-        properties.revision_markers.clear();
-        properties.change = None;
-        properties.revision_xml.clear();
-        properties.revision_xml_positions.clear();
-        properties.language_extra_attributes.clear();
-        properties
-    })
+    run.properties.as_ref().map(modeled_rpr)
+}
+
+fn modeled_rpr(properties: &rdocx_oxml::properties::CT_RPr) -> rdocx_oxml::properties::CT_RPr {
+    let mut properties = properties.clone();
+    properties.revision_markers.clear();
+    properties.change = None;
+    properties.revision_xml.clear();
+    properties.revision_xml_positions.clear();
+    properties.language_extra_attributes.clear();
+    properties
 }
 
 fn unmodeled_run_properties_differ(original: &CT_R, edited: &CT_R) -> bool {

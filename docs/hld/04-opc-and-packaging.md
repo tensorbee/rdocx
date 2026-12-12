@@ -2156,6 +2156,9 @@ effective properties and physical source residual shape (`None` versus
 self-closing `<w:rPr/>`, paired-empty `<w:rPr></w:rPr>`, opaque root/text
 attributes and raw cuts), comparison retains the exact original owner XML bytes
 with zero revision IDs while preserving all existing checked reads and errors.
+When the ordinary destination signatures already agree, the guard checks the
+modeled direct and effective formatting over the same text. This accommodates
+separate physical property shells retained by the revision publisher.
 
 The section's existing operation-work loan records completed application-owned
 namespace strings, descriptors and actual capacity growth at their producers.

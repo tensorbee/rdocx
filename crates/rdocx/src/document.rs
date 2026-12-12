@@ -31051,45 +31051,55 @@ fn body_node<'a>(content: &'a BodyContent, path: &[ParagraphStep]) -> BodyNode<'
     node
 }
 
-fn body_paragraph_mut<'a>(content: &'a mut BodyContent, path: &[ParagraphStep]) -> &'a mut CT_P {
-    enum Node<'a> {
-        Paragraph(&'a mut CT_P),
-        Table(&'a mut CT_Tbl),
-        Row(&'a mut CT_Row),
-        Cell(&'a mut CT_Tc),
-        Control(&'a mut CT_Sdt),
-    }
+pub(crate) enum BodyNodeMut<'a> {
+    Paragraph(&'a mut CT_P),
+    Table(&'a mut CT_Tbl),
+    Row(&'a mut CT_Row),
+    Cell(&'a mut CT_Tc),
+    Control(&'a mut CT_Sdt),
+}
+
+pub(crate) fn body_node_mut<'a>(
+    content: &'a mut BodyContent,
+    path: &[ParagraphStep],
+) -> BodyNodeMut<'a> {
     let mut node = match content {
-        BodyContent::Paragraph(paragraph) => Node::Paragraph(paragraph),
-        BodyContent::Table(table) => Node::Table(table),
-        BodyContent::ContentControl(control) => Node::Control(control),
+        BodyContent::Paragraph(paragraph) => BodyNodeMut::Paragraph(paragraph),
+        BodyContent::Table(table) => BodyNodeMut::Table(table),
+        BodyContent::ContentControl(control) => BodyNodeMut::Control(control),
         BodyContent::RawXml(_) => unreachable!("a lazily visited paragraph path starts at a block"),
     };
     for step in path {
         node = match (node, *step) {
-            (Node::Paragraph(paragraph), ParagraphStep::ParagraphControl(index)) => {
-                Node::Control(&mut paragraph.content_controls[index].3)
+            (BodyNodeMut::Paragraph(paragraph), ParagraphStep::ParagraphControl(index)) => {
+                BodyNodeMut::Control(&mut paragraph.content_controls[index].3)
             }
-            (Node::Table(table), ParagraphStep::TableControl(index)) => {
-                Node::Control(&mut table.content_controls[index].2)
+            (BodyNodeMut::Table(table), ParagraphStep::TableControl(index)) => {
+                BodyNodeMut::Control(&mut table.content_controls[index].2)
             }
-            (Node::Table(table), ParagraphStep::Row(index)) => Node::Row(&mut table.rows[index]),
-            (Node::Row(row), ParagraphStep::RowControl(index)) => {
-                Node::Control(&mut row.content_controls[index].2)
+            (BodyNodeMut::Table(table), ParagraphStep::Row(index)) => {
+                BodyNodeMut::Row(&mut table.rows[index])
             }
-            (Node::Row(row), ParagraphStep::Cell(index)) => Node::Cell(&mut row.cells[index]),
-            (Node::Cell(cell), ParagraphStep::CellItem(index)) => match &mut cell.content[index] {
-                CellContent::Paragraph(paragraph) => Node::Paragraph(paragraph),
-                CellContent::Table(table) => Node::Table(table),
-                CellContent::ContentControl(control) => Node::Control(control),
-            },
-            (Node::Control(control), ParagraphStep::ControlItem(index)) => {
+            (BodyNodeMut::Row(row), ParagraphStep::RowControl(index)) => {
+                BodyNodeMut::Control(&mut row.content_controls[index].2)
+            }
+            (BodyNodeMut::Row(row), ParagraphStep::Cell(index)) => {
+                BodyNodeMut::Cell(&mut row.cells[index])
+            }
+            (BodyNodeMut::Cell(cell), ParagraphStep::CellItem(index)) => {
+                match &mut cell.content[index] {
+                    CellContent::Paragraph(paragraph) => BodyNodeMut::Paragraph(paragraph),
+                    CellContent::Table(table) => BodyNodeMut::Table(table),
+                    CellContent::ContentControl(control) => BodyNodeMut::Control(control),
+                }
+            }
+            (BodyNodeMut::Control(control), ParagraphStep::ControlItem(index)) => {
                 match &mut control.content[index] {
-                    SdtContent::Paragraph(paragraph) => Node::Paragraph(paragraph),
-                    SdtContent::Table(table) => Node::Table(table),
-                    SdtContent::Row(row) => Node::Row(row),
-                    SdtContent::Cell(cell) => Node::Cell(cell),
-                    SdtContent::ContentControl(nested) => Node::Control(nested),
+                    SdtContent::Paragraph(paragraph) => BodyNodeMut::Paragraph(paragraph),
+                    SdtContent::Table(table) => BodyNodeMut::Table(table),
+                    SdtContent::Row(row) => BodyNodeMut::Row(row),
+                    SdtContent::Cell(cell) => BodyNodeMut::Cell(cell),
+                    SdtContent::ContentControl(nested) => BodyNodeMut::Control(nested),
                     SdtContent::Run(_) | SdtContent::RawXml(_) => {
                         unreachable!("a lazily visited paragraph path names no run")
                     }
@@ -31098,8 +31108,12 @@ fn body_paragraph_mut<'a>(content: &'a mut BodyContent, path: &[ParagraphStep]) 
             _ => unreachable!("a lazily visited paragraph path follows its own walk"),
         };
     }
-    match node {
-        Node::Paragraph(paragraph) => paragraph,
+    node
+}
+
+fn body_paragraph_mut<'a>(content: &'a mut BodyContent, path: &[ParagraphStep]) -> &'a mut CT_P {
+    match body_node_mut(content, path) {
+        BodyNodeMut::Paragraph(paragraph) => paragraph,
         _ => unreachable!("a lazily visited paragraph path ends at a paragraph"),
     }
 }

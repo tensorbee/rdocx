@@ -6567,6 +6567,9 @@ and DrawingML textboxes) across `Run`, `Word` and `Character` granularity with
 zero revisions and byte-identical original XML on equal splits, plus negative
 controls for real text/formatting edits, `None` versus self-closing `<w:rPr/>`,
 opaque `<w:t>` metadata and same `styleId` with differing `docDefaults`.
+Native tests also check that inspection leaves untouched slots shared, and
+that accept and reject preserve the original opaque property shell when Word
+or Character granularity splits the displayed text.
 
 ## External Word render fidelity evidence
 
