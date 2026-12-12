@@ -21634,6 +21634,18 @@ impl CT_Body {
         }
         let mut pending_ordinary = Vec::new();
         let mut content = Vec::new();
+        // A second section is opaque. Its Word name can inherit a binding
+        // from the document root, outside the declarations retained on Body.
+        let mut section_scope = None;
+        let mut raw_section = |raw: Vec<u8>| -> Result<BodyContent> {
+            let inherited = section_scope.get_or_insert_with(|| {
+                merged_owner_bindings(&namespace_bindings(word_prefixes), owner_bindings)
+            });
+            let (closed, _) = crate::text::raw_with_external_bindings_and_map(
+                &raw, inherited, None, None, capture,
+            )?;
+            Ok(BodyContent::RawXml(Box::new(closed)))
+        };
         let mut sect_pr = None;
         let mut buf = Vec::new();
 
@@ -21791,12 +21803,7 @@ impl CT_Body {
                                     None,
                                 )?);
                         } else {
-                            content.push(BodyContent::RawXml(Box::new(
-                                crate::text::raw_with_external_bindings(
-                                    &capture_element(reader, e)?,
-                                    owner_bindings,
-                                )?,
-                            )));
+                            content.push(raw_section(capture_element(reader, e)?)?);
                         }
                     } else {
                         // Capture unknown elements as raw XML
@@ -21821,12 +21828,7 @@ impl CT_Body {
                         if sect_pr.is_none() {
                             sect_pr = Some(CT_SectPr::from_empty_root(e, &prefixes)?);
                         } else {
-                            content.push(BodyContent::RawXml(Box::new(
-                                crate::text::raw_with_external_bindings(
-                                    &capture_empty_element(e)?,
-                                    owner_bindings,
-                                )?,
-                            )));
+                            content.push(raw_section(capture_empty_element(e)?)?);
                         }
                     } else {
                         content.push(BodyContent::RawXml(Box::new(
@@ -35030,6 +35032,53 @@ mod tests {
         ));
         let section = document.body.sect_pr.expect("first section is retained");
         assert_eq!(section.title_pg, None);
+
+        // Later sections stay opaque in both XML forms. Their original Word
+        // alias comes from the document root, while Body owns a different name.
+        for later in ["<q:sectPr/>", "<q:sectPr><q:titlePg/></q:sectPr>"] {
+            let xml = format!(
+                r#"<q:document xmlns:q="{W_NS}" xmlns:k="urn:body"><q:body k:tag="B"><q:sectPr/>{later}</q:body></q:document>"#
+            );
+            let parsed = CT_Document::from_xml(xml.as_bytes()).unwrap();
+            let raw = parsed.body.content[0].as_ref();
+            assert!(matches!(raw, BodyContent::RawXml(_)));
+            let written = parsed.body_item_xml(raw).unwrap();
+            let mut reader = quick_xml::NsReader::from_reader(written.as_slice());
+            let (binding, event) = reader.read_resolved_event().unwrap();
+            assert!(
+                matches!(binding, quick_xml::name::ResolveResult::Bound(uri) if uri.as_ref() == W_NS.as_bytes())
+            );
+            assert!(
+                matches!(event, Event::Start(ref e) | Event::Empty(ref e) if e.local_name().as_ref() == b"sectPr")
+            );
+
+            let make_work =
+                || ParseCaptureWork::for_document(&parsed, None, None, None, &[]).unwrap();
+            let control = xml.replace(&format!("<q:sectPr/>{later}"), "<q:sectPr/>");
+            let base = make_work();
+            CT_Document::from_xml_with_body_work(control.as_bytes(), &base).unwrap();
+            let other_work = base.state().lock().unwrap().namespace_spent;
+            let declaration = format!(r#" xmlns:q="{W_NS}""#);
+            let required = other_work + declaration.len();
+            for remaining in [required, required - 1] {
+                let work = make_work();
+                let budget = {
+                    let state = work.state().lock().unwrap();
+                    state.capture_limit - state.capture_baseline
+                };
+                work.admit_namespace(budget - remaining).unwrap();
+                let result = CT_Document::from_xml_with_body_work(xml.as_bytes(), &work);
+                if remaining == required {
+                    result.expect("the duplicate section fits its namespace allowance");
+                    work.finish().unwrap();
+                    assert_eq!(work.state().lock().unwrap().namespace_spent, budget);
+                } else {
+                    assert!(matches!(result, Err(OxmlError::InvalidValue(ref reason))
+                        if reason == "Body raw namespace output exceeds admitted source work"));
+                    assert!(work.finish().is_err());
+                }
+            }
+        }
     }
 
     #[test]

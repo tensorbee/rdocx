@@ -403,8 +403,8 @@ because the private scanner can read that shape.
 The main Word document reader accepts one namespace-correct `document` root
 and one namespace-correct `body` child, rejects truncation, duplicate roots,
 foreign lookalikes, and non-whitespace content outside that root, and retains
-the first body `sectPr`. Later section owners remain opaque rather than
-disappearing. Self-closing paragraphs, tables, and cells are modeled as empty
+the first body `sectPr`. Later section owners remain opaque. Their raw XML
+retains the inherited bindings used by the section and its children. Self-closing paragraphs, tables, and cells are modeled as empty
 typed owners. Start-and-end forms are modeled only when their complete
 attributes and content satisfy the same grammar. Otherwise their exact
 namespace-complete subtree remains opaque. Header and footer references
