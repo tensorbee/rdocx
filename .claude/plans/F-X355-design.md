@@ -5547,3 +5547,201 @@ verify each result and the current group's eligibility on failure and
 retirement on commit, including original error details. Recompile the four
 real external calls and record the new inventory in HLD 03, 04, 10 and 14
 and the F-X321 compatibility accounting.
+
+## Observed rich paragraph and property placement
+
+The unobserved read and its writers keep their old contracts. The namespace
+aware rich edit holds one selected paragraph, its actual non-owning source
+observations and a first pending cause. No CT_PPr field or global state is
+added. Consumers can inspect the current model without separating it from
+the edited owner.
+
+```rust
+#[doc(hidden)]
+pub struct NamespaceEditedParagraph { /* private */ }
+
+impl NamespaceEditedParagraph {
+    pub fn read(xml: &[u8]) -> Result<Self>;
+    pub fn paragraph(&self) -> &CT_P;
+    pub fn untracked_paragraph_mut(&mut self) -> &mut CT_P;
+    pub fn runs_mut(&mut self) -> &mut Vec<CT_R>;
+    pub fn borders_mut(&mut self) -> &mut Option<Box<CT_PBdr>>;
+    pub fn replace_tabs(
+        &mut self, tabs: Option<CT_Tabs>, forced_occurrence: Option<usize>,
+    ) -> Result<()>;
+    pub fn replace_content_preserving_properties(&mut self, candidate: CT_P);
+    pub fn set_alignment_value(&mut self, value: Option<ST_Jc>);
+    pub fn finish_with_own(
+        self,
+        own: &[(String, String)],
+        ancestors: &[&[(String, String)]],
+    ) -> Result<(Vec<u8>, Result<()>)>;
+    pub fn finish_document(self) -> Result<(Vec<u8>, Result<()>)>;
+}
+```
+
+Both finish methods consume the actual owner. The first uses the existing
+conservative and selected paragraph-root writer on the same work and under
+the actual supplied document-frame ancestors. The second is the old
+ContentFragment::paragraph complete-document route. It returns the entire
+single-item document from its existing whole writer. Native still runs its
+actual owner scan, single-item selection and namespace closure. Keeping the
+two differently shaped old outputs prevents an empty own slice from
+selecting a different validation or serializer. The small owned type and
+ten bounded methods replace the earlier parser-only outline. The new
+surface never accepts a source range, mutable model or opaque token as a
+request to assign source authority to somebody else's raw child.
+
+read runs the original standalone CT_P admission and one actual parse.
+A new optional error stays inside the owner. Existing reader errors are the
+outer result. Each actual parser closure, including Start and Empty, records
+the original owned raw allocation and each generated attribute span at
+the substantive root builder in raw_with_root_bindings_and_map_in. Take
+the actual output length before appending the leading space and after
+writing the closing quote of each namespace attribute. This precedes the
+Start or Empty closing delimiter. The existing returned pair contains the
+old and new ends of the complete opening, including that delimiter, and
+remains unchanged. A successful capture containing zero insertion spans
+distinguishes an authored opening from unavailable evidence. Record only raw that the dispatcher actually keeps. Pending
+and immediately positioned children carry their record through the original
+drain, insert, replace and flush decisions to the final revision_xml ordinal.
+The same applies to the nested raw children of retained property containers,
+when the actual old constructor itself closes those children. Each nested or
+later replacement pPr owns a separate optional capture. Only the selected
+installed pPr keeps its records. An overwritten/dropped candidate cannot
+create an author or a binding. The implementation must pin actual retained
+pBdr and Run paths separately, without using a pPr row on a different owner.
+
+The ordinary and scoped document readers join this same parser output to
+the physical paragraph row. Controlled copies rebind each verified slot
+at the performed copy. A generic mutable borrow retires before lending.
+An untouched staging clone can use the original receiver. Native's
+arbitrary edit_story_paragraph callback sees only its existing Paragraph.
+Before runs_mut lends the run vector, retire every run, inline, hyperlink
+and nested-property record that the caller could affect through that loan.
+Only the disjoint original paragraph-level pPr records can survive. An
+in-place rewrite can leave a raw allocation, length and lexical value
+apparently unchanged. None of these alone restores its prior proof. The
+supported alignment update changes only jc. After all old set_text errors and candidate work, replace
+the candidate's copy of pPr with the original physically moved pPr and
+install the candidate. Discard the former run and inline records and all
+claims on the supplied candidate. Only the properties actually moved retain
+their proven members. No backup clone is added. Every other unfunded
+mutable path retires the detached read's omission authority before lending.
+Replacing or forgetting the wrapper cannot move authority to its replacement.
+The writer remains conservative for a surviving unauthenticated held raw
+declaration and does not manufacture a newly generated occurrence.
+
+The actual property consumer is paragraph_properties::write_ppr_with_positioned_raw
+and its unpositioned sibling -> PropertyReplayContext::write_ppr_raw ->
+text::write_raw_in. It sees emitted_bindings at the actual written pPr or
+enclosing producer frame, including the actual current source/destination
+and any root overrides. Only an attribute wholly inside that exact generated
+insertion can be omitted. Check its actual decoded prefix and URI against
+the live parent, independently for each attribute. A required or rebound y
+must not block omitting an earlier x. A physically authored trailing
+declaration or unknown occurrence remains, including equal siblings. This
+also covers retained default element bindings, unqualified attributes that
+never acquire a default namespace and xmlns reset. Verify lower byte
+transport and mapped/prepaid writer cost for every real removed span.
+
+Selected border and tab carriers have their own final writes in
+write_ppr_raw_before. They merge, check raw, process Word
+namespace declarations, transport and write the bytes directly. Give both
+writes the same occurrence-specific decision under the actual emitted
+parent. At the unchanged merge, carry the verified spans through the
+actual whole buffer copy. For a changed border, write_style_border_source
+emits the borrowed root from defaults_source_children. A changed direct tab
+uses write_repeated_property and its actual first_element_start. Transport
+only the root payload bytes that those events copy, using their actual
+output start. A changed closing delimiter leaves the copied attribute
+payload intact. Changes to children, their ordering or their positions
+confer no provenance on reconstructed bytes. Translate surviving spans
+through subsequent Word declaration handling at its actual copied or
+removed segments. On a rebuilt root retain only separately witnessed
+copied attributes. A substituted or newly generated root inherits none.
+Keep the old Styles observation, validation, emission and prepaid order.
+Recorded origins cease at actual mutable replacement unless a specific
+producer has retained this causal copy. On a retired row preserve authored
+or unknown declarations conservatively.
+
+The Native typed border and tab changes also need the actual property
+occurrences before final publication. On the observed receiver, route
+the existing border editors through borders_mut when they take a mutable
+loan of the modeled borders. Create missing pPr at the old point of use.
+Before lending the option retire proofs for all modeled border descendants
+accessible through it. The original tracked root bytes in revision_xml
+are a separate allocation outside that loan. Keep their records and the
+disjoint tab carriers. A caller may replace the entire CT_PBdr. It cannot
+borrow its replacement's authority from the old modeled border. Previous
+input validation and no-op checks still precede any successful loan.
+
+For a Native checked tab change retain the existing validation, staged
+candidate and typed add, replace or removal. At its original refresh and
+installation frontier pass only that candidate's typed tabs and the real
+forced occurrence to replace_tabs. Identify the original selected root
+through the live observed receiver. Use the existing merge_tabs_source
+body on that root, including the actual copied root span handback, then
+parse the resulting CT_Tabs with the original reader. Only after both
+operations succeed install the new raw buffer, rebind verified copied
+spans at their actual positions and install the reparsed tabs. Previously
+held raw allocations of unrelated property children remain in place.
+If the receiver has no selected source carrier, the old refresh returns
+immediately. Install just the typed candidate with the same property
+presence as the successful original Native edit. Try-add on an absent
+pPr creates it on success. A missing replacement or removal index
+returns before this method. Existing parse and merge failures preserve
+the original receiver, proof and error. A caller-supplied typed child or
+its source occurrence cannot certify a new raw attribute. Retire proofs
+on synthesized or replaced descendants even if the supplied model has
+equal values. A plain Paragraph still uses its existing refresh and
+install. No extra copy of the entire paragraph or property is required.
+
+Test each selected merge with physically authored and generated neighbours
+on the actual root. In the public predecessor, only one of w:pBdr and
+w:tabs authored a trailing x declaration and both used x. Both orders of
+an unrelated edit lost the sole authored declaration. The same loss
+occurred after actually changing a border and the original tab. Check
+actual child edits, retained producer attributes, both-authored and
+neither-authored controls, and the results of each old validation.
+For the run loan exercise an in-place same-length rewrite and replace the
+content with a caller-created candidate having matching raw spellings.
+Neither gains authority from the old run or candidate.
+
+The second result from either finish holds only requested metadata.
+It cannot preempt old closure, source placement, relationship admission,
+comment reconciliation or checked package reopen. Native's existing
+replace_story_content candidate commits only after it completes all of
+those steps and selects any needed prior interval error. The same-document
+staging carry continues through larger public roots. A fresh reopen parses
+the actual newly selected bytes. No previous property ordinal is imported
+by value or geometry.
+
+Qualify the 32 mixed-prefix actual observed scope combinations, default,
+rebound and attribute cases, both forms of child, equal sibling input
+bytes with distinct origin, both edit orders, ambiguous nested/duplicate
+properties, callback replacement, unsuccessful set_text, the property
+and run nested constructors, second save and reopen. Include genuine
+allocation and previous mandatory error permutations. Retain original
+53 call witnesses and all earlier 49 lower method witnesses.
+
+This addition brings the lower inventory to twelve types and 59 methods.
+The separate core helper and reexport are unchanged. Include the actual
+new parse and both finish shapes in the external caller, lifetime, HLD
+and F-X321 compatibility review. A non-owning member record contains
+coordinates and identity of a still-live model allocation. The owner
+returned by read does not borrow caller input after parsing. It does not
+retain a pointer into the input byte slice for later dereference. Account
+for every optional member row, per-attribute decision, causal copy and
+mapped span in the existing B1 and B2 work and failure tests. Preserve
+the singular legacy empty-declaration move and the existing semantics
+of the unobserved lower entry points.
+
+The paired original property tests use adjacent children that can have
+identical normalized tag, attributes and schema position. An original
+first-only or second-only declaration must survive a rich edit, a fresh
+ordinary append and both save orders. The independent lower control
+uses both Start and Empty children with two qualified names and four
+parent scopes. The unobserved input shows twelve incorrect lexical
+decisions out of 32 expected observed outcomes. Exercise all 32 through
+the actual new owned reader and property publisher before integration.
