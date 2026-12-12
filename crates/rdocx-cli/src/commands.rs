@@ -2366,24 +2366,8 @@ pub fn render(
         revision_style: options.revision_style,
         use_system_fonts: options.system_fonts,
     };
-    let layout = if font_refs.is_empty() {
-        if options.system_fonts {
-            doc.layout_with_options(render_options)?
-        } else {
-            doc.layout_deterministic_with_options(render_options)?
-        }
-    } else if options.system_fonts {
-        // An explicit system request must refuse on a feature-off build before
-        // the normal engine runs, including for a nonempty caller font list.
-        doc.layout_with_options(render_options)?;
-        std::sync::Arc::new(
-            doc.layout_with_additional_fonts_and_options(&font_refs, render_options)?,
-        )
-    } else {
-        std::sync::Arc::new(
-            doc.layout_with_fonts_and_bundled_fallback_and_options(&font_refs, render_options)?,
-        )
-    };
+    let max_pages = requested_max_pages(options.page, options.pages)?;
+    let layout = doc.layout_for_page_prefix(&font_refs, render_options, max_pages)?;
     let selected = selected_render_pages(layout.layout.pages.len(), options.page, options.pages)?;
     let stem = file.file_stem().unwrap_or_default().to_string_lossy();
     let legacy_single_page = options.page.is_some();
@@ -2557,22 +2541,8 @@ pub fn thumbnail(
         revision_style,
         use_system_fonts: system_fonts,
     };
-    let layout = if font_refs.is_empty() {
-        if system_fonts {
-            doc.layout_with_options(render_options)?
-        } else {
-            doc.layout_deterministic_with_options(render_options)?
-        }
-    } else if system_fonts {
-        doc.layout_with_options(render_options)?;
-        std::sync::Arc::new(
-            doc.layout_with_additional_fonts_and_options(&font_refs, render_options)?,
-        )
-    } else {
-        std::sync::Arc::new(
-            doc.layout_with_fonts_and_bundled_fallback_and_options(&font_refs, render_options)?,
-        )
-    };
+    let max_pages = requested_max_pages(None, pages)?;
+    let layout = doc.layout_for_page_prefix(&font_refs, render_options, max_pages)?;
     let selected = selected_zero_based_pages(layout.layout.pages.len(), pages)?;
     let sheets = rdocx::Document::render_thumbnail_grid_from_layout(
         &layout.layout,
@@ -2663,6 +2633,15 @@ fn parse_image_format(
         }
         "tif" | "tiff" => Ok((RasterFormat::Tiff, "tiff")),
         other => Err(format!("Unknown image format: {other}. Supported: png, jpeg, tiff").into()),
+    }
+}
+
+fn requested_max_pages(page: Option<usize>, pages: Option<&str>) -> Result<Option<usize>> {
+    match (page, pages) {
+        (Some(_), Some(_)) => Err("--page and --pages cannot be used together".into()),
+        (Some(page), None) => Ok(page.checked_add(1)),
+        (None, Some(pages)) => Ok(parse_range(pages)?.into_iter().max()),
+        (None, None) => Ok(None),
     }
 }
 

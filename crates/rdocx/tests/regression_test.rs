@@ -431204,3 +431204,337 @@ fn fx421_compare_handles_shifted_footnote_ids() {
     assert!(unused_rej.validate().unwrap().is_valid());
     assert_eq!(note_texts(&unused_rej), vec!["Original note"]);
 }
+#[test]
+#[cfg(feature = "render")]
+fn fx420_prefix_pagination_matches_full_render_and_stops_early() {
+    use oxml_pdf::{RasterError, RasterFormat, RasterOptions, RasterOutput};
+
+    // Build a 200-page synthetic Word document without forward-dependent fields.
+    let mut doc = Document::new();
+    for page in 1..=200 {
+        let heading = doc.add_paragraph(&format!("Section {page}: Quarterly Summary"));
+        if page > 1 {
+            heading.page_break_before(true);
+        }
+        doc.add_paragraph(&format!(
+            "Page {page} body prose verifying bounded prefix pagination parity against full-document layout."
+        ));
+    }
+    let bytes = doc.to_bytes().unwrap();
+
+    // Cold document for bounded prefix renders vs independent document for full layout.
+    let prefix_doc = Document::from_bytes(&bytes).unwrap();
+    let full_doc = Document::from_bytes(&bytes).unwrap();
+
+    let png_opts = RasterOptions {
+        dpi: 72.0,
+        format: RasterFormat::Png {
+            transparent_background: false,
+        },
+    };
+
+    // 1. Bounded prefix layout stops early and returns exact page count.
+    let prefix1 = prefix_doc
+        .layout_for_page_prefix(&[], rdocx::RenderOptions::default(), Some(1))
+        .unwrap();
+    assert!(
+        prefix1.is_truncated(),
+        "200-page doc --pages 1 must stop early"
+    );
+    assert_eq!(prefix1.layout.pages.len(), 1);
+
+    let prefix3 = prefix_doc
+        .layout_for_page_prefix(&[], rdocx::RenderOptions::default(), Some(3))
+        .unwrap();
+    assert!(
+        prefix3.is_truncated(),
+        "200-page doc --pages 1-3 must stop early"
+    );
+    assert_eq!(prefix3.layout.pages.len(), 3);
+
+    // 2. Byte-identical PNG parity for page 1 and pages 1..=3 vs full layout.
+    let RasterOutput::SeparatePages(prefix_p1) = prefix_doc
+        .render_pages_deterministic(&[0], png_opts)
+        .unwrap()
+    else {
+        panic!("expected separate PNG pages");
+    };
+    let RasterOutput::SeparatePages(prefix_p1_3) = prefix_doc
+        .render_pages_deterministic(&[0, 1, 2], png_opts)
+        .unwrap()
+    else {
+        panic!("expected separate PNG pages");
+    };
+
+    let full_layout = full_doc.layout_deterministic().unwrap();
+    assert_eq!(full_layout.layout.pages.len(), 200);
+    let RasterOutput::SeparatePages(full_p1_3) =
+        oxml_pdf::render_pages(&full_layout.layout, &[0, 1, 2], png_opts).unwrap()
+    else {
+        panic!("expected separate PNG pages");
+    };
+
+    assert_eq!(prefix_p1.len(), 1);
+    assert_eq!(
+        prefix_p1[0], full_p1_3[0],
+        "page 1 PNG must be byte-identical"
+    );
+    assert_eq!(
+        prefix_p1_3, full_p1_3,
+        "pages 1..=3 PNGs must be byte-identical"
+    );
+
+    // 3. Truncated prefix renders must never poison the cached full layout.
+    assert_eq!(
+        prefix_doc
+            .layout_deterministic()
+            .unwrap()
+            .layout
+            .pages
+            .len(),
+        200,
+        "full layout after prefix render must report all 200 pages"
+    );
+
+    // 4. C3: Multi-section doc with PAGE field only (no NUMPAGES) remains eligible.
+    let mut multi_sec = Document::new();
+    multi_sec
+        .add_paragraph("Section 1 page 1")
+        .section_break(rdocx::SectionBreak::NextPage);
+    multi_sec
+        .add_paragraph("Section 2 page 2")
+        .section_break(rdocx::SectionBreak::NextPage);
+    multi_sec.add_paragraph("Section 3 page 3");
+    let mut ftr = rdocx::HeaderFooterBuilder::new();
+    {
+        let mut p = ftr.add_paragraph("Page ");
+        p.add_field_char_begin()
+            .add_field_instr(" PAGE ")
+            .unwrap()
+            .add_field_char_separate()
+            .add_run("0");
+        p.add_field_char_end();
+    }
+    multi_sec.set_footer_paragraphs(ftr).unwrap();
+    let multi_bytes = multi_sec.to_bytes().unwrap();
+
+    let multi_prefix_doc = Document::from_bytes(&multi_bytes).unwrap();
+    let multi_full_doc = Document::from_bytes(&multi_bytes).unwrap();
+    let multi_prefix = multi_prefix_doc
+        .layout_for_page_prefix(&[], rdocx::RenderOptions::default(), Some(1))
+        .unwrap();
+    assert!(
+        multi_prefix.is_truncated(),
+        "multi-section PAGE-only doc must stay eligible for early stop"
+    );
+    assert_eq!(multi_prefix.layout.pages.len(), 1);
+    let RasterOutput::SeparatePages(multi_p1) = multi_prefix_doc
+        .render_pages_deterministic(&[0], png_opts)
+        .unwrap()
+    else {
+        panic!("expected separate PNG pages");
+    };
+    let multi_full_layout = multi_full_doc.layout_deterministic().unwrap();
+    let RasterOutput::SeparatePages(multi_full_p1) =
+        oxml_pdf::render_pages(&multi_full_layout.layout, &[0], png_opts).unwrap()
+    else {
+        panic!("expected separate PNG pages");
+    };
+    assert_eq!(multi_p1[0], multi_full_p1[0]);
+
+    // 5. A3: Out-of-range page request preserves existing refusal without panic.
+    let mut small = Document::new();
+    for page in 1..=10 {
+        let p = small.add_paragraph(&format!("Small doc page {page}"));
+        if page > 1 {
+            p.page_break_before(true);
+        }
+    }
+    let err = small
+        .render_pages_deterministic(&[499], png_opts)
+        .expect_err("out-of-range page 500 on 10-page doc must fail");
+    assert!(
+        matches!(
+            err,
+            rdocx::Error::Raster(RasterError::PageOutOfRange {
+                page_index: 499,
+                page_count: 10
+            })
+        ),
+        "unexpected out-of-range error: {err:?}"
+    );
+    let overflow_err = small
+        .render_pages_deterministic(&[usize::MAX], png_opts)
+        .expect_err("usize::MAX page index must fail without overflow panic");
+    assert!(matches!(
+        overflow_err,
+        rdocx::Error::Raster(RasterError::PageOutOfRange {
+            page_index: usize::MAX,
+            page_count: 10
+        })
+    ));
+}
+
+#[test]
+#[cfg(feature = "render")]
+fn fx420_prefix_pagination_falls_back_on_numpages_and_pageref() {
+    use oxml_pdf::{RasterFormat, RasterOptions, RasterOutput};
+
+    let png_opts = RasterOptions {
+        dpi: 72.0,
+        format: RasterFormat::Png {
+            transparent_background: false,
+        },
+    };
+    let collect_page_text = |page: &oxml_layout::PageFrame| -> String {
+        let mut text = String::new();
+        oxml_layout::walk(&page.elements, &mut |el, _| match el {
+            oxml_layout::PositionedElement::Text(run) => text.push_str(&run.text),
+            oxml_layout::PositionedElement::MultilingualText(run) => {
+                text.push_str(&run.logical_text)
+            }
+            _ => {}
+        });
+        text
+    };
+
+    // 1. A2 / C2: NUMPAGES in footer triggers full-layout fallback so page 1 shows "of 12".
+    let mut numpages_doc = Document::new();
+    let mut ftr = rdocx::HeaderFooterBuilder::new();
+    {
+        let mut fp = ftr.add_paragraph("Page ");
+        fp.add_field_char_begin()
+            .add_field_instr(" PAGE ")
+            .unwrap()
+            .add_field_char_separate()
+            .add_run("0");
+        fp.add_field_char_end().add_run(" of ");
+        fp.add_field_char_begin()
+            .add_field_instr(" NUMPAGES ")
+            .unwrap()
+            .add_field_char_separate()
+            .add_run("0");
+        fp.add_field_char_end();
+    }
+    numpages_doc.set_footer_paragraphs(ftr).unwrap();
+    for page in 1..=12 {
+        let p = numpages_doc.add_paragraph(&format!("Report body page {page}"));
+        if page > 1 {
+            p.page_break_before(true);
+        }
+    }
+    let numpages_bytes = numpages_doc.to_bytes().unwrap();
+
+    let np_prefix_doc = Document::from_bytes(&numpages_bytes).unwrap();
+    let np_full_doc = Document::from_bytes(&numpages_bytes).unwrap();
+    let np_prefix = np_prefix_doc
+        .layout_for_page_prefix(&[], rdocx::RenderOptions::default(), Some(1))
+        .unwrap();
+    assert!(
+        !np_prefix.is_truncated(),
+        "NUMPAGES document must fall back to full layout"
+    );
+    assert_eq!(np_prefix.layout.pages.len(), 12);
+    let page1_text = collect_page_text(&np_prefix.layout.pages[0]);
+    assert!(
+        page1_text.contains("Page 1 of 12"),
+        "expected exact total page count on page 1, got {page1_text:?}"
+    );
+    let RasterOutput::SeparatePages(np_prefix_png) = np_prefix_doc
+        .render_pages_deterministic(&[0], png_opts)
+        .unwrap()
+    else {
+        panic!("expected separate PNG pages");
+    };
+    let np_full_layout = np_full_doc.layout_deterministic().unwrap();
+    let RasterOutput::SeparatePages(np_full_png) =
+        oxml_pdf::render_pages(&np_full_layout.layout, &[0], png_opts).unwrap()
+    else {
+        panic!("expected separate PNG pages");
+    };
+    assert_eq!(np_prefix_png[0], np_full_png[0]);
+
+    // 2. A2: PAGEREF to a bookmark on page 5 falls back so page 1 shows "See page 5".
+    let mut pageref_doc = Document::new();
+    {
+        let mut p = pageref_doc.add_paragraph("See page ");
+        p.add_field_char_begin()
+            .add_field_instr(" PAGEREF appendix_target ")
+            .unwrap()
+            .add_field_char_separate()
+            .add_run("0");
+        p.add_field_char_end();
+    }
+    for page in 2..=6 {
+        let mut p = pageref_doc.add_paragraph("").page_break_before(true);
+        if page == 5 {
+            p.add_bookmark_start(1, "appendix_target").unwrap();
+            p.add_run(&format!("Chapter page {page}"));
+            p.add_bookmark_end(1).unwrap();
+        } else {
+            p.add_run(&format!("Chapter page {page}"));
+        }
+    }
+    let pageref_bytes = pageref_doc.to_bytes().unwrap();
+
+    let pr_prefix_doc = Document::from_bytes(&pageref_bytes).unwrap();
+    let pr_full_doc = Document::from_bytes(&pageref_bytes).unwrap();
+    let pr_prefix = pr_prefix_doc
+        .layout_for_page_prefix(&[], rdocx::RenderOptions::default(), Some(1))
+        .unwrap();
+    assert!(
+        !pr_prefix.is_truncated(),
+        "PAGEREF document must fall back to full layout"
+    );
+    assert_eq!(pr_prefix.layout.pages.len(), 6);
+    let pr_page1_text = collect_page_text(&pr_prefix.layout.pages[0]);
+    assert!(
+        pr_page1_text.contains("See page 5"),
+        "expected PAGEREF to resolve later bookmark page 5, got {pr_page1_text:?}"
+    );
+    let RasterOutput::SeparatePages(pr_prefix_png) = pr_prefix_doc
+        .render_pages_deterministic(&[0], png_opts)
+        .unwrap()
+    else {
+        panic!("expected separate PNG pages");
+    };
+    let pr_full_layout = pr_full_doc.layout_deterministic().unwrap();
+    let RasterOutput::SeparatePages(pr_full_png) =
+        oxml_pdf::render_pages(&pr_full_layout.layout, &[0], png_opts).unwrap()
+    else {
+        panic!("expected separate PNG pages");
+    };
+    assert_eq!(pr_prefix_png[0], pr_full_png[0]);
+
+    // 3. A2: SECTIONPAGES in footer triggers fallback so page 1 shows exact section count 5.
+    let mut secpages_doc = Document::new();
+    let mut sp_ftr = rdocx::HeaderFooterBuilder::new();
+    {
+        let mut fp = sp_ftr.add_paragraph("Section pages: ");
+        fp.add_field_char_begin()
+            .add_field_instr(" SECTIONPAGES ")
+            .unwrap()
+            .add_field_char_separate()
+            .add_run("0");
+        fp.add_field_char_end();
+    }
+    secpages_doc.set_footer_paragraphs(sp_ftr).unwrap();
+    for page in 1..=5 {
+        let p = secpages_doc.add_paragraph(&format!("Section content page {page}"));
+        if page > 1 {
+            p.page_break_before(true);
+        }
+    }
+    let secpages_bytes = secpages_doc.to_bytes().unwrap();
+    let sp_doc = Document::from_bytes(&secpages_bytes).unwrap();
+    let sp_prefix = sp_doc
+        .layout_for_page_prefix(&[], rdocx::RenderOptions::default(), Some(1))
+        .unwrap();
+    assert!(!sp_prefix.is_truncated());
+    assert_eq!(sp_prefix.layout.pages.len(), 5);
+    let sp_text = collect_page_text(&sp_prefix.layout.pages[0]);
+    assert!(
+        sp_text.contains("Section pages: 5"),
+        "expected SECTIONPAGES fallback to render 5, got {sp_text:?}"
+    );
+}

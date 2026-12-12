@@ -96,6 +96,10 @@ enum FontPolicy {
     SystemWithBundledFallback,
 }
 
+fn max_page_limit_from_zero_based(indices: &[usize]) -> Option<usize> {
+    indices.iter().copied().max()?.checked_add(1)
+}
+
 fn font_policy(options: RenderOptions) -> FontPolicy {
     if options.use_system_fonts {
         FontPolicy::SystemWithBundledFallback
@@ -35547,6 +35551,197 @@ impl Document {
         Ok(layout)
     }
 
+    /// Lay out at most `max_pages` pages when the document has no forward
+    /// pagination dependencies, reusing an existing full cache if present.
+    #[doc(hidden)]
+    pub fn layout_for_page_prefix(
+        &self,
+        font_files: &[(&str, &[u8])],
+        options: RenderOptions,
+        max_pages: Option<usize>,
+    ) -> Result<Arc<rdocx_layout::WordLayoutResult>> {
+        self.layout_with_font_policy_up_to(font_policy(options), font_files, options, max_pages)
+    }
+
+    fn layout_with_font_policy_up_to(
+        &self,
+        policy: FontPolicy,
+        font_files: &[(&str, &[u8])],
+        options: RenderOptions,
+        max_pages: Option<usize>,
+    ) -> Result<Arc<rdocx_layout::WordLayoutResult>> {
+        let Some(limit) = max_pages else {
+            return self.layout_with_font_policy(policy, font_files, options);
+        };
+        if matches!(policy, FontPolicy::SystemWithBundledFallback)
+            && !cfg!(feature = "system-fonts")
+        {
+            return Err(Error::Other(SYSTEM_FONTS_UNAVAILABLE.to_owned()));
+        }
+        if options.revision_style != rdocx_layout::RevisionStyle::Plain
+            && options.revision_view != rdocx_layout::RevisionView::Tracked
+        {
+            return Err(Error::Other(
+                "revision style applies only with tracked view".to_owned(),
+            ));
+        }
+        if font_files.is_empty() && options.revision_view == rdocx_layout::RevisionView::Accepted {
+            return match policy {
+                FontPolicy::BundledOnly => self.cached_or_prefix_deterministic_layout(limit),
+                FontPolicy::SystemWithBundledFallback => self.cached_or_prefix_normal_layout(limit),
+            };
+        }
+        if font_files.is_empty() {
+            let mut input = self.build_layout_input()?;
+            input.revision_view = options.revision_view;
+            input.revision_style = options.revision_style;
+            #[cfg(test)]
+            record_layout_invocation();
+            let mut layout = match policy {
+                FontPolicy::BundledOnly => {
+                    let mut engine = rdocx_layout::engine::Engine::new_deterministic()?;
+                    engine
+                        .set_word_open_type_pair_permission(self.word_open_type_pair_permission());
+                    engine.set_comments(self.comments.clone(), self.comments_extended.clone());
+                    rdocx_layout::layout_document_with_reusable_engine_up_to(
+                        &mut engine,
+                        &input,
+                        Some(limit),
+                    )?
+                }
+                FontPolicy::SystemWithBundledFallback => {
+                    let mut engine = self
+                        .normal_layout_engine
+                        .lock()
+                        .unwrap_or_else(std::sync::PoisonError::into_inner);
+                    let engine = engine.get_or_insert_with(rdocx_layout::engine::Engine::new);
+                    engine
+                        .set_word_open_type_pair_permission(self.word_open_type_pair_permission());
+                    engine.set_comments(self.comments.clone(), self.comments_extended.clone());
+                    rdocx_layout::layout_document_with_reusable_engine_up_to(
+                        engine,
+                        &input,
+                        Some(limit),
+                    )?
+                }
+            };
+            annotate_undrawable_images(&mut layout, &input);
+            return Ok(Arc::new(layout));
+        }
+        let owned = match policy {
+            FontPolicy::BundledOnly => {
+                let input = self.build_layout_input_with_fonts(font_files, options)?;
+                #[cfg(test)]
+                record_layout_invocation();
+                let mut engine = self
+                    .bundled_fallback_layout_engine
+                    .lock()
+                    .unwrap_or_else(std::sync::PoisonError::into_inner);
+                let engine = match engine.as_mut() {
+                    Some(engine) => engine,
+                    None => engine.insert(rdocx_layout::engine::Engine::new_deterministic()?),
+                };
+                engine.set_caller_font_aliases(&[]);
+                engine.set_word_open_type_pair_permission(self.word_open_type_pair_permission());
+                engine.set_comments(self.comments.clone(), self.comments_extended.clone());
+                let mut layout = rdocx_layout::layout_document_with_reusable_engine_up_to(
+                    engine,
+                    &input,
+                    Some(limit),
+                )?;
+                annotate_undrawable_images(&mut layout, &input);
+                layout
+            }
+            FontPolicy::SystemWithBundledFallback => {
+                self.layout_with_additional_fonts_up_to(font_files, options, Some(limit))?
+            }
+        };
+        Ok(Arc::new(owned))
+    }
+
+    fn cached_or_prefix_normal_layout(
+        &self,
+        max_pages: usize,
+    ) -> Result<Arc<rdocx_layout::WordLayoutResult>> {
+        let mut cache = self
+            .layout_cache
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        if let Some(layout) = cache.as_ref() {
+            return Ok(Arc::clone(layout));
+        }
+        let input = self.build_layout_input()?;
+        #[cfg(test)]
+        record_layout_invocation();
+        let mut engine = self
+            .normal_layout_engine
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        let engine = engine.get_or_insert_with(rdocx_layout::engine::Engine::new);
+        engine.set_word_open_type_pair_permission(self.word_open_type_pair_permission());
+        engine.set_comments(self.comments.clone(), self.comments_extended.clone());
+        let mut layout = rdocx_layout::layout_document_with_reusable_engine_up_to(
+            engine,
+            &input,
+            Some(max_pages),
+        )?;
+        annotate_undrawable_images(&mut layout, &input);
+        let truncated = layout.is_truncated();
+        let layout = Arc::new(layout);
+        if !truncated {
+            *cache = Some(Arc::clone(&layout));
+        }
+        Ok(layout)
+    }
+
+    fn cached_or_prefix_deterministic_layout(
+        &self,
+        max_pages: usize,
+    ) -> Result<Arc<rdocx_layout::WordLayoutResult>> {
+        let mut cache = self
+            .deterministic_layout_cache
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        if let Some(layout) = cache.as_ref() {
+            return Ok(Arc::clone(layout));
+        }
+        let input = self.build_layout_input()?;
+        #[cfg(test)]
+        record_layout_invocation();
+        let retained = self
+            .deterministic_layout_engine
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .take();
+        let mut engine = match retained {
+            Some(engine) => engine,
+            None => {
+                let engine = rdocx_layout::engine::Engine::new_deterministic()?;
+                #[cfg(test)]
+                FX306_DETERMINISTIC_CONSTRUCTIONS.set(FX306_DETERMINISTIC_CONSTRUCTIONS.get() + 1);
+                engine
+            }
+        };
+        engine.set_word_open_type_pair_permission(self.word_open_type_pair_permission());
+        engine.set_comments(self.comments.clone(), self.comments_extended.clone());
+        let mut layout = rdocx_layout::layout_document_with_reusable_engine_up_to(
+            &mut engine,
+            &input,
+            Some(max_pages),
+        )?;
+        annotate_undrawable_images(&mut layout, &input);
+        let truncated = layout.is_truncated();
+        let layout = Arc::new(layout);
+        *self
+            .deterministic_layout_engine
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner) = Some(engine);
+        if !truncated {
+            *cache = Some(Arc::clone(&layout));
+        }
+        Ok(layout)
+    }
+
     /// One private owner for the omission and caller-font tier selection.
     ///
     /// Empty caller fonts are omission: the policy cache `Arc` is returned
@@ -62307,13 +62502,26 @@ impl Document {
         font_files: &[(&str, &[u8])],
         options: RenderOptions,
     ) -> Result<rdocx_layout::WordLayoutResult> {
+        self.layout_with_additional_fonts_up_to(font_files, options, None)
+    }
+
+    fn layout_with_additional_fonts_up_to(
+        &self,
+        font_files: &[(&str, &[u8])],
+        options: RenderOptions,
+        max_pages: Option<usize>,
+    ) -> Result<rdocx_layout::WordLayoutResult> {
         let input = self.build_layout_input_with_fonts(font_files, options)?;
         #[cfg(test)]
         record_layout_invocation();
         let mut engine = rdocx_layout::engine::Engine::new();
         engine.set_word_open_type_pair_permission(self.word_open_type_pair_permission());
         engine.set_comments(self.comments.clone(), self.comments_extended.clone());
-        let mut layout = rdocx_layout::layout_document_with_reusable_engine(&mut engine, &input)?;
+        let mut layout = rdocx_layout::layout_document_with_reusable_engine_up_to(
+            &mut engine,
+            &input,
+            max_pages,
+        )?;
         annotate_undrawable_images(&mut layout, &input);
         Ok(layout)
     }
@@ -62661,7 +62869,9 @@ impl Document {
         raster_options: oxml_pdf::RasterOptions,
         options: RenderOptions,
     ) -> Result<oxml_pdf::RasterOutput> {
-        let layout = self.layout_with_options(options)?;
+        let max_pages = max_page_limit_from_zero_based(page_indices);
+        let layout =
+            self.layout_with_font_policy_up_to(font_policy(options), &[], options, max_pages)?;
         Ok(oxml_pdf::render_pages(
             &layout.layout,
             page_indices,
@@ -62691,7 +62901,9 @@ impl Document {
         raster_options: oxml_pdf::RasterOptions,
         options: RenderOptions,
     ) -> Result<oxml_pdf::RasterOutput> {
-        let layout = self.layout_for_options(options, true)?;
+        let max_pages = max_page_limit_from_zero_based(page_indices);
+        let layout =
+            self.layout_with_font_policy_up_to(FontPolicy::BundledOnly, &[], options, max_pages)?;
         Ok(oxml_pdf::render_pages(
             &layout.layout,
             page_indices,
@@ -63093,7 +63305,13 @@ impl Document {
         font_files: &[(&str, &[u8])],
         options: RenderOptions,
     ) -> Result<(oxml_pdf::RasterOutput, Vec<oxml_layout::Diagnostic>)> {
-        let layout = self.layout_with_font_policy(font_policy(options), font_files, options)?;
+        let max_pages = page_indices.and_then(max_page_limit_from_zero_based);
+        let layout = self.layout_with_font_policy_up_to(
+            font_policy(options),
+            font_files,
+            options,
+            max_pages,
+        )?;
         let all_pages;
         let selected = match page_indices {
             Some(selected) => selected,
@@ -63143,7 +63361,8 @@ impl Document {
         font_files: &[(&str, &[u8])],
         options: RenderOptions,
     ) -> Result<oxml_pdf::RasterOutput> {
-        let layout = self.layout_with_additional_fonts_and_options(font_files, options)?;
+        let max_pages = max_page_limit_from_zero_based(page_indices);
+        let layout = self.layout_with_additional_fonts_up_to(font_files, options, max_pages)?;
         Ok(oxml_pdf::render_pages(
             &layout.layout,
             page_indices,

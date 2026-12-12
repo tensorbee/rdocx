@@ -6651,3 +6651,23 @@ change plus comment balloon rendering and redline comparison:
   `neurotic_docx_bench` leaderboard.
 - Host disk cleanup: `/tmp/neurotic_docx_bench` and all temporary benchmark
   outputs have been removed.
+
+## Bounded prefix pagination timing evidence
+
+Release-mode CLI timing (`rdocx render` at 150 DPI, deterministic bundled
+fonts, median of three runs in a temporary directory deleted on exit) on a
+synthetic 200-page Word report (200 chapters, 12 prose paragraphs per page):
+
+- Plain 200-page report, `--pages 1`: `0.1134 s` (`0.1205`, `0.1134`, `0.1063`)
+  versus `8.5072 s` for full 200-page render (`75.03x` faster) and `1.0007 s`
+  for full-layout page 1 with `NUMPAGES` fallback (`8.83x` faster).
+- Plain 200-page report, `--pages 1-3`: `0.1931 s` (`0.1931`, `0.1951`,
+  `0.1924`).
+- 200-page report with `PAGE`-only footer (early-stop eligible): `--pages 1`
+  takes `0.1205 s` (`0.1219`, `0.1163`, `0.1205`) versus `1.0543 s` for
+  `--pages 200` full-layout single-page raster (`8.75x` faster) and `10.1620 s`
+  for full 200-page render (`84.35x` faster).
+- Dense 200-page report with a 6x4 table on every page: `--pages 1` takes
+  `0.2226 s` versus `8.9557 s` for full 200-page render (`40.23x` faster).
+- SHA-256 verification confirmed byte-identical PNG output for pages 1 through
+  3 against full-document rendering on every benchmark input.

@@ -2072,6 +2072,131 @@ pub(crate) fn paragraph_contextual_spacing(
         .collect()
 }
 
+/// Unmutated neighbor snapshot for 1-neighbor border-group and contextual
+/// spacing collapse during lazy prefix block preparation.
+#[derive(Clone)]
+pub(crate) struct ParagraphNeighborKey {
+    borders: Option<CT_PBdr>,
+    indent_left: f64,
+    indent_right: f64,
+    page_break_before: bool,
+    style_id: Option<String>,
+    contextual_spacing: bool,
+}
+
+impl ParagraphNeighborKey {
+    pub(crate) fn from_block(block: &SharedLayoutBlock) -> Option<Self> {
+        let paragraph = block.paragraph()?;
+        Some(Self {
+            borders: paragraph.borders.clone(),
+            indent_left: paragraph.indent_left,
+            indent_right: paragraph.indent_right,
+            page_break_before: paragraph.page_break_before,
+            style_id: paragraph.spacing_context.style_id.clone(),
+            contextual_spacing: paragraph.spacing_context.contextual_spacing,
+        })
+    }
+
+    fn borders_join(left: Option<&Self>, right: Option<&Self>) -> bool {
+        matches!(
+            (left, right),
+            (Some(left), Some(right))
+                if !right.page_break_before
+                    && left.borders.is_some()
+                    && left.borders == right.borders
+                    && left
+                        .borders
+                        .as_ref()
+                        .is_some_and(|borders| borders.between.is_none())
+                    && left.indent_left == right.indent_left
+                    && left.indent_right == right.indent_right
+        )
+    }
+
+    fn same_style(left: Option<&Self>, right: Option<&Self>) -> bool {
+        matches!(
+            (left, right),
+            (Some(left), Some(right))
+                if !right.page_break_before && left.style_id == right.style_id
+        )
+    }
+}
+
+fn apply_block_collapse_flags(
+    block: &mut SharedLayoutBlock,
+    top: bool,
+    bottom: bool,
+    suppress_before: bool,
+    suppress_after: bool,
+) {
+    if !top && !bottom && !suppress_before && !suppress_after {
+        return;
+    }
+    match block {
+        SharedLayoutBlock::Paragraph {
+            block, semantics, ..
+        } => {
+            if top || bottom {
+                semantics.border_group_before = top;
+                Arc::make_mut(block).remove_group_border_edges(top, bottom);
+            }
+            if suppress_before {
+                let para = Arc::make_mut(block);
+                para.space_before = 0.0;
+                para.spacing_context.before_autospacing = false;
+            }
+            if suppress_after {
+                let para = Arc::make_mut(block);
+                para.space_after = 0.0;
+                para.spacing_context.after_autospacing = false;
+            }
+        }
+        SharedLayoutBlock::Owned {
+            block,
+            border_group_before,
+            ..
+        } => {
+            if top || bottom {
+                *border_group_before = top;
+            }
+            if let LayoutBlock::Paragraph(paragraph) = block.as_mut() {
+                if top || bottom {
+                    paragraph.remove_group_border_edges(top, bottom);
+                }
+                if suppress_before {
+                    paragraph.space_before = 0.0;
+                    paragraph.spacing_context.before_autospacing = false;
+                }
+                if suppress_after {
+                    paragraph.space_after = 0.0;
+                    paragraph.spacing_context.after_autospacing = false;
+                }
+            }
+        }
+        SharedLayoutBlock::Table { .. } => {}
+    }
+}
+
+/// Apply the exact 1-neighbor border-group and contextual-spacing collapse to
+/// one block using unmutated neighbor keys.
+pub(crate) fn apply_shared_border_collapse(
+    block: &mut SharedLayoutBlock,
+    prev: Option<&ParagraphNeighborKey>,
+    cur: Option<&ParagraphNeighborKey>,
+    next: Option<&ParagraphNeighborKey>,
+) {
+    let Some(cur_key) = cur else {
+        return;
+    };
+    let top = ParagraphNeighborKey::borders_join(prev, Some(cur_key));
+    let bottom = ParagraphNeighborKey::borders_join(Some(cur_key), next);
+    let suppress_before =
+        cur_key.contextual_spacing && ParagraphNeighborKey::same_style(prev, Some(cur_key));
+    let suppress_after =
+        cur_key.contextual_spacing && ParagraphNeighborKey::same_style(Some(cur_key), next);
+    apply_block_collapse_flags(block, top, bottom, suppress_before, suppress_after);
+}
+
 pub(crate) fn collapse_shared_border_groups(blocks: &mut [SharedLayoutBlock]) {
     let has_borders = blocks.iter().any(|block| {
         block
@@ -2103,52 +2228,7 @@ pub(crate) fn collapse_shared_border_groups(blocks: &mut [SharedLayoutBlock]) {
     for ((block, (top, bottom)), (suppress_before, suppress_after)) in
         blocks.iter_mut().zip(groups).zip(contextual)
     {
-        if !top && !bottom && !suppress_before && !suppress_after {
-            continue;
-        }
-        match block {
-            SharedLayoutBlock::Paragraph {
-                block, semantics, ..
-            } => {
-                if top || bottom {
-                    semantics.border_group_before = top;
-                    Arc::make_mut(block).remove_group_border_edges(top, bottom);
-                }
-                if suppress_before {
-                    let para = Arc::make_mut(block);
-                    para.space_before = 0.0;
-                    para.spacing_context.before_autospacing = false;
-                }
-                if suppress_after {
-                    let para = Arc::make_mut(block);
-                    para.space_after = 0.0;
-                    para.spacing_context.after_autospacing = false;
-                }
-            }
-            SharedLayoutBlock::Owned {
-                block,
-                border_group_before,
-                ..
-            } => {
-                if top || bottom {
-                    *border_group_before = top;
-                }
-                if let LayoutBlock::Paragraph(paragraph) = block.as_mut() {
-                    if top || bottom {
-                        paragraph.remove_group_border_edges(top, bottom);
-                    }
-                    if suppress_before {
-                        paragraph.space_before = 0.0;
-                        paragraph.spacing_context.before_autospacing = false;
-                    }
-                    if suppress_after {
-                        paragraph.space_after = 0.0;
-                        paragraph.spacing_context.after_autospacing = false;
-                    }
-                }
-            }
-            SharedLayoutBlock::Table { .. } => {}
-        }
+        apply_block_collapse_flags(block, top, bottom, suppress_before, suppress_after);
     }
 }
 

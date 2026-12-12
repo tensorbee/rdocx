@@ -15329,21 +15329,14 @@ impl PyDocument {
         });
         let sheets = py
             .detach(|| {
-                let layout = match font_refs.as_deref() {
-                    None if system_fonts => self.inner.layout_with_options(options)?,
-                    None => self.inner.layout_deterministic_with_options(options)?,
-                    Some(fonts) if system_fonts => {
-                        self.inner.layout_with_options(options)?;
-                        std::sync::Arc::new(
-                            self.inner
-                                .layout_with_additional_fonts_and_options(fonts, options)?,
-                        )
-                    }
-                    Some(fonts) => std::sync::Arc::new(
-                        self.inner
-                            .layout_with_fonts_and_bundled_fallback_and_options(fonts, options)?,
-                    ),
-                };
+                let max_pages = pages
+                    .as_deref()
+                    .and_then(|indices| indices.iter().copied().max()?.checked_add(1));
+                let layout = self.inner.layout_for_page_prefix(
+                    font_refs.as_deref().unwrap_or(&[]),
+                    options,
+                    max_pages,
+                )?;
                 rdocx::Document::render_thumbnail_grid_from_layout(
                     &layout.layout,
                     pages.as_deref(),
@@ -15483,9 +15476,12 @@ impl PyDocument {
                         options,
                     ),
                     Some(fonts) => {
+                        let max_pages = pages
+                            .as_deref()
+                            .and_then(|indices| indices.iter().copied().max()?.checked_add(1));
                         let layout = self
                             .inner
-                            .layout_with_fonts_and_bundled_fallback_and_options(fonts, options)?;
+                            .layout_for_page_prefix(fonts, options, max_pages)?;
                         let all_pages;
                         let selected = match pages.as_deref() {
                             Some(selected) => selected,

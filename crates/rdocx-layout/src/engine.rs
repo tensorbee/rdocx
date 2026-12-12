@@ -3207,6 +3207,9 @@ pub struct Engine {
     /// Word-style comment margin scaling and balloons in tracked view.
     comments: Option<Arc<rdocx_oxml::comments::CT_Comments>>,
     comments_extended: Option<Arc<rdocx_oxml::comments_extended::CT_CommentsEx>>,
+    last_layout_truncated: bool,
+    #[cfg(test)]
+    last_prepared_blocks: usize,
     #[cfg(test)]
     owned_context_builds: usize,
     #[cfg(test)]
@@ -4674,6 +4677,9 @@ impl Engine {
             retained_media_registry: None,
             comments: None,
             comments_extended: None,
+            last_layout_truncated: false,
+            #[cfg(test)]
+            last_prepared_blocks: 0,
             #[cfg(test)]
             owned_context_builds: 0,
             #[cfg(test)]
@@ -4829,9 +4835,23 @@ impl Engine {
 
     /// Lay out the entire document.
     pub fn layout(&mut self, input: &LayoutInput) -> Result<LayoutResult> {
-        let result =
-            prepared_semantic_layout_input(input).and_then(|input| self.layout_inner(input, None));
+        self.layout_up_to(input, None)
+    }
+
+    /// Lay out the document, stopping early after `max_pages` pages when
+    /// eligible (no forward-dependent fields, endnotes, or wrapping reflow).
+    pub fn layout_up_to(
+        &mut self,
+        input: &LayoutInput,
+        max_pages: Option<usize>,
+    ) -> Result<LayoutResult> {
+        let result = prepared_semantic_layout_input(input)
+            .and_then(|input| self.layout_inner(input, None, max_pages));
         self.clear_restart_owner_rows_on_error(result)
+    }
+
+    pub(crate) fn last_layout_truncated(&self) -> bool {
+        self.last_layout_truncated
     }
 
     /// Return a public wrapper's bound result unchanged. A refused layout,
@@ -4939,10 +4959,20 @@ impl Engine {
         &mut self,
         input: &LayoutInput,
     ) -> Result<(LayoutResult, Vec<WordSourcePath>)> {
+        self.layout_with_provenance_up_to(input, None)
+    }
+
+    /// Lay out up to `max_pages` pages (when eligible) and retain its
+    /// result-local Word source table.
+    pub(crate) fn layout_with_provenance_up_to(
+        &mut self,
+        input: &LayoutInput,
+        max_pages: Option<usize>,
+    ) -> Result<(LayoutResult, Vec<WordSourcePath>)> {
         let result = (|| {
             let input = prepared_semantic_layout_input(input)?;
             let sources = SourceRegistry::for_input(input.as_ref())?;
-            let result = self.layout_inner(input, Some(&sources))?;
+            let result = self.layout_inner(input, Some(&sources), max_pages)?;
             self.last_field_source_xml = sources.field_source_xml;
             self.last_text_box_owner_indices = sources.text_box_owner_indices;
             Ok((result, sources.nodes))
@@ -5009,7 +5039,13 @@ impl Engine {
         &mut self,
         mut prepared_input: Cow<'_, LayoutInput>,
         sources: Option<&SourceRegistry>,
+        max_pages: Option<usize>,
     ) -> Result<LayoutResult> {
+        self.last_layout_truncated = false;
+        #[cfg(test)]
+        {
+            self.last_prepared_blocks = 0;
+        }
         let input = prepared_input.as_ref();
         validate_document_section_geometries(&input.document)?;
         self.navigation_by_source.clear();
@@ -5117,6 +5153,13 @@ impl Engine {
             reset_restart_body_identity_computations();
         }
 
+        let effective_max_pages = max_pages.filter(|&limit| {
+            limit > 0
+                && !needs_ref_projection
+                && !page_note_restart
+                && !has_wrapping_drawing
+                && prefix_pagination_eligible(input)
+        });
         let mut media_stage = MediaRegistryStage::Unprepared;
         let mut reference_seed = None;
         let mut result = match self.layout_transaction(
@@ -5127,6 +5170,7 @@ impl Engine {
             None,
             &line_number_context,
             &mut media_stage,
+            effective_max_pages,
         ) {
             Ok((first, references)) if needs_ref_projection => {
                 self.discard_paragraph_lookup_index();
@@ -5156,6 +5200,7 @@ impl Engine {
                         None,
                         &line_number_context,
                         &mut media_stage,
+                        None,
                     )
                     .map(|(result, _)| result);
                 reference_seed = Some(references);
@@ -5189,6 +5234,7 @@ impl Engine {
                         Some(&pages),
                         &line_number_context,
                         &mut media_stage,
+                        None,
                     )?;
                     let stable = note_reference_pages(&next) == pages;
                     current = next;
@@ -5304,6 +5350,7 @@ impl Engine {
         note_pages: Option<&HashMap<NoteRef, usize>>,
         line_number_context: &(Option<paginator::WordLineNumberStyle>, Vec<Diagnostic>),
         media_stage: &mut MediaRegistryStage,
+        max_pages: Option<usize>,
     ) -> Result<(LayoutResult, NumberingState)> {
         let retained_context_matches = self.retained_context_matches_full;
         let styles = &input.styles;
@@ -5346,491 +5393,306 @@ impl Engine {
             .cloned()
             .unwrap_or_else(CT_SectPr::default_letter);
 
-        // Build sections: each section has blocks + geometry + header/footer
-        let mut sections: Vec<paginator::SharedSection> = Vec::new();
-        let mut current_blocks: Vec<SharedLayoutBlock> = Vec::new();
-        let mut body_heading_sources = Vec::new();
-        let items = body_layout_items(&input.document.body);
-        let item_sections = main_story_item_sections(&items, &final_sect_pr);
+        let (
+            sections,
+            structure,
+            body_heading_sources,
+            mut font_trace,
+            producer_paints,
+            restart_record_eligible,
+            mut restart_identity_memo,
+            first_changed,
+            common_suffix,
+            restart_checkpoint,
+            body_unchanged,
+            mut page_sections,
+            mut pages,
+            mut outlines,
+            mut checkpoints,
+            mut body_fragments,
+            mut page_policies,
+            placed_comment_anchors,
+        ) = if let Some(limit) = max_pages {
+            let prefix = self.paginate_prefix_sections(
+                input,
+                sources,
+                &media,
+                &mut num_state,
+                &mut diagnostics,
+                line_number_context,
+                &final_sect_pr,
+                limit,
+            )?;
+            self.last_layout_truncated = prefix.early_stopped;
+            let font_trace = self.font_manager.current_layout_fonts().to_vec();
+            (
+                prefix.sections,
+                prefix.structure,
+                prefix.body_heading_sources,
+                font_trace,
+                None,
+                false,
+                RestartBodyIdentityMemo::new(0),
+                None,
+                None,
+                None,
+                false,
+                prefix.page_sections,
+                prefix.pages,
+                prefix.outlines,
+                Vec::new(),
+                prefix.body_fragments,
+                prefix.page_policies,
+                prefix.placed_comment_anchors,
+            )
+        } else {
+            // Build sections: each section has blocks + geometry + header/footer
+            let mut sections: Vec<paginator::SharedSection> = Vec::new();
+            let mut current_blocks: Vec<SharedLayoutBlock> = Vec::new();
+            let mut body_heading_sources = Vec::new();
+            let items = body_layout_items(&input.document.body);
+            let item_sections = main_story_item_sections(&items, &final_sect_pr);
 
-        let mut carried = Vec::new();
-        for (content, sect_pr_for_layout) in items.into_iter().zip(item_sections) {
-            match content {
-                // Accepting a deleted or moved-away paragraph mark joins the
-                // paragraph to the next one, so one with no accepted content
-                // leaves no block, spacing or list number behind.
-                MainStoryLayoutItem::Paragraph(para, path)
-                    if input.revision_view == RevisionView::Accepted
-                        && path.len() == 1
-                        && input.document.body.accepted_paragraph_joins_next(path[0])
-                        && para.equations.is_empty()
-                        && para.bookmark_markers.is_empty() =>
-                {
-                    if !accepted_paragraph_is_blank(para) {
-                        carried.push(JoinedParagraphPart {
-                            paragraph: para,
-                            source_node: sources.and_then(|sources| sources.body_id(path[0])),
+            let mut carried = Vec::new();
+            for (content, sect_pr_for_layout) in items.into_iter().zip(item_sections) {
+                let para_sect_pr = match &content {
+                    MainStoryLayoutItem::Paragraph(para, _) => {
+                        para.properties.as_ref().and_then(|p| p.sect_pr.as_ref())
+                    }
+                    MainStoryLayoutItem::Table(_, _) => None,
+                };
+                let is_joined_skip = matches!(
+                    &content,
+                    MainStoryLayoutItem::Paragraph(para, path)
+                        if input.revision_view == RevisionView::Accepted
+                            && path.len() == 1
+                            && input.document.body.accepted_paragraph_joins_next(path[0])
+                            && para.equations.is_empty()
+                            && para.bookmark_markers.is_empty()
+                );
+                if let Some(block) = self.prepare_body_item(
+                    content,
+                    sect_pr_for_layout,
+                    input,
+                    styles,
+                    &media,
+                    &mut num_state,
+                    &mut diagnostics,
+                    sources,
+                    &mut carried,
+                    &mut body_heading_sources,
+                )? {
+                    current_blocks.push(block);
+                }
+                if !is_joined_skip && let Some(sect_pr) = para_sect_pr {
+                    let geometry = section_page_geometry(
+                        sect_pr,
+                        input,
+                        line_number_context.0,
+                        &mut diagnostics,
+                    );
+                    let header_footer = layout_header_footer(
+                        self,
+                        sect_pr,
+                        input,
+                        styles,
+                        &media,
+                        &mut diagnostics,
+                        sources,
+                        &mut num_state,
+                    )?;
+                    let title_pg = sect_pr.title_pg.unwrap_or(false);
+                    let (header_footer, header_footer_semantics) = header_footer
+                        .map_or((None, None), |(content, semantics)| {
+                            (Some(content), Some(semantics))
                         });
+                    block::collapse_shared_border_groups(&mut current_blocks);
+                    sections.push(paginator::SharedSection {
+                        line_number_style: line_number_context.0,
+                        written_tb_rl_band: sect_pr.text_direction.as_deref() == Some("tbRl"),
+                        continuous: sect_pr.section_type
+                            == Some(rdocx_oxml::shared::ST_SectionType::Continuous),
+                        blocks: std::mem::take(&mut current_blocks),
+                        modern_footnote_layout: input.modern_footnote_layout,
+                        footnote_layout_like_word8: input.footnote_layout_like_word8,
+                        geometry,
+                        header_footer,
+                        header_footer_semantics,
+                        title_pg,
+                        page_number_start: section_page_number_start(sect_pr),
+                        endnotes_at_section_end: sect_pr
+                            .endnote_pr
+                            .as_deref()
+                            .and_then(|policy| policy.pos.as_deref())
+                            .or_else(|| {
+                                input.note_defaults[1]
+                                    .as_ref()
+                                    .and_then(|policy| policy.pos.as_deref())
+                            })
+                            == Some("sectEnd"),
+                        footnotes_beneath_text: sect_pr
+                            .footnote_pr
+                            .as_deref()
+                            .and_then(|policy| policy.pos.as_deref())
+                            .or_else(|| {
+                                input.note_defaults[0]
+                                    .as_ref()
+                                    .and_then(|policy| policy.pos.as_deref())
+                            })
+                            == Some("beneathText"),
+                    });
+                    if let Some(numbering) = input.numbering.as_ref() {
+                        num_state.restart_after_section_break(numbering);
                     }
                 }
-                MainStoryLayoutItem::Paragraph(para, path) => {
-                    // Check if this paragraph ends a section (has sect_pr)
-                    let para_sect_pr = para.properties.as_ref().and_then(|p| p.sect_pr.as_ref());
-                    let geometry = sect_pr_to_geometry(sect_pr_for_layout);
+            }
 
-                    let source = sources.and_then(|sources| {
-                        if path.len() == 1 {
-                            sources.body_id(path[0])
-                        } else {
-                            sources.id(&WordStory::Document, &path)
+            // Remaining blocks belong to the final section
+            let final_geometry = section_page_geometry(
+                &final_sect_pr,
+                input,
+                line_number_context.0,
+                &mut diagnostics,
+            );
+            let final_hf = layout_header_footer(
+                self,
+                &final_sect_pr,
+                input,
+                styles,
+                &media,
+                &mut diagnostics,
+                sources,
+                &mut num_state,
+            )?;
+            let final_title_pg = final_sect_pr.title_pg.unwrap_or(false);
+            let (final_hf, final_hf_semantics) = final_hf
+                .map_or((None, None), |(content, semantics)| {
+                    (Some(content), Some(semantics))
+                });
+            block::collapse_shared_border_groups(&mut current_blocks);
+            sections.push(paginator::SharedSection {
+                line_number_style: line_number_context.0,
+                written_tb_rl_band: final_sect_pr.text_direction.as_deref() == Some("tbRl"),
+                continuous: final_sect_pr.section_type
+                    == Some(rdocx_oxml::shared::ST_SectionType::Continuous),
+                blocks: current_blocks,
+                modern_footnote_layout: input.modern_footnote_layout,
+                footnote_layout_like_word8: input.footnote_layout_like_word8,
+                geometry: final_geometry.clone(),
+                header_footer: final_hf,
+                header_footer_semantics: final_hf_semantics,
+                title_pg: final_title_pg,
+                page_number_start: section_page_number_start(&final_sect_pr),
+                endnotes_at_section_end: final_sect_pr
+                    .endnote_pr
+                    .as_deref()
+                    .and_then(|policy| policy.pos.as_deref())
+                    .or_else(|| {
+                        input.note_defaults[1]
+                            .as_ref()
+                            .and_then(|policy| policy.pos.as_deref())
+                    })
+                    == Some("sectEnd"),
+                footnotes_beneath_text: final_sect_pr
+                    .footnote_pr
+                    .as_deref()
+                    .and_then(|policy| policy.pos.as_deref())
+                    .or_else(|| {
+                        input.note_defaults[0]
+                            .as_ref()
+                            .and_then(|policy| policy.pos.as_deref())
+                    })
+                    == Some("beneathText"),
+            });
+            let structure = assign_shared_document_structure(&mut sections);
+            #[cfg(test)]
+            {
+                self.last_shared_block_counts = sections
+                    .iter()
+                    .flat_map(|section| &section.blocks)
+                    .fold((0, 0), |(paragraphs, tables), block| match block {
+                        SharedLayoutBlock::Paragraph { block, .. }
+                            if Arc::strong_count(block) >= 2 =>
+                        {
+                            (paragraphs + 1, tables)
                         }
+                        SharedLayoutBlock::Table { block, .. } if Arc::strong_count(block) >= 2 => {
+                            (paragraphs, tables + 1)
+                        }
+                        SharedLayoutBlock::Owned { .. }
+                        | SharedLayoutBlock::Paragraph { .. }
+                        | SharedLayoutBlock::Table { .. } => (paragraphs, tables),
                     });
-                    let allow_singleton_script = singleton_script_body_paragraph(input)
-                        .is_some_and(|owner| std::ptr::eq(owner, para));
-                    let mut joined = if carried.is_empty() {
-                        None
-                    } else {
-                        carried.push(JoinedParagraphPart {
-                            paragraph: para,
-                            source_node: source,
-                        });
-                        Some(JoinedParagraphLayout {
-                            parts: std::mem::take(&mut carried),
-                            anchor_ranges: Vec::new(),
-                        })
-                    };
-                    let mut block = self.layout_body_paragraph(
-                        joined.as_mut(),
-                        para,
-                        geometry.body_measure(),
-                        styles,
-                        input,
-                        &media,
-                        &mut num_state,
-                        &mut diagnostics,
-                        source,
-                        sect_pr_for_layout.doc_grid.as_deref(),
-                        allow_singleton_script,
-                    )?;
+            }
 
-                    if let Some(registry) = sources
-                        && let SharedLayoutBlock::Owned {
+            // Lay the notes out once per width, before pagination, so the paginator
+            // can reserve exactly the height it will later draw. A note is broken to
+            // the measure of the section carrying its reference, so every section's
+            // width is registered. The endnote pages that follow the last body page
+            // are drawn against `final_geometry`, which belongs to the section
+            // pushed just above and is therefore already in this list.
+            let content_widths: Vec<f64> = sections
+                .iter()
+                .map(|section| section.geometry.content_width())
+                .collect();
+            let notes = NoteRegistry::build(
+                input,
+                styles,
+                &media,
+                &mut self.font_manager,
+                &mut num_state,
+                &content_widths,
+                &mut diagnostics,
+                sources,
+            )?;
+
+            let font_trace = self.font_manager.current_layout_fonts().to_vec();
+            let producer_paints = if sections.len() == 1 {
+                sections[0]
+                    .blocks
+                    .iter()
+                    .map(|block| match block {
+                        SharedLayoutBlock::Paragraph { semantics, .. } => {
+                            Some(RestartPaint::Paragraph(Arc::clone(&semantics.paint)))
+                        }
+                        SharedLayoutBlock::Owned {
                             block,
                             semantics: Some(semantics),
                             ..
-                        } = &mut block
-                        && let LayoutBlock::Paragraph(paragraph) = block.as_mut()
-                    {
-                        if let Some(joined) = &joined {
-                            registry.bind_joined_text_boxes(
-                                paragraph,
-                                Arc::make_mut(&mut semantics.paint),
-                                joined,
-                            )?;
-                        } else {
-                            registry.bind_text_boxes(
-                                paragraph,
-                                Arc::make_mut(&mut semantics.paint),
-                                source,
-                            )?;
+                        } if matches!(block.as_ref(), LayoutBlock::Paragraph(_)) => {
+                            Some(RestartPaint::Paragraph(Arc::clone(&semantics.paint)))
                         }
-                    }
-
-                    if sect_pr_for_layout.text_direction.as_deref() == Some("tbRl") {
-                        let direct = para.properties.as_ref();
-                        let mut effective = style_resolver::resolve_paragraph_properties(
-                            direct.and_then(|p| p.style_id.as_deref()),
-                            styles,
-                        );
-                        let num_id = direct.and_then(|p| p.num_id).or(effective.num_id);
-                        let level = direct
-                            .and_then(|p| p.num_ilvl)
-                            .or(effective.num_ilvl)
-                            .unwrap_or(0);
-                        if let (Some(id), Some(numbering)) = (num_id, input.numbering.as_ref())
-                            && let Some(properties) =
-                                style_resolver::level_paragraph_properties(id, level, numbering)
-                        {
-                            merge_direct_ppr(&mut effective, properties);
+                        SharedLayoutBlock::Table { semantics, .. } => {
+                            Some(RestartPaint::Table(semantics.clone()))
                         }
-                        if let Some(direct) = direct {
-                            merge_direct_ppr(&mut effective, direct);
+                        _ => None,
+                    })
+                    .collect::<Option<Vec<_>>>()
+            } else {
+                None
+            };
+            let restart_record_eligible = sections.len() == 1
+                && producer_paints.is_some()
+                && sections[0].blocks.len() == input.document.body.content.len()
+                && input.document.background_xml.is_none()
+                && !document_wraps
+                && input
+                    .document
+                    .body
+                    .content
+                    .iter()
+                    .zip(&sections[0].blocks)
+                    .all(|(content, block)| match content.as_ref() {
+                        BodyContent::Paragraph(paragraph) if block.paragraph().is_some() => {
+                            paragraph_is_restart_record_source_safe(paragraph, styles)
+                                && restart_record_block_is_safe(block)
                         }
-                        let policy = (effective.line_rule.as_deref() == Some("exact"))
-                            .then_some(effective.line_spacing)
-                            .flatten()
-                            .filter(|height| height.0 > 0)
-                            .and_then(|height| match effective.text_alignment.as_deref() {
-                                None | Some("auto" | "center") => Some((height.to_pt(), true)),
-                                Some("baseline") => Some((height.to_pt(), false)),
-                                _ => None,
-                            });
-                        if let Some(policy) = policy {
-                            block = match block {
-                                SharedLayoutBlock::Paragraph {
-                                    block,
-                                    mut semantics,
-                                    body_index,
-                                } => {
-                                    semantics.tb_rl_exact_baseline = Some(policy);
-                                    SharedLayoutBlock::Paragraph {
-                                        block,
-                                        semantics,
-                                        body_index,
-                                    }
-                                }
-                                SharedLayoutBlock::Owned {
-                                    block,
-                                    border_group_before,
-                                    reflow_direction,
-                                    body_index,
-                                    mut semantics,
-                                } => {
-                                    // Preserve list and anchor ownership. Owned paragraphs
-                                    // already carry the same baseline policy into pagination.
-                                    semantics
-                                        .as_mut()
-                                        .expect("owned Word paragraph retains its paint")
-                                        .tb_rl_exact_baseline = Some(policy);
-                                    SharedLayoutBlock::Owned {
-                                        block,
-                                        border_group_before,
-                                        reflow_direction,
-                                        body_index,
-                                        semantics,
-                                    }
-                                }
-                                SharedLayoutBlock::Table { .. } => unreachable!(),
-                            };
+                        BodyContent::Table(table) if block.table().is_some() => {
+                            table_is_cache_safe(table, styles)
                         }
-                    }
-
-                    if let Some(source) = source {
-                        let paragraph = match &block {
-                            SharedLayoutBlock::Owned { block, .. } => match block.as_ref() {
-                                LayoutBlock::Paragraph(paragraph) => paragraph,
-                                LayoutBlock::Table(_) => unreachable!(),
-                            },
-                            SharedLayoutBlock::Paragraph { block, .. } => block,
-                            SharedLayoutBlock::Table { .. } => unreachable!(),
-                        };
-                        let mut facts = num_state.remove_navigation(source).unwrap_or_else(|| {
-                            crate::ParagraphNavigation {
-                                omitted_by_table: false,
-                                level: None,
-                                suppressed_numbering: false,
-                                accepted_runs: 0,
-                                text: String::new(),
-                                joined_text: None,
-                                style: None,
-                            }
-                        });
-                        facts.level = paragraph.heading_level;
-                        // Cache hits return before layout records this count.
-                        facts.accepted_runs =
-                            project_paragraph_runs(para, input.revision_view).len();
-                        if !excluded_owner_for_source(input, source) {
-                            facts.text = projected_paragraph_text(para, input.revision_view)?;
-                            facts.style = para.properties.as_ref().and_then(|p| p.style_id.clone());
-                        }
-                        facts.joined_text = if let Some(joined) = &joined {
-                            let mut display = String::new();
-                            // The producer appends the real recipient last exactly once.
-                            for part in joined.parts.iter().take(joined.parts.len() - 1) {
-                                let exclusions = part.source_node.and_then(|node| {
-                                    let snapshot = input.sequence_snapshot.as_ref()?;
-                                    snapshot
-                                        .navigation_exclusions
-                                        .get(snapshot.source_node(node)?)
-                                });
-                                if let Some(exclusions) = exclusions {
-                                    for (index, projected) in
-                                        project_paragraph_runs(part.paragraph, input.revision_view)
-                                            .into_iter()
-                                            .enumerate()
-                                    {
-                                        if exclusions.binary_search(&index).is_err() {
-                                            append_projected_navigation_run_text(
-                                                &mut display,
-                                                projected.run,
-                                                input.revision_view,
-                                                true,
-                                            )?;
-                                        }
-                                    }
-                                } else {
-                                    display.push_str(&projected_paragraph_text(
-                                        part.paragraph,
-                                        input.revision_view,
-                                    )?);
-                                }
-                            }
-                            display.push_str(&facts.text);
-                            Some(display)
-                        } else {
-                            None
-                        };
-                        if facts.level.is_some() {
-                            body_heading_sources.push(source);
-                        }
-                        num_state.record_navigation(source, facts);
-                    }
-                    if sources.is_some() {
-                        block.set_body_index(path[0]);
-                    }
-
-                    current_blocks.push(block);
-
-                    // If this paragraph has sect_pr, it ends a section
-                    if let Some(sect_pr) = para_sect_pr {
-                        let geometry = section_page_geometry(
-                            sect_pr,
-                            input,
-                            line_number_context.0,
-                            &mut diagnostics,
-                        );
-                        let header_footer = layout_header_footer(
-                            self,
-                            sect_pr,
-                            input,
-                            styles,
-                            &media,
-                            &mut diagnostics,
-                            sources,
-                            &mut num_state,
-                        )?;
-                        let title_pg = sect_pr.title_pg.unwrap_or(false);
-                        let (header_footer, header_footer_semantics) = header_footer
-                            .map_or((None, None), |(content, semantics)| {
-                                (Some(content), Some(semantics))
-                            });
-                        block::collapse_shared_border_groups(&mut current_blocks);
-                        sections.push(paginator::SharedSection {
-                            line_number_style: line_number_context.0,
-                            written_tb_rl_band: sect_pr.text_direction.as_deref() == Some("tbRl"),
-                            continuous: sect_pr.section_type
-                                == Some(rdocx_oxml::shared::ST_SectionType::Continuous),
-                            blocks: std::mem::take(&mut current_blocks),
-                            modern_footnote_layout: input.modern_footnote_layout,
-                            footnote_layout_like_word8: input.footnote_layout_like_word8,
-                            geometry,
-                            header_footer,
-                            header_footer_semantics,
-                            title_pg,
-                            page_number_start: section_page_number_start(sect_pr),
-                            endnotes_at_section_end: sect_pr
-                                .endnote_pr
-                                .as_deref()
-                                .and_then(|policy| policy.pos.as_deref())
-                                .or_else(|| {
-                                    input.note_defaults[1]
-                                        .as_ref()
-                                        .and_then(|policy| policy.pos.as_deref())
-                                })
-                                == Some("sectEnd"),
-                            footnotes_beneath_text: sect_pr
-                                .footnote_pr
-                                .as_deref()
-                                .and_then(|policy| policy.pos.as_deref())
-                                .or_else(|| {
-                                    input.note_defaults[0]
-                                        .as_ref()
-                                        .and_then(|policy| policy.pos.as_deref())
-                                })
-                                == Some("beneathText"),
-                        });
-                        if let Some(numbering) = input.numbering.as_ref() {
-                            num_state.restart_after_section_break(numbering);
-                        }
-                    }
-                }
-                // Accepting every tracked change removes a table whose rows
-                // are all deleted, so it leaves no block or spacing behind.
-                MainStoryLayoutItem::Table(tbl, path)
-                    if input.revision_view == RevisionView::Accepted
-                        && tbl.accepted_view_removes() =>
-                {
-                    if let Some(registry) = sources.as_ref() {
-                        registry.record_table_omission(&WordStory::Document, &path, &mut num_state);
-                    }
-                }
-                MainStoryLayoutItem::Table(tbl, path) => {
-                    let geometry = sect_pr_to_geometry(sect_pr_for_layout);
-
-                    let mut table_block = self.layout_body_table(
-                        tbl,
-                        geometry.body_measure(),
-                        styles,
-                        input,
-                        &media,
-                        &mut num_state,
-                        &mut diagnostics,
-                        sources,
-                        &WordStory::Document,
-                        &path,
-                        sect_pr_for_layout.doc_grid.as_deref(),
-                    )?;
-                    if let (
-                        Some(registry),
-                        SharedLayoutBlock::Table {
-                            block, semantics, ..
-                        },
-                    ) = (sources, &table_block)
-                    {
-                        record_table_navigation(block, semantics, registry, &mut num_state);
-                    }
-                    if sources.is_some() {
-                        table_block.set_body_index(path[0]);
-                    }
-                    current_blocks.push(table_block);
-                }
-            }
-        }
-
-        // Remaining blocks belong to the final section
-        let final_geometry = section_page_geometry(
-            &final_sect_pr,
-            input,
-            line_number_context.0,
-            &mut diagnostics,
-        );
-        let final_hf = layout_header_footer(
-            self,
-            &final_sect_pr,
-            input,
-            styles,
-            &media,
-            &mut diagnostics,
-            sources,
-            &mut num_state,
-        )?;
-        let final_title_pg = final_sect_pr.title_pg.unwrap_or(false);
-        let (final_hf, final_hf_semantics) = final_hf
-            .map_or((None, None), |(content, semantics)| {
-                (Some(content), Some(semantics))
-            });
-        block::collapse_shared_border_groups(&mut current_blocks);
-        sections.push(paginator::SharedSection {
-            line_number_style: line_number_context.0,
-            written_tb_rl_band: final_sect_pr.text_direction.as_deref() == Some("tbRl"),
-            continuous: final_sect_pr.section_type
-                == Some(rdocx_oxml::shared::ST_SectionType::Continuous),
-            blocks: current_blocks,
-            modern_footnote_layout: input.modern_footnote_layout,
-            footnote_layout_like_word8: input.footnote_layout_like_word8,
-            geometry: final_geometry.clone(),
-            header_footer: final_hf,
-            header_footer_semantics: final_hf_semantics,
-            title_pg: final_title_pg,
-            page_number_start: section_page_number_start(&final_sect_pr),
-            endnotes_at_section_end: final_sect_pr
-                .endnote_pr
-                .as_deref()
-                .and_then(|policy| policy.pos.as_deref())
-                .or_else(|| {
-                    input.note_defaults[1]
-                        .as_ref()
-                        .and_then(|policy| policy.pos.as_deref())
-                })
-                == Some("sectEnd"),
-            footnotes_beneath_text: final_sect_pr
-                .footnote_pr
-                .as_deref()
-                .and_then(|policy| policy.pos.as_deref())
-                .or_else(|| {
-                    input.note_defaults[0]
-                        .as_ref()
-                        .and_then(|policy| policy.pos.as_deref())
-                })
-                == Some("beneathText"),
-        });
-        let structure = assign_shared_document_structure(&mut sections);
-        #[cfg(test)]
-        {
-            self.last_shared_block_counts = sections
-                .iter()
-                .flat_map(|section| &section.blocks)
-                .fold((0, 0), |(paragraphs, tables), block| match block {
-                    SharedLayoutBlock::Paragraph { block, .. } if Arc::strong_count(block) >= 2 => {
-                        (paragraphs + 1, tables)
-                    }
-                    SharedLayoutBlock::Table { block, .. } if Arc::strong_count(block) >= 2 => {
-                        (paragraphs, tables + 1)
-                    }
-                    SharedLayoutBlock::Owned { .. }
-                    | SharedLayoutBlock::Paragraph { .. }
-                    | SharedLayoutBlock::Table { .. } => (paragraphs, tables),
-                });
-        }
-
-        // Lay the notes out once per width, before pagination, so the paginator
-        // can reserve exactly the height it will later draw. A note is broken to
-        // the measure of the section carrying its reference, so every section's
-        // width is registered. The endnote pages that follow the last body page
-        // are drawn against `final_geometry`, which belongs to the section
-        // pushed just above and is therefore already in this list.
-        let content_widths: Vec<f64> = sections
-            .iter()
-            .map(|section| section.geometry.content_width())
-            .collect();
-        let notes = NoteRegistry::build(
-            input,
-            styles,
-            &media,
-            &mut self.font_manager,
-            &mut num_state,
-            &content_widths,
-            &mut diagnostics,
-            sources,
-        )?;
-
-        let mut font_trace = self.font_manager.current_layout_fonts().to_vec();
-        let producer_paints = if sections.len() == 1 {
-            sections[0]
-                .blocks
-                .iter()
-                .map(|block| match block {
-                    SharedLayoutBlock::Paragraph { semantics, .. } => {
-                        Some(RestartPaint::Paragraph(Arc::clone(&semantics.paint)))
-                    }
-                    SharedLayoutBlock::Owned {
-                        block,
-                        semantics: Some(semantics),
-                        ..
-                    } if matches!(block.as_ref(), LayoutBlock::Paragraph(_)) => {
-                        Some(RestartPaint::Paragraph(Arc::clone(&semantics.paint)))
-                    }
-                    SharedLayoutBlock::Table { semantics, .. } => {
-                        Some(RestartPaint::Table(semantics.clone()))
-                    }
-                    _ => None,
-                })
-                .collect::<Option<Vec<_>>>()
-        } else {
-            None
-        };
-        let restart_record_eligible = sections.len() == 1
-            && producer_paints.is_some()
-            && sections[0].blocks.len() == input.document.body.content.len()
-            && input.document.background_xml.is_none()
-            && !document_wraps
-            && input
-                .document
-                .body
-                .content
-                .iter()
-                .zip(&sections[0].blocks)
-                .all(|(content, block)| match content.as_ref() {
-                    BodyContent::Paragraph(paragraph) if block.paragraph().is_some() => {
-                        paragraph_is_restart_record_source_safe(paragraph, styles)
-                            && restart_record_block_is_safe(block)
-                    }
-                    BodyContent::Table(table) if block.table().is_some() => {
-                        table_is_cache_safe(table, styles)
-                    }
-                    _ => false,
-                });
-        let restart_eligible = restart_record_eligible
+                        _ => false,
+                    });
+            let restart_eligible = restart_record_eligible
             && !(input.revision_view == RevisionView::Tracked && self.comments.is_some())
             && input
                 .document
@@ -5842,442 +5704,470 @@ impl Engine {
                     !matches!(content.as_ref(), BodyContent::Paragraph(paragraph) if paragraph_has_field(paragraph))
                         && restart_block_is_safe(block)
                 });
-        let current_body_notes = body_note_references(input)?;
-        let reusable_restart_record = restart_record_eligible
-            && retained_context_matches
-            && self.restart_cache.as_ref().is_some_and(|cache| {
-                cache.paint.len() == cache.body.len()
-                    && cache.font_trace == font_trace
-                    && cache.with_provenance == sources.is_some()
-                    && cache
-                        .body
-                        .iter()
-                        .flat_map(|entry| entry.note_references().iter().copied())
-                        .eq(current_body_notes.iter().copied())
-            });
-        let reusable_restart = restart_eligible && reusable_restart_record;
-        let mut restart_identity_memo =
-            RestartBodyIdentityMemo::new(input.document.body.content.len());
-        let body_unchanged = reusable_restart_record
-            && self.restart_cache.as_ref().is_some_and(|cache| {
-                cache.paint.as_slice() == producer_paints.as_deref().unwrap_or(&[])
-                    && cache.body.len() == input.document.body.content.len()
-                    && input
-                        .document
-                        .body
-                        .content
-                        .iter()
-                        .zip(&cache.body)
-                        .enumerate()
-                        .all(|(index, (content, retained))| {
-                            retained.matches_memoized(
-                                content,
+            let current_body_notes = body_note_references(input)?;
+            let reusable_restart_record = restart_record_eligible
+                && retained_context_matches
+                && self.restart_cache.as_ref().is_some_and(|cache| {
+                    cache.paint.len() == cache.body.len()
+                        && cache.font_trace == font_trace
+                        && cache.with_provenance == sources.is_some()
+                        && cache
+                            .body
+                            .iter()
+                            .flat_map(|entry| entry.note_references().iter().copied())
+                            .eq(current_body_notes.iter().copied())
+                });
+            let reusable_restart = restart_eligible && reusable_restart_record;
+            let mut restart_identity_memo =
+                RestartBodyIdentityMemo::new(input.document.body.content.len());
+            let body_unchanged = reusable_restart_record
+                && self.restart_cache.as_ref().is_some_and(|cache| {
+                    cache.paint.as_slice() == producer_paints.as_deref().unwrap_or(&[])
+                        && cache.body.len() == input.document.body.content.len()
+                        && input
+                            .document
+                            .body
+                            .content
+                            .iter()
+                            .zip(&cache.body)
+                            .enumerate()
+                            .all(|(index, (content, retained))| {
+                                retained.matches_memoized(
+                                    content,
+                                    index,
+                                    &mut restart_identity_memo,
+                                    index,
+                                    self.restart_owner_rows.as_deref(),
+                                )
+                            })
+                });
+            let first_changed = reusable_restart.then(|| {
+                let cache = self.restart_cache.as_ref().expect("restart cache exists");
+                input
+                    .document
+                    .body
+                    .content
+                    .iter()
+                    .zip(&cache.body)
+                    .enumerate()
+                    .position(|(index, (current, previous))| {
+                        cache.paint.get(index)
+                            != producer_paints.as_ref().and_then(|paint| paint.get(index))
+                            || !previous.matches_memoized(
+                                current,
                                 index,
                                 &mut restart_identity_memo,
                                 index,
                                 self.restart_owner_rows.as_deref(),
                             )
-                        })
+                    })
+                    .unwrap_or_else(|| input.document.body.content.len().min(cache.body.len()))
             });
-        let first_changed = reusable_restart.then(|| {
-            let cache = self.restart_cache.as_ref().expect("restart cache exists");
-            input
-                .document
-                .body
-                .content
-                .iter()
-                .zip(&cache.body)
-                .enumerate()
-                .position(|(index, (current, previous))| {
-                    cache.paint.get(index)
-                        != producer_paints.as_ref().and_then(|paint| paint.get(index))
-                        || !previous.matches_memoized(
-                            current,
-                            index,
-                            &mut restart_identity_memo,
-                            index,
-                            self.restart_owner_rows.as_deref(),
-                        )
-                })
-                .unwrap_or_else(|| input.document.body.content.len().min(cache.body.len()))
-        });
-        let common_suffix = reusable_restart.then(|| {
-            let cache = self.restart_cache.as_ref().expect("restart cache exists");
-            input
-                .document
-                .body
-                .content
-                .iter()
-                .enumerate()
-                .rev()
-                .zip(cache.body.iter().enumerate().rev())
-                .take_while(|((index, current), (old_index, previous))| {
-                    cache.paint.get(*old_index)
-                        == producer_paints.as_ref().and_then(|paint| paint.get(*index))
-                        && previous.matches_memoized(
-                            current,
-                            *index,
-                            &mut restart_identity_memo,
-                            *old_index,
-                            self.restart_owner_rows.as_deref(),
-                        )
-                })
-                .count()
-        });
-        // The restart begins strictly before the first changed block. A page
-        // boundary right before it may have been chosen by that block, which
-        // moved there whole or broke the page before itself, and an edit can
-        // undo that choice. The document start is always a safe restart.
-        let restart_checkpoint = first_changed.and_then(|first_changed| {
-            self.restart_cache
-                .as_ref()
-                .expect("restart cache exists")
-                .checkpoints
-                .iter()
-                .rev()
-                .find(|checkpoint| {
-                    checkpoint.next_block_index < first_changed || checkpoint.page_count == 0
-                })
-                .copied()
-        });
-        let tail_reusable = sources.is_none()
-            || self
-                .restart_cache
-                .as_ref()
-                .is_some_and(|cache| cache.body.len() == input.document.body.content.len());
-        let tail_source = restart_checkpoint
-            .filter(|_| tail_reusable)
-            .and_then(|restart| {
+            let common_suffix = reusable_restart.then(|| {
                 let cache = self.restart_cache.as_ref().expect("restart cache exists");
-                let common_suffix = common_suffix.expect("reusable restart has an exact suffix");
-                let new_tail = input.document.body.content.len() - common_suffix;
-                let old_tail = cache.body.len() - common_suffix;
-                let block_delta = new_tail as isize - old_tail as isize;
-                cache
-                    .checkpoints
-                    .iter()
-                    .find(|checkpoint| {
-                        checkpoint.next_block_index >= old_tail
-                            && checkpoint
-                                .next_block_index
-                                .checked_add_signed(block_delta)
-                                .is_some_and(|next| next > restart.next_block_index)
-                    })
-                    .copied()
-                    .map(|old| {
-                        (
-                            paginator::PaginationCheckpoint {
-                                next_block_index: old
-                                    .next_block_index
-                                    .checked_add_signed(block_delta)
-                                    .expect("common suffix block index remains in range"),
-                                page_count: old.page_count,
-                                next_header_page_number: old.next_header_page_number,
-                            },
-                            old,
-                        )
-                    })
-            });
-
-        let mut page_sections = Vec::new();
-        let (
-            mut pages,
-            mut outlines,
-            mut checkpoints,
-            mut body_fragments,
-            mut page_policies,
-            placed_comment_anchors,
-        ) = if restart_eligible {
-            let mut recorded = paginator::paginate_shared_single_section_recorded(
-                &sections[0],
-                &self.font_manager,
-                &media,
-                &notes,
-                restart_checkpoint,
-                tail_source.map(|(stop, _)| stop),
-            );
-            if let Some(failure) = recorded.furniture_failure.take() {
-                return Err(LayoutError::Layout(format!(
-                    "section {} page {}: {}",
-                    failure.section + 1,
-                    failure.page,
-                    failure.reason
-                )));
-            }
-            #[cfg(test)]
-            {
-                self.page_layout_invocations = recorded.pages.len();
-            }
-            if recorded.stopped_at.is_none() {
-                // Completing a changed region must include references retained
-                // in the prefix, while continuing in the actual final flow band.
-                let references = body_note_references(input)?;
-                paginator::append_endnote_pages_for_references(
-                    &mut recorded.pages,
-                    &mut recorded.paint,
-                    &references,
-                    &notes,
-                    final_geometry.clone(),
-                    restart_checkpoint.map_or(0, |checkpoint| checkpoint.page_count),
-                    restart_checkpoint.map_or(1, |checkpoint| checkpoint.next_header_page_number),
-                    recorded.last_flow_space,
-                    Some(&paginator::EndnoteFurniture {
-                        section: &sections[0],
-                        section_index: 0,
-                        fm: &self.font_manager,
-                        media: media.media(),
-                    }),
-                )
-                .map_err(|failure| {
-                    LayoutError::Layout(format!(
-                        "section {} page {}: {}",
-                        failure.section + 1,
-                        failure.page,
-                        failure.reason
-                    ))
-                })?;
-            }
-            recorded.paint.validate(&recorded.pages)?;
-            recorded.paint.boundaries.clear();
-            for (page, policies) in recorded.pages.iter_mut().zip(&mut recorded.paint.policies) {
-                mark_remaining_artifacts(&mut page.elements, policies)?;
-            }
-            let mut body_fragments = vec![Vec::new(); input.document.body.content.len()];
-            if let Some(checkpoint) = restart_checkpoint
-                && let Some(cache) = self.restart_cache.as_ref()
-            {
-                for (body_index, fragments) in cache
-                    .body_fragments
+                input
+                    .document
+                    .body
+                    .content
                     .iter()
                     .enumerate()
-                    .take(checkpoint.next_block_index)
-                {
-                    body_fragments[body_index].clone_from(fragments);
-                }
-            }
-            for (body_index, fragment) in recorded.body_fragments.drain(..) {
-                if let Some(fragments) = body_fragments.get_mut(body_index) {
-                    fragments.push(fragment);
-                }
-            }
-            let mut pages = restart_checkpoint.map_or_else(Vec::new, |checkpoint| {
-                self.restart_cache
-                    .as_ref()
-                    .expect("a restart checkpoint belongs to retained pages")
-                    .raw_pages[..checkpoint.page_count]
-                    .iter()
-                    .map(Arc::clone)
-                    .collect()
+                    .rev()
+                    .zip(cache.body.iter().enumerate().rev())
+                    .take_while(|((index, current), (old_index, previous))| {
+                        cache.paint.get(*old_index)
+                            == producer_paints.as_ref().and_then(|paint| paint.get(*index))
+                            && previous.matches_memoized(
+                                current,
+                                *index,
+                                &mut restart_identity_memo,
+                                *old_index,
+                                self.restart_owner_rows.as_deref(),
+                            )
+                    })
+                    .count()
             });
-            let mut policies = restart_checkpoint.map_or_else(Vec::new, |checkpoint| {
+            // The restart begins strictly before the first changed block. A page
+            // boundary right before it may have been chosen by that block, which
+            // moved there whole or broke the page before itself, and an edit can
+            // undo that choice. The document start is always a safe restart.
+            let restart_checkpoint = first_changed.and_then(|first_changed| {
                 self.restart_cache
                     .as_ref()
-                    .expect("retained prefix owns policies")
-                    .raw_policies[..checkpoint.page_count]
-                    .to_vec()
-            });
-            policies.append(&mut recorded.paint.policies);
-            pages.extend(recorded.pages.into_iter().map(Arc::new));
-            let mut outlines = restart_checkpoint.map_or_else(Vec::new, |checkpoint| {
-                self.restart_cache
-                    .as_ref()
-                    .expect("a restart checkpoint belongs to retained outlines")
-                    .outlines
-                    .iter()
-                    .filter(|outline| outline.page_index < checkpoint.page_count)
-                    .cloned()
-                    .collect()
-            });
-            outlines.extend(recorded.outlines);
-            let mut checkpoints = restart_checkpoint.map_or_else(Vec::new, |checkpoint| {
-                self.restart_cache
-                    .as_ref()
-                    .expect("a restart checkpoint belongs to retained state")
+                    .expect("restart cache exists")
                     .checkpoints
                     .iter()
+                    .rev()
+                    .find(|checkpoint| {
+                        checkpoint.next_block_index < first_changed || checkpoint.page_count == 0
+                    })
                     .copied()
-                    .filter(|candidate| candidate.page_count <= checkpoint.page_count)
-                    .collect()
             });
-            checkpoints.extend(recorded.checkpoints);
-            if let (Some(stopped), Some((_, old_tail))) = (recorded.stopped_at, tail_source) {
-                debug_assert_eq!(stopped.page_count, old_tail.page_count);
-                let cache = self.restart_cache.as_ref().expect("restart cache exists");
-                policies.extend_from_slice(&cache.raw_policies[old_tail.page_count..]);
-                pages.extend(
-                    cache.raw_pages[old_tail.page_count..]
-                        .iter()
-                        .map(Arc::clone),
-                );
-                outlines.extend(
-                    cache
-                        .outlines
-                        .iter()
-                        .filter(|outline| outline.page_index >= old_tail.page_count)
-                        .cloned(),
-                );
-                let block_delta =
-                    stopped.next_block_index as isize - old_tail.next_block_index as isize;
-                checkpoints.extend(
+            let tail_reusable = sources.is_none()
+                || self
+                    .restart_cache
+                    .as_ref()
+                    .is_some_and(|cache| cache.body.len() == input.document.body.content.len());
+            let tail_source = restart_checkpoint
+                .filter(|_| tail_reusable)
+                .and_then(|restart| {
+                    let cache = self.restart_cache.as_ref().expect("restart cache exists");
+                    let common_suffix =
+                        common_suffix.expect("reusable restart has an exact suffix");
+                    let new_tail = input.document.body.content.len() - common_suffix;
+                    let old_tail = cache.body.len() - common_suffix;
+                    let block_delta = new_tail as isize - old_tail as isize;
                     cache
                         .checkpoints
                         .iter()
-                        .filter(|candidate| candidate.page_count > old_tail.page_count)
-                        .map(|candidate| paginator::PaginationCheckpoint {
-                            next_block_index: candidate
-                                .next_block_index
-                                .checked_add_signed(block_delta)
-                                .expect("common suffix block index remains in range"),
-                            page_count: candidate.page_count,
-                            next_header_page_number: candidate.next_header_page_number,
-                        }),
-                );
-                for (body_index, fragments) in cache
-                    .body_fragments
-                    .iter()
-                    .enumerate()
-                    .skip(old_tail.next_block_index)
-                {
-                    if let Some(destination) = body_fragments.get_mut(body_index) {
-                        destination.clone_from(fragments);
-                    }
-                }
-            }
-            checkpoints.sort_unstable_by_key(|checkpoint| checkpoint.next_block_index);
-            checkpoints.dedup();
-            (
+                        .find(|checkpoint| {
+                            checkpoint.next_block_index >= old_tail
+                                && checkpoint
+                                    .next_block_index
+                                    .checked_add_signed(block_delta)
+                                    .is_some_and(|next| next > restart.next_block_index)
+                        })
+                        .copied()
+                        .map(|old| {
+                            (
+                                paginator::PaginationCheckpoint {
+                                    next_block_index: old
+                                        .next_block_index
+                                        .checked_add_signed(block_delta)
+                                        .expect("common suffix block index remains in range"),
+                                    page_count: old.page_count,
+                                    next_header_page_number: old.next_header_page_number,
+                                },
+                                old,
+                            )
+                        })
+                });
+
+            let mut page_sections = Vec::new();
+            let (
                 pages,
                 outlines,
                 checkpoints,
                 body_fragments,
-                policies,
-                recorded.comment_anchors,
-            )
-        } else {
-            let mut pagination =
-                paginator::paginate_shared_sections(&sections, &self.font_manager, &media, &notes);
-            if let Some(failure) = pagination.furniture_failure.take() {
-                return Err(LayoutError::Layout(format!(
-                    "section {} page {}: {}",
-                    failure.section + 1,
-                    failure.page,
-                    failure.reason
-                )));
-            }
-            #[cfg(test)]
-            {
-                self.page_layout_invocations = pagination.pages.len();
-            }
-            // Endnotes read at the end of the document, so they follow the last
-            // body page rather than sitting at the foot of their reference's page.
-            if input.note_defaults[1]
-                .as_ref()
-                .and_then(|policy| policy.pos.as_deref())
-                .unwrap_or("docEnd")
-                == "docEnd"
-            {
-                paginator::append_endnote_pages_at_document_end(
-                    &mut pagination.pages,
-                    &mut pagination.paint,
+                page_policies,
+                placed_comment_anchors,
+            ) = if restart_eligible {
+                let mut recorded = paginator::paginate_shared_single_section_recorded(
+                    &sections[0],
+                    &self.font_manager,
+                    &media,
                     &notes,
-                    final_geometry.clone(),
-                    pagination.last_flow_space,
-                    &pagination.endnotes_placed,
-                    sections
-                        .last()
-                        .map(|section| paginator::EndnoteFurniture {
-                            section,
-                            section_index: sections.len() - 1,
-                            fm: &self.font_manager,
-                            media: media.media(),
-                        })
-                        .as_ref(),
-                )
-                .map_err(|failure| {
-                    LayoutError::Layout(format!(
+                    restart_checkpoint,
+                    tail_source.map(|(stop, _)| stop),
+                );
+                if let Some(failure) = recorded.furniture_failure.take() {
+                    return Err(LayoutError::Layout(format!(
                         "section {} page {}: {}",
                         failure.section + 1,
                         failure.page,
                         failure.reason
-                    ))
-                })?;
-            } else if !pagination.endnotes_placed.is_empty() {
-                paginator::append_endnote_pages_at_document_end(
-                    &mut pagination.pages,
-                    &mut pagination.paint,
-                    &notes,
-                    final_geometry.clone(),
-                    None,
-                    &pagination.endnotes_placed,
-                    sections
-                        .last()
-                        .map(|section| paginator::EndnoteFurniture {
-                            section,
-                            section_index: sections.len() - 1,
-                            fm: &self.font_manager,
-                            media: media.media(),
-                        })
-                        .as_ref(),
-                )
-                .map_err(|failure| {
-                    LayoutError::Layout(format!(
-                        "section {} page {}: {}",
-                        failure.section + 1,
-                        failure.page,
-                        failure.reason
-                    ))
-                })?;
-            } else {
-                paginator::append_endnote_pages_at_document_end(
-                    &mut pagination.pages,
-                    &mut pagination.paint,
-                    &notes,
-                    final_geometry.clone(),
-                    None,
-                    &[],
-                    sections
-                        .last()
-                        .map(|section| paginator::EndnoteFurniture {
-                            section,
-                            section_index: sections.len() - 1,
-                            fm: &self.font_manager,
-                            media: media.media(),
-                        })
-                        .as_ref(),
-                )
-                .map_err(|failure| {
-                    LayoutError::Layout(format!(
-                        "section {} page {}: {}",
-                        failure.section + 1,
-                        failure.page,
-                        failure.reason
-                    ))
-                })?;
-            }
-            apply_page_background(&mut pagination.pages, &mut pagination.paint, input)?;
-            pagination.paint.validate(&pagination.pages)?;
-            pagination.paint.boundaries.clear();
-            for (page, policies) in pagination
-                .pages
-                .iter_mut()
-                .zip(&mut pagination.paint.policies)
-            {
-                mark_remaining_artifacts(&mut page.elements, policies)?;
-            }
-            page_sections = pagination.page_sections;
-            let mut body_fragments = vec![Vec::new(); input.document.body.content.len()];
-            for (body_index, fragment) in pagination.body_fragments {
-                if let Some(fragments) = body_fragments.get_mut(body_index) {
-                    fragments.push(fragment);
+                    )));
                 }
-            }
+                #[cfg(test)]
+                {
+                    self.page_layout_invocations = recorded.pages.len();
+                }
+                if recorded.stopped_at.is_none() {
+                    // Completing a changed region must include references retained
+                    // in the prefix, while continuing in the actual final flow band.
+                    let references = body_note_references(input)?;
+                    paginator::append_endnote_pages_for_references(
+                        &mut recorded.pages,
+                        &mut recorded.paint,
+                        &references,
+                        &notes,
+                        final_geometry.clone(),
+                        restart_checkpoint.map_or(0, |checkpoint| checkpoint.page_count),
+                        restart_checkpoint
+                            .map_or(1, |checkpoint| checkpoint.next_header_page_number),
+                        recorded.last_flow_space,
+                        Some(&paginator::EndnoteFurniture {
+                            section: &sections[0],
+                            section_index: 0,
+                            fm: &self.font_manager,
+                            media: media.media(),
+                        }),
+                    )
+                    .map_err(|failure| {
+                        LayoutError::Layout(format!(
+                            "section {} page {}: {}",
+                            failure.section + 1,
+                            failure.page,
+                            failure.reason
+                        ))
+                    })?;
+                }
+                recorded.paint.validate(&recorded.pages)?;
+                recorded.paint.boundaries.clear();
+                for (page, policies) in recorded.pages.iter_mut().zip(&mut recorded.paint.policies)
+                {
+                    mark_remaining_artifacts(&mut page.elements, policies)?;
+                }
+                let mut body_fragments = vec![Vec::new(); input.document.body.content.len()];
+                if let Some(checkpoint) = restart_checkpoint
+                    && let Some(cache) = self.restart_cache.as_ref()
+                {
+                    for (body_index, fragments) in cache
+                        .body_fragments
+                        .iter()
+                        .enumerate()
+                        .take(checkpoint.next_block_index)
+                    {
+                        body_fragments[body_index].clone_from(fragments);
+                    }
+                }
+                for (body_index, fragment) in recorded.body_fragments.drain(..) {
+                    if let Some(fragments) = body_fragments.get_mut(body_index) {
+                        fragments.push(fragment);
+                    }
+                }
+                let mut pages = restart_checkpoint.map_or_else(Vec::new, |checkpoint| {
+                    self.restart_cache
+                        .as_ref()
+                        .expect("a restart checkpoint belongs to retained pages")
+                        .raw_pages[..checkpoint.page_count]
+                        .iter()
+                        .map(Arc::clone)
+                        .collect()
+                });
+                let mut policies = restart_checkpoint.map_or_else(Vec::new, |checkpoint| {
+                    self.restart_cache
+                        .as_ref()
+                        .expect("retained prefix owns policies")
+                        .raw_policies[..checkpoint.page_count]
+                        .to_vec()
+                });
+                policies.append(&mut recorded.paint.policies);
+                pages.extend(recorded.pages.into_iter().map(Arc::new));
+                let mut outlines = restart_checkpoint.map_or_else(Vec::new, |checkpoint| {
+                    self.restart_cache
+                        .as_ref()
+                        .expect("a restart checkpoint belongs to retained outlines")
+                        .outlines
+                        .iter()
+                        .filter(|outline| outline.page_index < checkpoint.page_count)
+                        .cloned()
+                        .collect()
+                });
+                outlines.extend(recorded.outlines);
+                let mut checkpoints = restart_checkpoint.map_or_else(Vec::new, |checkpoint| {
+                    self.restart_cache
+                        .as_ref()
+                        .expect("a restart checkpoint belongs to retained state")
+                        .checkpoints
+                        .iter()
+                        .copied()
+                        .filter(|candidate| candidate.page_count <= checkpoint.page_count)
+                        .collect()
+                });
+                checkpoints.extend(recorded.checkpoints);
+                if let (Some(stopped), Some((_, old_tail))) = (recorded.stopped_at, tail_source) {
+                    debug_assert_eq!(stopped.page_count, old_tail.page_count);
+                    let cache = self.restart_cache.as_ref().expect("restart cache exists");
+                    policies.extend_from_slice(&cache.raw_policies[old_tail.page_count..]);
+                    pages.extend(
+                        cache.raw_pages[old_tail.page_count..]
+                            .iter()
+                            .map(Arc::clone),
+                    );
+                    outlines.extend(
+                        cache
+                            .outlines
+                            .iter()
+                            .filter(|outline| outline.page_index >= old_tail.page_count)
+                            .cloned(),
+                    );
+                    let block_delta =
+                        stopped.next_block_index as isize - old_tail.next_block_index as isize;
+                    checkpoints.extend(
+                        cache
+                            .checkpoints
+                            .iter()
+                            .filter(|candidate| candidate.page_count > old_tail.page_count)
+                            .map(|candidate| paginator::PaginationCheckpoint {
+                                next_block_index: candidate
+                                    .next_block_index
+                                    .checked_add_signed(block_delta)
+                                    .expect("common suffix block index remains in range"),
+                                page_count: candidate.page_count,
+                                next_header_page_number: candidate.next_header_page_number,
+                            }),
+                    );
+                    for (body_index, fragments) in cache
+                        .body_fragments
+                        .iter()
+                        .enumerate()
+                        .skip(old_tail.next_block_index)
+                    {
+                        if let Some(destination) = body_fragments.get_mut(body_index) {
+                            destination.clone_from(fragments);
+                        }
+                    }
+                }
+                checkpoints.sort_unstable_by_key(|checkpoint| checkpoint.next_block_index);
+                checkpoints.dedup();
+                (
+                    pages,
+                    outlines,
+                    checkpoints,
+                    body_fragments,
+                    policies,
+                    recorded.comment_anchors,
+                )
+            } else {
+                let mut pagination = paginator::paginate_shared_sections(
+                    &sections,
+                    &self.font_manager,
+                    &media,
+                    &notes,
+                );
+                if let Some(failure) = pagination.furniture_failure.take() {
+                    return Err(LayoutError::Layout(format!(
+                        "section {} page {}: {}",
+                        failure.section + 1,
+                        failure.page,
+                        failure.reason
+                    )));
+                }
+                #[cfg(test)]
+                {
+                    self.page_layout_invocations = pagination.pages.len();
+                }
+                // Endnotes read at the end of the document, so they follow the last
+                // body page rather than sitting at the foot of their reference's page.
+                if input.note_defaults[1]
+                    .as_ref()
+                    .and_then(|policy| policy.pos.as_deref())
+                    .unwrap_or("docEnd")
+                    == "docEnd"
+                {
+                    paginator::append_endnote_pages_at_document_end(
+                        &mut pagination.pages,
+                        &mut pagination.paint,
+                        &notes,
+                        final_geometry.clone(),
+                        pagination.last_flow_space,
+                        &pagination.endnotes_placed,
+                        sections
+                            .last()
+                            .map(|section| paginator::EndnoteFurniture {
+                                section,
+                                section_index: sections.len() - 1,
+                                fm: &self.font_manager,
+                                media: media.media(),
+                            })
+                            .as_ref(),
+                    )
+                    .map_err(|failure| {
+                        LayoutError::Layout(format!(
+                            "section {} page {}: {}",
+                            failure.section + 1,
+                            failure.page,
+                            failure.reason
+                        ))
+                    })?;
+                } else if !pagination.endnotes_placed.is_empty() {
+                    paginator::append_endnote_pages_at_document_end(
+                        &mut pagination.pages,
+                        &mut pagination.paint,
+                        &notes,
+                        final_geometry.clone(),
+                        None,
+                        &pagination.endnotes_placed,
+                        sections
+                            .last()
+                            .map(|section| paginator::EndnoteFurniture {
+                                section,
+                                section_index: sections.len() - 1,
+                                fm: &self.font_manager,
+                                media: media.media(),
+                            })
+                            .as_ref(),
+                    )
+                    .map_err(|failure| {
+                        LayoutError::Layout(format!(
+                            "section {} page {}: {}",
+                            failure.section + 1,
+                            failure.page,
+                            failure.reason
+                        ))
+                    })?;
+                } else {
+                    paginator::append_endnote_pages_at_document_end(
+                        &mut pagination.pages,
+                        &mut pagination.paint,
+                        &notes,
+                        final_geometry.clone(),
+                        None,
+                        &[],
+                        sections
+                            .last()
+                            .map(|section| paginator::EndnoteFurniture {
+                                section,
+                                section_index: sections.len() - 1,
+                                fm: &self.font_manager,
+                                media: media.media(),
+                            })
+                            .as_ref(),
+                    )
+                    .map_err(|failure| {
+                        LayoutError::Layout(format!(
+                            "section {} page {}: {}",
+                            failure.section + 1,
+                            failure.page,
+                            failure.reason
+                        ))
+                    })?;
+                }
+                apply_page_background(&mut pagination.pages, &mut pagination.paint, input)?;
+                pagination.paint.validate(&pagination.pages)?;
+                pagination.paint.boundaries.clear();
+                for (page, policies) in pagination
+                    .pages
+                    .iter_mut()
+                    .zip(&mut pagination.paint.policies)
+                {
+                    mark_remaining_artifacts(&mut page.elements, policies)?;
+                }
+                page_sections = pagination.page_sections;
+                let mut body_fragments = vec![Vec::new(); input.document.body.content.len()];
+                for (body_index, fragment) in pagination.body_fragments {
+                    if let Some(fragments) = body_fragments.get_mut(body_index) {
+                        fragments.push(fragment);
+                    }
+                }
+                (
+                    pagination.pages.into_iter().map(Arc::new).collect(),
+                    pagination.outlines,
+                    Vec::new(),
+                    body_fragments,
+                    pagination.paint.policies,
+                    pagination.comment_anchors,
+                )
+            };
             (
-                pagination.pages.into_iter().map(Arc::new).collect(),
-                pagination.outlines,
-                Vec::new(),
+                sections,
+                structure,
+                body_heading_sources,
+                font_trace,
+                producer_paints,
+                restart_record_eligible,
+                restart_identity_memo,
+                first_changed,
+                common_suffix,
+                restart_checkpoint,
+                body_unchanged,
+                page_sections,
+                pages,
+                outlines,
+                checkpoints,
                 body_fragments,
-                pagination.paint.policies,
-                pagination.comment_anchors,
+                page_policies,
+                placed_comment_anchors,
             )
         };
         if body_unchanged
@@ -6613,15 +6503,16 @@ impl Engine {
             if !page_has_substitution_state(page)
                 && !styleref_values.contains_key(&page.page_number)
             {
-                reuse_result_pages[page_index] = self.restart_cache.as_ref().is_some_and(|cache| {
-                    cache.substitution_inputs.get(page_index) == Some(&None)
-                        && cache.raw_policies.get(page_index) == page_policies.get(page_index)
-                        && cache.policies.len() == cache.pages.len()
-                        && cache
-                            .raw_pages
-                            .get(page_index)
-                            .is_some_and(|retained| Arc::ptr_eq(page, retained))
-                });
+                reuse_result_pages[page_index] = max_pages.is_none()
+                    && self.restart_cache.as_ref().is_some_and(|cache| {
+                        cache.substitution_inputs.get(page_index) == Some(&None)
+                            && cache.raw_policies.get(page_index) == page_policies.get(page_index)
+                            && cache.policies.len() == cache.pages.len()
+                            && cache
+                                .raw_pages
+                                .get(page_index)
+                                .is_some_and(|retained| Arc::ptr_eq(page, retained))
+                    });
                 substitution_inputs.push(None);
                 continue;
             }
@@ -7026,7 +6917,7 @@ impl Engine {
             } else {
                 self.restart_cache = None;
             }
-        } else {
+        } else if max_pages.is_none() {
             self.restart_cache = None;
             self.restart_owner_rows = None;
         }
@@ -7125,6 +7016,764 @@ impl Engine {
         self.numbering_by_source.extend(num_state.take_resolved());
         self.last_body_fragments = body_fragments;
         Ok((result, references))
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn prepare_body_item<'a>(
+        &mut self,
+        content: MainStoryLayoutItem<'a>,
+        sect_pr_for_layout: &'a CT_SectPr,
+        input: &'a LayoutInput,
+        styles: &'a CT_Styles,
+        media: &MediaRegistry,
+        num_state: &mut NumberingState,
+        diagnostics: &mut Vec<Diagnostic>,
+        sources: Option<&SourceRegistry>,
+        carried: &mut Vec<JoinedParagraphPart<'a>>,
+        body_heading_sources: &mut Vec<SourceNodeId>,
+    ) -> Result<Option<SharedLayoutBlock>> {
+        match content {
+            // Accepting a deleted or moved-away paragraph mark joins the
+            // paragraph to the next one, so one with no accepted content
+            // leaves no block, spacing or list number behind.
+            MainStoryLayoutItem::Paragraph(para, path)
+                if input.revision_view == RevisionView::Accepted
+                    && path.len() == 1
+                    && input.document.body.accepted_paragraph_joins_next(path[0])
+                    && para.equations.is_empty()
+                    && para.bookmark_markers.is_empty() =>
+            {
+                if !accepted_paragraph_is_blank(para) {
+                    carried.push(JoinedParagraphPart {
+                        paragraph: para,
+                        source_node: sources.and_then(|sources| sources.body_id(path[0])),
+                    });
+                }
+                Ok(None)
+            }
+            MainStoryLayoutItem::Paragraph(para, path) => {
+                let geometry = sect_pr_to_geometry(sect_pr_for_layout);
+
+                let source = sources.and_then(|sources| {
+                    if path.len() == 1 {
+                        sources.body_id(path[0])
+                    } else {
+                        sources.id(&WordStory::Document, &path)
+                    }
+                });
+                let allow_singleton_script = singleton_script_body_paragraph(input)
+                    .is_some_and(|owner| std::ptr::eq(owner, para));
+                let mut joined = if carried.is_empty() {
+                    None
+                } else {
+                    carried.push(JoinedParagraphPart {
+                        paragraph: para,
+                        source_node: source,
+                    });
+                    Some(JoinedParagraphLayout {
+                        parts: std::mem::take(carried),
+                        anchor_ranges: Vec::new(),
+                    })
+                };
+                let mut block = self.layout_body_paragraph(
+                    joined.as_mut(),
+                    para,
+                    geometry.body_measure(),
+                    styles,
+                    input,
+                    media,
+                    num_state,
+                    diagnostics,
+                    source,
+                    sect_pr_for_layout.doc_grid.as_deref(),
+                    allow_singleton_script,
+                )?;
+                #[cfg(test)]
+                {
+                    self.last_prepared_blocks += 1;
+                }
+
+                if let Some(registry) = sources
+                    && let SharedLayoutBlock::Owned {
+                        block,
+                        semantics: Some(semantics),
+                        ..
+                    } = &mut block
+                    && let LayoutBlock::Paragraph(paragraph) = block.as_mut()
+                {
+                    if let Some(joined) = &joined {
+                        registry.bind_joined_text_boxes(
+                            paragraph,
+                            Arc::make_mut(&mut semantics.paint),
+                            joined,
+                        )?;
+                    } else {
+                        registry.bind_text_boxes(
+                            paragraph,
+                            Arc::make_mut(&mut semantics.paint),
+                            source,
+                        )?;
+                    }
+                }
+
+                if sect_pr_for_layout.text_direction.as_deref() == Some("tbRl") {
+                    let direct = para.properties.as_ref();
+                    let mut effective = style_resolver::resolve_paragraph_properties(
+                        direct.and_then(|p| p.style_id.as_deref()),
+                        styles,
+                    );
+                    let num_id = direct.and_then(|p| p.num_id).or(effective.num_id);
+                    let level = direct
+                        .and_then(|p| p.num_ilvl)
+                        .or(effective.num_ilvl)
+                        .unwrap_or(0);
+                    if let (Some(id), Some(numbering)) = (num_id, input.numbering.as_ref())
+                        && let Some(properties) =
+                            style_resolver::level_paragraph_properties(id, level, numbering)
+                    {
+                        merge_direct_ppr(&mut effective, properties);
+                    }
+                    if let Some(direct) = direct {
+                        merge_direct_ppr(&mut effective, direct);
+                    }
+                    let policy = (effective.line_rule.as_deref() == Some("exact"))
+                        .then_some(effective.line_spacing)
+                        .flatten()
+                        .filter(|height| height.0 > 0)
+                        .and_then(|height| match effective.text_alignment.as_deref() {
+                            None | Some("auto" | "center") => Some((height.to_pt(), true)),
+                            Some("baseline") => Some((height.to_pt(), false)),
+                            _ => None,
+                        });
+                    if let Some(policy) = policy {
+                        block = match block {
+                            SharedLayoutBlock::Paragraph {
+                                block,
+                                mut semantics,
+                                body_index,
+                            } => {
+                                semantics.tb_rl_exact_baseline = Some(policy);
+                                SharedLayoutBlock::Paragraph {
+                                    block,
+                                    semantics,
+                                    body_index,
+                                }
+                            }
+                            SharedLayoutBlock::Owned {
+                                block,
+                                border_group_before,
+                                reflow_direction,
+                                body_index,
+                                mut semantics,
+                            } => {
+                                // Preserve list and anchor ownership. Owned paragraphs
+                                // already carry the same baseline policy into pagination.
+                                semantics
+                                    .as_mut()
+                                    .expect("owned Word paragraph retains its paint")
+                                    .tb_rl_exact_baseline = Some(policy);
+                                SharedLayoutBlock::Owned {
+                                    block,
+                                    border_group_before,
+                                    reflow_direction,
+                                    body_index,
+                                    semantics,
+                                }
+                            }
+                            SharedLayoutBlock::Table { .. } => unreachable!(),
+                        };
+                    }
+                }
+
+                if let Some(source) = source {
+                    let paragraph = match &block {
+                        SharedLayoutBlock::Owned { block, .. } => match block.as_ref() {
+                            LayoutBlock::Paragraph(paragraph) => paragraph,
+                            LayoutBlock::Table(_) => unreachable!(),
+                        },
+                        SharedLayoutBlock::Paragraph { block, .. } => block,
+                        SharedLayoutBlock::Table { .. } => unreachable!(),
+                    };
+                    let mut facts = num_state.remove_navigation(source).unwrap_or_else(|| {
+                        crate::ParagraphNavigation {
+                            omitted_by_table: false,
+                            level: None,
+                            suppressed_numbering: false,
+                            accepted_runs: 0,
+                            text: String::new(),
+                            joined_text: None,
+                            style: None,
+                        }
+                    });
+                    facts.level = paragraph.heading_level;
+                    // Cache hits return before layout records this count.
+                    facts.accepted_runs = project_paragraph_runs(para, input.revision_view).len();
+                    if !excluded_owner_for_source(input, source) {
+                        facts.text = projected_paragraph_text(para, input.revision_view)?;
+                        facts.style = para.properties.as_ref().and_then(|p| p.style_id.clone());
+                    }
+                    facts.joined_text = if let Some(joined) = &joined {
+                        let mut display = String::new();
+                        // The producer appends the real recipient last exactly once.
+                        for part in joined.parts.iter().take(joined.parts.len() - 1) {
+                            let exclusions = part.source_node.and_then(|node| {
+                                let snapshot = input.sequence_snapshot.as_ref()?;
+                                snapshot
+                                    .navigation_exclusions
+                                    .get(snapshot.source_node(node)?)
+                            });
+                            if let Some(exclusions) = exclusions {
+                                for (index, projected) in
+                                    project_paragraph_runs(part.paragraph, input.revision_view)
+                                        .into_iter()
+                                        .enumerate()
+                                {
+                                    if exclusions.binary_search(&index).is_err() {
+                                        append_projected_navigation_run_text(
+                                            &mut display,
+                                            projected.run,
+                                            input.revision_view,
+                                            true,
+                                        )?;
+                                    }
+                                }
+                            } else {
+                                display.push_str(&projected_paragraph_text(
+                                    part.paragraph,
+                                    input.revision_view,
+                                )?);
+                            }
+                        }
+                        display.push_str(&facts.text);
+                        Some(display)
+                    } else {
+                        None
+                    };
+                    if facts.level.is_some() {
+                        body_heading_sources.push(source);
+                    }
+                    num_state.record_navigation(source, facts);
+                }
+                if sources.is_some() {
+                    block.set_body_index(path[0]);
+                }
+                Ok(Some(block))
+            }
+            // Accepting every tracked change removes a table whose rows
+            // are all deleted, so it leaves no block or spacing behind.
+            MainStoryLayoutItem::Table(tbl, path)
+                if input.revision_view == RevisionView::Accepted && tbl.accepted_view_removes() =>
+            {
+                if let Some(registry) = sources {
+                    registry.record_table_omission(&WordStory::Document, &path, num_state);
+                }
+                Ok(None)
+            }
+            MainStoryLayoutItem::Table(tbl, path) => {
+                let geometry = sect_pr_to_geometry(sect_pr_for_layout);
+
+                let mut table_block = self.layout_body_table(
+                    tbl,
+                    geometry.body_measure(),
+                    styles,
+                    input,
+                    media,
+                    num_state,
+                    diagnostics,
+                    sources,
+                    &WordStory::Document,
+                    &path,
+                    sect_pr_for_layout.doc_grid.as_deref(),
+                )?;
+                #[cfg(test)]
+                {
+                    self.last_prepared_blocks += 1;
+                }
+                if let (
+                    Some(registry),
+                    SharedLayoutBlock::Table {
+                        block, semantics, ..
+                    },
+                ) = (sources, &table_block)
+                {
+                    record_table_navigation(block, semantics, registry, num_state);
+                }
+                if sources.is_some() {
+                    table_block.set_body_index(path[0]);
+                }
+                Ok(Some(table_block))
+            }
+        }
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn paginate_prefix_sections<'a>(
+        &mut self,
+        input: &'a LayoutInput,
+        sources: Option<&SourceRegistry>,
+        media: &MediaRegistry,
+        num_state: &mut NumberingState,
+        diagnostics: &mut Vec<Diagnostic>,
+        line_number_context: &(Option<paginator::WordLineNumberStyle>, Vec<Diagnostic>),
+        final_sect_pr: &'a CT_SectPr,
+        max_pages: usize,
+    ) -> Result<PrefixPaginationOutput> {
+        let styles = &input.styles;
+        let items = body_layout_items(&input.document.body);
+        let mut raw_sections = split_raw_sections(
+            items,
+            final_sect_pr,
+            input.revision_view,
+            &input.document.body,
+        );
+        let total_raw_sections = raw_sections.len();
+
+        let mut structure_builder = StructureBuilder { nodes: Vec::new() };
+        let structure_root = structure_builder.add(StructureRole::Document, None);
+
+        let mut sections_meta: Vec<paginator::SharedSection> = Vec::new();
+        let mut pages: Vec<PageFrame> = Vec::new();
+        let mut paint = paginator::PagePaintRecords::default();
+        let mut page_sections: Vec<crate::WordPageSection> = Vec::new();
+        let mut outlines: Vec<oxml_layout::OutlineEntry> = Vec::new();
+        let mut raw_body_fragments: Vec<(usize, WordBodyLayoutFragment)> = Vec::new();
+        let mut comment_anchors: Vec<paginator::PlacedCommentAnchor> = Vec::new();
+        let mut body_heading_sources: Vec<SourceNodeId> = Vec::new();
+        let mut carried: Vec<JoinedParagraphPart<'a>> = Vec::new();
+
+        let mut page_offset = 0usize;
+        let mut next_section_page_number = 1usize;
+        let mut section_index = 0usize;
+        let mut early_stopped = false;
+
+        let mut section_geometries: Vec<Option<paginator::PageGeometry>> =
+            vec![None; total_raw_sections];
+
+        while section_index < total_raw_sections {
+            let remaining_pages = max_pages.saturating_sub(pages.len());
+            if remaining_pages == 0 {
+                early_stopped = true;
+                break;
+            }
+
+            if section_geometries[section_index].is_none() {
+                section_geometries[section_index] = Some(section_page_geometry(
+                    raw_sections[section_index].sect_pr,
+                    input,
+                    line_number_context.0,
+                    diagnostics,
+                ));
+            }
+            let first_geom = section_geometries[section_index]
+                .as_ref()
+                .expect("section geometry initialized")
+                .clone();
+            let first_tb_rl = raw_sections[section_index]
+                .sect_pr
+                .text_direction
+                .as_deref()
+                == Some("tbRl");
+
+            let mut group_end = section_index + 1;
+            while group_end < total_raw_sections {
+                let candidate = &raw_sections[group_end];
+                if candidate.sect_pr.section_type
+                    != Some(rdocx_oxml::shared::ST_SectionType::Continuous)
+                {
+                    break;
+                }
+                let candidate_tb_rl = candidate.sect_pr.text_direction.as_deref() == Some("tbRl");
+                if first_tb_rl != candidate_tb_rl {
+                    break;
+                }
+                let prev_endnotes_sect_end = raw_sections[group_end - 1]
+                    .sect_pr
+                    .endnote_pr
+                    .as_deref()
+                    .and_then(|policy| policy.pos.as_deref())
+                    .or_else(|| {
+                        input.note_defaults[1]
+                            .as_ref()
+                            .and_then(|policy| policy.pos.as_deref())
+                    })
+                    == Some("sectEnd");
+                if prev_endnotes_sect_end {
+                    break;
+                }
+                if section_geometries[group_end].is_none() {
+                    section_geometries[group_end] = Some(section_page_geometry(
+                        candidate.sect_pr,
+                        input,
+                        line_number_context.0,
+                        diagnostics,
+                    ));
+                }
+                let candidate_geom = section_geometries[group_end]
+                    .as_ref()
+                    .expect("candidate geometry initialized");
+                if !paginator::continuous_geometry_matches(&first_geom, candidate_geom) {
+                    break;
+                }
+                group_end += 1;
+            }
+
+            let mut group_sections = Vec::with_capacity(group_end - section_index);
+            for idx in section_index..group_end {
+                let sect_pr = raw_sections[idx].sect_pr;
+                let geometry = section_geometries[idx]
+                    .as_ref()
+                    .expect("group section geometry initialized")
+                    .clone();
+                let header_footer = layout_header_footer(
+                    self,
+                    sect_pr,
+                    input,
+                    styles,
+                    media,
+                    diagnostics,
+                    sources,
+                    num_state,
+                )?;
+                let title_pg = sect_pr.title_pg.unwrap_or(false);
+                let (header_footer, header_footer_semantics) = header_footer
+                    .map_or((None, None), |(content, semantics)| {
+                        (Some(content), Some(semantics))
+                    });
+                group_sections.push(paginator::SharedSection {
+                    line_number_style: line_number_context.0,
+                    written_tb_rl_band: sect_pr.text_direction.as_deref() == Some("tbRl"),
+                    continuous: sect_pr.section_type
+                        == Some(rdocx_oxml::shared::ST_SectionType::Continuous),
+                    blocks: Vec::new(),
+                    modern_footnote_layout: input.modern_footnote_layout,
+                    footnote_layout_like_word8: input.footnote_layout_like_word8,
+                    geometry,
+                    header_footer,
+                    header_footer_semantics,
+                    title_pg,
+                    page_number_start: section_page_number_start(sect_pr),
+                    endnotes_at_section_end: sect_pr
+                        .endnote_pr
+                        .as_deref()
+                        .and_then(|policy| policy.pos.as_deref())
+                        .or_else(|| {
+                            input.note_defaults[1]
+                                .as_ref()
+                                .and_then(|policy| policy.pos.as_deref())
+                        })
+                        == Some("sectEnd"),
+                    footnotes_beneath_text: sect_pr
+                        .footnote_pr
+                        .as_deref()
+                        .and_then(|policy| policy.pos.as_deref())
+                        .or_else(|| {
+                            input.note_defaults[0]
+                                .as_ref()
+                                .and_then(|policy| policy.pos.as_deref())
+                        })
+                        == Some("beneathText"),
+                });
+            }
+
+            let notes = if input.footnotes.is_some() {
+                let content_widths: Vec<f64> = group_sections
+                    .iter()
+                    .map(|section| section.geometry.content_width())
+                    .collect();
+                NoteRegistry::build(
+                    input,
+                    styles,
+                    media,
+                    &mut self.font_manager,
+                    num_state,
+                    &content_widths,
+                    diagnostics,
+                    sources,
+                )?
+            } else {
+                NoteRegistry::default()
+            };
+
+            let section_page_number = group_sections[0]
+                .page_number_start
+                .unwrap_or(next_section_page_number);
+
+            let mut pager = paginator::Pager::new_for_lazy_group(
+                &group_sections,
+                media.media(),
+                &notes,
+                &self.font_manager,
+                page_offset + 1,
+                section_page_number,
+                remaining_pages,
+            );
+
+            let mut lazy = LazyGroupBlocks {
+                group_sections: &mut raw_sections[section_index..group_end],
+                group_start: section_index,
+                total_raw_sections,
+                raw_member: 0,
+                blocks: Vec::new(),
+                block_members: Vec::new(),
+                neighbor_keys: Vec::new(),
+                finalized_count: 0,
+                structure_lists: Vec::new(),
+                last_structure_member: None,
+            };
+
+            let mut block_idx = 0usize;
+            while !pager.reached_max_pages() {
+                lazy.ensure_finalized(
+                    self,
+                    block_idx,
+                    input,
+                    styles,
+                    media,
+                    num_state,
+                    diagnostics,
+                    sources,
+                    &mut carried,
+                    &mut body_heading_sources,
+                    &mut structure_builder,
+                    structure_root,
+                )?;
+                if block_idx >= lazy.finalized_count {
+                    break;
+                }
+                if let Some(para) = lazy.blocks[block_idx].paragraph() {
+                    if let Some(frame_pr) = para.frame.as_deref().cloned() {
+                        let mut end_idx = block_idx + 1;
+                        loop {
+                            lazy.ensure_finalized(
+                                self,
+                                end_idx,
+                                input,
+                                styles,
+                                media,
+                                num_state,
+                                diagnostics,
+                                sources,
+                                &mut carried,
+                                &mut body_heading_sources,
+                                &mut structure_builder,
+                                structure_root,
+                            )?;
+                            if end_idx >= lazy.finalized_count {
+                                break;
+                            }
+                            if lazy.blocks[end_idx].page_break_before()
+                                || lazy.blocks[end_idx]
+                                    .paragraph()
+                                    .is_none_or(|next| next.frame.as_deref() != Some(&frame_pr))
+                            {
+                                break;
+                            }
+                            end_idx += 1;
+                        }
+                    } else if para.keep_next && pager.has_content() {
+                        let first_of_chain = !block_idx
+                            .checked_sub(1)
+                            .and_then(|previous| lazy.blocks[previous].paragraph())
+                            .is_some_and(|previous| previous.keep_next);
+                        if first_of_chain {
+                            let content_height = pager.content_height();
+                            let sum_spacing = pager.do_not_use_html_paragraph_auto_spacing();
+                            let mut chain_height = para.content_height();
+                            let mut space_after = para.space_after;
+                            let mut next_idx = block_idx + 1;
+                            loop {
+                                lazy.ensure_finalized(
+                                    self,
+                                    next_idx,
+                                    input,
+                                    styles,
+                                    media,
+                                    num_state,
+                                    diagnostics,
+                                    sources,
+                                    &mut carried,
+                                    &mut body_heading_sources,
+                                    &mut structure_builder,
+                                    structure_root,
+                                )?;
+                                if next_idx >= lazy.finalized_count {
+                                    break;
+                                }
+                                let next = &lazy.blocks[next_idx];
+                                if next.page_break_before() || chain_height > content_height {
+                                    break;
+                                }
+                                let Some(next_para) = next.paragraph() else {
+                                    break;
+                                };
+                                chain_height += if sum_spacing {
+                                    space_after + next_para.space_before
+                                } else {
+                                    space_after.max(next_para.space_before)
+                                };
+                                if next_para.keep_next
+                                    && paginator::forced_page_split(&next_para.lines).is_none()
+                                {
+                                    chain_height += next_para.content_height();
+                                    space_after = next_para.space_after;
+                                    next_idx += 1;
+                                    continue;
+                                }
+                                break;
+                            }
+                        }
+                    }
+                }
+                let member = lazy.block_members[block_idx];
+                let ready = &lazy.blocks[..lazy.finalized_count];
+                let Some(next_idx) = pager.step_block(ready, block_idx, member, &self.font_manager)
+                else {
+                    break;
+                };
+                block_idx = next_idx;
+            }
+
+            let mut group_result = pager.finish_lazy(&self.font_manager);
+            if let Some(mut failure) = group_result.furniture_failure.take() {
+                failure.section += section_index;
+                return Err(LayoutError::Layout(format!(
+                    "section {} page {}: {}",
+                    failure.section + 1,
+                    failure.page,
+                    failure.reason
+                )));
+            }
+
+            if group_end == section_index + 1 {
+                for page in &group_result.pages {
+                    page_sections.push(crate::WordPageSection {
+                        physical_page: page.page_number,
+                        displayed_page: page.displayed_page_number,
+                        section_index,
+                    });
+                }
+            } else {
+                for offset in 0..(group_end - section_index) {
+                    if group_result.reached_max_pages
+                        && !lazy.block_members.contains(&offset)
+                        && offset > 0
+                    {
+                        continue;
+                    }
+                    let body_indices = lazy
+                        .blocks
+                        .iter()
+                        .zip(&lazy.block_members)
+                        .filter(|(_, member)| **member == offset)
+                        .filter_map(|(block, _)| match block {
+                            SharedLayoutBlock::Owned { body_index, .. }
+                            | SharedLayoutBlock::Paragraph { body_index, .. }
+                            | SharedLayoutBlock::Table { body_index, .. } => *body_index,
+                        })
+                        .collect::<std::collections::HashSet<_>>();
+                    let occupied = group_result
+                        .body_fragments
+                        .iter()
+                        .filter(|(index, _)| body_indices.contains(index))
+                        .map(|(_, fragment)| fragment.physical_page)
+                        .collect::<std::collections::HashSet<_>>();
+                    let first = occupied
+                        .iter()
+                        .min()
+                        .copied()
+                        .or_else(|| group_result.pages.first().map(|page| page.page_number));
+                    let last = occupied.iter().max().copied().or(first);
+                    for page in &group_result.pages {
+                        if first
+                            .zip(last)
+                            .is_some_and(|(first, last)| (first..=last).contains(&page.page_number))
+                        {
+                            page_sections.push(crate::WordPageSection {
+                                physical_page: page.page_number,
+                                displayed_page: page.displayed_page_number,
+                                section_index: section_index + offset,
+                            });
+                        }
+                    }
+                }
+            }
+
+            next_section_page_number = group_result
+                .pages
+                .last()
+                .map_or(section_page_number, |page| {
+                    page.displayed_page_number.saturating_add(1)
+                });
+            page_offset += group_result.pages.len();
+            paint.policies.append(&mut group_result.paint.policies);
+            paint.boundaries.append(&mut group_result.paint.boundaries);
+            pages.append(&mut group_result.pages);
+            outlines.append(&mut group_result.outlines);
+            raw_body_fragments.append(&mut group_result.body_fragments);
+            comment_anchors.append(&mut group_result.comment_anchors);
+            sections_meta.extend(group_sections);
+
+            if group_result.reached_max_pages {
+                early_stopped = true;
+                break;
+            }
+            section_index = group_end;
+            if pages.len() >= max_pages && section_index < total_raw_sections {
+                early_stopped = true;
+                break;
+            }
+        }
+
+        if pages.is_empty() {
+            pages.push(PageFrame::new(1, 612.0, 792.0, Vec::new()));
+            paint.policies.push(PaintPolicies::default());
+            paint.boundaries.push(paginator::PagePaintBoundary {
+                behind_end: 0,
+                regular_end: 0,
+                body_front_end: 0,
+                furniture_front_end: 0,
+                elements_len: 0,
+            });
+            page_sections.push(crate::WordPageSection {
+                physical_page: 1,
+                displayed_page: 1,
+                section_index: 0,
+            });
+        }
+        for (index, page) in pages.iter_mut().enumerate() {
+            page.page_number = index + 1;
+        }
+        #[cfg(test)]
+        {
+            self.page_layout_invocations = pages.len();
+        }
+        apply_page_background(&mut pages, &mut paint, input)?;
+        paint.validate(&pages)?;
+        paint.boundaries.clear();
+        for (page, policies) in pages.iter_mut().zip(&mut paint.policies) {
+            mark_remaining_artifacts(&mut page.elements, policies)?;
+        }
+        let mut body_fragments = vec![Vec::new(); input.document.body.content.len()];
+        for (body_index, fragment) in raw_body_fragments {
+            if let Some(fragments) = body_fragments.get_mut(body_index) {
+                fragments.push(fragment);
+            }
+        }
+        Ok(PrefixPaginationOutput {
+            sections: sections_meta,
+            structure: DocumentStructure {
+                root: structure_root,
+                nodes: structure_builder.nodes,
+            },
+            body_heading_sources,
+            page_sections,
+            pages: pages.into_iter().map(Arc::new).collect(),
+            outlines,
+            body_fragments,
+            page_policies: paint.policies,
+            placed_comment_anchors: comment_anchors,
+            early_stopped,
+        })
     }
 
     #[allow(clippy::too_many_arguments)]
@@ -11773,6 +12422,49 @@ struct ListFrame {
     last_item: Option<StructureId>,
 }
 
+fn assign_shared_block_structure(
+    builder: &mut StructureBuilder,
+    block: &mut SharedLayoutBlock,
+    root: StructureId,
+    lists: &mut Vec<ListFrame>,
+) {
+    match block {
+        SharedLayoutBlock::Paragraph {
+            block, semantics, ..
+        } => {
+            lists.clear();
+            let role = block
+                .heading_level
+                .map(|level| StructureRole::Heading(level.min(6) as u8))
+                .unwrap_or(StructureRole::Paragraph);
+            let paragraph_id = builder.add(role, Some(root));
+            semantics.structure_id = Some(paragraph_id);
+            debug_assert!(block.list.is_none());
+            debug_assert!(block.anchored.is_empty());
+        }
+        SharedLayoutBlock::Table {
+            block, semantics, ..
+        } => {
+            lists.clear();
+            assign_shared_table_structure(builder, block, semantics, root);
+        }
+        SharedLayoutBlock::Owned {
+            block, semantics, ..
+        } => match block.as_mut() {
+            LayoutBlock::Paragraph(paragraph) => {
+                assign_owned_paragraph_structure(builder, paragraph, root, lists);
+                if let Some(semantics) = semantics {
+                    semantics.structure_id = paragraph.structure_id;
+                }
+            }
+            LayoutBlock::Table(table) => {
+                lists.clear();
+                assign_owned_table_structure(builder, table, root);
+            }
+        },
+    }
+}
+
 fn assign_shared_document_structure(
     sections: &mut [paginator::SharedSection],
 ) -> DocumentStructure {
@@ -11782,41 +12474,7 @@ fn assign_shared_document_structure(
     for section in sections {
         let mut lists: Vec<ListFrame> = Vec::new();
         for block in &mut section.blocks {
-            match block {
-                SharedLayoutBlock::Paragraph {
-                    block, semantics, ..
-                } => {
-                    lists.clear();
-                    let role = block
-                        .heading_level
-                        .map(|level| StructureRole::Heading(level.min(6) as u8))
-                        .unwrap_or(StructureRole::Paragraph);
-                    let paragraph_id = builder.add(role, Some(root));
-                    semantics.structure_id = Some(paragraph_id);
-                    debug_assert!(block.list.is_none());
-                    debug_assert!(block.anchored.is_empty());
-                }
-                SharedLayoutBlock::Table {
-                    block, semantics, ..
-                } => {
-                    lists.clear();
-                    assign_shared_table_structure(&mut builder, block, semantics, root);
-                }
-                SharedLayoutBlock::Owned {
-                    block, semantics, ..
-                } => match block.as_mut() {
-                    LayoutBlock::Paragraph(paragraph) => {
-                        assign_owned_paragraph_structure(&mut builder, paragraph, root, &mut lists);
-                        if let Some(semantics) = semantics {
-                            semantics.structure_id = paragraph.structure_id;
-                        }
-                    }
-                    LayoutBlock::Table(table) => {
-                        lists.clear();
-                        assign_owned_table_structure(&mut builder, table, root);
-                    }
-                },
-            }
+            assign_shared_block_structure(&mut builder, block, root, &mut lists);
         }
     }
 
@@ -15529,6 +16187,389 @@ fn document_has_ref_projection(input: &LayoutInput) -> bool {
 
 fn document_has_page_ref(input: &LayoutInput, name: &str) -> bool {
     page_ref_id(input, name).is_some()
+}
+
+struct PrefixPaginationOutput {
+    sections: Vec<paginator::SharedSection>,
+    structure: DocumentStructure,
+    body_heading_sources: Vec<SourceNodeId>,
+    page_sections: Vec<crate::WordPageSection>,
+    pages: Vec<Arc<PageFrame>>,
+    outlines: Vec<oxml_layout::OutlineEntry>,
+    body_fragments: Vec<Vec<WordBodyLayoutFragment>>,
+    page_policies: Vec<PaintPolicies>,
+    placed_comment_anchors: Vec<paginator::PlacedCommentAnchor>,
+    early_stopped: bool,
+}
+
+struct RawSection<'a> {
+    items: VecDeque<MainStoryLayoutItem<'a>>,
+    sect_pr: &'a CT_SectPr,
+}
+
+fn split_raw_sections<'a>(
+    items: Vec<MainStoryLayoutItem<'a>>,
+    final_sect_pr: &'a CT_SectPr,
+    revision_view: RevisionView,
+    body: &CT_Body,
+) -> Vec<RawSection<'a>> {
+    let mut sections = Vec::new();
+    let mut current = VecDeque::new();
+    for item in items {
+        let is_joined_skip = matches!(
+            &item,
+            MainStoryLayoutItem::Paragraph(para, path)
+                if revision_view == RevisionView::Accepted
+                    && path.len() == 1
+                    && body.accepted_paragraph_joins_next(path[0])
+                    && para.equations.is_empty()
+                    && para.bookmark_markers.is_empty()
+        );
+        let para_sect_pr = if is_joined_skip {
+            None
+        } else {
+            match &item {
+                MainStoryLayoutItem::Paragraph(para, _) => {
+                    para.properties.as_ref().and_then(|p| p.sect_pr.as_ref())
+                }
+                MainStoryLayoutItem::Table(_, _) => None,
+            }
+        };
+        current.push_back(item);
+        if let Some(sect_pr) = para_sect_pr {
+            sections.push(RawSection {
+                items: std::mem::take(&mut current),
+                sect_pr,
+            });
+        }
+    }
+    sections.push(RawSection {
+        items: current,
+        sect_pr: final_sect_pr,
+    });
+    sections
+}
+
+struct LazyGroupBlocks<'a, 'b> {
+    group_sections: &'b mut [RawSection<'a>],
+    group_start: usize,
+    total_raw_sections: usize,
+    raw_member: usize,
+    blocks: Vec<SharedLayoutBlock>,
+    block_members: Vec<usize>,
+    neighbor_keys: Vec<Option<block::ParagraphNeighborKey>>,
+    finalized_count: usize,
+    structure_lists: Vec<ListFrame>,
+    last_structure_member: Option<usize>,
+}
+
+impl<'a, 'b> LazyGroupBlocks<'a, 'b> {
+    #[allow(clippy::too_many_arguments)]
+    fn produce_one_raw(
+        &mut self,
+        engine: &mut Engine,
+        input: &'a LayoutInput,
+        styles: &'a CT_Styles,
+        media: &MediaRegistry,
+        num_state: &mut NumberingState,
+        diagnostics: &mut Vec<Diagnostic>,
+        sources: Option<&SourceRegistry>,
+        carried: &mut Vec<JoinedParagraphPart<'a>>,
+        body_heading_sources: &mut Vec<SourceNodeId>,
+    ) -> Result<bool> {
+        while self.raw_member < self.group_sections.len() {
+            let sect_pr = self.group_sections[self.raw_member].sect_pr;
+            let Some(item) = self.group_sections[self.raw_member].items.pop_front() else {
+                let global_section = self.group_start + self.raw_member;
+                self.raw_member += 1;
+                if global_section + 1 < self.total_raw_sections
+                    && let Some(numbering) = input.numbering.as_ref()
+                {
+                    num_state.restart_after_section_break(numbering);
+                }
+                continue;
+            };
+            if let Some(block) = engine.prepare_body_item(
+                item,
+                sect_pr,
+                input,
+                styles,
+                media,
+                num_state,
+                diagnostics,
+                sources,
+                carried,
+                body_heading_sources,
+            )? {
+                let key = block::ParagraphNeighborKey::from_block(&block);
+                self.blocks.push(block);
+                self.block_members.push(self.raw_member);
+                self.neighbor_keys.push(key);
+                return Ok(true);
+            }
+        }
+        Ok(false)
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn ensure_finalized(
+        &mut self,
+        engine: &mut Engine,
+        target_idx: usize,
+        input: &'a LayoutInput,
+        styles: &'a CT_Styles,
+        media: &MediaRegistry,
+        num_state: &mut NumberingState,
+        diagnostics: &mut Vec<Diagnostic>,
+        sources: Option<&SourceRegistry>,
+        carried: &mut Vec<JoinedParagraphPart<'a>>,
+        body_heading_sources: &mut Vec<SourceNodeId>,
+        structure_builder: &mut StructureBuilder,
+        structure_root: StructureId,
+    ) -> Result<()> {
+        while self.finalized_count <= target_idx {
+            // Prepare up to finalized_count + 1 so 1-neighbor border/contextual
+            // spacing collapse sees the exact next block in the same section.
+            while self.blocks.len() <= self.finalized_count + 1 {
+                if !self.produce_one_raw(
+                    engine,
+                    input,
+                    styles,
+                    media,
+                    num_state,
+                    diagnostics,
+                    sources,
+                    carried,
+                    body_heading_sources,
+                )? {
+                    break;
+                }
+            }
+            if self.finalized_count >= self.blocks.len() {
+                break;
+            }
+            let idx = self.finalized_count;
+            let member = self.block_members[idx];
+            let prev = idx
+                .checked_sub(1)
+                .filter(|&p| self.block_members[p] == member)
+                .and_then(|p| self.neighbor_keys[p].as_ref());
+            let cur = self.neighbor_keys[idx].as_ref();
+            let next = self
+                .block_members
+                .get(idx + 1)
+                .filter(|&&m| m == member)
+                .and_then(|_| self.neighbor_keys.get(idx + 1).and_then(Option::as_ref));
+            block::apply_shared_border_collapse(&mut self.blocks[idx], prev, cur, next);
+
+            if self.last_structure_member != Some(member) {
+                self.structure_lists.clear();
+                self.last_structure_member = Some(member);
+            }
+            assign_shared_block_structure(
+                structure_builder,
+                &mut self.blocks[idx],
+                structure_root,
+                &mut self.structure_lists,
+            );
+            self.finalized_count += 1;
+        }
+        Ok(())
+    }
+}
+
+/// Whether bounded prefix pagination (`1..=max_pages`) can guarantee exact
+/// parity with full-document layout for `input`.
+pub(crate) fn prefix_pagination_eligible(input: &LayoutInput) -> bool {
+    !input_uses_page_note_restart(input)
+        && !document_has_wrapping_drawing(input)
+        && !input_has_normal_endnotes(input)
+        && !input_has_forward_dependent_fields(input)
+        && !related_stories_use_numbering(input)
+}
+
+fn input_has_normal_endnotes(input: &LayoutInput) -> bool {
+    input.endnotes.as_ref().is_some_and(|notes| {
+        notes
+            .footnotes
+            .iter()
+            .any(|note| note.note_type == rdocx_oxml::footnotes::NoteType::Normal)
+    })
+}
+
+fn input_has_forward_dependent_fields(input: &LayoutInput) -> bool {
+    fn body_paragraphs(body: &CT_Body, accepted: bool) -> Vec<&CT_P> {
+        let mut paragraphs = Vec::new();
+        for item in body_layout_items(body) {
+            match item {
+                MainStoryLayoutItem::Paragraph(paragraph, _) => paragraphs.push(paragraph),
+                MainStoryLayoutItem::Table(table, _) => {
+                    visit_table_paragraphs(table, accepted, &mut |p| paragraphs.push(p));
+                }
+            }
+        }
+        paragraphs
+    }
+
+    let accepted = input.revision_view == RevisionView::Accepted;
+    let mut stories = input_story_paragraphs(input);
+    let initial_stories_len = stories.len();
+    let mut owner = 0;
+    while owner < stories.len() {
+        let mut nested_drawings = Vec::new();
+        let expand_anchor = owner >= initial_stories_len;
+        for paragraph in &stories[owner] {
+            for projected in project_paragraph_runs(paragraph, input.revision_view) {
+                for content in &projected.run.content {
+                    if let RunContent::Field(field) = content {
+                        let mut stack = vec![field];
+                        while let Some(current) = stack.pop() {
+                            let instruction = current.effective_instruction();
+                            if matches!(
+                                instruction.name.as_str(),
+                                "NUMPAGES"
+                                    | "SECTIONPAGES"
+                                    | "PAGEREF"
+                                    | "TOC"
+                                    | "INDEX"
+                                    | "TOA"
+                                    | "BIBLIOGRAPHY"
+                                    | "STYLEREF"
+                            ) || (instruction.name == "REF"
+                                && ["n", "r", "w", "p"]
+                                    .into_iter()
+                                    .any(|switch| field_has_switch(&instruction, switch)))
+                            {
+                                return true;
+                            }
+                            stack.extend(
+                                current
+                                    .all_nested_fields_in_source_order()
+                                    .into_iter()
+                                    .rev(),
+                            );
+                        }
+                    }
+                    if let RunContent::Drawing(drawing) = content {
+                        if let Some(shape) = drawing
+                            .inline
+                            .as_ref()
+                            .and_then(|inline| inline.shape.as_ref())
+                        {
+                            nested_drawings.push(shape.text_body.as_ref().map_or_else(
+                                || shape.text.iter().collect(),
+                                |body| body_paragraphs(body, accepted),
+                            ));
+                        }
+                        if expand_anchor
+                            && let Some(shape) = drawing
+                                .anchor
+                                .as_ref()
+                                .and_then(|anchor| anchor.shape.as_ref())
+                        {
+                            nested_drawings.push(shape.text_body.as_ref().map_or_else(
+                                || shape.text.iter().collect(),
+                                |body| body_paragraphs(body, accepted),
+                            ));
+                        }
+                    }
+                }
+                for drawing in &projected.run.alt_drawings {
+                    if let Some(shape) = drawing
+                        .inline
+                        .as_ref()
+                        .and_then(|inline| inline.shape.as_ref())
+                    {
+                        nested_drawings.push(shape.text_body.as_ref().map_or_else(
+                            || shape.text.iter().collect(),
+                            |body| body_paragraphs(body, accepted),
+                        ));
+                    }
+                    if expand_anchor
+                        && let Some(shape) = drawing
+                            .anchor
+                            .as_ref()
+                            .and_then(|anchor| anchor.shape.as_ref())
+                    {
+                        nested_drawings.push(shape.text_body.as_ref().map_or_else(
+                            || shape.text.iter().collect(),
+                            |body| body_paragraphs(body, accepted),
+                        ));
+                    }
+                }
+            }
+        }
+        stories.extend(nested_drawings);
+        owner += 1;
+    }
+    false
+}
+
+fn related_stories_use_numbering(input: &LayoutInput) -> bool {
+    let paragraph_uses_numbering = |paragraph: &CT_P| {
+        let direct = paragraph.properties.as_ref();
+        if direct.and_then(|p| p.num_id).is_some() {
+            return true;
+        }
+        let style_id = direct.and_then(|p| p.style_id.as_deref());
+        style_resolver::resolve_paragraph_properties(style_id, &input.styles)
+            .num_id
+            .is_some()
+    };
+    let accepted = input.revision_view == RevisionView::Accepted;
+    let body_uses_numbering = |body: &CT_Body| {
+        let mut found = false;
+        for item in body_layout_items(body) {
+            match item {
+                MainStoryLayoutItem::Paragraph(p, _) => found |= paragraph_uses_numbering(p),
+                MainStoryLayoutItem::Table(t, _) => {
+                    visit_table_paragraphs(t, accepted, &mut |p| {
+                        found |= paragraph_uses_numbering(p);
+                    });
+                }
+            }
+            if found {
+                return true;
+            }
+        }
+        false
+    };
+    for (header, parts) in [(true, &input.headers), (false, &input.footers)] {
+        for (id, part) in parts {
+            let story = if header {
+                WordStory::Header {
+                    relationship_id: id.clone(),
+                }
+            } else {
+                WordStory::Footer {
+                    relationship_id: id.clone(),
+                }
+            };
+            if let Some(body) = input.story_bodies.get(&story) {
+                if body_uses_numbering(body) {
+                    return true;
+                }
+            } else if part.paragraphs.iter().any(paragraph_uses_numbering) {
+                return true;
+            }
+        }
+    }
+    if let Some(footnotes) = input.footnotes.as_ref() {
+        for note in &footnotes.footnotes {
+            if note.note_type != rdocx_oxml::footnotes::NoteType::Normal {
+                continue;
+            }
+            let story = WordStory::Footnote { id: note.id };
+            if let Some(body) = input.story_bodies.get(&story) {
+                if body_uses_numbering(body) {
+                    return true;
+                }
+            } else if note.paragraphs.iter().any(paragraph_uses_numbering) {
+                return true;
+            }
+        }
+    }
+    false
 }
 
 /// Visit every paragraph of the main story. The accepted view leaves out the
@@ -43883,6 +44924,395 @@ mod tests {
             fp_pos,
             paragraph_fingerprint(&edited_base),
             "base edit must invalidate fingerprint"
+        );
+    }
+
+    #[test]
+    fn fx420_prefix_pagination_prepares_only_needed_blocks_and_matches_full_layout() {
+        let mut doc = CT_Document::new();
+        for idx in 0..60 {
+            let mut p = CT_P::new();
+            if idx > 0 {
+                p.properties = Some(rdocx_oxml::properties::CT_PPr {
+                    page_break_before: Some(true),
+                    ..Default::default()
+                });
+            }
+            p.runs.push(CT_R::new(&format!(
+                "FX420 body page {} paragraph text.",
+                idx + 1
+            )));
+            doc.body
+                .content
+                .push(std::sync::Arc::new(BodyContent::Paragraph(Box::new(p))));
+        }
+        let input = LayoutInput {
+            sequence_snapshot: None,
+            document: doc,
+            automatic_hyphenation: false,
+            default_tab_stop: None,
+            clamp_tabs_past_margin: false,
+            legacy_table_positioning: false,
+            modern_footnote_layout: false,
+            footnote_layout_like_word8: false,
+            mirror_margins: false,
+            gutter_at_top: false,
+            do_not_use_html_paragraph_auto_spacing: false,
+            math_properties: None,
+            note_defaults: [None, None],
+            revision_view: RevisionView::Accepted,
+            revision_style: RevisionStyle::Plain,
+            styles: CT_Styles::default(),
+            numbering: None,
+            story_part_names: HashMap::new(),
+            story_bodies: HashMap::new(),
+            headers: HashMap::new(),
+            footers: HashMap::new(),
+            images: HashMap::new(),
+            charts: HashMap::new(),
+            chart_theme: oxml_drawing::theme::CT_OfficeStyleSheet::office_default(),
+            chart_color_map: oxml_drawing::color::ColorMap::default(),
+            core_properties: None,
+            hyperlink_urls: HashMap::new(),
+            footnotes: None,
+            endnotes: None,
+            theme: None,
+            fonts: Vec::new(),
+            embedded_fonts: Vec::new(),
+        };
+
+        assert!(prefix_pagination_eligible(&input));
+
+        let mut full_engine = Engine::new_deterministic().unwrap();
+        let full = full_engine.layout(&input).unwrap();
+        let full_prepared = full_engine.last_prepared_blocks;
+        assert_eq!(full.pages.len(), 60);
+        assert_eq!(full_prepared, 60);
+        assert!(!full_engine.last_layout_truncated());
+
+        let mut prefix1_engine = Engine::new_deterministic().unwrap();
+        let prefix1 = prefix1_engine.layout_up_to(&input, Some(1)).unwrap();
+        assert_eq!(prefix1.pages.len(), 1);
+        assert!(prefix1_engine.last_layout_truncated());
+        assert!(
+            prefix1_engine.last_prepared_blocks <= 4,
+            "page-1 early stop must prepare only a tiny prefix of blocks, got {}",
+            prefix1_engine.last_prepared_blocks
+        );
+        assert_eq!(
+            format!("{:?}", prefix1.pages[0]),
+            format!("{:?}", full.pages[0])
+        );
+
+        let mut prefix3_engine = Engine::new_deterministic().unwrap();
+        let prefix3 = prefix3_engine.layout_up_to(&input, Some(3)).unwrap();
+        assert_eq!(prefix3.pages.len(), 3);
+        assert!(prefix3_engine.last_layout_truncated());
+        assert!(
+            prefix3_engine.last_prepared_blocks <= 6,
+            "page-3 early stop must prepare only a tiny prefix of blocks, got {}",
+            prefix3_engine.last_prepared_blocks
+        );
+        for i in 0..3 {
+            assert_eq!(
+                format!("{:?}", prefix3.pages[i]),
+                format!("{:?}", full.pages[i])
+            );
+        }
+
+        // Requesting beyond document length finishes normally without truncation.
+        let mut beyond_engine = Engine::new_deterministic().unwrap();
+        let beyond = beyond_engine.layout_up_to(&input, Some(200)).unwrap();
+        assert_eq!(beyond.pages.len(), 60);
+        assert!(!beyond_engine.last_layout_truncated());
+    }
+
+    #[test]
+    fn fx420_prefix_pagination_eligibility_and_fallback_rules() {
+        let make_input = |footer_field: Option<&str>,
+                          body_field: Option<&str>,
+                          with_endnote: bool| {
+            let mut doc = CT_Document::new();
+            for idx in 0..5 {
+                let mut p = CT_P::new();
+                if idx > 0 {
+                    p.properties = Some(rdocx_oxml::properties::CT_PPr {
+                        page_break_before: Some(true),
+                        ..Default::default()
+                    });
+                }
+                p.runs.push(CT_R::new(&format!("Page {} body", idx + 1)));
+                if idx == 0
+                    && let Some(instr) = body_field
+                {
+                    p.runs.push(CT_R {
+                        properties: None,
+                        content: vec![RunContent::Field(rdocx_oxml::text::Field::new(instr, "0"))],
+                        extra_xml: Vec::new(),
+                        extra_xml_positions: Vec::new(),
+                        alt_drawings: Vec::new(),
+                    });
+                }
+                doc.body
+                    .content
+                    .push(std::sync::Arc::new(BodyContent::Paragraph(Box::new(p))));
+            }
+            let mut sect_pr = CT_SectPr::default_letter();
+            let mut footers = HashMap::new();
+            if let Some(instr) = footer_field {
+                sect_pr
+                    .footer_refs
+                    .push(rdocx_oxml::header_footer::HdrFtrRef {
+                        hdr_ftr_type: rdocx_oxml::header_footer::HdrFtrType::Default,
+                        rel_id: "rIdFtr1".to_owned(),
+                    });
+                let mut fp = CT_P::new();
+                fp.runs.push(CT_R {
+                    properties: None,
+                    content: vec![RunContent::Field(rdocx_oxml::text::Field::new(instr, "0"))],
+                    extra_xml: Vec::new(),
+                    extra_xml_positions: Vec::new(),
+                    alt_drawings: Vec::new(),
+                });
+                let mut ftr = rdocx_oxml::header_footer::CT_HdrFtr::new();
+                ftr.paragraphs.push(fp);
+                footers.insert("rIdFtr1".to_owned(), ftr);
+            }
+            doc.body.sect_pr = Some(sect_pr);
+            let endnotes = with_endnote.then(|| rdocx_oxml::footnotes::CT_Footnotes {
+                footnotes: vec![rdocx_oxml::footnotes::CT_Footnote {
+                    id: 1,
+                    note_type: rdocx_oxml::footnotes::NoteType::Normal,
+                    paragraphs: vec![CT_P {
+                        runs: vec![CT_R::new("Endnote text")],
+                        ..CT_P::new()
+                    }],
+                }],
+            });
+            LayoutInput {
+                sequence_snapshot: None,
+                document: doc,
+                automatic_hyphenation: false,
+                default_tab_stop: None,
+                clamp_tabs_past_margin: false,
+                legacy_table_positioning: false,
+                modern_footnote_layout: false,
+                footnote_layout_like_word8: false,
+                mirror_margins: false,
+                gutter_at_top: false,
+                do_not_use_html_paragraph_auto_spacing: false,
+                math_properties: None,
+                note_defaults: [None, None],
+                revision_view: RevisionView::Accepted,
+                revision_style: RevisionStyle::Plain,
+                styles: CT_Styles::default(),
+                numbering: None,
+                story_part_names: HashMap::new(),
+                story_bodies: HashMap::new(),
+                headers: HashMap::new(),
+                footers,
+                images: HashMap::new(),
+                charts: HashMap::new(),
+                chart_theme: oxml_drawing::theme::CT_OfficeStyleSheet::office_default(),
+                chart_color_map: oxml_drawing::color::ColorMap::default(),
+                core_properties: None,
+                hyperlink_urls: HashMap::new(),
+                footnotes: None,
+                endnotes,
+                theme: None,
+                fonts: Vec::new(),
+                embedded_fonts: Vec::new(),
+            }
+        };
+
+        // Plain PAGE / SECTION fields stay eligible for early stop (C3).
+        let page_only = make_input(Some("PAGE"), Some("SECTION"), false);
+        assert!(prefix_pagination_eligible(&page_only));
+        let mut engine = Engine::new_deterministic().unwrap();
+        let page1 = engine.layout_up_to(&page_only, Some(1)).unwrap();
+        assert_eq!(page1.pages.len(), 1);
+        assert!(engine.last_layout_truncated());
+
+        // Forward-dependent fields and endnotes trigger automatic fallback.
+        for (label, input) in [
+            ("NUMPAGES", make_input(Some("NUMPAGES"), None, false)),
+            (
+                "SECTIONPAGES",
+                make_input(Some("SECTIONPAGES"), None, false),
+            ),
+            ("PAGEREF", make_input(None, Some("PAGEREF bm1"), false)),
+            ("TOC", make_input(None, Some("TOC \\o \"1-3\""), false)),
+            (
+                "STYLEREF",
+                make_input(Some("STYLEREF Heading1"), None, false),
+            ),
+            ("REF \\p", make_input(None, Some("REF bm1 \\p"), false)),
+            ("endnote", make_input(None, None, true)),
+        ] {
+            assert!(
+                !prefix_pagination_eligible(&input),
+                "{label} must disable bounded prefix early-stop"
+            );
+        }
+
+        // NUMPAGES fallback produces all 5 pages and renders "5" on page 1.
+        let numpages_input = make_input(Some("NUMPAGES"), None, false);
+        let mut fallback_engine = Engine::new_deterministic().unwrap();
+        let res = fallback_engine
+            .layout_up_to(&numpages_input, Some(1))
+            .unwrap();
+        assert_eq!(res.pages.len(), 5);
+        assert!(!fallback_engine.last_layout_truncated());
+        let mut page1_text = String::new();
+        oxml_layout::walk(&res.pages[0].elements, &mut |el, _| {
+            if let PositionedElement::Text(r) = el {
+                page1_text.push_str(&r.text);
+            }
+        });
+        assert!(
+            page1_text.contains('5'),
+            "NUMPAGES fallback must render exact total page count 5, got {page1_text:?}"
+        );
+
+        // D1: Nested anchored shape inside an inline textbox containing NUMPAGES disables early stop.
+        let nested_xml = br#"<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:wps="http://schemas.microsoft.com/office/word/2010/wordprocessingShape"><w:body><w:p><w:r><w:drawing><wp:inline><wp:extent cx="914400" cy="457200"/><wp:docPr id="1" name="OuterInline"/><a:graphic><a:graphicData uri="http://schemas.microsoft.com/office/word/2010/wordprocessingShape"><wps:wsp><wps:spPr><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></wps:spPr><wps:txbx><w:txbxContent><w:p><w:r><w:drawing><wp:anchor distT="0" distB="0" distL="0" distR="0" simplePos="0" relativeHeight="0" behindDoc="0" locked="0" layoutInCell="1" allowOverlap="1"><wp:simplePos x="0" y="0"/><wp:positionH relativeFrom="margin"><wp:posOffset>0</wp:posOffset></wp:positionH><wp:positionV relativeFrom="paragraph"><wp:posOffset>0</wp:posOffset></wp:positionV><wp:extent cx="457200" cy="228600"/><wp:wrapNone/><wp:docPr id="2" name="InnerAnchor"/><a:graphic><a:graphicData uri="http://schemas.microsoft.com/office/word/2010/wordprocessingShape"><wps:wsp><wps:spPr><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></wps:spPr><wps:txbx><w:txbxContent><w:p><w:fldSimple w:instr="NUMPAGES"><w:r><w:t>0</w:t></w:r></w:fldSimple></w:p></w:txbxContent></wps:txbx></wps:wsp></a:graphicData></a:graphic></wp:anchor></w:drawing></w:r></w:p></w:txbxContent></wps:txbx></wps:wsp></a:graphicData></a:graphic></wp:inline></w:drawing></w:r></w:p></w:body></w:document>"#;
+        let nested_doc = CT_Document::from_xml(nested_xml).unwrap();
+        let mut nested_input = make_input(None, None, false);
+        nested_input.document = nested_doc;
+        assert!(
+            !prefix_pagination_eligible(&nested_input),
+            "NUMPAGES inside anchored shape nested in inline textbox must disable early stop"
+        );
+
+        // D2: Continuous multi-section group stopping early on page 1 must not attribute
+        // unreached trailing continuous sections to page 1 in page_sections.
+        let mut cont_doc = CT_Document::new();
+        for idx in 0..4 {
+            let mut p = CT_P::new();
+            let mut ppr = rdocx_oxml::properties::CT_PPr::default();
+            if idx > 0 {
+                ppr.page_break_before = Some(true);
+            }
+            if idx == 2 {
+                ppr.sect_pr = Some(CT_SectPr::default_letter());
+            }
+            p.properties = Some(ppr);
+            p.runs
+                .push(CT_R::new(&format!("Continuous section page {}", idx + 1)));
+            cont_doc
+                .body
+                .content
+                .push(std::sync::Arc::new(BodyContent::Paragraph(Box::new(p))));
+        }
+        let mut final_cont = CT_SectPr::default_letter();
+        final_cont.section_type = Some(rdocx_oxml::shared::ST_SectionType::Continuous);
+        cont_doc.body.sect_pr = Some(final_cont);
+        let mut cont_input = make_input(None, None, false);
+        cont_input.document = cont_doc;
+        let mut cont_engine = Engine::new_deterministic().unwrap();
+        let cont_res = crate::layout_document_with_reusable_engine_up_to(
+            &mut cont_engine,
+            &cont_input,
+            Some(1),
+        )
+        .unwrap();
+        assert!(cont_res.is_truncated());
+        assert_eq!(cont_res.layout.pages.len(), 1);
+        assert_eq!(
+            cont_res.page_sections().len(),
+            1,
+            "unreached trailing continuous section must not be attributed to page 1: {:?}",
+            cont_res.page_sections()
+        );
+        assert_eq!(cont_res.page_sections()[0].section_index, 0);
+    }
+
+    #[test]
+    fn fx420_prefix_pagination_border_collapse_and_keep_next_at_page_boundary() {
+        let border_edge = rdocx_oxml::borders::CT_BorderEdge {
+            val: rdocx_oxml::shared::ST_Border::Single,
+            sz: Some(8),
+            space: Some(4),
+            color: Some("224466".to_owned()),
+            extra_attributes: Vec::new(),
+            source_xml: None,
+        };
+        let borders = rdocx_oxml::borders::CT_PBdr {
+            top: Some(border_edge.clone()),
+            bottom: Some(border_edge.clone()),
+            left: Some(border_edge.clone()),
+            right: Some(border_edge),
+            between: None,
+            bar: None,
+        };
+        let mut doc = CT_Document::new();
+        for idx in 0..80 {
+            let mut p = CT_P::new();
+            p.properties = Some(rdocx_oxml::properties::CT_PPr {
+                borders: Some(Box::new(borders.clone())),
+                keep_next: Some(idx % 7 == 0),
+                contextual_spacing: Some(true),
+                space_before: Some(rdocx_oxml::units::Twips(120)),
+                space_after: Some(rdocx_oxml::units::Twips(120)),
+                ..Default::default()
+            });
+            p.runs.push(CT_R::new(&format!(
+                "Bordered paragraph {idx} with enough text to wrap across multiple lines and cross page boundaries cleanly."
+            )));
+            doc.body
+                .content
+                .push(std::sync::Arc::new(BodyContent::Paragraph(Box::new(p))));
+        }
+        let input = LayoutInput {
+            sequence_snapshot: None,
+            document: doc,
+            automatic_hyphenation: false,
+            default_tab_stop: None,
+            clamp_tabs_past_margin: false,
+            legacy_table_positioning: false,
+            modern_footnote_layout: false,
+            footnote_layout_like_word8: false,
+            mirror_margins: false,
+            gutter_at_top: false,
+            do_not_use_html_paragraph_auto_spacing: false,
+            math_properties: None,
+            note_defaults: [None, None],
+            revision_view: RevisionView::Accepted,
+            revision_style: RevisionStyle::Plain,
+            styles: CT_Styles::default(),
+            numbering: None,
+            story_part_names: HashMap::new(),
+            story_bodies: HashMap::new(),
+            headers: HashMap::new(),
+            footers: HashMap::new(),
+            images: HashMap::new(),
+            charts: HashMap::new(),
+            chart_theme: oxml_drawing::theme::CT_OfficeStyleSheet::office_default(),
+            chart_color_map: oxml_drawing::color::ColorMap::default(),
+            core_properties: None,
+            hyperlink_urls: HashMap::new(),
+            footnotes: None,
+            endnotes: None,
+            theme: None,
+            fonts: Vec::new(),
+            embedded_fonts: Vec::new(),
+        };
+
+        let mut full_engine = Engine::new_deterministic().unwrap();
+        let full = full_engine.layout(&input).unwrap();
+        assert!(full.pages.len() >= 3);
+
+        let mut prefix_engine = Engine::new_deterministic().unwrap();
+        let prefix = prefix_engine.layout_up_to(&input, Some(2)).unwrap();
+        assert_eq!(prefix.pages.len(), 2);
+        assert!(prefix_engine.last_layout_truncated());
+        assert_eq!(
+            format!("{:?}", prefix.pages[0]),
+            format!("{:?}", full.pages[0])
+        );
+        assert_eq!(
+            format!("{:?}", prefix.pages[1]),
+            format!("{:?}", full.pages[1])
         );
     }
 }

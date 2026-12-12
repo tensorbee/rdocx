@@ -3717,3 +3717,33 @@ PDF and raster rendering unless an explicit field update replaces it.
 `render_thumbnail_grid_from_layout` composite laid-out document pages into
 deterministic PNG contact-sheet grids with configurable `cols` by `rows`
 tiling, subtle borders and bundled-font `Page N` labels underneath each tile.
+
+## Word pagination and bounded page-range rendering
+
+When a caller requests an explicit bounded page range (through
+`rdocx-layout` `Engine::layout_up_to`, `Document::render_pages`,
+`rdocx render --page` / `--pages`, `rdocx thumbnail --pages`, or Python
+`Document.render_pages` / `render_thumbnail_grid`), `rdocx-layout` computes
+`max_pages` from the highest requested page and runs lazy block preparation
+with early-stop pagination whenever the document is eligible.
+
+The conservative eligibility precheck inspects every rendered story (body,
+headers, footers, footnotes, endnotes, and anchored or inline shape textboxes,
+including nested fields) and falls back automatically to full-document layout
+when any of the following is present:
+
+- Forward-dependent fields: `NUMPAGES`, `SECTIONPAGES`, `PAGEREF`, `TOC`,
+  `INDEX`, `TOA`, `BIBLIOGRAPHY`, `STYLEREF`, or `REF` with `\n`, `\r`, `\w`
+  or `\p` switches. Plain `PAGE` and `SECTION` fields remain eligible.
+- Normal endnotes, page-restarted notes (`eachPage`), wrapping drawings or
+  floating tables, or list numbering inside headers, footers or footnotes.
+
+When eligible, the paginator prepares only the sections and body blocks needed
+through page `max_pages` (preserving exact one-neighbor border-group collapse,
+`w:contextualSpacing`, `keep_next` lookahead chains and `w:framePr` runs) and
+stops immediately once page `max_pages` is finalized. Pages `1..=max_pages`
+match full-document layout and raster pixels byte-for-byte. Truncated prefix
+layouts never populate the full-document cache on `Document`. Requests whose
+`max_pages` exceeds the document's true page count naturally reach document end
+without truncating and preserve existing out-of-range error reporting. Full
+layout (`max_pages: None`) executes unchanged.
