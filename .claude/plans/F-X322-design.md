@@ -633,3 +633,35 @@ the R6 prediction for both first baseline and pitch. Their first values
 are 23.28 and 46.56 pt. Their measured pitches are 29.747368 and 59.493333
 pt against 29.7421875 and 59.484375 pt. This separate R6 check preserves
 the original D5 failure on its R0 probe.
+
+### Signed extents and an omitted family, 2026-12-12
+
+R6 redistributes a fixed line height. Apply its equality result only when
+the resulting above-baseline extent (hhea ascender plus signed line gap)
+and the resulting below-baseline extent (negated hhea descender, as in the
+existing producer) are both at least zero. Keep the original Windows split
+when either final extent is negative. The existing Word line builder takes
+nonnegative maxima separately. Feeding it a negative extent changes
+pitch. The public producer continues to accept the same font bytes.
+
+The three-paragraph Native render of checksum-correct caller fonts
+exercised this boundary with the real Word line builder. Windows
+(850, 350) and hhea (1000, -300, -100) have realizable extents. The
+signed gap moves the first baseline from 81.96094 to 82.546875 pt and
+preserves the 14.0625 pt pitch. Windows (900, 300) and hhea
+(500, 100, 800) gave a negative descent. Windows (950, 400) and hhea
+(500, -1500, -650) gave a negative ascent. Unconditional R6 increased
+the respective pitches from 14.0625 to 15.234375 pt and from 15.820315
+to 17.578125 pt. Require the old pitch and Windows split on those two
+controls, and the R6 baseline and old pitch on the first control.
+The input DOCX has SHA256
+`3dda9225531c7e2a9b0fd0942e52bb130a57082c7c9a1362fcac78104cc72950`.
+This feasibility check preserves the signed-gap case and the A6 pitch
+contract. It changes none of the 80 measured Word decision pages.
+
+For A8 preserve the distinction between an omitted family and an explicit
+Arial request through the resolution cache. With document-embedded Carlito
+registered as Arial, the explicit request qualifies for the embedded
+face's split. The omitted request keeps the Windows split. Exercise both
+request orders and ceiling reuse. Preserve existing explicit-family aliases
+and caller-byte rules. No public API change is needed for either boundary.
