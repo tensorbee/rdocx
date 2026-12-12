@@ -4083,3 +4083,49 @@ INT selects the complete bounded verifier contract in .claude/scratch/F-X394-cur
 Use the actual same-document direct-owner API plus a unique complete canonical original raw P/table occurrence join, retaining distinct facade q, modeled m and raw r coordinates. Original ordinals, integer removal calls and all ten operations remain unchanged. Insert/remove/duplicate/fresh/reopen expectations use the independently predicted ledgers and source-proven splice laws. Append uses the qualified unique last direct P/table anchor and the independently proved zero/three-subtree suffix for the two fixed complete inputs. Do not derive an expected result from the returned API value, retarget an original call, discard unknown nodes or weaken preservation and held-handle checks. Missing or ambiguous joins remain qualification failures.
 
 The two leading-space note-oracle literals in preparation3 are separately source-reviewed by Root at .claude/reviews/F-X394-A12-marker-space-Root-pass1-20261205.md. They reflect the real marker then space then supplied-text constructor and introduce no general whitespace exception. The executable subject successor must preserve every other original input, call, control, strict raw oracle, first-error and timing obligation. Actual coherent release-artifact qualification, owner/removal availability, current rebasing, save/reopen, held lifetimes and both genuine control results remain required. The five-millisecond and relative latency rule remain unadopted until the existing genuine baseline protocol completes. The sole plan remains draft and no claim or product-source grant follows.
+
+## A12 held Python handles on insertion, removal and append
+
+Use the published operation's revision contract when checking a handle held
+across an edit. `Paragraph.insert_paragraph_before` resolves its actual
+body owner and delegates to `Document.insert_paragraph`. Both the local
+splice and the full candidate path publish a conservative revision. A
+successful insertion retires preexisting paragraph, run and table handles.
+This includes the target, its unaffected neighbor and the handle returned by
+a previous successful insertion. On the next use, assert the typed
+`StaleElementError` and the name of the first committing operation that
+invalidated that handle. The current insertion's returned paragraph is
+live. Removal likewise retires a previously held owner under the published
+`Document.remove_content` revision. A failed or out-of-range mutation must
+preserve the old handle and document at its existing contract boundary.
+The tracked controls are `test_conservative_retires_all_scopes` and
+`test_failed_splice_publishes_nothing` in the binding's `test_core.py`.
+
+Check fresh and reopened paragraphs, tables, effects and direct physical
+coordinates independently against the precomputed occurrence ledger. Checking
+a fresh owner does not discharge any assertion on a preexisting handle. The
+older diagnostic's demand that a pre-insertion neighbor remain live failed
+on both issue files. The causal stale assertions above preserve the existing
+user-facing operation on each file and supersede only that contradictory
+lifetime expectation. Apply the corresponding conservative rule to the
+existing removal control. Preserve all other effect and ownership checks.
+
+For append, retain the positive promise in `test_append_keeps_eligible_owners`.
+Check the actual returned paragraph and the eligible held paragraph and
+table, then obtain the run again from the held paragraph and read its XML.
+Keep a separately held run from before append and check its own causal
+revision under the original contract for that owner. On these two inputs the
+retained first run reported the first `Document.add_paragraph` revision,
+while the new run obtained from the held paragraph remained readable. Keep
+both observations. A successful getter is insufficient to identify which
+publication path ran. The untimed debug comparison must observe the actual
+local splice or fallback and its work for each of the three original calls.
+
+The unchanged raw subtrees, the ten unmodified reporter calls and their
+original arguments, distinct facade, model and physical coordinates, three
+successive calls per row, no-edit comparison, separate open and save, and
+both full inputs remain required. Keep every observed unrelated raw change
+as a failed preservation case. Record the source and artifact for every
+result. The current design still needs a qualified release artifact, both
+local controls and the pre-repair latency policy. No elapsed measurements
+or threshold follow from this lifetime decision.
