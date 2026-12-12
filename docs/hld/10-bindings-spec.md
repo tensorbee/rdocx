@@ -5880,8 +5880,25 @@ gap between text cores closes their spans before its bytes and opens new spans
 after them. Whitespace inside one text core or code span retains its existing
 content and formatting. Native Markdown import recognizes only these exact paired inline forms under its container and failure-priority rules. It also reads exact lowercase inline `<br>` in headings and body or chart table cells, outside image alternate text, as a native line break. Other raw spellings, body paragraphs, chart titles and block HTML retain their existing diagnostics. Original budgets, source ranges, paired-tag stack and cut priority, image handling and template atomicity still apply. A heading keeps a `#` run it ends
 with, and a list item drops a page break it starts with, so it stays a list
-item. Dollar math, bare autolinks, definition lists and superscript are
-outside the target dialect.
+item. Supported run-owned ruby annotations are written in literal reading
+notation as base text followed by one ASCII space and parenthesized annotation
+text, `BASE (READING)`. Empty emitted annotation omits the space and
+parentheses, empty emitted base with nonempty annotation writes `(READING)`
+without a leading space, both empty emit nothing, and annotation whitespace is
+not trimmed by ruby projection before existing container normalization. Ruby
+base and annotation runs preserve inherited outer marks and explicit child
+overrides, with delimiters inheriting the containing run marks and obeying the
+existing nonempty-gap, flanking and escaping rules. Physical code-run
+boundaries, outer code spans, entity reference lookahead and hyperlink
+containment observe the same emitted reading form without generating raw ruby
+HTML or reviving superseded cached ruby text. Admitted fields inside ruby or
+ruby inside field results share the current field-display preparation and
+effective semantic fallback policy. Preformatted and quoted preformatted
+paragraphs write raw ruby reading text before fencing while preserving existing
+raw block source kinds and unrelated no-ruby field visibility. Unsupported raw
+ruby subtrees, plain text extraction, HTML ruby representation and layout
+geometry remain outside this Markdown projection. Dollar math, bare autolinks,
+definition lists and superscript are outside the target dialect.
 
 The ordinary Rust-only `rdocx_html::ChartTable` owns optional title, category
 strings and named numeric series. `rows` returns an empty-corner header and rows

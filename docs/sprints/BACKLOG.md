@@ -924,7 +924,7 @@ HLD14 contract before adopting contributor changes.
 | F-X342 | Write retained run content without redundant namespace declarations | S96.1 | S | done |
 | F-X343 | Rebuild tables of contents, generated tables and the bibliography style in parts that start with a byte order mark | S96.1 | S | done |
 | F-X344 | Import the inline HTML emphasis that Markdown conversion writes | S96.1 | S | done |
-| F-X345 | Write ruby text in Markdown conversion | S96.2 | S | pending |
+| F-X345 | Write ruby text in Markdown conversion | S96.2 | S | done |
 | F-X346 | Expand template ranges that hold legacy form fields | S96.2 | S | pending |
 | F-X347 | Keep settings children in the Word namespace under a group that rebinds w | S96.1 | S | done |
 | F-X348 | Leave external hyperlink anchors unrenamed in template ranges and rich merge | S96.1 | S | done |
