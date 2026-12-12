@@ -4390,3 +4390,48 @@ experiment's whole XML scans, comparisons and temporary buffer copies
 were diagnostic only. Its output edits and measured compaction provide
 controls for the final emitted coordinates. The original full installed
 release subject and added work evidence remain due.
+
+### Observed dispatch and the narrow two-path successor
+
+The Taylor row install and the writer serving the actual XML splice
+both selected the same eight cached child blocks, at body slots 411,
+429, 433, 437, 441, 446, 450 and 456. The section at slot 9 and the
+last bold supplier at slot 474 came from the plain item writer.
+The ordinary opening had produced all ten through that writer. Capture
+and store their real emitted spans there for later exact cache hits.
+
+The replacement copied the original prefix and suffix around its
+actual byte splice. The root-declaration step retained the whole
+post-splice part. Its actual setter used the existing full-input read
+fallback and installed the returned model. The final flush retained
+that part. The row path installed the winning assembled writer output
+with no later namespace rewrite. Neither subject reached a grouped
+item or whole fallback writer for these ten suppliers.
+
+The bounded successor uses one opt-in read with two actual modes.
+An original byte-opened Word document records opaque current body
+source observations through the existing parse and preserves its
+independently requested namespace and section-order outcomes.
+The copied-range mode confirms exact accepted direct-child positions
+through the actual retained setter fallback, after its existing root
+binding, declaration and scope steps. It supplies current occurrences
+for handback and grants no new original lexical source facts.
+Both modes preserve the old outer error and observation order.
+
+Use one observed plain item writer. Keep its emitted bytes and
+separate optional output result. Return a position for each actual
+surviving value with its original supplier identity. Identify section
+reference positions from their actual family and index, independently
+of the canonical order decision. Carry those positions through the
+existing block cache, physical assembly and winning namespace replay
+or retained copy. Wrong, relocated, stale, or equal replacement
+owners provide no evidence. A real optional failure stops observation
+and preserves the established mandatory error path. Its incomplete
+evidence explicitly fails the bounded prototype qualification.
+
+The next disposable proof implements only those two read modes and
+the plain item writer receipt. Verify the actual cached/retained
+handoff and both unrelated-package comparisons. Keep the earlier
+two independent publication axes, exact emitted positions, and
+additional work measurements. Broader writer routes and the ordinary
+installed release subject retain their own remaining qualification.
