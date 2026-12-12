@@ -712,10 +712,17 @@ spacing places rich text on the Word baseline at 0.8 of the largest run em for
 the line.
 
 By default, other Word lines on the rich and Latin-only paths use the
-existing Word metric policy. Each run takes the metrics Windows reports for its
-font: the OS/2 `usWinAscent` and `usWinDescent`, plus the external leading, the
-part of the `hhea` line gap the Windows extent does not already cover, which
-Word puts above the ascent. A face that sets `USE_TYPO_METRICS` is measured on
+Word metric policy. The Windows branch starts with the OS/2 Windows ascent
+and descent plus external leading. An explicit request that resolves to its
+own font uses the hhea ascent, negated descent and signed gap when their sum
+equals the Windows ascent plus descent and both resulting line extents are
+nonnegative. Word adds the signed gap above the baseline. A baseline outside
+the line keeps the Windows split, preserving the single-face pitch.
+Document-embedded aliases identify the embedded bytes. Caller bytes qualify
+when the requested family appears in the selected face's OpenType family
+names (IDs 1, 16 or 21). Byte-free aliases and substitutions use the Windows
+split, including at the resolution cache ceiling.
+A face that sets `USE_TYPO_METRICS` is measured on
 its typographic values. Actual resolved faces advertising OS/2 codepage bits
 17 through 20, for CP932, CP936, CP949 or CP950, instead use gap-free `hhea`
 ascent and positive descent. Word adds fifteen percent of that extent above
@@ -724,9 +731,11 @@ face classification, independent of font name, text script or requested Word
 font slot. Old or truncated codepage tables and invalid `hhea` metrics keep
 the existing fallback. The policy belongs only to `word_line_metrics`, leaving
 shared metrics and shaping, and PowerPoint, unchanged. A single line of
-Calibri or Carlito is therefore
-2500/2048 em with its baseline 1950/2048 em down, and one of Arial or
-Liberation Sans 2355/2048 em. The line takes the greatest ascent and descent of
+deterministic Calibri or requested Carlito is therefore 2500/2048 em.
+The baseline sits 1950/2048 em below the line top for substituted Calibri
+and 1988/2048 em for requested Carlito. Arial and Liberation Sans take
+2355/2048 em. Word's measured 1.0 em Stencil pitch from PR 225 remains a
+known exception to the pitch model. The line takes the greatest ascent and descent of
 its runs. A line with no run is a line of the font it carries: a blank
 paragraph's mark, resolved through the style chain, and the empty line a break
 leaves, of the nearest text before it. An inline picture or chart stands on the
@@ -1086,10 +1095,11 @@ lazy children, AAT/raw kern and variable domains retain the old request.
 Unrelated substitutions remain the backend's work. Both real shaping owners
 use the exact text they pushed. Unknown metadata adds no new error.
 
-Ordinary body paragraphs keep the existing Word tuple split of ascent and
-descent in initial layout and reflow. A raw physical hhea redistribution with an
-equal integer natural total is not applied. The Word 16 Calibri 48 pt first
-baseline lies 0.10 pt from that split and 0.79 pt from the hhea split.
+Initial layout and reflow measure ordinary body paragraphs using the same
+requested font identity as headers, footers, cells, notes and text boxes.
+A deterministic 48 pt Calibri request resolves to a substitute. Its 45.703125 pt
+baseline is within 0.10 pt of Word's recorded 45.80 pt. Requested Carlito on
+the same bytes gives 46.59375 pt against Word 16.115.3's 46.56 pt.
 
 The singleton script domain requires the whole main input to contain one
 real direct no-pPr paragraph, one ordinary run and one ASCII-letter/space Text,

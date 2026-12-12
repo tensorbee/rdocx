@@ -2579,17 +2579,27 @@ mod theme_and_embedded_font_tests {
             oracle.render_page_to_png_deterministic(0, 150.0).unwrap()
         );
 
+        struct OracleDirectory(std::path::PathBuf);
+        impl Drop for OracleDirectory {
+            fn drop(&mut self) {
+                let _ = std::fs::remove_dir_all(&self.0);
+            }
+        }
+        let nonce = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap()
+            .as_nanos();
         let root = std::env::temp_dir().join(format!(
-            "rdocx-theme-font-oracle-{}-{}",
-            std::process::id(),
-            std::thread::current().name().unwrap_or("test")
+            "rdocx-theme-font-oracle-{}-{nonce}",
+            std::process::id()
         ));
-        let _ = std::fs::remove_dir_all(&root);
-        let output = root.join("output");
-        let profile = root.join("profile");
+        std::fs::create_dir(&root).unwrap();
+        let directory = OracleDirectory(root);
+        let output = directory.0.join("output");
+        let profile = directory.0.join("profile");
         std::fs::create_dir_all(&output).unwrap();
         std::fs::create_dir_all(&profile).unwrap();
-        let source = root.join("source.docx");
+        let source = directory.0.join("source.docx");
         std::fs::write(&source, authored.to_bytes().unwrap()).unwrap();
         let status = std::process::Command::new("soffice")
             .args(["--headless", "--norestore", "--nodefault", "--nologo"])
@@ -2605,14 +2615,48 @@ mod theme_and_embedded_font_tests {
             .status()
             .expect("LibreOffice conversion starts");
         assert!(status.success());
-        let normalized = Document::open(output.join("source.docx")).unwrap();
+        let round_trip = std::fs::read(output.join("source.docx")).unwrap();
+        let package = OpcPackage::from_reader(std::io::Cursor::new(&round_trip)).unwrap();
+        assert!(package.get_part("/word/fonts/font1.odttf").is_none());
+        let table = std::str::from_utf8(package.get_part("/word/fontTable.xml").unwrap()).unwrap();
+        let corpus_sources = |xml: &str| {
+            let tree = resvg::usvg::roxmltree::Document::parse(xml).unwrap();
+            let font = tree
+                .root_element()
+                .children()
+                .find(|node| {
+                    node.has_tag_name((WORD_NS, "font"))
+                        && node.attribute((WORD_NS, "name")) == Some("Corpus Sans")
+                })
+                .unwrap();
+            let embedded = font
+                .children()
+                .any(|node| node.has_tag_name((WORD_NS, "embedRegular")));
+            let alternate = font.children().any(|node| {
+                node.has_tag_name((WORD_NS, "altName"))
+                    && node.attribute((WORD_NS, "val")) == Some("Carlito")
+            });
+            (embedded, alternate)
+        };
+        let renamed = format!(
+            r#"<j:fonts xmlns:j="{WORD_NS}"><j:font j:name="Corpus Sans"><j:embedRegular/><j:altName j:val="Carlito"/></j:font></j:fonts>"#
+        );
+        assert_eq!(corpus_sources(&renamed), (true, true));
+        assert_eq!(corpus_sources(table), (false, false));
+        let mut absent = Document::new();
+        absent
+            .add_paragraph("")
+            .add_run("Pinned theme and font resolution")
+            .font("Corpus Sans")
+            .size(18.)
+            .set_kern_value(Some(0.0));
+        let normalized = Document::from_bytes(&round_trip).unwrap();
         assert_eq!(
-            authored_render,
+            absent.render_page_to_png_deterministic(0, 150.0).unwrap(),
             normalized
                 .render_page_to_png_deterministic(0, 150.0)
                 .unwrap()
         );
-        let _ = std::fs::remove_dir_all(&root);
     }
 
     #[test]
@@ -22638,7 +22682,7 @@ mod f266a_mixed_script_typography {
     /// applied to a value whose sign of zero has been normalised, because
     /// `format!("{:.4}", -0.0)` renders `-0.0000`.
     pub(super) const MIXED_SCRIPT_GEOMETRY_DIGEST: &str =
-        "76a56930a97629b22c773a4e373ac7b86a00561bf1d90a0ad64b4e1a1e0cea6f";
+        "9843dd6ea08c8818e3826cca70a9762a00e32a82a3259afa14b05251b64847fb";
 
     /// One page holding all five scripts, authored through the public facade.
     ///
@@ -23012,7 +23056,7 @@ mod f266b_ruby_and_emphasis_typography {
     /// rather than the top level. The serialisation is the one F-266a
     /// documents, and it is host-stable for the same reasons.
     pub(super) const RUBY_AND_EMPHASIS_GEOMETRY_DIGEST: &str =
-        "c2d4266e76d20d8d2260d55071384d89b3eac1034851437628dd4764eed80373";
+        "7ef398708c3fb89f6870a05268b8c03b15c1a2b843ca43892e28f033ba9ba448";
 
     /// Wrap producer body XML in a package a `Document` can open.
     fn producer_document(body: &str) -> Vec<u8> {
@@ -23820,7 +23864,7 @@ mod f266c_character_grid_and_vertical_text {
     /// and the six coefficients of the transform that maps the run into page
     /// space, which is what makes a lost or altered rotation fail here.
     const GRID_AND_VERTICAL_GEOMETRY_DIGEST: &str =
-        "2002409b412388ad17b7f85e170d36b8c3658e6c7e4cff84098220772c006b76";
+        "78fd2eba71ed9977fab5eeb0c42fc97527238913025b3fe8be39170ce81925be";
 
     /// One coordinate, with the sign of zero normalised, as F-266a documents.
     fn number(value: f64) -> String {

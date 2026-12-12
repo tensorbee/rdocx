@@ -108,7 +108,7 @@ impl FontFile {
 /// Key for caching resolved fonts.
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 struct FontKey {
-    family: String,
+    family: Option<String>,
     bold: bool,
     italic: bool,
 }
@@ -807,6 +807,7 @@ static SYSTEM_FONT_DISCOVERY_RUNS: AtomicUsize = AtomicUsize::new(0);
 /// Internal record for a loaded font face.
 struct LoadedFont {
     db_id: fontdb::ID,
+    own_face: bool,
     id: FontId,
     family: String,
     bold: bool,
@@ -1305,6 +1306,8 @@ struct WordLineUnits {
     descent: i32,
     /// External leading, never negative.
     leading: i32,
+    /// Alternative split for an own-face request with equal hhea and Windows totals.
+    own_split: Option<(i32, i32, i32)>,
     /// Actual OS/2 CJK codepage coverage, not a font-name or script guess.
     cjk: bool,
 }
@@ -1328,6 +1331,7 @@ impl WordLineUnits {
                 ascent: i32::from(hhea.ascender),
                 descent: -i32::from(hhea.descender),
                 leading: 0,
+                own_split: None,
                 cjk: true,
             });
         }
@@ -1336,6 +1340,7 @@ impl WordLineUnits {
                 ascent: i32::from(os2.typographic_ascender()),
                 descent: -i32::from(os2.typographic_descender()),
                 leading: i32::from(os2.typographic_line_gap()).max(0),
+                own_split: None,
                 cjk: false,
             });
         }
@@ -1352,11 +1357,21 @@ impl WordLineUnits {
         if ascent + descent == 0 {
             return None;
         }
-        let hhea_extent = i32::from(hhea.ascender) - i32::from(hhea.descender);
+        let hhea_ascent = i32::from(hhea.ascender);
+        let hhea_descent = -i32::from(hhea.descender);
+        let hhea_gap = i32::from(hhea.line_gap);
+        let hhea_total = hhea_ascent + hhea_descent + hhea_gap;
+        let windows_total = ascent + descent;
         Some(Self {
             ascent,
             descent,
-            leading: (i32::from(hhea.line_gap) - (ascent + descent - hhea_extent)).max(0),
+            leading: (hhea_total - windows_total).max(0),
+            // Word lines take each run's greatest nonnegative extent.
+            // A baseline outside the line would increase its pitch there.
+            own_split: (hhea_total == windows_total
+                && hhea_ascent + hhea_gap >= 0
+                && hhea_descent >= 0)
+                .then_some((hhea_ascent, hhea_descent, hhea_gap)),
             cjk: false,
         })
     }
@@ -2572,6 +2587,10 @@ impl FontManager {
         let Ok(face) = ttf_parser::Face::parse(&font.data, font.face_index) else {
             return false;
         };
+        Self::face_names_family(&face, requested)
+    }
+
+    fn face_names_family(face: &ttf_parser::Face<'_>, requested: &str) -> bool {
         face.names().into_iter().any(|name| {
             matches!(
                 name.name_id,
@@ -2953,7 +2972,7 @@ impl FontManager {
         let family_name = family.unwrap_or("Arial");
 
         let key = FontKey {
-            family: family_name.to_string(),
+            family: family.map(str::to_owned),
             bold,
             italic,
         };
@@ -3026,6 +3045,7 @@ impl FontManager {
         } else {
             caller_candidate().or_else(|| query_family(family_name))
         };
+        let mut own_face = family.is_some() && found_id.is_some();
         if found_id.is_none()
             && let Some(alias) = self.explicit_alias_map.get(&requested_key)
         {
@@ -3035,6 +3055,7 @@ impl FontManager {
             && let Some(ids) = self.caller_aliases.get(&requested_key)
         {
             found_id = best_caller_face(&self.db, ids, weight, style);
+            own_face = family.is_some() && found_id.is_some();
         }
 
         // Map common Word font names to metric-compatible alternatives, then
@@ -3087,14 +3108,35 @@ impl FontManager {
             LayoutError::FontNotFound(format!("No font found for family '{family_name}'"))
         })?;
 
+        // Caller-supplied labels may name unrelated physical faces. Embedded
+        // aliases, in contrast, belong to the document's actual font part.
+        if own_face
+            && self
+                .caller_aliases
+                .get(&requested_key)
+                .into_iter()
+                .chain(self.caller_families.get(family_name))
+                .any(|ids| ids.contains(&db_id))
+        {
+            own_face = self
+                .db
+                .with_face_data(db_id, |data, index| {
+                    ttf_parser::Face::parse(data, index)
+                        .is_ok_and(|face| Self::face_names_family(&face, family_name))
+                })
+                .unwrap_or(false);
+        }
+
         // Preserve the established one-loaded-font-per-request-key behavior
         // while the bounded alias cache has room. At the ceiling, reuse the
         // exact resolved face rather than growing without limit.
         if self.cache.len() >= RESOLUTION_CACHE_MAX_ENTRIES
-            && let Some(idx) = self
-                .fonts
-                .iter()
-                .position(|font| font.db_id == db_id && font.bold == bold && font.italic == italic)
+            && let Some(idx) = self.fonts.iter().position(|font| {
+                font.db_id == db_id
+                    && font.bold == bold
+                    && font.italic == italic
+                    && font.own_face == own_face
+            })
         {
             let id = self.fonts[idx].id;
             if record_layout_use {
@@ -3180,6 +3222,7 @@ impl FontManager {
         let idx = self.fonts.len();
         self.fonts.push(LoadedFont {
             db_id,
+            own_face,
             id: font_id,
             family: actual_family,
             bold,
@@ -3220,10 +3263,12 @@ impl FontManager {
 
     /// The metrics Word measures one line of a font on, at a given size.
     ///
-    /// Word reads a face the way Windows reports it (`TEXTMETRIC`): `ascent`
-    /// and `descent` are the OS/2 `usWinAscent` and `usWinDescent`, and
-    /// `line_gap` is the external leading, the part of the `hhea` line gap
-    /// that the Windows extent does not already cover. A single line is the
+    /// On the Windows branch, an own-face request with equal hhea and Windows
+    /// totals returns the hhea ascender, negated descender, and signed line gap
+    /// when both final extents are nonnegative.
+    /// Other requests use the OS/2 Windows ascent and descent plus external
+    /// leading, the part of the hhea total beyond the Windows extent. Word
+    /// puts the returned line gap above the baseline. A single line is the
     /// sum of the three, so Calibri and Carlito are 2500/2048 em and Arial and
     /// Liberation Sans 2355/2048 em. A face that sets the OS/2
     /// `USE_TYPO_METRICS` flag is measured on its typographic values instead,
@@ -3239,18 +3284,24 @@ impl FontManager {
             ascent: i32::from(font.ascender),
             descent: -i32::from(font.descender),
             leading: i32::from(font.line_gap).max(0),
+            own_split: None,
             cjk: false,
         });
 
+        let (ascent, descent, leading) = units.own_split.filter(|_| font.own_face).unwrap_or((
+            units.ascent,
+            units.descent,
+            units.leading,
+        ));
         let extra = if units.cjk {
             f64::from(units.ascent + units.descent) * 0.15
         } else {
             0.0
         };
         Ok(FontMetrics {
-            ascent: (f64::from(units.ascent) + extra) * scale,
-            descent: (f64::from(units.descent) + extra) * scale,
-            line_gap: units.leading as f64 * scale,
+            ascent: (f64::from(ascent) + extra) * scale,
+            descent: (f64::from(descent) + extra) * scale,
+            line_gap: f64::from(leading) * scale,
             units_per_em: font.units_per_em,
         })
     }
@@ -6549,7 +6600,8 @@ for feature in ['smcp=0','smcp=1']:
     fn word_line_metrics_are_the_windows_extent_and_its_external_leading() {
         let mut manager = FontManager::new_deterministic().expect("bundled fonts load");
         for (family, units_per_em, ascent, descent, leading) in [
-            ("Carlito", 2048.0, 1950.0, 550.0, 0.0),
+            ("Calibri", 2048.0, 1950.0, 550.0, 0.0),
+            ("Carlito", 2048.0, 1536.0, 512.0, 452.0),
             ("Liberation Sans", 2048.0, 1854.0, 434.0, 67.0),
             ("Liberation Serif", 2048.0, 1825.0, 443.0, 87.0),
             ("Caladea", 1000.0, 950.0, 222.0, 0.0),
@@ -6584,6 +6636,22 @@ for feature in ['smcp=0','smcp=1']:
     }
 
     fn synthetic_word_metric_font(codepages: u32, typo: bool) -> Vec<u8> {
+        synthetic_word_metric_tables(
+            codepages,
+            typo,
+            [1300, -300, 700],
+            [2300, 900],
+            [1000, -200, 300],
+        )
+    }
+
+    fn synthetic_word_metric_tables(
+        codepages: u32,
+        typo: bool,
+        horizontal: [i16; 3],
+        windows: [u16; 2],
+        typographic: [i16; 3],
+    ) -> Vec<u8> {
         let mut data = bundled_font_data()
             .into_iter()
             .find(|(name, _)| *name == "Liberation Sans")
@@ -6598,21 +6666,233 @@ for feature in ['smcp=0','smcp=1']:
         let hhea = offset(&data, b"hhea");
         data[os2..os2 + 2].copy_from_slice(&4_u16.to_be_bytes());
         data[os2 + 62..os2 + 64].copy_from_slice(&(if typo { 128_u16 } else { 0 }).to_be_bytes());
-        for (at, value) in [(68, 1000_i16), (70, -200), (72, 300)] {
+        for (at, value) in [68, 70, 72].into_iter().zip(typographic) {
             data[os2 + at..os2 + at + 2].copy_from_slice(&value.to_be_bytes());
         }
-        for (at, value) in [(74, 2300_u16), (76, 900)] {
+        for (at, value) in [74, 76].into_iter().zip(windows) {
             data[os2 + at..os2 + at + 2].copy_from_slice(&value.to_be_bytes());
         }
         data[os2 + 78..os2 + 82].copy_from_slice(&codepages.to_be_bytes());
         data[os2 + 82..os2 + 86].copy_from_slice(&0_u32.to_be_bytes());
-        for (at, value) in [(4, 1300_i16), (6, -300), (8, 700)] {
+        for (at, value) in [4, 6, 8].into_iter().zip(horizontal) {
             data[hhea + at..hhea + at + 2].copy_from_slice(&value.to_be_bytes());
         }
         // ttf-parser does not use SFNT checksums. Only these synthetic test
         // bytes change, never a bundled asset or an oracle font.
         assert!(ttf_parser::Face::parse(&data, 0).is_ok());
         data
+    }
+
+    // Query actual resolved requests at one point per font design unit.
+    fn resolved_word_split(manager: &mut FontManager, family: Option<&str>) -> (f64, f64, f64) {
+        let id = manager
+            .resolve_font_for_metrics(family, false, false)
+            .unwrap();
+        let em = manager.metrics(id, 1.0).unwrap().units_per_em;
+        let word = manager.word_line_metrics(id, f64::from(em)).unwrap();
+        (word.ascent, word.descent, word.line_gap)
+    }
+
+    #[test]
+    fn word_line_metrics_selects_the_measured_split_for_an_own_face_request() {
+        // Original OS/2 and hhea rows from the Word session's font inventory.
+        for (name, horizontal, windows, typographic, expected) in [
+            (
+                "Carlito",
+                [1536, -512, 452],
+                [1950, 550],
+                [1536, -512, 452],
+                (1536., 512., 452.),
+            ),
+            (
+                "Candara",
+                [1484, -564, 452],
+                [1950, 550],
+                [1484, -564, 452],
+                (1484., 564., 452.),
+            ),
+            (
+                "Calisto MT Bold",
+                [1538, -653, 228],
+                [1884, 465],
+                [1459, -430, 302],
+                (1884., 465., 70.),
+            ),
+            (
+                "Goudy Old Style Italic",
+                [1832, -486, 140],
+                [1777, 398],
+                [1832, -486, 140],
+                (1777., 398., 283.),
+            ),
+            (
+                "Mistral",
+                [1543, -505, 0],
+                [1848, 647],
+                [1344, -505, 199],
+                (1848., 647., 0.),
+            ),
+            (
+                "Zero final ascent",
+                [-100, -600, 100],
+                [400, 200],
+                [400, -200, 0],
+                (-100., 600., 100.),
+            ),
+            (
+                "Zero final descent",
+                [500, 0, 100],
+                [400, 200],
+                [400, -200, 0],
+                (500., 0., 100.),
+            ),
+            // A signed negative gap can still give two positive line extents.
+            (
+                "Negative final descent",
+                [500, 100, 800],
+                [900, 300],
+                [800, -300, 100],
+                (900., 300., 0.),
+            ),
+            (
+                "Negative final ascent",
+                [500, -1500, -650],
+                [950, 400],
+                [800, -300, 100],
+                (950., 400., 0.),
+            ),
+            (
+                "Signed gap",
+                [1000, -300, -100],
+                [850, 350],
+                [800, -300, 100],
+                (1000., 300., -100.),
+            ),
+            (
+                "Consolas",
+                [1521, -527, 350],
+                [1884, 514],
+                [1521, -527, 350],
+                (1521., 527., 350.),
+            ),
+        ] {
+            let bytes = synthetic_word_metric_tables(0, false, horizontal, windows, typographic);
+            let mut manager = FontManager::new_with_fonts(vec![("Liberation Sans".into(), bytes)]);
+            assert_eq!(
+                resolved_word_split(&mut manager, Some("Liberation Sans")),
+                expected,
+                "{name}"
+            );
+        }
+    }
+
+    #[test]
+    fn a_substituted_face_keeps_the_windows_split() {
+        let mut manager = FontManager::new_deterministic().unwrap();
+        manager.set_caller_aliases(&[("Document alias".into(), "Carlito".into())]);
+        for family in [
+            Some("Calibri"),
+            Some("Helvetica"),
+            Some("Segoe UI"),
+            Some("Document alias"),
+            None,
+        ] {
+            let id = manager.resolve_font(family, false, false).unwrap();
+            let bytes = manager.font_data(id).unwrap();
+            let face = ttf_parser::Face::parse(&bytes.data, bytes.face_index).unwrap();
+            let units = WordLineUnits::of(&face).unwrap();
+            assert_eq!(
+                resolved_word_split(&mut manager, family),
+                (
+                    f64::from(units.ascent),
+                    f64::from(units.descent),
+                    f64::from(units.leading)
+                ),
+                "{family:?}"
+            );
+        }
+        let bytes = bundled_font_data()
+            .into_iter()
+            .find(|(family, _)| *family == "Carlito")
+            .unwrap()
+            .1;
+        let mut caller = FontManager::new_with_fonts(vec![("Calibri".into(), bytes.to_vec())]);
+        assert_eq!(
+            resolved_word_split(&mut caller, Some("Calibri")),
+            (1950., 550., 0.)
+        );
+    }
+
+    #[test]
+    fn an_embedded_face_takes_its_own_word_split() {
+        let bytes = bundled_font_data()
+            .into_iter()
+            .find(|(family, _)| *family == "Carlito")
+            .unwrap()
+            .1;
+        let mut manager = FontManager::new_deterministic().unwrap();
+        manager
+            .load_embedded_fonts(&[(vec!["Corpus Sans".into()], Arc::from(bytes))])
+            .unwrap();
+        // An omitted request still uses Arial for lookup. Only an explicit
+        // Arial request names the document's physical source.
+        for (first, second) in [(None, Some("Arial")), (Some("Arial"), None)] {
+            let mut defaults = FontManager::new_deterministic().unwrap();
+            defaults
+                .load_embedded_fonts(&[(vec!["Arial".into()], Arc::from(bytes))])
+                .unwrap();
+            for requested in [first, second, first] {
+                let expected = if requested.is_some() {
+                    (1536., 512., 452.)
+                } else {
+                    (1950., 550., 0.)
+                };
+                assert_eq!(
+                    resolved_word_split(&mut defaults, requested),
+                    expected,
+                    "{requested:?}"
+                );
+            }
+        }
+        let own = (1536., 512., 452.);
+        assert_eq!(resolved_word_split(&mut manager, Some("Corpus Sans")), own);
+        assert_eq!(resolved_word_split(&mut manager, Some("Carlito")), own);
+        let mut caller = FontManager::new_with_fonts(vec![("Carlito".into(), bytes.to_vec())]);
+        assert_eq!(resolved_word_split(&mut caller, Some("Carlito")), own);
+    }
+
+    #[test]
+    fn the_resolution_ceiling_never_shares_an_own_face_split_with_a_substitute() {
+        let bytes = bundled_font_data()
+            .into_iter()
+            .find(|(family, _)| *family == "Carlito")
+            .unwrap()
+            .1;
+        for (own_family, sub_family) in [(Some("Carlito"), Some("Calibri")), (Some("Arial"), None)]
+        {
+            let own = (own_family, (1536., 512., 452.));
+            let sub = (sub_family, (1950., 550., 0.));
+            for (first, last) in [(own, sub), (sub, own)] {
+                let mut manager = FontManager::new_deterministic().unwrap();
+                if sub_family.is_none() {
+                    manager
+                        .load_embedded_fonts(&[(vec!["Arial".into()], Arc::from(bytes))])
+                        .unwrap();
+                }
+                // Fill the remaining keys with a different style on the same source.
+                assert_eq!(resolved_word_split(&mut manager, first.0), first.1);
+                for index in 1..RESOLUTION_CACHE_MAX_ENTRIES {
+                    manager
+                        .resolve_font(Some(&format!("unavailable {index}")), true, false)
+                        .unwrap();
+                }
+                assert_eq!(manager.cache.len(), RESOLUTION_CACHE_MAX_ENTRIES);
+                for _ in 0..2 {
+                    assert_eq!(resolved_word_split(&mut manager, last.0), last.1);
+                    assert_eq!(resolved_word_split(&mut manager, first.0), first.1);
+                }
+            }
+        }
     }
 
     #[test]

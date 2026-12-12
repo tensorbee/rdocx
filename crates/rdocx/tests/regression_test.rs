@@ -32218,8 +32218,9 @@ fn dense_form_matches_reviewed_one_page_geometry() {
         .count();
     // Table-style borders stay on the table rather than every cell. The
     // thinner inside band changes nested geometry and exposed stamp pixels.
-    assert_eq!(checksum, 5_302_818_789_495_566_545);
-    assert_eq!(non_white_pixels, 32_119);
+    // The requested Carlito face moves text inside the existing bands.
+    assert_eq!(checksum, 9_244_679_099_358_137_450);
+    assert_eq!(non_white_pixels, 32_076);
     assert_eq!(
         behind_pixels, 0,
         "page-behind stamp is covered by cell shading"
@@ -48009,7 +48010,9 @@ mod word_line_height_regressions {
     fn a_first_line_puts_its_baseline_where_word_draws_it() {
         let cases = [
             ("Calibri", 45.80),
-            ("Carlito", 45.80),
+            // Measured directly on Word 16.115.3. The other bundled rows
+            // below copy the measurements of their Microsoft counterparts.
+            ("Carlito", 46.56),
             ("Arial", 45.05),
             ("Liberation Sans", 45.05),
             ("Times New Roman", 44.80),
@@ -48185,6 +48188,371 @@ mod word_line_height_regressions {
             }
         });
         baselines
+    }
+
+    fn document_with_word_parts(body: &str, styles: &str, settings: &str) -> Document {
+        let bytes = Document::new().to_bytes().unwrap();
+        let mut package = oxml_opc::OpcPackage::from_reader(std::io::Cursor::new(bytes)).unwrap();
+        let xml = format!(r#"<w:document xmlns:w="{W}"><w:body>{body}</w:body></w:document>"#);
+        package.set_part("/word/document.xml", xml.into_bytes());
+        for (part, root, children) in [
+            ("styles", "styles", styles),
+            ("settings", "settings", settings),
+        ] {
+            if !children.is_empty() {
+                let xml = format!(r#"<w:{root} xmlns:w="{W}">{children}</w:{root}>"#);
+                package.set_part(&format!("/word/{part}.xml"), xml.into_bytes());
+            }
+        }
+        let mut written = std::io::Cursor::new(Vec::new());
+        package.write_to(&mut written).unwrap();
+        Document::from_bytes(written.get_ref()).unwrap()
+    }
+
+    fn painted_runs(result: &rdocx_layout::WordLayoutResult) -> Vec<oxml_layout::GlyphRun> {
+        let mut runs = Vec::new();
+        for page in &result.layout.pages {
+            oxml_layout::walk(&page.elements, &mut |element, _| {
+                if let oxml_layout::PositionedElement::Text(run) = element {
+                    runs.push(run.clone());
+                }
+            });
+        }
+        runs
+    }
+
+    #[test]
+    fn an_eleven_point_carlito_first_line_sits_on_word_16_115s_baseline() {
+        let document = document_with_word_parts(
+            r#"<w:p><w:r><w:rPr><w:rFonts w:ascii="Carlito" w:hAnsi="Carlito"/><w:kern w:val="22"/><w:sz w:val="22"/></w:rPr><w:t xml:space="preserve">AVATAR To</w:t></w:r></w:p>"#,
+            r#"<w:docDefaults><w:rPrDefault><w:rPr><w:rFonts w:ascii="Calibri" w:hAnsi="Calibri" w:eastAsia="Calibri" w:cs="Times New Roman"/><w:sz w:val="22"/><w:szCs w:val="22"/></w:rPr></w:rPrDefault><w:pPrDefault><w:pPr><w:spacing w:after="160" w:line="259" w:lineRule="auto"/></w:pPr></w:pPrDefault></w:docDefaults><w:style w:type="paragraph" w:default="1" w:styleId="Normal"><w:name w:val="Normal"/></w:style>"#,
+            r#"<w:compat><w:compatSetting w:name="enableOpenTypeFeatures" w:uri="http://schemas.microsoft.com/office/word" w:val="1"/></w:compat>"#,
+        );
+        let ordinate = baselines_of(&document, "AVATAR")[0];
+        let tolerance = 0.18 + (11.04_f64 - 11.0).abs() * 10.80 / 11.0;
+        assert!((ordinate - 82.80).abs() <= tolerance, "{ordinate}");
+    }
+
+    #[test]
+    fn saved_line_number_labels_sit_on_word_16_115_body_baselines() {
+        let body = (0..3).map(|index| format!(r#"<w:p><w:r><w:rPr><w:rFonts w:ascii="Carlito"/><w:b w:val="0"/><w:sz w:val="48"/></w:rPr><w:t>BODY_MARK_{index}</w:t></w:r></w:p>"#)).collect::<String>();
+        let section = r#"<w:sectPr><w:pgSz w:w="12240" w:h="15840"/><w:pgMar w:top="720" w:right="1440" w:bottom="720" w:left="1440" w:header="360" w:footer="360"/><w:lnNumType w:countBy="1" w:start="1" w:distance="120"/></w:sectPr>"#;
+        let document = document_with_word_parts(
+            &(body + section),
+            concat!(
+                r#"<w:docDefaults><w:rPrDefault><w:rPr><w:rFonts w:ascii="Arial" w:hAnsi="Times New Roman" w:eastAsia="Times New Roman" w:cs="Times New Roman"/><w:sz w:val="22"/></w:rPr></w:rPrDefault><w:pPrDefault><w:pPr><w:spacing w:after="160" w:line="278" w:lineRule="auto"/></w:pPr></w:pPrDefault></w:docDefaults>"#,
+                r#"<w:style w:type="paragraph" w:default="1" w:styleId="Normal"><w:name w:val="Normal"/><w:rPr><w:b/></w:rPr></w:style>"#,
+                r#"<w:style w:type="character" w:styleId="LineNumber"><w:name w:val="line number"/><w:rPr><w:i/><w:kern w:val="0"/><w:sz w:val="32"/></w:rPr></w:style>"#
+            ),
+            r#"<w:compat><w:compatSetting w:name="compatibilityMode" w:val="12" w:uri="http://schemas.microsoft.com/office/word"/></w:compat>"#,
+        );
+        let result = document.layout_deterministic().unwrap();
+        let runs = painted_runs(&result);
+        let bodies: Vec<_> = runs
+            .iter()
+            .filter(|run| run.text.starts_with("BODY_MARK"))
+            .collect();
+        let labels: Vec<_> = runs
+            .iter()
+            .filter(|run| ["2", "3", "4"].contains(&run.text.as_str()))
+            .collect();
+        assert_eq!((bodies.len(), labels.len()), (3, 3));
+        for (index, edge) in [62.68896, 104.68896, 146.44896].into_iter().enumerate() {
+            let label = labels[index];
+            assert_eq!(bodies[index].text, format!("BODY_MARK_{index}"));
+            assert_eq!(label.text, (index + 2).to_string());
+            assert_eq!(bodies[index].origin.y, label.origin.y);
+            assert!(label.italic);
+            assert_eq!(label.font_size, 16.0);
+            let font = result
+                .layout
+                .fonts
+                .iter()
+                .find(|font| font.id == label.font_id)
+                .unwrap();
+            let face = ttf_parser::Face::parse(&font.data, font.face_index).unwrap();
+            let lower = label.origin.y
+                - label.font_size * f64::from(face.descender()) / f64::from(face.units_per_em());
+            assert!(
+                (lower - edge).abs() <= 0.5,
+                "label {} lower edge {lower}, Word {edge}",
+                label.text
+            );
+        }
+    }
+
+    #[test]
+    fn a_carlito_first_line_follows_its_own_word_split_at_every_size() {
+        // First baseline and painted em from each installed Word stack page.
+        let schedule = [
+            (8., 7.92, 7.92),
+            (9., 8.88, 9.12),
+            (10., 9.84, 10.08),
+            (10.5, 10.08, 10.56),
+            (11., 10.80, 11.04),
+            (12., 11.76, 12.),
+            (13., 12.72, 12.96),
+            (14., 13.68, 13.92),
+            (16., 15.60, 16.08),
+            (18., 17.52, 18.),
+            (20., 19.44, 19.92),
+            (24., 23.28, 24.),
+            (28., 27.12, 28.08),
+            (36., 35.04, 36.),
+            (48., 46.56, 48.),
+            (60., 58.32, 60.),
+            (72., 69.84, 72.),
+        ];
+        for (size, first, em) in schedule {
+            let normal = format!(
+                r#"<w:rPr><w:rFonts w:ascii="Carlito" w:hAnsi="Carlito"/><w:sz w:val="{}"/></w:rPr>"#,
+                2.0 * size
+            );
+            for wrap in [false, true] {
+                if wrap && ![11., 24., 48.].contains(&size) {
+                    continue;
+                }
+                let text = if wrap {
+                    "Hxgp ".repeat(60)
+                } else {
+                    "Hxgp".into()
+                };
+                let paragraph = format!(
+                    r#"<w:p><w:pPr><w:spacing w:before="0" w:after="0" w:line="240" w:lineRule="auto"/>{normal}</w:pPr><w:r>{normal}<w:t>{text}</w:t></w:r></w:p>"#
+                );
+                let document =
+                    raw_document(&if wrap { paragraph } else { paragraph.repeat(3) }, "");
+                let lines = baselines_of(&document, "Hxgp");
+                assert!(lines.len() >= 2, "real wrapped or stacked lines at {size}");
+                let ordinate = lines[0] - 72.0;
+                let tolerance = 0.18 + f64::abs(em - size) * first / size;
+                assert!(
+                    (ordinate - first).abs() <= tolerance,
+                    "{size} wrap={wrap}: {ordinate}, Word {first}"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn a_mixed_carlito_and_calibri_line_takes_each_sides_greatest_word_extent() {
+        for (first, second) in [("Carlito", "Calibri"), ("Calibri", "Carlito")] {
+            let mut document = Document::new();
+            add_line(
+                &mut document,
+                &[("First", first, 24.), ("Second", second, 24.)],
+                240,
+            );
+            assert_eq!(baselines_of(&document, "First"), [72. + 23.296875]);
+            assert_eq!(heights(&document), [29.7421875]);
+        }
+    }
+
+    #[test]
+    fn restyling_to_carlito_moves_fresh_and_reopened_baselines_only() {
+        let mut document = Document::new();
+        let style = |family| {
+            rdocx::StyleBuilder::paragraph("BodyFace", "Body face")
+                .font(family)
+                .size(24.)
+        };
+        document.add_style(style("Calibri")).unwrap();
+        document.add_paragraph("Styled").set_style("BodyFace");
+        let held = document.layout_deterministic().unwrap();
+        let baseline = |layout: &rdocx_layout::WordLayoutResult| {
+            painted_runs(layout)
+                .into_iter()
+                .find(|run| run.text == "Styled")
+                .unwrap()
+                .origin
+                .y
+        };
+        let before = baseline(&held);
+        document.set_style(style("Carlito")).unwrap();
+        let moved = baseline(&document.layout_deterministic().unwrap());
+        let reopened = Document::from_bytes(&document.to_bytes().unwrap()).unwrap();
+        assert_eq!(moved - before, 0.4453125);
+        assert_eq!(baseline(&held), before);
+        assert_eq!(baseline(&reopened.layout_deterministic().unwrap()), moved);
+    }
+
+    #[test]
+    fn caller_font_signed_extents_keep_rendered_pitch() {
+        let mut document = Document::new();
+        for _ in 0..3 {
+            add_line(&mut document, &[("Signed", "Carlito", 24.)], 240);
+        }
+        for (horizontal, windows, pitch, first) in [
+            ([1000_i16, -300, -100], [850_i16, 350], 14.0625, 82.546875),
+            ([500, 100, 800], [900, 300], 14.0625, 82.546875),
+            ([500, -1500, -650], [950, 400], 15.8203125, 83.1328125),
+        ] {
+            let mut bytes = include_bytes!("../../oxml-layout/fonts/Carlito-Regular.ttf").to_vec();
+            let directory = ttf_parser::RawFace::parse(&bytes, 0).unwrap();
+            let table = |tag| {
+                directory
+                    .table(ttf_parser::Tag::from_bytes(tag))
+                    .unwrap()
+                    .as_ptr() as usize
+                    - bytes.as_ptr() as usize
+            };
+            let hhea = table(b"hhea");
+            let os2 = table(b"OS/2");
+            for (offset, value) in [4, 6, 8].into_iter().zip(horizontal) {
+                bytes[hhea + offset..hhea + offset + 2].copy_from_slice(&value.to_be_bytes());
+            }
+            for (offset, value) in [74, 76].into_iter().zip(windows) {
+                bytes[os2 + offset..os2 + offset + 2].copy_from_slice(&value.to_be_bytes());
+            }
+            let layout = document.layout_with_fonts(&[("Carlito", &bytes)]).unwrap();
+            let positions: Vec<_> = painted_runs(&layout)
+                .into_iter()
+                .filter(|run| run.text == "Signed")
+                .map(|run| run.origin.y)
+                .collect();
+            assert_eq!(
+                positions,
+                [first, first + pitch, first + 2. * pitch],
+                "{horizontal:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn at_least_and_gridded_carlito_lines_keep_height_and_move_baseline() {
+        for (rule, line, use_grid, height) in [
+            ("atLeast", 400, false, 29.296875),
+            ("atLeast", 800, false, 40.),
+            ("auto", 240, true, 36.),
+        ] {
+            let measure = |family| {
+                let p = format!(
+                    r#"<w:p><w:pPr><w:spacing w:before="0" w:after="0" w:line="{line}" w:lineRule="{rule}"/></w:pPr><w:r><w:rPr><w:rFonts w:ascii="{family}" w:hAnsi="{family}"/><w:sz w:val="48"/></w:rPr><w:t>Grid</w:t></w:r></w:p>"#
+                );
+                let grid = if use_grid {
+                    r#"<w:docGrid w:type="lines" w:linePitch="360"/>"#
+                } else {
+                    ""
+                };
+                let document =
+                    document_with_word_parts(&format!("{p}<w:sectPr>{grid}</w:sectPr>"), "", "");
+                (heights(&document)[0], baselines_of(&document, "Grid")[0])
+            };
+            let (sub_height, sub) = measure("Calibri");
+            let (own_height, own) = measure("Carlito");
+            assert_eq!((sub_height, own_height), (height, height));
+            assert_eq!(own - sub, 0.4453125);
+        }
+    }
+
+    #[test]
+    fn blank_and_break_only_lines_follow_the_paragraph_mark_request() {
+        for (family, first) in [("Carlito", 23.296875), ("Calibri", 22.8515625)] {
+            let mark = format!(
+                r#"<w:rPr><w:rFonts w:ascii="{family}" w:hAnsi="{family}"/><w:sz w:val="48"/></w:rPr>"#
+            );
+            let body = format!(
+                r#"<w:p><w:pPr>{mark}</w:pPr></w:p><w:p><w:pPr>{mark}</w:pPr><w:r><w:br/></w:r></w:p><w:p><w:pPr>{mark}</w:pPr><w:r><w:rPr><w:rFonts w:ascii="Calibri"/><w:sz w:val="12"/></w:rPr><w:t xml:space="preserve"> </w:t></w:r></w:p>"#
+            );
+            let section =
+                r#"<w:sectPr><w:lnNumType w:countBy="1" w:start="0" w:distance="120"/></w:sectPr>"#;
+            let styles = r#"<w:docDefaults><w:pPrDefault><w:pPr><w:spacing w:before="0" w:after="0" w:line="240" w:lineRule="auto"/></w:pPr></w:pPrDefault></w:docDefaults>"#;
+            let document = document_with_word_parts(&(body + section), styles, "");
+            let layout = document.layout_deterministic().unwrap();
+            let fragments = |index| layout.body_layout_fragments(index).unwrap()[0];
+            let blank = fragments(0);
+            let broken = fragments(1);
+            let marked = fragments(2);
+            let runs = painted_runs(&layout);
+            let label_y =
+                |number: &str| runs.iter().find(|run| run.text == number).unwrap().origin.y;
+            assert_eq!(label_y("1") - blank.y, first);
+            assert_eq!(label_y("2") - broken.y, first);
+            assert_eq!(label_y("3") - broken.y, first + blank.height);
+            let space = runs.iter().find(|run| run.text == " ").unwrap();
+            assert_eq!(blank.height, 29.296875);
+            assert_eq!(broken.height, 2. * blank.height);
+            assert_eq!(space.origin.y - marked.y, first);
+        }
+    }
+
+    #[test]
+    fn one_carlito_request_has_one_baseline_in_every_story() {
+        let mut document = Document::new();
+        document.add_paragraph("BodyProbe");
+        document.set_header("HeaderProbe");
+        document.set_footer("FooterProbe");
+        document
+            .add_table(1, 1)
+            .cell(0, 0)
+            .unwrap()
+            .set_text("CellProbe");
+        let id = document.add_footnote("NoteProbe");
+        document.add_paragraph("Reference").add_footnote_ref(id);
+        let body = super::f254_story(&document, rdocx::StoryKind::Body);
+        let zero = Length::pt(0.);
+        document
+            .add_text_box_to_story(
+                &body,
+                "BoxProbe",
+                rdocx::TextBoxOptions {
+                    width: Length::pt(144.0),
+                    height: Length::pt(54.0),
+                    anchor: rdocx::PictureAnchor {
+                        horizontal_relative_from: rdocx::DrawingHorizontalRelativeFrom::Column,
+                        horizontal_offset: zero,
+                        horizontal_alignment: None,
+                        vertical_relative_from: rdocx::DrawingVerticalRelativeFrom::Paragraph,
+                        vertical_offset: zero,
+                        vertical_alignment: None,
+                        wrap: rdocx::DrawingWrap::TopAndBottom,
+                        distance_top: zero,
+                        distance_bottom: zero,
+                        distance_left: zero,
+                        distance_right: zero,
+                        relative_height: 1,
+                        behind_text: false,
+                    },
+                    rotation_degrees: 0.,
+                    text_direction: rdocx::TextBoxDirection::Horizontal,
+                    fill_color: None,
+                },
+            )
+            .unwrap();
+        let original = document.to_bytes().unwrap();
+        let measure = |family| {
+            let mut document = Document::from_bytes(&original).unwrap();
+            document.set_default_font_name_value(Some(family)).unwrap();
+            document
+                .set_default_font_size_value(Some(Length::pt(11.)))
+                .unwrap();
+            let layout = document.layout_deterministic().unwrap();
+            let runs = painted_runs(&layout);
+            [
+                "BodyProbe",
+                "HeaderProbe",
+                "FooterProbe",
+                "CellProbe",
+                "NoteProbe",
+                "BoxProbe",
+            ]
+            .map(|label| {
+                let run = runs
+                    .iter()
+                    .find(|run| run.text.contains(label))
+                    .unwrap_or_else(|| panic!("missing {label}"));
+                assert_eq!(run.font_size, 11., "{label}");
+                run.origin.y
+            })
+        };
+        let own = measure("Carlito");
+        let substituted = measure("Calibri");
+        for (index, (own, substituted)) in own.into_iter().zip(substituted).enumerate() {
+            assert!(
+                (own - substituted - 38. * 11. / 2048.).abs() < 1e-9,
+                "story {index}, {own} vs {substituted}"
+            );
+        }
     }
 
     /// A blank paragraph with no mark properties was a 12 point line, and an

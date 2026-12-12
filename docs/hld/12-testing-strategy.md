@@ -3821,10 +3821,15 @@ required/shared/GSUB-kern/device/version and unknown-route controls. Exercise
 both real shaping owners, nominal off/absent requests, changed/no-op permission,
 font-source reset, conditional transfer and held/fresh/reopened consumers.
 
-Body controls are the existing Word line-height regressions at their recorded
-values: the per-face first baseline, the blank line of its mark or break font
-and the footer line sharing the body ascent. Moving a Carlito body baseline by
-an equal-total hhea split fails the Word 16 Calibri 48 pt first baseline.
+The Word line-height controls retain the measured 48 pt Calibri baseline of
+45.80 pt. Word 16.115.3 build 26112915 measured requested Carlito at 46.56 pt.
+The other four bundled substitute rows copy the paired Microsoft measurements.
+The R6 check covers all 78 primary pages, the original 11 pt K1 document and
+the pre-save and Word-saved line-number controls. The saved document supplies
+the absolute label-edge gate. Native, installed Python and CLI render their
+deterministic PDFs from the same inputs. Layout regressions cover explicit
+requests, substituted faces, embedded aliases, paragraph marks, mixed lines,
+all six Word story placements and cache reuse.
 Singleton controls inspect actual recommendation quotients, nominal mark extent,
 multiline/different-size and quotient-boundary sensitivity, actual input-owner
 versus equal clone measurement, whole-input exclusions and saved/reopened XML.
