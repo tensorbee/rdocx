@@ -85816,17 +85816,20 @@ mod tests {
         let equal_new = Arc::new(BodyContent::clone(content));
         let mut engine = rdocx_layout::engine::Engine::new_deterministic().unwrap();
         engine.set_word_open_type_pair_permission(Some(false));
+        // The common paragraph mark can give both paths the same single-line
+        // height. Measure at the wrap boundary between their two script sizes.
+        let width = 29.25;
         let actual = engine
-            .measure_content(&input, content, 468.0, None)
+            .measure_content(&input, content, width, None)
             .unwrap();
-        let independent = engine.measure_content(&input, &alias, 468.0, None).unwrap();
+        let independent = engine.measure_content(&input, &alias, width, None).unwrap();
         assert_ne!(
             actual.0, independent.0,
             "an aliased allocation cannot mint direct-body role"
         );
         assert_eq!(
             engine
-                .measure_content(&input, &equal_new, 468.0, None)
+                .measure_content(&input, &equal_new, width, None)
                 .unwrap(),
             independent,
             "equal values cannot mint direct-body role"
@@ -85835,7 +85838,7 @@ mod tests {
         assert!(Arc::ptr_eq(&clone_input.document.body.content[0], content));
         assert_eq!(
             engine
-                .measure_content(&input, &clone_input.document.body.content[0], 468.0, None)
+                .measure_content(&input, &clone_input.document.body.content[0], width, None)
                 .unwrap(),
             independent,
             "another input's slot is not this input's owner"
@@ -85845,7 +85848,7 @@ mod tests {
                 .measure_content(
                     &clone_input,
                     &clone_input.document.body.content[0],
-                    468.0,
+                    width,
                     None
                 )
                 .unwrap(),
@@ -85853,16 +85856,16 @@ mod tests {
             "a clone's own slot can qualify"
         );
         assert_eq!(
-            rdocx_layout::measure_content_deterministic(&input, &alias, 468.0, None).unwrap(),
+            rdocx_layout::measure_content_deterministic(&input, &alias, width, None).unwrap(),
             rdocx_layout::engine::Engine::new_deterministic()
                 .unwrap()
-                .measure_content(&input, &alias, 468.0, None)
+                .measure_content(&input, &alias, width, None)
                 .unwrap(),
             "the facade forwards the offered slot reference unchanged"
         );
         let location = document.direct_body_item_location(0).unwrap().unwrap();
         let native = document
-            .measure_content(&location, Length::inches(6.5), RenderOptions::default())
+            .measure_content(&location, Length::pt(width), RenderOptions::default())
             .unwrap();
         assert_eq!(actual, (native.height_points, native.diagnostics));
         let mut with_neighbor = input.clone();
@@ -85877,7 +85880,7 @@ mod tests {
             .measure_content(
                 &with_neighbor,
                 &with_neighbor.document.body.content[0],
-                468.0,
+                width,
                 None,
             )
             .unwrap();
@@ -85889,13 +85892,13 @@ mod tests {
             .measure_content(
                 &gridded,
                 &gridded.document.body.content[0].clone(),
-                468.0,
+                width,
                 None,
             )
             .unwrap();
         assert_eq!(
             engine
-                .measure_content(&gridded, &gridded.document.body.content[0], 468.0, None)
+                .measure_content(&gridded, &gridded.document.body.content[0], width, None)
                 .unwrap(),
             old_grid
         );
