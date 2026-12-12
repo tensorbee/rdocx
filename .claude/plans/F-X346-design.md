@@ -7008,8 +7008,8 @@ surrounding and unpaired topology. A real drawing-ID edit enlarged its
 attribute value from one to two bytes before identity collection. The
 physical name range then moved by one byte. The two observed marker
 topologies produced independent positions inside the actual copied
-fragment. The first optional map allocation could be refused with no
-further optional reservations. When the same parse reached a later
+fragment. Refusing the first observed capture-map allocation stopped
+further capture-map allocations. When the same parse reached a later
 mandatory error, its original error still won.
 
 With naming enabled, the actual Native dropdown copies retain their
@@ -7018,8 +7018,10 @@ unpaired copies receive FieldOwner and MailMerge1. A surrounding pair
 with an existing header form named MailMerge1 receives the new name
 MailMerge2 in both the body form and its own bookmark. The header
 retains MailMerge1. These results prove the finite representative owners
-and naming route. They leave the broader coverage and acceptance banks
-pending.
+and naming route. The flat prototype uses the only matching name to
+select the edit. The complete implementation must join the physical
+owned marker to its actual selected F-X331 edit and handle duplicates.
+The broader coverage and acceptance banks remain pending.
 
 Both public baseline banks reproduced exactly when the two prototype
 changes were disabled. Borrowing the late drawing-scan bytes instead of
