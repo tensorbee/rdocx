@@ -19114,7 +19114,7 @@ pub(crate) fn story_namespace_ancestors_at(
     Ok((frames, found))
 }
 
-fn story_namespace_scopes_at(
+pub(crate) fn story_namespace_scopes_at(
     xml: &[u8],
     offsets: impl IntoIterator<Item = usize>,
 ) -> Result<HashMap<usize, BTreeMap<String, String>>> {
@@ -20506,6 +20506,49 @@ fn root_declarations(tag: &[u8]) -> Vec<(String, usize, usize)> {
             declarations.push((String::from_utf8_lossy(prefix).into_owned(), start, at));
         }
     }
+}
+
+/// Return a formatted paragraph to its original text-box owner. Standalone
+/// formatting closes inherited namespaces on the paragraph. Remove only
+/// declarations introduced there whose binding is supplied by this owner.
+pub(crate) fn place_template_text_box_paragraph(
+    original: &[u8],
+    scope: &BTreeMap<String, String>,
+    formatted: rdocx_oxml::document::ScopedWordSource,
+    operation: &mut rdocx_oxml::document::ScopedWordOperation<'_>,
+) -> Result<rdocx_oxml::document::ScopedWordSource> {
+    let bytes = formatted.as_bytes();
+    let emitted = root_namespace_declarations(bytes)?;
+    if emitted.is_empty() {
+        return Ok(formatted);
+    }
+    let authored = root_namespace_declarations(original)?
+        .into_iter()
+        .map(|(name, _)| name)
+        .collect::<HashSet<_>>();
+    let spans = root_declarations(bytes);
+    if spans.len() != emitted.len() {
+        return Err(Error::Other(
+            "formatted text-box namespace ranges changed".into(),
+        ));
+    }
+    let mut pieces = Vec::new();
+    let mut at = 0;
+    for ((name, uri), (prefix, start, end)) in emitted.iter().zip(spans) {
+        let inherited = scope
+            .get(&prefix)
+            .map(String::as_str)
+            .or_else(|| prefix.is_empty().then_some(""));
+        if !authored.contains(name) && inherited == Some(uri.as_str()) {
+            pieces.push((Some(&formatted), at..start, &[][..]));
+            at = end;
+        }
+    }
+    if pieces.is_empty() {
+        return Ok(formatted);
+    }
+    pieces.push((Some(&formatted), at..bytes.len(), &[]));
+    Ok(operation.compose_sources(&pieces)?)
 }
 
 /// Drop each namespace declaration that repeats a binding `parent` already

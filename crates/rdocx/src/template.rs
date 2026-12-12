@@ -2023,6 +2023,15 @@ fn replay_program_blocks<'data>(
                         facts: ReplayFacts::default(),
                     }
                 };
+                let alias_offsets = item.children.iter().flat_map(|child| {
+                    child
+                        .ranges
+                        .iter()
+                        .skip(1)
+                        .filter_map(|range| range.start.checked_sub(item.range.start))
+                });
+                let mut alias_scopes =
+                    crate::document::story_namespace_scopes_at(raw.bytes(), alias_offsets)?;
                 let mut nested = Vec::new();
                 for ((source, execution), actual) in program.children[*index]
                     .iter()
@@ -2053,6 +2062,14 @@ fn replay_program_blocks<'data>(
                                     template_error("paired template child source is stale")
                                 })?;
                             original_alias = Some(relative.clone());
+                            let mut physical_scope = item.scope.clone();
+                            let inherited =
+                                alias_scopes.remove(&relative.start).ok_or_else(|| {
+                                    template_error(
+                                        "paired template child lacks its physical parent scope",
+                                    )
+                                })?;
+                            physical_scope.extend(inherited);
                             alias_source =
                                 if let TemplateReplay::Scoped { source: parent, .. } = &raw {
                                     let selected = evaluation.operation.compose_sources(&[(
@@ -2063,7 +2080,7 @@ fn replay_program_blocks<'data>(
                                     Document::template_fragment_program_from_source(
                                         &current.part,
                                         selected,
-                                        &item.scope,
+                                        &physical_scope,
                                         actual.story.kind(),
                                         &mut evaluation.operation,
                                     )?
@@ -2071,7 +2088,7 @@ fn replay_program_blocks<'data>(
                                     Document::template_fragment_program(
                                         &current.part,
                                         source_bytes,
-                                        &item.scope,
+                                        &physical_scope,
                                         actual.story.kind(),
                                         Some(&evaluation.operation.body_capture_work()),
                                     )?
@@ -2228,6 +2245,17 @@ fn replay_program_blocks<'data>(
                                     Vec::new(),
                                     &operands,
                                 )?;
+                                let formatted = if current.story.kind() == crate::StoryKind::TextBox
+                                {
+                                    crate::document::place_template_text_box_paragraph(
+                                        &item.raw,
+                                        &item.scope,
+                                        formatted,
+                                        &mut evaluation.operation,
+                                    )?
+                                } else {
+                                    formatted
+                                };
                                 TemplateReplay::Scoped {
                                     source: formatted,
                                     facts: ReplayFacts {

@@ -22648,6 +22648,69 @@ mod text_box_replacement_keeps_every_child {
                 .unwrap()
         });
     }
+
+    #[test]
+    fn template_text_box_keeps_a_locally_authored_binding_used_by_its_paragraph() {
+        let mut seed = text_box_document(true);
+        let xml = super::document_xml(&mut seed)
+            .replace(
+                "<w:document ",
+                r#"<w:document xmlns:producer="urn:producer" "#,
+            )
+            .replace(
+                "<w:txbxContent><w:p>",
+                r#"<w:txbxContent><w:p xmlns:producer="urn:producer" producer:keep="yes">"#,
+            );
+        let (before, tail) = xml.split_once("<v:textbox>").unwrap();
+        let (contents, after) = tail.split_once("</v:textbox>").unwrap();
+        let fallback = contents.replace("w:", "q:");
+        let xml = format!(
+            r#"{before}<v:textbox xmlns:w="urn:foreign-word" xmlns:q="{W_NS}">{fallback}</v:textbox>{after}"#
+        );
+        let mut document = super::document_with_content_controls(&xml);
+        assert_eq!(
+            document
+                .render_template(&serde_json::json!({"name": "Ada"}))
+                .unwrap(),
+            1
+        );
+        let saved = super::document_xml(&mut document);
+        let mut reader = quick_xml::NsReader::from_reader(saved.as_bytes());
+        let mut next_is_paragraph = false;
+        let mut owners = 0;
+        loop {
+            let (binding, event) = reader.read_resolved_event().unwrap();
+            let word = matches!(binding, quick_xml::name::ResolveResult::Bound(uri) if uri.as_ref() == W_NS.as_bytes());
+            match event {
+                quick_xml::events::Event::Start(start) | quick_xml::events::Event::Empty(start) => {
+                    if next_is_paragraph {
+                        assert!(word && start.local_name().as_ref() == b"p", "{start:?}");
+                        let mut local = false;
+                        let mut flag = false;
+                        for attribute in start.attributes() {
+                            let attribute = attribute.unwrap();
+                            if attribute.key.as_ref() == b"xmlns:producer" {
+                                local = attribute.value.as_ref() == b"urn:producer";
+                            }
+                            if attribute.key.as_ref() == b"producer:keep" {
+                                let (uri, _) = reader.resolver().resolve_attribute(attribute.key);
+                                flag = matches!(uri, quick_xml::name::ResolveResult::Bound(uri) if uri.as_ref() == b"urn:producer")
+                                    && attribute.value.as_ref() == b"yes";
+                            }
+                            assert_ne!(attribute.key.as_ref(), b"xmlns:wp");
+                        }
+                        assert!(local && flag, "{start:?}");
+                        owners += 1;
+                    }
+                    next_is_paragraph = word && start.local_name().as_ref() == b"txbxContent";
+                }
+                quick_xml::events::Event::Eof => break,
+                _ => {}
+            }
+        }
+        assert_eq!(owners, 2);
+        assert_eq!(saved.matches("Dear Ada").count(), 2);
+    }
 }
 
 /// Word writes a text box twice, the DrawingML shape in `mc:Choice` and a VML

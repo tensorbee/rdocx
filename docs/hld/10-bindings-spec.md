@@ -3265,8 +3265,11 @@ The metadata view grants no Source authority or additional Field work. Callback
 text and run properties are validated before commit. Checked text-box scalars
 across body, header, footer, and note parts supply their original `TextBox`
 paragraph location once per logical occurrence, without duplicating callbacks
-across paired alternate copies. Chart text and unqualified raw text
-boxes have no original paragraph location, so formatter mode refuses those
+across paired alternate copies. When a formatted paragraph returns to its
+original text box, its opening keeps authored declarations and omits temporary
+standalone declarations already supplied by that physical text box and its
+ancestors. Each alternate copy uses the bindings in scope at its own paragraph.
+Chart text and unqualified raw text boxes have no original paragraph location, so formatter mode refuses those
 active scalars before any callback. Built-in chart and raw text-box
 substitution remains available without the formatter. The existing Python
 `render_template` method takes optional `grammar_version`. `None` keeps the
