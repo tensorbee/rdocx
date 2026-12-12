@@ -7812,3 +7812,174 @@ keep their existing error seats. A later optional observer refusal does
 not replace an earlier authoritative error. Verify the actual old and
 new effects, including no second read, unchanged typed success shapes
 and the real current Source, before approving this draft reconciliation.
+
+
+### Exact typed success shapes for the fourteen reconciled call sites
+
+These are proposed signatures on the frozen provider inputs. Keep the
+ordinary callables available. Compile the exact new callees and separately
+exercise the existing ones from a public Rust client. The rich body item
+borrow control retains the actual paragraph request reference, the new
+namespace target's model and read lifetimes, the static kind and both
+sets of output ranges. It releases temporary declaration arrays after the
+call while the returned occurrences remain valid. The joint read has
+three Result layers. F333 unwraps only the reached normalized outcome
+and carries the optional observation through the existing Native policy.
+Only the existing I/O branch records a deferred namespace error.
+
+```rust
+impl<'a> ScopedWordOperation<'a> {
+    pub fn prepare_template_field_from_read_with_preservation_with_work_outcome(
+        &mut self,
+        current: &crate::text::Field,
+        source: &ScopedWordSource,
+        read: &ScopedDocumentReadIdentity,
+        normalize: bool,
+    ) -> Result<Result<(crate::text::Field, Option<ScopedFieldReadPreservation>)>>;
+
+    pub fn discover_original_template_textboxes_from_read_with_work_outcome(
+        &mut self,
+        document: &CT_Document,
+        source: &ScopedWordSource,
+        read: &ScopedDocumentReadIdentity,
+        excluded: &[std::ops::Range<usize>],
+    ) -> Result<Result<Option<Vec<String>>>>;
+
+    pub fn compose_childless_template_item_with_work_outcome(
+        &mut self,
+        parent: &ScopedWordSource,
+        range: std::ops::Range<usize>,
+    ) -> Result<Result<ScopedWordSource>>;
+
+    pub fn wrap_fragment_identity_source_with_work_outcome(
+        &mut self,
+        source: &ScopedWordSource,
+    ) -> Result<Result<ScopedWordSource>>;
+
+    pub fn compose_pending_related_template_owner_with_work_outcome(
+        &self,
+        gap: &ScopedWordSource,
+        paragraph: PendingRelatedTemplateParagraph,
+        owner: std::sync::Arc<ScopedWordSource>,
+        replaced: std::ops::Range<usize>,
+    ) -> Result<Result<PendingRelatedTemplateOwner>>;
+
+    pub fn compose_pending_related_template_part_with_work_outcome(
+        &mut self,
+        parent: &ScopedWordSource,
+        replaced: std::ops::Range<usize>,
+        output: PendingRelatedTemplateOwner,
+    ) -> Result<Result<ScopedWordSource>>;
+
+    pub fn source_document_with_read_identity_with_work_outcome(
+        &mut self,
+        source: &ScopedWordSource,
+    ) -> Result<Result<(CT_Document, ScopedDocumentReadIdentity)>>;
+
+    pub fn format_related_template_paragraph_with_work_outcome(
+        &mut self,
+        source: ScopedWordSource,
+        occurrences: &[(
+            usize,
+            std::ops::Range<usize>,
+            &str,
+            Option<&crate::properties::CT_RPr>,
+            Option<&std::cell::Cell<bool>>,
+            &[&'a serde_json::Value],
+        )],
+    ) -> Result<Result<RelatedTemplateParagraph>>;
+
+    pub fn share_template_publication_with_work_outcome(
+        &self,
+        source: ScopedWordSource,
+    ) -> Result<Result<(std::sync::Arc<Vec<u8>>, ScopedWordSource)>>;
+
+    pub fn finish_source_with_work_outcome(&mut self, source: ScopedWordSource) -> Result<Result<Vec<u8>>>;
+
+    pub fn source_model_body_item_from_read_with_namespace_declarations_with_work_outcome<
+        'model,
+        'read,
+        'paragraph_requests,
+        'namespace_requests,
+        'target,
+        'declarations,
+    >(
+        &mut self,
+        frame: &'model CT_Document,
+        item: &'model BodyContent,
+        reader_source: &'read ScopedWordSource,
+        body_index: usize,
+        ancestors: &'model [&'model [(String, String)]],
+        requests: (
+            &'paragraph_requests [(
+                ParagraphPublicationTarget<'model>,
+                &'declarations [(String, String)],
+            )],
+            Option<(
+                &'target std::sync::Arc<ScopedWordSource>,
+                &'namespace_requests [(
+                    &'target WordNamespacePublicationTarget<'model, 'read>,
+                    &'declarations [(String, String)],
+                )],
+            )>,
+        ),
+    ) -> Result<Result<(
+        std::sync::Arc<ScopedWordSource>,
+        Vec<(
+            &'paragraph_requests ParagraphPublicationTarget<'model>,
+            std::ops::Range<usize>,
+        )>,
+        Vec<(
+            WordNamespacePublicationTarget<'model, 'read>,
+            &'static str,
+            std::ops::Range<usize>,
+        )>,
+    )>>;
+
+    pub fn compose_sources_with_namespace_publication_with_work_outcome(
+        &mut self,
+        pieces: &[(
+            Option<&ScopedWordSource>,
+            std::ops::Range<usize>,
+            Option<&WordNamespacePublicationBytes>,
+            &[u8],
+        )],
+    ) -> Result<Result<ScopedWordSource>>;
+
+    pub fn finish_source_with_namespace_publication_with_work_outcome(
+        &mut self,
+        source: ScopedWordSource,
+    ) -> Result<Result<WordNamespacePublicationBytes>>;
+
+    pub fn source_document_with_read_identity_and_paragraph_source_roots_with_work_outcome(
+        &mut self,
+        source: &ScopedWordSource,
+    ) -> Result<Result<(
+        CT_Document,
+        ScopedDocumentReadIdentity,
+        Result<ParagraphSourceRoots>,
+    )>>;
+}
+```
+
+Pair these callability checks with old and new producer observations:
+
+- A valid Source with foreign or stale read identity can still produce
+  the Field with preservation None. The discovery path returns None
+  after its existing Body check. A foreign Source or missing read
+  remains the separate ordinary failure.
+- Exercise both a healthy invalid declaration target and the real
+  normalized failure with that target in the same body item writer.
+  Keep the original writer and delivery checks in their actual order.
+- Reject conflicting scoped and ordinary composition operands and an
+  invalid range at their original seats. Compare an unaliased move with
+  an aliased copy under the same reached sticky Field refusal.
+- Split old read failure, healthy empty roots and successful physical
+  read with optional root allocation failure. Confirm the latter
+  retains the exact installed identity and original later error
+  handling through Native without a second physical read.
+
+Use the existing F362 preservation, scalar discovery and Body refusal
+cases, the F405 fragment identity prefix error case, the aliased
+publication test and F355's scoped namespace composition case as the
+matched baseline inputs. Retain distinct local RED and GREEN assertions.
