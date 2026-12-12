@@ -61153,8 +61153,9 @@ impl Document {
 
     /// Fallible twin of [`Self::replace_text`].
     ///
-    /// The complete replacement is staged, serialized, and reopened before it
-    /// replaces the live document. A preflight failure leaves `self` unchanged.
+    /// Replacements are staged before they replace the live document. A clean
+    /// body without text boxes can keep its edit in the typed model until
+    /// publication. A preflight failure leaves `self` unchanged.
     /// A `replacement` holding a character XML 1.0 cannot carry, such as
     /// U+0001, is refused with an error naming it and its position, as
     /// python-docx refuses such text.
@@ -114156,7 +114157,10 @@ mod tests {
             }
             assert_eq!(document.package.parts.len(), before_parts.len());
             assert_eq!(
-                document.package.get_part(&document.doc_part_name).unwrap(),
+                document
+                    .part_xml(&document.doc_part_name)
+                    .unwrap()
+                    .as_bytes(),
                 expected.to_xml().unwrap()
             );
             assert!(!invalid);

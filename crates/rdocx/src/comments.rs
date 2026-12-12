@@ -7239,17 +7239,23 @@ mod tests {
             ],
             "only the anchored slot changes and detaches"
         );
-        // Base behaviour, pinned (INT clarification for stage 2f): both
-        // public routes end in the exact-anchor guard, which republishes the
-        // main story, and moving also reopens. Every slot is newly parsed.
+        // The clean literal guard reads the selected paragraph. Moving an
+        // existing comment still publishes and reopens the complete document.
         let mut added = opened.clone_for_staging();
         let id = added
             .add_comment_on_text("five", 0, "Reviewer", None, "noted", None)
             .unwrap();
         let (before, after) = (slots(&opened), slots(&added));
-        assert!(
-            (0..before.len()).all(|slot| before[slot] != after[slot]),
-            "add_comment_on_text republishes every slot"
+        assert_eq!(
+            (0..before.len())
+                .filter(|&slot| before[slot] != after[slot])
+                .collect::<Vec<_>>(),
+            [5],
+            "the clean public add detaches only its anchored paragraph"
+        );
+        assert_eq!(
+            added.comment_anchor_text(id).unwrap().as_deref(),
+            Some("five")
         );
         let mut moved = added.clone_for_staging();
         let before = slots(&moved);
