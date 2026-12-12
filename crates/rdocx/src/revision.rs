@@ -2399,6 +2399,9 @@ struct RenderState<'a> {
     accepted_run_property_states: HashMap<usize, RunPropertyState>,
     paragraph_moves: HashMap<usize, ParagraphMove>,
     completed_move_ranges: HashSet<usize>,
+    /// True for elements that hold or enclose any revision, move, retiring
+    /// field, or observed comparison leaf. Inactive subtrees copy verbatim.
+    subtree_active: Vec<bool>,
 }
 
 impl RenderState<'_> {
@@ -2767,6 +2770,7 @@ impl Document {
             accepted_run_property_states: HashMap::new(),
             paragraph_moves: HashMap::new(),
             completed_move_ranges: HashSet::new(),
+            subtree_active: Vec::new(),
         };
         state.retiring_simple_fields = tree.carried_simple_field_retirements(&state)?;
         for movement in tree.qualified_paragraph_moves(resolution, &state.scope) {
@@ -2775,6 +2779,7 @@ impl Document {
             state.completed_move_ranges.extend(movement.ranges);
             state.paragraph_moves.insert(movement.removed, movement);
         }
+        state.subtree_active = tree.compute_subtree_activity(&state);
         let mut output = Vec::with_capacity(source.len());
         output.extend_from_slice(&source[..tree.elements[tree.root].start]);
         let rendered_root = tree.render(tree.root, &mut state, false)?;
@@ -3321,6 +3326,7 @@ fn render_with_source_ranges(
         accepted_run_property_states: HashMap::new(),
         paragraph_moves: HashMap::new(),
         completed_move_ranges: HashSet::new(),
+        subtree_active: Vec::new(),
     };
     state.retiring_simple_fields = tree.carried_simple_field_retirements(&state)?;
     for movement in tree.qualified_paragraph_moves(resolution, &state.scope) {
@@ -3329,6 +3335,7 @@ fn render_with_source_ranges(
         state.completed_move_ranges.extend(movement.ranges);
         state.paragraph_moves.insert(movement.removed, movement);
     }
+    state.subtree_active = tree.compute_subtree_activity(&state);
     let mut output = Vec::with_capacity(tree.source.len());
     output.extend_from_slice(&tree.source[..tree.elements[tree.root].start]);
     let root = tree.render(tree.root, &mut state, false)?;
@@ -6531,6 +6538,32 @@ impl<'a> XmlTree<'a> {
         Ok(opening)
     }
 
+    fn compute_subtree_activity(&self, state: &RenderState<'_>) -> Vec<bool> {
+        let mut active = vec![false; self.elements.len()];
+        for (idx, element) in self.elements.iter().enumerate() {
+            if element.revision.is_some()
+                || state.completed_move_ranges.contains(&idx)
+                || state.retiring_simple_fields.contains(&idx)
+                || state.paragraph_moves.contains_key(&idx)
+            {
+                active[idx] = true;
+            }
+        }
+        for &leaf in &state.leaf_elements {
+            if let Some(slot) = active.get_mut(leaf) {
+                *slot = true;
+            }
+        }
+        for idx in (0..self.elements.len()).rev() {
+            if active[idx]
+                && let Some(parent) = self.elements[idx].parent
+            {
+                active[parent] = true;
+            }
+        }
+        active
+    }
+
     fn render(
         &self,
         index: usize,
@@ -6684,6 +6717,12 @@ impl<'a> XmlTree<'a> {
         let leaf_mark = state.leaf_updates.len();
         let element = &self.elements[index];
         let declarations = self.relocation_namespaces(index, destination);
+        if !convert_deleted_text
+            && declarations.is_empty()
+            && !state.subtree_active.get(index).copied().unwrap_or(true)
+        {
+            return Ok(self.source[element.start..element.end].to_vec());
+        }
         let current_scope = merged_namespaces(
             &merged_namespaces(destination, &declarations),
             &element.namespace_declarations,
@@ -7832,13 +7871,22 @@ impl<'a> XmlTree<'a> {
         destination: &[(String, String)],
     ) -> Result<Vec<u8>> {
         let element = &self.elements[index];
-        let mut output = Vec::new();
+        let mut output = Vec::with_capacity(element.close_start.saturating_sub(element.open_end));
         let mut cursor = element.open_end;
         let mut child_index = 0;
         while child_index < element.children.len() {
             let child = element.children[child_index];
             let child_element = &self.elements[child];
             output.extend_from_slice(&self.source[cursor..child_element.start]);
+            if !convert_deleted_text
+                && !state.subtree_active.get(child).copied().unwrap_or(true)
+                && self.relocation_namespaces(child, destination).is_empty()
+            {
+                output.extend_from_slice(&self.source[child_element.start..child_element.end]);
+                cursor = child_element.end;
+                child_index += 1;
+                continue;
+            }
             if !state.discarded && state.paragraph_moves.contains_key(&child) {
                 self.validate_selected_descendants(child, state)?;
                 cursor = child_element.end;

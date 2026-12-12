@@ -1028,7 +1028,7 @@ HLD14 contract before adopting contributor changes.
 | F-X416 | Expose rich headers and footers, paragraph bookmarks, field-char runs and left borders on the Word facade | S96.2 | M | in-progress |
 | F-X417 | Reach 100 percent validator detection with zero valid-control false alarms across rdocx and rpptx | S96.2 | M | done |
 | F-X418 | Close remaining chart, frame, TOC render and Word thumbnail grid gaps | S96.2 | L | done |
-| F-X419 | Accelerate Word and PowerPoint document creation, Python editing, read and accept hot paths | S96.2 | L | pending |
+| F-X419 | Accelerate Word and PowerPoint document creation, Python editing, read and accept hot paths | S96.2 | L | done |
 | F-X420 | Early-stop prefix pagination for bounded page-range Word rendering | S96.2 | M | done |
 | F-X421 | Support Word comparison across renumbered heading bookmarks and shifted footnote IDs | S96.2 | M | done |
 

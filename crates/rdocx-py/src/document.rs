@@ -4828,6 +4828,82 @@ impl Hasher for IndexHasher {
     }
 }
 
+fn move_route_index(
+    by_route: &mut IndexMap<u64, Vec<usize>>,
+    old_hash: u64,
+    new_hash: u64,
+    owner_index: usize,
+) {
+    if old_hash == new_hash {
+        return;
+    }
+    if let Some(bucket) = by_route.get_mut(&old_hash) {
+        bucket.retain(|&idx| idx != owner_index);
+        if bucket.is_empty() {
+            by_route.remove(&old_hash);
+        }
+    }
+    by_route.entry(new_hash).or_default().push(owner_index);
+}
+
+fn update_piece_cell_metadata(
+    owners: &mut WordBlockOwners,
+    row: usize,
+    cell: usize,
+    local_story_index: usize,
+    local_new_story: &rdocx::StoryId,
+    new_base: usize,
+    updated_paragraphs: Option<&[(String, Vec<rdocx_oxml::text::AcceptedRunPath>)]>,
+) {
+    if let Some((_, r, c, story)) = owners.facts.cells.get_mut(local_story_index)
+        && *r == row
+        && *c == cell
+    {
+        *story = local_new_story.clone();
+    }
+    let mut item_ordinal = 0usize;
+    for (loc, _, _) in &mut owners.facts.items {
+        if loc.story().kind() == rdocx::StoryKind::TableCell
+            && loc.story().owner_index() == local_story_index
+        {
+            *loc = rdocx::ContentLocation::new(
+                local_new_story.clone(),
+                loc.item_kind(),
+                vec![new_base + item_ordinal],
+            );
+            item_ordinal += 1;
+        }
+    }
+    let mut para_ordinal = 0usize;
+    for (loc, text, runs) in &mut owners.facts.paragraphs {
+        if loc.story().kind() == rdocx::StoryKind::TableCell
+            && loc.story().owner_index() == local_story_index
+        {
+            *loc = rdocx::ContentLocation::new(
+                local_new_story.clone(),
+                rdocx::StoryItemKind::Paragraph,
+                vec![new_base + para_ordinal],
+            );
+            if let Some(updated) = updated_paragraphs.and_then(|p| p.get(para_ordinal)) {
+                *text = updated.0.clone();
+                *runs = updated.1.clone();
+            }
+            para_ordinal += 1;
+        }
+    }
+    if let Some((routes, _)) = owners.cell_paragraphs.as_mut()
+        && let Some(locs) = routes.get_mut(&(0, row, cell))
+    {
+        for (ordinal, loc) in locs.iter_mut().enumerate() {
+            *loc = rdocx::ContentLocation::new(
+                local_new_story.clone(),
+                rdocx::StoryItemKind::Paragraph,
+                vec![new_base + ordinal],
+            );
+        }
+    }
+}
+
 impl WordOwnerLocation {
     fn route_hash(&self) -> u64 {
         let mut hash = IndexHasher::default();
@@ -5708,6 +5784,7 @@ impl WordIndexProjections {
     }
 }
 
+#[derive(Clone)]
 struct WordBlockOwners {
     facts: WordOwnerFacts,
     relationships: Vec<String>,
@@ -5732,6 +5809,34 @@ fn word_block_owners(
         let context = document.body_item_context();
         let story = rdocx::StoryId::new(rdocx::StoryKind::Body, context.part_name(), 0);
         return Ok(Some(plain_paragraph_owners(&story, &text, &runs)));
+    }
+    if let rdocx_oxml::BodyContent::Table(table) = block
+        && let Ok(Some(plain)) = document.direct_body_plain_table_facts(table)
+    {
+        let context = document.body_item_context();
+        let body = rdocx::StoryId::new(rdocx::StoryKind::Body, context.part_name(), 0);
+        let table_loc = rdocx::ContentLocation::new(body, rdocx::StoryItemKind::Table, vec![0]);
+        let mut items = Vec::with_capacity(1 + plain.paragraphs.len());
+        items.push((table_loc.clone(), Some(0), WordReadFacts::Table(plain.rows)));
+        let mut cells = Vec::with_capacity(plain.cells.len());
+        for (r, c, story) in plain.cells {
+            cells.push((table_loc.clone(), r, c, story));
+        }
+        let cell_count = cells.len();
+        let mut paragraphs = Vec::with_capacity(plain.paragraphs.len());
+        for (_, _, loc, text, runs) in plain.paragraphs {
+            items.push((loc.clone(), None, WordReadFacts::None));
+            paragraphs.push((loc, text, runs));
+        }
+        let facts = WordOwnerFacts {
+            items,
+            cells,
+            paragraphs,
+            links: Vec::new(),
+        };
+        if let Some(owners) = table_owners(facts, cell_count) {
+            return Ok(Some(owners));
+        }
     }
     let rdocx::BodyItemOwners {
         snapshots,
@@ -5888,6 +5993,7 @@ fn placed_story(story: &rdocx::StoryId, (cells, boxes): (usize, usize)) -> rdocx
     placed
 }
 
+#[derive(Clone)]
 struct WordBlockPiece {
     block: std::sync::Arc<rdocx_oxml::BodyContent>,
     owners: Option<WordBlockOwners>,
@@ -12105,6 +12211,22 @@ impl PyDocument {
             .iter()
             .filter(|location| location.index_path().len() == 1)
             .count();
+        if self.try_local_plain_cell_edit(
+            py,
+            slot,
+            table,
+            row,
+            cell,
+            "Paragraph.text",
+            Some(WordPublication::ParagraphText(location.clone())),
+            |cell| {
+                cell.paragraph_mut(ordinal)
+                    .ok_or_else(|| rdocx::Error::Other("paragraph index out of range".into()))?
+                    .set_text(text)
+            },
+        )? {
+            return Ok(true);
+        }
         let Some(candidate) = self
             .inner
             .direct_body_table_cell_candidate(slot, row, cell, |cell| {
@@ -12126,6 +12248,1053 @@ impl PyDocument {
             "Paragraph.text",
             Some(WordPublication::ParagraphText(location.clone())),
         )
+    }
+
+    /// O(1) single-cell edit path for plain direct-body table cells.
+    ///
+    /// Checks all table, cell, and owner preconditions before invoking `edit`,
+    /// so returning `Ok(false)` guarantees `edit` was not called.
+    #[allow(clippy::too_many_arguments)]
+    pub(crate) fn try_local_plain_cell_edit(
+        &mut self,
+        py: Python<'_>,
+        body_slot: usize,
+        table_ordinal: usize,
+        row: usize,
+        cell: usize,
+        operation: &'static str,
+        publication: Option<WordPublication>,
+        edit: impl FnOnce(&mut rdocx::Cell<'_>) -> rdocx::Result<()>,
+    ) -> PyResult<bool> {
+        #[cfg(test)]
+        if FX283_REFUSE_LOCAL_COMMIT.get() {
+            return Ok(false);
+        }
+        if !self
+            .inner
+            .is_plain_direct_body_table_cell(body_slot, row, cell)
+        {
+            return Ok(false);
+        }
+        let Some(pieces) = &self.pieces else {
+            return Ok(false);
+        };
+        if pieces.context.as_ref() != Some(&self.inner.body_item_context())
+            || pieces.blocks.len() != self.inner.body_children().len()
+        {
+            return Ok(false);
+        }
+        let Some(piece) = pieces.blocks.get(body_slot) else {
+            return Ok(false);
+        };
+        if !aligned_block(piece, &self.inner.body_children()[body_slot]) {
+            return Ok(false);
+        }
+        let Some(before) = &piece.owners else {
+            return Ok(false);
+        };
+        if !before.local_table_membership
+            || before.text_boxes != 0
+            || !before.facts.links.is_empty()
+            || !before
+                .cell_paragraphs
+                .as_ref()
+                .is_some_and(|(_, complete)| *complete)
+        {
+            return Ok(false);
+        }
+        let Some(table_location) = self
+            .indexes
+            .body_tables
+            .get(table_ordinal)
+            .and_then(Option::as_ref)
+            .cloned()
+        else {
+            return Ok(false);
+        };
+        if table_location.index_path().len() != 1 {
+            return Ok(false);
+        }
+        let Some(table_index) = self.indexes.find(
+            &self.owners,
+            &WordOwnerLocation::Table(table_location.clone()),
+        ) else {
+            return Ok(false);
+        };
+        if self.owners[table_index].body_slot != Some(body_slot) {
+            return Ok(false);
+        }
+        let Some(cell_indices) = self.indexes.cells_by_parent.get(&table_index) else {
+            return Ok(false);
+        };
+        let Some(first_cell) = cell_indices.first() else {
+            return Ok(false);
+        };
+        let WordOwnerLocation::Cell {
+            story: first_story, ..
+        } = &self.owners[*first_cell].location
+        else {
+            return Ok(false);
+        };
+        let first_story_index = first_story.owner_index();
+        let Some(selected) = cell_indices.iter().copied().find(|index| {
+            matches!(
+                &self.owners[*index].location,
+                WordOwnerLocation::Cell { row: r, cell: c, .. } if *r == row && *c == cell
+            )
+        }) else {
+            return Ok(false);
+        };
+        let WordOwnerLocation::Cell {
+            story: selected_story,
+            ..
+        } = &self.owners[selected].location
+        else {
+            return Ok(false);
+        };
+        let selected_story_index = selected_story.owner_index();
+        let Some(local_story_index) = selected_story_index.checked_sub(first_story_index) else {
+            return Ok(false);
+        };
+        if before
+            .facts
+            .cells
+            .get(local_story_index)
+            .is_none_or(|(_, r, c, _)| *r != row || *c != cell)
+        {
+            return Ok(false);
+        }
+        let target_paragraph_owner = match &publication {
+            None => None,
+            Some(WordPublication::CellText(table, r, c))
+                if same_content_owner(table, &table_location) && *r == row && *c == cell =>
+            {
+                None
+            }
+            Some(WordPublication::ParagraphText(location)) if location.index_path().len() == 1 => {
+                let Some(index) = self.indexes.find(
+                    &self.owners,
+                    &WordOwnerLocation::Paragraph(location.clone()),
+                ) else {
+                    return Ok(false);
+                };
+                if self.owners[index].parent != Some(selected)
+                    || !self
+                        .indexes
+                        .cell_paragraphs
+                        .get(&(table_ordinal, row, cell))
+                        .is_some_and(|paragraphs| {
+                            paragraphs
+                                .iter()
+                                .any(|current| same_content_owner(current, location))
+                        })
+                {
+                    return Ok(false);
+                }
+                Some(index)
+            }
+            _ => return Ok(false),
+        };
+        let old_para_indices = self
+            .indexes
+            .paragraphs_by_parent
+            .get(&selected)
+            .cloned()
+            .unwrap_or_default();
+        if old_para_indices.is_empty() {
+            return Ok(false);
+        }
+        // Only plain cells where every paragraph stays in the cell qualify.
+        // Now invoke `edit` exactly once on a clone of only this single cell.
+        let Some(candidate) = self
+            .inner
+            .direct_body_plain_cell_candidate(body_slot, row, cell, edit)
+            .map_err(|error| rdocx_to_pyerr(py, error))?
+        else {
+            return Ok(false);
+        };
+        let retire = publication.is_some();
+        let is_paragraph_text = matches!(publication, Some(WordPublication::ParagraphText(_)));
+        // Check if shrinking runs or changing paragraph count requires the full fallback.
+        let needs_table_fallback = candidate.paragraphs.len() != old_para_indices.len()
+            || old_para_indices
+                .iter()
+                .enumerate()
+                .any(|(ordinal, &p_idx)| {
+                    let old_runs = self.indexes.runs_by_parent.get(&p_idx).map_or(0, Vec::len);
+                    let new_runs = candidate.paragraphs[ordinal].1.len();
+                    if !retire {
+                        old_runs != new_runs
+                    } else {
+                        old_runs > new_runs
+                    }
+                });
+        if needs_table_fallback {
+            // `edit` already ran once on `candidate.tc`; assemble the table
+            // from `candidate.tc` and delegate without re-invoking `edit`.
+            let Some(rdocx_oxml::BodyContent::Table(source_table)) =
+                self.inner.body_children().get(body_slot).map(AsRef::as_ref)
+            else {
+                return Ok(false);
+            };
+            let mut full_table = (**source_table).clone();
+            full_table.rows[row].cells[cell] = candidate.tc;
+            return self.apply_local_cell_edit(
+                py,
+                body_slot,
+                table_ordinal,
+                row,
+                cell,
+                full_table,
+                operation,
+                publication,
+            );
+        }
+
+        let new_story = self
+            .inner
+            .table_cell_story_id(selected_story_index, candidate.fingerprint);
+        let local_new_story = self
+            .inner
+            .table_cell_story_id(local_story_index, candidate.fingerprint);
+        let new_base = usize::from(candidate.has_tc_pr);
+        let path_shifted = candidate.had_tc_pr != candidate.has_tc_pr;
+
+        let fail = |_| {
+            pyo3::exceptions::PyMemoryError::new_err("local cell publication allocation failed")
+        };
+
+        if !retire {
+            // Property-only edit: zero scope births/retirements, zero table clone.
+            if let WordOwnerLocation::Cell { story, .. } = &mut self.owners[selected].location {
+                *story = new_story.clone();
+            }
+            let mut new_cell_para_locs = Vec::with_capacity(old_para_indices.len());
+            for (ordinal, &p_idx) in old_para_indices.iter().enumerate() {
+                let new_p_loc = rdocx::ContentLocation::new(
+                    new_story.clone(),
+                    rdocx::StoryItemKind::Paragraph,
+                    vec![new_base + ordinal],
+                );
+                new_cell_para_locs.push(new_p_loc.clone());
+                if path_shifted {
+                    let old_hash = self.owners[p_idx].location.route_hash();
+                    self.owners[p_idx].location = WordOwnerLocation::Paragraph(new_p_loc.clone());
+                    let new_hash = self.owners[p_idx].location.route_hash();
+                    move_route_index(&mut self.indexes.by_route, old_hash, new_hash, p_idx);
+                } else {
+                    self.owners[p_idx].location = WordOwnerLocation::Paragraph(new_p_loc.clone());
+                }
+                if let Some(run_indices) = self.indexes.runs_by_parent.get(&p_idx).cloned() {
+                    for r_idx in run_indices {
+                        let old_hash =
+                            path_shifted.then(|| self.owners[r_idx].location.route_hash());
+                        if let WordOwnerLocation::Run(ref mut loc, _) = self.owners[r_idx].location
+                        {
+                            *loc = new_p_loc.clone();
+                        }
+                        if let Some(old_hash) = old_hash {
+                            let new_hash = self.owners[r_idx].location.route_hash();
+                            move_route_index(&mut self.indexes.by_route, old_hash, new_hash, r_idx);
+                        }
+                    }
+                }
+            }
+            self.indexes
+                .cell_paragraphs
+                .insert((table_ordinal, row, cell), new_cell_para_locs);
+            let piece = std::sync::Arc::make_mut(
+                &mut self.pieces.as_mut().expect("active pieces").blocks[body_slot],
+            );
+            piece.block = std::sync::Arc::new(rdocx_oxml::BodyContent::RawXml(Box::default()));
+            self.inner
+                .commit_direct_body_table_cell(body_slot, row, cell, candidate.tc);
+            piece.block = std::sync::Arc::clone(&self.inner.body_children()[body_slot]);
+            if let Some(owners) = piece.owners.as_mut() {
+                update_piece_cell_metadata(
+                    owners,
+                    row,
+                    cell,
+                    local_story_index,
+                    &local_new_story,
+                    new_base,
+                    None,
+                );
+            }
+            return Ok(true);
+        }
+
+        // CellText or ParagraphText: retire & rebirth only the selected cell / paragraph scopes.
+        let mut retired = Vec::new();
+        let mut births = Vec::new();
+        let mut newborn_runs = 0usize;
+
+        if !is_paragraph_text {
+            // CellText: keep selected slot 0 (owner), rotate slot 1.. (content, properties).
+            let cell_states = self.owners[selected].states();
+            for (slot, scope) in self.owners[selected].location.scopes().iter().enumerate() {
+                if slot != 0 {
+                    retired.push(cell_states[slot].clone());
+                    births.push(*scope);
+                }
+            }
+        }
+        let mut per_para_old_runs = Vec::with_capacity(old_para_indices.len());
+        for (ordinal, &p_idx) in old_para_indices.iter().enumerate() {
+            let old_runs = self
+                .indexes
+                .runs_by_parent
+                .get(&p_idx)
+                .cloned()
+                .unwrap_or_default();
+            let new_run_count = candidate.paragraphs[ordinal].1.len();
+            newborn_runs += new_run_count - old_runs.len();
+            let rotate_all_para = !is_paragraph_text;
+            let rotate_para_content = is_paragraph_text && target_paragraph_owner == Some(p_idx);
+            if rotate_all_para {
+                let p_states = self.owners[p_idx].states();
+                for (slot, scope) in self.owners[p_idx].location.scopes().iter().enumerate() {
+                    retired.push(p_states[slot].clone());
+                    births.push(*scope);
+                }
+            } else if rotate_para_content {
+                let p_states = self.owners[p_idx].states();
+                retired.push(p_states[1].clone());
+                births.push(self.owners[p_idx].location.scopes()[1]);
+            }
+            if rotate_all_para || rotate_para_content {
+                for &r_idx in &old_runs {
+                    for st in self.owners[r_idx].states() {
+                        retired.push(st);
+                    }
+                }
+                for _ in 0..new_run_count {
+                    births.extend_from_slice(&[RevisionScope::Owner, RevisionScope::Text]);
+                }
+            }
+            per_para_old_runs.push(old_runs);
+        }
+        retired.push(
+            self.snapshot_scope
+                .as_ref()
+                .expect("active authority")
+                .clone(),
+        );
+        births.push(RevisionScope::Text);
+
+        self.owners.try_reserve(newborn_runs).map_err(fail)?;
+        self.indexes
+            .by_generation
+            .try_reserve(newborn_runs)
+            .map_err(fail)?;
+        self.indexes
+            .by_route
+            .try_reserve(newborn_runs + old_para_indices.len())
+            .map_err(fail)?;
+        let revision = self
+            .revisions
+            .prepare_scopes(operation, &retired, &births)
+            .map_err(revision_to_pyerr)?;
+        let born_states = (0..births.len())
+            .map(|i| revision.born(i).expect("prepared owner birth"))
+            .collect::<Vec<_>>();
+        self.revisions
+            .commit_scopes(revision)
+            .map_err(revision_to_pyerr)?;
+
+        let mut born_iter = born_states.into_iter();
+        if let WordOwnerLocation::Cell { story, .. } = &mut self.owners[selected].location {
+            *story = new_story.clone();
+        }
+        if !is_paragraph_text {
+            let cell_owner = &mut self.owners[selected];
+            for st in [
+                &mut cell_owner.content,
+                &mut cell_owner.properties,
+                &mut cell_owner.grid,
+            ]
+            .into_iter()
+            .flatten()
+            {
+                *st = born_iter.next().expect("born cell state");
+            }
+        }
+        let mut new_cell_para_locs = Vec::with_capacity(old_para_indices.len());
+        let mut inserted_so_far = 0usize;
+        for (ordinal, (&orig_p_idx, old_runs)) in
+            old_para_indices.iter().zip(per_para_old_runs).enumerate()
+        {
+            let p_idx = orig_p_idx + inserted_so_far;
+            let (ref new_text, ref new_run_paths) = candidate.paragraphs[ordinal];
+            let new_p_loc = rdocx::ContentLocation::new(
+                new_story.clone(),
+                rdocx::StoryItemKind::Paragraph,
+                vec![new_base + ordinal],
+            );
+            new_cell_para_locs.push(new_p_loc.clone());
+            let old_p_hash = self.owners[p_idx].location.route_hash();
+            self.owners[p_idx].location = WordOwnerLocation::Paragraph(new_p_loc.clone());
+            self.owners[p_idx].read_facts = WordReadFacts::Paragraph(new_text.clone());
+            if path_shifted {
+                let new_p_hash = self.owners[p_idx].location.route_hash();
+                move_route_index(&mut self.indexes.by_route, old_p_hash, new_p_hash, p_idx);
+            }
+            let rotate_all_para = !is_paragraph_text;
+            let rotate_para_content =
+                is_paragraph_text && target_paragraph_owner == Some(orig_p_idx);
+            if rotate_all_para {
+                self.indexes
+                    .by_generation
+                    .remove(&self.owners[p_idx].owner.generation());
+                self.owners[p_idx].owner = born_iter.next().expect("born p owner");
+                self.indexes
+                    .by_generation
+                    .insert(self.owners[p_idx].owner.generation(), p_idx);
+                let p_owner = &mut self.owners[p_idx];
+                for st in [
+                    &mut p_owner.content,
+                    &mut p_owner.properties,
+                    &mut p_owner.grid,
+                ]
+                .into_iter()
+                .flatten()
+                {
+                    *st = born_iter.next().expect("born p scope");
+                }
+            } else if rotate_para_content {
+                *self.owners[p_idx].content.as_mut().expect("p content") =
+                    born_iter.next().expect("born p content");
+            }
+
+            if rotate_all_para || rotate_para_content {
+                let mut extra_runs = Vec::new();
+                for (r_pos, run_path) in new_run_paths.iter().enumerate() {
+                    let run_loc = WordOwnerLocation::Run(new_p_loc.clone(), run_path.clone());
+                    let new_owner_state = born_iter.next().expect("born run owner state");
+                    let new_content_state = born_iter.next().expect("born run content state");
+                    if let Some(&orig_r_idx) = old_runs.get(r_pos) {
+                        let r_idx = orig_r_idx + inserted_so_far;
+                        self.indexes
+                            .by_generation
+                            .remove(&self.owners[r_idx].owner.generation());
+                        let old_r_hash = self.owners[r_idx].location.route_hash();
+                        self.owners[r_idx].location = run_loc;
+                        self.owners[r_idx].owner = new_owner_state;
+                        self.owners[r_idx].content = Some(new_content_state);
+                        let new_r_hash = self.owners[r_idx].location.route_hash();
+                        if old_r_hash != new_r_hash {
+                            move_route_index(
+                                &mut self.indexes.by_route,
+                                old_r_hash,
+                                new_r_hash,
+                                r_idx,
+                            );
+                        }
+                        self.indexes
+                            .by_generation
+                            .insert(self.owners[r_idx].owner.generation(), r_idx);
+                    } else {
+                        extra_runs.push(WordOwner {
+                            location: run_loc,
+                            parent: Some(p_idx),
+                            body_slot: None,
+                            projection_ordinal: None,
+                            read_facts: WordReadFacts::None,
+                            owner: new_owner_state,
+                            content: Some(new_content_state),
+                            properties: None,
+                            grid: None,
+                        });
+                    }
+                }
+                if !extra_runs.is_empty() {
+                    let insert_at = old_runs
+                        .last()
+                        .map_or(p_idx + 1, |&last| last + inserted_so_far + 1);
+                    let added = extra_runs.len();
+                    self.insert_owners_preserving_indexes(insert_at, extra_runs);
+                    inserted_so_far += added;
+                }
+            } else {
+                // Sibling paragraph under ParagraphText: only update StoryId.fingerprint.
+                for orig_r_idx in old_runs {
+                    let r_idx = orig_r_idx + inserted_so_far;
+                    let old_hash = path_shifted.then(|| self.owners[r_idx].location.route_hash());
+                    if let WordOwnerLocation::Run(ref mut loc, _) = self.owners[r_idx].location {
+                        *loc = new_p_loc.clone();
+                    }
+                    if let Some(old_hash) = old_hash {
+                        let new_hash = self.owners[r_idx].location.route_hash();
+                        move_route_index(&mut self.indexes.by_route, old_hash, new_hash, r_idx);
+                    }
+                }
+            }
+        }
+        self.snapshot_scope = Some(born_iter.next().expect("born snapshot"));
+        debug_assert!(born_iter.next().is_none());
+        self.indexes
+            .cell_paragraphs
+            .insert((table_ordinal, row, cell), new_cell_para_locs);
+
+        let piece = std::sync::Arc::make_mut(
+            &mut self.pieces.as_mut().expect("active pieces").blocks[body_slot],
+        );
+        piece.block = std::sync::Arc::new(rdocx_oxml::BodyContent::RawXml(Box::default()));
+        self.inner
+            .commit_direct_body_table_cell(body_slot, row, cell, candidate.tc);
+        piece.block = std::sync::Arc::clone(&self.inner.body_children()[body_slot]);
+        if let Some(owners) = piece.owners.as_mut() {
+            update_piece_cell_metadata(
+                owners,
+                row,
+                cell,
+                local_story_index,
+                &local_new_story,
+                new_base,
+                Some(&candidate.paragraphs),
+            );
+        }
+        #[cfg(debug_assertions)]
+        self.assert_word_inventory_rebuilds();
+        Ok(true)
+    }
+
+    /// Insert `new_owners` into `self.owners` at `insert_at` while shifting all
+    /// owner indices `>= insert_at` in `self.owners` and `self.indexes` in O(tail).
+    fn insert_owners_preserving_indexes(&mut self, insert_at: usize, new_owners: Vec<WordOwner>) {
+        let count = new_owners.len();
+        if count == 0 {
+            return;
+        }
+        let old_len = self.owners.len();
+        debug_assert!(insert_at <= old_len);
+        for old_parent in (insert_at..old_len).rev() {
+            let new_parent = old_parent + count;
+            for map in [
+                &mut self.indexes.paragraphs_by_parent,
+                &mut self.indexes.tables_by_parent,
+                &mut self.indexes.cells_by_parent,
+                &mut self.indexes.runs_by_parent,
+            ] {
+                if let Some(children) = map.remove(&old_parent) {
+                    map.insert(new_parent, children);
+                }
+            }
+        }
+        self.owners.splice(insert_at..insert_at, new_owners);
+        for new_idx in (insert_at + count..self.owners.len()).rev() {
+            let old_idx = new_idx - count;
+            let (gen_id, route_hash, body_slot, is_para, parent, kind) = {
+                let owner = &mut self.owners[new_idx];
+                if let Some(parent) = owner.parent.as_mut()
+                    && *parent >= insert_at
+                {
+                    *parent += count;
+                }
+                let kind = match owner.location {
+                    WordOwnerLocation::Paragraph(_) => 0u8,
+                    WordOwnerLocation::Table(_) => 1u8,
+                    WordOwnerLocation::Cell { .. } => 2u8,
+                    WordOwnerLocation::Run(..) => 3u8,
+                    WordOwnerLocation::Section(_) | WordOwnerLocation::Hyperlink(..) => 4u8,
+                };
+                (
+                    owner.owner.generation(),
+                    owner.location.route_hash(),
+                    owner.body_slot,
+                    kind == 0,
+                    owner.parent,
+                    kind,
+                )
+            };
+            self.indexes.by_generation.insert(gen_id, new_idx);
+            if let Some(bucket) = self.indexes.by_route.get_mut(&route_hash) {
+                for entry in bucket.iter_mut() {
+                    if *entry == old_idx {
+                        *entry = new_idx;
+                        break;
+                    }
+                }
+            }
+            if is_para && let Some(slot) = body_slot {
+                self.indexes.direct_body_paragraphs.insert(slot, new_idx);
+            }
+            if let Some(parent_idx) = parent {
+                let map = match kind {
+                    0 => Some(&mut self.indexes.paragraphs_by_parent),
+                    1 => Some(&mut self.indexes.tables_by_parent),
+                    2 => Some(&mut self.indexes.cells_by_parent),
+                    3 => Some(&mut self.indexes.runs_by_parent),
+                    _ => None,
+                };
+                if let Some(children) = map.and_then(|map| map.get_mut(&parent_idx)) {
+                    for entry in children.iter_mut() {
+                        if *entry == old_idx {
+                            *entry = new_idx;
+                            break;
+                        }
+                    }
+                }
+            }
+        }
+        for idx in insert_at..insert_at + count {
+            let owner = &self.owners[idx];
+            self.indexes
+                .by_generation
+                .insert(owner.owner.generation(), idx);
+            self.indexes
+                .by_route
+                .entry(owner.location.route_hash())
+                .or_default()
+                .push(idx);
+            if let WordOwnerLocation::Paragraph(_) = owner.location
+                && let Some(slot) = owner.body_slot
+            {
+                self.indexes.direct_body_paragraphs.insert(slot, idx);
+            }
+            if let Some(parent_idx) = owner.parent {
+                let map = match owner.location {
+                    WordOwnerLocation::Paragraph(_) => Some(&mut self.indexes.paragraphs_by_parent),
+                    WordOwnerLocation::Table(_) => Some(&mut self.indexes.tables_by_parent),
+                    WordOwnerLocation::Cell { .. } => Some(&mut self.indexes.cells_by_parent),
+                    WordOwnerLocation::Run(..) => Some(&mut self.indexes.runs_by_parent),
+                    WordOwnerLocation::Section(_) | WordOwnerLocation::Hyperlink(..) => None,
+                };
+                if let Some(map) = map {
+                    let children = map.entry(parent_idx).or_default();
+                    let pos = children.partition_point(|&existing| existing < idx);
+                    children.insert(pos, idx);
+                }
+            }
+        }
+    }
+
+    /// O(1) plain run append on a direct-body paragraph without cloning the document.
+    pub(crate) fn try_local_plain_paragraph_add_run(
+        &mut self,
+        slf: &Py<Self>,
+        py: Python<'_>,
+        owner_state: &RevisionState,
+        para_segments: &smallvec::SmallVec<[PathSeg; 5]>,
+        text: &str,
+        furniture_scope: Option<&RevisionState>,
+    ) -> PyResult<Option<Py<crate::run::PyRun>>> {
+        let Some(&para_idx) = self.indexes.by_generation.get(&owner_state.generation()) else {
+            return Ok(None);
+        };
+        let Some(body_slot) = self.owners[para_idx].body_slot else {
+            return Ok(None);
+        };
+        let WordOwnerLocation::Paragraph(para_loc) = &self.owners[para_idx].location else {
+            return Ok(None);
+        };
+        if para_loc.story().kind() != rdocx::StoryKind::Body || para_loc.index_path().len() != 1 {
+            return Ok(None);
+        }
+        if !self
+            .inner
+            .can_plain_direct_body_paragraph_append_run(body_slot)
+        {
+            return Ok(None);
+        }
+        let Some(pieces) = &self.pieces else {
+            return Ok(None);
+        };
+        if pieces.context.as_ref() != Some(&self.inner.body_item_context())
+            || pieces.blocks.len() != self.inner.body_children().len()
+            || !pieces.parts.iter().all(|part| {
+                !matches!(
+                    part.kind,
+                    rdocx::StoryKind::Comment | rdocx::StoryKind::TextBox
+                )
+            })
+        {
+            return Ok(None);
+        }
+        // Check that no block introduces TextBox or non-direct body roots whose
+        // scopes would be retired by ParagraphAppend.
+        if pieces.blocks.iter().any(|block| {
+            block
+                .owners
+                .as_ref()
+                .is_none_or(|o| o.text_boxes != 0 || o.body_items != 1)
+        }) {
+            return Ok(None);
+        }
+        let Some(piece) = pieces.blocks.get(body_slot) else {
+            return Ok(None);
+        };
+        if !aligned_block(piece, &self.inner.body_children()[body_slot]) {
+            return Ok(None);
+        }
+        oxml_core::xml::reject_non_xml_characters("run text", text)
+            .map_err(|error| rdocx_to_pyerr(py, rdocx::Error::from(error)))?;
+
+        let old_runs = self
+            .indexes
+            .runs_by_parent
+            .get(&para_idx)
+            .cloned()
+            .unwrap_or_default();
+        let new_run_index = old_runs.len();
+        let new_run_path = rdocx::AcceptedRunPath::direct(new_run_index);
+        let para_loc = para_loc.clone();
+
+        // Scope retirement matches `WordPublication::ParagraphAppend`:
+        // - paragraph slot 0 (owner) and slot 2 (properties) kept; slot 1 (content) rotated
+        // - all existing runs of this paragraph retired and reborn
+        // - 1 new run born
+        // - snapshot_scope rotated
+        let mut retired = Vec::with_capacity(2 + old_runs.len() * 2);
+        let mut births = Vec::with_capacity(4 + old_runs.len() * 2);
+        retired.push(
+            self.owners[para_idx]
+                .content
+                .as_ref()
+                .expect("paragraph content scope")
+                .clone(),
+        );
+        births.push(self.owners[para_idx].location.scopes()[1]);
+        for &r_idx in &old_runs {
+            retired.extend(self.owners[r_idx].states());
+            births.extend_from_slice(&[RevisionScope::Owner, RevisionScope::Text]);
+        }
+        births.extend_from_slice(&[RevisionScope::Owner, RevisionScope::Text]); // newly appended run
+        retired.push(
+            self.snapshot_scope
+                .as_ref()
+                .expect("active authority")
+                .clone(),
+        );
+        births.push(RevisionScope::Text);
+
+        let fail =
+            |_| pyo3::exceptions::PyMemoryError::new_err("local run append allocation failed");
+        self.owners.try_reserve(1).map_err(fail)?;
+        self.indexes.by_generation.try_reserve(1).map_err(fail)?;
+        self.indexes.by_route.try_reserve(1).map_err(fail)?;
+
+        let revision = self
+            .revisions
+            .prepare_scopes("Paragraph.add_run", &retired, &births)
+            .map_err(revision_to_pyerr)?;
+        let born_states = (0..births.len())
+            .map(|i| revision.born(i).expect("prepared run append birth"))
+            .collect::<Vec<_>>();
+        let new_para_content_state = born_states[0].clone();
+        let new_run_owner_state = born_states[1 + old_runs.len() * 2].clone();
+
+        let mut segments = para_segments.clone();
+        segments.push(PathSeg::Run(new_run_index));
+        let mut states = vec![
+            self.removal_scope
+                .as_ref()
+                .expect("active removal scope")
+                .clone(),
+            new_run_owner_state.clone(),
+            revision.document_scope(),
+        ];
+        if let Some(scope) = furniture_scope {
+            states.push(scope.clone());
+        }
+        states.push(self.owners[para_idx].owner.clone());
+        states.push(new_para_content_state);
+        let mut path = self
+            .revisions
+            .capture_scopes(segments, &states)
+            .map_err(revision_to_pyerr)?;
+        path.revision = revision.committed_serial();
+        let py_run = Py::new(
+            py,
+            crate::run::PyRun::new(slf.clone_ref(py), path, new_run_path.clone(), None)
+                .with_owner_state(new_run_owner_state.clone(), furniture_scope.cloned()),
+        )?;
+
+        self.revisions
+            .commit_scopes(revision)
+            .map_err(revision_to_pyerr)?;
+
+        let piece = std::sync::Arc::make_mut(
+            &mut self.pieces.as_mut().expect("active pieces").blocks[body_slot],
+        );
+        piece.block = std::sync::Arc::new(rdocx_oxml::BodyContent::RawXml(Box::default()));
+        let (actual_run_index, actual_run_path, new_text) = self
+            .inner
+            .commit_direct_body_paragraph_append_run(body_slot, text)
+            .map_err(|error| rdocx_to_pyerr(py, error))?;
+        debug_assert_eq!(actual_run_index, new_run_index);
+        debug_assert_eq!(actual_run_path, new_run_path);
+        piece.block = std::sync::Arc::clone(&self.inner.body_children()[body_slot]);
+        if let Some(owners) = piece.owners.as_mut()
+            && let Some((_, piece_text, piece_runs)) = owners.facts.paragraphs.first_mut()
+        {
+            *piece_text = new_text.clone();
+            piece_runs.push(actual_run_path.clone());
+        }
+
+        let mut born_iter = born_states.into_iter();
+        *self.owners[para_idx].content.as_mut().expect("p content") =
+            born_iter.next().expect("born p content");
+        self.owners[para_idx].read_facts = WordReadFacts::Paragraph(new_text);
+
+        for &r_idx in &old_runs {
+            self.indexes
+                .by_generation
+                .remove(&self.owners[r_idx].owner.generation());
+            let next_owner = born_iter.next().expect("born existing run owner");
+            let next_content = born_iter.next().expect("born existing run content");
+            self.indexes
+                .by_generation
+                .insert(next_owner.generation(), r_idx);
+            self.owners[r_idx].owner = next_owner;
+            self.owners[r_idx].content = Some(next_content);
+        }
+        let appended_owner = born_iter.next().expect("born appended run owner");
+        let appended_content = born_iter.next().expect("born appended run content");
+        let appended_loc = WordOwnerLocation::Run(para_loc, actual_run_path);
+        let appended_record = WordOwner {
+            location: appended_loc,
+            parent: Some(para_idx),
+            body_slot: None,
+            projection_ordinal: None,
+            read_facts: WordReadFacts::None,
+            owner: appended_owner,
+            content: Some(appended_content),
+            properties: None,
+            grid: None,
+        };
+        let insert_at = old_runs.last().map_or(para_idx + 1, |&last| last + 1);
+        self.insert_owners_preserving_indexes(insert_at, vec![appended_record]);
+        self.snapshot_scope = Some(born_iter.next().expect("born snapshot"));
+        debug_assert!(born_iter.next().is_none());
+        #[cfg(debug_assertions)]
+        self.assert_word_inventory_rebuilds();
+
+        Ok(Some(py_run))
+    }
+
+    /// Apply a paragraph or run property mutation while keeping `self.pieces`
+    /// aligned (and editing the `Arc<BodyContent>` in place without copying the
+    /// enclosing table) so subsequent cell edits stay on the O(1) path.
+    pub(crate) fn edit_paragraph_properties_aligned<F>(
+        &mut self,
+        location: &ParagraphLocation,
+        edit: F,
+    ) -> rdocx::Result<()>
+    where
+        F: FnOnce(&mut rdocx::Paragraph<'_>) -> rdocx::Result<()>,
+    {
+        match location {
+            ParagraphLocation::Body(para_idx) => {
+                if let Some(body_slot) = self.inner.content_index_of_paragraph(*para_idx)
+                    && let Some(pieces) = self.pieces.as_mut()
+                    && pieces.blocks.len() == self.inner.body_children().len()
+                    && aligned_block(
+                        &pieces.blocks[body_slot],
+                        &self.inner.body_children()[body_slot],
+                    )
+                {
+                    let piece = std::sync::Arc::make_mut(&mut pieces.blocks[body_slot]);
+                    let saved = std::mem::replace(
+                        &mut piece.block,
+                        std::sync::Arc::new(rdocx_oxml::BodyContent::RawXml(Box::default())),
+                    );
+                    let result = location.edit(&mut self.inner, edit);
+                    if result.is_ok() {
+                        piece.block = std::sync::Arc::clone(&self.inner.body_children()[body_slot]);
+                    } else {
+                        piece.block = saved;
+                    }
+                    return result;
+                }
+                location.edit(&mut self.inner, edit)
+            }
+            ParagraphLocation::Cell {
+                table: table_ordinal,
+                row,
+                cell,
+                ..
+            } => {
+                let can_align =
+                    self.inner
+                        .content_index_of_table(*table_ordinal)
+                        .filter(|&body_slot| {
+                            self.inner
+                                .is_plain_direct_body_table_cell(body_slot, *row, *cell)
+                                && self.pieces.as_ref().is_some_and(|pieces| {
+                                    pieces.blocks.len() == self.inner.body_children().len()
+                                        && aligned_block(
+                                            &pieces.blocks[body_slot],
+                                            &self.inner.body_children()[body_slot],
+                                        )
+                                        && pieces.blocks[body_slot].owners.is_some()
+                                })
+                        });
+                let Some(body_slot) = can_align else {
+                    return location.edit(&mut self.inner, edit);
+                };
+                // Detach piece.block so Arc::make_mut inside location.edit mutates
+                // the table in place with zero whole-table clone.
+                let saved = {
+                    let piece = std::sync::Arc::make_mut(
+                        &mut self.pieces.as_mut().expect("active pieces").blocks[body_slot],
+                    );
+                    std::mem::replace(
+                        &mut piece.block,
+                        std::sync::Arc::new(rdocx_oxml::BodyContent::RawXml(Box::default())),
+                    )
+                };
+                let result = location.edit(&mut self.inner, edit);
+                if result.is_err() {
+                    let piece = std::sync::Arc::make_mut(
+                        &mut self.pieces.as_mut().expect("active pieces").blocks[body_slot],
+                    );
+                    piece.block = saved;
+                    return result;
+                }
+                if let Ok(Some((fingerprint, has_tc_pr))) = self
+                    .inner
+                    .plain_direct_body_cell_fingerprint(body_slot, *row, *cell)
+                    && self.refresh_plain_cell_fingerprint(
+                        body_slot,
+                        *table_ordinal,
+                        *row,
+                        *cell,
+                        fingerprint,
+                        has_tc_pr,
+                    )
+                {
+                    let piece = std::sync::Arc::make_mut(
+                        &mut self.pieces.as_mut().expect("active pieces").blocks[body_slot],
+                    );
+                    piece.block = std::sync::Arc::clone(&self.inner.body_children()[body_slot]);
+                } else {
+                    // Cell became non-plain (e.g. an exotic property); leave
+                    // piece.block pointing to `saved` so aligned_block falls back.
+                    let piece = std::sync::Arc::make_mut(
+                        &mut self.pieces.as_mut().expect("active pieces").blocks[body_slot],
+                    );
+                    piece.block = saved;
+                }
+                Ok(())
+            }
+            ParagraphLocation::Related(_) => location.edit(&mut self.inner, edit),
+        }
+    }
+
+    /// Update only the `StoryId` fingerprint of one plain cell across owners,
+    /// indexes, and `self.pieces` after a paragraph or run property mutation.
+    fn refresh_plain_cell_fingerprint(
+        &mut self,
+        body_slot: usize,
+        table_ordinal: usize,
+        row: usize,
+        cell: usize,
+        fingerprint: u64,
+        has_tc_pr: bool,
+    ) -> bool {
+        let Some(table_location) = self
+            .indexes
+            .body_tables
+            .get(table_ordinal)
+            .and_then(Option::as_ref)
+            .cloned()
+        else {
+            return false;
+        };
+        let Some(table_index) = self
+            .indexes
+            .find(&self.owners, &WordOwnerLocation::Table(table_location))
+        else {
+            return false;
+        };
+        if self.owners[table_index].body_slot != Some(body_slot) {
+            return false;
+        }
+        let Some(cell_indices) = self.indexes.cells_by_parent.get(&table_index) else {
+            return false;
+        };
+        let Some(first_cell) = cell_indices.first() else {
+            return false;
+        };
+        let WordOwnerLocation::Cell {
+            story: first_story, ..
+        } = &self.owners[*first_cell].location
+        else {
+            return false;
+        };
+        let first_story_index = first_story.owner_index();
+        let Some(selected) = cell_indices.iter().copied().find(|index| {
+            matches!(
+                &self.owners[*index].location,
+                WordOwnerLocation::Cell { row: r, cell: c, .. } if *r == row && *c == cell
+            )
+        }) else {
+            return false;
+        };
+        let WordOwnerLocation::Cell {
+            story: selected_story,
+            ..
+        } = &self.owners[selected].location
+        else {
+            return false;
+        };
+        let selected_story_index = selected_story.owner_index();
+        let Some(local_story_index) = selected_story_index.checked_sub(first_story_index) else {
+            return false;
+        };
+        let new_story = self
+            .inner
+            .table_cell_story_id(selected_story_index, fingerprint);
+        let local_new_story = self
+            .inner
+            .table_cell_story_id(local_story_index, fingerprint);
+        let new_base = usize::from(has_tc_pr);
+
+        if let WordOwnerLocation::Cell { story, .. } = &mut self.owners[selected].location {
+            *story = new_story.clone();
+        }
+        let para_indices = self
+            .indexes
+            .paragraphs_by_parent
+            .get(&selected)
+            .cloned()
+            .unwrap_or_default();
+        let mut new_cell_para_locs = Vec::with_capacity(para_indices.len());
+        for (ordinal, p_idx) in para_indices.into_iter().enumerate() {
+            let new_p_loc = rdocx::ContentLocation::new(
+                new_story.clone(),
+                rdocx::StoryItemKind::Paragraph,
+                vec![new_base + ordinal],
+            );
+            new_cell_para_locs.push(new_p_loc.clone());
+            self.owners[p_idx].location = WordOwnerLocation::Paragraph(new_p_loc.clone());
+            if let Some(run_indices) = self.indexes.runs_by_parent.get(&p_idx) {
+                for &r_idx in run_indices {
+                    if let WordOwnerLocation::Run(ref mut loc, _) = self.owners[r_idx].location {
+                        *loc = new_p_loc.clone();
+                    }
+                }
+            }
+        }
+        self.indexes
+            .cell_paragraphs
+            .insert((table_ordinal, row, cell), new_cell_para_locs);
+        let piece = std::sync::Arc::make_mut(
+            &mut self.pieces.as_mut().expect("active pieces").blocks[body_slot],
+        );
+        if let Some(owners) = piece.owners.as_mut() {
+            update_piece_cell_metadata(
+                owners,
+                row,
+                cell,
+                local_story_index,
+                &local_new_story,
+                new_base,
+                None,
+            );
+        }
+        true
     }
 
     /// Publish one prepared direct-body cell edit, touching only its table inventory.
@@ -12890,14 +14059,11 @@ impl PyDocument {
     }
 
     fn from_document(inner: rdocx::Document, py: Python<'_>) -> PyResult<Self> {
-        // Keep all eager fallible checks, without building dormant read facts.
-        let (_, _, paragraphs, _) = inner
-            .story_owner_snapshots()
+        // Keep all eager fallible checks, without serializing and re-parsing an
+        // already-parsed clean main body or building dormant read facts.
+        inner
+            .validate_open_document_stories()
             .map_err(|error| rdocx_to_pyerr(py, error))?;
-        for (_, xml) in paragraphs {
-            rdocx_oxml::CT_P::from_xml_fragment(&xml)
-                .map_err(|error| rdocx_to_pyerr(py, error.into()))?;
-        }
         Ok(Self {
             inner,
             revisions: RevisionCounter::new(),
@@ -13375,7 +14541,9 @@ impl PyDocument {
             .map_err(|error| rdocx_to_pyerr(py, error))?
             .map_err(|mismatch| crate::replacement_count_to_pyerr(py, &mismatch, batch))?;
         if let Some((candidate, _)) = &changed {
-            drop(validate_word_facts(candidate, py)?);
+            candidate
+                .validate_open_document_stories()
+                .map_err(|error| rdocx_to_pyerr(py, error))?;
         }
         Ok(changed)
     }
@@ -17247,6 +18415,13 @@ impl PyDocument {
             ));
         }
         .map_err(|error| rdocx_to_pyerr(py, error))?;
+        if self.snapshot_scope.is_none() {
+            candidate
+                .validate_open_document_stories()
+                .map_err(|error| rdocx_to_pyerr(py, error))?;
+            self.commit_dormant_replacement(candidate, "Document.add_comment")?;
+            return Ok(id);
+        }
         let prepared = self.prepare_word_revision(
             py,
             &candidate,
@@ -17278,6 +18453,13 @@ impl PyDocument {
         let id = candidate
             .add_comment_on_text(anchor, occurrence, author, initials, text, date)
             .map_err(|error| rdocx_to_pyerr(py, error))?;
+        if self.snapshot_scope.is_none() {
+            candidate
+                .validate_open_document_stories()
+                .map_err(|error| rdocx_to_pyerr(py, error))?;
+            self.commit_dormant_replacement(candidate, "Document.add_comment_on_text")?;
+            return Ok(id);
+        }
         let prepared = self.prepare_word_revision(
             py,
             &candidate,

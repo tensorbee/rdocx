@@ -2084,39 +2084,55 @@ impl PyCell {
         let mut retained = None;
         if let Some(owner) = &self.owner
             && let Some((slot, ordinal, local_row, local_cell)) = document.local_cell_route(owner)
-            && let Some(candidate) = document
-                .inner
-                .direct_body_table_cell_candidate(slot, local_row, local_cell, &edit)
-                .map_err(|error| rdocx_to_pyerr(py, error))?
         {
-            #[cfg(test)]
-            let computed_rows = candidate.rows.as_ptr();
-            let declined = document.apply_local_cell_edit_retaining(
+            if document.try_local_plain_cell_edit(
                 py,
                 slot,
                 ordinal,
                 local_row,
                 local_cell,
-                candidate,
                 "Cell property edit",
                 None,
-            )?;
-            #[cfg(test)]
-            crate::document::note_fx297_cell_local_result(declined.is_none());
-            let Some(computed) = declined else {
+                &edit,
+            )? {
+                #[cfg(test)]
+                crate::document::note_fx297_cell_local_result(true);
                 return Ok(());
-            };
-            #[cfg(test)]
-            assert_eq!(
-                computed.rows.as_ptr(),
-                computed_rows,
-                "decline returns the original owned row buffer"
-            );
-            if current_related.is_none()
-                && document.inner.content_index_of_table(table) == Some(slot)
-                && (row, cell) == (local_row, local_cell)
+            }
+            if let Some(candidate) = document
+                .inner
+                .direct_body_table_cell_candidate(slot, local_row, local_cell, &edit)
+                .map_err(|error| rdocx_to_pyerr(py, error))?
             {
-                retained = Some((slot, computed));
+                #[cfg(test)]
+                let computed_rows = candidate.rows.as_ptr();
+                let declined = document.apply_local_cell_edit_retaining(
+                    py,
+                    slot,
+                    ordinal,
+                    local_row,
+                    local_cell,
+                    candidate,
+                    "Cell property edit",
+                    None,
+                )?;
+                #[cfg(test)]
+                crate::document::note_fx297_cell_local_result(declined.is_none());
+                let Some(computed) = declined else {
+                    return Ok(());
+                };
+                #[cfg(test)]
+                assert_eq!(
+                    computed.rows.as_ptr(),
+                    computed_rows,
+                    "decline returns the original owned row buffer"
+                );
+                if current_related.is_none()
+                    && document.inner.content_index_of_table(table) == Some(slot)
+                    && (row, cell) == (local_row, local_cell)
+                {
+                    retained = Some((slot, computed));
+                }
             }
         }
         let mut candidate = document.inner.clone_for_staging();
@@ -2595,24 +2611,42 @@ impl PyCell {
         if let Some(owner) = &self.owner
             && let Some(location) = document.indexed_cell_parent_location(owner)
             && let Some((slot, ordinal, row, cell)) = document.local_cell_route(owner)
-            && let Some(candidate) = document
-                .inner
-                .direct_body_table_cell_candidate(slot, row, cell, |cell| cell.try_set_text(value))
-                .map_err(|error| rdocx_to_pyerr(py, error))?
-            && document.apply_local_cell_edit(
+        {
+            if document.try_local_plain_cell_edit(
                 py,
                 slot,
                 ordinal,
                 row,
                 cell,
-                candidate,
                 "Cell.text",
                 Some(crate::document::WordPublication::CellText(
-                    location, row, cell,
+                    location.clone(),
+                    row,
+                    cell,
                 )),
-            )?
-        {
-            return Ok(());
+                |cell| cell.try_set_text(value),
+            )? {
+                return Ok(());
+            }
+            if let Some(candidate) = document
+                .inner
+                .direct_body_table_cell_candidate(slot, row, cell, |cell| cell.try_set_text(value))
+                .map_err(|error| rdocx_to_pyerr(py, error))?
+                && document.apply_local_cell_edit(
+                    py,
+                    slot,
+                    ordinal,
+                    row,
+                    cell,
+                    candidate,
+                    "Cell.text",
+                    Some(crate::document::WordPublication::CellText(
+                        location, row, cell,
+                    )),
+                )?
+            {
+                return Ok(());
+            }
         }
         let mut candidate = document.inner.clone_for_staging();
         match &current_related.clone() {

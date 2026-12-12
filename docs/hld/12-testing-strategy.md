@@ -6671,3 +6671,45 @@ synthetic 200-page Word report (200 chapters, 12 prose paragraphs per page):
   `0.2226 s` versus `8.9557 s` for full 200-page render (`40.23x` faster).
 - SHA-256 verification confirmed byte-identical PNG output for pages 1 through
   3 against full-document rendering on every benchmark input.
+
+## Creation, Python edit, read and accept release timings
+
+Local synthetic release timings (built with `profile.release.lto=false`,
+`profile.release.codegen-units=16`, median of three consecutive runs on the
+same host) compare baseline `d0bf6e3e88` against the optimized hot paths across
+four workloads:
+
+- **A1 (`docx.create`)**: Python `rdocx.Document()` building a 52-page report
+  with 15 chapters, title and level-1 headings, 300 body paragraphs with
+  formatted runs, and 10 styled 16x6 tables (960 cells setting text, shading,
+  vertical alignment, paragraph alignment and run font size), followed by
+  `save()` and `validate_file()`.
+- **A2 (`docx.replace` and `docx.comment`)**: Python `Document.open` plus
+  `try_replace_text` or `add_comment_on_text` plus `save()` on the A1 52-page
+  report, compared against CLI `rdocx replace`.
+- **A3 (`docx.read` and `docx.accept`)**: CLI `rdocx text --json` and
+  `rdocx revision accept` on the 52-page report with 36 injected tracked
+  insertions and deletions.
+- **A4 (`pptx.create`, `pptx.replace`, `pptx.duplicate`)**: Python
+  `rpptx.Presentation()` building a 60-slide deck with titles, text boxes,
+  tables and speaker notes on every slide, plus CLI `rpptx replace` and
+  `rpptx slide duplicate`.
+
+| Workload | Target | Before | After | Change |
+|---|---|---|---|---|
+| A1 `docx.create` (Python, 52p report) | `>= 10x`, `< 0.50 s` | `21.794 s` | `0.319 s` | `68.2x` faster |
+| A2 `docx.replace` (Python) | `< 0.25 s`, `<= 1.3x` CLI | `0.177 s` (`2.02x` CLI) | `0.067 s` (`0.77x` CLI) | `2.63x` faster (`replace` `106x` faster) |
+| A2 `docx.comment` (Python) | `< 0.25 s`, `<= 1.3x` CLI | `0.182 s` | `0.066 s` (`0.76x` CLI) | `2.75x` faster (`comment` `124x` faster) |
+| A2 `docx.replace` (CLI reference) | reference | `0.088 s` | `0.088 s` | `1.00x` |
+| A3 `docx.read` (`rdocx text --json`) | `< 0.12 s` | `0.064 s` | `0.054 s` | `1.18x` faster |
+| A3 `docx.accept` (`rdocx revision accept`) | `< 0.40 s` | `0.202 s` | `0.191 s` | `1.06x` faster |
+| A4 `pptx.create` (Python, 60 slides) | `< 0.30 s` | `0.190 s` | `0.205 s` | `< 0.30 s` (commit invariants preserved) |
+| A4 `pptx.replace` (CLI, 60 slides) | `< 0.10 s` | `0.052 s` | `0.052 s` | `< 0.10 s` |
+| A4 `pptx.duplicate` (CLI, 60 slides) | `< 0.10 s` | `0.047 s` | `0.055 s` | `< 0.10 s` |
+
+All temporary benchmark scripts and generated DOCX/PPTX files were removed
+immediately after measurement. Semantic and refusal guards live in
+`crates/rdocx/tests/regression_test.rs` (`fx419_*`) and
+`crates/rpptx/tests/integration.rs` (`fx419_*`), and debug builds verify
+`PyDocument` owner inventory equivalence on every local plain cell and run
+edit via `assert_word_inventory_rebuilds()`.

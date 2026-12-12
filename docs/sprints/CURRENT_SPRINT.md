@@ -54,7 +54,7 @@
 | F-X416 | Expose rich headers and footers, paragraph bookmarks, field-char runs and left borders on the Word facade | M | in-progress | gemini |
 | F-X417 | Reach 100 percent validator detection with zero valid-control false alarms across rdocx and rpptx | M | done |  |
 | F-X418 | Close remaining chart, frame, TOC render and Word thumbnail grid gaps | L | done |  |
-| F-X419 | Accelerate Word and PowerPoint document creation, Python editing, read and accept hot paths | L | pending | - |
+| F-X419 | Accelerate Word and PowerPoint document creation, Python editing, read and accept hot paths | L | done |  |
 | F-X420 | Early-stop prefix pagination for bounded page-range Word rendering | M | done |  |
 | F-X421 | Support Word comparison across renumbered heading bookmarks and shifted footnote IDs | M | done |  |
 | F-X321 | Move the stable family to 0.18.0 and the incubating family to 0.16.0 | S | pending | - |

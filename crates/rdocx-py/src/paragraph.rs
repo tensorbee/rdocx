@@ -595,6 +595,20 @@ impl PyParagraph {
         let location = self.validate(py)?;
         let result = {
             let mut document = self.document.try_borrow_mut(py)?;
+            if url.is_none()
+                && matches!(&location, ParagraphLocation::Body(_))
+                && let Some(owner_state) = &self.owner
+                && let Some(fast_run) = document.try_local_plain_paragraph_add_run(
+                    &self.document,
+                    py,
+                    owner_state,
+                    &self.path.segs,
+                    text,
+                    self.furniture_scope.as_ref(),
+                )?
+            {
+                return Ok(fast_run);
+            }
             let mut candidate = document.inner.clone_for_staging();
             let relationship_id = match url {
                 Some(url) => {
@@ -1082,8 +1096,8 @@ impl PyParagraph {
             .map(crate::formatting::alignment_from_int)
             .transpose()?;
         let mut document = self.document.try_borrow_mut(py)?;
-        location
-            .edit(&mut document.inner, |paragraph| {
+        document
+            .edit_paragraph_properties_aligned(&location, |paragraph| {
                 paragraph.set_alignment_value(value);
                 Ok(())
             })

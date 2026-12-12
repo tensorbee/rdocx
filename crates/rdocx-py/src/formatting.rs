@@ -457,8 +457,8 @@ pub(crate) fn apply_run_update(
     update: FontUpdate<'_>,
 ) -> PyResult<()> {
     let mut document = document.try_borrow_mut(py)?;
-    location
-        .edit(&mut document.inner, |paragraph| {
+    document
+        .edit_paragraph_properties_aligned(&location, |paragraph| {
             let mut result = Ok(());
             paragraph.edit_run(run_path, |run| result = update.apply(run))?;
             result
@@ -1276,8 +1276,8 @@ pub(crate) fn apply_paragraph_update(
             crate::document::WordPublication::ParagraphText(native),
         );
     }
-    location
-        .edit(&mut document.inner, |paragraph| update.apply(paragraph))
+    document
+        .edit_paragraph_properties_aligned(&location, |paragraph| update.apply(paragraph))
         .map_err(|error| crate::rdocx_to_pyerr(py, error))
 }
 
