@@ -392,6 +392,22 @@ Namespace scans retain a frame per element and copy inherited maps only when
 the element declares a namespace. Attribute validation and scope restoration
 retain their checked source semantics.
 
+Main-document `CT_Body` owns its captured `w:body` opening metadata through the
+`#[doc(hidden)] pub root_attributes: Option<Vec<u8>>` opaque attribute record,
+kept distinct from `docPartBody` and `txbxContent` wrappers. Body opening
+preparation constructs an explicit parent-scoped `ParagraphStartContext` from
+the borrowed `EmittedBindingSnapshot` (never reading ambient thread state when
+serialized standalone) and installs the emitted `w:body` namespace scope around
+child and final-section writing through `CT_Body::write_marked` while sharing
+wrapper-free `CT_Body::write_contents_marked` with glossary publication.
+`MainPartBlocks` frame swaps, proved-document matching, `BodyItemContext`,
+readback comparisons, rich mail-merge section assembly and debug `Clone` byte
+accounting include this field. Template replay carries private generated-body
+geometry and retained-contribution facts in `TemplateProgram` and
+`TemplateReplay` so genuinely generated zero-item nested body results resolve
+without altering general nonempty fragment extractors or downstream F-X352,
+F-X338 or F-X362 composition boundaries.
+
 Presentation bindings capture concrete slide, shape, table-grid and text-owner
 scopes, then locate retained physical owners in their current source graph.
 Manual native snapshot constructors remain unbound and visible snapshot

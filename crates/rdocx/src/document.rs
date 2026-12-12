@@ -2005,6 +2005,7 @@ pub struct BodyItemOwners {
 pub struct BodyItemContext {
     part_name: String,
     root: [Vec<(String, String)>; 5],
+    body_root_attributes: Option<Vec<u8>>,
     plain_local_edit_blocked: bool,
 }
 
@@ -2024,6 +2025,7 @@ impl BodyItemContext {
             return true;
         }
         if self.part_name != other.part_name
+            || self.body_root_attributes != other.body_root_attributes
             || self.plain_local_edit_blocked != other.plain_local_edit_blocked
             || [0, 1, 3]
                 .iter()
@@ -3435,8 +3437,12 @@ fn unsafe_serializer_namespace_prefix(
     body_declarations: &[(String, String)],
     document_xml: Option<&[u8]>,
 ) -> Option<String> {
-    if let Some((name, _)) = body_declarations.first() {
-        return Some(namespace_prefix(name));
+    if let Some(prefix) = body_declarations.iter().find_map(|(name, value)| {
+        let prefix = namespace_prefix(name);
+        let expected = canonical_serializer_namespace(&prefix)?;
+        (value != expected).then_some(prefix)
+    }) {
+        return Some(prefix);
     }
 
     root_declarations.iter().find_map(|(name, value)| {
@@ -13449,11 +13455,14 @@ impl PreparedMainRead<'_> {
             return false;
         }
         let reads = |record: &MainPartBlocks| -> bool {
-            let Some(root) = record.head.get(record.root.clone()) else {
+            if record.head.get(record.root.clone()).is_none() {
                 return false;
-            };
+            }
             xml_decodes(&[record.head.as_slice(), record.tail.as_slice()].concat())
-                && record.blocks.iter().all(|block| block.decodes(root))
+                && record
+                    .blocks
+                    .iter()
+                    .all(|block| block.decodes(&record.head))
         };
         if !reads(&held) || !reads(serialized) {
             return false;
@@ -13707,6 +13716,11 @@ fn root_start_tag(head: &[u8]) -> Option<std::ops::Range<usize>> {
     Some(start..end)
 }
 
+fn body_start_tag(head: &[u8]) -> Option<&[u8]> {
+    let start = head.iter().rposition(|byte| *byte == b'<')?;
+    (head.ends_with(b">") && head[start..].starts_with(b"<w:body")).then_some(&head[start..])
+}
+
 /// Query bindings have no declaration order. Keep values and multiplicity
 /// exact while the stored frame and its proof retain their byte provenance.
 fn same_query_namespace_bindings(left: &[(String, String)], right: &[(String, String)]) -> bool {
@@ -13742,6 +13756,7 @@ fn apply_readback_replacements(
                 rdocx_oxml::document::CT_Body {
                     content: _,
                     sect_pr: left_sect,
+                    root_attributes: left_body_attrs,
                 },
             extra_namespaces: left_ns,
             background_xml: left_bg,
@@ -13753,6 +13768,7 @@ fn apply_readback_replacements(
                 rdocx_oxml::document::CT_Body {
                     content: _,
                     sect_pr: right_sect,
+                    root_attributes: right_body_attrs,
                 },
             extra_namespaces: right_ns,
             background_xml: right_bg,
@@ -13760,6 +13776,7 @@ fn apply_readback_replacements(
             root_attributes: right_attrs,
         } = right;
         std::mem::swap(left_sect, right_sect);
+        std::mem::swap(left_body_attrs, right_body_attrs);
         std::mem::swap(left_ns, right_ns);
         std::mem::swap(left_bg, right_bg);
         std::mem::swap(left_bg_extra, right_bg_extra);
@@ -14349,7 +14366,7 @@ impl MainPartBlocks {
         if !self.part_partition_matches(xml) {
             return None;
         }
-        let root = self.head.get(self.root.clone())?;
+        self.head.get(self.root.clone())?;
         let facts = self.canonical_child_facts(xml, bindings)?;
         let shell = [self.head.as_slice(), self.tail.as_slice()].concat();
         let frame = self.canonical_frame_proof(&shell)?;
@@ -14387,7 +14404,7 @@ impl MainPartBlocks {
                         value,
                     ));
                 }
-            } else if !block.decodes(root) {
+            } else if !block.decodes(&self.head) {
                 return None;
             }
         }
@@ -14803,6 +14820,13 @@ impl MainPartBlocks {
         if kept_root.is_some_and(|kept| !kept.is_empty() && kept != &head[root.clone()]) {
             return Ok(None);
         }
+        if kept_root.is_some()
+            && kept_frame.is_some_and(|(kept_head, _)| {
+                !kept_head.is_empty() && body_start_tag(kept_head) != body_start_tag(&head)
+            })
+        {
+            return Ok(None);
+        }
         let tail = xml[head.len() + blocks.iter().map(|block| block.bytes.len()).sum::<usize>()..]
             .to_vec();
         // Final head includes conditional `w14`. A different kept frame gets new
@@ -14936,13 +14960,19 @@ impl MainPartBlocks {
     fn proved_document_matches(&self, doc_xml: &[u8], document: &CT_Document) -> Option<bool> {
         let (shell, scopes) = self.proved_document_context(doc_xml)?;
         let CT_Document {
-            body: rdocx_oxml::document::CT_Body { content, sect_pr },
+            body:
+                rdocx_oxml::document::CT_Body {
+                    content,
+                    sect_pr,
+                    root_attributes: body_root_attributes,
+                },
             extra_namespaces,
             background_xml,
             background_extra_xml,
             root_attributes,
         } = document;
         let mut matches = &shell.body.sect_pr == sect_pr
+            && &shell.body.root_attributes == body_root_attributes
             && &shell.extra_namespaces == extra_namespaces
             && &shell.background_xml == background_xml
             && &shell.background_extra_xml == background_extra_xml
@@ -15943,10 +15973,11 @@ impl BodyBlockScan {
         }
     }
 
-    fn decodes(&self, root: &[u8]) -> bool {
+    fn decodes(&self, head: &[u8]) -> bool {
         *self.decodes.get_or_init(|| {
-            let mut xml = root.to_vec();
-            xml.extend_from_slice(b"<w:body>");
+            let mut xml =
+                Vec::with_capacity(head.len() + self.bytes.len() + b"</w:body></w:document>".len());
+            xml.extend_from_slice(head);
             xml.extend_from_slice(&self.bytes);
             xml.extend_from_slice(b"</w:body></w:document>");
             note_canonical_fragment(xml.len());
@@ -19351,8 +19382,24 @@ pub(crate) fn package_authoritative_body_fragment(
         .into_iter()
         .find(|owner| owner.kind == StoryKind::Body)
         .ok_or_else(|| Error::Other("document fragment has no main body".to_owned()))?;
-    let mut output = Vec::new();
     let items = direct_story_content_items(xml, &owner, None)?;
+    package_body_fragment_items(
+        xml,
+        &owner,
+        items,
+        include_final_section_properties,
+        destination_scope,
+    )
+}
+
+fn package_body_fragment_items(
+    xml: &[u8],
+    owner: &StoryOwnerSpan,
+    items: Vec<StoryItemSpan>,
+    include_final_section_properties: bool,
+    destination_scope: &BTreeMap<String, String>,
+) -> Result<Vec<u8>> {
+    let mut output = Vec::new();
     let mut cursor = items
         .first()
         .map(|item| item.full.start)
@@ -19370,10 +19417,14 @@ pub(crate) fn package_authoritative_body_fragment(
         )?);
         cursor = item.full.end;
     }
-    output.extend_from_slice(&xml[cursor..story_owner_content_end(xml, &owner)?]);
+    let content_end = story_owner_content_end(xml, owner)?;
+    let tail = xml.get(cursor..content_end).ok_or_else(|| {
+        Error::Other("document fragment main body has content after section properties".to_owned())
+    })?;
+    output.extend_from_slice(tail);
     if include_final_section_properties {
         let mut section = None;
-        for item in scan_story_items(xml, &owner, None, None)? {
+        for item in scan_story_items(xml, owner, None, None)? {
             if item.direct_owner_child
                 && item.kind == StoryItemKind::PreservedNode
                 && content_fragment_root_is_section_properties(xml, &item)?
@@ -19412,6 +19463,25 @@ pub(crate) fn package_authoritative_body_source(
         .find(|owner| owner.kind == StoryKind::Body)
         .ok_or_else(|| Error::Other("document fragment has no main body".into()))?;
     let items = direct_story_content_items(xml, &owner, None)?;
+    package_body_source_items(
+        operation,
+        source,
+        &owner,
+        items,
+        include_final_section_properties,
+        destination_scope,
+    )
+}
+
+fn package_body_source_items(
+    operation: &mut rdocx_oxml::document::ScopedWordOperation<'_>,
+    source: &rdocx_oxml::document::ScopedWordSource,
+    owner: &StoryOwnerSpan,
+    items: Vec<StoryItemSpan>,
+    include_final_section_properties: bool,
+    destination_scope: &BTreeMap<String, String>,
+) -> Result<rdocx_oxml::document::ScopedWordSource> {
+    let xml = source.as_bytes();
     let mut cursor = items
         .first()
         .map(|item| item.full.start)
@@ -19428,14 +19498,16 @@ pub(crate) fn package_authoritative_body_source(
         output.push(operation.close_source_namespaces(selected, &required)?);
         cursor = item.full.end;
     }
-    output.push(operation.compose_sources(&[(
-        Some(source),
-        cursor..story_owner_content_end(xml, &owner)?,
-        &[],
-    )])?);
+    let content_end = story_owner_content_end(xml, owner)?;
+    if cursor > content_end {
+        return Err(Error::Other(
+            "document fragment main body has content after section properties".into(),
+        ));
+    }
+    output.push(operation.compose_sources(&[(Some(source), cursor..content_end, &[])])?);
     if include_final_section_properties {
         let mut section = None;
-        for item in scan_story_items(xml, &owner, None, None)? {
+        for item in scan_story_items(xml, owner, None, None)? {
             if item.direct_owner_child
                 && item.kind == StoryItemKind::PreservedNode
                 && content_fragment_root_is_section_properties(xml, &item)?
@@ -19466,6 +19538,159 @@ pub(crate) fn package_authoritative_body_source(
         .map(|part| (Some(part), 0..part.as_bytes().len(), &[][..]))
         .collect::<Vec<_>>();
     Ok(operation.compose_sources(&pieces)?)
+}
+
+struct TemplateBodyGapScan {
+    expected_payload: Range<usize>,
+    opened: bool,
+    closed: bool,
+    covered: usize,
+    eligible: bool,
+}
+
+impl TemplateBodyGapScan {
+    fn new(expected_payload: Range<usize>) -> Self {
+        let valid = expected_payload.start <= expected_payload.end;
+        Self {
+            covered: expected_payload.start,
+            expected_payload,
+            opened: false,
+            closed: false,
+            eligible: valid,
+        }
+    }
+
+    fn open(&mut self, after: usize) {
+        self.opened = true;
+        self.covered = after;
+        if after != self.expected_payload.start {
+            self.eligible = false;
+        }
+    }
+
+    fn close(&mut self, before: usize) {
+        self.closed = true;
+        if before != self.expected_payload.end || self.covered != self.expected_payload.end {
+            self.eligible = false;
+        }
+    }
+
+    fn reject(&mut self) {
+        self.eligible = false;
+    }
+
+    fn observe_whitespace(&mut self, before: usize, after: usize, decoded: &[u8]) {
+        if before == self.covered
+            && after <= self.expected_payload.end
+            && decoded
+                .iter()
+                .all(|byte| matches!(byte, b' ' | b'\t' | b'\r' | b'\n'))
+        {
+            self.covered = after;
+        } else {
+            self.eligible = false;
+        }
+    }
+
+    fn observe_char_ref(&mut self, before: usize, after: usize, ch: Option<char>) {
+        if before == self.covered
+            && after <= self.expected_payload.end
+            && matches!(ch, Some(' ' | '\t' | '\r' | '\n'))
+        {
+            self.covered = after;
+        } else {
+            self.eligible = false;
+        }
+    }
+
+    fn observe_misc(&mut self, before: usize, after: usize) {
+        if before == self.covered && after <= self.expected_payload.end {
+            self.covered = after;
+        } else {
+            self.eligible = false;
+        }
+    }
+
+    fn is_eligible(&self) -> bool {
+        self.opened && self.closed && self.eligible && self.covered == self.expected_payload.end
+    }
+}
+
+fn template_body_items(
+    xml: &[u8],
+    generated_body: Range<usize>,
+    generated_payload: Range<usize>,
+) -> Result<(StoryOwnerSpan, Vec<StoryItemSpan>, bool)> {
+    let owner = scan_story_owners(xml, StoryKind::Body, false, None)?
+        .into_iter()
+        .find(|owner| owner.kind == StoryKind::Body)
+        .ok_or_else(|| Error::Other("document fragment has no main body".into()))?;
+    let mut gap = TemplateBodyGapScan::new(generated_payload.clone());
+    let story_items = scan_story_items_in(xml, &owner, None, None, Some(&mut gap))?;
+    let items = direct_story_content_items_in(xml, &owner, &story_items)?;
+    let geometry_ok = owner.full == generated_body
+        && generated_body.start <= generated_payload.start
+        && generated_payload.end <= generated_body.end;
+    Ok((owner, items, geometry_ok && gap.is_eligible()))
+}
+
+pub(crate) fn package_template_body_fragment(
+    xml: &[u8],
+    generated_body: Range<usize>,
+    generated_payload: Range<usize>,
+    retained_contribution: bool,
+) -> Result<Option<Vec<u8>>> {
+    let payload = generated_payload.clone();
+    let (owner, items, eligible) = template_body_items(xml, generated_body, generated_payload)?;
+    if !items.is_empty() {
+        return package_body_fragment_items(xml, &owner, items, false, &BTreeMap::new()).map(Some);
+    }
+    if eligible {
+        if payload.is_empty() {
+            if !retained_contribution {
+                return Ok(None);
+            }
+        } else {
+            return Ok(Some(xml[payload].to_vec()));
+        }
+    }
+    Err(Error::Other("document fragment main body is empty".into()))
+}
+
+pub(crate) fn package_template_body_source(
+    operation: &mut rdocx_oxml::document::ScopedWordOperation<'_>,
+    source: &rdocx_oxml::document::ScopedWordSource,
+    generated_body: Range<usize>,
+    generated_payload: Range<usize>,
+    retained_contribution: bool,
+) -> Result<Option<rdocx_oxml::document::ScopedWordSource>> {
+    let payload = generated_payload.clone();
+    let (owner, items, eligible) =
+        template_body_items(source.as_bytes(), generated_body, generated_payload)?;
+    if !items.is_empty() {
+        return package_body_source_items(
+            operation,
+            source,
+            &owner,
+            items,
+            false,
+            &BTreeMap::new(),
+        )
+        .map(Some);
+    }
+    if eligible {
+        if payload.is_empty() {
+            if !retained_contribution {
+                return Ok(None);
+            }
+        } else {
+            return operation
+                .compose_sources(&[(Some(source), payload, &[])])
+                .map(Some)
+                .map_err(Into::into);
+        }
+    }
+    Err(Error::Other("document fragment main body is empty".into()))
 }
 
 /// Whether a fragment uses the `w14` prefix: in a qualified name, as the
@@ -19519,12 +19744,29 @@ fn fragment_uses_w14(xml: &[u8]) -> Result<bool> {
 /// The body item span of a part written by
 /// `CT_Document::standalone_body_item_xml`.
 fn standalone_body_item_span(part: &[u8]) -> Result<(usize, usize)> {
-    // Attribute values escape `<`, so the first body tag follows the root.
-    let start = part
-        .windows(b"<w:body>".len())
-        .position(|window| window == b"<w:body>")
-        .map(|body| body + b"<w:body>".len())
-        .ok_or_else(|| Error::Other("standalone body item has no body".into()))?;
+    let mut reader = quick_xml::Reader::from_reader(part);
+    reader.config_mut().trim_text(false);
+    let mut buffer = Vec::new();
+    let mut depth = 0usize;
+    let start = loop {
+        match reader
+            .read_event_into(&mut buffer)
+            .map_err(|error| Error::Other(format!("standalone body item scan failed: {error}")))?
+        {
+            Event::Start(element) => {
+                depth += 1;
+                if depth == 2 && element.name().as_ref() == b"w:body" {
+                    break reader.buffer_position() as usize;
+                }
+            }
+            Event::End(_) => depth = depth.saturating_sub(1),
+            Event::Eof => {
+                return Err(Error::Other("standalone body item has no body".into()));
+            }
+            _ => {}
+        }
+        buffer.clear();
+    };
     let end = part
         .len()
         .checked_sub(b"</w:body></w:document>".len())
@@ -23182,6 +23424,7 @@ fn prepare_template_source_programs_in(
             required_paragraph: owner.kind == StoryKind::TableCell,
             table_rows: false,
             items: Vec::new(),
+            generated: None,
         });
     }
     let table_children = template_direct_table_children(&source.xml)?;
@@ -23215,6 +23458,7 @@ fn prepare_template_source_programs_in(
                     required_paragraph: false,
                     table_rows: false,
                     items: Vec::new(),
+                    generated: None,
                 });
             }
         }
@@ -23368,6 +23612,7 @@ fn prepare_template_source_programs_in(
                     required_paragraph: false,
                     table_rows: true,
                     items: Vec::new(),
+                    generated: None,
                 });
                 prepared.extend(row_items);
             }
@@ -25440,8 +25685,18 @@ fn scan_story_control_paragraphs_with_scope(
 fn scan_story_items(
     xml: &[u8],
     owner: &StoryOwnerSpan,
+    template_field_ranges: Option<&mut Vec<Range<usize>>>,
+    typed_dispatch: Option<&Cell<bool>>,
+) -> Result<Vec<StoryItemSpan>> {
+    scan_story_items_in(xml, owner, template_field_ranges, typed_dispatch, None)
+}
+
+fn scan_story_items_in(
+    xml: &[u8],
+    owner: &StoryOwnerSpan,
     mut template_field_ranges: Option<&mut Vec<Range<usize>>>,
     typed_dispatch: Option<&Cell<bool>>,
+    mut empty_body_gap: Option<&mut TemplateBodyGapScan>,
 ) -> Result<Vec<StoryItemSpan>> {
     #[cfg(test)]
     FX237_ITEM_SCANS.set(FX237_ITEM_SCANS.get() + 1);
@@ -25507,6 +25762,13 @@ fn scan_story_items(
             }
             match event {
                 Event::Start(element) => {
+                    if let Some(gap) = empty_body_gap.as_deref_mut() {
+                        if stack.is_empty() {
+                            gap.open(after);
+                        } else {
+                            gap.reject();
+                        }
+                    }
                     let is_word = is_word_namespace;
                     let local_name = story_frame_local_name(element.local_name().as_ref());
                     let sdt_context =
@@ -25615,6 +25877,9 @@ fn scan_story_items(
                     });
                 }
                 Event::Empty(element) => {
+                    if let Some(gap) = empty_body_gap.as_deref_mut() {
+                        gap.reject();
+                    }
                     let is_word = is_word_namespace;
                     let local_name = element.local_name();
                     let sdt_context =
@@ -25725,7 +25990,17 @@ fn scan_story_items(
                         });
                     }
                     if after == owner.full.end {
+                        if let Some(gap) = empty_body_gap.as_deref_mut() {
+                            if stack.is_empty() {
+                                gap.close(before);
+                            } else {
+                                gap.reject();
+                            }
+                        }
                         break;
+                    }
+                    if let Some(gap) = empty_body_gap.as_deref_mut() {
+                        gap.reject();
                     }
                 }
                 Event::Text(value) => {
@@ -25736,20 +26011,59 @@ fn scan_story_items(
                         Error::Other(format!("field instruction unescape failed: {error}"))
                     })?;
                     push_complex_field_instruction(&mut complex_fields, &stack, &value);
+                    if stack.len() == 1
+                        && let Some(gap) = empty_body_gap.as_deref_mut()
+                    {
+                        gap.observe_whitespace(before, after, value.as_bytes());
+                    }
                 }
                 Event::CData(value) => {
                     let value = value.decode().map_err(|error| {
                         Error::Other(format!("field instruction CDATA decode failed: {error}"))
                     })?;
                     push_complex_field_instruction(&mut complex_fields, &stack, &value);
+                    if stack.len() == 1
+                        && let Some(gap) = empty_body_gap.as_deref_mut()
+                    {
+                        gap.observe_whitespace(before, after, value.as_bytes());
+                    }
                 }
-                Event::GeneralRef(value) => push_complex_field_instruction(
-                    &mut complex_fields,
-                    &stack,
-                    &oxml_core::xml_text::resolve_entity(&value),
-                ),
-                Event::Eof => break,
-                _ => {}
+                Event::GeneralRef(value) => {
+                    push_complex_field_instruction(
+                        &mut complex_fields,
+                        &stack,
+                        &oxml_core::xml_text::resolve_entity(&value),
+                    );
+                    if stack.len() == 1
+                        && let Some(gap) = empty_body_gap.as_deref_mut()
+                    {
+                        gap.observe_char_ref(
+                            before,
+                            after,
+                            value.resolve_char_ref().ok().flatten(),
+                        );
+                    }
+                }
+                Event::Comment(_) | Event::PI(_) => {
+                    if stack.len() == 1
+                        && let Some(gap) = empty_body_gap.as_deref_mut()
+                    {
+                        gap.observe_misc(before, after);
+                    }
+                }
+                Event::Decl(_) | Event::DocType(_) => {
+                    if let Some(gap) = empty_body_gap.as_deref_mut() {
+                        gap.reject();
+                    }
+                }
+                Event::Eof => {
+                    if let Some(gap) = empty_body_gap.as_deref_mut()
+                        && !gap.closed
+                    {
+                        gap.reject();
+                    }
+                    break;
+                }
             }
             buffer.clear();
         }
@@ -45138,6 +45452,7 @@ impl Document {
                 rdocx_oxml::document::CT_Body {
                     content: current,
                     sect_pr: current_section,
+                    root_attributes: current_body_attributes,
                 },
             extra_namespaces: current_namespaces,
             background_xml: current_background,
@@ -45149,6 +45464,7 @@ impl Document {
                 rdocx_oxml::document::CT_Body {
                     content: opened_content,
                     sect_pr: opened_section,
+                    root_attributes: opened_body_attributes,
                 },
             extra_namespaces: opened_namespaces,
             background_xml: opened_background,
@@ -45157,12 +45473,14 @@ impl Document {
         } = opened;
         if (
             current_section,
+            current_body_attributes,
             current_namespaces,
             current_background,
             current_background_extra,
             current_attributes,
         ) != (
             opened_section,
+            opened_body_attributes,
             opened_namespaces,
             opened_background,
             opened_background_extra,
@@ -45952,6 +46270,7 @@ impl Document {
         let mut alone = CT_Body {
             content: vec![std::sync::Arc::new(item.clone())],
             sect_pr: None,
+            root_attributes: None,
         };
         alone.validate_resource_limits()?;
         let part = self.document.standalone_body_item_xml(item)?;
@@ -46002,6 +46321,7 @@ impl Document {
                 table.clone(),
             )))],
             sect_pr: None,
+            root_attributes: None,
         };
         alone.validate_resource_limits()?;
         let mut rows = Vec::with_capacity(table.rows.len());
@@ -46106,6 +46426,7 @@ impl Document {
         };
         !self.plain_local_edit_blocked
             && self.body_namespace_declarations.is_empty()
+            && self.document.body.root_attributes.is_none()
             && self.root_namespace_declarations.iter().all(is_clean_decl)
             && self.document.extra_namespaces.iter().all(is_clean_decl)
     }
@@ -46177,6 +46498,7 @@ impl Document {
                 self.body_namespace_declarations.clone(),
                 self.body_namespace_bindings.clone(),
             ],
+            body_root_attributes: self.document.body.root_attributes.clone(),
             plain_local_edit_blocked: self.plain_local_edit_blocked,
         }
     }
@@ -49933,6 +50255,7 @@ impl Document {
         let mut body = CT_Body {
             content: vec![std::sync::Arc::new(BodyContent::Table(Box::new(table)))],
             sect_pr: None,
+            root_attributes: None,
         };
         body.validate_resource_limits()?;
         let BodyContent::Table(table) =
@@ -61160,14 +61483,26 @@ impl Document {
         kind: StoryKind,
     ) -> Result<crate::template::TemplateProgram> {
         let closed = close_content_fragment_namespaces(raw, scope)?;
-        let xml = if kind == StoryKind::Body {
-            let mut xml =
-                format!(r#"<w:document xmlns:w="{WORD_NAMESPACE}"><w:body>"#).into_bytes();
+        let closed_len = closed.len();
+        let (xml, generated_coords) = if kind == StoryKind::Body {
+            let doc_open = format!(r#"<w:document xmlns:w="{WORD_NAMESPACE}">"#);
+            let body_open = b"<w:body>";
+            let body_close = b"</w:body>";
+            let body_start = doc_open.len();
+            let payload_start = body_start + body_open.len();
+            let payload_end = payload_start + closed_len;
+            let body_end = payload_end + body_close.len();
+            let mut xml = doc_open.into_bytes();
+            xml.extend_from_slice(body_open);
             xml.extend_from_slice(&closed);
-            xml.extend_from_slice(b"</w:body></w:document>");
-            xml
+            xml.extend_from_slice(body_close);
+            xml.extend_from_slice(b"</w:document>");
+            (
+                xml,
+                Some((body_start..body_end, payload_start..payload_end)),
+            )
         } else {
-            closed
+            (closed, None)
         };
         let source = StorySource {
             root_kind: kind,
@@ -61180,7 +61515,20 @@ impl Document {
                 "template imported source has ambiguous root ownership".into(),
             ));
         }
-        Ok(programs.remove(0))
+        let mut program = programs.remove(0);
+        if let Some((body, payload)) = generated_coords
+            && program.story.kind() == StoryKind::Body
+            && !program.table_rows
+            && program.ranges.len() == 1
+            && program.ranges[0] == body
+            && program.bytes().len() == body.end - body.start
+        {
+            program.generated = Some(crate::template::GeneratedBodyReplay {
+                body: 0..(body.end - body.start),
+                payload: (payload.start - body.start)..(payload.end - body.start),
+            });
+        }
+        Ok(program)
     }
 
     pub(crate) fn template_fragment_program_from_source(
@@ -61191,15 +61539,27 @@ impl Document {
         operation: &mut rdocx_oxml::document::ScopedWordOperation<'_>,
     ) -> Result<crate::template::TemplateProgram> {
         let closed = operation.close_source_namespaces(source, scope)?;
-        let source = if kind == StoryKind::Body {
-            let open = format!(r#"<w:document xmlns:w="{WORD_NAMESPACE}"><w:body>"#);
-            operation.compose_sources(&[
+        let closed_len = closed.as_bytes().len();
+        let (source, generated_coords) = if kind == StoryKind::Body {
+            let doc_open = format!(r#"<w:document xmlns:w="{WORD_NAMESPACE}">"#);
+            let body_open = b"<w:body>";
+            let body_close = b"</w:body>";
+            let body_start = doc_open.len();
+            let payload_start = body_start + body_open.len();
+            let payload_end = payload_start + closed_len;
+            let body_end = payload_end + body_close.len();
+            let open = format!("{doc_open}<w:body>");
+            let composed = operation.compose_sources(&[
                 (None, 0..0, open.as_bytes()),
-                (Some(&closed), 0..closed.as_bytes().len(), &[]),
+                (Some(&closed), 0..closed_len, &[]),
                 (None, 0..0, b"</w:body></w:document>"),
-            ])?
+            ])?;
+            (
+                composed,
+                Some((body_start..body_end, payload_start..payload_end)),
+            )
         } else {
-            closed
+            (closed, None)
         };
         let actual = StorySource {
             root_kind: kind,
@@ -61213,7 +61573,20 @@ impl Document {
                 "template imported source has ambiguous root ownership".into(),
             ));
         }
-        Ok(programs.remove(0))
+        let mut program = programs.remove(0);
+        if let Some((body, payload)) = generated_coords
+            && program.story.kind() == StoryKind::Body
+            && !program.table_rows
+            && program.ranges.len() == 1
+            && program.ranges[0] == body
+            && program.bytes().len() == body.end - body.start
+        {
+            program.generated = Some(crate::template::GeneratedBodyReplay {
+                body: 0..(body.end - body.start),
+                payload: (payload.start - body.start)..(payload.end - body.start),
+            });
+        }
+        Ok(program)
     }
 
     pub(crate) fn template_require_cell_source(
@@ -122686,6 +123059,7 @@ mod tests {
                 pairs("xmlns:c", "xmlns:d"),
                 pairs("xmlns", "xmlns:a"),
             ],
+            body_root_attributes: None,
             plain_local_edit_blocked: true,
         };
         let mut reordered = original.clone();
@@ -140932,4 +141306,236 @@ fn s961_batch3_b_n5_custom_main_part_name_reply_refresh_reuses_main_layout() {
     );
     assert!(!refreshed.0.is_empty());
     assert!(refreshed.1.start < refreshed.1.end);
+}
+
+#[cfg(test)]
+#[test]
+fn fx405_template_body_fragment_and_source_zero_gap_and_strict_negatives() {
+    let wrap = |payload: &str| {
+        let doc_open = format!(r#"<w:document xmlns:w="{WORD_NAMESPACE}">"#);
+        let body_start = doc_open.len();
+        let payload_start = body_start + b"<w:body>".len();
+        let payload_end = payload_start + payload.len();
+        let body_end = payload_end + b"</w:body>".len();
+        let xml = format!("{doc_open}<w:body>{payload}</w:body></w:document>");
+        (
+            xml.into_bytes(),
+            body_start..body_end,
+            payload_start..payload_end,
+        )
+    };
+    let run_scoped = |xml: &[u8],
+                      body: Range<usize>,
+                      payload: Range<usize>,
+                      retained: bool|
+     -> Result<Option<Vec<u8>>> {
+        let data = serde_json::Value::Null;
+        let mut operation = rdocx_oxml::document::ScopedWordOperation::with_template_word_inputs(
+            vec![("word/document.xml", xml)],
+            Vec::new(),
+            Vec::new(),
+            Vec::new(),
+            Vec::new(),
+            Vec::new(),
+            &data,
+        )?;
+        let source = operation.source_part("word/document.xml", 0..xml.len(), &BTreeMap::new())?;
+        let out = package_template_body_source(&mut operation, &source, body, payload, retained)?;
+        out.map(|src| Ok(operation.finish_source(src)?)).transpose()
+    };
+
+    // Exact generated zero body with retained_contribution = false returns Ok(None).
+    let (empty_xml, empty_body, empty_payload) = wrap("");
+    assert_eq!(
+        package_template_body_fragment(
+            &empty_xml,
+            empty_body.clone(),
+            empty_payload.clone(),
+            false
+        )
+        .unwrap(),
+        None
+    );
+    assert_eq!(
+        run_scoped(&empty_xml, empty_body.clone(), empty_payload.clone(), false).unwrap(),
+        None
+    );
+    // General extractors remain nonempty-only.
+    assert_eq!(
+        package_authoritative_body_fragment(&empty_xml, false, &BTreeMap::new())
+            .unwrap_err()
+            .to_string(),
+        "document fragment main body is empty"
+    );
+
+    // retained_contribution = true blocks None even when payload is empty.
+    assert_eq!(
+        package_template_body_fragment(&empty_xml, empty_body.clone(), empty_payload.clone(), true)
+            .unwrap_err()
+            .to_string(),
+        "document fragment main body is empty"
+    );
+    assert_eq!(
+        run_scoped(&empty_xml, empty_body.clone(), empty_payload.clone(), true)
+            .unwrap_err()
+            .to_string(),
+        "document fragment main body is empty"
+    );
+
+    // Wrong geometry blocks None.
+    assert_eq!(
+        package_template_body_fragment(
+            &empty_xml,
+            empty_body.start..empty_body.end - 1,
+            empty_payload.clone(),
+            false
+        )
+        .unwrap_err()
+        .to_string(),
+        "document fragment main body is empty"
+    );
+
+    // Qualified nonzero lexical gaps preserve exact bytes without trim or regeneration.
+    for gap in [
+        " \t\r\n",
+        "<!-- keep me -->",
+        "<?pi target?>",
+        "&#x20;&#9;",
+        "<![CDATA[ \n ]]>",
+        " <!-- c --><?p?>&#10; ",
+    ] {
+        let (xml, body, payload) = wrap(gap);
+        let frag =
+            package_template_body_fragment(&xml, body.clone(), payload.clone(), true).unwrap();
+        let scoped = run_scoped(&xml, body, payload, true).unwrap();
+        assert_eq!(
+            frag.as_deref(),
+            Some(gap.as_bytes()),
+            "fragment gap={gap:?}"
+        );
+        assert_eq!(
+            scoped.as_deref(),
+            Some(gap.as_bytes()),
+            "scoped gap={gap:?}"
+        );
+    }
+
+    // Strict negatives: non-S text, non-S CData, named entity, non-S char ref, filtered sectPr.
+    for bad in ["x", "<![CDATA[x]]>", "&amp;", "&#65;", "<w:sectPr/>"] {
+        let (xml, body, payload) = wrap(bad);
+        assert_eq!(
+            package_template_body_fragment(&xml, body.clone(), payload.clone(), false)
+                .unwrap_err()
+                .to_string(),
+            "document fragment main body is empty",
+            "fragment must refuse {bad:?}"
+        );
+        assert_eq!(
+            run_scoped(&xml, body, payload, false)
+                .unwrap_err()
+                .to_string(),
+            "document fragment main body is empty",
+            "scoped must refuse {bad:?}"
+        );
+    }
+
+    // Empty element <w:body/> cannot qualify and preserves the exact old scan error.
+    let doc_open = format!(r#"<w:document xmlns:w="{WORD_NAMESPACE}">"#);
+    let self_closing = format!("{doc_open}<w:body/></w:document>").into_bytes();
+    let body_range = doc_open.len()..doc_open.len() + b"<w:body/>".len();
+    let empty_at = doc_open.len() + b"<w:body/>".len();
+    let expected_empty_err =
+        package_authoritative_body_fragment(&self_closing, false, &BTreeMap::new())
+            .unwrap_err()
+            .to_string();
+    assert_eq!(
+        package_template_body_fragment(&self_closing, body_range, empty_at..empty_at, false)
+            .unwrap_err()
+            .to_string(),
+        expected_empty_err
+    );
+}
+
+#[cfg(test)]
+#[test]
+fn fx405_current_body_namespace_guard_and_cache_invalidation() {
+    // Q497 ordered body declaration classification.
+    assert_eq!(
+        unsafe_serializer_namespace_prefix(
+            &[],
+            &[("xmlns:k".to_owned(), "urn:k".to_owned())],
+            None
+        ),
+        None
+    );
+    assert_eq!(
+        unsafe_serializer_namespace_prefix(
+            &[],
+            &[("xmlns".to_owned(), "urn:default".to_owned())],
+            None
+        ),
+        None
+    );
+    assert_eq!(
+        unsafe_serializer_namespace_prefix(
+            &[],
+            &[("xmlns:w".to_owned(), WORD_NAMESPACE.to_owned())],
+            None
+        ),
+        None
+    );
+    // Harmless first custom binding followed by conflicting canonical binding must reject.
+    assert_eq!(
+        unsafe_serializer_namespace_prefix(
+            &[],
+            &[
+                ("xmlns:k".to_owned(), "urn:k".to_owned()),
+                ("xmlns:r".to_owned(), "urn:foreign".to_owned()),
+            ],
+            None
+        ),
+        Some("r".to_owned())
+    );
+    assert_eq!(
+        unsafe_serializer_namespace_prefix(
+            &[],
+            &[
+                ("xmlns".to_owned(), "urn:default".to_owned()),
+                ("xmlns:w".to_owned(), "urn:foreign".to_owned()),
+            ],
+            None
+        ),
+        Some("w".to_owned())
+    );
+
+    // Live body.root_attributes replacement/deletion updates context, standalone span, and save/reopen.
+    let mut seed = Document::new();
+    let xml = format!(
+        r#"<w:document xmlns:w="{WORD_NAMESPACE}" xmlns:d="urn:doc" d:root="R"><w:body xmlns:k="urn:k" k:tag="B"><w:p><w:r><w:t>hello</w:t></w:r></w:p><w:sectPr/></w:body></w:document>"#
+    );
+    seed.package
+        .set_part("/word/document.xml", xml.into_bytes());
+    let mut doc = Document::from_package(seed.package).unwrap();
+    let ctx_before = doc.body_item_context();
+    let part = doc
+        .document
+        .standalone_body_item_xml(&doc.document.body.content[0])
+        .unwrap();
+    let (start, end) = standalone_body_item_span(&part).unwrap();
+    assert!(
+        std::str::from_utf8(&part[start..end])
+            .unwrap()
+            .contains("hello")
+    );
+
+    doc.document.body.root_attributes = None;
+    let ctx_after = doc.body_item_context();
+    assert_ne!(ctx_before, ctx_after);
+    assert!(!ctx_before.read_facts_compatible(&ctx_after));
+    let saved = doc.to_bytes().unwrap();
+    let reopened = Document::from_bytes(&saved).unwrap();
+    assert_eq!(reopened.document.body.root_attributes, None);
+    let reopened_xml = reopened.part_xml("/word/document.xml").unwrap();
+    assert!(!reopened_xml.contains("k:tag="), "{reopened_xml}");
+    assert!(reopened_xml.contains(r#"d:root="R""#), "{reopened_xml}");
 }

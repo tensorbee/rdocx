@@ -3230,7 +3230,18 @@ without adding a public binding type or changing template methods. Legacy,
 grammar1 and formatter consumers retain the same original physical callback
 identity, namespace closure and staged package publication. Comments and
 glossary entries keep their existing preservation domains rather than gaining
-formatter admission through model preparation.
+formatter admission through model preparation. A nested template loop whose
+inner expansion produces zero selected items succeeds across `render_template`,
+`render_template_versioned` and `render_template_with_formatter` without
+emitting dummy paragraphs or triggering spurious empty-body errors, invoking
+zero formatter callbacks for empty iterations and one callback for a present
+empty scalar while preserving current `w:document` and `w:body` attributes,
+section geometry, table-cell minimum paragraph policy and atomic refusal on
+direct selected `w:sectPr` or callback errors. Adding
+`#[doc(hidden)] pub root_attributes: Option<Vec<u8>>` to `rdocx_oxml::CT_Body`
+is a real Rust source-breaking change for exhaustive downstream `CT_Body` struct
+literals and patterns, which must supply `root_attributes: None` (for synthetic
+or wrapper bodies) or propagate the actual owner record.
 
 `Document::render_template_versioned(&Value, u32)` admits only grammar 1.
 `Document::render_template` keeps the legacy grammar.

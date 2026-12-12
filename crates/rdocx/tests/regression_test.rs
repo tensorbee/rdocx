@@ -43908,6 +43908,7 @@ mod advanced_table_geometry_regressions {
                 body: rdocx_oxml::document::CT_Body {
                     content: Vec::new(),
                     sect_pr: None,
+                    root_attributes: None,
                 },
                 extra_namespaces: Vec::new(),
                 background_xml: None,
@@ -432213,4 +432214,512 @@ fn fx419_plain_cell_candidate_and_table_facts_match_full_owner_snapshots() {
         "single-cell StoryId fingerprint must match full story_owner_snapshots bit-for-bit"
     );
     assert!(doc.validate().unwrap().is_valid());
+}
+
+#[derive(Debug, PartialEq, Eq)]
+struct Fx405OwnerObservation {
+    direct_kinds: Vec<String>,
+    direct_sections: Vec<usize>,
+    paragraph_sections: Vec<usize>,
+    root_keep: Option<String>,
+    body_keep: Option<String>,
+}
+
+fn fx405_owner_observation(xml: &[u8]) -> Fx405OwnerObservation {
+    use quick_xml::events::Event;
+    let mut reader = quick_xml::NsReader::from_reader(xml);
+    reader.config_mut().trim_text(false);
+    let mut buf = Vec::new();
+    let mut depth = 0usize;
+    let mut in_body = false;
+    let mut direct_kinds = Vec::new();
+    let mut direct_sections = Vec::new();
+    let mut paragraph_sections = Vec::new();
+    let mut current_paragraph_index = None;
+    let mut root_keep = None;
+    let mut body_keep = None;
+
+    let find_keep = |e: &quick_xml::events::BytesStart<'_>,
+                     resolver: &quick_xml::name::NamespaceResolver| {
+        for attr in e.attributes() {
+            let attr = attr.unwrap();
+            let (ns, local) = resolver.resolve_attribute(attr.key);
+            if matches!(
+                ns,
+                quick_xml::name::ResolveResult::Bound(quick_xml::name::Namespace(
+                    b"urn:fx405:keep"
+                ))
+            ) && local.as_ref() == b"tag"
+            {
+                return Some(
+                    attr.decoded_and_normalized_value(
+                        quick_xml::XmlVersion::Implicit1_0,
+                        e.decoder(),
+                    )
+                    .unwrap()
+                    .into_owned(),
+                );
+            }
+        }
+        None
+    };
+
+    loop {
+        let (ns, event) = reader.read_resolved_event_into(&mut buf).unwrap();
+        let is_word = matches!(
+            ns,
+            quick_xml::name::ResolveResult::Bound(quick_xml::name::Namespace(uri))
+                if uri == rdocx_oxml::namespace::W_NS.as_bytes()
+        );
+        match event {
+            Event::Start(ref e) => {
+                let local = std::str::from_utf8(e.local_name().as_ref())
+                    .unwrap()
+                    .to_owned();
+                if depth == 0 && is_word && local == "document" {
+                    root_keep = find_keep(e, reader.resolver());
+                } else if depth == 1 && is_word && local == "body" {
+                    in_body = true;
+                    body_keep = find_keep(e, reader.resolver());
+                } else if in_body && depth == 2 {
+                    let idx = direct_kinds.len();
+                    direct_kinds.push(local.clone());
+                    if is_word && local == "sectPr" {
+                        direct_sections.push(idx);
+                    } else if is_word && local == "p" {
+                        current_paragraph_index = Some(idx);
+                    }
+                } else if in_body
+                    && depth == 4
+                    && is_word
+                    && local == "sectPr"
+                    && let Some(idx) = current_paragraph_index
+                {
+                    paragraph_sections.push(idx);
+                }
+                depth += 1;
+            }
+            Event::Empty(ref e) => {
+                let local = std::str::from_utf8(e.local_name().as_ref())
+                    .unwrap()
+                    .to_owned();
+                if depth == 1 && is_word && local == "body" {
+                    body_keep = find_keep(e, reader.resolver());
+                } else if in_body && depth == 2 {
+                    let idx = direct_kinds.len();
+                    direct_kinds.push(local.clone());
+                    if is_word && local == "sectPr" {
+                        direct_sections.push(idx);
+                    }
+                } else if in_body
+                    && depth == 4
+                    && is_word
+                    && local == "sectPr"
+                    && let Some(idx) = current_paragraph_index
+                {
+                    paragraph_sections.push(idx);
+                }
+            }
+            Event::End(_) => {
+                depth = depth.saturating_sub(1);
+                if depth == 2 {
+                    current_paragraph_index = None;
+                } else if depth == 1 {
+                    in_body = false;
+                }
+            }
+            Event::Eof => break,
+            _ => {}
+        }
+        buf.clear();
+    }
+    Fx405OwnerObservation {
+        direct_kinds,
+        direct_sections,
+        paragraph_sections,
+        root_keep,
+        body_keep,
+    }
+}
+
+fn fx405_render_public(
+    document: &mut Document,
+    data: &serde_json::Value,
+    method: &str,
+) -> (std::result::Result<usize, rdocx::Error>, Vec<String>) {
+    let mut callbacks = Vec::new();
+    let result = match method {
+        "legacy" => document.render_template(data),
+        "versioned" => document.render_template_versioned(data, 1),
+        "formatter" => document.render_template_with_formatter(data, &mut |_, formatted| {
+            callbacks.push(formatted.text.clone());
+            Ok(())
+        }),
+        _ => unreachable!("fixed public-method roster"),
+    };
+    (result, callbacks)
+}
+
+#[test]
+fn fx405_nested_empty_body_keeps_later_copy() {
+    for method in ["legacy", "versioned", "formatter"] {
+        for reverse in [false, true] {
+            let mut seed = Document::new();
+            for line in [
+                "{% for group in groups %}",
+                "{% for item in group.items %}",
+                "{{ item.name }}",
+                "{% endfor %}",
+                "{% endfor %}",
+            ] {
+                seed.add_paragraph(line);
+            }
+            let bytes = seed.to_bytes().unwrap();
+            let mut document = Document::from_bytes(&bytes).unwrap();
+            let data = if reverse {
+                serde_json::json!({
+                    "groups": [
+                        { "name": "B", "items": [{ "name": "b1" }] },
+                        { "name": "A", "items": [] }
+                    ]
+                })
+            } else {
+                serde_json::json!({
+                    "groups": [
+                        { "name": "A", "items": [] },
+                        { "name": "B", "items": [{ "name": "b1" }] }
+                    ]
+                })
+            };
+            let (result, callbacks) = fx405_render_public(&mut document, &data, method);
+            let count = result
+                .unwrap_or_else(|err| panic!("minimal/{method}/reverse={reverse} failed: {err}"));
+            assert_eq!(count, 1);
+            let texts: Vec<String> = document.paragraphs().iter().map(|p| p.text()).collect();
+            assert_eq!(texts, vec!["b1"]);
+            assert!(texts.iter().all(|t| !t.contains("{%") && !t.contains("{{")));
+            if method == "formatter" {
+                assert_eq!(callbacks, vec!["b1"]);
+            } else {
+                assert!(callbacks.is_empty());
+            }
+            let saved = document.to_bytes().unwrap();
+            let reopened = Document::from_bytes(&saved).unwrap();
+            let reopened_texts: Vec<String> =
+                reopened.paragraphs().iter().map(|p| p.text()).collect();
+            assert_eq!(reopened_texts, vec!["b1"]);
+        }
+    }
+}
+
+#[test]
+fn fx405_section_and_owner_boundaries() {
+    let w = rdocx_oxml::namespace::W_NS;
+    let final_sect = r#"<w:sectPr><w:pgSz w:w="13001" w:h="17003"/></w:sectPr>"#;
+    let continuous_p =
+        r#"<w:p><w:pPr><w:sectPr><w:type w:val="continuous"/></w:sectPr></w:pPr></w:p>"#;
+    let p = |text: &str| format!(r#"<w:p><w:r><w:t>{text}</w:t></w:r></w:p>"#);
+
+    let cases = ["outer", "C", "S1", "S2"];
+    for case in cases {
+        for method in ["legacy", "versioned", "formatter"] {
+            for reverse in [false, true] {
+                let body_inner = match case {
+                    "outer" => format!(
+                        "{}{}{}{}{}{}{final_sect}",
+                        p("{% for group in groups %}"),
+                        p("{{ group.name }}"),
+                        p("{% for item in group.items %}"),
+                        p("{{ item.name }}"),
+                        p("{% endfor %}"),
+                        p("{% endfor %}"),
+                    ),
+                    "C" => format!(
+                        "{}{}{}{}{final_sect}{}",
+                        p("{% for group in groups %}"),
+                        p("{% for item in group.items %}"),
+                        p("{{ item.name }}"),
+                        p("{% endfor %}"),
+                        p("{% endfor %}"),
+                    ),
+                    "S1" => format!(
+                        "{}{}{}{}{}{final_sect}",
+                        p("{% for group in groups %}"),
+                        p("{% for item in group.items %}"),
+                        p("{{ item.name }}"),
+                        p("{% endfor %}"),
+                        p("{% endfor %}"),
+                    ),
+                    "S2" => format!(
+                        "{}{continuous_p}{}{}{}{}{final_sect}",
+                        p("{% for group in groups %}"),
+                        p("{% for item in group.items %}"),
+                        p("{{ item.name }}"),
+                        p("{% endfor %}"),
+                        p("{% endfor %}"),
+                    ),
+                    _ => unreachable!(),
+                };
+                let main_xml = format!(
+                    r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document xmlns:w="{w}" xmlns:k="urn:fx405:keep" k:tag="R"><w:body k:tag="B">{body_inner}</w:body></w:document>"#
+                );
+                let mut seed = Document::new();
+                let seed_bytes = seed.to_bytes().unwrap();
+                let mut pkg =
+                    oxml_opc::OpcPackage::from_reader(std::io::Cursor::new(&seed_bytes)).unwrap();
+                pkg.set_part("/word/document.xml", main_xml.into_bytes());
+                let mut zip = Vec::new();
+                pkg.write_to(std::io::Cursor::new(&mut zip)).unwrap();
+                let mut document = Document::from_bytes(&zip).unwrap();
+
+                let held_texts: Vec<String> =
+                    document.paragraphs().iter().map(|p| p.text()).collect();
+                let held_main = document.part_xml("/word/document.xml").unwrap();
+                let data = if reverse {
+                    serde_json::json!({
+                        "groups": [
+                            { "name": "B", "items": [{ "name": "b1" }] },
+                            { "name": "A", "items": [] }
+                        ]
+                    })
+                } else {
+                    serde_json::json!({
+                        "groups": [
+                            { "name": "A", "items": [] },
+                            { "name": "B", "items": [{ "name": "b1" }] }
+                        ]
+                    })
+                };
+
+                let (result, callbacks) = fx405_render_public(&mut document, &data, method);
+                if case == "C" {
+                    assert!(
+                        matches!(
+                            result,
+                            Err(rdocx::Error::Other(ref cause))
+                                if cause == "invalid template: whole-range importer changed direct item correspondence"
+                        ),
+                        "case C ({method}/reverse={reverse}) must keep exact refusal: {result:?}"
+                    );
+                    let after_texts: Vec<String> =
+                        document.paragraphs().iter().map(|p| p.text()).collect();
+                    assert_eq!(after_texts, held_texts);
+                    assert_eq!(document.part_xml("/word/document.xml").unwrap(), held_main);
+                    continue;
+                }
+
+                let count = result.unwrap_or_else(|err| {
+                    panic!("{case}/{method}/reverse={reverse} failed: {err}")
+                });
+                let current: Vec<String> = document.paragraphs().iter().map(|p| p.text()).collect();
+                let expected = match case {
+                    "outer" if reverse => vec!["B", "b1", "A"],
+                    "outer" => vec!["A", "B", "b1"],
+                    "S1" => vec!["b1"],
+                    "S2" if reverse => vec!["", "b1", ""],
+                    "S2" => vec!["", "", "b1"],
+                    _ => unreachable!(),
+                };
+                assert_eq!(count, if case == "outer" { 3 } else { 1 });
+                assert_eq!(current, expected, "{case}/{method}/reverse={reverse}");
+                assert!(
+                    current
+                        .iter()
+                        .all(|t| !t.contains("{%") && !t.contains("{{"))
+                );
+                if method == "formatter" {
+                    assert_eq!(
+                        callbacks,
+                        if case == "outer" {
+                            if reverse {
+                                vec!["B", "b1", "A"]
+                            } else {
+                                vec!["A", "B", "b1"]
+                            }
+                        } else {
+                            vec!["b1"]
+                        }
+                    );
+                } else {
+                    assert!(callbacks.is_empty());
+                }
+
+                let published = document.part_xml("/word/document.xml").unwrap();
+                let saved = document.to_bytes().unwrap();
+                let reopened = Document::from_bytes(&saved).unwrap();
+                let reopened_texts: Vec<String> =
+                    reopened.paragraphs().iter().map(|p| p.text()).collect();
+                assert_eq!(reopened_texts, current);
+                let reopened_xml = reopened.part_xml("/word/document.xml").unwrap();
+
+                if case == "S1" || case == "S2" {
+                    for xml_str in [&published, &reopened_xml] {
+                        assert!(xml_str.contains(r#"w:w="13001""#), "{xml_str}");
+                        assert!(xml_str.contains(r#"w:h="17003""#), "{xml_str}");
+                    }
+                    let expected_owner = Fx405OwnerObservation {
+                        direct_kinds: if case == "S1" {
+                            vec!["p".into(), "sectPr".into()]
+                        } else {
+                            vec!["p".into(), "p".into(), "p".into(), "sectPr".into()]
+                        },
+                        direct_sections: if case == "S1" { vec![1] } else { vec![3] },
+                        paragraph_sections: if case == "S1" {
+                            vec![]
+                        } else if reverse {
+                            vec![0, 2]
+                        } else {
+                            vec![0, 1]
+                        },
+                        root_keep: Some("R".into()),
+                        body_keep: Some("B".into()),
+                    };
+                    assert_eq!(
+                        fx405_owner_observation(published.as_bytes()),
+                        expected_owner,
+                        "published {case}/{method}/reverse={reverse}"
+                    );
+                    assert_eq!(
+                        fx405_owner_observation(reopened_xml.as_bytes()),
+                        expected_owner,
+                        "reopened {case}/{method}/reverse={reverse}"
+                    );
+                }
+            }
+        }
+    }
+}
+
+#[test]
+fn fx405_empty_cardinality_placements_and_callbacks() {
+    let make_doc = || {
+        let mut seed = Document::new();
+        for line in [
+            "{% for group in groups %}",
+            "{% for item in group.items %}",
+            "{{ item.name }}",
+            "{% endfor %}",
+            "{% endfor %}",
+        ] {
+            seed.add_paragraph(line);
+        }
+        Document::from_bytes(&seed.to_bytes().unwrap()).unwrap()
+    };
+
+    // Zero outer, all inner empty, empty between nonempty, and present empty scalar.
+    for (label, data, expected_texts, expected_callbacks) in [
+        (
+            "zero-outer",
+            serde_json::json!({ "groups": [] }),
+            vec![],
+            vec![],
+        ),
+        (
+            "all-inner-empty",
+            serde_json::json!({ "groups": [{ "items": [] }, { "items": [] }] }),
+            vec![],
+            vec![],
+        ),
+        (
+            "empty-between-nonempty",
+            serde_json::json!({
+                "groups": [
+                    { "items": [{ "name": "a1" }] },
+                    { "items": [] },
+                    { "items": [{ "name": "c1" }, { "name": "c2" }, { "name": "c3" }] }
+                ]
+            }),
+            vec!["a1", "c1", "c2", "c3"],
+            vec!["a1", "c1", "c2", "c3"],
+        ),
+        (
+            "present-empty-scalar",
+            serde_json::json!({ "groups": [{ "items": [] }, { "items": [{ "name": "" }] }] }),
+            vec![""],
+            vec![""],
+        ),
+    ] {
+        let mut doc = make_doc();
+        let mut seen = Vec::new();
+        let count = doc
+            .render_template_with_formatter(&data, &mut |ctx, formatted| {
+                assert_eq!(ctx.path, "item.name");
+                seen.push(formatted.text.clone());
+                Ok(())
+            })
+            .unwrap_or_else(|err| panic!("{label} failed: {err}"));
+        assert_eq!(count, expected_callbacks.len(), "{label}");
+        let texts: Vec<String> = doc.paragraphs().iter().map(|p| p.text()).collect();
+        assert_eq!(texts, expected_texts, "{label}");
+        assert_eq!(seen, expected_callbacks, "{label}");
+    }
+
+    // Callback failure atomicity and clean subsequent retry on the same receiver.
+    let mut doc = make_doc();
+    let held_texts: Vec<String> = doc.paragraphs().iter().map(|p| p.text()).collect();
+    let held_xml = doc.part_xml("/word/document.xml").unwrap();
+    let data = serde_json::json!({
+        "groups": [
+            { "items": [] },
+            { "items": [{ "name": "b1" }] }
+        ]
+    });
+    let err = doc
+        .render_template_with_formatter(&data, &mut |_, _| {
+            Err(rdocx::Error::Other("formatter boom".into()))
+        })
+        .unwrap_err();
+    assert!(err.to_string().contains("formatter boom"), "{err}");
+    assert_eq!(
+        doc.paragraphs()
+            .iter()
+            .map(|p| p.text())
+            .collect::<Vec<_>>(),
+        held_texts
+    );
+    assert_eq!(doc.part_xml("/word/document.xml").unwrap(), held_xml);
+    // Clean retry succeeds without leaked emptiness or error state.
+    let retry_count = doc.render_template_versioned(&data, 1).unwrap();
+    assert_eq!(retry_count, 1);
+    assert_eq!(
+        doc.paragraphs()
+            .iter()
+            .map(|p| p.text())
+            .collect::<Vec<_>>(),
+        vec!["b1"]
+    );
+
+    // Table cell nested empty loop retains required cell minimum paragraph policy.
+    let mut table_seed = Document::new();
+    let mut table = table_seed.add_table(1, 1);
+    table
+        .cell(0, 0)
+        .unwrap()
+        .set_text("{% for group in groups %}");
+    for line in [
+        "{% for item in group.items %}",
+        "{{ item.name }}",
+        "{% endfor %}",
+        "{% endfor %}",
+    ] {
+        table.cell(0, 0).unwrap().add_paragraph(line);
+    }
+    let mut table_doc = Document::from_bytes(&table_seed.to_bytes().unwrap()).unwrap();
+    let empty_groups = serde_json::json!({ "groups": [{ "items": [] }] });
+    assert_eq!(
+        table_doc
+            .render_template_versioned(&empty_groups, 1)
+            .unwrap(),
+        0
+    );
+    let saved_table = Document::from_bytes(&table_doc.to_bytes().unwrap()).unwrap();
+    assert!(
+        saved_table.tables()[0]
+            .cell(0, 0)
+            .unwrap()
+            .paragraphs()
+            .next()
+            .is_some(),
+        "table cell must retain at least one paragraph after empty nested loop"
+    );
 }

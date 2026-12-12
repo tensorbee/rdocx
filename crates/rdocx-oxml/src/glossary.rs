@@ -67,35 +67,6 @@ impl GlossaryXml {
         Ok(())
     }
 
-    fn append_slice(&mut self, other: &Self, range: Range<usize>) -> Result<()> {
-        let offset = self.bytes.len();
-        if let Some(map) = &mut self.source_map {
-            map.extend(
-                &other
-                    .source_map
-                    .as_ref()
-                    .expect("tracked glossary piece")
-                    .slice(range.clone())?,
-            )?;
-            self.events.extend(
-                other
-                    .events
-                    .iter()
-                    .filter(|event| {
-                        event.encoded.start >= range.start && event.encoded.end <= range.end
-                    })
-                    .cloned()
-                    .map(|mut event| {
-                        event.encoded.start = offset + event.encoded.start - range.start;
-                        event.encoded.end = offset + event.encoded.end - range.start;
-                        event
-                    }),
-            );
-        }
-        self.bytes.extend_from_slice(&other.bytes[range]);
-        Ok(())
-    }
-
     fn append_retained(
         &mut self,
         raw: &[u8],
@@ -2017,6 +1988,7 @@ fn parse_doc_part_body(raw: &[u8], inherited_prefixes: &[String]) -> Result<CT_B
                     return Ok(CT_Body {
                         content: Vec::new(),
                         sect_pr: None,
+                        root_attributes: None,
                     });
                 }
             }
@@ -2036,10 +2008,11 @@ fn serialize_doc_part_body(
 ) -> Result<GlossaryXml> {
     let _body_scope = crate::text::raw_root_binding_scope(source, false)?;
     let tracked = work.is_some();
-    let xml = if let Some(work) = work {
+    let (root_start, root_end) = expanded_root_wrapper(source)?;
+    let content = if let Some(work) = work {
         let (output, lease) = work.template_word_record_output();
         let mut writer = Writer::new(output);
-        body.write_marked(
+        body.write_contents_marked(
             &mut writer,
             crate::document::PartWrite::Whole,
             &mut |_| {},
@@ -2054,17 +2027,16 @@ fn serialize_doc_part_body(
         }
     } else {
         let mut writer = Writer::new(Vec::new());
-        body.to_xml(&mut writer)?;
+        body.write_contents_marked(
+            &mut writer,
+            crate::document::PartWrite::Whole,
+            &mut |_| {},
+            None,
+        )?;
         GlossaryXml::generated(writer.into_inner(), false)
     };
-    let content = xml
-        .bytes
-        .strip_prefix(b"<w:body>")
-        .and_then(|xml| xml.strip_suffix(b"</w:body>"))
-        .ok_or_else(|| OxmlError::MissingElement("serialized w:body wrapper".to_owned()))?;
-    let (root_start, root_end) = expanded_root_wrapper(source)?;
     let mut output = GlossaryXml::generated(root_start, tracked);
-    output.append_slice(&xml, 8..8 + content.len())?;
+    output.append(content)?;
     output.append(GlossaryXml::generated(root_end, tracked))?;
     Ok(output)
 }
@@ -2834,5 +2806,50 @@ mod tests {
                 "{xml:?}"
             );
         }
+    }
+
+    #[test]
+    fn fx405_glossary_doc_part_body_wrapper_custody_keeps_main_body_attrs_separate() {
+        let glossary_xml = format!(
+            r#"<w:glossaryDocument xmlns:w="{W_NS}" xmlns:g="urn:glossary"><w:docParts><w:docPart><w:docPartPr><w:name w:val="Card"/></w:docPartPr><w:docPartBody g:wrap="kept"><w:p><w:r><w:t>old</w:t></w:r></w:p></w:docPartBody></w:docPart></w:docParts></w:glossaryDocument>"#
+        );
+        let mut glossary = CT_GlossaryDocument::from_xml(glossary_xml.as_bytes()).unwrap();
+        assert_eq!(glossary.doc_parts[0].body.root_attributes, None);
+
+        let main_xml = format!(
+            r#"<w:document xmlns:w="{W_NS}"><w:body xmlns:k="urn:main" k:body="B"><w:p><w:r><w:t>from-main</w:t></w:r></w:p></w:body></w:document>"#
+        );
+        let main = crate::document::CT_Document::from_xml(main_xml.as_bytes()).unwrap();
+        assert!(main.body.root_attributes.is_some());
+
+        let mut assigned = main.body.clone();
+        assigned.sect_pr = None;
+        glossary.doc_parts[0].body = assigned;
+
+        let out = glossary.to_xml().unwrap();
+        let out_str = std::str::from_utf8(&out).unwrap();
+        assert!(
+            out_str.contains(r#"g:wrap="kept""#),
+            "wrapper attr preserved: {out_str}"
+        );
+        assert!(
+            !out_str.contains(r#"k:body="B""#),
+            "main body attr must not transplant onto docPartBody: {out_str}"
+        );
+        assert!(
+            out_str.contains("from-main"),
+            "assigned content written: {out_str}"
+        );
+
+        let reopened = CT_GlossaryDocument::from_xml(&out).unwrap();
+        assert_eq!(reopened.doc_parts[0].body.root_attributes, None);
+        assert_eq!(
+            reopened.doc_parts[0]
+                .body
+                .paragraphs()
+                .map(|p| p.text())
+                .collect::<Vec<_>>(),
+            vec!["from-main"]
+        );
     }
 }

@@ -557,8 +557,64 @@ pub(crate) fn emitted_bindings() -> EmittedBindingSnapshot {
 }
 
 impl EmittedBindingSnapshot {
+    pub(crate) fn empty() -> Self {
+        Self(None)
+    }
+
+    pub(crate) fn from_root_declarations(
+        mut local: Vec<(String, String)>,
+        policy: u8,
+        late_w14: bool,
+    ) -> Self {
+        if !local.iter().any(|(prefix, _)| prefix.is_empty()) {
+            local.push((String::new(), String::new()));
+        }
+        let policy = if local
+            .iter()
+            .any(|(prefix, namespace)| prefix == "wp" && namespace != WP_NS)
+        {
+            policy & !ROOT_WP_BINDING
+        } else {
+            policy
+        };
+        Self(Some(Rc::new(EmittedBindings {
+            parent: None,
+            local,
+            omission_policy: policy,
+            late_w14,
+            paragraph_frame: None,
+        })))
+    }
+
     pub(crate) fn is_active(&self) -> bool {
         self.0.is_some()
+    }
+
+    fn omission_guarantees(&self) -> u8 {
+        let Some(frame) = self.0.as_deref() else {
+            return 0;
+        };
+        let scope = self.bindings();
+        [
+            ("r", crate::namespace::R_NS, ROOT_R_BINDING),
+            ("mc", MC_NS, ROOT_MC_BINDING),
+            ("wp", WP_NS, ROOT_WP_BINDING),
+        ]
+        .into_iter()
+        .filter(|(prefix, namespace, _)| scope.contains(&(*prefix, *namespace)))
+        .fold(0, |bits, (_, _, bit)| bits | bit)
+            & frame.omission_policy
+    }
+
+    fn inherited_late_w14(&self) -> bool {
+        let mut next = self.0.as_deref();
+        while let Some(frame) = next {
+            if frame.late_w14 {
+                return true;
+            }
+            next = frame.parent.as_deref();
+        }
+        false
     }
 
     pub(crate) fn publication_word_name(&self) -> Result<GeneratedWordName<'_>> {
@@ -661,18 +717,15 @@ impl EmittedBindingSnapshot {
     }
 
     fn guarantees_w14_name(&self) -> bool {
+        self.guarantees_w14_name_with_late(self.inherited_late_w14())
+    }
+
+    fn guarantees_w14_name_with_late(&self, late_w14: bool) -> bool {
         let scope = self.bindings();
         if let Some((_, namespace)) = scope.iter().find(|(prefix, _)| *prefix == "w14") {
             return *namespace == W14_NS;
         }
-        let mut next = self.0.as_deref();
-        while let Some(frame) = next {
-            if frame.late_w14 {
-                return true;
-            }
-            next = frame.parent.as_deref();
-        }
-        false
+        late_w14
     }
 
     pub(crate) fn bindings_for(&self, raw: &[u8]) -> Vec<(&str, &str)> {
@@ -1300,12 +1353,26 @@ impl RootAttributePlan {
             used_prefixes,
         })
     }
+    fn retain_local_declarations(&mut self, start: &BytesStart<'_>) -> Result<()> {
+        for (prefix, _) in raw_namespace_declarations(start, None)? {
+            let bytes = prefix.into_bytes();
+            if !self
+                .used_prefixes
+                .iter()
+                .any(|candidate| candidate == &bytes)
+            {
+                self.used_prefixes.push(bytes);
+            }
+        }
+        Ok(())
+    }
+
     fn emit_in(
         self,
         bindings: &[(&str, &str)],
         emission: Option<&FieldXmlEmission>,
     ) -> Result<Option<Vec<u8>>> {
-        if self.attributes.is_empty() {
+        if self.attributes.is_empty() && self.used_prefixes.is_empty() {
             return Ok(None);
         }
         let output = if let Some(emission) = emission {
@@ -1353,18 +1420,7 @@ impl RootAttributePlan {
     }
 }
 
-pub(crate) fn capture_root_attribute_record(
-    start: &BytesStart<'_>,
-    prefixes: &[String],
-) -> Result<Option<Vec<u8>>> {
-    capture_root_attribute_record_in(start, prefixes, None)
-}
-
-fn capture_root_attribute_record_in(
-    start: &BytesStart<'_>,
-    prefixes: &[String],
-    emission: Option<&FieldXmlEmission>,
-) -> Result<Option<Vec<u8>>> {
+fn decoded_prefix_bindings(prefixes: &[String]) -> Vec<(&str, &str)> {
     let mut bindings: Vec<(&str, &str)> = prefixes
         .iter()
         .filter_map(|value| value.strip_prefix('\0')?.split_once('\0'))
@@ -1375,6 +1431,32 @@ fn capture_root_attribute_record_in(
             bindings.push((prefix, crate::namespace::W_NS));
         }
     }
+    bindings
+}
+
+pub(crate) fn capture_root_attribute_record(
+    start: &BytesStart<'_>,
+    prefixes: &[String],
+) -> Result<Option<Vec<u8>>> {
+    capture_root_attribute_record_in(start, prefixes, None)
+}
+
+pub(crate) fn capture_body_root_attribute_record(
+    start: &BytesStart<'_>,
+    prefixes: &[String],
+) -> Result<Option<Vec<u8>>> {
+    let bindings = decoded_prefix_bindings(prefixes);
+    let mut plan = RootAttributePlan::read(start, &bindings)?;
+    plan.retain_local_declarations(start)?;
+    plan.emit_in(&bindings, None)
+}
+
+fn capture_root_attribute_record_in(
+    start: &BytesStart<'_>,
+    prefixes: &[String],
+    emission: Option<&FieldXmlEmission>,
+) -> Result<Option<Vec<u8>>> {
+    let bindings = decoded_prefix_bindings(prefixes);
     RootAttributePlan::read(start, &bindings)?.emit_in(&bindings, emission)
 }
 
@@ -1424,13 +1506,36 @@ pub fn is_root_attribute_record(raw: &[u8]) -> bool {
     raw.starts_with(b"<rdocxRootAttributes")
 }
 
+struct ParagraphStartContext<'ctx> {
+    destination: &'ctx EmittedBindingSnapshot,
+    omission_guarantees: u8,
+    late_w14: bool,
+}
+
+impl<'ctx> ParagraphStartContext<'ctx> {
+    fn from_ambient(snapshot: &'ctx EmittedBindingSnapshot) -> Self {
+        Self {
+            destination: snapshot,
+            omission_guarantees: ROOT_BINDINGS.with(Cell::get),
+            late_w14: snapshot.inherited_late_w14(),
+        }
+    }
+
+    fn guarantees_w14_name(&self) -> bool {
+        self.destination
+            .guarantees_w14_name_with_late(self.late_w14)
+    }
+}
+
 pub(crate) fn push_root_attribute_record(
     target: &mut BytesStart<'_>,
     raw: &[u8],
     replaced: Option<(&str, &str)>,
     role: XmlWriteRole,
 ) -> Result<()> {
-    push_root_attribute_record_in(target, raw, replaced, role, None)
+    let snapshot = emitted_bindings();
+    let context = ParagraphStartContext::from_ambient(&snapshot);
+    push_root_attribute_record_in(target, raw, replaced, role, None, &context)
 }
 
 #[derive(Clone)]
@@ -1674,7 +1779,16 @@ impl RootAttributePlan {
             uses_w14,
             decoder: original.decoder(),
         };
-        merge_root_attributes(&mut target.start, &input, None, role, target.emission)?;
+        let snapshot = emitted_bindings();
+        let context = ParagraphStartContext::from_ambient(&snapshot);
+        merge_root_attributes(
+            &mut target.start,
+            &input,
+            None,
+            role,
+            target.emission,
+            &context,
+        )?;
         target.reserved = target.start.as_ref().len();
         Ok(())
     }
@@ -1686,6 +1800,7 @@ fn push_root_attribute_record_in(
     replaced: Option<(&str, &str)>,
     role: XmlWriteRole,
     emission: Option<&FieldXmlEmission>,
+    context: &ParagraphStartContext<'_>,
 ) -> Result<()> {
     let mut reader = NsReader::from_reader(raw);
     let mut buffer = Vec::new();
@@ -1713,6 +1828,7 @@ fn push_root_attribute_record_in(
         replaced,
         role,
         emission,
+        context,
     )
 }
 
@@ -1722,6 +1838,7 @@ fn merge_root_attributes(
     replaced: Option<(&str, &str)>,
     role: XmlWriteRole,
     emission: Option<&FieldXmlEmission>,
+    context: &ParagraphStartContext<'_>,
 ) -> Result<()> {
     let existing = target
         .attributes()
@@ -1906,13 +2023,13 @@ fn merge_root_attributes(
         if (name == b"xmlns:w14"
             && attribute.value_is(W14_NS.as_bytes())
             && !value_prefixes.contains("w14")
-            && emitted_bindings().guarantees_w14_name()
+            && context.guarantees_w14_name()
             && (input.uses_w14() || replaced.is_some_and(|(namespace, _)| namespace == W14_NS)))
             || (name == b"xmlns:w" && attribute.value_is(crate::namespace::W_NS.as_bytes()))
         {
             continue;
         }
-        let root_bindings = ROOT_BINDINGS.with(Cell::get);
+        let root_bindings = context.omission_guarantees;
         if (root_bindings & ROOT_R_BINDING != 0
             && name == b"xmlns:r"
             && attribute.value_is(R_NS.as_bytes()))
@@ -6347,7 +6464,16 @@ impl<'a, 'name> FieldXmlStart<'a, 'name> {
         replaced: Option<(&str, &str)>,
         role: XmlWriteRole,
     ) -> Result<()> {
-        push_root_attribute_record_in(&mut self.start, raw, replaced, role, self.emission)?;
+        let snapshot = emitted_bindings();
+        let context = ParagraphStartContext::from_ambient(&snapshot);
+        push_root_attribute_record_in(
+            &mut self.start,
+            raw,
+            replaced,
+            role,
+            self.emission,
+            &context,
+        )?;
         self.reserved = self.start.as_ref().len();
         Ok(())
     }
@@ -6369,6 +6495,42 @@ impl<'a, 'name> FieldXmlStart<'a, 'name> {
             Event::Start(self.start.borrow())
         })?;
         Ok(())
+    }
+}
+
+impl crate::document::CT_Body {
+    pub(crate) fn root_start<'em>(
+        &self,
+        role: XmlWriteRole,
+        parent: Option<&EmittedBindingSnapshot>,
+        emission: Option<&'em FieldXmlEmission>,
+    ) -> Result<FieldXmlStart<'em, 'static>> {
+        let mut start = FieldXmlStart::new("w:body", emission)?;
+        if let Some(raw) = self.root_attributes.as_deref() {
+            let empty = EmittedBindingSnapshot::empty();
+            let context = match parent {
+                Some(destination) => ParagraphStartContext {
+                    destination,
+                    omission_guarantees: destination.omission_guarantees(),
+                    late_w14: destination.inherited_late_w14(),
+                },
+                None => ParagraphStartContext {
+                    destination: &empty,
+                    omission_guarantees: 0,
+                    late_w14: false,
+                },
+            };
+            push_root_attribute_record_in(
+                &mut start.start,
+                raw,
+                None,
+                role,
+                start.emission,
+                &context,
+            )?;
+            start.reserved = start.start.as_ref().len();
+        }
+        Ok(start)
     }
 }
 
@@ -52618,8 +52780,17 @@ mod tests {
             assert_eq!(shape.0, depth, "each cached owner retained exactly once");
             // Existing source fragments include every descendant's XML. The
             // retained graph adds one child axis, never an exponential clone.
+            let per_level_overhead = std::mem::size_of::<Field>()
+                + std::mem::size_of::<CT_R>()
+                + std::mem::size_of::<RunContent>()
+                + 1_024;
             assert!(shape.1 <= depth * source.len());
-            assert!(shape.2 <= depth * (source.len() + 4_096));
+            assert!(
+                shape.2 <= depth * (source.len() + per_level_overhead),
+                "depth={depth} shape.2={} limit={}",
+                shape.2,
+                depth * (source.len() + per_level_overhead),
+            );
             let cloned = field.clone();
             assert_eq!(owned_shape(&cloned), shape);
             assert_eq!(&cloned, field);

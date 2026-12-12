@@ -5455,11 +5455,13 @@ impl Document {
             )?;
         }
         let sect_pr = candidate.document.body.sect_pr.clone();
+        let root_attributes = candidate.document.body.root_attributes.clone();
         let bodies = records
             .into_iter()
             .map(|content| CT_Body {
                 content: content.into_iter().map(Arc::new).collect(),
                 sect_pr: sect_pr.clone(),
+                root_attributes: root_attributes.clone(),
             })
             .collect();
         assemble_mail_merge_sections(candidate, bodies)

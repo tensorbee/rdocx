@@ -6713,3 +6713,23 @@ immediately after measurement. Semantic and refusal guards live in
 `crates/rpptx/tests/integration.rs` (`fx419_*`), and debug builds verify
 `PyDocument` owner inventory equivalence on every local plain cell and run
 edit via `assert_word_inventory_rebuilds()`.
+
+## Current Body ownership and empty nested template regression gates
+
+Lower OXML regressions cover `CT_Body.root_attributes` capture on `Start` and
+`Empty` main `w:body` openings, declaration-only local and default namespaces,
+duplicate expanded attribute rejection, standalone ambient-binding isolation,
+debug `Clone` byte accounting, preallocation `plan_original_capture_records`
+demand, `w:document` before `w:body` error priority and `docPartBody` wrapper
+custody without attribute transplantation. Native regressions cover
+`package_template_body_fragment` and `package_template_body_source` parity
+across zero payloads, qualified lexical gaps and strict negatives, ordered
+`unsafe_serializer_namespace_prefix` classification, live `BodyItemContext` and
+standalone-span invalidation, minimal and reversed nested-empty loops across all
+three native render entry points, outer-scalar retention, exact atomic refusal
+for direct selected `w:sectPr`, S1 and S2 section geometry and root/body
+attribute survival through save and reopen, cardinality and table-cell minimum
+paragraph preservation, callback failure atomicity with clean retry, and rich
+mail-merge body metadata retention. Later downstream consumer composition
+(F-X352 with F-X339, F-X338 text-box callers, F-X362 terminals) and final
+integrated verification riders remain separate gates.

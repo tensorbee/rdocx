@@ -3371,6 +3371,29 @@ installation point, and fresh parsed models still compare by payload. A
 binding piece that holds a body slot allocation reads no source through it and
 gains no source, writer or relationship authority from it.
 
+Natural main-document `w:body` `Start` and `Empty` openings capture qualified
+attributes and declaration-only local namespace bindings into
+`CT_Body.root_attributes`, rejecting duplicate expanded attribute names and
+unbound prefixes without swallowing errors as `None`. Newly constructed,
+root-unavailable, `docPartBody` and `txbxContent` bodies keep
+`root_attributes: None`. Main-body record demand (22 framing bytes plus escaped
+attribute and retained declaration bytes) joins `plan_original_capture_records`
+before allocation, deferring only new sizing-time value or prefix UTF-8 decoding
+errors to the mandatory opening capture so earlier `w:document` errors keep
+priority. Glossary `serialize_doc_part_body` writes children and section
+properties via `CT_Body::write_contents_marked` under the `docPartBody`
+wrapper scope without transplanting main `w:body` attributes or assuming a bare
+`<w:body>` prefix. `unsafe_serializer_namespace_prefix` classifies every actual
+`w:body` declaration in order against `canonical_serializer_namespace`,
+preserving custom and body-default declarations while rejecting canonical prefix
+conflicts. Private `package_template_body_fragment` and
+`package_template_body_source` return `None` only for an exact generated
+zero-payload main body with zero retained contribution observed inside the
+existing `scan_story_items` pass, preserve exact lexical bytes for qualified
+whitespace, comment, processing-instruction or XML-S character-reference gaps,
+and retain the nonempty error for every filtered element, direct `w:sectPr`,
+unknown geometry or non-whitespace content.
+
 
 The scoped prepared-Field installer preserves a successful Revision owner's
 private same-operation reader companion through actual Field-slot cloning and

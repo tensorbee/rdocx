@@ -23,7 +23,7 @@
 |------|-------|------|--------|-------|
 | F-X355 | Give retained-content publication the final modeled-owner namespace scope | M | pending | - |
 | F-X362 | Borrow qualified template inventory Source ranges without duplicate materialization | M | pending | - |
-| F-X405 | Preserve current Body ownership through empty nested template results | M | pending | - |
+| F-X405 | Preserve current Body ownership through empty nested template results | M | done |  |
 | F-X353 | Align template copy field credits with XML spans and quoted switches | M | pending | - |
 | F-X333 | Credit template range header copies in the scoped Field work ledger | S | pending | - |
 | F-X336 | Render a scalar beside a field in a header or footer template range | S | pending | - |

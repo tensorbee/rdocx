@@ -22136,6 +22136,7 @@ mod advanced_table_authoring_and_geometry {
             body: rdocx_oxml::document::CT_Body {
                 content: Vec::new(),
                 sect_pr: None,
+                root_attributes: None,
             },
             extra_namespaces: Vec::new(),
             background_xml: None,
@@ -31670,6 +31671,7 @@ fn template_merge_and_typed_insert_follow_the_same_rule() {
         body: rdocx_oxml::document::CT_Body {
             content: Vec::new(),
             sect_pr: None,
+            root_attributes: None,
         },
     };
     let info = host
@@ -57051,4 +57053,58 @@ fn theming_doc_defaults_custom_landscape_and_style_hint_work() {
         xml.contains(&format!(r#"w:w="{}""#, Length::mm(297.0).as_twips().0)),
         "{xml}"
     );
+}
+
+#[test]
+fn fx405_body_metadata_and_rich_merge_save_reopen_lifecycle() {
+    let w = rdocx_oxml::namespace::W_NS;
+    let mut seed = Document::new();
+    let seed_bytes = seed.to_bytes().unwrap();
+    let open_with_main = |main_xml: String| -> Document {
+        let mut pkg = OpcPackage::from_reader(std::io::Cursor::new(&seed_bytes)).unwrap();
+        pkg.set_part("/word/document.xml", main_xml.into_bytes());
+        let mut zip = Vec::new();
+        pkg.write_to(std::io::Cursor::new(&mut zip)).unwrap();
+        Document::from_bytes(&zip).unwrap()
+    };
+    let main_xml = format!(
+        r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document xmlns:w="{w}" xmlns:d="urn:doc" d:root="R"><w:body xmlns:k="urn:body" k:tag="B&amp;1"><w:p><w:r><w:t>{{{{ name }}}}</w:t></w:r></w:p><w:sectPr/></w:body></w:document>"#
+    );
+    let mut doc = open_with_main(main_xml);
+
+    // Public render + save + reopen preserves both root R and body B&1 metadata.
+    let count = doc
+        .render_template_versioned(&serde_json::json!({ "name": "Alice" }), 1)
+        .unwrap();
+    assert_eq!(count, 1);
+    assert_eq!(doc.paragraphs()[0].text(), "Alice");
+    let saved = doc.to_bytes().unwrap();
+    let reopened = Document::from_bytes(&saved).unwrap();
+    let reopened_xml = reopened.part_xml("/word/document.xml").unwrap();
+    assert!(reopened_xml.contains(r#"d:root="R""#), "{reopened_xml}");
+    assert!(
+        reopened_xml.contains(r#"k:tag="B&amp;1""#),
+        "{reopened_xml}"
+    );
+    assert!(
+        reopened_xml.contains(r#"xmlns:k="urn:body""#),
+        "{reopened_xml}"
+    );
+
+    // Mail merge sections retain main body root_attributes on the assembled document.
+    let merge_xml = format!(
+        r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document xmlns:w="{w}" xmlns:d="urn:doc" d:root="R"><w:body xmlns:k="urn:body" k:tag="MergeBody"><w:p><w:fldSimple w:instr=" MERGEFIELD who "><w:r><w:t>placeholder</w:t></w:r></w:fldSimple></w:p><w:sectPr/></w:body></w:document>"#
+    );
+    let merge_doc = open_with_main(merge_xml);
+    let mut merged = merge_doc
+        .mail_merge_sections(&[
+            [("who".to_owned(), "One".to_owned())].into_iter().collect(),
+            [("who".to_owned(), "Two".to_owned())].into_iter().collect(),
+        ])
+        .unwrap();
+    let merged_bytes = merged.to_bytes().unwrap();
+    let merged_reopened = Document::from_bytes(&merged_bytes).unwrap();
+    let merged_xml = merged_reopened.part_xml("/word/document.xml").unwrap();
+    assert!(merged_xml.contains(r#"k:tag="MergeBody""#), "{merged_xml}");
+    assert!(merged_xml.contains(r#"d:root="R""#), "{merged_xml}");
 }

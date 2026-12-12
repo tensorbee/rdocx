@@ -2291,6 +2291,8 @@ struct OriginalCaptureScope {
     unconstructed: bool,
     /// This direct run child owns its independently namespace-closed raw source.
     comment_root: bool,
+    /// Top-level `w:document` root whose first direct `w:body` captures root attributes.
+    document_root: bool,
 }
 
 struct OriginalCaptureOwner {
@@ -2544,6 +2546,100 @@ fn original_capture_root_attributes(
             })?;
     }
     Ok((record, attribute_bytes))
+}
+
+fn original_capture_body_root_attributes(
+    start: &BytesStart<'_>,
+    namespace_state: &CaptureNamespaceState,
+    pool: &CaptureDeclarations,
+    local_declarations: &[u32],
+) -> WordSourceResult<(usize, usize, Vec<u32>)> {
+    let mut attribute_bytes = 0usize;
+    let mut attributes = 0usize;
+    let mut used = Vec::new();
+    for attribute in start.attributes() {
+        let attribute = attribute.map_err(OxmlError::from)?;
+        let name = attribute.key.as_ref();
+        if name == b"xmlns" || name.starts_with(b"xmlns:") {
+            continue;
+        }
+        // Q492: defer only new sizing-time attribute value/name UTF-8 decoding errors
+        // to the mandatory Body opening capture so earlier w:document errors keep priority.
+        let Ok(value) =
+            attribute.decoded_and_normalized_value(XmlVersion::Implicit1_0, start.decoder())
+        else {
+            return Ok((0, 0, Vec::new()));
+        };
+        let (prefix, local) = match name.iter().position(|byte| *byte == b':') {
+            Some(separator) => {
+                let Ok(prefix) = std::str::from_utf8(&name[..separator]) else {
+                    return Ok((0, 0, Vec::new()));
+                };
+                (prefix, &name[separator + 1..])
+            }
+            None => ("", name),
+        };
+        let namespace = if prefix == "xml" {
+            Some("http://www.w3.org/XML/1998/namespace")
+        } else if prefix.is_empty() {
+            None
+        } else {
+            original_capture_binding(prefix, namespace_state)
+                .map(|(index, _)| pool.namespace(index))
+        };
+        for value_prefix in crate::text::root_attribute_value_prefixes(namespace, local, &value) {
+            if value_prefix == "xml"
+                || used
+                    .iter()
+                    .any(|candidate: &String| candidate == value_prefix)
+            {
+                continue;
+            }
+            used.push(value_prefix.to_owned());
+        }
+        if !prefix.is_empty()
+            && prefix != "xml"
+            && !used.iter().any(|candidate| candidate == prefix)
+        {
+            used.push(prefix.to_owned());
+        }
+        attribute_bytes = attribute_bytes
+            .checked_add(name.len())
+            .and_then(|bytes| bytes.checked_add(escaped_capture_len(&value).ok()?))
+            .and_then(|bytes| bytes.checked_add(4))
+            .ok_or_else(|| {
+                WordSourceFailure::resource("original capture attribute overflow".into())
+            })?;
+        attributes += 1;
+    }
+    for &index in local_declarations {
+        let prefix = pool.prefix(index);
+        if !used.iter().any(|candidate| candidate == prefix) {
+            used.push(prefix.to_owned());
+        }
+    }
+    if attributes == 0 && used.is_empty() {
+        return Ok((0, 0, Vec::new()));
+    }
+    let mut record = attribute_bytes
+        .checked_add(22)
+        .ok_or_else(|| WordSourceFailure::resource("original capture record overflow".into()))?;
+    let mut body_facts = Vec::new();
+    for prefix in used {
+        let Some((index, _)) = original_capture_binding(&prefix, namespace_state) else {
+            continue;
+        };
+        record = record
+            .checked_add(
+                pool.declaration_bytes(index)
+                    .map_err(WordSourceFailure::Resource)?,
+            )
+            .ok_or_else(|| {
+                WordSourceFailure::resource("original capture record overflow".into())
+            })?;
+        capture_index_push(&mut body_facts, index);
+    }
+    Ok((record, attribute_bytes, body_facts))
 }
 
 fn original_capture_event_prefixes(
@@ -5158,6 +5254,7 @@ fn qualify_constructor_failures(
                         ruby_opaque: false,
                         unconstructed: false,
                         comment_root: false,
+                        document_root: false,
                     });
                 } else {
                     namespace_state.leave(&declarations, pool);
@@ -9547,6 +9644,7 @@ fn plan_capture_with_context(
     reader.config_mut().trim_text(false);
     let mut scope: Vec<OriginalCaptureScope> = Vec::new();
     let mut owners: Vec<OriginalCaptureOwner> = Vec::new();
+    let mut main_body_seen = false;
     let mut discarded_index = 0usize;
     let mut part_event_index = 0usize;
     let mut total_needed = 0usize;
@@ -9659,6 +9757,33 @@ fn plan_capture_with_context(
                     || discarded;
                 if discarded {
                     class.owner = false;
+                }
+                let is_main_body = !main_body_seen
+                    && scope.len() == 1
+                    && scope[0].document_root
+                    && word
+                    && local.as_ref() == b"body";
+                if is_main_body {
+                    main_body_seen = true;
+                    let (record, attribute_bytes, body_facts) =
+                        original_capture_body_root_attributes(
+                            start,
+                            namespace_state,
+                            pool,
+                            &declarations,
+                        )?;
+                    total_needed = total_needed.checked_add(record).ok_or_else(|| {
+                        WordSourceFailure::resource("original capture work overflow".into())
+                    })?;
+                    if attribute_bytes > 0 {
+                        attribute_facts.push((
+                            start_offset..reader.buffer_position() as usize,
+                            attribute_bytes,
+                        ));
+                    }
+                    for index in body_facts {
+                        capture_index_push(&mut facts, index);
+                    }
                 }
                 if class.owner {
                     let (record, attribute_bytes) =
@@ -9807,6 +9932,7 @@ fn plan_capture_with_context(
                         ruby_opaque,
                         unconstructed,
                         comment_root: comment_raw,
+                        document_root: scope.is_empty() && word && local.as_ref() == b"document",
                     });
                 } else {
                     if let Some(owner) = owners.pop_if(|owner| owner.depth == scope.len()) {
@@ -19516,17 +19642,25 @@ pub struct CT_Body {
     /// physical occurrence is the slot, never the payload address.
     pub content: Vec<std::sync::Arc<BodyContent>>,
     pub sect_pr: Option<CT_SectPr>,
+    /// Opaque retained root-attribute and local namespace declaration record
+    /// captured from the main-document `<w:body>` opening. `None` for newly
+    /// constructed, root-unavailable, and body-like wrapper (`docPartBody`,
+    /// `txbxContent`) bodies.
+    #[doc(hidden)]
+    pub root_attributes: Option<Vec<u8>>,
 }
 
 #[cfg(debug_assertions)]
 impl Clone for CT_Body {
     fn clone(&self) -> Self {
-        crate::document::note_model_clone(1, false, 0, 0);
+        let raw = self.root_attributes.as_ref().map_or(0, Vec::len);
+        crate::document::note_model_clone(1, false, 0, raw);
         let cloned = Self {
             content: self.content.clone(),
             sect_pr: self.sect_pr.clone(),
+            root_attributes: self.root_attributes.clone(),
         };
-        crate::document::note_model_clone(1, true, 0, 0);
+        crate::document::note_model_clone(1, true, 0, raw);
         cloned
     }
 }
@@ -19537,6 +19671,7 @@ impl CT_Body {
         CT_Body {
             content: Vec::new(),
             sect_pr: Some(CT_SectPr::default_letter()),
+            root_attributes: None,
         }
     }
 
@@ -20094,6 +20229,7 @@ impl CT_Body {
         Ok(CT_Body {
             content: content.into_iter().map(std::sync::Arc::new).collect(),
             sect_pr,
+            root_attributes: None,
         })
     }
 
@@ -20104,7 +20240,7 @@ impl CT_Body {
     }
 
     pub fn to_xml<W: std::io::Write>(&self, writer: &mut Writer<W>) -> Result<()> {
-        self.write_marked(writer, PartWrite::Whole, &mut |_| {}, None)
+        self.write_marked(writer, PartWrite::Whole, &mut |_| {}, None, None)
     }
 
     /// [`Self::to_xml`], showing `mark` the writer after the body's start
@@ -20116,9 +20252,10 @@ impl CT_Body {
         mode: PartWrite,
         mark: &mut dyn FnMut(&Writer<W>),
         work: Option<&mut crate::text::WordOperationWork>,
+        parent: Option<&crate::text::EmittedBindingSnapshot>,
     ) -> Result<()> {
         admit_word_model(WordOwner::Body(self))?;
-        self.write_marked_admitted(writer, mode, mark, work)
+        self.write_marked_admitted(writer, mode, mark, work, parent)
     }
 
     /// [`Self::write_marked`] for a caller that admitted this same unchanged
@@ -20128,11 +20265,43 @@ impl CT_Body {
         writer: &mut Writer<W>,
         mode: PartWrite,
         mark: &mut dyn FnMut(&Writer<W>),
+        work: Option<&mut crate::text::WordOperationWork>,
+        parent: Option<&crate::text::EmittedBindingSnapshot>,
+    ) -> Result<()> {
+        let start = self.root_start(crate::text::XmlWriteRole::Publication, parent, None)?;
+        let _body_scope = if parent.is_some() {
+            crate::text::emitted_binding_scope(start.element(), false, false)?
+        } else {
+            crate::text::emitted_root_binding_scope(start.element(), 0, false)?
+        };
+        start.write(writer, false)?;
+        mark(writer);
+        self.write_contents_marked_admitted(writer, mode, mark, work)?;
+        writer.write_event(Event::End(BytesEnd::new("w:body")))?;
+        Ok(())
+    }
+
+    /// Serialize only the body's children and final section without emitting
+    /// a `<w:body>` wrapper. Used by body publication and `docPartBody`
+    /// glossary serialization.
+    pub(crate) fn write_contents_marked<W: std::io::Write>(
+        &self,
+        writer: &mut Writer<W>,
+        mode: PartWrite,
+        mark: &mut dyn FnMut(&Writer<W>),
+        work: Option<&mut crate::text::WordOperationWork>,
+    ) -> Result<()> {
+        admit_word_model(WordOwner::Body(self))?;
+        self.write_contents_marked_admitted(writer, mode, mark, work)
+    }
+
+    fn write_contents_marked_admitted<W: std::io::Write>(
+        &self,
+        writer: &mut Writer<W>,
+        mode: PartWrite,
+        mark: &mut dyn FnMut(&Writer<W>),
         mut work: Option<&mut crate::text::WordOperationWork>,
     ) -> Result<()> {
-        writer.write_event(Event::Start(BytesStart::new("w:body")))?;
-        mark(writer);
-
         if mode == PartWrite::Whole {
             for item in &self.content {
                 write_body_content(item, writer, work.as_deref_mut())?;
@@ -20144,7 +20313,6 @@ impl CT_Body {
             sect.to_xml(writer)?;
         }
 
-        writer.write_event(Event::End(BytesEnd::new("w:body")))?;
         Ok(())
     }
 }
@@ -20427,11 +20595,13 @@ impl CT_Document {
                                         ..reader.buffer_position() as usize + origin,
                                 )
                             });
+                            let pending_root_attributes =
+                                crate::text::capture_body_root_attribute_record(e, &prefixes)?;
                             let owner_bindings = local_namespace_overrides(e, &word_prefixes)?;
                             let mut reads = origins.as_ref().map(|origins| {
                                 origins.reads.lock().expect("returned Word facts poisoned")
                             });
-                            body = Some(CT_Body::from_xml_with_read_output(
+                            let mut parsed_body = CT_Body::from_xml_with_read_output(
                                 &mut reader,
                                 &prefixes,
                                 &owner_bindings,
@@ -20440,7 +20610,9 @@ impl CT_Document {
                                 property_output.as_ref().map(|_| &mut pending_properties),
                                 reads.as_deref_mut(),
                                 reference_order.as_ref().map(|_| &mut selected_order),
-                            )?);
+                            )?;
+                            parsed_body.root_attributes = pending_root_attributes;
+                            body = Some(parsed_body);
                             if let (Some(ordinary), Some(opening)) = (&mut ordinary, opening) {
                                 ordinary.push(opening);
                             }
@@ -20465,7 +20637,11 @@ impl CT_Document {
                             if body.is_some() {
                                 return Err(OxmlError::UnexpectedElement("w:body".to_owned()));
                             }
-                            body = Some(CT_Body::new());
+                            let root_attributes =
+                                crate::text::capture_body_root_attribute_record(e, &prefixes)?;
+                            let mut parsed_body = CT_Body::new();
+                            parsed_body.root_attributes = root_attributes;
+                            body = Some(parsed_body);
                             if let Some(ordinary) = &mut ordinary
                                 && let Some(origin) = reader_input_origin(xml, &reader)
                             {
@@ -20650,7 +20826,9 @@ impl CT_Document {
                 writer.get_mut().write_all(raw)?;
             }
             // `validate_resource_limits` admitted this body above.
-            self.body.write_marked_admitted(writer, mode, mark, work)?;
+            let parent = crate::text::emitted_bindings();
+            self.body
+                .write_marked_admitted(writer, mode, mark, work, Some(&parent))?;
             writer.write_event(Event::End(BytesEnd::new("w:document")))?;
             Ok(())
         })();
@@ -20782,6 +20960,34 @@ impl CT_Document {
                     OxmlError::InvalidValue("ancestor declaration scope overflow".into())
                 })?;
         }
+        let body_opening = if self.body.root_attributes.is_some() {
+            let parent = crate::text::EmittedBindingSnapshot::from_root_declarations(
+                root_declarations.clone(),
+                ROOT_R_BINDING | ROOT_MC_BINDING | ROOT_WP_BINDING,
+                true,
+            );
+            let body_start = self.body.root_start(
+                crate::text::XmlWriteRole::Publication,
+                Some(&parent),
+                None,
+            )?;
+            let declarations = crate::text::raw_namespace_declarations(body_start.element(), None)?;
+            Some((body_start, declarations))
+        } else {
+            None
+        };
+        let mut body_work = 0usize;
+        if let Some((_, declarations)) = &body_opening {
+            body_work = crate::text::retained_binding_work(0, declarations, 0)?;
+            for (prefix, namespace) in declarations {
+                scope_bytes = scope_bytes
+                    .checked_add(prefix.len())
+                    .and_then(|bytes| bytes.checked_add(namespace.len()))
+                    .ok_or_else(|| {
+                        OxmlError::InvalidValue("ancestor declaration scope overflow".into())
+                    })?;
+            }
+        }
         let item_bytes = match item {
             BodyContent::Paragraph(paragraph) => paragraph.retained_paragraph_source_bytes()?,
             BodyContent::Table(_) | BodyContent::ContentControl(_) | BodyContent::RawXml(_) => 0,
@@ -20789,6 +20995,7 @@ impl CT_Document {
         let allowance = crate::text::retained_source_envelope(scope_bytes, item_bytes)?;
         let needed = ancestor_work
             .checked_add(root_work)
+            .and_then(|work| work.checked_add(body_work))
             .and_then(|work| work.checked_add(item_bytes))
             .ok_or_else(|| OxmlError::InvalidValue("ancestor declaration work overflow".into()))?;
         if needed > allowance {
@@ -20807,6 +21014,12 @@ impl CT_Document {
             BodyContent::RawXml(_) => {}
         }
         let _binding_scope = self.root_binding_scope()?;
+        let _body_scope = body_opening
+            .as_ref()
+            .map(|(body_start, _)| {
+                crate::text::emitted_binding_scope(body_start.element(), false, false)
+            })
+            .transpose()?;
         let mut ancestor_scopes = Vec::with_capacity(ancestors.len());
         for frame in ancestors {
             ancestor_scopes.push(crate::text::emitted_ancestor_scope(frame)?);
@@ -20825,8 +21038,12 @@ impl CT_Document {
                 // prefix and URI from its owner. Do not clone full URI strings
                 // per item; the approved D7 contract keeps these as borrowed
                 // source facts and bounded overlays.
+                let body_len = body_opening
+                    .as_ref()
+                    .map_or(0, |(_, declarations)| declarations.len());
                 let mut borrowed = Vec::with_capacity(
                     root_declarations.len()
+                        + body_len
                         + ancestors.iter().map(|frame| frame.len()).sum::<usize>(),
                 );
                 borrowed.extend(
@@ -20834,6 +21051,13 @@ impl CT_Document {
                         .iter()
                         .map(|(prefix, namespace)| (prefix.as_str(), namespace.as_str())),
                 );
+                if let Some((_, declarations)) = &body_opening {
+                    borrowed.extend(
+                        declarations
+                            .iter()
+                            .map(|(prefix, namespace)| (prefix.as_str(), namespace.as_str())),
+                    );
+                }
                 for frame in ancestors {
                     borrowed.extend(
                         frame
@@ -20876,9 +21100,14 @@ impl CT_Document {
     #[doc(hidden)]
     pub fn standalone_body_item_xml(&self, item: &BodyContent) -> Result<Vec<u8>> {
         let _binding_scope = self.root_binding_scope()?;
+        let parent = crate::text::emitted_bindings();
+        let body_start =
+            self.body
+                .root_start(crate::text::XmlWriteRole::Publication, Some(&parent), None)?;
+        let _body_scope = crate::text::emitted_binding_scope(body_start.element(), false, false)?;
         let mut writer = Writer::new(Vec::new());
         writer.write_event(Event::Start(self.root_start()))?;
-        writer.write_event(Event::Start(BytesStart::new("w:body")))?;
+        body_start.write(&mut writer, false)?;
         write_body_content(item, &mut writer, None)?;
         writer.write_event(Event::End(BytesEnd::new("w:body")))?;
         writer.write_event(Event::End(BytesEnd::new("w:document")))?;
@@ -34311,6 +34540,7 @@ mod tests {
             ruby_opaque: false,
             unconstructed: false,
             comment_root: false,
+            document_root: false,
         }];
 
         let mut namespace_state = super::CaptureNamespaceState::new(&inherited, &pool, &[]);
@@ -34525,6 +34755,7 @@ mod tests {
                 Box::new(control),
             ))],
             sect_pr: None,
+            root_attributes: None,
         };
         let data = serde_json::Value::Null;
         TEMPLATE_RETAINED_SOURCE_PROBES.set(0);
@@ -34577,6 +34808,7 @@ mod tests {
                 Box::new(control),
             ))],
             sect_pr: None,
+            root_attributes: None,
         };
         let super::BodyContent::ContentControl(control) = body.content[0].as_ref() else {
             unreachable!()
@@ -34642,6 +34874,7 @@ mod tests {
                 .map(|item| std::sync::Arc::new(super::BodyContent::clone(item)))
                 .collect(),
             sect_pr: body.sect_pr.clone(),
+            root_attributes: body.root_attributes.clone(),
         };
         let super::BodyContent::ContentControl(cloned) = cloned.content[0].as_ref() else {
             unreachable!()
@@ -45373,5 +45606,294 @@ mod tests {
             matches!(error, OxmlError::Io(ref error) if error.kind() == std::io::ErrorKind::WriteZero)
         );
         assert_eq!(writer.get_ref().position(), 0);
+    }
+
+    #[test]
+    fn fx405_body_root_attributes_capture_clone_eq_and_serialization() {
+        let bare = format!(r#"<w:document xmlns:w="{W_NS}"><w:body><w:p/></w:body></w:document>"#);
+        assert_eq!(
+            CT_Document::from_xml(bare.as_bytes())
+                .unwrap()
+                .body
+                .root_attributes,
+            None
+        );
+
+        let bare_empty = format!(r#"<w:document xmlns:w="{W_NS}"><w:body/></w:document>"#);
+        let parsed_empty = CT_Document::from_xml(bare_empty.as_bytes()).unwrap();
+        assert_eq!(parsed_empty.body.root_attributes, None);
+        assert_eq!(parsed_empty.body.sect_pr, Some(CT_SectPr::default_letter()));
+
+        // Qualified attribute with local namespace and escaped value -> exact 50-byte record.
+        let qualified = format!(
+            r#"<w:document xmlns:w="{W_NS}" xmlns:r="{R_NS}" xmlns:d="urn:doc" d:root="R"><w:body xmlns:k="urn:k" k:b="&amp;"><w:p><w:r><w:t>ok</w:t></w:r></w:p></w:body></w:document>"#,
+            R_NS = crate::namespace::R_NS,
+        );
+        let doc = CT_Document::from_xml(qualified.as_bytes()).unwrap();
+        let rec = doc
+            .body
+            .root_attributes
+            .as_ref()
+            .expect("qualified body record");
+        assert_eq!(rec.len(), 50);
+        assert_eq!(
+            std::str::from_utf8(rec).unwrap(),
+            r#"<rdocxRootAttributes k:b="&amp;" xmlns:k="urn:k"/>"#
+        );
+
+        // Declaration-only local namespace (38 bytes) and default namespace (36 bytes) on Start and Empty.
+        let decl_only_k =
+            format!(r#"<w:document xmlns:w="{W_NS}"><w:body xmlns:k="urn:k"/></w:document>"#);
+        let doc_k = CT_Document::from_xml(decl_only_k.as_bytes()).unwrap();
+        let rec_k = doc_k
+            .body
+            .root_attributes
+            .as_ref()
+            .expect("declaration-only k");
+        assert_eq!(rec_k.len(), 38);
+        assert_eq!(doc_k.body.sect_pr, Some(CT_SectPr::default_letter()));
+
+        let decl_only_default = format!(
+            r#"<w:document xmlns:w="{W_NS}"><w:body xmlns="urn:d"><w:p/></w:body></w:document>"#
+        );
+        let doc_d = CT_Document::from_xml(decl_only_default.as_bytes()).unwrap();
+        let rec_d = doc_d
+            .body
+            .root_attributes
+            .as_ref()
+            .expect("declaration-only default");
+        assert_eq!(rec_d.len(), 36);
+
+        // Full round-trip, frame writer, standalone item writer, and body_item_xml preserve metadata.
+        let serialized = doc.to_xml().unwrap();
+        let reopened = CT_Document::from_xml(&serialized).unwrap();
+        assert_eq!(reopened.body, doc.body);
+        assert_eq!(reopened.root_attributes, doc.root_attributes);
+        assert_eq!(
+            CT_Document::from_xml(&reopened.to_xml().unwrap()).unwrap(),
+            reopened
+        );
+        let (head, _tail) = doc.body_frame_xml().unwrap();
+        let head_str = std::str::from_utf8(&head).unwrap();
+        assert!(head_str.contains(r#"k:b="&amp;""#), "{head_str}");
+        assert!(head_str.contains(r#"xmlns:k="urn:k""#), "{head_str}");
+        assert!(head_str.contains(r#"d:root="R""#), "{head_str}");
+        let standalone_item = doc.standalone_body_item_xml(&doc.body.content[0]).unwrap();
+        let standalone_str = std::str::from_utf8(&standalone_item).unwrap();
+        assert!(
+            standalone_str.contains(r#"k:b="&amp;""#),
+            "{standalone_str}"
+        );
+
+        // Equality, deletion, replacement, and malformed current record must affect behavior.
+        let mut deleted = doc.clone();
+        deleted.body.root_attributes = None;
+        assert_ne!(deleted, doc);
+        let deleted_xml = String::from_utf8(deleted.to_xml().unwrap()).unwrap();
+        assert!(!deleted_xml.contains("k:b="), "{deleted_xml}");
+
+        let mut malformed = doc.clone();
+        malformed.body.root_attributes = Some(b"<notRootAttrs/>".to_vec());
+        assert!(malformed.to_xml().is_err());
+        assert!(malformed.body_frame_xml().is_err());
+        assert!(malformed.body_item_xml(&malformed.body.content[0]).is_err());
+
+        // Standalone CT_Body::to_xml ignores ambient ROOT_BINDINGS.
+        let with_r = format!(
+            r#"<w:document xmlns:w="{W_NS}" xmlns:r="{R_NS}"><w:body r:tag="1"><w:p/></w:body></w:document>"#,
+            R_NS = crate::namespace::R_NS,
+        );
+        let doc_r = CT_Document::from_xml(with_r.as_bytes()).unwrap();
+        let _ambient = crate::text::root_binding_scope(crate::text::ROOT_R_BINDING);
+        let mut buf = Writer::new(Vec::new());
+        doc_r.body.to_xml(&mut buf).unwrap();
+        let standalone_body = String::from_utf8(buf.into_inner()).unwrap();
+        assert!(
+            standalone_body.contains(&format!(r#"xmlns:r="{}""#, crate::namespace::R_NS)),
+            "standalone CT_Body::to_xml must not omit xmlns:r from ambient ROOT_BINDINGS: {standalone_body}"
+        );
+        drop(_ambient);
+
+        // Duplicate expanded attribute names on w:body are rejected (Start and Empty).
+        for body_tag in [
+            r#"<w:body xmlns:a="urn:same" xmlns:b="urn:same" a:x="1" b:x="2"><w:p/></w:body>"#,
+            r#"<w:body xmlns:a="urn:same" xmlns:b="urn:same" a:x="1" b:x="2"/>"#,
+        ] {
+            let dup = format!(r#"<w:document xmlns:w="{W_NS}">{body_tag}</w:document>"#);
+            let err = CT_Document::from_xml(dup.as_bytes()).unwrap_err();
+            assert!(
+                err.to_string()
+                    .contains("duplicate expanded root attribute"),
+                "expected duplicate expanded rejection, got: {err}"
+            );
+        }
+
+        // Unbound prefix on w:body is rejected rather than swallowed as None.
+        let unbound = format!(
+            r#"<w:document xmlns:w="{W_NS}"><w:body missing:x="1"><w:p/></w:body></w:document>"#
+        );
+        assert!(CT_Document::from_xml(unbound.as_bytes()).is_err());
+
+        // Debug clone accounts exact root_attributes bytes.
+        #[cfg(debug_assertions)]
+        {
+            assert!(super::begin_model_clone_observation());
+            let _cloned = doc.body.clone();
+            let (rows, bytes, invalid) = super::end_model_clone_observation().unwrap();
+            assert!(!invalid);
+            assert_eq!(rows[1], [1, 1]);
+            assert_eq!(bytes[1], 50);
+        }
+    }
+
+    #[test]
+    fn fx405_body_capture_census_demand_and_error_priority() {
+        let measure = |xml: &str| -> usize {
+            let mut pool = super::CaptureDeclarations::default();
+            let (_, work) = super::plan_original_capture_records(
+                super::WordXmlInput::Contiguous(xml.as_bytes()),
+                &[],
+                None,
+                None,
+                &mut pool,
+            )
+            .unwrap();
+            work.needed
+        };
+
+        assert_eq!(
+            measure(&format!(
+                r#"<w:document xmlns:w="{W_NS}"><w:body/></w:document>"#
+            )),
+            0
+        );
+        assert_eq!(
+            measure(&format!(
+                r#"<w:document xmlns:w="{W_NS}"><w:body xmlns:k="urn:k"/></w:document>"#
+            )),
+            38
+        );
+        assert_eq!(
+            measure(&format!(
+                r#"<w:document xmlns:w="{W_NS}"><w:body xmlns="urn:d"/></w:document>"#
+            )),
+            36
+        );
+        assert_eq!(
+            measure(&format!(
+                r#"<w:document xmlns:w="{W_NS}"><w:body xmlns:k="urn:k" k:b="&amp;"/></w:document>"#
+            )),
+            50
+        );
+        assert_eq!(
+            measure(&format!(
+                r#"<w:document xmlns:w="{W_NS}"><w:body plain="1"/></w:document>"#
+            )),
+            32
+        );
+        // Foreign x:body is not main w:body and incurs zero main-body record demand.
+        assert_eq!(
+            measure(&format!(
+                r#"<w:document xmlns:w="{W_NS}" xmlns:x="urn:x"><x:body xmlns:k="urn:k" k:b="1"/></w:document>"#
+            )),
+            0
+        );
+
+        // Explicit default-namespace undeclaration on main w:body matches 31 bytes (22 + 9).
+        let undeclare = format!(
+            r#"<w:document xmlns:w="{W_NS}" xmlns="urn:outer"><w:body xmlns=""><w:p/></w:body></w:document>"#
+        );
+        assert_eq!(measure(&undeclare), 31);
+        let parsed_undeclare = CT_Document::from_xml(undeclare.as_bytes()).unwrap();
+        assert_eq!(
+            parsed_undeclare
+                .body
+                .root_attributes
+                .as_deref()
+                .map(|b| std::str::from_utf8(b).unwrap()),
+            Some(r#"<rdocxRootAttributes xmlns=""/>"#)
+        );
+
+        // QName-valued mc:Ignorable on w:body retains referenced prefix binding and exact census size.
+        let ignorable = format!(
+            r#"<w:document xmlns:w="{W_NS}" xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006" xmlns:k="urn:k"><w:body mc:Ignorable="k"><w:p/></w:body></w:document>"#
+        );
+        let parsed_ignorable = CT_Document::from_xml(ignorable.as_bytes()).unwrap();
+        let ignorable_rec = parsed_ignorable
+            .body
+            .root_attributes
+            .as_ref()
+            .expect("mc:Ignorable body record");
+        assert_eq!(measure(&ignorable), ignorable_rec.len());
+        let ignorable_str = std::str::from_utf8(ignorable_rec).unwrap();
+        assert!(
+            ignorable_str.contains(r#"mc:Ignorable="k""#),
+            "{ignorable_str}"
+        );
+        assert!(
+            ignorable_str.contains(r#"xmlns:k="urn:k""#),
+            "{ignorable_str}"
+        );
+
+        // Simultaneous main w:body + nested DrawingML w:txbxContent: main body adds exactly 50 bytes,
+        // and text-box CT_Body remains root_attributes: None.
+        let wp_ns = "http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing";
+        let a_ns = "http://schemas.openxmlformats.org/drawingml/2006/main";
+        let wps_ns = "http://schemas.microsoft.com/office/word/2010/wordprocessingShape";
+        let txbx_para = r#"<w:p><w:r><w:drawing><wp:anchor><wp:extent cx="10" cy="20"/><wp:docPr id="1" name="box"/><a:graphic><a:graphicData uri="urn:txbx"><wps:wsp><wps:txbx><w:txbxContent><w:p><w:r><w:t>in-box</w:t></w:r></w:p></w:txbxContent></wps:txbx></wps:wsp></a:graphicData></a:graphic></wp:anchor></w:drawing></w:r></w:p>"#;
+        let bare_with_txbx = format!(
+            r#"<w:document xmlns:w="{W_NS}" xmlns:wp="{wp_ns}" xmlns:a="{a_ns}" xmlns:wps="{wps_ns}"><w:body>{txbx_para}</w:body></w:document>"#
+        );
+        let tagged_with_txbx = format!(
+            r#"<w:document xmlns:w="{W_NS}" xmlns:wp="{wp_ns}" xmlns:a="{a_ns}" xmlns:wps="{wps_ns}"><w:body xmlns:k="urn:k" k:b="&amp;">{txbx_para}</w:body></w:document>"#
+        );
+        assert_eq!(measure(&tagged_with_txbx), measure(&bare_with_txbx) + 50);
+        let parsed_txbx = CT_Document::from_xml(tagged_with_txbx.as_bytes()).unwrap();
+        assert_eq!(
+            parsed_txbx.body.root_attributes.as_ref().map(Vec::len),
+            Some(50)
+        );
+        let BodyContent::Paragraph(para) = parsed_txbx.body.content[0].as_ref() else {
+            panic!("expected paragraph");
+        };
+        let Some(crate::text::RunContent::Drawing(drawing)) = para.runs[0].content.first() else {
+            panic!("expected drawing");
+        };
+        let anchor = drawing.anchor.as_ref().expect("expected anchor");
+        let txbx_body = anchor
+            .shape
+            .as_ref()
+            .and_then(|shape| shape.text_body.as_ref())
+            .expect("expected text-box body");
+        assert_eq!(txbx_body.root_attributes, None);
+
+        // Q492 error priority: bad w:document attribute fails BEFORE bad w:body attribute.
+        let bad_both = format!(
+            r#"<w:document xmlns:w="{W_NS}" foo="&bogus;"><w:body xmlns:k="urn:k" k:b="&bad;"/></w:document>"#
+        );
+        let err_both = CT_Document::from_xml(bad_both.as_bytes()).unwrap_err();
+        let bad_doc_only =
+            format!(r#"<w:document xmlns:w="{W_NS}" foo="&bogus;"><w:body/></w:document>"#);
+        let err_doc = CT_Document::from_xml(bad_doc_only.as_bytes()).unwrap_err();
+        assert_eq!(
+            err_both.to_string(),
+            err_doc.to_string(),
+            "w:document error must keep priority over w:body error"
+        );
+
+        // Good w:document + bad w:body attribute still fails mandatorily on Start and Empty.
+        for bad_body in [
+            format!(
+                r#"<w:document xmlns:w="{W_NS}"><w:body xmlns:k="urn:k" k:b="&bad;"><w:p/></w:body></w:document>"#
+            ),
+            format!(
+                r#"<w:document xmlns:w="{W_NS}"><w:body xmlns:k="urn:k" k:b="&bad;"/></w:document>"#
+            ),
+        ] {
+            assert!(
+                CT_Document::from_xml(bad_body.as_bytes()).is_err(),
+                "good w:document must reach mandatory w:body error"
+            );
+        }
     }
 }
