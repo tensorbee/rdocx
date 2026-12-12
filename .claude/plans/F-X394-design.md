@@ -4349,3 +4349,14 @@ Keep the paired lab receipts distinct from the final required ordinary
 release wheel, the ten unchanged reporter calls on both original inputs,
 and the quiet pre-performance timing reference. No latency threshold
 follows from this experiment.
+
+Both disabled outputs later completed on the same binary. Applying only
+the 35 value edits and the section-reference swap reconstructs every
+byte of each corrected main part. Two subsequent ordinary saves retain
+the corrected part exactly after reopening. In both variants the
+compaction moved 168,038 existing bytes, wrote 35 zero digits and
+retained the same underlying output allocation. The section swap
+rotated 98 bytes in each part at its own actual output position.
+The 23 untouched row-path children with remaining literal spelling
+differences trace to the disabled writer. They match the deciding
+unchanged-subtree control.
