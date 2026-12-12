@@ -40155,3 +40155,120 @@ fn fx418_combo_bar_line_chart_renders_both_series() {
         "expected line polyline paths, got {stroked_paths}"
     );
 }
+
+#[cfg(feature = "default-template")]
+#[test]
+fn fx419_sixty_slide_creation_with_tables_and_notes_validates() {
+    let mut pres = Presentation::new().unwrap();
+    for idx in 0..60usize {
+        pres.add_slide(0).unwrap();
+        {
+            let mut slide = pres.slide_mut(idx).unwrap();
+            slide
+                .add_textbox(Emu(457_200), Emu(365_760), Emu(8_229_600), Emu(731_520))
+                .unwrap()
+                .set_text(&format!("Slide {} Overview", idx + 1))
+                .unwrap();
+            slide
+                .add_textbox(Emu(457_200), Emu(1_371_600), Emu(8_229_600), Emu(1_097_280))
+                .unwrap()
+                .set_text(&format!(
+                    "Body point for slide {} with DECK_TOKEN_{}",
+                    idx + 1,
+                    idx
+                ))
+                .unwrap();
+            if idx % 5 == 0 {
+                let mut shape = slide
+                    .add_table(
+                        4,
+                        3,
+                        Emu(457_200),
+                        Emu(2_743_200),
+                        Emu(7_772_400),
+                        Emu(2_011_680),
+                    )
+                    .unwrap();
+                let mut table = shape.table_mut().unwrap();
+                for r in 0..4 {
+                    for c in 0..3 {
+                        table
+                            .cell_mut(r, c)
+                            .unwrap()
+                            .set_text(&format!("S{idx}-R{r}-C{c}"));
+                    }
+                }
+            }
+        }
+        pres.set_notes_text(idx, &format!("Speaker notes for slide {}", idx + 1))
+            .unwrap();
+    }
+
+    assert_eq!(pres.slides().len(), 60);
+    assert!(
+        pres.validate().is_empty(),
+        "60-slide deck validation issues: {:?}",
+        pres.validate()
+    );
+    let bytes = pres.to_bytes().unwrap();
+    let reopened = Presentation::from_bytes(&bytes).unwrap();
+    assert_eq!(reopened.slides().len(), 60);
+    assert!(reopened.validate().is_empty());
+    assert_eq!(
+        reopened.slide(0).unwrap().notes_text().as_deref(),
+        Some("Speaker notes for slide 1")
+    );
+    assert_eq!(
+        reopened.slide(59).unwrap().notes_text().as_deref(),
+        Some("Speaker notes for slide 60")
+    );
+}
+
+#[cfg(feature = "default-template")]
+#[test]
+fn fx419_replace_and_duplicate_preserve_semantics_and_refusals() {
+    let mut pres = Presentation::new().unwrap();
+    for idx in 0..8usize {
+        pres.add_slide(0).unwrap();
+        pres.slide_mut(idx)
+            .unwrap()
+            .add_textbox(Emu(457_200), Emu(457_200), Emu(7_315_200), Emu(914_400))
+            .unwrap()
+            .set_text(&format!("Slide {idx} TOKEN_SLIDE_{idx}"))
+            .unwrap();
+        pres.set_notes_text(idx, &format!("Note {idx}")).unwrap();
+    }
+    let bytes = pres.to_bytes().unwrap();
+
+    // Positive replacement + zero-match no-op + count mismatch refusal.
+    let mut deck = Presentation::from_bytes(&bytes).unwrap();
+    assert_eq!(
+        deck.try_replace_text("TOKEN_SLIDE_3", "UPDATED_SLIDE_3")
+            .unwrap(),
+        1
+    );
+    assert_eq!(deck.try_replace_text("ABSENT_TOKEN", "NONE").unwrap(), 0);
+    let before_mismatch = deck.to_bytes().unwrap();
+    let mismatch = deck
+        .try_replace_all_expected(&[("TOKEN_SLIDE_4", "SHOULD_NOT_APPLY", Some(2))])
+        .unwrap();
+    assert!(mismatch.is_err());
+    assert_eq!(deck.to_bytes().unwrap(), before_mismatch);
+
+    // Empty placeholder still refuses without mutating the deck.
+    assert!(deck.try_replace_text("", "x").is_err());
+    assert_eq!(deck.to_bytes().unwrap(), before_mismatch);
+
+    // Duplicate slide preserves count, text, and validation cleanliness.
+    deck.duplicate_slide(3).unwrap();
+    assert_eq!(deck.slides().len(), 9);
+    assert!(deck.validate().is_empty());
+    assert!(deck.slide(4).unwrap().text().contains("UPDATED_SLIDE_3"));
+
+    // slide_notes_equal_xml detects identical vs modified notes accurately.
+    let mut other = Presentation::from_bytes(&before_mismatch).unwrap();
+    let original = Presentation::from_bytes(&before_mismatch).unwrap();
+    assert!(other.slide_notes_equal_xml(&original, 2).unwrap());
+    other.set_notes_text(2, "Changed note 2").unwrap();
+    assert!(!other.slide_notes_equal_xml(&original, 2).unwrap());
+}

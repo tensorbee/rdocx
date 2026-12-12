@@ -96,11 +96,11 @@ Expected unchanged (`49/49` hashes identical).
 
 ## Implementation checklist
 
-- [ ] Capture pre-fix release baseline timings on synthetic 52p DOCX and 60-slide PPTX.
-- [ ] Profile and optimize Python `Document.open + replace/comment + save` (`#445 case 2`) and `docx.create`.
-- [ ] Profile and optimize `docx.read`, `docx.accept`, `pptx.create`, `pptx.replace` and `pptx.duplicate`.
-- [ ] Verify post-fix release timings meet targets and all tests + `49/49` hashes pass.
-- [ ] Update HLD03 and HLD12, run `/microscope F-X419 --working` (including `hygiene`) to `0/0/0` and `/verify --scoped F-X419`.
+- [x] Capture pre-fix release baseline timings on synthetic 52p DOCX and 60-slide PPTX.
+- [x] Profile and optimize Python `Document.open + replace/comment + save` (`#445 case 2`) and `docx.create`.
+- [x] Profile and optimize `docx.read`, `docx.accept`, `pptx.create`, `pptx.replace` and `pptx.duplicate`.
+- [x] Verify post-fix release timings meet targets and all tests + `49/49` hashes pass.
+- [x] Update HLD03 and HLD12, run `/microscope F-X419 --working` (including `hygiene`) to `0/0/0` and `/verify --scoped F-X419`.
 
 ## Open questions
 

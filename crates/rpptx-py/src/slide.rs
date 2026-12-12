@@ -2730,7 +2730,7 @@ impl PyNotesTextFrame {
             .set_notes_text(index, text)
             .map_err(|error| crate::rpptx_to_pyerr(py, error))?;
         if candidate
-            .saves_as(&presentation.inner)
+            .slide_notes_equal_xml(&presentation.inner, index)
             .map_err(|error| crate::rpptx_to_pyerr(py, error))?
         {
             return Ok(());

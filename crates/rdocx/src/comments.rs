@@ -2132,12 +2132,18 @@ impl Document {
         anchor: &str,
         occurrence: usize,
     ) -> Result<()> {
-        self.anchor_comment_in_body(id, anchor, occurrence)?;
+        let fast_source = self.anchor_comment_in_body(id, anchor, occurrence)?;
         // Read actual namespace scopes after the mutable walk releases its borrow.
         // Preserved field results count, while tabs and breaks have zero width.
-        // This guard republishes the main story from its namespace-restored
-        // source, so every body slot holds a newly parsed payload afterwards.
-        let shown = self.comment_literal_range_text(id)?.unwrap_or_default();
+        // For a clean plain paragraph with no custom namespaces, check the
+        // anchored paragraph fragment directly instead of round-tripping the
+        // entire main story.
+        let shown = match fast_source {
+            Some(paragraph_source) => {
+                CT_P::comment_range_text_from_source(&paragraph_source, id)?.unwrap_or_default()
+            }
+            None => self.comment_literal_range_text(id)?.unwrap_or_default(),
+        };
         if shown != anchor {
             return Err(Error::Other(format!(
                 "comment anchor text {anchor:?} occurrence {occurrence} cannot be anchored exactly: its range would show {shown:?}"
@@ -2149,12 +2155,24 @@ impl Document {
 
     /// Split and anchor comment `id` on the selected literal occurrence. Each
     /// paragraph is searched borrowed, so only the anchored slot detaches.
-    fn anchor_comment_in_body(&mut self, id: i32, anchor: &str, occurrence: usize) -> Result<()> {
+    ///
+    /// Returns a standalone single-paragraph document XML envelope when the
+    /// anchored paragraph is clean and the document carries no custom root or
+    /// body namespace declarations, letting the literal guard avoid a full
+    /// main-story serialization and re-parse.
+    fn anchor_comment_in_body(
+        &mut self,
+        id: i32,
+        anchor: &str,
+        occurrence: usize,
+    ) -> Result<Option<Vec<u8>>> {
         if anchor.is_empty() {
             return Err(Error::Other("comment anchor text must not be empty".into()));
         }
+        let allow_fast_guard = self.has_clean_main_namespaces();
         let mut remaining = occurrence;
         let mut anchored = None;
+        let mut fast_source = None;
         // Search each paragraph borrowed, so only the anchored slot detaches.
         visit_body_paragraphs_lazy(&mut self.document.body.content, &mut |paragraph| {
             if anchored.is_some() {
@@ -2172,22 +2190,70 @@ impl Document {
             let start = literal[..*byte].chars().count();
             let end = start + anchor.chars().count();
             let paragraph = paragraph.get_mut();
-            anchored = Some(
-                paragraph
-                    .split_accepted_literal_span(start, end)
-                    .map_err(|error| {
-                        Error::Other(format!("comment anchor text cannot be split: {error}"))
-                    })
-                    .and_then(|(start, end)| {
-                        anchor_paragraph_range(
-                            paragraph,
-                            Some(start),
-                            Some(end),
-                            RangeAnchor::Comment(id),
-                            "comment",
-                        )
-                    }),
-            );
+            let result = paragraph
+                .split_accepted_literal_span(start, end)
+                .map_err(|error| {
+                    Error::Other(format!("comment anchor text cannot be split: {error}"))
+                })
+                .and_then(|(start, end)| {
+                    anchor_paragraph_range(
+                        paragraph,
+                        Some(start),
+                        Some(end),
+                        RangeAnchor::Comment(id),
+                        "comment",
+                    )
+                });
+            if result.is_ok()
+                && allow_fast_guard
+                && paragraph.content_controls.is_empty()
+                && paragraph.hyperlinks.is_empty()
+                && paragraph.revisions.is_empty()
+                && paragraph.equations.is_empty()
+                && paragraph.extra_xml.is_empty()
+                && paragraph.properties.as_ref().is_none_or(|props| {
+                    props.num_pr_extra_attributes.is_empty()
+                        && props.num_pr_extra_xml.is_empty()
+                        && props.numbering_revision.is_none()
+                        && props.numbering_revision_xml.is_empty()
+                        && props.change.is_none()
+                        && props.revision_xml.is_empty()
+                })
+                && paragraph.runs.iter().all(|run| {
+                    run.extra_xml.is_empty()
+                        && run.alt_drawings.is_empty()
+                        && run.properties.as_ref().is_none_or(|props| {
+                            props.font_extra_attributes.is_empty()
+                                && props.color_extra_attributes.is_empty()
+                                && props.language_extra_attributes.is_empty()
+                                && props.revision_markers.is_empty()
+                                && props.change.is_none()
+                                && props.revision_xml.is_empty()
+                        })
+                        && run.content.iter().all(|content| {
+                            matches!(
+                                content,
+                                RunContent::Text(_)
+                                    | RunContent::Tab
+                                    | RunContent::Break(_)
+                                    | RunContent::Symbol { .. }
+                                    | RunContent::SpecialCharacter(_)
+                                    | RunContent::CommentReference { .. }
+                            )
+                        })
+                })
+            {
+                let mut xml = Vec::with_capacity(256);
+                xml.extend_from_slice(
+                    b"<w:document xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\"><w:body>",
+                );
+                let mut writer = quick_xml::Writer::new(&mut xml);
+                if paragraph.to_xml(&mut writer).is_ok() {
+                    xml.extend_from_slice(b"</w:body></w:document>");
+                    fast_source = Some(xml);
+                }
+            }
+            anchored = Some(result);
         });
         anchored.ok_or_else(|| {
             // Every paragraph was searched, so `remaining` counts past them all.
@@ -2196,7 +2262,8 @@ impl Document {
             Error::Other(format!(
                 "comment anchor text {anchor:?} has no occurrence {occurrence}: it occurs {found} {times} in the main story"
             ))
-        })?
+        })??;
+        Ok(fast_source)
     }
 
     /// Append comment `id`, holding one paragraph per line of `text`, and its

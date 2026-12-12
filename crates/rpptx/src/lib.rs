@@ -4778,6 +4778,37 @@ impl Presentation {
         )?)
     }
 
+    /// Returns whether two presentations serialize identically for slide `slide_index`'s notes.
+    #[doc(hidden)]
+    pub fn slide_notes_equal_xml(&self, other: &Self, slide_index: usize) -> Result<bool> {
+        let a = self
+            .slides
+            .get(slide_index)
+            .and_then(|slide| slide.notes.as_ref());
+        let b = other
+            .slides
+            .get(slide_index)
+            .and_then(|slide| slide.notes.as_ref());
+        match (a, b) {
+            (None, None) => Ok(true),
+            (Some(a), Some(b)) => {
+                if a.part_name != b.part_name {
+                    return Ok(false);
+                }
+                let a_xml = a.notes.to_xml().map_err(|error| Error::MalformedPart {
+                    part_name: a.part_name.clone(),
+                    message: error.to_string(),
+                })?;
+                let b_xml = b.notes.to_xml().map_err(|error| Error::MalformedPart {
+                    part_name: b.part_name.clone(),
+                    message: error.to_string(),
+                })?;
+                Ok(a_xml == b_xml)
+            }
+            _ => Ok(false),
+        }
+    }
+
     /// Whether this presentation and `other` save to the same bytes: what
     /// comparing their [`Presentation::to_bytes`], this one's first, gives,
     /// without writing either ZIP. Packages read back are equal exactly when
@@ -6042,21 +6073,22 @@ impl Presentation {
                 package.package_rels.add(rel_types::CORE_PROPERTIES, target);
             }
         }
-        let presentation_changed = match self
-            .parsed
-            .as_deref()
-            .and_then(|parsed| parsed.presentation(&self.package, &self.presentation_part))
-        {
-            Some(parsed) => *parsed != self.presentation,
-            None => {
-                self.package
-                    .get_part(&self.presentation_part)
-                    .and_then(|xml| CT_Presentation::from_xml(xml).ok())
-                    .as_ref()
-                    != Some(&self.presentation)
-            }
-        };
-        if !preserve_unchanged_modelled_parts || presentation_changed {
+        let presentation_changed = !preserve_unchanged_modelled_parts
+            || match self
+                .parsed
+                .as_deref()
+                .and_then(|parsed| parsed.presentation(&self.package, &self.presentation_part))
+            {
+                Some(parsed) => *parsed != self.presentation,
+                None => {
+                    self.package
+                        .get_part(&self.presentation_part)
+                        .and_then(|xml| CT_Presentation::from_xml(xml).ok())
+                        .as_ref()
+                        != Some(&self.presentation)
+                }
+            };
+        if presentation_changed {
             package.set_part(
                 &self.presentation_part,
                 self.presentation
@@ -6181,15 +6213,16 @@ impl Presentation {
                 .filter(|parsed| parsed.holds_slide(record));
             let parsed_from =
                 |part: &str| parsed.is_some_and(|parsed| parsed.same_bytes(&self.package, part));
-            let slide_changed = !parsed_from(&record.part_name) && {
-                note_commit_work(|work| work.parsed += 1);
-                self.package
-                    .get_part(&record.part_name)
-                    .and_then(|xml| CT_Slide::from_xml(xml).ok())
-                    .as_ref()
-                    != Some(&record.slide)
-            };
-            if !preserve_unchanged_modelled_parts || slide_changed {
+            let should_write_slide = !preserve_unchanged_modelled_parts
+                || (!parsed_from(&record.part_name) && {
+                    note_commit_work(|work| work.parsed += 1);
+                    self.package
+                        .get_part(&record.part_name)
+                        .and_then(|xml| CT_Slide::from_xml(xml).ok())
+                        .as_ref()
+                        != Some(&record.slide)
+                });
+            if should_write_slide {
                 note_commit_work(|work| work.serialized += 1);
                 package.set_part(
                     &record.part_name,
@@ -6203,15 +6236,16 @@ impl Presentation {
                 );
             }
             if let Some(notes) = &record.notes {
-                let notes_changed = !parsed_from(&notes.part_name) && {
-                    note_commit_work(|work| work.parsed += 1);
-                    self.package
-                        .get_part(&notes.part_name)
-                        .and_then(|xml| CT_NotesSlide::from_xml(xml).ok())
-                        .as_ref()
-                        != Some(&notes.notes)
-                };
-                if !preserve_unchanged_modelled_parts || notes_changed {
+                let should_write_notes = !preserve_unchanged_modelled_parts
+                    || (!parsed_from(&notes.part_name) && {
+                        note_commit_work(|work| work.parsed += 1);
+                        self.package
+                            .get_part(&notes.part_name)
+                            .and_then(|xml| CT_NotesSlide::from_xml(xml).ok())
+                            .as_ref()
+                            != Some(&notes.notes)
+                    });
+                if should_write_notes {
                     note_commit_work(|work| work.serialized += 1);
                     package.set_part(
                         &notes.part_name,
@@ -6692,6 +6726,58 @@ impl Presentation {
             .sum()
     }
 
+    /// Validates every slide/notes record that changed during text replacement
+    /// (plus any record not already proved by `self.parsed`), without cloning
+    /// the OPC package or re-serializing unchanged slides.
+    fn validate_replacement_candidate(&self, original: &Self) -> Result<()> {
+        if self.core_properties_dirty
+            && self
+                .package
+                .package_rels
+                .get_by_type(rel_types::CORE_PROPERTIES)
+                .is_none()
+            && self.package.contains_part(&self.core_properties_part_name)
+        {
+            return Err(Error::CorePropertiesPartCollision {
+                part_name: self.core_properties_part_name.clone(),
+            });
+        }
+        let Some(parsed) = self.parsed.as_deref() else {
+            self.staged_package(false)?;
+            return Ok(());
+        };
+        if self.slides.len() != original.slides.len() {
+            self.staged_package(false)?;
+            return Ok(());
+        }
+        for (record, orig) in self.slides.iter().zip(original.slides.iter()) {
+            let proved_unchanged = Arc::ptr_eq(record, orig)
+                && parsed.holds_slide(record)
+                && parsed.same_bytes(&self.package, &record.part_name)
+                && record
+                    .notes
+                    .as_ref()
+                    .is_none_or(|notes| parsed.same_bytes(&self.package, &notes.part_name));
+            if proved_unchanged {
+                continue;
+            }
+            record
+                .slide
+                .to_xml()
+                .map_err(|error| Error::MalformedPart {
+                    part_name: record.part_name.clone(),
+                    message: error.to_string(),
+                })?;
+            if let Some(notes) = &record.notes {
+                notes.notes.to_xml().map_err(|error| Error::MalformedPart {
+                    part_name: notes.part_name.clone(),
+                    message: error.to_string(),
+                })?;
+            }
+        }
+        Ok(())
+    }
+
     /// Replaces literal slide and speaker-note text on a staged candidate.
     ///
     /// The candidate is serialized before it replaces the live presentation,
@@ -6700,7 +6786,7 @@ impl Presentation {
         require_replacement_placeholder(placeholder)?;
         let mut candidate = self.clone();
         let count = candidate.replace_text(placeholder, value);
-        candidate.staged_package(false)?;
+        candidate.validate_replacement_candidate(self)?;
         *self = candidate;
         Ok(count)
     }
@@ -6733,7 +6819,7 @@ impl Presentation {
             }
             counts.push(found);
         }
-        candidate.staged_package(false)?;
+        candidate.validate_replacement_candidate(self)?;
         *self = candidate;
         Ok(Ok(counts))
     }
@@ -10479,18 +10565,18 @@ impl Presentation {
                 "notes master global relationship disagrees with its owner",
             ));
         }
-        let before = self
-            .presentation
-            .to_xml()
-            .map_err(|error| footer_malformed(&self.presentation_part, error.to_string()))?;
         let mut presentation = self.presentation.clone();
         presentation
             .ensure_notes_master_relationship(&relationship.id)
             .map_err(|error| footer_malformed(&self.presentation_part, error.to_string()))?;
-        if presentation
-            .to_xml()
-            .map_err(|error| footer_malformed(&self.presentation_part, error.to_string()))?
-            != before
+        if presentation != self.presentation
+            && presentation
+                .to_xml()
+                .map_err(|error| footer_malformed(&self.presentation_part, error.to_string()))?
+                != self
+                    .presentation
+                    .to_xml()
+                    .map_err(|error| footer_malformed(&self.presentation_part, error.to_string()))?
         {
             for notes in self.slides.iter().filter_map(|slide| slide.notes.as_ref()) {
                 let explicit_same_master = self

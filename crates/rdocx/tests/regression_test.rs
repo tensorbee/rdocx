@@ -431204,3 +431204,278 @@ fn fx421_compare_handles_shifted_footnote_ids() {
     assert!(unused_rej.validate().unwrap().is_valid());
     assert_eq!(note_texts(&unused_rej), vec!["Original note"]);
 }
+
+#[test]
+fn fx419_clean_open_validation_and_fast_replace_preserve_refusals() {
+    let mut doc = Document::new();
+    doc.add_paragraph("Executive Summary TOKEN_ALPHA_1");
+    for ch in 0..4 {
+        doc.add_paragraph(&format!("Chapter {ch} narrative TOKEN_BODY_{ch}"));
+        let mut table = doc.add_table(4, 3);
+        for r in 0..4 {
+            for c in 0..3 {
+                let mut cell = table.cell(r, c).unwrap();
+                cell.try_set_text(&format!("C{ch}-R{r}-K{c}")).unwrap();
+                cell.set_shading_checked("F2F5F9").unwrap();
+                cell.set_vertical_alignment(rdocx::VerticalAlignment::Center);
+            }
+        }
+    }
+    let bytes = doc.to_bytes().unwrap();
+
+    // Clean reopen passes fast story validation and fast replace_batch.
+    let mut reopened = Document::from_bytes(&bytes).unwrap();
+    reopened.validate_open_document_stories().unwrap();
+    assert!(reopened.validate().unwrap().is_valid());
+    let replaced = reopened
+        .try_replace_text("TOKEN_ALPHA_1", "REPLACED_ALPHA")
+        .unwrap();
+    assert_eq!(replaced, 1);
+    assert!(reopened.text().contains("REPLACED_ALPHA"));
+    assert!(!reopened.text().contains("TOKEN_ALPHA_1"));
+
+    // Illegal XML control character is still refused without mutating the document.
+    let snapshot_before = reopened.to_bytes().unwrap();
+    assert!(reopened.try_replace_text("REPLACED_ALPHA", "\0").is_err());
+    assert_eq!(reopened.to_bytes().unwrap(), snapshot_before);
+
+    // Missing external hyperlink r:id in main body is still refused by open validation.
+    let mut broken_link_pkg =
+        oxml_opc::OpcPackage::from_reader(std::io::Cursor::new(&bytes)).unwrap();
+    let doc_xml = String::from_utf8(
+        broken_link_pkg
+            .get_part("word/document.xml")
+            .unwrap()
+            .to_vec(),
+    )
+    .unwrap();
+    let injected = doc_xml.replacen(
+        "</w:body>",
+        r#"<w:p><w:hyperlink r:id="rIdMissing999"><w:r><w:t>Broken</w:t></w:r></w:hyperlink></w:p></w:body>"#,
+        1,
+    );
+    broken_link_pkg.set_part("word/document.xml", injected.into_bytes());
+    let mut broken_link_bytes = Vec::new();
+    broken_link_pkg
+        .write_to(std::io::Cursor::new(&mut broken_link_bytes))
+        .unwrap();
+    let broken_link_doc = Document::from_bytes(&broken_link_bytes).unwrap();
+    assert!(
+        broken_link_doc.validate_open_document_stories().is_err(),
+        "missing external hyperlink r:id must still fail open story validation"
+    );
+
+    // Typed-malformed XML in a related header part is still refused by open validation.
+    let mut with_header = Document::new();
+    with_header.add_paragraph("Main body");
+    with_header.set_header("Header line");
+    let header_bytes = with_header.to_bytes().unwrap();
+    let mut broken_hdr_pkg =
+        oxml_opc::OpcPackage::from_reader(std::io::Cursor::new(&header_bytes)).unwrap();
+    let header_part = broken_hdr_pkg
+        .parts
+        .keys()
+        .find(|name| name.contains("word/header"))
+        .expect("header part")
+        .clone();
+    let header_xml =
+        String::from_utf8(broken_hdr_pkg.get_part(&header_part).unwrap().to_vec()).unwrap();
+    let broken_header_xml = header_xml.replacen(
+        "</w:hdr>",
+        r#"<w:p><w:r><w:rPr><w:sz w:val="x"/></w:rPr><w:t>bad</w:t></w:r></w:p></w:hdr>"#,
+        1,
+    );
+    assert!(broken_header_xml.contains(r#"w:val="x""#));
+    broken_hdr_pkg.set_part(&header_part, broken_header_xml.into_bytes());
+    let mut broken_hdr_bytes = Vec::new();
+    broken_hdr_pkg
+        .write_to(std::io::Cursor::new(&mut broken_hdr_bytes))
+        .unwrap();
+    let broken_hdr_doc = Document::from_bytes(&broken_hdr_bytes).unwrap();
+    assert!(
+        broken_hdr_doc.validate_open_document_stories().is_err(),
+        "typed-malformed related header story must still fail open story validation"
+    );
+
+    // Text box inside body is never skipped by the textbox-gated replace fast path.
+    let mut txbx_doc = Document::new();
+    txbx_doc.add_paragraph("Outside");
+    let body_story = f254_story(&txbx_doc, StoryKind::Body);
+    let zero = Length::pt(0.0);
+    txbx_doc
+        .add_text_box_to_story(
+            &body_story,
+            "Inside BOX_TOKEN_99",
+            rdocx::TextBoxOptions {
+                width: Length::pt(144.0),
+                height: Length::pt(54.0),
+                anchor: rdocx::PictureAnchor {
+                    horizontal_relative_from: rdocx::DrawingHorizontalRelativeFrom::Column,
+                    horizontal_offset: zero,
+                    horizontal_alignment: None,
+                    vertical_relative_from: rdocx::DrawingVerticalRelativeFrom::Paragraph,
+                    vertical_offset: zero,
+                    vertical_alignment: None,
+                    wrap: rdocx::DrawingWrap::TopAndBottom,
+                    distance_top: zero,
+                    distance_bottom: zero,
+                    distance_left: zero,
+                    distance_right: zero,
+                    relative_height: 1,
+                    behind_text: false,
+                },
+                rotation_degrees: 0.0,
+                text_direction: rdocx::TextBoxDirection::Horizontal,
+                fill_color: None,
+            },
+        )
+        .unwrap();
+    let txbx_bytes = txbx_doc.to_bytes().unwrap();
+    let mut reopened_txbx = Document::from_bytes(&txbx_bytes).unwrap();
+    let count = reopened_txbx
+        .try_replace_text("BOX_TOKEN_99", "BOX_DONE_99")
+        .unwrap();
+    assert_eq!(count, 1);
+    let other_texts = reopened_txbx.other_story_texts().unwrap();
+    assert!(
+        other_texts.iter().any(|story| story
+            .items
+            .iter()
+            .any(|item| item.text.contains("BOX_DONE_99"))),
+        "expected replaced textbox text in other_story_texts: {other_texts:?}"
+    );
+}
+
+#[test]
+fn fx419_comment_on_text_fast_guard_and_other_story_texts() {
+    let mut doc = Document::new();
+    doc.set_header("Quarterly Report Header");
+    doc.add_paragraph("Lead paragraph with ANCHOR_TARGET_ONE inside.");
+    let mut tbl = doc.add_table(3, 3);
+    tbl.cell(0, 0).unwrap().try_set_text("Cell Alpha").unwrap();
+    let bytes = doc.to_bytes().unwrap();
+
+    let mut reopened = Document::from_bytes(&bytes).unwrap();
+    let cid = reopened
+        .add_comment_on_text(
+            "ANCHOR_TARGET_ONE",
+            0,
+            "Reviewer",
+            Some("RV"),
+            "Verified metric",
+            Some("2026-12-11T00:00:00Z"),
+        )
+        .unwrap();
+    assert_eq!(cid, 0);
+    assert!(reopened.validate().unwrap().is_valid());
+    let comments = reopened.comments();
+    assert_eq!(comments.len(), 1);
+    assert_eq!(comments[0].text(), "Verified metric");
+
+    // Out-of-bounds occurrence still refuses cleanly without mutating comments.
+    assert!(
+        reopened
+            .add_comment_on_text("ANCHOR_TARGET_ONE", 5, "Reviewer", None, "Bad", None)
+            .is_err()
+    );
+    assert_eq!(reopened.comments().len(), 1);
+
+    // other_story_texts returns header text cleanly without serializing main body.
+    let stories = reopened.other_story_texts().unwrap();
+    assert!(
+        stories.iter().any(|story| {
+            story
+                .items
+                .iter()
+                .any(|item| item.text.contains("Quarterly Report Header"))
+        }),
+        "expected header text in other_story_texts: {stories:?}"
+    );
+}
+
+#[test]
+fn fx419_revision_accept_preserves_untouched_tables_and_validates() {
+    let mut doc = Document::new();
+    for ch in 0..3 {
+        doc.add_paragraph(&format!("Chapter {ch} title"));
+        let mut tbl = doc.add_table(6, 4);
+        for r in 0..6 {
+            for c in 0..4 {
+                tbl.cell(r, c)
+                    .unwrap()
+                    .try_set_text(&format!("T{ch}-R{r}-C{c}"))
+                    .unwrap();
+            }
+        }
+    }
+    let bytes = doc.to_bytes().unwrap();
+    let mut pkg = oxml_opc::OpcPackage::from_reader(std::io::Cursor::new(&bytes)).unwrap();
+    let mut xml = String::from_utf8(pkg.get_part("word/document.xml").unwrap().to_vec()).unwrap();
+    xml = xml.replacen(
+        "<w:r><w:t>Chapter 0 title</w:t></w:r>",
+        r#"<w:del w:id="50" w:author="Ed" w:date="2026-01-01T00:00:00Z"><w:r><w:delText>Old 0</w:delText></w:r></w:del><w:ins w:id="51" w:author="Ed" w:date="2026-01-01T00:00:00Z"><w:r><w:t>Chapter 0 accepted</w:t></w:r></w:ins>"#,
+        1,
+    );
+    xml = xml.replacen(
+        "<w:r><w:t>Chapter 2 title</w:t></w:r>",
+        r#"<w:ins w:id="52" w:author="Ed" w:date="2026-01-01T00:00:00Z"><w:r><w:t>Chapter 2 accepted</w:t></w:r></w:ins>"#,
+        1,
+    );
+    pkg.set_part("word/document.xml", xml.into_bytes());
+    let mut rev_bytes = Vec::new();
+    pkg.write_to(std::io::Cursor::new(&mut rev_bytes)).unwrap();
+
+    let mut rev_doc = Document::from_bytes(&rev_bytes).unwrap();
+    rev_doc.accept_all().unwrap();
+    assert!(rev_doc.validate().unwrap().is_valid());
+    let text = rev_doc.text();
+    assert!(text.contains("Chapter 0 accepted"));
+    assert!(!text.contains("Old 0"));
+    assert!(text.contains("Chapter 2 accepted"));
+    assert!(text.contains("T0-R5-C3"));
+    assert!(text.contains("T2-R5-C3"));
+}
+
+#[test]
+fn fx419_plain_cell_candidate_and_table_facts_match_full_owner_snapshots() {
+    let mut doc = Document::new();
+    doc.add_paragraph("Lead");
+    let _ = doc.add_table(4, 3);
+    let slot = 1usize;
+
+    match doc.body_children()[slot].as_ref() {
+        BodyContent::Table(table) => {
+            assert!(doc.direct_body_plain_table_facts(table).unwrap().is_some());
+        }
+        other => panic!("expected table at slot 1, got {other:?}"),
+    }
+    assert!(doc.is_plain_direct_body_table_cell(slot, 2, 1));
+
+    let candidate = doc
+        .direct_body_plain_cell_candidate(slot, 2, 1, |cell| {
+            cell.try_set_text("Updated cell")?;
+            cell.set_shading_checked("1F4E79")?;
+            cell.set_vertical_alignment(rdocx::VerticalAlignment::Center);
+            Ok(())
+        })
+        .unwrap()
+        .expect("plain cell candidate");
+    let expected_fp = candidate.fingerprint;
+    doc.commit_direct_body_table_cell(slot, 2, 1, candidate.tc);
+
+    assert_eq!(
+        doc.plain_direct_body_cell_fingerprint(slot, 2, 1).unwrap(),
+        Some((expected_fp, true))
+    );
+    let (_, cells, _, _) = doc.story_owner_snapshots().unwrap();
+    let (_, _, _, actual_story) = cells
+        .into_iter()
+        .find(|(_, r, c, _)| *r == 2 && *c == 1)
+        .expect("cell story snapshot");
+    assert_eq!(
+        actual_story,
+        doc.table_cell_story_id(actual_story.owner_index(), expected_fp),
+        "single-cell StoryId fingerprint must match full story_owner_snapshots bit-for-bit"
+    );
+    assert!(doc.validate().unwrap().is_valid());
+}

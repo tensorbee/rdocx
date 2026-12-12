@@ -11092,6 +11092,202 @@ fn direct_body_paragraph_slot(location: &ContentLocation) -> Option<usize> {
     location.index_path().first().copied()
 }
 
+/// Prepared single-cell mutation on a plain direct-body table cell.
+#[doc(hidden)]
+pub struct PlainCellCandidate {
+    pub tc: CT_Tc,
+    pub had_tc_pr: bool,
+    pub has_tc_pr: bool,
+    pub fingerprint: u64,
+    pub paragraphs: Vec<(String, Vec<rdocx_oxml::text::AcceptedRunPath>)>,
+}
+
+/// In-memory owner facts for a plain direct-body table without full-table XML round-trip.
+#[doc(hidden)]
+pub struct PlainTableFacts {
+    pub rows: Vec<Vec<usize>>,
+    pub cells: Vec<(usize, usize, StoryId)>,
+    #[allow(clippy::type_complexity)]
+    pub paragraphs: Vec<(
+        usize,
+        usize,
+        ContentLocation,
+        String,
+        Vec<rdocx_oxml::text::AcceptedRunPath>,
+    )>,
+}
+
+fn paragraph_is_plain_for_binding(paragraph: &CT_P) -> bool {
+    paragraph_is_plain(paragraph)
+        && paragraph.properties.as_ref().is_none_or(|properties| {
+            properties.sect_pr.is_none()
+                && properties.change.is_none()
+                && properties.revision_xml.is_empty()
+                && properties.numbering_revision.is_none()
+                && properties.numbering_revision_xml.is_empty()
+        })
+}
+
+fn cell_is_plain_for_binding(tc: &CT_Tc) -> bool {
+    tc.extra_xml.is_empty()
+        && tc
+            .properties
+            .as_ref()
+            .is_none_or(|props| props.extra_xml.is_empty())
+        && !tc.content.is_empty()
+        && tc.content.iter().all(
+            |item| matches!(item, CellContent::Paragraph(p) if paragraph_is_plain_for_binding(p)),
+        )
+}
+
+fn table_is_plain_for_binding(table: &CT_Tbl) -> bool {
+    table.extra_xml.is_empty()
+        && table.content_controls.is_empty()
+        && table
+            .properties
+            .as_ref()
+            .is_none_or(|props| props.extra_xml.is_empty())
+        && !table.rows.is_empty()
+        && table.rows.iter().all(|row| {
+            row.extra_xml.is_empty()
+                && row.content_controls.is_empty()
+                && row.table_property_exception.is_none()
+                && row
+                    .properties
+                    .as_ref()
+                    .is_none_or(|props| props.extra_xml.is_empty())
+                && !row.cells.is_empty()
+                && row.cells.iter().all(cell_is_plain_for_binding)
+        })
+}
+
+fn plain_cell_fingerprint(tc: &CT_Tc, buf: &mut Vec<u8>) -> Result<Option<u64>> {
+    buf.clear();
+    let mut writer = Writer::new(&mut *buf);
+    tc.to_xml(&mut writer)?;
+    if holds_field_words(buf) {
+        return Ok(None);
+    }
+    Ok(Some(structural_fingerprint(buf)?))
+}
+
+fn paragraph_is_clean_for_open_validation(paragraph: &CT_P) -> bool {
+    paragraph.content_controls.is_empty()
+        && paragraph.revisions.is_empty()
+        && paragraph.equations.is_empty()
+        && paragraph.extra_xml.is_empty()
+        && paragraph.properties.as_ref().is_none_or(|props| {
+            props.num_pr_extra_attributes.is_empty()
+                && props.num_pr_extra_xml.is_empty()
+                && props.numbering_revision.is_none()
+                && props.numbering_revision_xml.is_empty()
+                && props.change.is_none()
+                && props.revision_xml.is_empty()
+        })
+        && paragraph.runs.iter().all(|run| {
+            run.extra_xml.is_empty()
+                && run.alt_drawings.is_empty()
+                && run.properties.as_ref().is_none_or(|props| {
+                    props.font_extra_attributes.is_empty()
+                        && props.color_extra_attributes.is_empty()
+                        && props.language_extra_attributes.is_empty()
+                        && props.revision_markers.is_empty()
+                        && props.change.is_none()
+                        && props.revision_xml.is_empty()
+                })
+                && run.content.iter().all(|content| {
+                    matches!(
+                        content,
+                        RunContent::Text(_)
+                            | RunContent::Tab
+                            | RunContent::Break(_)
+                            | RunContent::Symbol { .. }
+                            | RunContent::SpecialCharacter(_)
+                            | RunContent::CommentReference { .. }
+                    )
+                })
+        })
+}
+
+fn table_is_clean_for_open_validation(table: &CT_Tbl) -> bool {
+    table.extra_xml.is_empty()
+        && table.content_controls.is_empty()
+        && table
+            .properties
+            .as_ref()
+            .is_none_or(|props| props.extra_xml.is_empty())
+        && table.rows.iter().all(|row| {
+            row.extra_xml.is_empty()
+                && row.content_controls.is_empty()
+                && row.table_property_exception.is_none()
+                && row
+                    .properties
+                    .as_ref()
+                    .is_none_or(|props| props.extra_xml.is_empty())
+                && row.cells.iter().all(|tc| {
+                    tc.extra_xml.is_empty()
+                        && tc
+                            .properties
+                            .as_ref()
+                            .is_none_or(|props| props.extra_xml.is_empty())
+                        && tc.content.iter().all(|item| {
+                            matches!(
+                                item,
+                                CellContent::Paragraph(p)
+                                    if paragraph_is_clean_for_open_validation(p)
+                            )
+                        })
+                })
+        })
+}
+
+fn paragraph_may_contain_textbox(paragraph: &CT_P) -> bool {
+    !paragraph.extra_xml.is_empty()
+        || !paragraph.content_controls.is_empty()
+        || !paragraph.revisions.is_empty()
+        || !paragraph.equations.is_empty()
+        || paragraph.runs.iter().any(|run| {
+            !run.extra_xml.is_empty()
+                || !run.alt_drawings.is_empty()
+                || run.content.iter().any(|content| {
+                    !matches!(
+                        content,
+                        RunContent::Text(_)
+                            | RunContent::Tab
+                            | RunContent::Break(_)
+                            | RunContent::Symbol { .. }
+                            | RunContent::SpecialCharacter(_)
+                            | RunContent::CommentReference { .. }
+                    )
+                })
+        })
+}
+
+fn table_may_contain_textbox(table: &CT_Tbl) -> bool {
+    !table.extra_xml.is_empty()
+        || !table.content_controls.is_empty()
+        || table.rows.iter().any(|row| {
+            !row.extra_xml.is_empty()
+                || !row.content_controls.is_empty()
+                || row.cells.iter().any(|tc| {
+                    !tc.extra_xml.is_empty()
+                        || tc.content.iter().any(|item| match item {
+                            CellContent::Paragraph(p) => paragraph_may_contain_textbox(p),
+                            CellContent::Table(nested) => table_may_contain_textbox(nested),
+                            CellContent::ContentControl(_) => true,
+                        })
+                })
+        })
+}
+
+fn body_may_contain_textbox(body: &CT_Body) -> bool {
+    body.content.iter().any(|item| match item.as_ref() {
+        BodyContent::Paragraph(p) => paragraph_may_contain_textbox(p),
+        BodyContent::Table(t) => table_may_contain_textbox(t),
+        BodyContent::ContentControl(_) | BodyContent::RawXml(_) => true,
+    })
+}
+
 fn paragraph_is_plain(paragraph: &CT_P) -> bool {
     paragraph.comment_ranges.is_empty()
         && paragraph.content_controls.is_empty()
@@ -42217,9 +42413,17 @@ impl Document {
     }
 
     fn collect_story_item_snapshots(&self, standalone: bool) -> Result<Vec<StoryItemSnapshot>> {
+        self.collect_story_item_snapshots_for(self.story_sources()?, standalone)
+    }
+
+    fn collect_story_item_snapshots_for(
+        &self,
+        sources: Vec<StorySource<'_>>,
+        standalone: bool,
+    ) -> Result<Vec<StoryItemSnapshot>> {
         let mut snapshots = Vec::new();
         let mut seen = HashSet::new();
-        for source in self.story_sources()? {
+        for source in sources {
             let owners = scan_story_owners(source.xml.as_ref(), source.root_kind, false, None)?;
             let owner_scopes = story_namespace_scopes_at(
                 source.xml.as_ref(),
@@ -45586,6 +45790,183 @@ impl Document {
                 .ok(),
             holds_field: holds_field_words(&part),
         })
+    }
+
+    /// Snapshot plain direct-body table facts without full-table XML round-trip.
+    ///
+    /// Returns `Ok(None)` for any table with nested tables, content controls,
+    /// raw XML, non-plain paragraphs, field markers, or custom namespaces so
+    /// callers fall back to [`Self::body_item_owners`].
+    #[doc(hidden)]
+    pub fn direct_body_plain_table_facts(&self, table: &CT_Tbl) -> Result<Option<PlainTableFacts>> {
+        if !self.has_clean_main_namespaces() || !table_is_plain_for_binding(table) {
+            return Ok(None);
+        }
+        let alone = CT_Body {
+            content: vec![std::sync::Arc::new(BodyContent::Table(Box::new(
+                table.clone(),
+            )))],
+            sect_pr: None,
+        };
+        alone.validate_resource_limits()?;
+        let mut rows = Vec::with_capacity(table.rows.len());
+        let mut cells = Vec::new();
+        let mut paragraphs = Vec::new();
+        let mut cell_xml_buf = Vec::with_capacity(256);
+        let mut cell_story_index = 0usize;
+        for (r_idx, row) in table.rows.iter().enumerate() {
+            let mut row_counts = Vec::with_capacity(row.cells.len());
+            for (c_idx, tc) in row.cells.iter().enumerate() {
+                let Some(fingerprint) = plain_cell_fingerprint(tc, &mut cell_xml_buf)? else {
+                    return Ok(None);
+                };
+                let cell_story = StoryId {
+                    kind: StoryKind::TableCell,
+                    part_name: self.doc_part_name.clone(),
+                    owner_index: cell_story_index,
+                    fingerprint,
+                };
+                cell_story_index += 1;
+                let base = usize::from(tc.properties.as_ref().is_some_and(|p| !p.is_empty()));
+                row_counts.push(tc.content.len());
+                cells.push((r_idx, c_idx, cell_story.clone()));
+                for (p_idx, item) in tc.content.iter().enumerate() {
+                    let CellContent::Paragraph(paragraph) = item else {
+                        return Ok(None);
+                    };
+                    let loc = ContentLocation::new(
+                        cell_story.clone(),
+                        StoryItemKind::Paragraph,
+                        vec![base + p_idx],
+                    );
+                    paragraphs.push((
+                        r_idx,
+                        c_idx,
+                        loc,
+                        paragraph.accepted_text(),
+                        paragraph.accepted_run_paths(),
+                    ));
+                }
+            }
+            rows.push(row_counts);
+        }
+        Ok(Some(PlainTableFacts {
+            rows,
+            cells,
+            paragraphs,
+        }))
+    }
+
+    /// Validate eager story open/replace invariants for Python without
+    /// serializing and re-parsing an already-parsed clean main body.
+    #[doc(hidden)]
+    pub fn validate_open_document_stories(&self) -> Result<()> {
+        let related = self.related_story_sources()?;
+        if !related.is_empty() {
+            let (_, _, paragraphs, _) = self.owner_snapshots_of(related, false)?;
+            for (_, xml) in paragraphs {
+                CT_P::from_xml_fragment(&xml)?;
+            }
+        }
+        if !self.main_body_is_clean_for_open_validation() {
+            let (sources, _, _) = self.spanned_story_sources()?;
+            if let Some(main) = sources.into_iter().next() {
+                let (_, _, paragraphs, _) = self.owner_snapshots_of(vec![main], false)?;
+                for (_, xml) in paragraphs {
+                    CT_P::from_xml_fragment(&xml)?;
+                }
+            }
+            return Ok(());
+        }
+        self.document.body.validate_resource_limits()?;
+        self.validate_main_body_hyperlink_targets()?;
+        Ok(())
+    }
+
+    fn main_body_is_clean_for_open_validation(&self) -> bool {
+        if !self.has_clean_main_namespaces() || self.unsavable_body_edit().is_some() {
+            return false;
+        }
+        self.document
+            .body
+            .content
+            .iter()
+            .all(|item| match item.as_ref() {
+                BodyContent::Paragraph(paragraph) => {
+                    paragraph_is_clean_for_open_validation(paragraph)
+                }
+                BodyContent::Table(table) => table_is_clean_for_open_validation(table),
+                BodyContent::ContentControl(_) | BodyContent::RawXml(_) => false,
+            })
+    }
+
+    pub(crate) fn has_clean_main_namespaces(&self) -> bool {
+        let is_clean_decl = |(name, uri): &(String, String)| {
+            let Some(prefix) = name.strip_prefix("xmlns:") else {
+                return false;
+            };
+            !prefix.is_empty()
+                && canonical_serializer_namespace(prefix).is_none_or(|expected| uri == expected)
+                && (uri != WORD_NAMESPACE || prefix == "w")
+        };
+        !self.plain_local_edit_blocked
+            && self.body_namespace_declarations.is_empty()
+            && self.root_namespace_declarations.iter().all(is_clean_decl)
+            && self.document.extra_namespaces.iter().all(is_clean_decl)
+    }
+
+    fn validate_main_body_hyperlink_targets(&self) -> Result<()> {
+        let check_paragraph = |paragraph: &CT_P| -> Result<()> {
+            for link in &paragraph.hyperlinks {
+                if let Some(relationship_id) = link.rel_id.as_deref() {
+                    let relationships = self
+                        .package
+                        .get_part_rels(&self.doc_part_name)
+                        .ok_or_else(|| {
+                            Error::Other(format!(
+                                "story owner {} has no relationship scope",
+                                self.doc_part_name
+                            ))
+                        })?;
+                    let relationship =
+                        relationships.get_by_id(relationship_id).ok_or_else(|| {
+                            Error::Other(format!(
+                                "story owner {} has no relationship {relationship_id}",
+                                self.doc_part_name
+                            ))
+                        })?;
+                    self.validate_story_hyperlink_inventory_relationship(
+                        &self.doc_part_name,
+                        relationship,
+                    )?;
+                }
+            }
+            Ok(())
+        };
+        for item in &self.document.body.content {
+            match item.as_ref() {
+                BodyContent::Paragraph(paragraph) => check_paragraph(paragraph)?,
+                BodyContent::Table(table) => {
+                    for row in &table.rows {
+                        for cell in &row.cells {
+                            for child in &cell.content {
+                                if let CellContent::Paragraph(paragraph) = child {
+                                    check_paragraph(paragraph)?;
+                                }
+                            }
+                        }
+                    }
+                }
+                BodyContent::ContentControl(_) | BodyContent::RawXml(_) => {}
+            }
+        }
+        Ok(())
+    }
+
+    /// Borrow the already-parsed main `CT_Document` for read-only CLI export.
+    #[doc(hidden)]
+    pub fn raw_ct_document(&self) -> &CT_Document {
+        &self.document
     }
 
     /// What [`Self::body_item_owners`] reads besides the item: the main
@@ -49365,6 +49746,227 @@ impl Document {
             unreachable!()
         };
         Ok(Some(*table))
+    }
+
+    /// Check whether `(body_slot, row, cell)` qualifies for the O(1) single-cell
+    /// plain edit path before invoking any caller edit closure.
+    #[doc(hidden)]
+    pub fn is_plain_direct_body_table_cell(
+        &self,
+        body_slot: usize,
+        row: usize,
+        cell: usize,
+    ) -> bool {
+        if !self.has_clean_main_namespaces()
+            || !self
+                .local_cell_source
+                .as_ref()
+                .is_some_and(|proof| proof.applies(self))
+        {
+            return false;
+        }
+        let Some(BodyContent::Table(table)) =
+            self.document.body.content.get(body_slot).map(AsRef::as_ref)
+        else {
+            return false;
+        };
+        table
+            .rows
+            .get(row)
+            .and_then(|r| r.cells.get(cell))
+            .is_some_and(cell_is_plain_for_binding)
+    }
+
+    /// Recompute the exact FNV-1a `<w:tc>` fingerprint for one plain direct-body
+    /// table cell after an in-place paragraph or run property edit.
+    #[doc(hidden)]
+    pub fn plain_direct_body_cell_fingerprint(
+        &self,
+        body_slot: usize,
+        row: usize,
+        cell: usize,
+    ) -> Result<Option<(u64, bool)>> {
+        if !self.is_plain_direct_body_table_cell(body_slot, row, cell) {
+            return Ok(None);
+        }
+        let Some(BodyContent::Table(table)) =
+            self.document.body.content.get(body_slot).map(AsRef::as_ref)
+        else {
+            return Ok(None);
+        };
+        let Some(tc) = table.rows.get(row).and_then(|r| r.cells.get(cell)) else {
+            return Ok(None);
+        };
+        let mut buf = Vec::with_capacity(256);
+        let Some(fingerprint) = plain_cell_fingerprint(tc, &mut buf)? else {
+            return Ok(None);
+        };
+        let has_tc_pr = tc.properties.as_ref().is_some_and(|p| !p.is_empty());
+        Ok(Some((fingerprint, has_tc_pr)))
+    }
+
+    /// Prepare one single-cell edit on a plain direct-body table cell without
+    /// cloning or serializing the enclosing table.
+    #[doc(hidden)]
+    pub fn direct_body_plain_cell_candidate(
+        &self,
+        body_slot: usize,
+        row: usize,
+        cell: usize,
+        edit: impl FnOnce(&mut crate::table::Cell<'_>) -> Result<()>,
+    ) -> Result<Option<PlainCellCandidate>> {
+        if !self.has_clean_main_namespaces()
+            || !self
+                .local_cell_source
+                .as_ref()
+                .is_some_and(|proof| proof.applies(self))
+        {
+            return Ok(None);
+        }
+        let Some(table) =
+            self.document
+                .body
+                .content
+                .get(body_slot)
+                .and_then(|item| match item.as_ref() {
+                    BodyContent::Table(table) => Some(table),
+                    _ => None,
+                })
+        else {
+            return Ok(None);
+        };
+        let Some(selected) = table.rows.get(row).and_then(|r| r.cells.get(cell)) else {
+            return Ok(None);
+        };
+        if !cell_is_plain_for_binding(selected) {
+            return Ok(None);
+        }
+        let had_tc_pr = selected.properties.as_ref().is_some_and(|p| !p.is_empty());
+        let mut candidate_tc = selected.clone();
+        edit(&mut crate::table::Cell {
+            inner: &mut candidate_tc,
+            styles: &self.styles,
+            default_table_style: self
+                .settings
+                .as_deref()
+                .and_then(|settings| settings.default_table_style()),
+        })?;
+        if !cell_is_plain_for_binding(&candidate_tc) {
+            return Ok(None);
+        }
+        for item in &candidate_tc.content {
+            if let CellContent::Paragraph(paragraph) = item {
+                paragraph.validate_resource_limits()?;
+            }
+        }
+        let mut buf = Vec::with_capacity(256);
+        let Some(fingerprint) = plain_cell_fingerprint(&candidate_tc, &mut buf)? else {
+            return Ok(None);
+        };
+        let has_tc_pr = candidate_tc
+            .properties
+            .as_ref()
+            .is_some_and(|p| !p.is_empty());
+        let mut paragraphs = Vec::with_capacity(candidate_tc.content.len());
+        for item in &candidate_tc.content {
+            let CellContent::Paragraph(paragraph) = item else {
+                return Ok(None);
+            };
+            paragraphs.push((paragraph.accepted_text(), paragraph.accepted_run_paths()));
+        }
+        Ok(Some(PlainCellCandidate {
+            tc: candidate_tc,
+            had_tc_pr,
+            has_tc_pr,
+            fingerprint,
+            paragraphs,
+        }))
+    }
+
+    /// Install one prepared plain cell into a direct-body table slot.
+    ///
+    /// When the caller detaches its own piece clone before calling, the table
+    /// `Arc` has refcount 1 and updates in place with zero whole-table copy.
+    #[doc(hidden)]
+    pub fn commit_direct_body_table_cell(
+        &mut self,
+        body_slot: usize,
+        row: usize,
+        cell: usize,
+        updated: CT_Tc,
+    ) {
+        assert!(
+            self.local_cell_source
+                .as_ref()
+                .is_some_and(|proof| proof.applies(self))
+        );
+        let Some(slot) = self.document.body.content.get_mut(body_slot) else {
+            debug_assert!(false, "qualified direct table slot out of bounds");
+            return;
+        };
+        if let BodyContent::Table(table) = Arc::make_mut(slot)
+            && let Some(target_row) = table.rows.get_mut(row)
+            && let Some(target_cell) = target_row.cells.get_mut(cell)
+        {
+            *target_cell = updated;
+            self.invalidate_layout();
+            self.unsavable_body_edit_cache = OnceLock::from(None);
+        } else {
+            debug_assert!(false, "qualified direct table changed kind or bounds");
+        }
+    }
+
+    /// Construct a `StoryId` carrying a computed cell fingerprint for local updates.
+    #[doc(hidden)]
+    pub fn table_cell_story_id(&self, owner_index: usize, fingerprint: u64) -> StoryId {
+        StoryId {
+            kind: StoryKind::TableCell,
+            part_name: self.doc_part_name.clone(),
+            owner_index,
+            fingerprint,
+        }
+    }
+
+    /// Check whether a direct-body paragraph slot qualifies for O(1) plain run append.
+    #[doc(hidden)]
+    pub fn can_plain_direct_body_paragraph_append_run(&self, body_slot: usize) -> bool {
+        if !self.has_clean_main_namespaces()
+            || !self
+                .local_cell_source
+                .as_ref()
+                .is_some_and(|proof| proof.applies(self))
+        {
+            return false;
+        }
+        let Some(BodyContent::Paragraph(paragraph)) =
+            self.document.body.content.get(body_slot).map(AsRef::as_ref)
+        else {
+            return false;
+        };
+        paragraph_is_plain_for_binding(paragraph)
+    }
+
+    /// Append one plain text run directly into a qualified direct-body paragraph.
+    #[doc(hidden)]
+    pub fn commit_direct_body_paragraph_append_run(
+        &mut self,
+        body_slot: usize,
+        text: &str,
+    ) -> Result<(usize, rdocx_oxml::text::AcceptedRunPath, String)> {
+        let slot = &mut self.document.body.content[body_slot];
+        let BodyContent::Paragraph(paragraph) = Arc::make_mut(slot) else {
+            return Err(Error::Other("direct paragraph slot changed kind".into()));
+        };
+        let mut p_ref = Paragraph { inner: paragraph };
+        let run_index = p_ref.run_count();
+        p_ref.add_run(text);
+        let run_path = p_ref
+            .run_path(run_index)
+            .ok_or_else(|| Error::Other("appended run has no accepted path".into()))?;
+        let accepted = paragraph.accepted_text();
+        self.invalidate_layout();
+        self.unsavable_body_edit_cache = OnceLock::from(None);
+        Ok((run_index, run_path, accepted))
     }
 
     /// Install the prepared table under the same exclusive source qualification.
@@ -61275,8 +61877,17 @@ impl Document {
 
         // Raw XML: text boxes and shapes live in markup the typed model
         // does not cover, so flush first and work on the serialised parts.
-        self.flush_to_package(None)?;
-        count += self.replace_in_xml_parts(pairs)?;
+        // When the main body has no text-box candidates and no pending body
+        // error, skip flushing and scanning the main part; headers, footers,
+        // and notes are still processed from the package.
+        let skip_main = !body_may_contain_textbox(&self.document.body)
+            && self.has_clean_main_namespaces()
+            && self.unsavable_body_edit().is_none()
+            && self.styles_part_name.is_some();
+        if !skip_main {
+            self.flush_to_package(None)?;
+        }
+        count += self.replace_in_xml_parts_with_main(pairs, !skip_main)?;
 
         Ok(count)
     }
@@ -61746,7 +62357,11 @@ impl Document {
     /// parts, and on the notes of the footnotes and endnotes parts.
     ///
     /// This is called after the typed-model replacement and flush_to_package.
-    fn replace_in_xml_parts(&mut self, pairs: &[(&str, &str)]) -> Result<usize> {
+    fn replace_in_xml_parts_with_main(
+        &mut self,
+        pairs: &[(&str, &str)],
+        include_main: bool,
+    ) -> Result<usize> {
         use rdocx_oxml::placeholder::replace_many_in_xml_part;
 
         let mut count = 0;
@@ -61754,6 +62369,9 @@ impl Document {
 
         // Collect part names for XML parts to process (text boxes/shapes)
         for (part_name, _) in self.raw_text_bearing_part_names() {
+            if !include_main && part_name == self.doc_part_name {
+                continue;
+            }
             if let Some(xml) = self.package.get_part(&part_name) {
                 let xml = xml.to_vec();
                 // A part can change without a count, when a replacement
@@ -61769,7 +62387,10 @@ impl Document {
         }
 
         // Re-parse document from the (possibly modified) package XML
-        if changed && let Some(doc_xml) = self.package.get_part(&self.doc_part_name) {
+        if changed
+            && include_main
+            && let Some(doc_xml) = self.package.get_part(&self.doc_part_name)
+        {
             self.document =
                 crate::document::DocumentModel::unproved(CT_Document::from_xml(doc_xml)?);
             // A text-bearing part changed, a header or footer alone included,
@@ -130875,9 +131496,18 @@ impl Document {
     }
 
     fn read_other_story_texts(&self) -> Result<Vec<StoryText>> {
-        let mut main_part = None;
+        let snapshots = if body_may_contain_textbox(&self.document.body) {
+            self.story_item_snapshots()?
+        } else {
+            let related = self.related_story_sources()?;
+            if related.is_empty() {
+                return Ok(Vec::new());
+            }
+            self.collect_story_item_snapshots_for(related, false)?
+        };
+        let mut main_part = Some(self.doc_part_name.clone());
         let mut stories: Vec<StoryText> = Vec::new();
-        for item in self.story_item_snapshots()? {
+        for item in snapshots {
             let story = item.location().story();
             if story.kind() == StoryKind::Body {
                 main_part = Some(story.part_name().to_owned());

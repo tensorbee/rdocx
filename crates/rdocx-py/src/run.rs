@@ -57,6 +57,16 @@ impl PyRun {
         }
     }
 
+    pub(crate) fn with_owner_state(
+        mut self,
+        owner: oxml_py_support::RevisionState,
+        furniture_scope: Option<oxml_py_support::RevisionState>,
+    ) -> Self {
+        self.owner = Some(owner);
+        self.furniture_scope = furniture_scope;
+        self
+    }
+
     pub(crate) fn bind_current(
         mut self,
         py: Python<'_>,

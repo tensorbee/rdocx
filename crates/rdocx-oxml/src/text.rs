@@ -18992,6 +18992,14 @@ pub struct AcceptedRunPath {
 }
 
 impl AcceptedRunPath {
+    /// Construct a direct run path for a plain paragraph run index.
+    #[doc(hidden)]
+    pub fn direct(index: usize) -> Self {
+        Self {
+            segments: vec![AcceptedRunPathSegment::Run(index)],
+        }
+    }
+
     /// Return the recursive source steps for this run.
     pub fn segments(&self) -> &[AcceptedRunPathSegment] {
         &self.segments

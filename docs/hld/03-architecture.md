@@ -4619,3 +4619,55 @@ restart owner rows and to the paragraph lookup index, and never raises a limit.
 Source-qualified child-free Word bookmark postconditions compare namespace declarations as context provenance. An ordered physical marker, model boundary and retained raw-slot census permits only its analysis copy to carry an internal envelope-plus-complete-frame signature. This origin-neutral rule includes authored declaration spelling and placement. Every other envelope byte and effective binding stays deciding. The actual XML, alignment and output remain literal. Default, duplicate, missing or ambiguous context keeps its literal signature.
 
 A source-qualified ordinary-text paragraph pair can retain its exact original publication when only qualified bookmark declaration placement differs. The current mandatory frame must prove unique owners, exact supplied source, ordinary text runs and complete root/run context. Two temporary paragraph copies substitute only qualified marker identities and require full model equality plus original-source residual equality. Generic alignment, raw boundaries and publishers remain unchanged.
+
+## Creation, dormant Python editing, read and accept hot paths
+
+Plain direct-body Word table edits operate on the single edited cell rather
+than cloning, serializing and re-parsing the enclosing table. On a clean-root
+table (`has_clean_main_namespaces` true, no extra XML, content controls,
+revisions or equations), `direct_body_plain_cell_candidate` clones only the
+target `CT_Tc`, executes the checked mutation once, computes its exact
+`<w:tc>` FNV-1a story fingerprint and `<w:tcPr>` presence bit directly, and
+commits that cell into the body slot in place. `PyDocument` updates only that
+cell's owner records, route/generation indexes and `WordBlockOwners` metadata,
+inserting any newly born run owners in canonical family order through
+`insert_owners_preserving_indexes` (`O(tail)`) so subsequent body splices stay
+on the prepared splice path. Aligned paragraph and run property mutations
+(`edit_paragraph_properties_aligned` plus `refresh_plain_cell_fingerprint`)
+edit the `Arc<BodyContent>` in place without breaking `self.pieces` slot
+alignment, and plain direct-body run appends use the same `O(tail)` canonical
+insertion path.
+
+Python `Document.open`, dormant `try_replace_text` and dormant
+`add_comment_on_text` (`snapshot_scope` absent) run
+`validate_open_document_stories` instead of serializing and re-parsing a clean
+already-parsed main body. Related story parts (headers, footers, footnotes,
+endnotes and comments) still run full `owner_snapshots_of` plus
+`CT_P::from_xml_fragment` checks, while a clean main body verifies resource
+limits and main-part hyperlink relationship targets directly in memory.
+Unqualified or non-clean documents fall back to the full main-part story scan.
+`replace_batch` and `other_story_texts` skip flushing and raw-scanning
+`word/document.xml` when `body_may_contain_textbox` is false and namespaces
+are clean, while continuing to process headers, footers, notes and any body
+containing text boxes. `add_comment_on_text` validates its anchored literal
+range via a single-paragraph fragment on clean documents instead of
+serializing and re-parsing the full main part.
+
+Word CLI `text --json` reads the already-parsed `CT_Document` via
+`raw_ct_document()` rather than opening and parsing the ZIP a second time, and
+reuses `other_story_texts()` for non-body stories. Word revision resolution
+(`revision.rs`) retains the pre-reopen `staged.to_xml()?` serializability
+guard and precomputes a bottom-up `subtree_active` mask on the parsed `XmlTree`
+so subtrees with no matching revisions copy their exact source byte slices
+verbatim without per-node recursion or allocation.
+
+PowerPoint staging short-circuits unchanged-part XML re-parsing when
+`preserve_unchanged_modelled_parts` is false. `try_replace_text` and
+`try_replace_all_expected` validate only slides and notes not proved unchanged
+by `Arc::ptr_eq` plus `parsed` byte identity, falling back to full
+`staged_package(false)` whenever core properties, presentation XML or slide
+counts changed. `ensure_notes_master_registration_in_place` avoids redundant
+`presentation.xml` serializations when registration leaves `CT_Presentation`
+unchanged, and `PyNotesTextFrame::set_text` checks no-op equality with
+`slide_notes_equal_xml` rather than serializing every slide in both
+presentations.
