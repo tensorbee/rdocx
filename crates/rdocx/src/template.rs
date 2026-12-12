@@ -45,6 +45,12 @@ pub(crate) struct TemplateCommentSelection<'a> {
 type PartRewrite = (String, Vec<u8>, Vec<u8>);
 type ScopedPartRewrite = (String, Vec<u8>, rdocx_oxml::document::ScopedWordSource);
 
+#[derive(Clone)]
+pub(crate) struct GeneratedBodyReplay {
+    pub(crate) body: std::ops::Range<usize>,
+    pub(crate) payload: std::ops::Range<usize>,
+}
+
 // Prepared grammar state for one operation, derived by the existing physical
 // story inventory. Ranges remain original source coordinates, never authority
 // for a later document or for an imported item's changed byte offsets.
@@ -60,6 +66,7 @@ pub(crate) struct TemplateProgram {
     pub required_paragraph: bool,
     pub table_rows: bool,
     pub items: Vec<TemplateProgramItem>,
+    pub(crate) generated: Option<GeneratedBodyReplay>,
 }
 
 #[derive(Clone)]
@@ -1751,20 +1758,114 @@ fn format_program_execution<'data>(
     Ok(())
 }
 
+#[derive(Clone, Default)]
+struct ReplayFacts {
+    generated: Option<GeneratedBodyReplay>,
+    retained: Option<bool>,
+}
+
+impl ReplayFacts {
+    fn after_splice(
+        &self,
+        range: &std::ops::Range<usize>,
+        output_len: usize,
+        output_retained: Option<bool>,
+    ) -> Self {
+        let Some(owner) = &self.generated else {
+            return Self::default();
+        };
+        if range.start < owner.payload.start
+            || range.end > owner.payload.end
+            || range.start > range.end
+        {
+            return Self::default();
+        }
+        let Some(removed) = range.end.checked_sub(range.start) else {
+            return Self::default();
+        };
+        let Some(payload_end) = owner
+            .payload
+            .end
+            .checked_sub(removed)
+            .and_then(|n| n.checked_add(output_len))
+        else {
+            return Self::default();
+        };
+        let Some(body_end) = owner
+            .body
+            .end
+            .checked_sub(removed)
+            .and_then(|n| n.checked_add(output_len))
+        else {
+            return Self::default();
+        };
+        let retained = if range.start > owner.payload.start || range.end < owner.payload.end {
+            Some(true)
+        } else {
+            output_retained
+        };
+        Self {
+            generated: Some(GeneratedBodyReplay {
+                body: owner.body.start..body_end,
+                payload: owner.payload.start..payload_end,
+            }),
+            retained,
+        }
+    }
+
+    fn after_opening(&self, before: usize, after: usize) -> Self {
+        let Some(owner) = &self.generated else {
+            return Self::default();
+        };
+        if owner.body.start != 0 || before > owner.payload.start {
+            return Self::default();
+        }
+        let shift = |offset: usize| offset.checked_sub(before)?.checked_add(after);
+        let Some(payload_start) = shift(owner.payload.start) else {
+            return Self::default();
+        };
+        let Some(payload_end) = shift(owner.payload.end) else {
+            return Self::default();
+        };
+        let Some(body_end) = shift(owner.body.end) else {
+            return Self::default();
+        };
+        Self {
+            generated: Some(GeneratedBodyReplay {
+                body: 0..body_end,
+                payload: payload_start..payload_end,
+            }),
+            retained: self.retained,
+        }
+    }
+}
+
 #[expect(
     clippy::large_enum_variant,
     reason = "Keep the operation-produced Source inline without a new heap allocation per replay carrier"
 )]
 enum TemplateReplay {
-    Scoped(rdocx_oxml::document::ScopedWordSource),
-    Unscoped(Vec<u8>),
+    Scoped {
+        source: rdocx_oxml::document::ScopedWordSource,
+        facts: ReplayFacts,
+    },
+    Unscoped {
+        bytes: Vec<u8>,
+        facts: ReplayFacts,
+    },
 }
 
 impl TemplateReplay {
+    fn facts(&self) -> &ReplayFacts {
+        match self {
+            Self::Scoped { facts, .. } | Self::Unscoped { facts, .. } => facts,
+        }
+    }
+
     fn bytes(&self) -> &[u8] {
         match self {
-            Self::Scoped(source) => source.as_bytes(),
-            Self::Unscoped(raw) => raw,
+            Self::Scoped { source, .. } => source.as_bytes(),
+            Self::Unscoped { bytes, .. } => bytes,
         }
     }
 
@@ -1773,8 +1874,8 @@ impl TemplateReplay {
         operation: &mut rdocx_oxml::document::ScopedWordOperation<'_>,
     ) -> Result<Vec<u8>> {
         match self {
-            Self::Scoped(source) => Ok(operation.finish_source(source)?),
-            Self::Unscoped(raw) => Ok(raw),
+            Self::Scoped { source, .. } => Ok(operation.finish_source(source)?),
+            Self::Unscoped { bytes, .. } => Ok(bytes),
         }
     }
 }
@@ -1821,6 +1922,7 @@ fn replay_program_blocks<'data>(
 ) -> Result<TemplateProgramReplay> {
     let mut output = Vec::new();
     let mut output_sources = Vec::<TemplateReplay>::new();
+    let mut retained = Some(false);
     let structural = note_copies.is_some();
     let related_scalar = related_scalar
         && !structural
@@ -1887,9 +1989,15 @@ fn replay_program_blocks<'data>(
                             &[],
                         )])?
                     };
-                    TemplateReplay::Scoped(source)
+                    TemplateReplay::Scoped {
+                        source,
+                        facts: ReplayFacts::default(),
+                    }
                 } else {
-                    TemplateReplay::Unscoped(item.raw.clone())
+                    TemplateReplay::Unscoped {
+                        bytes: item.raw.clone(),
+                        facts: ReplayFacts::default(),
+                    }
                 };
                 let mut nested = Vec::new();
                 for ((source, execution), actual) in program.children[*index]
@@ -1921,27 +2029,28 @@ fn replay_program_blocks<'data>(
                                     template_error("paired template child source is stale")
                                 })?;
                             original_alias = Some(relative.clone());
-                            alias_source = if let TemplateReplay::Scoped(parent) = &raw {
-                                let selected = evaluation.operation.compose_sources(&[(
-                                    Some(parent),
-                                    relative.clone(),
-                                    &[],
-                                )])?;
-                                Document::template_fragment_program_from_source(
-                                    &current.part,
-                                    selected,
-                                    &item.scope,
-                                    actual.story.kind(),
-                                    &mut evaluation.operation,
-                                )?
-                            } else {
-                                Document::template_fragment_program(
-                                    &current.part,
-                                    source_bytes,
-                                    &item.scope,
-                                    actual.story.kind(),
-                                )?
-                            };
+                            alias_source =
+                                if let TemplateReplay::Scoped { source: parent, .. } = &raw {
+                                    let selected = evaluation.operation.compose_sources(&[(
+                                        Some(parent),
+                                        relative.clone(),
+                                        &[],
+                                    )])?;
+                                    Document::template_fragment_program_from_source(
+                                        &current.part,
+                                        selected,
+                                        &item.scope,
+                                        actual.story.kind(),
+                                        &mut evaluation.operation,
+                                    )?
+                                } else {
+                                    Document::template_fragment_program(
+                                        &current.part,
+                                        source_bytes,
+                                        &item.scope,
+                                        actual.story.kind(),
+                                    )?
+                                };
                             &alias_source
                         };
                         let mut replacement = replay_program(
@@ -1973,36 +2082,54 @@ fn replay_program_blocks<'data>(
                 {
                     return Err(template_error("template child sources overlap"));
                 }
+                let mut nested_facts = raw.facts().clone();
+                for (range, replacement) in nested.iter().rev() {
+                    nested_facts = nested_facts.after_splice(
+                        range,
+                        replacement.bytes().len(),
+                        replacement.facts().retained,
+                    );
+                }
                 raw = match raw {
-                    TemplateReplay::Scoped(source) if childless => TemplateReplay::Scoped(source),
-                    TemplateReplay::Scoped(source) => {
+                    TemplateReplay::Scoped { source, facts } if childless => {
+                        TemplateReplay::Scoped { source, facts }
+                    }
+                    TemplateReplay::Scoped { source, .. } => {
                         let mut pieces = Vec::new();
                         let mut at = 0;
                         for (range, replacement) in &nested {
                             pieces.push((Some(&source), at..range.start, &[][..]));
                             match replacement {
-                                TemplateReplay::Scoped(child) => {
+                                TemplateReplay::Scoped { source: child, .. } => {
                                     pieces.push((Some(child), 0..child.as_bytes().len(), &[][..]))
                                 }
-                                TemplateReplay::Unscoped(bytes) => {
+                                TemplateReplay::Unscoped { bytes, .. } => {
                                     pieces.push((None, 0..0, bytes.as_slice()))
                                 }
                             }
                             at = range.end;
                         }
                         pieces.push((Some(&source), at..source.as_bytes().len(), &[][..]));
-                        TemplateReplay::Scoped(evaluation.operation.compose_sources(&pieces)?)
+                        TemplateReplay::Scoped {
+                            source: evaluation.operation.compose_sources(&pieces)?,
+                            facts: nested_facts,
+                        }
                     }
-                    TemplateReplay::Unscoped(mut bytes) => {
+                    TemplateReplay::Unscoped { mut bytes, .. } => {
                         for (range, replacement) in nested.into_iter().rev() {
                             bytes.splice(range, replacement.into_bytes(&mut evaluation.operation)?);
                         }
-                        TemplateReplay::Unscoped(bytes)
+                        TemplateReplay::Unscoped {
+                            bytes,
+                            facts: nested_facts,
+                        }
                     }
                 };
                 if !structural && !scalars.is_empty() {
                     raw = match raw {
-                        TemplateReplay::Scoped(selected) => {
+                        TemplateReplay::Scoped {
+                            source: selected, ..
+                        } => {
                             let selected = evaluation
                                 .operation
                                 .close_source_namespaces(selected, &item.scope)?;
@@ -2035,7 +2162,13 @@ fn replay_program_blocks<'data>(
                                 {
                                     rdocx_oxml::document::RelatedTemplateParagraph::Eager(
                                         source,
-                                    ) => TemplateReplay::Scoped(source),
+                                    ) => TemplateReplay::Scoped {
+                                        source,
+                                        facts: ReplayFacts {
+                                            generated: None,
+                                            retained: Some(true),
+                                        },
+                                    },
                                     rdocx_oxml::document::RelatedTemplateParagraph::Pending(
                                         paragraph,
                                     ) => {
@@ -2070,10 +2203,16 @@ fn replay_program_blocks<'data>(
                                     Vec::new(),
                                     &operands,
                                 )?;
-                                TemplateReplay::Scoped(formatted)
+                                TemplateReplay::Scoped {
+                                    source: formatted,
+                                    facts: ReplayFacts {
+                                        generated: None,
+                                        retained: Some(true),
+                                    },
+                                }
                             }
                         }
-                        TemplateReplay::Unscoped(bytes) => {
+                        TemplateReplay::Unscoped { bytes, .. } => {
                             let closed = crate::document::close_content_fragment_namespaces(
                                 &bytes,
                                 &item.scope,
@@ -2098,7 +2237,13 @@ fn replay_program_blocks<'data>(
                             placeholder::replace_prepared_occurrences(&mut paragraph, &legacy)?;
                             let mut writer = quick_xml::Writer::new(Vec::new());
                             paragraph.to_xml(&mut writer)?;
-                            TemplateReplay::Unscoped(writer.into_inner())
+                            TemplateReplay::Unscoped {
+                                bytes: writer.into_inner(),
+                                facts: ReplayFacts {
+                                    generated: None,
+                                    retained: Some(true),
+                                },
+                            }
                         }
                     };
                 }
@@ -2109,12 +2254,16 @@ fn replay_program_blocks<'data>(
                         range,
                         &[],
                     )])?;
-                    output_sources.push(TemplateReplay::Scoped(gap_source));
+                    output_sources.push(TemplateReplay::Scoped {
+                        source: gap_source,
+                        facts: ReplayFacts::default(),
+                    });
                     output_sources.push(raw);
                 } else {
                     output.extend_from_slice(gap);
                     output.extend(raw.into_bytes(&mut evaluation.operation)?);
                 }
+                retained = Some(true);
             }
             ExecutedBlock::Repeat {
                 source_range,
@@ -2294,51 +2443,124 @@ fn replay_program_blocks<'data>(
                         let suffix =
                             imported.bytes().len() - (last.range.end - imported.ranges[0].start);
                         let range = start..rendered.bytes().len() - suffix;
+                        let row_nonempty = !range.is_empty();
                         if current.scoped_source().is_some() {
                             output_sources.push(match rendered {
-                                TemplateReplay::Scoped(source) => TemplateReplay::Scoped(
-                                    evaluation.operation.compose_sources(&[(
+                                TemplateReplay::Scoped { source, .. } => TemplateReplay::Scoped {
+                                    source: evaluation.operation.compose_sources(&[(
                                         Some(&source),
                                         range,
                                         &[],
                                     )])?,
-                                ),
-                                TemplateReplay::Unscoped(bytes) => {
-                                    TemplateReplay::Unscoped(bytes[range].to_vec())
+                                    facts: ReplayFacts::default(),
+                                },
+                                TemplateReplay::Unscoped { bytes, .. } => {
+                                    TemplateReplay::Unscoped {
+                                        bytes: bytes[range].to_vec(),
+                                        facts: ReplayFacts::default(),
+                                    }
                                 }
                             });
                         } else {
                             output.extend_from_slice(&rendered.bytes()[range]);
                         }
+                        if row_nonempty {
+                            retained = Some(true);
+                        }
                         continue;
                     }
                     let open = format!(r#"<w:document xmlns:w="{}">"#, rdocx_oxml::namespace::W_NS);
-                    if let TemplateReplay::Scoped(source) = rendered {
+                    let optional_body = rendered
+                        .facts()
+                        .generated
+                        .as_ref()
+                        .zip(rendered.facts().retained)
+                        .and_then(|(owner, retained_contribution)| {
+                            let shift = |range: &std::ops::Range<usize>| {
+                                Some(
+                                    range.start.checked_add(open.len())?
+                                        ..range.end.checked_add(open.len())?,
+                                )
+                            };
+                            Some((
+                                shift(&owner.body)?,
+                                shift(&owner.payload)?,
+                                retained_contribution,
+                            ))
+                        });
+                    if let TemplateReplay::Scoped { source, .. } = rendered {
                         let wrapped = evaluation.operation.compose_sources(&[
                             (None, 0..0, open.as_bytes()),
                             (Some(&source), 0..source.as_bytes().len(), &[]),
                             (None, 0..0, b"</w:document>"),
                         ])?;
-                        let fragment = crate::document::package_authoritative_body_source(
-                            &mut evaluation.operation,
-                            &wrapped,
-                            false,
-                            &BTreeMap::new(),
-                        )?;
-                        output_sources.push(TemplateReplay::Scoped(fragment));
+                        let fragment = if let Some((
+                            generated_body,
+                            generated_payload,
+                            retained_contribution,
+                        )) = optional_body
+                        {
+                            crate::document::package_template_body_source(
+                                &mut evaluation.operation,
+                                &wrapped,
+                                generated_body,
+                                generated_payload,
+                                retained_contribution,
+                            )?
+                        } else {
+                            Some(crate::document::package_authoritative_body_source(
+                                &mut evaluation.operation,
+                                &wrapped,
+                                false,
+                                &BTreeMap::new(),
+                            )?)
+                        };
+                        if let Some(fragment) = fragment {
+                            output_sources.push(TemplateReplay::Scoped {
+                                source: fragment,
+                                facts: ReplayFacts {
+                                    generated: None,
+                                    retained: Some(true),
+                                },
+                            });
+                            retained = Some(true);
+                        }
                     } else {
                         let mut wrapped = open.into_bytes();
                         wrapped.extend(rendered.into_bytes(&mut evaluation.operation)?);
                         wrapped.extend_from_slice(b"</w:document>");
-                        let fragment = crate::document::package_authoritative_body_fragment(
-                            &wrapped,
-                            false,
-                            &BTreeMap::new(),
-                        )?;
-                        if current.scoped_source().is_some() {
-                            output_sources.push(TemplateReplay::Unscoped(fragment));
+                        let fragment = if let Some((
+                            generated_body,
+                            generated_payload,
+                            retained_contribution,
+                        )) = optional_body
+                        {
+                            crate::document::package_template_body_fragment(
+                                &wrapped,
+                                generated_body,
+                                generated_payload,
+                                retained_contribution,
+                            )?
                         } else {
-                            output.extend(fragment);
+                            Some(crate::document::package_authoritative_body_fragment(
+                                &wrapped,
+                                false,
+                                &BTreeMap::new(),
+                            )?)
+                        };
+                        if let Some(fragment) = fragment {
+                            if current.scoped_source().is_some() {
+                                output_sources.push(TemplateReplay::Unscoped {
+                                    bytes: fragment,
+                                    facts: ReplayFacts {
+                                        generated: None,
+                                        retained: Some(true),
+                                    },
+                                });
+                            } else {
+                                output.extend(fragment);
+                            }
+                            retained = Some(true);
                         }
                     }
                 }
@@ -2349,20 +2571,28 @@ fn replay_program_blocks<'data>(
         let pieces = output_sources
             .iter()
             .map(|piece| match piece {
-                TemplateReplay::Scoped(source) => {
+                TemplateReplay::Scoped { source, .. } => {
                     (Some(source), 0..source.as_bytes().len(), &[][..])
                 }
-                TemplateReplay::Unscoped(bytes) => (None, 0..0, bytes.as_slice()),
+                TemplateReplay::Unscoped { bytes, .. } => (None, 0..0, bytes.as_slice()),
             })
             .collect::<Vec<_>>();
         let source = evaluation.operation.compose_sources(&pieces)?;
-        Ok(TemplateProgramReplay::Complete(TemplateReplay::Scoped(
+        Ok(TemplateProgramReplay::Complete(TemplateReplay::Scoped {
             source,
-        )))
+            facts: ReplayFacts {
+                generated: None,
+                retained,
+            },
+        }))
     } else {
-        Ok(TemplateProgramReplay::Complete(TemplateReplay::Unscoped(
-            output,
-        )))
+        Ok(TemplateProgramReplay::Complete(TemplateReplay::Unscoped {
+            bytes: output,
+            facts: ReplayFacts {
+                generated: None,
+                retained,
+            },
+        }))
     }
 }
 
@@ -2379,31 +2609,46 @@ fn restore_paired_copy_root(
         .get(relative.clone())
         .ok_or_else(|| template_error("paired template child source is stale"))?;
     match (parent, child) {
-        (TemplateReplay::Scoped(parent), TemplateReplay::Scoped(rendered)) => {
+        (
+            TemplateReplay::Scoped { source: parent, .. },
+            TemplateReplay::Scoped {
+                source: rendered,
+                facts,
+            },
+        ) => {
             let original_end = fragment_root_start_tag_end(original_alias)?;
             let rendered_end = fragment_root_start_tag_end(rendered.as_bytes())?;
-            Ok(TemplateReplay::Scoped(operation.compose_sources(&[
-                (
-                    Some(parent),
-                    relative.start..relative.start + original_end,
-                    &[],
-                ),
-                (
-                    Some(&rendered),
-                    rendered_end..rendered.as_bytes().len(),
-                    &[],
-                ),
-            ])?))
+            let facts = facts.after_opening(rendered_end, original_end);
+            Ok(TemplateReplay::Scoped {
+                source: operation.compose_sources(&[
+                    (
+                        Some(parent),
+                        relative.start..relative.start + original_end,
+                        &[],
+                    ),
+                    (
+                        Some(&rendered),
+                        rendered_end..rendered.as_bytes().len(),
+                        &[],
+                    ),
+                ])?,
+                facts,
+            })
         }
         (_, rendered) => {
             let original_end = fragment_root_start_tag_end(original_alias)?;
+            let prior_facts = rendered.facts().clone();
             let rendered = rendered.into_bytes(operation)?;
             let rendered_end = fragment_root_start_tag_end(&rendered)?;
+            let facts = prior_facts.after_opening(rendered_end, original_end);
             let mut restored =
                 Vec::with_capacity(original_end + rendered.len().saturating_sub(rendered_end));
             restored.extend_from_slice(&original_alias[..original_end]);
             restored.extend_from_slice(&rendered[rendered_end..]);
-            Ok(TemplateReplay::Unscoped(restored))
+            Ok(TemplateReplay::Unscoped {
+                bytes: restored,
+                facts,
+            })
         }
     }
 }
@@ -2471,6 +2716,17 @@ fn replay_program_in<'data>(
             && current.required_paragraph
             && flattened_execution_items(blocks).is_empty())
     {
+        let facts = if current.required_paragraph {
+            ReplayFacts::default()
+        } else {
+            ReplayFacts {
+                generated: current.generated.clone(),
+                retained: current
+                    .generated
+                    .as_ref()
+                    .and_then(|owner| (!owner.payload.is_empty()).then_some(true)),
+            }
+        };
         return if let Some(source) = current.scoped_source() {
             #[cfg(test)]
             f393_replay_carrier_attempt(5, source);
@@ -2480,13 +2736,15 @@ fn replay_program_in<'data>(
             let produced = produced?;
             #[cfg(test)]
             f393_replay_carrier_finish_result(5, source, Ok(produced.as_bytes()));
-            Ok(TemplateProgramReplay::Complete(TemplateReplay::Scoped(
-                produced,
-            )))
+            Ok(TemplateProgramReplay::Complete(TemplateReplay::Scoped {
+                source: produced,
+                facts,
+            }))
         } else {
-            Ok(TemplateProgramReplay::Complete(TemplateReplay::Unscoped(
-                current.bytes().to_vec(),
-            )))
+            Ok(TemplateProgramReplay::Complete(TemplateReplay::Unscoped {
+                bytes: current.bytes().to_vec(),
+                facts,
+            }))
         };
     }
     let output = match replay_program_blocks(
@@ -2503,6 +2761,8 @@ fn replay_program_in<'data>(
         TemplateProgramReplay::Complete(output) => output,
         pending @ TemplateProgramReplay::PendingRelated(_) => return Ok(pending),
     };
+    let output_len = output.bytes().len();
+    let output_retained = output.facts().retained;
     // Allocation canonicalizes bookmarks and relationships before publication.
     // Splice the prepared expansion into that fresh owner, preserving the
     // original callback locations already paired onto the root program.
@@ -2518,13 +2778,22 @@ fn replay_program_in<'data>(
     };
     let start = base.items.first().expect("nonempty source").range.start - base.ranges[0].start;
     let end = base.items.last().expect("nonempty source").range.end - base.ranges[0].start;
+    let facts = if current.required_paragraph {
+        ReplayFacts::default()
+    } else {
+        ReplayFacts {
+            generated: base.generated.clone(),
+            retained: None,
+        }
+        .after_splice(&(start..end), output_len, output_retained)
+    };
     if let Some(source) = base.scoped_source() {
         let mut pieces = vec![(Some(source.as_ref()), 0..start, &[][..])];
         match &output {
-            TemplateReplay::Scoped(rendered) => {
-                pieces.push((Some(rendered), 0..rendered.as_bytes().len(), &[][..]))
-            }
-            TemplateReplay::Unscoped(bytes) => pieces.push((None, 0..0, bytes.as_slice())),
+            TemplateReplay::Scoped {
+                source: rendered, ..
+            } => pieces.push((Some(rendered), 0..rendered.as_bytes().len(), &[][..])),
+            TemplateReplay::Unscoped { bytes, .. } => pieces.push((None, 0..0, bytes.as_slice())),
         }
         pieces.push((Some(source.as_ref()), end..source.as_bytes().len(), &[][..]));
         let source = evaluation.operation.compose_sources(&pieces)?;
@@ -2537,18 +2806,20 @@ fn replay_program_in<'data>(
         } else {
             source
         };
-        Ok(TemplateProgramReplay::Complete(TemplateReplay::Scoped(
+        Ok(TemplateProgramReplay::Complete(TemplateReplay::Scoped {
             source,
-        )))
+            facts,
+        }))
     } else {
         let mut raw = base.bytes().to_vec();
         raw.splice(start..end, output.into_bytes(&mut evaluation.operation)?);
         if current.required_paragraph {
             candidate.template_require_cell_paragraph(&mut raw, &current.scope)?;
         }
-        Ok(TemplateProgramReplay::Complete(TemplateReplay::Unscoped(
-            raw,
-        )))
+        Ok(TemplateProgramReplay::Complete(TemplateReplay::Unscoped {
+            bytes: raw,
+            facts,
+        }))
     }
 }
 
@@ -3348,7 +3619,10 @@ pub(crate) fn render_grammar(
         let source =
             canonical_root_base(&mut candidate, &source, &pending_drawings, &mut evaluation)?;
         changed |= rendered.bytes() != source.bytes();
-        if let TemplateReplay::Scoped(produced) = rendered {
+        if let TemplateReplay::Scoped {
+            source: produced, ..
+        } = rendered
+        {
             candidate.template_publish_program_source(
                 &source,
                 produced,
@@ -3446,7 +3720,10 @@ pub(crate) fn render_grammar(
             &mut evaluation,
         )?;
         changed |= rendered.bytes() != source.bytes();
-        if let TemplateReplay::Scoped(produced) = rendered {
+        if let TemplateReplay::Scoped {
+            source: produced, ..
+        } = rendered
+        {
             candidate.template_publish_program_source(
                 &source,
                 produced,
@@ -3521,7 +3798,9 @@ pub(crate) fn render_grammar(
                     &mut evaluation.sources,
                 )?;
             }
-            TemplateProgramReplay::Complete(TemplateReplay::Scoped(produced)) => {
+            TemplateProgramReplay::Complete(TemplateReplay::Scoped {
+                source: produced, ..
+            }) => {
                 changed |= produced.as_bytes() != current.bytes();
                 candidate.template_publish_program_source(
                     &current,
@@ -3531,7 +3810,9 @@ pub(crate) fn render_grammar(
                     &mut evaluation.sources,
                 )?;
             }
-            TemplateProgramReplay::Complete(TemplateReplay::Unscoped(produced)) => {
+            TemplateProgramReplay::Complete(TemplateReplay::Unscoped {
+                bytes: produced, ..
+            }) => {
                 changed |= produced != current.bytes();
                 evaluation.sources.invalidate_model();
                 candidate.template_publish_program(&current, produced)?;
@@ -6884,11 +7165,14 @@ pub(crate) fn f378_publish_repeated_selected_story_fixture(
             Some(source) => (Some(source), 0..source.as_bytes().len(), &[][..]),
             None => (None, 0..0, selected_bytes.as_slice()),
         };
-        TemplateReplay::Scoped(evaluation.operation.compose_sources(&[
-            (Some(parent.as_ref()), 0..start, &[]),
-            middle,
-            (Some(parent.as_ref()), end..parent.as_bytes().len(), &[]),
-        ])?)
+        TemplateReplay::Scoped {
+            source: evaluation.operation.compose_sources(&[
+                (Some(parent.as_ref()), 0..start, &[]),
+                middle,
+                (Some(parent.as_ref()), end..parent.as_bytes().len(), &[]),
+            ])?,
+            facts: ReplayFacts::default(),
+        }
     } else {
         let mut bytes = fresh.bytes().to_vec();
         let selected = match selected_source {
@@ -6896,17 +7180,22 @@ pub(crate) fn f378_publish_repeated_selected_story_fixture(
             None => selected_bytes,
         };
         bytes.splice(start..end, selected);
-        TemplateReplay::Unscoped(bytes)
+        TemplateReplay::Unscoped {
+            bytes,
+            facts: ReplayFacts::default(),
+        }
     };
     match rendered {
-        TemplateReplay::Scoped(produced) => candidate.template_publish_program_source(
+        TemplateReplay::Scoped {
+            source: produced, ..
+        } => candidate.template_publish_program_source(
             &fresh,
             produced,
             &mut evaluation.operation,
             &evaluation.lineage,
             &mut evaluation.sources,
         )?,
-        TemplateReplay::Unscoped(bytes) => {
+        TemplateReplay::Unscoped { bytes, .. } => {
             evaluation.sources.invalidate_model();
             candidate.template_publish_program(&fresh, bytes)?;
         }
@@ -7192,7 +7481,7 @@ fn f393_replay_r1_case(count: usize, observe: bool) -> (Vec<u8>, F393ReplayCarri
         body.bytes(),
         "F393 R1 no-tag actual replay bytes"
     );
-    let TemplateReplay::Scoped(source) = &replayed else {
+    let TemplateReplay::Scoped { source, .. } = &replayed else {
         panic!("F393 R1 replay retains its produced Source")
     };
     assert_eq!(
@@ -7524,9 +7813,12 @@ fn replay_storage_preserves_failure_atomicity() {
     let source = original
         .source_part("word/document.xml", 0..word.len(), &BTreeMap::new())
         .unwrap();
-    let error = TemplateReplay::Scoped(source)
-        .into_bytes(&mut foreign)
-        .unwrap_err();
+    let error = TemplateReplay::Scoped {
+        source,
+        facts: ReplayFacts::default(),
+    }
+    .into_bytes(&mut foreign)
+    .unwrap_err();
     assert!(
         matches!(error,Error::Oxml(oxml_core::OxmlError::InvalidValue(ref message)) if message=="source belongs to another scoped operation")
     );
@@ -7657,29 +7949,37 @@ fn replay_mixed_storage_preserves_nested_bytes() {
             )
             .unwrap();
             let parent_value = if parent_scoped {
-                TemplateReplay::Scoped(
-                    operation
+                TemplateReplay::Scoped {
+                    source: operation
                         .source_part("word/parent.xml", 0..parent.len(), &BTreeMap::new())
                         .unwrap(),
-                )
+                    facts: ReplayFacts::default(),
+                }
             } else {
-                TemplateReplay::Unscoped(parent.as_bytes().to_vec())
+                TemplateReplay::Unscoped {
+                    bytes: parent.as_bytes().to_vec(),
+                    facts: ReplayFacts::default(),
+                }
             };
             let child_value = if child_scoped {
-                TemplateReplay::Scoped(
-                    operation
+                TemplateReplay::Scoped {
+                    source: operation
                         .source_part("word/child.xml", 0..child.len(), &BTreeMap::new())
                         .unwrap(),
-                )
+                    facts: ReplayFacts::default(),
+                }
             } else {
                 let raw = child.as_bytes().to_vec();
                 assert!(!raw.is_empty(), "actual raw child fixture must be nonempty");
                 let pointer = raw.as_ptr();
                 let length = raw.len();
                 let capacity = raw.capacity();
-                let moved = TemplateReplay::Unscoped(raw)
-                    .into_bytes(&mut operation)
-                    .unwrap();
+                let moved = TemplateReplay::Unscoped {
+                    bytes: raw,
+                    facts: ReplayFacts::default(),
+                }
+                .into_bytes(&mut operation)
+                .unwrap();
                 assert_eq!(
                     moved.as_ptr(),
                     pointer,
@@ -7688,7 +7988,10 @@ fn replay_mixed_storage_preserves_nested_bytes() {
                 assert_eq!(moved.len(), length);
                 assert_eq!(moved.capacity(), capacity);
                 assert_eq!(moved.as_slice(), child.as_bytes());
-                TemplateReplay::Unscoped(moved)
+                TemplateReplay::Unscoped {
+                    bytes: moved,
+                    facts: ReplayFacts::default(),
+                }
             };
             let parent_pointer = parent_value.bytes().as_ptr();
             let restored = restore_paired_copy_root(
@@ -7699,7 +8002,7 @@ fn replay_mixed_storage_preserves_nested_bytes() {
             )
             .unwrap();
             assert_eq!(
-                matches!(&restored, TemplateReplay::Scoped(_)),
+                matches!(&restored, TemplateReplay::Scoped { .. }),
                 parent_scoped && child_scoped
             );
             assert_eq!(
@@ -7719,7 +8022,10 @@ fn replay_mixed_storage_preserves_nested_bytes() {
                 "held actual parent remains immutable"
             );
             assert_eq!(restored.into_bytes(&mut operation).unwrap(), expected);
-            let invalid_child = TemplateReplay::Unscoped(child.as_bytes().to_vec());
+            let invalid_child = TemplateReplay::Unscoped {
+                bytes: child.as_bytes().to_vec(),
+                facts: ReplayFacts::default(),
+            };
             let error = match restore_paired_copy_root(
                 &parent_value,
                 0..parent.len() + 1,
@@ -10390,7 +10696,7 @@ fn q3312_selected_comment_pair_replays_through_actual_source_and_bytes_factories
         let fresh =
             canonical_root_base(&mut candidate, &current, &drawings, &mut evaluation).unwrap();
         match rendered {
-            TemplateReplay::Scoped(source) => {
+            TemplateReplay::Scoped { source, .. } => {
                 candidate
                     .template_publish_program_source(
                         &fresh,
@@ -10401,7 +10707,7 @@ fn q3312_selected_comment_pair_replays_through_actual_source_and_bytes_factories
                     )
                     .unwrap();
             }
-            TemplateReplay::Unscoped(raw) => {
+            TemplateReplay::Unscoped { bytes: raw, .. } => {
                 candidate.template_publish_program(&fresh, raw).unwrap();
             }
         }
@@ -10661,6 +10967,7 @@ fn fx338_collector_tracks_roots_sticky_conflicts_and_skips_non_physical_textbox_
                 required_paragraph: kind == StoryKind::TableCell,
                 table_rows: false,
                 items,
+                generated: None,
             }
         };
 

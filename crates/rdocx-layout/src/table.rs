@@ -2526,6 +2526,7 @@ mod tests {
                 body: rdocx_oxml::document::CT_Body {
                     content: Vec::new(),
                     sect_pr: None,
+                    root_attributes: None,
                 },
                 extra_namespaces: Vec::new(),
                 background_xml: None,
@@ -2797,6 +2798,7 @@ mod tests {
                 body: rdocx_oxml::document::CT_Body {
                     content: Vec::new(),
                     sect_pr: None,
+                    root_attributes: None,
                 },
                 extra_namespaces: Vec::new(),
                 background_xml: None,

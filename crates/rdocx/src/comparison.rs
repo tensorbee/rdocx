@@ -39067,6 +39067,7 @@ fn control_xml(control: &CT_Sdt) -> Result<String> {
                 control.clone(),
             )))],
             sect_pr: None,
+            root_attributes: None,
         },
         ..CT_Document::new()
     };
