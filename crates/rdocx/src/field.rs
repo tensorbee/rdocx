@@ -4192,7 +4192,7 @@ impl Document {
         // Imported caches keep their actual values during ordinary pagination.
         let mut layout_xml = final_xml.clone();
         for (slot, _) in page_slots.iter().rev() {
-            layout_xml.splice(slot.clone(), [b' ']);
+            layout_xml.splice(slot.clone(), *b" ");
         }
         projected
             .candidate
