@@ -2979,6 +2979,22 @@ retained. Unchanged owners keep their existing output and Source schedule.
 New owner-local resources use the existing OPC closure, copier, checked
 relationship allocators and opaque-payload refusals.
 
+Native `insert_document`, `append` and `append_with_break` consume this selected
+companion closure through the same fragment importer. Existing destination
+owners and unrelated stored stories stay untouched, and source terminal body
+section properties remain excluded. Selected comment parent links, physical
+markers across body and copied stories, normal note definitions, selected
+header/footer owners and owner-local relationships use the actual completed
+allocation maps. Imported normal and extended comment entries inherit missing
+namespace declarations and resolved `mc:Ignorable` grants from their source
+roots while keeping destination roots immutable. Unsupported selected modern
+comment entries (`commentsIds` and `commentsExtensible`), opaque comment root
+payload, incomplete or unprojected marker ownership, missing parts and exhausted
+allocations refuse atomically before the outer live commit. Append retains its
+mandatory dependency-bundle and style-graph prefix plus destination-wins style
+merging, and `append_with_break` commits its section break and imported content
+in the same outer transaction.
+
 The scoped fragment factory preserves its existing acquisition order, then adds
 missing qualified header/footer targets from the actual projected main source
 and candidate relationship table. Canonical cache keys do not replace the

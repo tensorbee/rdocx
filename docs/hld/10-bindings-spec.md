@@ -5665,11 +5665,27 @@ Scoped companion work carries the same actual operation and lineage through
 production and publication. Genuine original Source is required for its
 Source branch, while actual ordinary None retains its separate caller mode.
 A forced missing source is not evidence for a public None ingress. Native
-`Document::insert_document`, `append` and `append_with_break` use selected
-companion closure with their existing infallible signatures and staged panic
-boundaries. Selected modern comment metadata is unsupported in these Native
-caller modes, while General, Python and rich admission remains separate.
-General import, Python insert_document and rich merge preserve selected modern
+`Document::insert_document`, `Document::append` and `Document::append_with_break`
+keep their exact infallible signatures and staged panic boundaries (`document
+insertion preflight failed`, `document append preflight failed` and `document
+append-with-break preflight failed`) while routing nonempty content through the
+shared selected-body companion closure. On any refusal, the source document and
+live destination package, model, identifiers and layout state remain unchanged,
+and `append_with_break` leaks no section break. `insert_document` preserves
+source-effective body defaults, renames conflicting same-ID styles, clamps
+out-of-range indices and treats an empty source as a no-op. `append` and
+`append_with_break` preserve their mandatory dependency-bundle and style-graph
+validation prefix ahead of companion work, apply destination-wins same-ID style
+merging, allocate distinct list instances, prune unused numbering on nonempty
+sources and retain their existing empty-source handling (including adding the
+requested break on empty `append_with_break`). Native caller modes accept
+supported imported comment thread cardinalities (`[0,0,0]`, `[0,0,1]`, `[1,1,0]`,
+`[1,1,1]`) when proved against the complete selected physical source union and
+intentionally refuse selected modern comment metadata (`commentsIds` and
+`commentsExtensible`) or opaque comment root payload. General `import_fragment`,
+Python `Document.insert_document` and rich merge retain their separate strict
+cardinality and modern-comment policies.
+General import, Python `insert_document` and rich merge preserve selected modern
 comment rows using the same actual comment, paragraph and durable maps. They
 resolve implicit modern parts through the physical main owner, including
 relocated targets. Legacy absence remains absence. Incomplete or ambiguous

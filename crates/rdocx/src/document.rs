@@ -1450,6 +1450,13 @@ pub(crate) enum TemplateFragmentSelection {
     Bytes(Vec<u8>),
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum FragmentImportCaller {
+    General,
+    NativeInsert,
+    NativeAppend,
+}
+
 /// Conflict choices for one cross-document fragment import.
 #[non_exhaustive]
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -1458,7 +1465,7 @@ pub struct FragmentConflictPolicy {
     reuse_equivalent_numbering: bool,
     reuse_equivalent_related_parts: bool,
     preserve_source_effective_defaults: bool,
-    native_body_only: bool,
+    pub(crate) caller: FragmentImportCaller,
     fresh_identity_stories: bool,
 }
 
@@ -1470,7 +1477,7 @@ impl FragmentConflictPolicy {
             reuse_equivalent_numbering: true,
             reuse_equivalent_related_parts: true,
             preserve_source_effective_defaults: false,
-            native_body_only: false,
+            caller: FragmentImportCaller::General,
             fresh_identity_stories: false,
         }
     }
@@ -1482,7 +1489,7 @@ impl FragmentConflictPolicy {
             reuse_equivalent_numbering: false,
             reuse_equivalent_related_parts: false,
             preserve_source_effective_defaults: false,
-            native_body_only: false,
+            caller: FragmentImportCaller::General,
             fresh_identity_stories: false,
         }
     }
@@ -1494,13 +1501,13 @@ impl FragmentConflictPolicy {
             None => Self::reuse_equivalent().with_numbering_reuse(false),
         };
         policy.preserve_source_effective_defaults = true;
-        policy.native_body_only = false;
+        policy.caller = FragmentImportCaller::General;
         policy
     }
 
     pub(crate) const fn for_native_insert_document(policy: Option<Self>) -> Self {
         let mut policy = Self::for_insert_document(policy);
-        policy.native_body_only = true;
+        policy.caller = FragmentImportCaller::NativeInsert;
         policy
     }
 
@@ -1520,8 +1527,10 @@ impl FragmentConflictPolicy {
         self.preserve_source_effective_defaults
     }
 
-    pub(crate) const fn native_body_only(self) -> bool {
-        self.native_body_only
+    pub(crate) const fn for_native_append() -> Self {
+        let mut policy = Self::reuse_equivalent().with_numbering_reuse(false);
+        policy.caller = FragmentImportCaller::NativeAppend;
+        policy
     }
 
     /// Select whether equivalent style definitions are reused.
@@ -47724,10 +47733,10 @@ impl Document {
         candidate.flush_to_package(None)?;
         let (source, owner, _) =
             candidate.fragment_story_source_owner_and_owners(&destination.story)?;
+        let root_kind = source.root_kind;
         let part_name = source.part_name.clone();
-        let mut source_xml = source.xml.into_owned();
-        let (mut owner, mut boundary, _, _) =
-            fragment_content_boundary(&source_xml, &owner, destination)?;
+        let initial_xml = source.xml.into_owned();
+        let _ = fragment_content_boundary(&initial_xml, &owner, destination)?;
         if fragment.include_final_section_properties
             && (destination.story.kind != StoryKind::Body
                 || (!destination.is_end && destination.index_path.len() != 1))
@@ -47744,21 +47753,30 @@ impl Document {
             &mut Vec::new(),
         )?;
         // Companion closure may append notes or comment threads to the same
-        // physical part that owns the destination. Refresh that part before
-        // inserting, so publishing the selected owner cannot discard them.
+        // physical part that owns the destination, and staged canonicalization
+        // may renumber authored relationship or drawing IDs in the destination
+        // story part. Refresh the target part before inserting so publishing
+        // the selected owner cannot overwrite canonicalized IDs or companions.
         candidate.prepare_staged_package(None)?;
-        let companion_owner = candidate.comments_part_name.as_deref() == Some(&part_name)
-            || candidate.note_part_name(StoryKind::Footnote)?.as_deref() == Some(&part_name)
-            || candidate.note_part_name(StoryKind::Endnote)?.as_deref() == Some(&part_name);
-        if companion_owner {
-            let (updated_source, updated_owner, _) =
-                candidate.fragment_story_source_owner_and_owners(&destination.story)?;
-            source_xml = updated_source.xml.into_owned();
-            let (updated_owner, updated_boundary, _, _) =
-                fragment_content_boundary(&source_xml, &updated_owner, destination)?;
-            owner = updated_owner;
-            boundary = updated_boundary;
-        }
+        let updated_xml = candidate.package.get_part(&part_name).ok_or_else(|| {
+            Error::Other(format!(
+                "document fragment story part {part_name} is missing"
+            ))
+        })?;
+        let updated_owners = scan_story_owners(updated_xml, root_kind, false, None)?;
+        let updated_owner = updated_owners
+            .iter()
+            .find(|item| {
+                item.kind == destination.story.kind
+                    && item.owner_index == destination.story.owner_index
+            })
+            .cloned()
+            .ok_or_else(|| StoryError::OwnerNotFound {
+                story: destination.story.clone(),
+            })?;
+        let mut source_xml = updated_xml.to_vec();
+        let (owner, boundary, _, _) =
+            fragment_content_boundary(&source_xml, &updated_owner, destination)?;
         insert_story_fragment(&mut source_xml, &owner, boundary, imported_xml)?;
         set_story_source_xml(&mut candidate, &part_name, source_xml)?;
         let reopened = candidate.reopen_prepared_staged()?;
@@ -59339,13 +59357,31 @@ impl Document {
         self.reserve_fragment_dependency_bundles(&other.styles, other.numbering.as_deref())?;
         self.invalidate_layout();
         self.merge_fragment_styles(&other.styles)?;
-        let start_idx = self.document.body.content.len();
-        self.document
-            .body
-            .content
-            .extend(other.document.body.content.iter().cloned());
-        self.remap_merged_numbering(other, start_idx, false, false)
-            .map(|_| ())
+        if other.content_count() == 0 {
+            return self
+                .remap_merged_numbering(other, self.document.body.content.len(), false, false)
+                .map(|_| ());
+        }
+        let start = other
+            .direct_body_item_location(0)?
+            .ok_or_else(|| Error::Other("nonempty append source has no body start".into()))?;
+        let fragment = DocumentFragment::from_range(
+            other,
+            &start,
+            &ContentLocation::end(start.story().clone()),
+            false,
+        )?;
+        let destination = ContentLocation::end(
+            self.stories()?
+                .into_iter()
+                .find(|story| story.kind() == StoryKind::Body)
+                .ok_or_else(|| Error::Other("append destination body story is missing".into()))?,
+        );
+        self.import_fragment(
+            &destination,
+            &fragment,
+            FragmentConflictPolicy::for_native_append(),
+        )
     }
 
     pub(crate) fn reserve_fragment_dependency_bundles(
@@ -72269,6 +72305,9 @@ mod tests {
             let mut native_host = f378_fixture(false, true);
             let native_old_header = native_host.package.get_part(old_part).unwrap().to_vec();
             let old_count = native_host.content_count();
+            crate::field::F378_IMPORT_OBSERVATIONS.with(|observations| {
+                assert!(observations.borrow_mut().replace(Vec::new()).is_none());
+            });
             crate::field::F378_SELECTED_OWNER_OBSERVATIONS.with(|observations| {
                 assert!(observations.borrow_mut().replace(Vec::new()).is_none());
             });
@@ -72277,16 +72316,41 @@ mod tests {
             }));
             let observations = crate::field::F378_SELECTED_OWNER_OBSERVATIONS
                 .with(|observations| observations.borrow_mut().take().unwrap());
+            let imports = crate::field::F378_IMPORT_OBSERVATIONS
+                .with(|observations| observations.borrow_mut().take().unwrap());
             native_result.unwrap();
             assert_eq!(
                 observations.len(),
                 1,
                 "actual public Native importer observed"
             );
-            assert!(
-                observations[0].is_empty(),
-                "Native body-only must not discover excluded companion owners"
+            assert_eq!(imports.len(), 1);
+            let imported = &imports[0];
+            let mut owners = observations[0]
+                .iter()
+                .map(|owner| {
+                    assert_eq!(owner.story.part_name(), owner.part);
+                    assert!(
+                        owner.range.start < owner.range.end
+                            && owner.range.end <= owner.storage.len()
+                    );
+                    (owner.part.as_str(), owner.owned_id)
+                })
+                .collect::<Vec<_>>();
+            owners.sort();
+            assert_eq!(
+                owners,
+                [
+                    ("/word/comments.xml", Some(0)),
+                    ("/word/comments.xml", Some(1)),
+                    ("/word/document.xml", None),
+                    ("/word/header1.xml", None),
+                ]
             );
+            assert_eq!(imported.selected_comment_ids, [0, 1]);
+            assert_eq!(imported.comment_ids.get("0").map(String::as_str), Some("2"));
+            assert_eq!(imported.comment_ids.get("1").map(String::as_str), Some("3"));
+            assert_eq!(imported.comment_ids.len(), 2);
             assert_eq!(
                 native_host.content_count(),
                 old_count + donor.content_count()
@@ -78355,7 +78419,7 @@ mod tests {
                         } else {
                             None
                         });
-                        assert!(!policy.native_body_only());
+                        assert_eq!(policy.caller, FragmentImportCaller::General);
                         assert_eq!(policy.reuse_numbering(), identity);
                         if owner == "comment" {
                             crate::field::F382_COMMENT_NUMBERING_BYTES.with(|record| {
@@ -78828,7 +78892,7 @@ mod tests {
                 let fragment = f378_selected_fragment(&donor);
                 let at = host.direct_body_item_location(0).unwrap().unwrap();
                 let policy = FragmentConflictPolicy::for_insert_document(None);
-                assert!(!policy.native_body_only());
+                assert_eq!(policy.caller, FragmentImportCaller::General);
                 stage.set("real-public-General-import");
                 host.import_fragment(&at, &fragment, policy).unwrap();
                 stage.set("literal-final-reference-definition-linkage");
@@ -79234,7 +79298,7 @@ mod tests {
                 let fragment = DocumentFragment::from_range(&donor, &start, &end, false).unwrap();
                 let at = host.direct_body_item_location(0).unwrap().unwrap();
                 let policy = FragmentConflictPolicy::for_insert_document(None);
-                assert!(!policy.native_body_only());
+                assert_eq!(policy.caller, FragmentImportCaller::General);
                 stage.set("real-public-General-import");
                 host.import_fragment(&at, &fragment, policy).unwrap();
                 stage.set("literal-final-reference-definition-linkage");
@@ -79468,7 +79532,7 @@ mod tests {
                 _ => unreachable!(),
             });
             assert!(policy.preserves_source_effective_defaults());
-            assert!(!policy.native_body_only());
+            assert_eq!(policy.caller, FragmentImportCaller::General);
             assert_eq!(policy.reuse_numbering(), option == "reuse");
             let mut candidate = host.clone_for_staging();
             let candidate_parts_before = candidate.package.parts.clone();

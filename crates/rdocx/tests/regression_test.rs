@@ -432723,3 +432723,1188 @@ fn fx405_empty_cardinality_placements_and_callbacks() {
         "table cell must retain at least one paragraph after empty nested loop"
     );
 }
+
+#[derive(Clone, Copy, Debug)]
+enum Fx374NativeOp {
+    Insert,
+    Append,
+    AppendBreak(rdocx::SectionBreak),
+}
+
+impl Fx374NativeOp {
+    fn all_three() -> [Self; 3] {
+        [
+            Self::Insert,
+            Self::Append,
+            Self::AppendBreak(rdocx::SectionBreak::NextPage),
+        ]
+    }
+
+    fn apply(self, destination: &mut Document, source: &Document) {
+        match self {
+            Self::Insert => destination.insert_document(destination.content_count(), source),
+            Self::Append => destination.append(source),
+            Self::AppendBreak(break_type) => destination.append_with_break(source, break_type),
+        }
+    }
+
+    fn expect_prefix(self) -> &'static str {
+        match self {
+            Self::Insert => "document insertion preflight failed",
+            Self::Append => "document append preflight failed",
+            Self::AppendBreak(_) => "document append-with-break preflight failed",
+        }
+    }
+}
+
+fn fx374_panic_message(payload: Box<dyn std::any::Any + Send>) -> String {
+    if let Some(text) = payload.downcast_ref::<String>() {
+        text.clone()
+    } else if let Some(text) = payload.downcast_ref::<&str>() {
+        (*text).to_owned()
+    } else {
+        String::new()
+    }
+}
+
+fn fx374_minimal_png() -> Vec<u8> {
+    // 1x1 red RGBA PNG (valid header, IHDR, IDAT, IEND with exact CRCs).
+    vec![
+        0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0x00, 0x00, 0x00, 0x0D, 0x49, 0x48, 0x44,
+        0x52, 0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x01, 0x08, 0x06, 0x00, 0x00, 0x00, 0x1F,
+        0x15, 0xC4, 0x89, 0x00, 0x00, 0x00, 0x0D, 0x49, 0x44, 0x41, 0x54, 0x78, 0x9C, 0x63, 0xF8,
+        0xCF, 0xC0, 0xF0, 0x1F, 0x00, 0x05, 0x00, 0x01, 0xFF, 0x89, 0x99, 0x3D, 0x1D, 0x00, 0x00,
+        0x00, 0x00, 0x49, 0x45, 0x4E, 0x44, 0xAE, 0x42, 0x60, 0x82,
+    ]
+}
+
+fn fx374_package_bytes(package: &oxml_opc::OpcPackage) -> Vec<u8> {
+    let mut cursor = std::io::Cursor::new(Vec::new());
+    package.write_to(&mut cursor).unwrap();
+    cursor.into_inner()
+}
+
+fn fx374_build_rich_companion_source() -> Document {
+    let mut source = Document::new();
+    source.add_paragraph("Solo comment target.");
+    source.add_paragraph("Threaded review target.");
+    source.add_paragraph("Note anchor paragraph.");
+    source
+        .add_comment_on_text(
+            "Solo",
+            0,
+            "SoloAuthor",
+            Some("SA"),
+            "Single root comment",
+            Some("2026-12-01T10:00:00Z"),
+        )
+        .unwrap();
+    let thread_root = source
+        .add_comment_on_text(
+            "Threaded",
+            0,
+            "Alice",
+            Some("AL"),
+            "Thread root note",
+            Some("2026-12-01T10:05:00Z"),
+        )
+        .unwrap();
+    let reply_one = source
+        .reply_to_with_initials(
+            thread_root,
+            "Bob",
+            Some("BO"),
+            "First sibling reply",
+            Some("2026-12-01T10:06:00Z"),
+        )
+        .unwrap();
+    source
+        .reply_to_with_initials(
+            thread_root,
+            "Carol",
+            Some("CA"),
+            "Second sibling reply",
+            Some("2026-12-01T10:07:00Z"),
+        )
+        .unwrap();
+    let nested = source
+        .reply_to_with_initials(
+            reply_one,
+            "Dan",
+            Some("DA"),
+            "Nested transitive reply",
+            Some("2026-12-01T10:08:00Z"),
+        )
+        .unwrap();
+    source.resolve_comment(nested, true).unwrap();
+
+    let fn_id = source.add_footnote("Source body footnote text");
+    source.paragraph_mut(2).unwrap().add_footnote_ref(fn_id);
+    let body_loc = source.direct_body_item_location(2).unwrap().unwrap();
+    source
+        .create_endnote(&body_loc, "Source body endnote text")
+        .unwrap();
+    // Add an unreferenced footnote to prove unselected definitions stay excluded.
+    let _unused_fn = source.add_footnote("FX374_UNREFERENCED_FOOTNOTE_SENTINEL");
+    // Add a source final-section header to prove final sectPr stories stay excluded.
+    source.set_header("FX374_SOURCE_FINAL_HEADER_SENTINEL");
+    Document::from_bytes(&source.to_bytes().unwrap()).unwrap()
+}
+
+fn fx374_build_populated_host() -> Document {
+    let mut host = Document::new();
+    host.add_paragraph("Host existing paragraph.");
+    host.add_comment_on_text(
+        "Host",
+        0,
+        "HostAuthor",
+        Some("HA"),
+        "Host original comment",
+        Some("2026-11-15T09:00:00Z"),
+    )
+    .unwrap();
+    let host_fn = host.add_footnote("Host original footnote");
+    host.paragraph_mut(0).unwrap().add_footnote_ref(host_fn);
+    let host_loc = host.direct_body_item_location(0).unwrap().unwrap();
+    host.create_endnote(&host_loc, "Host original endnote")
+        .unwrap();
+    host.set_header("FX374_HOST_HEADER_SENTINEL");
+    Document::from_bytes(&host.to_bytes().unwrap()).unwrap()
+}
+
+#[test]
+fn fx374_native_insert_append_and_break_preserve_comments_replies_and_notes() {
+    let mut source = fx374_build_rich_companion_source();
+    let source_bytes_before = source.to_bytes().unwrap();
+
+    for op in [
+        Fx374NativeOp::Insert,
+        Fx374NativeOp::Append,
+        Fx374NativeOp::AppendBreak(rdocx::SectionBreak::NextPage),
+        Fx374NativeOp::AppendBreak(rdocx::SectionBreak::Continuous),
+        Fx374NativeOp::AppendBreak(rdocx::SectionBreak::EvenPage),
+        Fx374NativeOp::AppendBreak(rdocx::SectionBreak::OddPage),
+    ] {
+        let mut host = fx374_build_populated_host();
+        op.apply(&mut host, &source);
+        // Perform a second successive operation to verify collision-free repeat allocation.
+        op.apply(&mut host, &source);
+
+        assert_eq!(
+            source.to_bytes().unwrap(),
+            source_bytes_before,
+            "{op:?}: source document must stay byte-identical"
+        );
+
+        let saved = host.to_bytes().unwrap();
+        let reopened = Document::from_bytes(&saved).unwrap();
+        for (stage, doc) in [("live", &host), ("reopened", &reopened)] {
+            doc.validate_comment_ownership()
+                .unwrap_or_else(|err| panic!("{op:?} ({stage}) comment ownership failed: {err}"));
+            let report = doc.validate().unwrap();
+            assert!(
+                report.is_valid(),
+                "{op:?} ({stage}) validation findings: {:?}",
+                report.findings
+            );
+            // 1 host comment + 2 * 5 source comments = 11 total comments.
+            let comments = doc.comments();
+            assert_eq!(comments.len(), 11, "{op:?} ({stage}) total comments");
+            assert!(comments.iter().any(|c| c.text() == "Host original comment"));
+            assert_eq!(
+                comments
+                    .iter()
+                    .filter(|c| c.text() == "Single root comment")
+                    .count(),
+                2,
+                "{op:?} ({stage}) solo root copies"
+            );
+            assert_eq!(
+                comments
+                    .iter()
+                    .filter(|c| c.text() == "Thread root note" && c.resolved() == Some(true))
+                    .count(),
+                2,
+                "{op:?} ({stage}) resolved thread roots"
+            );
+            assert_eq!(
+                comments
+                    .iter()
+                    .filter(|c| c.text() == "Nested transitive reply")
+                    .count(),
+                2,
+                "{op:?} ({stage}) nested transitive replies"
+            );
+            // Verify parent links on imported replies remain intact and non-dangling.
+            let id_set: HashSet<i32> = comments.iter().map(|c| c.id()).collect();
+            assert_eq!(id_set.len(), 11, "{op:?} ({stage}) unique comment ids");
+            for reply in comments.iter().filter(|c| {
+                matches!(
+                    c.text().as_str(),
+                    "First sibling reply" | "Second sibling reply" | "Nested transitive reply"
+                )
+            }) {
+                let parent_id = reply
+                    .parent_id()
+                    .unwrap_or_else(|| panic!("{op:?} ({stage}) reply missing parent link"));
+                assert!(
+                    id_set.contains(&parent_id),
+                    "{op:?} ({stage}) parent exists"
+                );
+            }
+            // Footnotes: 1 host + 2 copied body footnotes; unreferenced sentinel excluded.
+            let footnotes = doc.footnotes();
+            assert!(
+                footnotes
+                    .iter()
+                    .any(|(_, text)| text.contains("Host original footnote")),
+                "{op:?} ({stage}) host footnote kept"
+            );
+            assert_eq!(
+                footnotes
+                    .iter()
+                    .filter(|(_, text)| text.contains("Source body footnote text"))
+                    .count(),
+                2,
+                "{op:?} ({stage}) source footnotes copied twice"
+            );
+            assert!(
+                !footnotes
+                    .iter()
+                    .any(|(_, text)| text.contains("FX374_UNREFERENCED_FOOTNOTE_SENTINEL")),
+                "{op:?} ({stage}) unreferenced footnote must not be copied"
+            );
+            // Endnotes: 1 host + 2 copied endnotes.
+            let endnote_texts: Vec<String> = doc
+                .stories()
+                .unwrap()
+                .into_iter()
+                .filter(|story| story.kind() == StoryKind::Endnote)
+                .map(|story| {
+                    doc.story_items(&story)
+                        .unwrap()
+                        .iter()
+                        .map(|item| item.text().unwrap().unwrap_or_default())
+                        .collect::<Vec<_>>()
+                        .join("\n")
+                })
+                .collect();
+            assert!(
+                endnote_texts
+                    .iter()
+                    .any(|text| text.contains("Host original endnote")),
+                "{op:?} ({stage}) host endnote kept"
+            );
+            assert_eq!(
+                endnote_texts
+                    .iter()
+                    .filter(|text| text.contains("Source body endnote text"))
+                    .count(),
+                2,
+                "{op:?} ({stage}) source endnotes copied twice"
+            );
+        }
+
+        // Source final-section header sentinel must not be imported; host header stays exact.
+        let pkg = oxml_opc::OpcPackage::from_reader(std::io::Cursor::new(&saved)).unwrap();
+        assert!(
+            !pkg.parts.values().any(|bytes| bytes
+                .windows(b"FX374_SOURCE_FINAL_HEADER_SENTINEL".len())
+                .any(|w| w == b"FX374_SOURCE_FINAL_HEADER_SENTINEL")),
+            "{op:?}: source final-section header must not be copied"
+        );
+        assert!(
+            pkg.parts.values().any(|bytes| bytes
+                .windows(b"FX374_HOST_HEADER_SENTINEL".len())
+                .any(|w| w == b"FX374_HOST_HEADER_SENTINEL")),
+            "{op:?}: host header must remain intact"
+        );
+    }
+}
+
+#[test]
+fn fx374_native_insert_append_and_break_preserve_media_hyperlinks_and_selected_header_footer() {
+    let mut source = Document::new();
+    let png = fx374_minimal_png();
+    source.add_picture(&png, "badge.png", Length::inches(0.5), Length::inches(0.5));
+    let link_rel = source.add_hyperlink_relationship("https://example.invalid/fx374-doc");
+    source
+        .add_paragraph("Visit ")
+        .add_hyperlink("FX374 link", &link_rel);
+    // Add an internal section break whose header and footer are selected dependencies.
+    let mut sect_doc = Document::from_bytes(&source.to_bytes().unwrap()).unwrap();
+    let source_bytes = sect_doc.to_bytes().unwrap();
+    let mut pkg = oxml_opc::OpcPackage::from_reader(std::io::Cursor::new(&source_bytes)).unwrap();
+    let hdr_xml = format!(
+        r#"<w:hdr xmlns:w="{W_NS}"><w:p><w:r><w:t>FX374_SELECTED_INTERNAL_HDR</w:t></w:r></w:p></w:hdr>"#
+    );
+    let ftr_xml = format!(
+        r#"<w:ftr xmlns:w="{W_NS}"><w:p><w:r><w:t>FX374_SELECTED_INTERNAL_FTR</w:t></w:r></w:p></w:ftr>"#
+    );
+    let final_hdr_xml = format!(
+        r#"<w:hdr xmlns:w="{W_NS}"><w:p><w:r><w:t>FX374_UNSELECTED_FINAL_HDR</w:t></w:r></w:p></w:hdr>"#
+    );
+    pkg.set_part("/word/header1.xml", hdr_xml.into_bytes());
+    pkg.set_part("/word/footer1.xml", ftr_xml.into_bytes());
+    pkg.set_part("/word/header2.xml", final_hdr_xml.into_bytes());
+    pkg.content_types.add_override(
+        "/word/header1.xml",
+        "application/vnd.openxmlformats-officedocument.wordprocessingml.header+xml",
+    );
+    pkg.content_types.add_override(
+        "/word/footer1.xml",
+        "application/vnd.openxmlformats-officedocument.wordprocessingml.footer+xml",
+    );
+    pkg.content_types.add_override(
+        "/word/header2.xml",
+        "application/vnd.openxmlformats-officedocument.wordprocessingml.header+xml",
+    );
+    let doc_rels = pkg.get_or_create_part_rels("/word/document.xml");
+    let hdr1_id = doc_rels.add(oxml_opc::relationship::rel_types::HEADER, "header1.xml");
+    let ftr1_id = doc_rels.add(oxml_opc::relationship::rel_types::FOOTER, "footer1.xml");
+    let hdr2_id = doc_rels.add(oxml_opc::relationship::rel_types::HEADER, "header2.xml");
+    let main_xml = String::from_utf8(pkg.get_part("/word/document.xml").unwrap().to_vec()).unwrap();
+    let internal_break = format!(
+        r#"<w:p><w:pPr><w:sectPr><w:headerReference w:type="default" r:id="{hdr1_id}"/><w:footerReference w:type="default" r:id="{ftr1_id}"/></w:sectPr></w:pPr><w:r><w:t>Internal section text</w:t></w:r></w:p>"#
+    );
+    let final_sect = format!(
+        r#"<w:sectPr><w:headerReference w:type="default" r:id="{hdr2_id}"/></w:sectPr></w:body>"#
+    );
+    let patched_main = if let Some(idx) = main_xml.rfind("<w:sectPr") {
+        let end_body = main_xml.rfind("</w:body>").unwrap();
+        format!(
+            "{}{internal_break}{final_sect}{}",
+            &main_xml[..idx],
+            &main_xml[end_body + "</w:body>".len()..]
+        )
+    } else {
+        main_xml.replacen("</w:body>", &format!("{internal_break}{final_sect}"), 1)
+    };
+    pkg.set_part("/word/document.xml", patched_main.into_bytes());
+    sect_doc = Document::from_bytes(&fx374_package_bytes(&pkg)).unwrap();
+
+    for op in Fx374NativeOp::all_three() {
+        let mut host = fx374_build_populated_host();
+        op.apply(&mut host, &sect_doc);
+        let saved = host.to_bytes().unwrap();
+        let reopened = Document::from_bytes(&saved).unwrap();
+        let report = reopened.validate().unwrap();
+        assert!(
+            report.is_valid(),
+            "{op:?}: validation findings: {:?}",
+            report.findings
+        );
+        let out_pkg = oxml_opc::OpcPackage::from_reader(std::io::Cursor::new(&saved)).unwrap();
+        assert!(
+            out_pkg
+                .parts
+                .iter()
+                .any(|(name, bytes)| name.starts_with("/word/media/")
+                    && bytes.as_slice() == png.as_slice()),
+            "{op:?}: embedded picture bytes must be transported"
+        );
+        let rels = out_pkg.get_part_rels("/word/document.xml").unwrap();
+        assert!(
+            rels.items.iter().any(|rel| {
+                rel.rel_type == oxml_opc::relationship::rel_types::HYPERLINK
+                    && rel.target == "https://example.invalid/fx374-doc"
+                    && rel.target_mode.as_deref() == Some("External")
+            }),
+            "{op:?}: external hyperlink relationship must be preserved"
+        );
+        assert!(
+            out_pkg.parts.values().any(|bytes| bytes
+                .windows(b"FX374_SELECTED_INTERNAL_HDR".len())
+                .any(|w| w == b"FX374_SELECTED_INTERNAL_HDR")),
+            "{op:?}: selected internal header must be copied"
+        );
+        assert!(
+            out_pkg.parts.values().any(|bytes| bytes
+                .windows(b"FX374_SELECTED_INTERNAL_FTR".len())
+                .any(|w| w == b"FX374_SELECTED_INTERNAL_FTR")),
+            "{op:?}: selected internal footer must be copied"
+        );
+        assert!(
+            !out_pkg.parts.values().any(|bytes| bytes
+                .windows(b"FX374_UNSELECTED_FINAL_HDR".len())
+                .any(|w| w == b"FX374_UNSELECTED_FINAL_HDR")),
+            "{op:?}: unselected final header must stay excluded"
+        );
+    }
+}
+
+#[test]
+fn fx374_native_insert_append_and_break_preserve_imported_comment_cardinalities() {
+    // Build a source with a comment root [1,1,1] and four replies with cardinalities:
+    // markerless [0,0,0], point [0,0,1], pair [1,1,0], and full [1,1,1] (inside a table cell).
+    const W14: &str = "http://schemas.microsoft.com/office/word/2010/wordml";
+    const W15: &str = "http://schemas.microsoft.com/office/word/2012/wordml";
+    let mut seed = Document::new();
+    let mut pkg =
+        oxml_opc::OpcPackage::from_reader(std::io::Cursor::new(seed.to_bytes().unwrap())).unwrap();
+    let main_xml = format!(
+        concat!(
+            r#"<w:document xmlns:w="{W_NS}"><w:body>"#,
+            r#"<w:tbl><w:tr><w:tc><w:p>"#,
+            r#"<w:commentRangeStart w:id="0"/>"#,
+            r#"<w:commentRangeStart w:id="3"/>"#,
+            r#"<w:commentRangeStart w:id="4"/>"#,
+            r#"<w:r><w:t>Cell anchored thread</w:t></w:r>"#,
+            r#"<w:commentRangeEnd w:id="0"/><w:r><w:commentReference w:id="0"/></w:r>"#,
+            r#"<w:r><w:commentReference w:id="2"/></w:r>"#,
+            r#"<w:commentRangeEnd w:id="3"/>"#,
+            r#"<w:commentRangeEnd w:id="4"/><w:r><w:commentReference w:id="4"/></w:r>"#,
+            r#"</w:p></w:tc></w:tr></w:tbl>"#,
+            r#"</w:body></w:document>"#
+        ),
+        W_NS = W_NS
+    );
+    let comments_xml = format!(
+        concat!(
+            r#"<w:comments xmlns:w="{W_NS}" xmlns:w14="{W14}">"#,
+            r#"<w:comment w:id="0" w:author="Root"><w:p w14:paraId="10000000"><w:r><w:t>root</w:t></w:r></w:p></w:comment>"#,
+            r#"<w:comment w:id="1" w:author="M000"><w:p w14:paraId="10000001"><w:r><w:t>markerless</w:t></w:r></w:p></w:comment>"#,
+            r#"<w:comment w:id="2" w:author="M001"><w:p w14:paraId="10000002"><w:r><w:t>point</w:t></w:r></w:p></w:comment>"#,
+            r#"<w:comment w:id="3" w:author="M110"><w:p w14:paraId="10000003"><w:r><w:t>pair</w:t></w:r></w:p></w:comment>"#,
+            r#"<w:comment w:id="4" w:author="M111"><w:p w14:paraId="10000004"><w:r><w:t>full</w:t></w:r></w:p></w:comment>"#,
+            r#"</w:comments>"#
+        ),
+        W_NS = W_NS,
+        W14 = W14
+    );
+    let comments_ex_xml = format!(
+        concat!(
+            r#"<w15:commentsEx xmlns:w15="{W15}">"#,
+            r#"<w15:commentEx w15:paraId="10000000" w15:done="0"/>"#,
+            r#"<w15:commentEx w15:paraId="10000001" w15:paraIdParent="10000000" w15:done="0"/>"#,
+            r#"<w15:commentEx w15:paraId="10000002" w15:paraIdParent="10000000" w15:done="0"/>"#,
+            r#"<w15:commentEx w15:paraId="10000003" w15:paraIdParent="10000000" w15:done="0"/>"#,
+            r#"<w15:commentEx w15:paraId="10000004" w15:paraIdParent="10000000" w15:done="1"/>"#,
+            r#"</w15:commentsEx>"#
+        ),
+        W15 = W15
+    );
+    pkg.set_part("/word/document.xml", main_xml.into_bytes());
+    pkg.set_part("/word/comments.xml", comments_xml.into_bytes());
+    pkg.set_part("/word/commentsExtended.xml", comments_ex_xml.into_bytes());
+    pkg.content_types.add_override(
+        "/word/comments.xml",
+        "application/vnd.openxmlformats-officedocument.wordprocessingml.comments+xml",
+    );
+    pkg.content_types.add_override(
+        "/word/commentsExtended.xml",
+        "application/vnd.openxmlformats-officedocument.wordprocessingml.commentsExtended+xml",
+    );
+    let rels = pkg.get_or_create_part_rels("/word/document.xml");
+    rels.add(oxml_opc::relationship::rel_types::COMMENTS, "comments.xml");
+    rels.add(
+        "http://schemas.microsoft.com/office/2011/relationships/commentsExtended",
+        "commentsExtended.xml",
+    );
+    let source = Document::from_bytes(&fx374_package_bytes(&pkg)).unwrap();
+    source.validate_comment_ownership().unwrap();
+
+    // Native insert, append, and append_with_break all accept and preserve the four descendant shapes.
+    for op in Fx374NativeOp::all_three() {
+        let mut host = fx374_build_populated_host();
+        op.apply(&mut host, &source);
+        let reopened = Document::from_bytes(&host.to_bytes().unwrap()).unwrap();
+        reopened.validate_comment_ownership().unwrap();
+        let comments = reopened.comments();
+        assert_eq!(comments.len(), 6, "{op:?}: 1 host + 5 source comments");
+        let by_text = |text: &str| {
+            comments
+                .iter()
+                .find(|c| c.text() == text)
+                .unwrap_or_else(|| panic!("{op:?}: missing comment {text}"))
+        };
+        let root_id = by_text("root").id();
+        for reply_text in ["markerless", "point", "pair", "full"] {
+            assert_eq!(
+                by_text(reply_text).parent_id(),
+                Some(root_id),
+                "{op:?}: {reply_text} keeps root parent"
+            );
+        }
+        assert_eq!(by_text("full").resolved(), Some(true));
+        let saved_xml = reopened.part_xml("/word/document.xml").unwrap();
+        let m000_id = by_text("markerless").id();
+        let m001_id = by_text("point").id();
+        let m110_id = by_text("pair").id();
+        // Markerless reply must not have invented physical markers.
+        assert!(!saved_xml.contains(&format!(r#"w:commentRangeStart w:id="{m000_id}""#)));
+        assert!(!saved_xml.contains(&format!(r#"w:commentReference w:id="{m000_id}""#)));
+        // Point reply keeps reference only.
+        assert!(!saved_xml.contains(&format!(r#"w:commentRangeStart w:id="{m001_id}""#)));
+        assert!(saved_xml.contains(&format!(r#"w:commentReference w:id="{m001_id}""#)));
+        // Pair reply keeps range start/end without reference.
+        assert!(saved_xml.contains(&format!(r#"w:commentRangeStart w:id="{m110_id}""#)));
+        assert!(saved_xml.contains(&format!(r#"w:commentRangeEnd w:id="{m110_id}""#)));
+        assert!(!saved_xml.contains(&format!(r#"w:commentReference w:id="{m110_id}""#)));
+    }
+
+    // General import_fragment keeps its strict [1,1,1] refusal on partial imported anchors.
+    let mut general_host = fx374_build_populated_host();
+    let host_before = general_host.to_bytes().unwrap();
+    let start = source.direct_body_item_location(0).unwrap().unwrap();
+    let end = ContentLocation::end(start.story().clone());
+    let fragment = DocumentFragment::from_range(&source, &start, &end, false).unwrap();
+    let dest = general_host.direct_body_item_location(0).unwrap().unwrap();
+    let err = general_host
+        .import_fragment(
+            &dest,
+            &fragment,
+            FragmentConflictPolicy::for_insert_document(None),
+        )
+        .unwrap_err();
+    assert!(
+        err.to_string()
+            .contains("document fragment comment ownership is incomplete or ambiguous"),
+        "unexpected general error: {err}"
+    );
+    assert_eq!(general_host.to_bytes().unwrap(), host_before);
+}
+
+#[test]
+fn fx374_native_insert_append_and_break_refuse_modern_comments_and_unselected_markers_atomically() {
+    const CID_REL: &str = "http://schemas.microsoft.com/office/2016/09/relationships/commentsIds";
+    const EXT_REL: &str =
+        "http://schemas.microsoft.com/office/2018/08/relationships/commentsExtensible";
+    const W16CID: &str = "http://schemas.microsoft.com/office/word/2016/wordml/cid";
+    const W16CEX: &str = "http://schemas.microsoft.com/office/word/2018/wordml/cex";
+
+    // Helper: add commentsIds (and optionally commentsExtensible) referencing a comment's paraId.
+    let make_modern_source = |with_extensible: bool, selected: bool| -> Document {
+        let mut src = Document::new();
+        src.add_paragraph("Modern comment body.");
+        let cid = src
+            .add_comment_on_text("Modern", 0, "Mod", None, "modern body note", None)
+            .unwrap();
+        let bytes = src.to_bytes().unwrap();
+        let mut pkg = oxml_opc::OpcPackage::from_reader(std::io::Cursor::new(bytes)).unwrap();
+        let comments_xml =
+            String::from_utf8(pkg.get_part("/word/comments.xml").unwrap().to_vec()).unwrap();
+        let marker = r#"w14:paraId=""#;
+        let at = comments_xml.find(marker).unwrap() + marker.len();
+        let para_id = &comments_xml[at..at + 8];
+        let target_para = if selected {
+            para_id.to_owned()
+        } else {
+            // Put a second unselected comment in comments.xml anchored in the excluded final header.
+            let extra = format!(
+                r#"<w:comment w:id="{}" w:author="Unselected"><w:p w14:paraId="DEADBEEF"><w:r><w:t>unselected</w:t></w:r></w:p></w:comment></w:comments>"#,
+                cid + 1
+            );
+            let updated_comments = comments_xml.replacen("</w:comments>", &extra, 1);
+            pkg.set_part("/word/comments.xml", updated_comments.into_bytes());
+            let hdr_xml = format!(
+                r#"<w:hdr xmlns:w="{W_NS}"><w:p><w:commentRangeStart w:id="{}"/><w:r><w:t>hdr</w:t></w:r><w:commentRangeEnd w:id="{}"/><w:r><w:commentReference w:id="{}"/></w:r></w:p></w:hdr>"#,
+                cid + 1,
+                cid + 1,
+                cid + 1
+            );
+            pkg.set_part("/word/header1.xml", hdr_xml.into_bytes());
+            pkg.content_types.add_override(
+                "/word/header1.xml",
+                "application/vnd.openxmlformats-officedocument.wordprocessingml.header+xml",
+            );
+            let hdr_rel = pkg
+                .get_or_create_part_rels("/word/document.xml")
+                .add(oxml_opc::relationship::rel_types::HEADER, "header1.xml");
+            let main =
+                String::from_utf8(pkg.get_part("/word/document.xml").unwrap().to_vec()).unwrap();
+            let patched = main.replacen(
+                "</w:body>",
+                &format!(r#"<w:sectPr><w:headerReference w:type="default" r:id="{hdr_rel}"/></w:sectPr></w:body>"#),
+                1,
+            );
+            pkg.set_part("/word/document.xml", patched.into_bytes());
+            "DEADBEEF".to_owned()
+        };
+        let ids_xml = format!(
+            r#"<w16cid:commentsIds xmlns:w16cid="{W16CID}"><w16cid:commentId w16cid:paraId="{target_para}" w16cid:durableId="12345678"/></w16cid:commentsIds>"#
+        );
+        pkg.set_part("/word/commentsIds.xml", ids_xml.into_bytes());
+        pkg.content_types.add_override(
+            "/word/commentsIds.xml",
+            "application/vnd.ms-word.commentsIds+xml",
+        );
+        pkg.get_or_create_part_rels("/word/document.xml")
+            .add(CID_REL, "commentsIds.xml");
+        if with_extensible {
+            let ext_xml = format!(
+                r#"<w16cex:commentsExtensible xmlns:w16cex="{W16CEX}"><w16cex:commentExtensible w16cex:durableId="12345678" w16cex:dateUtc="2026-12-01T12:00:00Z"/></w16cex:commentsExtensible>"#
+            );
+            pkg.set_part("/word/commentsExtensible.xml", ext_xml.into_bytes());
+            pkg.content_types.add_override(
+                "/word/commentsExtensible.xml",
+                "application/vnd.ms-word.commentsExtensible+xml",
+            );
+            pkg.get_or_create_part_rels("/word/document.xml")
+                .add(EXT_REL, "commentsExtensible.xml");
+        }
+        Document::from_bytes(&fx374_package_bytes(&pkg)).unwrap()
+    };
+
+    // 1. Selected commentsIds and selected commentsIds+commentsExtensible refuse atomically in Native modes.
+    for with_ext in [false, true] {
+        let mut modern_source = make_modern_source(with_ext, true);
+        let source_before = modern_source.to_bytes().unwrap();
+        for op in Fx374NativeOp::all_three() {
+            let mut host = fx374_build_populated_host();
+            let host_before = host.to_bytes().unwrap();
+            let count_before = host.content_count();
+            let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+                op.apply(&mut host, &modern_source);
+            }));
+            let msg = fx374_panic_message(result.expect_err("selected modern comment must refuse"));
+            assert!(msg.contains(op.expect_prefix()), "{op:?}: {msg}");
+            assert!(
+                msg.contains("native document fragment selected comment companion is unsupported:"),
+                "{op:?}: {msg}"
+            );
+            assert_eq!(
+                host.content_count(),
+                count_before,
+                "{op:?}: no leaked break/items"
+            );
+            assert_eq!(
+                host.to_bytes().unwrap(),
+                host_before,
+                "{op:?}: host unchanged"
+            );
+            assert_eq!(
+                modern_source.to_bytes().unwrap(),
+                source_before,
+                "{op:?}: source unchanged"
+            );
+        }
+
+        // Positive control: General import_fragment still transports full [1,1,1] modern comments (F-X381).
+        let mut general_host = fx374_build_populated_host();
+        let start = modern_source.direct_body_item_location(0).unwrap().unwrap();
+        let end = ContentLocation::end(start.story().clone());
+        let fragment = DocumentFragment::from_range(&modern_source, &start, &end, false).unwrap();
+        let dest = general_host.direct_body_item_location(0).unwrap().unwrap();
+        general_host
+            .import_fragment(
+                &dest,
+                &fragment,
+                FragmentConflictPolicy::for_insert_document(None),
+            )
+            .expect("General modern comment transport remains intact");
+        let saved_pkg = oxml_opc::OpcPackage::from_reader(std::io::Cursor::new(
+            general_host.to_bytes().unwrap(),
+        ))
+        .unwrap();
+        assert!(saved_pkg.contains_part("/word/commentsIds.xml"));
+    }
+
+    // 2. Positive control: unrelated modern entries for an unselected comment do NOT block Native modes.
+    let unrelated_modern = make_modern_source(false, false);
+    for op in Fx374NativeOp::all_three() {
+        let mut host = fx374_build_populated_host();
+        op.apply(&mut host, &unrelated_modern);
+        let saved = host.to_bytes().unwrap();
+        let out_pkg = oxml_opc::OpcPackage::from_reader(std::io::Cursor::new(&saved)).unwrap();
+        assert!(
+            !out_pkg.contains_part("/word/commentsIds.xml"),
+            "{op:?}: unrelated modern part must not be copied"
+        );
+        assert_eq!(
+            host.comments().len(),
+            2,
+            "{op:?}: host + selected legacy comment"
+        );
+    }
+
+    // 3. Selected thread with a reply anchored in an UNSELECTED final header must refuse atomically.
+    let mut unselected_reply_src = Document::new();
+    unselected_reply_src.add_paragraph("Root in body.");
+    let root_id = unselected_reply_src
+        .add_comment_on_text("Root", 0, "A", None, "root", None)
+        .unwrap();
+    let reply_id = unselected_reply_src
+        .reply_to_with_initials(root_id, "B", None, "reply in unselected hdr", None)
+        .unwrap();
+    let mut pkg = oxml_opc::OpcPackage::from_reader(std::io::Cursor::new(
+        unselected_reply_src.to_bytes().unwrap(),
+    ))
+    .unwrap();
+    let hdr_xml = format!(
+        r#"<w:hdr xmlns:w="{W_NS}"><w:p><w:commentRangeStart w:id="{reply_id}"/><w:r><w:t>hdr</w:t></w:r><w:commentRangeEnd w:id="{reply_id}"/><w:r><w:commentReference w:id="{reply_id}"/></w:r></w:p></w:hdr>"#
+    );
+    pkg.set_part("/word/header1.xml", hdr_xml.into_bytes());
+    pkg.content_types.add_override(
+        "/word/header1.xml",
+        "application/vnd.openxmlformats-officedocument.wordprocessingml.header+xml",
+    );
+    let hdr_rel = pkg
+        .get_or_create_part_rels("/word/document.xml")
+        .add(oxml_opc::relationship::rel_types::HEADER, "header1.xml");
+    let main = String::from_utf8(pkg.get_part("/word/document.xml").unwrap().to_vec()).unwrap();
+    // Move the reply's markers out of the body so it is anchored solely in the unselected final header.
+    let main = main
+        .replace(&format!(r#"<w:commentRangeStart w:id="{reply_id}"/>"#), "")
+        .replace(&format!(r#"<w:commentRangeEnd w:id="{reply_id}"/>"#), "")
+        .replace(
+            &format!(r#"<w:r><w:commentReference w:id="{reply_id}"/></w:r>"#),
+            "",
+        );
+    let patched = main.replacen(
+        "</w:body>",
+        &format!(r#"<w:sectPr><w:headerReference w:type="default" r:id="{hdr_rel}"/></w:sectPr></w:body>"#),
+        1,
+    );
+    pkg.set_part("/word/document.xml", patched.into_bytes());
+    let unselected_reply_src = Document::from_bytes(&fx374_package_bytes(&pkg)).unwrap();
+    for op in Fx374NativeOp::all_three() {
+        let mut host = fx374_build_populated_host();
+        let host_before = host.to_bytes().unwrap();
+        let count_before = host.content_count();
+        let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            op.apply(&mut host, &unselected_reply_src);
+        }));
+        let msg = fx374_panic_message(result.expect_err("reply in unselected header must refuse"));
+        assert!(msg.contains(op.expect_prefix()), "{op:?}: {msg}");
+        assert!(
+            msg.contains("physical markers outside the transported owner union"),
+            "{op:?}: {msg}"
+        );
+        assert_eq!(host.content_count(), count_before);
+        assert_eq!(host.to_bytes().unwrap(), host_before);
+    }
+
+    // 4. Missing footnote definition refuses atomically with no leaked section break.
+    let mut missing_fn_src = Document::new();
+    missing_fn_src
+        .add_paragraph("Dangling note")
+        .add_footnote_ref(99);
+    for op in Fx374NativeOp::all_three() {
+        let mut host = fx374_build_populated_host();
+        let host_before = host.to_bytes().unwrap();
+        let count_before = host.content_count();
+        let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            op.apply(&mut host, &missing_fn_src);
+        }));
+        let msg = fx374_panic_message(result.expect_err("missing footnote must refuse"));
+        assert!(msg.contains(op.expect_prefix()), "{op:?}: {msg}");
+        assert_eq!(host.content_count(), count_before);
+        assert_eq!(host.to_bytes().unwrap(), host_before);
+    }
+}
+
+#[test]
+fn fx374_native_insert_versus_append_style_numbering_empty_and_priority_contracts() {
+    // Build destination and source with colliding style ID "SharedBody" (different definitions)
+    // and a source-only style "SourceOnlyStyle".
+    let make_styled_host = || {
+        let mut host = Document::new();
+        host.add_style(
+            StyleBuilder::paragraph("SharedBody", "Shared Body")
+                .font("Georgia")
+                .size(11.0),
+        )
+        .unwrap();
+        host.add_paragraph("Host paragraph").set_style("SharedBody");
+        host
+    };
+    let mut source = Document::new();
+    source
+        .add_style(
+            StyleBuilder::paragraph("SharedBody", "Shared Body")
+                .font("Courier New")
+                .size(14.0),
+        )
+        .unwrap();
+    source
+        .add_style(StyleBuilder::paragraph("SourceOnlyStyle", "Source Only Style").font("Verdana"))
+        .unwrap();
+    let active_list = source.add_list_definition(&[ListLevel::decimal()]);
+    let _unused_list = source.add_list_definition(&[ListLevel::bullet()]);
+    source
+        .add_paragraph("Source shared styled")
+        .set_style("SharedBody");
+    source
+        .add_paragraph("Source unique styled")
+        .set_style("SourceOnlyStyle");
+    source
+        .add_paragraph("Source list item")
+        .set_numbering(active_list, 0);
+
+    // 1. insert_document renames conflicting same-ID style to preserve source formatting.
+    let mut inserted = make_styled_host();
+    inserted.insert_document(usize::MAX, &source);
+    assert!(
+        inserted
+            .styles()
+            .iter()
+            .any(|s| s.style_id() == "SharedBodyMerge1"),
+        "insert_document must rename conflicting style"
+    );
+    assert!(
+        inserted
+            .styles()
+            .iter()
+            .any(|s| s.style_id() == "SourceOnlyStyle"),
+        "insert_document must import absent style"
+    );
+
+    // 2. append and append_with_break keep destination-wins styles (no rename) and add absent styles.
+    for op in [
+        Fx374NativeOp::Append,
+        Fx374NativeOp::AppendBreak(rdocx::SectionBreak::NextPage),
+    ] {
+        let mut appended = make_styled_host();
+        op.apply(&mut appended, &source);
+        assert!(
+            !appended
+                .styles()
+                .iter()
+                .any(|s| s.style_id() == "SharedBodyMerge1"),
+            "{op:?}: append must keep destination-wins style without renaming"
+        );
+        let styles = appended.styles();
+        let shared = styles
+            .iter()
+            .find(|s| s.style_id() == "SharedBody")
+            .unwrap();
+        assert_eq!(
+            shared
+                .run_properties()
+                .and_then(|r| r.font_ascii.as_deref()),
+            Some("Georgia"),
+            "{op:?}: destination SharedBody definition must win"
+        );
+        assert!(
+            appended
+                .styles()
+                .iter()
+                .any(|s| s.style_id() == "SourceOnlyStyle"),
+            "{op:?}: append must add absent source styles"
+        );
+        // Successive append allocates a distinct list instance.
+        let before_nums = appended.numbering_definitions().len();
+        op.apply(&mut appended, &source);
+        let after_nums = appended.numbering_definitions().len();
+        assert!(
+            after_nums > before_nums,
+            "{op:?}: successive append must allocate distinct numbering instance"
+        );
+    }
+
+    // 3. Combined conflicting style graph in append must fail BEFORE companion work (old priority).
+    let mut conflict_host = Document::new();
+    conflict_host.add_paragraph("Host default");
+    let mut conflict_source = Document::new();
+    conflict_source
+        .add_style(StyleBuilder::paragraph("SourceDefault", "Source Default"))
+        .unwrap();
+    conflict_source
+        .set_default_style(StyleType::Paragraph, "SourceDefault")
+        .unwrap();
+    // Also inject a broken footnote ref to confirm style graph conflict still fails FIRST!
+    conflict_source
+        .add_paragraph("Source conflicting default + broken note")
+        .add_footnote_ref(77);
+    for op in [
+        Fx374NativeOp::Append,
+        Fx374NativeOp::AppendBreak(rdocx::SectionBreak::Continuous),
+    ] {
+        let mut host = Document::from_bytes(&conflict_host.to_bytes().unwrap()).unwrap();
+        let before = host.to_bytes().unwrap();
+        let count_before = host.content_count();
+        let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            op.apply(&mut host, &conflict_source);
+        }));
+        let msg = fx374_panic_message(result.expect_err("conflicting style graph must fail"));
+        assert!(msg.contains(op.expect_prefix()), "{op:?}: {msg}");
+        assert!(
+            msg.to_lowercase().contains("default") || msg.to_lowercase().contains("style"),
+            "{op:?}: old mandatory style graph error must win over companion error: {msg}"
+        );
+        assert_eq!(host.content_count(), count_before);
+        assert_eq!(host.to_bytes().unwrap(), before);
+    }
+
+    // 4. Empty source semantics: insert_document is no-op; append_with_break still adds the break.
+    let empty_src = Document::new();
+    let mut host_insert = make_styled_host();
+    let before_insert = host_insert.to_bytes().unwrap();
+    host_insert.insert_document(0, &empty_src);
+    assert_eq!(host_insert.to_bytes().unwrap(), before_insert);
+
+    let mut host_break = make_styled_host();
+    let count_before = host_break.content_count();
+    host_break.append_with_break(&empty_src, rdocx::SectionBreak::NextPage);
+    assert_eq!(
+        host_break.content_count(),
+        count_before + 1,
+        "append_with_break on empty source retains its section break paragraph"
+    );
+}
+
+#[test]
+fn fx374_comment_entry_context_preserves_inherited_mc_ignorable_and_refuses_opaque_root() {
+    const W14: &str = "http://schemas.microsoft.com/office/word/2010/wordml";
+    const W15: &str = "http://schemas.microsoft.com/office/word/2012/wordml";
+    const MC: &str = "http://schemas.openxmlformats.org/markup-compatibility/2006";
+
+    let build_source = |opaque_root_attr: &str| {
+        let mut seed = Document::new();
+        let mut pkg =
+            oxml_opc::OpcPackage::from_reader(std::io::Cursor::new(seed.to_bytes().unwrap()))
+                .unwrap();
+        let main = format!(
+            r#"<w:document xmlns:w="{W_NS}"><w:body><w:p><w:commentRangeStart w:id="0"/><w:r><w:t>Context target</w:t></w:r><w:commentRangeEnd w:id="0"/><w:r><w:commentReference w:id="0"/></w:r></w:p></w:body></w:document>"#
+        );
+        let comments = format!(
+            r#"<w:comments xmlns:w="{W_NS}" xmlns:w14="{W14}" xmlns:x="urn:fx374-ext" xmlns:mc="{MC}" mc:Ignorable="x"{opaque_root_attr}><w:comment w:id="0" w:author="Ctx"><w:p w14:paraId="00AA11BB"><w:r><w:t>ctx body</w:t></w:r><x:keep x:role="exact"/></w:p></w:comment></w:comments>"#
+        );
+        let comments_ex = format!(
+            r#"<w15:commentsEx xmlns:w15="{W15}" xmlns:x="urn:fx374-ext" xmlns:mc="{MC}" mc:Ignorable="x"><w15:commentEx w15:paraId="00AA11BB" w15:done="0" x:keep="exact"/></w15:commentsEx>"#
+        );
+        pkg.set_part("/word/document.xml", main.into_bytes());
+        pkg.set_part("/word/comments.xml", comments.into_bytes());
+        pkg.set_part("/word/commentsExtended.xml", comments_ex.into_bytes());
+        pkg.content_types.add_override(
+            "/word/comments.xml",
+            "application/vnd.openxmlformats-officedocument.wordprocessingml.comments+xml",
+        );
+        pkg.content_types.add_override(
+            "/word/commentsExtended.xml",
+            "application/vnd.openxmlformats-officedocument.wordprocessingml.commentsExtended+xml",
+        );
+        let rels = pkg.get_or_create_part_rels("/word/document.xml");
+        rels.add(oxml_opc::relationship::rel_types::COMMENTS, "comments.xml");
+        rels.add(
+            "http://schemas.microsoft.com/office/2011/relationships/commentsExtended",
+            "commentsExtended.xml",
+        );
+        Document::from_bytes(&fx374_package_bytes(&pkg)).unwrap()
+    };
+
+    // Valid inherited MC Ignorable grant survives onto entries across all 3 Native ops + reopen.
+    let valid_src = build_source("");
+    for op in Fx374NativeOp::all_three() {
+        let mut host = Document::new();
+        host.add_paragraph("Empty host");
+        op.apply(&mut host, &valid_src);
+        let saved = host.to_bytes().unwrap();
+        let reopened = Document::from_bytes(&saved).unwrap();
+        reopened.validate_comment_ownership().unwrap();
+        let comments_xml = reopened.part_xml("/word/comments.xml").unwrap();
+        let ext_xml = reopened.part_xml("/word/commentsExtended.xml").unwrap();
+        assert!(
+            comments_xml.contains("urn:fx374-ext") && comments_xml.contains("mc:Ignorable"),
+            "{op:?}: normal comment must inherit mc:Ignorable context: {comments_xml}"
+        );
+        assert!(
+            comments_xml.contains(r#"<x:keep x:role="exact""#),
+            "{op:?}: opaque normal comment payload must survive: {comments_xml}"
+        );
+        assert!(
+            ext_xml.contains("urn:fx374-ext")
+                && ext_xml.contains("mc:Ignorable")
+                && ext_xml.contains(r#"x:keep="exact""#),
+            "{op:?}: extended comment must inherit mc:Ignorable context and payload: {ext_xml}"
+        );
+    }
+
+    // Opaque non-MC root attribute on comments.xml refuses atomically in Native modes.
+    let opaque_root_src = build_source(r#" x:rootPayload="forbidden""#);
+    for op in Fx374NativeOp::all_three() {
+        let mut host = fx374_build_populated_host();
+        let before = host.to_bytes().unwrap();
+        let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            op.apply(&mut host, &opaque_root_src);
+        }));
+        let msg = fx374_panic_message(result.expect_err("opaque root attribute must refuse"));
+        assert!(msg.contains(op.expect_prefix()), "{op:?}: {msg}");
+        assert!(
+            msg.contains("native document fragment selected comment companion is unsupported:"),
+            "{op:?}: {msg}"
+        );
+        assert_eq!(host.to_bytes().unwrap(), before);
+    }
+}
+
+#[test]
+fn fx374_native_insert_append_and_break_remap_selected_header_footer_comments_notes_and_styles() {
+    // Source with body comment root, a reply anchored in a selected internal header,
+    // a footnote referenced from that selected header, and a header-only paragraph style.
+    let mut source = Document::new();
+    source
+        .add_style(
+            StyleBuilder::paragraph("HfOnlyStyle", "Header Only Style")
+                .font("Palatino")
+                .size(9.5),
+        )
+        .unwrap();
+    source.add_paragraph("Body root target.");
+    let root_id = source
+        .add_comment_on_text("Body", 0, "RootAuth", None, "body root comment", None)
+        .unwrap();
+    let reply_id = source
+        .reply_to_with_initials(root_id, "HdrAuth", None, "header reply comment", None)
+        .unwrap();
+    let hf_fn = source.add_footnote("Header-only selected footnote");
+    let mut pkg =
+        oxml_opc::OpcPackage::from_reader(std::io::Cursor::new(source.to_bytes().unwrap()))
+            .unwrap();
+    let hdr_xml = format!(
+        concat!(
+            r#"<w:hdr xmlns:w="{W_NS}"><w:p><w:pPr><w:pStyle w:val="HfOnlyStyle"/></w:pPr>"#,
+            r#"<w:commentRangeStart w:id="{reply_id}"/><w:r><w:t>FX374_HDR_REPLY</w:t></w:r>"#,
+            r#"<w:commentRangeEnd w:id="{reply_id}"/><w:r><w:commentReference w:id="{reply_id}"/></w:r>"#,
+            r#"<w:r><w:footnoteReference w:id="{hf_fn}"/></w:r>"#,
+            r#"</w:p></w:hdr>"#
+        ),
+        W_NS = W_NS,
+        reply_id = reply_id,
+        hf_fn = hf_fn
+    );
+    pkg.set_part("/word/header1.xml", hdr_xml.into_bytes());
+    pkg.content_types.add_override(
+        "/word/header1.xml",
+        "application/vnd.openxmlformats-officedocument.wordprocessingml.header+xml",
+    );
+    let hdr_rel = pkg
+        .get_or_create_part_rels("/word/document.xml")
+        .add(oxml_opc::relationship::rel_types::HEADER, "header1.xml");
+    let main = String::from_utf8(pkg.get_part("/word/document.xml").unwrap().to_vec()).unwrap();
+    // Move reply_id markers out of body so reply_id is anchored solely in the selected internal header.
+    let main = main
+        .replace(&format!(r#"<w:commentRangeStart w:id="{reply_id}"/>"#), "")
+        .replace(&format!(r#"<w:commentRangeEnd w:id="{reply_id}"/>"#), "")
+        .replace(
+            &format!(r#"<w:r><w:commentReference w:id="{reply_id}"/></w:r>"#),
+            "",
+        );
+    let internal_break = format!(
+        r#"<w:p><w:pPr><w:sectPr><w:headerReference w:type="default" r:id="{hdr_rel}"/></w:sectPr></w:pPr><w:r><w:t>Section owner</w:t></w:r></w:p>"#
+    );
+    let patched_main = if let Some(idx) = main.rfind("<w:sectPr") {
+        format!("{}{internal_break}{}", &main[..idx], &main[idx..])
+    } else {
+        main.replacen("</w:body>", &format!("{internal_break}</w:body>"), 1)
+    };
+    pkg.set_part("/word/document.xml", patched_main.into_bytes());
+    let source = Document::from_bytes(&fx374_package_bytes(&pkg)).unwrap();
+    source.validate_comment_ownership().unwrap();
+
+    for op in Fx374NativeOp::all_three() {
+        let mut host = fx374_build_populated_host();
+        op.apply(&mut host, &source);
+        let saved = host.to_bytes().unwrap();
+        let reopened = Document::from_bytes(&saved).unwrap();
+        reopened.validate_comment_ownership().unwrap();
+        let report = reopened.validate().unwrap();
+        assert!(
+            report.is_valid(),
+            "{op:?}: validation findings: {:?}",
+            report.findings
+        );
+        // Host comment + body root + header reply = 3 comments.
+        let comments = reopened.comments();
+        assert_eq!(comments.len(), 3, "{op:?}: total comments");
+        let copied_root = comments
+            .iter()
+            .find(|c| c.text() == "body root comment")
+            .unwrap();
+        let copied_reply = comments
+            .iter()
+            .find(|c| c.text() == "header reply comment")
+            .unwrap();
+        assert_eq!(copied_reply.parent_id(), Some(copied_root.id()));
+        // Header-only footnote must be imported alongside host footnote.
+        let footnotes = reopened.footnotes();
+        assert!(
+            footnotes
+                .iter()
+                .any(|(_, text)| text.contains("Header-only selected footnote")),
+            "{op:?}: header-only footnote must be imported"
+        );
+        // Header-only style must be imported (F-X380 provider closure).
+        assert!(
+            reopened
+                .styles()
+                .iter()
+                .any(|s| s.style_id() == "HfOnlyStyle"),
+            "{op:?}: header-only style must be imported"
+        );
+    }
+}
+
+#[test]
+fn fx374_unsaved_destination_with_headers_and_images_keeps_valid_relationships_across_native_import()
+ {
+    let png = fx374_minimal_png();
+    let mut source = Document::new();
+    source.add_paragraph("Merged from another document.");
+
+    for op in Fx374NativeOp::all_three() {
+        // Fresh unsaved destination with headers, footers, background image and inline picture.
+        let mut destination = Document::new();
+        destination.set_different_first_page(true);
+        destination.set_first_page_header("First Header");
+        destination.set_first_page_footer("First Footer");
+        destination.set_header("Default Header");
+        destination.set_footer("Default Footer");
+        destination.add_background_image(&png, "bg.png");
+        destination.add_paragraph("Body before picture");
+        destination.add_picture(&png, "inline.png", Length::inches(1.0), Length::inches(0.5));
+
+        op.apply(&mut destination, &source);
+
+        let saved = destination.to_bytes().unwrap();
+        let reopened = Document::from_bytes(&saved).unwrap();
+        let report = reopened.validate().unwrap();
+        assert!(
+            report.is_valid(),
+            "{op:?}: validation findings after unsaved import: {:?}",
+            report.findings
+        );
+        // Every blip r:embed must resolve to an image relationship and every header/footer ref
+        // must resolve to its matching header/footer relationship (no post-canonicalization drift).
+        let pkg = oxml_opc::OpcPackage::from_reader(std::io::Cursor::new(&saved)).unwrap();
+        let main = String::from_utf8(pkg.get_part("/word/document.xml").unwrap().to_vec()).unwrap();
+        let rels = pkg.get_part_rels("/word/document.xml").unwrap();
+        for (marker, expected_type) in [
+            (r#"r:embed=""#, oxml_opc::relationship::rel_types::IMAGE),
+            (
+                r#"<w:headerReference "#,
+                oxml_opc::relationship::rel_types::HEADER,
+            ),
+            (
+                r#"<w:footerReference "#,
+                oxml_opc::relationship::rel_types::FOOTER,
+            ),
+        ] {
+            let mut offset = 0;
+            let mut matched = 0usize;
+            while let Some(pos) = main[offset..].find(marker) {
+                let start = offset + pos;
+                let rid_key = if marker.contains("embed") {
+                    r#"r:embed=""#
+                } else {
+                    r#"r:id=""#
+                };
+                let rid_pos = main[start..].find(rid_key).unwrap() + start + rid_key.len();
+                let rid_end = main[rid_pos..].find('"').unwrap() + rid_pos;
+                let rid = &main[rid_pos..rid_end];
+                let rel = rels
+                    .get_by_id(rid)
+                    .unwrap_or_else(|| panic!("{op:?}: missing relationship {rid}"));
+                assert_eq!(
+                    rel.rel_type, expected_type,
+                    "{op:?}: {marker} {rid} resolved to wrong type {}",
+                    rel.rel_type
+                );
+                matched += 1;
+                offset = rid_end + 1;
+            }
+            assert!(matched >= 2, "{op:?}: expected at least 2 {marker} entries");
+        }
+    }
+}

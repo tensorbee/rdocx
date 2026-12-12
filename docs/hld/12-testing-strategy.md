@@ -6733,3 +6733,40 @@ paragraph preservation, callback failure atomicity with clean retry, and rich
 mail-merge body metadata retention. Later downstream consumer composition
 (F-X352 with F-X339, F-X338 text-box callers, F-X362 terminals) and final
 integrated verification riders remain separate gates.
+
+## Native document insertion and append companion regression gates
+
+Native companion ownership regressions live in `crates/rdocx/tests/regression_test.rs`
+(`fx374_*`) and `crates/rdocx/src/comments.rs` (`fx374_shared_comment_entry_context_preserves_resolved_grants`).
+They exercise all three public Native entry points (`Document::insert_document`,
+`Document::append` and `Document::append_with_break` across every `SectionBreak`
+variant) with populated colliding destinations, successive imports, save/reopen
+and `Document::validate()` plus `Document::validate_comment_ownership()`.
+
+- **Comments, replies and notes**: single root comments, multi-level sibling and
+  transitive reply trees with resolved state, body footnotes and endnotes,
+  unreferenced footnote and source final-section header exclusion sentinels, and
+  byte-identical source custody.
+- **Media, hyperlinks and selected headers/footers**: embedded PNG transport,
+  external hyperlink preservation, and internal section headers/footers carrying
+  remapped comment replies, header-only footnotes and header-only styles via the
+  completed F-X378 and F-X380 providers.
+- **Imported comment cardinalities versus General policy**: table-cell threads
+  combining `[0,0,0]`, `[0,0,1]`, `[1,1,0]` and `[1,1,1]` descendants succeed in
+  all three Native callers without inventing physical markers, while General
+  `import_fragment` keeps its strict atomic refusal on the same partial source.
+- **Atomic refusals and caller boundaries**: selected `commentsIds` and
+  `commentsExtensible` entries, replies anchored in unselected final headers,
+  missing note definitions, opaque comment root attributes and conflicting append
+  style graphs panic with exact staged prefixes and leave destination bytes,
+  item counts and source bytes unchanged with no leaked section break. Unrelated
+  modern entries and General modern comment transport remain unaffected positive
+  controls.
+- **Style, numbering, empty and entry-context contracts**: `insert_document`
+  style renaming and clamped indexing versus `append` destination-wins style
+  merging, old style-graph error priority, distinct successive list instances,
+  empty-source rules and inherited `mc:Ignorable` grants on normal and extended
+  comment entries.
+
+Final integrated verification riders (schema, Word native qualification, full
+Python binding checks, hash harness and CI) remain separate sprint-level gates.
