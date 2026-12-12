@@ -4196,3 +4196,45 @@ reported. Both full public files retain all ten edits, their controls and
 separate open and save. The existing quiet F285 and F286 rules apply to
 deciding measurements. The historical failures and the pre-performance
 reference each remain identifiable in final reporting.
+
+### Ordinary release observations and proposed preservation controls
+
+On sprint prefix `47ba01602`, all ten original edits completed on both
+Issue 455 files using the isolated release wheel. Its SHA256 is
+`2065db5e679ba9996778f53240612364526bfb6e5d7ae893879fc0770f395219`.
+The 20 edited outputs and both no-edit saves were compared against the
+corresponding input. Creative preserved every unrelated subtree. Each
+Taylor edit changed the original bold value `0` to `false` on 18 runs
+and 17 paragraph marks across nine untouched body children. Four edits
+also reordered the section in body child 9. The affected calls were
+`Table.add_row`, `Paragraph.replace_xml`, `Document.remove_content`
+and `Document.add_footnote`. The change moved header rId12 ahead of
+footer rId11. Both no-edit saves retained the original values and order.
+The existing progress note records the complete comparison and digest.
+
+Qualify the two producer repairs independently before considering timings.
+
+- At the run-property reader, distinguish the winning Word bold attribute
+  from an earlier duplicate or a foreign attribute. Exercise an unchanged
+  imported run, an imported paragraph mark, a new run authored with false,
+  a changed value and a cleared value. Include a run created by
+  `Paragraph::add_run_inheriting_mark` from the imported mark. The mark
+  retains its spelling while the newly authored run follows the existing
+  typed writer. Verify emitted ranges on retained Field and Styles paths,
+  aliases, and additional authored attributes. Preserve the current Field
+  result replacement behavior for opaque properties. Keep the public
+  `CT_RPr` construction and mutation surfaces compatible.
+- On both XML-splice routes, identify the section in an actual copied
+  prefix or suffix and its physical owner after the staged read. On the
+  other two routes, check the staging clone's owner and its final installed
+  package. Inspect the staged bytes and the subsequent ordinary save. A
+  successful getter after reopening cannot demonstrate preserved ordering.
+  Keep the existing canonical order in proofs, including the ordinary
+  record refusal in `q3974_ordinary_record_is_refused_by_canonical_proofs`.
+  Cover stale, moved, duplicate and equal-but-replaced owners.
+
+Before implementing either repair, establish the actual dispatch and work
+for the insert and append controls on both inputs. The source review must
+identify how the proposed writer recognizes the physical owner, how edits
+and copies retire its eligibility, and the exact extra work on each route.
+The draft's pre-performance reference and latency decisions remain open.
