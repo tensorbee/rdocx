@@ -963,7 +963,7 @@ HLD14 contract before adopting contributor changes.
 
 | F-X373 | Persist compatibility child leases before observation and qualify graceful cleanup | S96.1 | S | done |
 
-| F-X374 | Preserve companion ownership in Native document insertion | S96.2 | L | pending |
+| F-X374 | Preserve companion ownership in Native document insertion | S96.2 | L | done |
 
 | F-X375 | Preserve row boundary XML through span and omission edits | S96.1 | M | done |
 

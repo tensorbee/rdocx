@@ -46,8 +46,8 @@ pub use rdocx_oxml::text::{
 };
 
 use crate::document::{
-    DocumentIdentifiers, FragmentConflictPolicy, StoryKind, prepare_physical_story_projection,
-    uniquify_drawing_ids_in_xml,
+    DocumentIdentifiers, FragmentConflictPolicy, FragmentImportCaller, StoryKind,
+    prepare_physical_story_projection, uniquify_drawing_ids_in_xml,
 };
 use crate::{Document, Error, Result, style};
 
@@ -6525,19 +6525,13 @@ fn import_fragment_content_with_state(
         let original = fragment.package.get_part(&part).unwrap().to_vec();
         fragment.package.set_part(&part, original);
     }
+    let native_comment_source =
+        (policy.caller != FragmentImportCaller::General).then(|| fragment.clone_for_staging());
     let original_inputs =
         retain_fragment_original_inputs(&fragment, fragment_sources.as_ref(), decoded_main);
-    prune_document_fragment_dependencies(
-        &mut fragment,
-        &dependency_source,
-        !policy.native_body_only(),
-    )?;
+    prune_document_fragment_dependencies(&mut fragment, &dependency_source, true)?;
     let mut fragment_identity_values = body_identity_values(&fragment_xml)?;
-    for companion in if policy.native_body_only() {
-        Vec::new()
-    } else {
-        fragment_dependency_companions(&fragment, &dependency_source)?
-    } {
+    for companion in fragment_dependency_companions(&fragment, &dependency_source)? {
         for id in body_identity_values(&wrap_fragment_companion(&companion))?.comment_ids {
             if !fragment_identity_values.comment_ids.contains(&id) {
                 fragment_identity_values.comment_ids.push(id);
@@ -6579,60 +6573,69 @@ fn import_fragment_content_with_state(
         }
     }
     let mut paired_comment = None;
-    validate_fragment_identity_ownership(&fragment_identity_values, |id| {
-        paired_comment = comment_selection.and_then(|selection| {
-            original_inputs.decoded_main.as_ref()?;
-            #[cfg(debug_assertions)]
-            let previous = crate::document::template_comment_proof_active(true);
-            #[cfg(test)]
-            let selection = {
-                let mut current = selection;
-                if Q3312_LATE_FAULT.get() == Some(Q3312LateFault::WrongSelectedContext) {
-                    Q3312_LATE_FAULT.set(None);
-                    current.selected_items.start += 1;
-                }
-                current
-            };
-            let proof = prove_template_fragment_comment_pair(
-                id,
-                selection,
-                &fragment,
-                &original_inputs,
-                &fragment_xml,
-            );
-            #[cfg(debug_assertions)]
-            crate::document::template_comment_proof_active(previous);
-            proof
-        });
-        paired_comment.is_some()
-    })?;
-    let companion_comment_ids = if policy.native_body_only() {
-        &[][..]
-    } else {
-        &fragment_identity_values.comment_ids[..]
-    };
+    validate_fragment_identity_ownership(
+        &fragment_identity_values,
+        policy.caller != FragmentImportCaller::General,
+        |id| {
+            paired_comment = comment_selection.and_then(|selection| {
+                original_inputs.decoded_main.as_ref()?;
+                #[cfg(debug_assertions)]
+                let previous = crate::document::template_comment_proof_active(true);
+                #[cfg(test)]
+                let selection = {
+                    let mut current = selection;
+                    if Q3312_LATE_FAULT.get() == Some(Q3312LateFault::WrongSelectedContext) {
+                        Q3312_LATE_FAULT.set(None);
+                        current.selected_items.start += 1;
+                    }
+                    current
+                };
+                let proof = prove_template_fragment_comment_pair(
+                    id,
+                    selection,
+                    &fragment,
+                    &original_inputs,
+                    &fragment_xml,
+                );
+                #[cfg(debug_assertions)]
+                crate::document::template_comment_proof_active(previous);
+                proof
+            });
+            paired_comment.is_some()
+        },
+    )?;
+    let companion_comment_ids = &fragment_identity_values.comment_ids[..];
     if source_owned_numbering {
         document.source_owned_numbering_remap(&fragment)?;
     }
     let mut dependency_maps = FragmentDependencyMaps::default();
-    remap_fragment_style_collisions(
-        document,
-        &mut fragment,
-        &mut fragment_xml,
-        policy.reuse_styles(),
-        policy.reuse_numbering(),
-        source_owned_numbering,
-        template.as_mut().map(|(evaluation, _)| {
-            (
-                &mut evaluation.operation,
-                &mut fragment_xml_source,
-                fragment_sources
-                    .as_mut()
-                    .expect("fragment style source graph"),
-            )
-        }),
-        &mut dependency_maps,
-    )?;
+    if policy.caller == FragmentImportCaller::NativeAppend {
+        document.merge_fragment_styles(&fragment.styles)?;
+        for style in &fragment.styles.styles {
+            dependency_maps
+                .styles
+                .insert(style.style_id.clone(), style.style_id.clone());
+        }
+    } else {
+        remap_fragment_style_collisions(
+            document,
+            &mut fragment,
+            &mut fragment_xml,
+            policy.reuse_styles(),
+            policy.reuse_numbering(),
+            source_owned_numbering,
+            template.as_mut().map(|(evaluation, _)| {
+                (
+                    &mut evaluation.operation,
+                    &mut fragment_xml_source,
+                    fragment_sources
+                        .as_mut()
+                        .expect("fragment style source graph"),
+                )
+            }),
+            &mut dependency_maps,
+        )?;
+    }
     let dependency_xml =
         wrap_fragment_companion(&crate::document::package_authoritative_body_fragment(
             &fragment_xml,
@@ -6650,11 +6653,7 @@ fn import_fragment_content_with_state(
     let mut part_map = BTreeMap::new();
     let mut imports = Vec::new();
     let mut external_imports = Vec::new();
-    for relationship_id in used_relationships
-        .iter()
-        .filter(|_| !policy.native_body_only())
-        .cloned()
-    {
+    for relationship_id in used_relationships.iter().cloned() {
         let relationship = source_rels.get_by_id(&relationship_id).ok_or_else(|| {
             Error::Other(format!(
                 "rich mail merge fragment relationship {relationship_id} is missing"
@@ -6685,10 +6684,7 @@ fn import_fragment_content_with_state(
         ));
     }
     let mut binding_stores = Vec::new();
-    for store_item_id in fragment_store_item_ids(&dependency_xml)?
-        .into_iter()
-        .filter(|_| !policy.native_body_only())
-    {
+    for store_item_id in fragment_store_item_ids(&dependency_xml)? {
         let source_part = crate::content_control::resolve_custom_xml_part(
             &fragment.package,
             &fragment.doc_part_name,
@@ -6717,10 +6713,7 @@ fn import_fragment_content_with_state(
         binding_stores.push((store_item_id, source_part));
     }
     if let Some(comment_xml) = Document::fragment_comment_dependency_xml(
-        fragment
-            .comments
-            .as_deref()
-            .filter(|_| !policy.native_body_only()),
+        fragment.comments.as_deref(),
         fragment.comments_extended.as_deref(),
         companion_comment_ids,
     )? {
@@ -6777,11 +6770,7 @@ fn import_fragment_content_with_state(
     let mut source_note_models: HashMap<(StoryKind, String), Arc<CT_Footnotes>> = HashMap::new();
     let mut note_relationship_imports = Vec::new();
     let mut note_external_imports = Vec::new();
-    let mut pending_notes = if policy.native_body_only() {
-        Vec::new()
-    } else {
-        fragment_note_references(&dependency_xml)?
-    };
+    let mut pending_notes = fragment_note_references(&dependency_xml)?;
     if let Some(comments) = fragment.comments.as_deref()
         && let Some(xml) = Document::fragment_comment_dependency_xml(
             Some(comments),
@@ -7121,10 +7110,7 @@ fn import_fragment_content_with_state(
             names.extend(body_identity_values(&wrap_fragment_companion(&note.xml))?.bookmark_names);
         }
         if let Some(comments) = Document::fragment_comment_dependency_xml(
-            fragment
-                .comments
-                .as_deref()
-                .filter(|_| !policy.native_body_only()),
+            fragment.comments.as_deref(),
             fragment.comments_extended.as_deref(),
             companion_comment_ids,
         )? {
@@ -7375,15 +7361,16 @@ fn import_fragment_content_with_state(
     let mut companion_bookmark_ids = Vec::new();
     for note in &note_copies {
         let values = body_identity_values(&wrap_fragment_companion(&note.xml))?;
-        validate_fragment_identity_ownership(&values, |_| false)?;
+        validate_fragment_identity_ownership(
+            &values,
+            policy.caller != FragmentImportCaller::General,
+            |_| false,
+        )?;
         companion_bookmark_ids.extend(values.bookmark_ids);
         identity_xml.extend_from_slice(&note.xml);
     }
     if let Some(comments) = Document::fragment_comment_dependency_xml(
-        fragment
-            .comments
-            .as_deref()
-            .filter(|_| !policy.native_body_only()),
+        fragment.comments.as_deref(),
         fragment.comments_extended.as_deref(),
         companion_comment_ids,
     )? {
@@ -7435,10 +7422,7 @@ fn import_fragment_content_with_state(
     let mut initial_comment_reference_input = None;
     let mut final_comment_reference_inputs = HashMap::new();
     let patched_comments = Document::fragment_comment_dependency_xml(
-        fragment
-            .comments
-            .as_deref()
-            .filter(|_| !policy.native_body_only()),
+        fragment.comments.as_deref(),
         fragment.comments_extended.as_deref(),
         companion_comment_ids,
     )?
@@ -7458,21 +7442,12 @@ fn import_fragment_content_with_state(
         Ok(CT_Comments::from_xml(&xml)?)
     })
     .transpose()?;
-    let mut comment_import = if policy.native_body_only() {
-        crate::comments::FragmentCommentImport {
-            source_owner: None,
-            selected_comment_ids: Vec::new(),
-            comment_ids: BTreeMap::new(),
-            paragraph_ids: HashMap::new(),
-        }
-    } else {
-        document.import_fragment_comments_staged(
-            patched_comments.as_ref().or(fragment.comments.as_deref()),
-            fragment.comments_extended.as_deref(),
-            companion_comment_ids,
-            fragment.comments_part_name.as_deref(),
-        )?
-    };
+    let mut comment_import = document.import_fragment_comments_staged(
+        patched_comments.as_ref().or(fragment.comments.as_deref()),
+        fragment.comments_extended.as_deref(),
+        companion_comment_ids,
+        fragment.comments_part_name.as_deref(),
+    )?;
     let comment_ids = &comment_import.comment_ids;
     if !comment_ids.is_empty() {
         let comment_remap = BodyIdentityRemap {
@@ -7786,19 +7761,23 @@ fn import_fragment_content_with_state(
             .map(|(evaluation, _)| &mut evaluation.operation),
         edits,
     )?;
-    let selected_owners = if policy.native_body_only() {
-        Vec::new()
-    } else {
-        fragment_selected_dependency_owners(
-            &original_inputs,
-            paired_comment,
-            &used_relationships,
-            &mut source_note_models,
-            template
-                .as_mut()
-                .map(|(evaluation, _)| &mut evaluation.operation),
-        )?
-    };
+    let selected_owners = fragment_selected_dependency_owners(
+        &original_inputs,
+        paired_comment,
+        &used_relationships,
+        &mut source_note_models,
+        policy.caller != FragmentImportCaller::General,
+        template
+            .as_mut()
+            .map(|(evaluation, _)| &mut evaluation.operation),
+    )?;
+    if let Some(source) = native_comment_source {
+        let selected_sources = selected_owners
+            .iter()
+            .map(|owner| (owner.story.clone(), owner.xml.clone()))
+            .collect::<Vec<_>>();
+        source.validate_native_document_fragment_comments(&selected_sources)?;
+    }
     let delta_owners = selected_owners
         .iter()
         .filter(|owner| match (owner.story.kind(), owner.owned_id) {
@@ -9066,16 +9045,25 @@ fn import_fragment_content_with_state(
                     patch_word_values(raw, &[b"link"], &completed_p_styles)?;
                 }
             }
-            plan_fragment_style_collisions(
-                document,
-                &suffix_styles,
-                suffix_numbering.as_deref(),
-                policy.reuse_styles(),
-                policy.reuse_numbering(),
-                source_owned_numbering,
-                &mut dependency_maps,
-                Some(&comparison_styles),
-            )?;
+            if policy.caller == FragmentImportCaller::NativeAppend {
+                for style in &suffix_styles.styles {
+                    dependency_maps
+                        .styles
+                        .entry(style.style_id.clone())
+                        .or_insert_with(|| style.style_id.clone());
+                }
+            } else {
+                plan_fragment_style_collisions(
+                    document,
+                    &suffix_styles,
+                    suffix_numbering.as_deref(),
+                    policy.reuse_styles(),
+                    policy.reuse_numbering(),
+                    source_owned_numbering,
+                    &mut dependency_maps,
+                    Some(&comparison_styles),
+                )?;
+            }
             for style in &mut suffix_styles.styles {
                 let original_id = style.style_id.clone();
                 if let Some(mapped) = dependency_maps.styles.get(&original_id) {
@@ -10038,7 +10026,7 @@ fn import_fragment_content_with_state(
                 .collect();
         }
     }
-    if !policy.native_body_only() {
+    if policy.caller == FragmentImportCaller::General {
         import_fragment_modern_comments(
             document,
             &fragment,
@@ -13463,16 +13451,24 @@ fn merge_selected_fragment_dependency_definitions(
     if styles.styles.is_empty() && !has_new_numbering {
         return Ok(());
     }
-    plan_fragment_style_collisions(
-        destination,
-        &styles,
-        numbering.as_deref(),
-        policy.reuse_styles(),
-        policy.reuse_numbering(),
-        source_owned_numbering,
-        maps,
-        None,
-    )?;
+    if policy.caller == FragmentImportCaller::NativeAppend {
+        for style in &styles.styles {
+            maps.styles
+                .entry(style.style_id.clone())
+                .or_insert_with(|| style.style_id.clone());
+        }
+    } else {
+        plan_fragment_style_collisions(
+            destination,
+            &styles,
+            numbering.as_deref(),
+            policy.reuse_styles(),
+            policy.reuse_numbering(),
+            source_owned_numbering,
+            maps,
+            None,
+        )?;
+    }
     for style in &mut styles.styles {
         if let Some(mapped) = maps.styles.get(&style.style_id)
             && mapped != &style.style_id
@@ -13523,6 +13519,7 @@ fn fragment_selected_dependency_owners(
     paired_comment: Option<(i32, std::ops::Range<usize>)>,
     selected_relationships: &[String],
     completed_note_models: &mut HashMap<(StoryKind, String), Arc<CT_Footnotes>>,
+    allow_imported_comment_atoms: bool,
     mut operation: Option<&mut rdocx_oxml::document::ScopedWordOperation<'_>>,
 ) -> Result<Vec<FragmentSelectedOwner>> {
     let mut owners = Vec::new();
@@ -13607,7 +13604,7 @@ fn fragment_selected_dependency_owners(
         if index < owners.len() {
             let owner = &owners[index];
             let values = body_identity_values(&wrap_fragment_companion(&owner.xml))?;
-            validate_fragment_identity_ownership(&values, |id| {
+            validate_fragment_identity_ownership(&values, allow_imported_comment_atoms, |id| {
                 let Some((expected, range)) = &paired_comment else {
                     return false;
                 };
@@ -23472,6 +23469,7 @@ fn prove_template_fragment_comment_pair(
 
 fn validate_fragment_identity_ownership(
     values: &BodyIdentityValues,
+    allow_imported_comment_atoms: bool,
     allow_template_pair: impl FnOnce(&str) -> bool,
 ) -> Result<()> {
     let mut open_bookmarks = Vec::new();
@@ -23499,6 +23497,17 @@ fn validate_fragment_identity_ownership(
     let mut comment_counts = BTreeMap::<&str, [usize; 3]>::new();
     for (id, kind) in &values.comment_events {
         comment_counts.entry(id).or_default()[usize::from(*kind)] += 1;
+    }
+    if allow_imported_comment_atoms {
+        if comment_counts
+            .values()
+            .any(|counts| !matches!(*counts, [0, 0, 1] | [1, 1, 0] | [1, 1, 1]))
+        {
+            return Err(Error::Other(
+                "document fragment comment ownership is incomplete or ambiguous".to_owned(),
+            ));
+        }
+        return Ok(());
     }
     let mut partial = comment_counts
         .into_iter()
@@ -32935,6 +32944,7 @@ mod tests {
                 None,
                 &actual_relationships,
                 &mut HashMap::new(),
+                false,
                 None,
             )
             .unwrap();
