@@ -9482,10 +9482,10 @@ fn independent_nested_tables_measure_to_one_final_height() {
     assert_eq!(first.len(), 1);
     assert_eq!(second.len(), 1);
     assert!((first[0].height - second[0].height).abs() < 0.001);
-    // A minimum row height excludes the horizontal border bands, as in Word,
-    // so each table keeps its 1 point bottom border below that minimum.
+    // Each measured row also includes the authored cell margins and 1 point bottom border.
+    let outer_height = Length::twips(final_height_twips).to_pt() + 2.0 * margin.to_pt() + 1.0;
     assert!(
-        (first[0].height - (f64::from(final_height_twips) / 20.0 + 1.0)).abs() < 0.001,
+        (first[0].height - outer_height).abs() < 0.001,
         "measured {final_height}, rounded to {final_height_twips} twips, laid out {}",
         first[0].height
     );
