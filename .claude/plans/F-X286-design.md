@@ -1495,3 +1495,28 @@ Repeat a qualification against the original if a later decision
 requires the historical payload. The replacement does not qualify the
 historical patch pair, m22 controller, retained-history behavior,
 calibration or RSS. Those gates retain their actual outstanding evidence.
+
+### Approved reconstruction of the final comparison
+
+The user selected reconstruction on final integrated source and retention
+of the historical reports. Rebuild the private calibration controller and
+comparison variants against the settled sprint program. Authenticate the
+actual current source, ordinary build, private builds, comparison
+payloads and invoked checks. Use the same verified workload and stated
+runner constraints for every paired observation.
+
+The new current-source pair discharges the corresponding owner proof
+only after an independent review of its original and minimal encodings,
+their actual thirteen-owner comparison and all four adverse controls.
+Preserve the required current artifact, phase script and detailed
+results. The original m19, m20 and m22 evidence remains historically
+attributed. Their missing source archives and controller keep their
+original reported identities. Record the fresh comparison under its
+own digests.
+
+Adopt the current F-X320 prepared and saved equality policy. Preserve
+the historical mismatch in the reports and retain the current adverse
+stale-output control. Apply the existing omission, fallback, equivalence,
+calibration, retained-history and RSS checks on the actual final source.
+This reconstruction selects neither a new RSS ceiling nor a different
+timing protocol.
