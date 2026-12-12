@@ -7732,3 +7732,44 @@ The actual implementations and type/borrow/cfg/caller/storage/runtime proofs are
 The remaining gate sequence is independent whole-contract pass2, INT design approval if clean, actual provider ancestry and F362 LOCAL before claim, genuine source preparation/implementation with current-source feasibility and protected/cfg inventory, actual RED/GREEN/discriminating budgets/failure paths, different microscope to0D/0S/0N and scoped provider LOCAL, then the named actual Native/installed/full integrated riders. Original HLD/API/SemVer and immutable49 harness duties remain. This sequence changes no story status or shared ledger.
 
 Q1680 remediation END. Only the sole plan is amended. No product source, new tracked file, compiler/runtime, status, commit or approval action occurred. Return the frozen draft to the integrator for genuinely independent whole-contract pass2.
+
+## S96.2 draft reconciliation for the integrated producer surface
+
+The source at `975fed0f1` has 57 inherent public ScopedWordOperation
+methods, compared with 45 at the approved source pin `60ee12c1f`.
+The public table above needs to account for the ten outcomes below.
+Existing operations keep their operands, receiver, success types and
+flattened error behavior. A typed path shares the actual producer, using
+the nested Result and private refusal classification selected in this plan.
+
+| Current operation | Actual successful result | Required producer behavior |
+|---|---|---|
+| prepare_template_field_from_read_with_preservation | Field and optional ScopedFieldReadPreservation | Return preservation from the real prepared Field and its current installed read. |
+| discover_original_template_textboxes_from_read | Optional list of text boxes | Preserve None and the old precedence of read, validation, prefix write and actual literal rewrite. |
+| compose_childless_template_item | ScopedWordSource | Keep the single paid selection and existing assembly validation. Carry the selected map and bytes without another copy. |
+| wrap_fragment_identity_source | ScopedWordSource | Keep admitted fragment and namespace publication tied to the existing Body and Field accounts. |
+| compose_pending_related_template_owner | PendingRelatedTemplateOwner | Keep the zero-copy admission and qualified replacement range. A reached sticky failure retains its policy. |
+| compose_pending_related_template_part | ScopedWordSource | Consume the actual pending owner and publish once at the existing reservation. |
+| source_document_with_read_identity | CT_Document and ScopedDocumentReadIdentity | Install both results together in the same read. Preserve identity retirement and foreign-operation checks. |
+| format_related_template_paragraph | RelatedTemplateParagraph | Preserve the chosen deferred or eager producer and the first failure at its actual seat. |
+| share_template_publication | Shared bytes and ScopedWordSource | Preserve allocation identity without a copy and carry any reached refusal from extent admission. |
+| finish_source | Vec of bytes | Preserve the moves for Owned and unaliased Published bytes. Only the existing aliased branch reserves and copies. |
+
+`body_capture_work`, `with_template_word_inputs_with_body_work` and
+`document_read_identity_is_current` retain the ordinary disposition.
+The ten additional typed paths would bring the proposed 39 callables to
+49 on this prefix. Preserve the Body refusal and registry error separately
+from normalized Field work. F-X333 consumes the complete result returned
+by each actual Native call, including the document with its installed
+read identity and pending related-part values.
+
+Check the existing lower childless, shared publication, fragment identity,
+scalar discovery, scoped repeat and installed-identity cases. Add exact
+old and new policy discriminators with actual refusal, old-error ordering,
+zero-copy and borrowed-value controls. Existing passing cases establish
+preserved behavior in the covered paths.
+
+F-X355's worker has additional namespace-tracked APIs. Before adopting
+this draft, census its final integrated result and use the actual Native
+receivers for F-X333. Independent contract review and the existing
+dependency checkpoint precede a claim based on the revised inventory.
