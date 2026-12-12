@@ -37,7 +37,7 @@
 | F-X374 | Preserve companion ownership in Native document insertion | L | done |  |
 | F-X387 | Track supported run formatting changes within protected owners | L | done |  |
 | F-X384 | Preserve equivalent split text within controls fields and text boxes | L | done |  |
-| F-X322 | Close the Word body baseline residuals at 11 and 24 pt | M | pending | - |
+| F-X322 | Close the Word body baseline residuals at 11 and 24 pt | M | in-progress | codex |
 | F-X377 | Qualify read-only process snapshots without setuid ownership assumptions | S | in-progress | gemini |
 | F-X394 | Bound saved-body edit work across qualified unchanged blocks | XL | pending | - |
 | F-X286 | Qualify and reduce memory footprint and retained history | L | pending | - |
