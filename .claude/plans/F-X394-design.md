@@ -4360,3 +4360,33 @@ rotated 98 bytes in each part at its own actual output position.
 The 23 untouched row-path children with remaining literal spelling
 differences trace to the disabled writer. They match the deciding
 unchanged-subtree control.
+
+### Draft parser and writer handback for the bounded repair
+
+Keep the ordinary opening signatures and the current section-order and
+namespace observations available. A proposed opt-in ordinary read would
+return the same model and selected existing observations, plus an opaque
+inventory of authored bold values and their physical direct-child owners.
+Collect it only from byte-opened Word documents while the actual run or
+paragraph-mark reader assigns the selected property. Carry the current
+selected slot independently of the existing Field work metadata, styles,
+numbering and optional namespace behavior.
+
+Use the actual final run or mark emitter, including any retained scalar
+attribute replay, to observe the value span that reaches the real child
+output. The existing section writer can identify the actual emitted
+reference ranges. Preserve the canonical write and grouped order. Pass
+only the necessary child-relative ranges through the actual item or
+whole-part writer, final namespace replay, current physical block and
+ordinary package installation. Existing immutable owner identity,
+splice correspondence or a real checked writer handback can establish
+current custody. A stale, equal replacement or unproved slot supplies
+no ordinary lexical evidence.
+
+Choose the narrow lower write entry after qualifying the actual
+item, grouped and whole fallback paths of the two original subjects.
+Preserve their existing read and writer decisions. The temporary
+experiment's whole XML scans, comparisons and temporary buffer copies
+were diagnostic only. Its output edits and measured compaction provide
+controls for the final emitted coordinates. The original full installed
+release subject and added work evidence remain due.
