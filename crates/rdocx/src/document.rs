@@ -81457,11 +81457,18 @@ mod tests {
                             .any(|(name, value)| name == "xmlns" && value.is_empty()),
                         "source empty default stays empty in a populated host"
                     );
+                    assert!(selected.extra_attributes.iter().any(|(name, uri)| {
+                        name == "xmlns:mc"
+                            && uri == "http://schemas.openxmlformats.org/markup-compatibility/2006"
+                    }));
+                    assert!(selected.extra_attributes.iter().any(|(name, tokens)| {
+                        name == "mc:Ignorable" && tokens.split_whitespace().eq(["x"])
+                    }));
                     assert!(
                         !selected
                             .extra_attributes
                             .iter()
-                            .any(|(name, _)| matches!(name.as_str(), "mc:Ignorable" | "data-root"))
+                            .any(|(name, _)| name == "data-root")
                     );
                 }
             }
@@ -115386,11 +115393,10 @@ mod tests {
         assert_eq!(fx298_state(&document), before, "refusal keeps the document");
     }
 
-    // F-X298 stage 2 occurrence controls. The public append now installs the
-    // other document's slot Arcs, so appending one part twice reaches one
-    // payload allocation from two body slots. The reference appends two
-    // independently opened equal parts, the predecessor unique-allocation
-    // case where the old pointer readers were correct.
+    // Staged fragment insertion shares body slots until a dependency remap
+    // changes them. Public append subsequently reopens the package, giving
+    // the published document fresh allocations. Exercise occurrence readers
+    // while the shared payloads and their independent controls actually exist.
     const FX298_ALIAS_PART: &str = r#"<w:p><w:r><w:t>shared direct</w:t></w:r></w:p><w:sdt><w:sdtPr><w:tag w:val="fx298"/></w:sdtPr><w:sdtContent><w:p><w:r><w:t>control first</w:t></w:r></w:p><w:tbl><w:tblPr/><w:tblGrid><w:gridCol w:w="2000"/></w:tblGrid><w:tr><w:tc><w:p><w:r><w:t>control cell</w:t></w:r></w:p></w:tc></w:tr></w:tbl><w:p><w:r><w:t>control second</w:t></w:r></w:p></w:sdtContent></w:sdt><w:tbl><w:tblPr/><w:tblGrid><w:gridCol w:w="2000"/><w:gridCol w:w="2000"/></w:tblGrid><w:tr><w:tc><w:p><w:r><w:t>cell a</w:t></w:r></w:p></w:tc><w:tc><w:p><w:r><w:t>cell b</w:t></w:r></w:p><w:p><w:r><w:t>cell b2</w:t></w:r></w:p></w:tc></w:tr></w:tbl>"#;
 
     fn fx298_open_body(body: &str) -> Document {
@@ -115411,11 +115417,21 @@ mod tests {
         let lead = r#"<w:p><w:r><w:t>lead</w:t></w:r></w:p>"#;
         let shared = fx298_open_body(part);
         let mut aliased = fx298_open_body(lead);
-        aliased.append(&shared);
-        aliased.append(&shared);
+        let append_staged = |destination: &mut Document, source: &Document| {
+            destination
+                .insert_document_fragment_content_staged(
+                    destination.content_count(),
+                    source,
+                    false,
+                    false,
+                )
+                .unwrap();
+        };
+        append_staged(&mut aliased, &shared);
+        append_staged(&mut aliased, &shared);
         let mut reference = fx298_open_body(lead);
-        reference.append(&fx298_open_body(part));
-        reference.append(&fx298_open_body(part));
+        append_staged(&mut reference, &fx298_open_body(part));
+        append_staged(&mut reference, &fx298_open_body(part));
         let width = shared.document.body.content.len();
         let slots = fx298_slots(&aliased);
         assert_eq!(slots.len(), 1 + 2 * width);
@@ -115519,7 +115535,7 @@ mod tests {
         assert_eq!(fx298_form_values(&aliased), expected);
         let part_name = reference.doc_part_name.clone();
         let value = crate::LegacyFormFieldValue::Text("second box".to_owned());
-        // Appending one part twice repeats its drawing id, which the checked
+        // Staging the same slots twice repeats the drawing id, which the checked
         // setter refuses for the alias and the independent reference alike.
         let refused = |document: &mut Document| {
             document
