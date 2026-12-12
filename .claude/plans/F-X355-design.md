@@ -5215,3 +5215,38 @@ ordinary parser errors and a detached control with equal content. Retain the
 existing ordinary and scoped reader signatures already shipped on the sprint
 branch. This revises one of the 38 proposed methods. HLD 10 and the
 representative clients record the resulting call shape.
+
+## Deferred allocation errors from the shared raw reader
+
+The untracked namespace path needs the bytes produced by the original capture
+even when its optional source-range storage cannot grow. The existing
+`capture_element_with_source_ranges` returns no ranges for an unproved physical
+mapping. That result carries no allocation error.
+
+Add one doc-hidden function in the existing `oxml_core::raw_xml` module.
+
+```rust
+pub fn capture_element_with_deferred_source_ranges(
+    reader: &mut Reader<&[u8]>,
+    start: &BytesStart<'_>,
+    input: &[u8],
+    opening: Range<usize>,
+) -> Result<(Vec<u8>, std::io::Result<Option<Vec<(Range<usize>, Range<usize>)>>>)>
+```
+
+The same physical reader and event loop produce the bytes once. The outer
+result still carries the original XML and byte-writing errors. On successful
+capture, the inner result distinguishes a proven map, an unsupported mapping,
+and failed optional range storage. Reserve fallibly before recording new
+optional rows. Carry a reached allocation error with its captured child until
+the enclosing consumer accepts that child and the original work succeeds.
+Discarded and unneeded observations retain their original behavior. Preserve
+the existing ordinary capture and Field entrypoints and their error priority.
+
+Apply the same fallible reservation rule to the new target and envelope
+collections returned by the namespace writers. Record the actual allocation
+site and first-error evidence. HLD 03, 04 and 10 describe the shared reader,
+ownership and error selection. HLD 10 and the F321 compatibility inventory
+count the additional core function separately from the 38 methods and nine
+types in rdocx-oxml. Verify the external core signature and the existing caller
+contracts, including an unsupported mapping and an old parse error.
