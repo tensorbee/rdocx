@@ -1460,3 +1460,38 @@ Four approved story plans route a separately named optional endpoint to this pri
 ## INT clarification, PackageCompressedEntries owner files, 2026-11-13
 
 Recorded by the claude INT from the PackageCompressedEntries draft review pass 1 (`~/rdocx-temp-custody-20261112/s961-f286-rebuild-1/reviews/PACKAGE-COMPRESSED-ENTRIES-DRAFT-review-pass-1.md`, sha256 ae45d17e). The owner list of the routed endpoints clarification above gains the Native files `crates/rdocx/src/field.rs`, `crates/rdocx/src/flat_opc.rs` and `crates/rdocx/src/redaction.rs`, limited to binding the retention fact at the package call sites P6, P7 and P8 that F-X307 :434 names. No other overlay code enters those files. The two `oxml-sml` operation-local retained reads stay unqualified routes: the endpoint receipt and the A286 records name both functions, the three `oxml-chart` call sites and their Native chart editing entry points, they panic under every policy in the private build, no calibration subject may reach chart editing, and any later subject that does needs an explicit owner-set extension.
+
+## S96.2 recovered fixture identity for the final-source checks
+
+Use the original archive if recovered. For the upcoming same-source
+comparison, the independently verified replacement container at
+`/private/tmp/s962-f286-preflight/current-deterministic.docx` is qualified
+as an input. It has 496,803 bytes and SHA256
+`dfba2c89e5425711fa4bacbbea32d80504c736adfeaeb2e388a44ec0ebd74ca3`.
+Its 48,393,904-byte document.xml matches the historical SHA256 exactly,
+`dc23685986486db2258f19712e75a3aee19d61ba9f20d223e6a99a6abc2ac94b`.
+Both authenticated ordinary 0.17.0 producers supplied the same ten
+member payloads. Independent checks verified their hashes and CRCs,
+all 20,000 paragraphs, all 120,000 indexed runs and text values,
+all twelve formatting values per run and the final section.
+
+The historical archive SHA256
+`a1fbdfb7a40dfe63d9a4f273b8bb6c1000d5bc43541a1c04a6e9f4e78924e204`
+and the earlier generator and fixture receipt retain their historical
+roles. The nine non-main member hashes are unavailable for that
+archive. The recovered container has its own evidence, including the
+generator SHA256
+`302a90b21733926644d5442b0580a28911eb56960a2c3d316a44900752cffaa3`,
+the independent structural receipt
+`9e918bdb9830440cdb395920423b3d18bf4eeaaa1f67741105e4fd80e01fb6a2`
+and ten-member manifest
+`cfa959affb1d81a13c27e1ede93f2dfb8012f7f5d6a6024e016fa7160ce31f86`.
+The progress record names their artifact paths.
+
+Use one frozen archive identity across the new ordinary and private
+pairs after the untimed admission checks. Preserve the required
+getter, first changed setter, saved package and reopened results.
+Repeat a qualification against the original if a later decision
+requires the historical payload. The replacement does not qualify the
+historical patch pair, m22 controller, retained-history behavior,
+calibration or RSS. Those gates retain their actual outstanding evidence.
