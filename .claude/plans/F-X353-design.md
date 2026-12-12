@@ -8043,3 +8043,19 @@ proof. Verify real successful-copy charges, the unmodified ownership
 outcomes, late ordinary errors, zero credit on moves or aliases and
 the exact no-partial-install refusal behavior. The existing R1, R2,
 projection and actual Native consumer obligations remain due.
+
+### S96.2 dependency checkpoint
+
+Before claiming F-X333, qualify the integrated F-X353 provider with the
+approved focused lexical, prepared reader, real copy, same-key scalar,
+old error and typed outcome cases. Include immutable-byte transfer
+and its negative ownership controls, exact public callable coverage,
+the clean independent microscope with hygiene, and the 49-entry hash
+result. Check the existing Native provider interactions on the same
+integrated prefix before marking the provider complete.
+
+Q560-P14 also needs the actual F-X333 Native routing and installed
+Python consumer matrix. Those affected consumer legs follow F-X333
+implementation and retain the original final acceptance. The provider
+checkpoint supplies no result for the unfinished consumer routing.
+The workspace-wide verification and sprint review remain pending.
