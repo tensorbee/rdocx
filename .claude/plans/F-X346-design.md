@@ -208,6 +208,18 @@ same-paragraph rows change, and their saved ZIPs change only
 The independent 335-file delta receipt SHA-256 is
 `fd7ecde44585f174e4d70dc6b7a4b02322ad71e57ddb8d1bfd59a3412990a21d`.
 
+The occupied-title case also passes on all three public routes.
+The title keeps its two originals, MailMerge1 and MailMerge2.
+The repeated Form keeps FieldOwner in its first copy and takes
+MailMerge3 in the second. Each owns its intended bookmark. Four
+cached values and the actual one formatter callback are preserved.
+The separate callback refusal returns its original error and exact
+input ZIP. The rebuilt bank now passes 128 cases, with 24 exact
+remaining refusals. Only the three occupied-title saved outputs
+change, each in `word/document.xml` alone. The independent 337-file
+receipt SHA-256 is
+`9680d7620ea225bfb8812085c51928cbbfc7194e0d8c47fc3cd48c080d6cf935`.
+
 ## Test matrix
 
 | Case | Combined states | Expected discriminator | Wrong implementation rejected |
