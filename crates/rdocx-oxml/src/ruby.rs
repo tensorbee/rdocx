@@ -845,7 +845,7 @@ impl CT_Ruby {
                             } else if action == RubyChildAction::Text {
                                 let mapped = cursor.as_ref().and_then(|cursor| {
                                     cursor.field_input(
-                                        &reader,
+                                        crate::document::CursorReadPosition::from_slice(&reader),
                                         event_start..reader.buffer_position(),
                                         &child,
                                     )
@@ -867,7 +867,7 @@ impl CT_Ruby {
                             } else if action == RubyChildAction::Base {
                                 let mapped = cursor.as_ref().and_then(|cursor| {
                                     cursor.field_input(
-                                        &reader,
+                                        crate::document::CursorReadPosition::from_slice(&reader),
                                         event_start..reader.buffer_position(),
                                         &child,
                                     )
@@ -1167,7 +1167,11 @@ fn parse_ruby_content(
                     }
                     let child = capture_element(&mut reader, &element)?;
                     let mapped = cursor.as_ref().and_then(|cursor| {
-                        cursor.field_input(&reader, event_start..reader.buffer_position(), &child)
+                        cursor.field_input(
+                            crate::document::CursorReadPosition::from_slice(&reader),
+                            event_start..reader.buffer_position(),
+                            &child,
+                        )
                     });
                     let mut parsed_texts = Vec::new();
                     runs.push(crate::text::parse_run_raw_with_observation(
@@ -1184,7 +1188,7 @@ fn parse_ruby_content(
                                 .as_ref()
                                 .and_then(|cursor| {
                                     cursor.captured_map(
-                                        &reader,
+                                        crate::document::CursorReadPosition::from_slice(&reader),
                                         event_start..reader.buffer_position(),
                                         &child,
                                     )

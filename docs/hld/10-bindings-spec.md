@@ -6581,3 +6581,23 @@ The unchecked paragraph loan retires the occurrence records. The alignment,
 border and tab methods retain or transfer the original property occurrences
 at the successful mutation. Content replacement moves the original paragraph
 properties with their records. These additions are hidden Rust APIs.
+
+### Lower Rust bookmark and scoped publication calls
+
+The hidden Rust function `bookmark_reference_instruction_target` returns the
+original byte range and decoded bookmark name. `bookmark_reference_edits`
+returns the names in occurrence order and the edits to their physical XML.
+On scoped producer methods ending in `with_work_outcome`, an outer error
+reports the ordinary failure, including registry refusal. An inner error
+reports the normalized Field work refusal. A successful note read with
+producer metadata returns the parsed notes and a separate result for that
+metadata. This allows the consumer to preserve the priority of its existing
+parser and writer errors.
+
+`compose_sources_with_retained_note_fields` can issue scoped output proof
+when its actual copy completes. `rewrite_reference_source` consumes the
+current Source and applies the shared bookmark recipe and the caller's
+separate physical edits. `enter_template_story` selects which original
+part's Field credit is eligible for a later reservation. The existing
+ordinary Rust calls retain their single error result. The added outcomes
+and proof stay in the lower Rust surface.

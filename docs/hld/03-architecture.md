@@ -4758,3 +4758,12 @@ physical slot as it visits it. The replay indexes that slot in the same
 member of the original receiver. A complex Field with 16, 32 or 64 changed
 simple children records and uses each slot once per publication round.
 An unchanged retained field takes its direct copy path.
+
+### Scoped Word producer failures
+
+A scoped lower writer distinguishes a normalized Field work refusal at its
+reservation or output sink. A private writer boundary carries that reached
+cause to the scoped caller, which returns the original error payload.
+Retained shading and nested OfficeMath use the same writer for their opening,
+child content and closing event. A short external writer keeps its original
+I/O error through those same calls.

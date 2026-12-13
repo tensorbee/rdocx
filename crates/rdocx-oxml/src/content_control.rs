@@ -2758,7 +2758,9 @@ impl CT_Sdt {
             raw,
             inherited,
             owner,
-            parent_context,
+            parent_context
+                .map(|ctx| (ctx.cursor.as_mut(), ctx.capture))
+                .unwrap_or((None, None)),
             captured_map,
             (source_maps, None),
             None,
@@ -2769,7 +2771,10 @@ impl CT_Sdt {
         raw: &[u8],
         inherited: &[String],
         owner: SdtOwner,
-        parent_context: Option<&mut crate::document::WordParseContext<'_, '_>>,
+        parent: (
+            Option<&mut crate::document::ControlSourceCursor<'_>>,
+            Option<&crate::document::ParseCaptureWork<'_>>,
+        ),
         captured_map: Option<std::sync::Arc<crate::document::WordSourceMap>>,
         output: (
             Option<&mut crate::text::WordBlockSourceMaps>,
@@ -2778,10 +2783,7 @@ impl CT_Sdt {
         mut reference_order: Option<&mut Option<(usize, crate::document::SectionReferenceOrder)>>,
     ) -> Option<Self> {
         let (mut source_maps, namespace) = output;
-        let capture = parent_context
-            .as_deref()
-            .and_then(|context| context.capture);
-        let parent_facts = parent_context.and_then(|context| context.cursor.as_mut());
+        let (parent_facts, capture) = parent;
         let resource_registry = parent_facts
             .as_deref()
             .and_then(crate::document::ControlSourceCursor::field_registry);
@@ -3658,7 +3660,9 @@ fn append_modeled_content_child(
                 reader,
                 &prefixes,
                 Some(child),
-                control_facts.as_deref_mut(),
+                control_facts
+                    .as_deref_mut()
+                    .map(crate::document::WordParseContext::paragraph_inputs),
                 crate::text::WordParagraphReadOutput {
                     extra_maps: maps.as_mut(),
                     text_facts: collect_word.then_some(&mut word_texts),
@@ -3841,7 +3845,11 @@ fn append_modeled_content_child(
                 .as_deref()
                 .and_then(|context| context.cursor.as_ref())
                 .and_then(|facts| {
-                    facts.field_input(reader, event_start..reader.buffer_position(), &raw_xml)
+                    facts.field_input(
+                        crate::document::CursorReadPosition::from_slice(reader),
+                        event_start..reader.buffer_position(),
+                        &raw_xml,
+                    )
                 });
             if let Some(field) =
                 crate::text::parse_simple_field(&raw_xml, &prefixes, mapped.as_ref(), capture)?
@@ -3894,7 +3902,11 @@ fn append_modeled_content_child(
                         .as_deref()
                         .and_then(|context| context.cursor.as_ref())
                         .and_then(|cursor| {
-                            cursor.field_input(reader, event_start..reader.buffer_position(), &raw)
+                            cursor.field_input(
+                                crate::document::CursorReadPosition::from_slice(reader),
+                                event_start..reader.buffer_position(),
+                                &raw,
+                            )
                         });
                     (raw, mapped)
                 };
@@ -4143,7 +4155,7 @@ fn parse_content(
         .and_then(|context| context.cursor.as_ref())
         .and_then(|facts| {
             facts.field_input(
-                reader,
+                crate::document::CursorReadPosition::from_slice(reader),
                 source_origin as u64..(source_origin + physical_source.len()) as u64,
                 physical_source,
             )
@@ -4202,7 +4214,11 @@ fn parse_content(
                         .as_deref()
                         .and_then(|context| context.cursor.as_ref())
                         .and_then(|facts| {
-                            facts.captured_map(reader, event_start..reader.buffer_position(), &raw)
+                            facts.captured_map(
+                                crate::document::CursorReadPosition::from_slice(reader),
+                                event_start..reader.buffer_position(),
+                                &raw,
+                            )
                         });
                     let mut child_maps =
                         source_maps
@@ -4216,7 +4232,10 @@ fn parse_content(
                         &raw,
                         &prefixes,
                         owner,
-                        control_facts.as_deref_mut(),
+                        control_facts
+                            .as_deref_mut()
+                            .map(|ctx| (ctx.cursor.as_mut(), ctx.capture))
+                            .unwrap_or((None, None)),
                         captured_map,
                         (child_maps.as_mut(), child_read.as_ref()),
                         None,
@@ -4245,7 +4264,11 @@ fn parse_content(
                         .as_deref()
                         .and_then(|context| context.cursor.as_ref())
                         .and_then(|facts| {
-                            facts.field_input(reader, event_start..reader.buffer_position(), &raw)
+                            facts.field_input(
+                                crate::document::CursorReadPosition::from_slice(reader),
+                                event_start..reader.buffer_position(),
+                                &raw,
+                            )
                         });
                     let mut revision_maps = source_maps
                         .as_ref()
@@ -4316,7 +4339,11 @@ fn parse_content(
                         .as_deref()
                         .and_then(|context| context.cursor.as_ref())
                         .and_then(|facts| {
-                            facts.field_input(reader, event_start..reader.buffer_position(), &raw)
+                            facts.field_input(
+                                crate::document::CursorReadPosition::from_slice(reader),
+                                event_start..reader.buffer_position(),
+                                &raw,
+                            )
                         });
                     let mut revision_maps = source_maps
                         .as_ref()

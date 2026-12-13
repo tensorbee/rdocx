@@ -2061,7 +2061,11 @@ fn text_box_body(
     }
     let captured = capture_ns_element(reader, start)?;
     let input = cursor.and_then(|cursor| {
-        cursor.field_input(reader, event_start..reader.buffer_position(), &captured)
+        cursor.field_input(
+            crate::document::CursorReadPosition::from_slice(reader),
+            event_start..reader.buffer_position(),
+            &captured,
+        )
     });
     let (raw, input) = if let Some(input) = input {
         let (bytes, input) = input.close_namespaces(&captured, &bindings, capture)?;

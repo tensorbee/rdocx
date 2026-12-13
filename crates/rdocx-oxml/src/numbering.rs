@@ -1856,7 +1856,10 @@ pub(crate) fn parse_scoped_ppr_with_property_sources(
                     observation.enter_layer(
                         crate::styles::StylesLayerFamily::Paragraph,
                         layer_start.unwrap_or(usize::MAX),
-                        crate::document::reader_input_origin(raw, &reader),
+                        crate::document::reader_input_origin(
+                            raw,
+                            crate::document::CursorReadPosition::from_slice(&reader),
+                        ),
                     )
                 });
                 let model = CT_PPr::from_xml_with_property_sources(
@@ -1878,7 +1881,10 @@ pub(crate) fn parse_scoped_ppr_with_property_sources(
                 let model = model?;
                 if let Some(output) = ordinary {
                     *output = selected.and_then(|range| {
-                        let origin = crate::document::reader_input_origin(raw, &reader)?;
+                        let origin = crate::document::reader_input_origin(
+                            raw,
+                            crate::document::CursorReadPosition::from_slice(&reader),
+                        )?;
                         Some(range.start + origin..range.end + origin)
                     });
                 }
@@ -1889,7 +1895,10 @@ pub(crate) fn parse_scoped_ppr_with_property_sources(
                     let layer = observation.enter_layer(
                         crate::styles::StylesLayerFamily::Paragraph,
                         layer_start.unwrap_or(usize::MAX),
-                        crate::document::reader_input_origin(raw, &reader),
+                        crate::document::reader_input_origin(
+                            raw,
+                            crate::document::CursorReadPosition::from_slice(&reader),
+                        ),
                     );
                     observation.finish_layer(
                         layer,
@@ -1976,7 +1985,10 @@ pub(crate) fn parse_scoped_rpr_with_styles_observation(
                     observation.enter_layer(
                         crate::styles::StylesLayerFamily::Run,
                         layer_start.unwrap_or(usize::MAX),
-                        crate::document::reader_input_origin(raw, &reader),
+                        crate::document::reader_input_origin(
+                            raw,
+                            crate::document::CursorReadPosition::from_slice(&reader),
+                        ),
                     )
                 });
                 let model = CT_RPr::from_xml_with_styles_observation(
@@ -1997,7 +2009,10 @@ pub(crate) fn parse_scoped_rpr_with_styles_observation(
                 let model = model?;
                 if let Some(output) = ordinary {
                     *output = selected.and_then(|range| {
-                        let origin = crate::document::reader_input_origin(raw, &reader)?;
+                        let origin = crate::document::reader_input_origin(
+                            raw,
+                            crate::document::CursorReadPosition::from_slice(&reader),
+                        )?;
                         Some(range.start + origin..range.end + origin)
                     });
                 }
@@ -2008,7 +2023,10 @@ pub(crate) fn parse_scoped_rpr_with_styles_observation(
                     let layer = observation.enter_layer(
                         crate::styles::StylesLayerFamily::Run,
                         layer_start.unwrap_or(usize::MAX),
-                        crate::document::reader_input_origin(raw, &reader),
+                        crate::document::reader_input_origin(
+                            raw,
+                            crate::document::CursorReadPosition::from_slice(&reader),
+                        ),
                     );
                     observation.finish_layer(
                         layer,

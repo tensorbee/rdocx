@@ -2357,7 +2357,9 @@ fn parse_revision_content_with_facts(
                 &mut paragraph_reader,
                 word_prefixes,
                 Some(&start),
-                parse_context.as_mut(),
+                parse_context
+                    .as_mut()
+                    .map(crate::document::WordParseContext::paragraph_inputs),
                 crate::text::WordParagraphReadOutput {
                     source_facts: Some(&mut facts),
                     extra_maps: output.as_ref().map(|_| &mut extras),
@@ -2541,7 +2543,11 @@ fn parse_content(
                 } else if action == RevisionContentAction::NestedRevision {
                     let raw = crate::raw_xml::capture_element(reader, &start)?;
                     let mapped = cursor.and_then(|cursor| {
-                        cursor.field_input(reader, event_start..reader.buffer_position(), &raw)
+                        cursor.field_input(
+                            crate::document::CursorReadPosition::from_slice(reader),
+                            event_start..reader.buffer_position(),
+                            &raw,
+                        )
                     });
                     if let Some(revision) = CT_Revision::from_raw_with_input(
                         raw,
@@ -2627,7 +2633,11 @@ fn parse_content(
                 {
                     let raw = capture_empty_element(&start)?;
                     let mapped = cursor.and_then(|cursor| {
-                        cursor.field_input(reader, event_start..reader.buffer_position(), &raw)
+                        cursor.field_input(
+                            crate::document::CursorReadPosition::from_slice(reader),
+                            event_start..reader.buffer_position(),
+                            &raw,
+                        )
                     });
                     if let Some(revision) = CT_Revision::from_raw_with_input(
                         raw,
@@ -2715,7 +2725,11 @@ fn parse_run_content_container(
                 } else if action == RevisionContentAction::NestedRevision {
                     let raw = crate::raw_xml::capture_element(reader, &start)?;
                     let mapped = cursor.and_then(|cursor| {
-                        cursor.field_input(reader, event_start..reader.buffer_position(), &raw)
+                        cursor.field_input(
+                            crate::document::CursorReadPosition::from_slice(reader),
+                            event_start..reader.buffer_position(),
+                            &raw,
+                        )
                     });
                     if let Some(revision) = CT_Revision::from_raw_with_input(
                         raw,
@@ -2748,7 +2762,11 @@ fn parse_run_content_container(
                 {
                     let raw = capture_empty_element(&start)?;
                     let mapped = cursor.and_then(|cursor| {
-                        cursor.field_input(reader, event_start..reader.buffer_position(), &raw)
+                        cursor.field_input(
+                            crate::document::CursorReadPosition::from_slice(reader),
+                            event_start..reader.buffer_position(),
+                            &raw,
+                        )
                     });
                     if let Some(revision) = CT_Revision::from_raw_with_input(
                         raw,

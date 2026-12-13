@@ -3129,7 +3129,9 @@ fn edit_text_box_block(
             &mut reader,
             &prefixes,
             Some(&start),
-            parse_context.as_mut(),
+            parse_context
+                .as_mut()
+                .map(crate::document::WordParseContext::paragraph_inputs),
             crate::text::WordParagraphReadOutput {
                 extra_maps: collect.then_some(&mut extras),
                 text_facts: collect.then_some(&mut texts),
@@ -3393,22 +3395,7 @@ fn replace_literal_block_owners(
 }
 
 fn check_source_failure(work: Option<&WordOperationWork>) -> crate::Result<()> {
-    if let Some(work) = work {
-        if let Some(error) = work
-            .field_origins
-            .lock()
-            .expect("field origin registry poisoned")
-            .source_resource_failure()
-        {
-            return Err(error);
-        }
-        if work.resource_refused() {
-            return Err(work.writer_error(crate::OxmlError::InvalidValue(
-                "mapped source resource admission refused".into(),
-            )));
-        }
-    }
-    Ok(())
+    work.map_or(Ok(()), WordOperationWork::check_mapped_source_failure)
 }
 
 pub(crate) fn try_replace_in_block_with_constructors_in(

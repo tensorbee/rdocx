@@ -19370,3 +19370,8 @@ Existing clients may need explicit lexical scopes or drop before another
 parent borrow. The lower COW bridge adds ParagraphCowGroup and
 ParagraphCowEdit, with separate fallible staging transfer. No binding
 operation is required for this native borrowing change.
+
+F-X353 provides the lower bookmark-target and physical-edit operations for
+the F-X333 copied-story consumer. F-X321 accounts for the additive public
+Rust methods on the lower crate, including the scoped publication outcomes.
+Existing ordinary callers still receive their original error variant.

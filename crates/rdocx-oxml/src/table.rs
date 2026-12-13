@@ -3864,7 +3864,9 @@ impl CT_Tc {
                             reader,
                             &prefixes,
                             Some(e),
-                            context.as_deref_mut(),
+                            context
+                                .as_deref_mut()
+                                .map(crate::document::WordParseContext::paragraph_inputs),
                             crate::text::WordParagraphReadOutput {
                                 extra_maps: maps.as_mut(),
                                 text_facts: collect_word.then_some(&mut word_texts),
@@ -3952,7 +3954,7 @@ impl CT_Tc {
                             .and_then(|context| context.cursor.as_ref())
                             .and_then(|facts| {
                                 facts.captured_map(
-                                    reader,
+                                    crate::document::CursorReadPosition::from_slice(reader),
                                     event_start..reader.buffer_position(),
                                     &captured,
                                 )
@@ -3978,7 +3980,10 @@ impl CT_Tc {
                             &raw,
                             &prefixes,
                             SdtOwner::Cell,
-                            context.as_deref_mut(),
+                            context
+                                .as_deref_mut()
+                                .map(|ctx| (ctx.cursor.as_mut(), ctx.capture))
+                                .unwrap_or((None, None)),
                             captured_map,
                             (child_maps.as_mut(), child_read.as_ref()),
                             None,
@@ -4485,7 +4490,7 @@ impl CT_Row {
                             .and_then(|context| context.cursor.as_ref())
                             .and_then(|facts| {
                                 facts.captured_map(
-                                    reader,
+                                    crate::document::CursorReadPosition::from_slice(reader),
                                     event_start..reader.buffer_position(),
                                     &captured,
                                 )
@@ -5134,7 +5139,7 @@ impl CT_Tbl {
                             .and_then(|context| context.cursor.as_ref())
                             .and_then(|facts| {
                                 facts.captured_map(
-                                    reader,
+                                    crate::document::CursorReadPosition::from_slice(reader),
                                     event_start..reader.buffer_position(),
                                     &captured,
                                 )

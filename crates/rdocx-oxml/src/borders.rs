@@ -615,7 +615,10 @@ impl CT_PBdr {
                         observation.enter_layer(
                             crate::styles::StylesLayerFamily::ParagraphBorders,
                             layer_start.unwrap_or(usize::MAX),
-                            crate::document::reader_input_origin(raw, &reader),
+                            crate::document::reader_input_origin(
+                                raw,
+                                crate::document::CursorReadPosition::from_slice(&reader),
+                            ),
                         )
                     });
                     let model = Self::from_xml_with_styles_observation(
@@ -639,7 +642,10 @@ impl CT_PBdr {
                             let layer = observation.enter_layer(
                                 crate::styles::StylesLayerFamily::ParagraphBorders,
                                 layer_start.unwrap_or(usize::MAX),
-                                crate::document::reader_input_origin(raw, &reader),
+                                crate::document::reader_input_origin(
+                                    raw,
+                                    crate::document::CursorReadPosition::from_slice(&reader),
+                                ),
                             );
                             observation.finish_layer(
                                 layer,
@@ -1101,7 +1107,10 @@ impl CT_Tabs {
                         observation.enter_layer(
                             crate::styles::StylesLayerFamily::Tabs,
                             layer_start.unwrap_or(usize::MAX),
-                            crate::document::reader_input_origin(raw, &reader),
+                            crate::document::reader_input_origin(
+                                raw,
+                                crate::document::CursorReadPosition::from_slice(&reader),
+                            ),
                         )
                     });
                     let model = Self::from_xml_with_styles_observation(
@@ -1125,7 +1134,10 @@ impl CT_Tabs {
                             let layer = observation.enter_layer(
                                 crate::styles::StylesLayerFamily::Tabs,
                                 layer_start.unwrap_or(usize::MAX),
-                                crate::document::reader_input_origin(raw, &reader),
+                                crate::document::reader_input_origin(
+                                    raw,
+                                    crate::document::CursorReadPosition::from_slice(&reader),
+                                ),
                             );
                             observation.finish_layer(
                                 layer,

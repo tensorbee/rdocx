@@ -394,7 +394,9 @@ fn parse_footnote_content(
                         reader,
                         &prefixes,
                         Some(e),
-                        Some(&mut *context),
+                        Some(crate::document::WordParseContext::paragraph_inputs(
+                            &mut *context,
+                        )),
                         crate::text::WordParagraphReadOutput {
                             extra_maps: read_output.as_ref().map(|_| &mut extras),
                             text_facts: read_output.as_ref().map(|_| &mut texts),

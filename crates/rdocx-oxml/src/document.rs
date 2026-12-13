@@ -23,6 +23,7 @@ use crate::text::{
     CT_P, ROOT_MC_BINDING, ROOT_R_BINDING, ROOT_WP_BINDING, capture_root_attribute_record,
     declare_w14_on_part_root, is_root_attribute_record, push_attribute_value,
 };
+use crate::text::{OutputOutcomeMode, SourceCopyFailure};
 use crate::units::Twips;
 
 // Actual Clone callee units. Counters are inactive outside an explicit window.
@@ -320,8 +321,9 @@ type WordSourceResult<T> = std::result::Result<T, WordSourceFailure>;
 
 /// Correspondence to one live operation input. Inserted bytes have no original
 /// range. Repeated pieces keep repeated output positions and the same origin.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug)]
 pub(crate) struct WordSourceMap {
+    pub(crate) producers: crate::text::FieldProducerPieces,
     length: usize,
     pieces: Vec<WordSourcePiece>,
     word_events: Vec<crate::text::TemplateWordEvent>,
@@ -330,6 +332,22 @@ pub(crate) struct WordSourceMap {
     publication_owned: Vec<std::ops::Range<usize>>,
     ordinary_owned: Vec<std::ops::Range<usize>>,
 }
+
+// Registry equality describes physical, Word, and publication correspondence.
+// Optional producer witnesses have their own live-owner checks.
+impl PartialEq for WordSourceMap {
+    fn eq(&self, other: &Self) -> bool {
+        self.length == other.length
+            && self.pieces == other.pieces
+            && self.word_events == other.word_events
+            && self.publication == other.publication
+            && self.publication_windows == other.publication_windows
+            && self.publication_owned == other.publication_owned
+            && self.ordinary_owned == other.ordinary_owned
+    }
+}
+
+impl Eq for WordSourceMap {}
 
 /// One observation from an actual retained property reader. The map carries
 /// only its real capture images, not a guessed enclosing ordinary subtree.
@@ -648,6 +666,63 @@ impl WordPublicationPiece {
         found
     }
 
+    pub(crate) fn stage_producer_read_images(
+        pieces: &[Self],
+        owned: &[std::ops::Range<usize>],
+        exclusive: &[std::ops::Range<usize>],
+        collector: &std::sync::Arc<std::sync::Mutex<WordPublicationCoverage>>,
+    ) -> std::result::Result<
+        Vec<crate::text::FieldProducerImage>,
+        crate::text::ProducerMetadataFailure,
+    > {
+        use crate::text::ProducerMetadataFailure::{Allocation, Size};
+        let mut images = Vec::new();
+        let mut requested = 0;
+        for piece in pieces {
+            if !std::sync::Weak::ptr_eq(&piece.collector, &std::sync::Arc::downgrade(collector)) {
+                continue;
+            }
+            for owned in owned {
+                let first = exclusive.partition_point(|range| range.end <= owned.start);
+                for exclusive in exclusive[first..]
+                    .iter()
+                    .take_while(|range| range.start < owned.end)
+                {
+                    let range = owned.start.max(exclusive.start)..owned.end.min(exclusive.end);
+                    let start = range.start.max(piece.output.start);
+                    let end = range.end.min(piece.output.end);
+                    if start >= end {
+                        continue;
+                    }
+                    let origin = piece
+                        .current
+                        .start
+                        .checked_add(start - piece.output.start)
+                        .ok_or(Size)?;
+                    let last = origin.checked_add(end - start).ok_or(Size)?;
+                    if last > piece.current.end {
+                        return Err(Size);
+                    }
+                    let row = crate::text::FieldProducerImage::read(start..end, origin..last);
+                    if !images.contains(&row) {
+                        let additional = crate::text::producer_growth(
+                            &mut requested,
+                            images.len(),
+                            images.capacity(),
+                            std::mem::size_of::<crate::text::FieldProducerImage>(),
+                            1,
+                        )?;
+                        images
+                            .try_reserve_exact(additional)
+                            .map_err(|_| Allocation)?;
+                        images.push(row);
+                    }
+                }
+            }
+        }
+        Ok(images)
+    }
+
     pub(crate) fn selected_ranges(
         &self,
         collector: &std::sync::Arc<std::sync::Mutex<WordPublicationCoverage>>,
@@ -709,6 +784,7 @@ impl WordSourceMap {
     fn original_part(part: usize, range: std::ops::Range<usize>) -> Self {
         Self {
             length: range.len(),
+            producers: Default::default(),
             word_events: Vec::new(),
             publication: Vec::new(),
             publication_windows: Vec::new(),
@@ -725,6 +801,7 @@ impl WordSourceMap {
     pub(crate) fn generated(length: usize) -> Self {
         Self {
             length,
+            producers: Default::default(),
             word_events: Vec::new(),
             publication: Vec::new(),
             publication_windows: Vec::new(),
@@ -843,6 +920,8 @@ impl WordSourceMap {
                 collector: window.collector.clone(),
             });
         }
+        self.producers
+            .append(&part.producers, 0..part.length, length);
         self.length = next;
         Ok(())
     }
@@ -891,6 +970,11 @@ impl WordSourceMap {
             }
         }
         Ok(Self {
+            producers: {
+                let mut selected = crate::text::FieldProducerPieces::default();
+                selected.append(&self.producers, range.clone(), 0);
+                selected
+            },
             length: range.len(),
             pieces,
             publication_windows: self
@@ -1308,73 +1392,147 @@ pub(crate) enum WordXmlInput<'a> {
         chunks: &'a [&'a [u8]],
         index: usize,
         offset: usize,
+        remaining: Option<usize>,
     },
 }
+
 impl<'a> WordXmlInput<'a> {
     pub(crate) fn pieces(chunks: &'a [&'a [u8]]) -> Self {
         Self::Pieces {
             chunks,
             index: 0,
             offset: 0,
+            remaining: None,
         }
     }
-    fn len(self) -> Result<usize> {
-        let mut total = 0usize;
-        for chunk in self.chunks() {
-            total = total
-                .checked_add(chunk.len())
-                .ok_or_else(|| OxmlError::InvalidValue("Word source byte overflow".into()))?;
-        }
-        Ok(total)
-    }
-    fn chunks(self) -> Vec<&'a [u8]> {
+
+    pub(crate) fn len(self) -> Result<usize> {
         match self {
-            Self::Contiguous(raw) => vec![raw],
+            Self::Contiguous(raw) => Ok(raw.len()),
+            Self::Pieces {
+                remaining: Some(n), ..
+            } => Ok(n),
             Self::Pieces {
                 chunks,
                 index,
                 offset,
-            } => chunks
+                ..
+            } => chunks[index..]
                 .iter()
                 .enumerate()
-                .skip(index)
-                .map(|(at, chunk)| {
-                    if at == index {
-                        &chunk[offset..]
+                .try_fold(0usize, |sum, (i, chunk)| {
+                    let len = if i == 0 {
+                        chunk.len() - offset
                     } else {
-                        *chunk
-                    }
-                })
-                .collect(),
+                        chunk.len()
+                    };
+                    sum.checked_add(len)
+                        .ok_or_else(|| OxmlError::InvalidValue("Word source byte overflow".into()))
+                }),
         }
     }
+
+    pub(crate) fn window(mut self, range: std::ops::Range<usize>) -> Result<Self> {
+        let invalid = || OxmlError::InvalidValue("Word source window is outside its input".into());
+        if range.start > range.end || range.end > self.len()? {
+            return Err(invalid());
+        }
+        if let Self::Contiguous(source) = self {
+            return Ok(Self::Contiguous(&source[range]));
+        }
+        let mut skip = range.start;
+        while skip != 0 {
+            let n = self.current_chunk().len().min(skip);
+            debug_assert_ne!(n, 0, "validated window has remaining bytes");
+            std::io::BufRead::consume(&mut self, n);
+            skip -= n;
+        }
+        if let Self::Pieces { remaining, .. } = &mut self {
+            *remaining = Some(range.len());
+        }
+        Ok(self)
+    }
+
+    fn current_chunk(&mut self) -> &'a [u8] {
+        match self {
+            Self::Contiguous(raw) => raw,
+            Self::Pieces {
+                chunks,
+                index,
+                offset,
+                remaining,
+            } => {
+                while *index < chunks.len() && *offset == chunks[*index].len() {
+                    *index += 1;
+                    *offset = 0;
+                }
+                let bytes = chunks
+                    .get(*index)
+                    .map_or(&[][..], |chunk| &chunk[*offset..]);
+                let len = remaining.unwrap_or(bytes.len()).min(bytes.len());
+                &bytes[..len]
+            }
+        }
+    }
+
+    pub(crate) fn append_to(mut self, destination: &mut Vec<u8>) {
+        loop {
+            let bytes = self.current_chunk();
+            if bytes.is_empty() {
+                break;
+            }
+            destination.extend_from_slice(bytes);
+            std::io::BufRead::consume(&mut self, bytes.len());
+        }
+    }
+
+    fn chunks(mut self) -> Vec<&'a [u8]> {
+        // Input admission also observes the original descriptor schedule,
+        // including an empty contiguous fragment and empty pieces.
+        match self {
+            Self::Contiguous(raw) => return vec![raw],
+            Self::Pieces {
+                chunks,
+                index,
+                offset,
+                remaining: None,
+            } => {
+                return chunks[index..]
+                    .iter()
+                    .enumerate()
+                    .map(|(at, chunk)| if at == 0 { &chunk[offset..] } else { *chunk })
+                    .collect();
+            }
+            Self::Pieces { .. } => {}
+        }
+        let mut chunks = Vec::new();
+        loop {
+            let bytes = self.current_chunk();
+            if bytes.is_empty() {
+                break;
+            }
+            chunks.push(bytes);
+            std::io::BufRead::consume(&mut self, bytes.len());
+        }
+        chunks
+    }
 }
+
 impl std::io::Read for WordXmlInput<'_> {
     fn read(&mut self, output: &mut [u8]) -> std::io::Result<usize> {
-        let input = std::io::BufRead::fill_buf(self)?;
+        let input = self.current_chunk();
         let bytes = input.len().min(output.len());
         output[..bytes].copy_from_slice(&input[..bytes]);
         std::io::BufRead::consume(self, bytes);
         Ok(bytes)
     }
 }
+
 impl std::io::BufRead for WordXmlInput<'_> {
     fn fill_buf(&mut self) -> std::io::Result<&[u8]> {
-        match self {
-            Self::Contiguous(raw) => Ok(raw),
-            Self::Pieces {
-                chunks,
-                index,
-                offset,
-            } => {
-                while *index < chunks.len() && *offset == chunks[*index].len() {
-                    *index += 1;
-                    *offset = 0;
-                }
-                Ok(chunks.get(*index).map_or(&[], |chunk| &chunk[*offset..]))
-            }
-        }
+        Ok(self.current_chunk())
     }
+
     fn consume(&mut self, bytes: usize) {
         match self {
             Self::Contiguous(raw) => *raw = &raw[bytes.min(raw.len())..],
@@ -1382,9 +1540,16 @@ impl std::io::BufRead for WordXmlInput<'_> {
                 chunks,
                 index,
                 offset,
+                remaining,
             } => {
                 if let Some(chunk) = chunks.get(*index) {
-                    *offset += bytes.min(chunk.len() - *offset);
+                    let consumed = bytes
+                        .min(chunk.len() - *offset)
+                        .min(remaining.unwrap_or(bytes));
+                    *offset += consumed;
+                    if let Some(limit) = remaining {
+                        *limit -= consumed;
+                    }
                 }
             }
         }
@@ -3430,16 +3595,31 @@ struct RawConstructorSpan {
     control: bool,
 }
 
+#[derive(Clone, Copy)]
+pub(crate) struct CursorReadPosition<'a> {
+    pub(crate) remaining: &'a [u8],
+    pub(crate) logical: u64,
+}
+
+impl<'a> CursorReadPosition<'a> {
+    pub(crate) fn from_slice(reader: &Reader<&'a [u8]>) -> Self {
+        Self {
+            remaining: reader.get_ref(),
+            logical: reader.buffer_position(),
+        }
+    }
+}
+
 // The same live input/reader suffix establishes physical displacement. A BOM
 // is removed during reader initialization without entering its logical count.
 // No equal-content or unrelated empty slice can establish this relationship.
-pub(crate) fn reader_input_origin(input: &[u8], reader: &Reader<&[u8]>) -> Option<usize> {
-    let remaining = *reader.get_ref();
+pub(crate) fn reader_input_origin(input: &[u8], position: CursorReadPosition<'_>) -> Option<usize> {
+    let remaining = position.remaining;
     let physical = input.len().checked_sub(remaining.len())?;
     if (input.as_ptr() as usize).checked_add(physical) != Some(remaining.as_ptr() as usize) {
         return None;
     }
-    let logical = usize::try_from(reader.buffer_position()).ok()?;
+    let logical = usize::try_from(position.logical).ok()?;
     let origin = physical.checked_sub(logical)?;
     (origin == 0 || origin == 3 && input.starts_with(b"\xef\xbb\xbf")).then_some(origin)
 }
@@ -3626,11 +3806,15 @@ impl WordFieldInput {
         })
     }
 
-    pub(crate) fn register(&self, field: &crate::text::Field) -> Result<()> {
+    pub(crate) fn register(
+        &self,
+        field: &crate::text::Field,
+        exclusive: crate::text::FieldExclusiveBytes,
+    ) -> Result<()> {
         self.registry
             .lock()
             .expect("field origin registry poisoned")
-            .register_initial(field, (*self.map).clone(), self.initial_delivery)
+            .register_initial(field, (*self.map).clone(), self.initial_delivery, exclusive)
     }
 }
 
@@ -3639,6 +3823,61 @@ pub(crate) struct WordParseContext<'account, 'src> {
     pub(crate) namespace_read: Option<&'src NamespaceReadCapture<'src>>,
     pub(crate) cursor: Option<ControlSourceCursor<'src>>,
     pub(crate) capture: Option<&'account ParseCaptureWork<'account>>,
+}
+
+pub(crate) struct ParagraphSourceObservation<'cursor, 'source, R> {
+    pub(crate) cursor: &'cursor mut ControlSourceCursor<'source>,
+    remaining: for<'view> fn(&'view R) -> &'view [u8],
+    #[expect(
+        clippy::type_complexity,
+        reason = "Both real input readers use the same capture contract"
+    )]
+    pub(crate) capture: fn(
+        &ControlSourceCursor<'source>,
+        &mut Reader<R>,
+        &BytesStart<'_>,
+        u64,
+    ) -> Result<(Vec<u8>, Option<WordFieldInput>)>,
+}
+
+impl<R: std::io::BufRead> ParagraphSourceObservation<'_, '_, R> {
+    pub(crate) fn position<'reader>(
+        &self,
+        reader: &'reader Reader<R>,
+    ) -> CursorReadPosition<'reader> {
+        CursorReadPosition {
+            remaining: (self.remaining)(reader.get_ref()),
+            logical: reader.buffer_position(),
+        }
+    }
+}
+
+pub(crate) type ParagraphReadInputs<'cursor, 'source, 'account, R> = (
+    Option<ParagraphSourceObservation<'cursor, 'source, R>>,
+    Option<(
+        &'source NamespaceReadCapture<'source>,
+        for<'view> fn(&'view R) -> &'view [u8],
+    )>,
+    Option<&'account ParseCaptureWork<'account>>,
+);
+
+impl<'account, 'source> WordParseContext<'account, 'source> {
+    pub(crate) fn paragraph_inputs<'cursor, 'reader>(
+        &'cursor mut self,
+    ) -> ParagraphReadInputs<'cursor, 'source, 'account, &'reader [u8]> {
+        let remaining: for<'view> fn(&'view &'reader [u8]) -> &'view [u8] = |bytes| *bytes;
+        (
+            self.cursor
+                .as_mut()
+                .map(|cursor| ParagraphSourceObservation {
+                    cursor,
+                    remaining,
+                    capture: ControlSourceCursor::capture_element,
+                }),
+            self.namespace_read.map(|observer| (observer, remaining)),
+            self.capture,
+        )
+    }
 }
 
 /// A disjoint preorder range reserved by the actual parent constructor.
@@ -3782,7 +4021,11 @@ impl<'a> ControlSourceCursor<'a> {
         let active_birth = birth_input.is_some_and(|seen| std::ptr::eq(seen, input));
         let Some(ranges) = ranges else {
             let mapped = legacy_input.and_then(|_| {
-                self.field_input(reader, opening_start..reader.buffer_position(), &bytes)
+                self.field_input(
+                    crate::document::CursorReadPosition::from_slice(reader),
+                    opening_start..reader.buffer_position(),
+                    &bytes,
+                )
             });
             return Ok((bytes, mapped));
         };
@@ -3795,7 +4038,11 @@ impl<'a> ControlSourceCursor<'a> {
                 *output = Ok(Some(ranges));
             }
             let mapped = legacy_input.and_then(|_| {
-                self.field_input(reader, opening_start..reader.buffer_position(), &bytes)
+                self.field_input(
+                    crate::document::CursorReadPosition::from_slice(reader),
+                    opening_start..reader.buffer_position(),
+                    &bytes,
+                )
             });
             return Ok((bytes, mapped));
         };
@@ -3854,23 +4101,23 @@ impl<'a> ControlSourceCursor<'a> {
 
     pub(crate) fn captured_map(
         &self,
-        reader: &Reader<&[u8]>,
+        position: CursorReadPosition<'_>,
         captured: std::ops::Range<u64>,
         raw: &[u8],
     ) -> Option<std::sync::Arc<WordSourceMap>> {
         self.field_origins.as_ref()?;
-        let range = self.unchanged_capture_range(reader, captured, raw)?;
+        let range = self.unchanged_capture_range(position, captured, raw)?;
         self.source_map.slice(range).ok().map(std::sync::Arc::new)
     }
 
     pub(crate) fn unchanged_capture_range(
         &self,
-        reader: &Reader<&[u8]>,
+        position: CursorReadPosition<'_>,
         captured: std::ops::Range<u64>,
         raw: &[u8],
     ) -> Option<std::ops::Range<usize>> {
         let input = self.input?;
-        let origin = reader_input_origin(input, reader)?;
+        let origin = reader_input_origin(input, position)?;
         let start = usize::try_from(captured.start).ok()?.checked_add(origin)?;
         let end = usize::try_from(captured.end).ok()?.checked_add(origin)?;
         // The actual capture range supplies provenance. Equality verifies only
@@ -3910,14 +4157,14 @@ impl<'a> ControlSourceCursor<'a> {
 
     pub(crate) fn simple_selector(
         &self,
-        reader: &Reader<&[u8]>,
+        position: CursorReadPosition<'_>,
         captured: std::ops::Range<u64>,
         raw: &[u8],
     ) -> Option<(bool, std::ops::Range<usize>)> {
         if !self.selector_ready {
             return None;
         }
-        let span = self.unchanged_capture_range(reader, captured, raw)?;
+        let span = self.unchanged_capture_range(position, captured, raw)?;
         let index = self
             .simple_selectors
             .binary_search_by_key(&span.start, |fact| fact.opening.start)
@@ -3957,20 +4204,20 @@ impl<'a> ControlSourceCursor<'a> {
 
     pub(crate) fn field_input(
         &self,
-        reader: &Reader<&[u8]>,
+        position: CursorReadPosition<'_>,
         captured: std::ops::Range<u64>,
         raw: &[u8],
     ) -> Option<WordFieldInput> {
         Some(WordFieldInput {
             initial_delivery: self.initial_field_delivery,
-            map: self.captured_map(reader, captured, raw)?,
+            map: self.captured_map(position, captured, raw)?,
             registry: std::sync::Arc::clone(self.field_origins.as_ref()?),
         })
     }
 
     pub(crate) fn simple_header(
         &self,
-        reader: &Reader<&[u8]>,
+        position: CursorReadPosition<'_>,
         opening: std::ops::Range<u64>,
         start: &BytesStart<'_>,
         prefixes: &[String],
@@ -3979,10 +4226,10 @@ impl<'a> ControlSourceCursor<'a> {
             return None;
         }
         let input = self.input?;
-        let consumed = usize::try_from(reader.buffer_position()).ok()?;
-        let remaining = *reader.get_ref();
+        let consumed = usize::try_from(position.logical).ok()?;
+        let remaining = position.remaining;
         // The borrowed backing stays live. No equal-content or recycled-address
-        // match can establish origin in a captured or synthetic reader.
+        // match can establish origin in a captured or synthetic position.
         if remaining.len().checked_add(consumed)? != input.len()
             || (input.as_ptr() as usize).checked_add(consumed)? != remaining.as_ptr() as usize
         {
@@ -5853,6 +6100,7 @@ struct ReturnedWordRead {
     body: Vec<(usize, crate::text::WordBlockSourceMaps)>,
     notes: Vec<Vec<(usize, crate::text::WordBlockSourceMaps)>>,
     document_installation: Option<std::sync::Arc<()>>,
+    note_installation: Option<std::sync::Arc<()>>,
     scalar_field_class: Option<crate::text::ScalarFieldReadClass>,
 }
 
@@ -7542,7 +7790,11 @@ impl<'a> NamespaceReadCapture<'a> {
         if !self.is_recording() {
             return Ok((crate::raw_xml::capture_element(reader, start)?, Ok(None)));
         }
-        let opening = reader_input_origin(self.input, reader).and_then(|origin| {
+        let opening = reader_input_origin(
+            self.input,
+            crate::document::CursorReadPosition::from_slice(reader),
+        )
+        .and_then(|origin| {
             Some(
                 origin.checked_add(usize::try_from(event_start).ok()?)?
                     ..origin.checked_add(usize::try_from(reader.buffer_position()).ok()?)?,
@@ -7699,7 +7951,10 @@ impl<'a> NamespaceReadCapture<'a> {
         if !self.is_recording() {
             return;
         }
-        let Some(origin) = reader_input_origin(self.input, reader) else {
+        let Some(origin) = reader_input_origin(
+            self.input,
+            crate::document::CursorReadPosition::from_slice(reader),
+        ) else {
             return;
         };
         let Some(start) = usize::try_from(event_start)
@@ -7790,15 +8045,15 @@ impl<'a> NamespaceReadCapture<'a> {
 
     pub(crate) fn opening(
         &self,
-        reader: &Reader<&[u8]>,
+        position: CursorReadPosition<'_>,
         start: u64,
     ) -> Option<NamespaceReadOpening<'_>> {
         if !self.is_recording() {
             return None;
         }
-        let origin = reader_input_origin(self.input, reader)?;
+        let origin = reader_input_origin(self.input, position)?;
         let actual = origin.checked_add(usize::try_from(start).ok()?)?
-            ..origin.checked_add(usize::try_from(reader.buffer_position()).ok()?)?;
+            ..origin.checked_add(usize::try_from(position.logical).ok()?)?;
         let actual = self.original_copy(actual)?;
         let first = self
             .namespace
@@ -7826,7 +8081,7 @@ impl<'a> NamespaceReadCapture<'a> {
 
     pub(crate) fn complete(
         &self,
-        reader: &Reader<&[u8]>,
+        position: CursorReadPosition<'_>,
         opening: NamespaceReadOpening<'_>,
         index: usize,
         hyperlink: &crate::text::HyperlinkSpan,
@@ -7835,11 +8090,11 @@ impl<'a> NamespaceReadCapture<'a> {
             return;
         }
         let (Some(origin), Some(attribute)) =
-            (reader_input_origin(self.input, reader), opening.attribute)
+            (reader_input_origin(self.input, position), opening.attribute)
         else {
             return;
         };
-        if usize::try_from(reader.buffer_position())
+        if usize::try_from(position.logical)
             .ok()
             .and_then(|n| n.checked_add(origin))
             .and_then(|n| self.original_byte(n.checked_sub(1)?)?.checked_add(1))
@@ -10097,6 +10352,7 @@ impl ParseCaptureWork<'_> {
 /// There is deliberately no public constructor or Clone implementation.
 #[doc(hidden)]
 pub struct ScopedWordSource {
+    copy_evidence: crate::text::FieldCopyEvidence,
     namespace_publication: Option<ScopedNamespacePublication>,
     namespace: NamespaceTranscript,
     read_facts: std::sync::Mutex<Option<ReturnedWordRead>>,
@@ -10178,6 +10434,7 @@ pub enum RelatedTemplateParagraph {
 /// One closed logical paragraph with its pre-insertion storage still intact.
 #[doc(hidden)]
 pub struct PendingRelatedTemplateParagraph {
+    copy_evidence: crate::text::FieldCopyEvidence,
     namespace: NamespaceTranscript,
     bytes: ScopedWordBytes,
     declarations: Vec<u8>,
@@ -10204,6 +10461,7 @@ impl PendingRelatedTemplateParagraph {
 /// A checked related owner whose paragraph bytes remain unflattened.
 #[doc(hidden)]
 pub struct PendingRelatedTemplateOwner {
+    copy_evidence: crate::text::FieldCopyEvidence,
     paragraph: PendingRelatedTemplateParagraph,
     owner: std::sync::Arc<ScopedWordSource>,
     replaced: std::ops::Range<usize>,
@@ -10235,6 +10493,7 @@ impl PendingRelatedTemplateOwner {
 struct NamespaceClosePlan {
     paragraph: PendingRelatedTemplateParagraph,
     original_map: WordSourceMap,
+    original_evidence: crate::text::FieldCopyEvidence,
     original_fields: Vec<std::ops::Range<usize>>,
     copied: usize,
     crosses: bool,
@@ -10252,6 +10511,9 @@ struct ImportedPayload {
 // Both carrier assembly and imported splicing use this one byte/map recipe.
 // The caller chooses its actual admission boundary before materialization.
 struct SourceAssembly<'s> {
+    copy_evidence: crate::text::FieldCopyEvidence,
+    copy_destination: Option<Vec<u8>>,
+    funded_publication: Option<std::sync::Arc<std::sync::Mutex<WordPublicationCoverage>>>,
     namespace: NamespaceTranscript,
     chunks: Vec<&'s [u8]>,
     coverage: WordPublicationCoverage,
@@ -10262,9 +10524,25 @@ struct SourceAssembly<'s> {
 }
 
 impl<'s> SourceAssembly<'s> {
+    fn stage_funded_destination(&mut self) {
+        let mut bytes = Vec::new();
+        if self
+            .copy_evidence
+            .stage_destination(&mut bytes, self.length)
+        {
+            self.copy_destination = Some(bytes);
+            self.funded_publication = Some(std::sync::Arc::new(std::sync::Mutex::new(
+                std::mem::take(&mut self.coverage),
+            )));
+        }
+    }
+
     fn new(capacity: usize) -> Self {
         Self {
             namespace: NamespaceTranscript::default(),
+            copy_evidence: Default::default(),
+            copy_destination: None,
+            funded_publication: None,
             chunks: Vec::with_capacity(capacity),
             coverage: WordPublicationCoverage::default(),
             source_map: WordSourceMap::generated(0),
@@ -10686,6 +10964,14 @@ pub struct ScopedWordOperation<'a> {
 }
 
 impl<'a> ScopedWordOperation<'a> {
+    /// Select the frozen original part whose Fields may spend their own copy work.
+    #[doc(hidden)]
+    pub fn enter_template_story(&mut self, original_part: Option<&str>) {
+        self.field_work.enter_template_story(
+            original_part.and_then(|name| self.part_names.get(name).copied()),
+        );
+    }
+
     pub fn body_capture_work(&self) -> ParseCaptureWork<'static> {
         ParseCaptureWork {
             owner: ParseCaptureOwner::Scoped(std::sync::Arc::clone(&self.identity)),
@@ -11108,12 +11394,38 @@ impl<'a> ScopedWordOperation<'a> {
 
     /// Debit a real upcoming text allocation or copy before growing its buffer.
     pub fn reserve_template_text_copy(&mut self, bytes: usize) -> Result<()> {
-        if self.field_work.resource_refused() {
-            return Err(self.field_work.writer_error(OxmlError::InvalidValue(
-                "scoped operation resource admission refused".into(),
-            )));
+        self.reserve_template_text_copy_classified(bytes)
+            .map_err(SourceCopyFailure::into_error)
+    }
+
+    /// Preserve the cause selected by the actual operation and its existing errors.
+    #[doc(hidden)]
+    pub fn reserve_template_text_copy_with_work_outcome(
+        &mut self,
+        bytes: usize,
+    ) -> Result<Result<()>> {
+        SourceCopyFailure::public_outcome(self.reserve_template_text_copy_classified(bytes))
+    }
+
+    fn reserve_template_text_copy_classified(
+        &mut self,
+        bytes: usize,
+    ) -> std::result::Result<(), SourceCopyFailure> {
+        self.check_scoped_read_work()?;
+        self.template_copy_work
+            .reserve(bytes)
+            .map_err(SourceCopyFailure::Other)
+    }
+
+    fn check_scoped_read_work(&self) -> std::result::Result<(), SourceCopyFailure> {
+        if let Some(cause) = self.field_work.publication_refusal() {
+            return Err(
+                cause.error(self.field_work.writer_error(OxmlError::InvalidValue(
+                    "scoped operation resource admission refused".into(),
+                ))),
+            );
         }
-        self.template_copy_work.reserve(bytes)
+        Ok(())
     }
 
     /// Serialize only a current paragraph frozen at checked-operation ingress.
@@ -11122,6 +11434,27 @@ impl<'a> ScopedWordOperation<'a> {
         &mut self,
         paragraph: &'a CT_P,
     ) -> Result<(CT_P, ScopedWordSource)> {
+        self.source_model_paragraph_classified(paragraph, crate::text::OutputOutcomeMode::Legacy)
+            .map_err(SourceCopyFailure::into_error)
+    }
+
+    #[doc(hidden)]
+    #[allow(clippy::type_complexity)]
+    pub fn source_model_paragraph_with_work_outcome(
+        &mut self,
+        paragraph: &'a CT_P,
+    ) -> Result<Result<(CT_P, ScopedWordSource)>> {
+        SourceCopyFailure::public_outcome(self.source_model_paragraph_classified(
+            paragraph,
+            crate::text::OutputOutcomeMode::Classified,
+        ))
+    }
+
+    fn source_model_paragraph_classified(
+        &mut self,
+        paragraph: &'a CT_P,
+        mode: crate::text::OutputOutcomeMode,
+    ) -> std::result::Result<(CT_P, ScopedWordSource), SourceCopyFailure> {
         let owner = std::ptr::from_ref(paragraph) as usize;
         if !self
             .current_paragraphs
@@ -11130,7 +11463,8 @@ impl<'a> ScopedWordOperation<'a> {
         {
             return Err(OxmlError::InvalidValue(
                 "paragraph is not in the frozen operation input".into(),
-            ));
+            )
+            .into());
         }
         admit_word_model(WordOwner::Paragraph(paragraph))?;
         let mut roots = paragraph.writer_field_roots();
@@ -11144,8 +11478,11 @@ impl<'a> ScopedWordOperation<'a> {
             .register_model_result_properties(paragraph)?;
         let mut prepared = paragraph.clone();
         let body_capture = self.body_capture_work();
-        prepared.normalize_field_owners_in(&mut self.field_work, Some(&body_capture))?;
-        let mut writer = quick_xml::Writer::new(self.field_work.model_source_output());
+        let lease = self.field_work.scoped_writer_outcome(mode);
+        prepared
+            .normalize_field_owners_in(lease.work, Some(&body_capture))
+            .map_err(SourceCopyFailure::from_captured_write)?;
+        let mut writer = quick_xml::Writer::new(lease.work.model_source_output_classified(mode));
         prepared
             .write_xml_core_in(
                 &mut writer,
@@ -11157,15 +11494,26 @@ impl<'a> ScopedWordOperation<'a> {
                     emission: None,
                     capture: Some(&body_capture),
                 },
-                &mut self.field_work,
+                lease.work,
                 None,
             )
-            .map_err(|error| self.field_work.writer_error(error))?;
+            .map_err(
+                |error| match SourceCopyFailure::from_captured_write(error) {
+                    SourceCopyFailure::NormalizedWork(old) => {
+                        SourceCopyFailure::NormalizedWork(lease.work.writer_error(old))
+                    }
+                    SourceCopyFailure::Other(old) => {
+                        SourceCopyFailure::Other(lease.work.writer_error(old))
+                    }
+                },
+            )?;
         let (bytes, source_map) = writer.into_inner().into_mapped_parts();
+        drop(lease);
         // This is constructor policy inventory of a produced buffer, never an
         // ingress registration or credit for that generated buffer.
         let admitted = admit_word_source(&bytes, &[], None, None)?;
         let source = ScopedWordSource {
+            copy_evidence: Default::default(),
             namespace_publication: None,
             namespace: NamespaceTranscript::default(),
             publication: source_map.publication_output(),
@@ -11194,6 +11542,7 @@ impl<'a> ScopedWordOperation<'a> {
         })?;
         let (bytes, constructors, _, source_map) = self.prepare_part(index, range, scope, None)?;
         Ok(ScopedWordSource {
+            copy_evidence: Default::default(),
             namespace_publication: None,
             namespace: NamespaceTranscript::default(),
             publication: Default::default(),
@@ -11217,6 +11566,7 @@ impl<'a> ScopedWordOperation<'a> {
     ) -> Result<ScopedWordSource> {
         let (bytes, constructors, _, source_map) = self.prepare(range, scope, None)?;
         Ok(ScopedWordSource {
+            copy_evidence: Default::default(),
             namespace_publication: None,
             namespace: NamespaceTranscript::default(),
             publication: Default::default(),
@@ -11345,17 +11695,45 @@ impl<'a> ScopedWordOperation<'a> {
         frozen: &'a crate::text::Field,
         normalize: bool,
     ) -> Result<crate::text::Field> {
+        self.prepare_template_field_classified(
+            current,
+            frozen,
+            normalize,
+            OutputOutcomeMode::Legacy,
+        )
+        .map_err(SourceCopyFailure::into_error)
+    }
+
+    #[doc(hidden)]
+    #[allow(clippy::type_complexity)]
+    pub fn prepare_template_field_with_work_outcome(
+        &mut self,
+        current: &crate::text::Field,
+        frozen: &'a crate::text::Field,
+        normalize: bool,
+    ) -> Result<Result<crate::text::Field>> {
+        SourceCopyFailure::public_outcome(self.prepare_template_field_classified(
+            current,
+            frozen,
+            normalize,
+            OutputOutcomeMode::Classified,
+        ))
+    }
+
+    fn prepare_template_field_classified(
+        &mut self,
+        current: &crate::text::Field,
+        frozen: &'a crate::text::Field,
+        normalize: bool,
+        mode: OutputOutcomeMode,
+    ) -> std::result::Result<crate::text::Field, SourceCopyFailure> {
         self.field_work.template_field_anchor(&self.identity);
-        if self.field_work.resource_refused() {
-            return Err(self.field_work.writer_error(OxmlError::InvalidValue(
-                "scoped operation resource admission refused".into(),
-            )));
-        }
+        self.check_scoped_read_work()?;
         let key = std::ptr::from_ref(frozen) as usize;
         if !self.current_fields.contains_key(&key) {
-            return Err(OxmlError::InvalidValue(
-                "Field is not a frozen template input".into(),
-            ));
+            return Err(
+                OxmlError::InvalidValue("Field is not a frozen template input".into()).into(),
+            );
         }
         if normalize {
             self.field_work.register_model_fields(vec![frozen])?;
@@ -11364,8 +11742,10 @@ impl<'a> ScopedWordOperation<'a> {
         let lease = self
             .field_work
             .template_word_source_context(&[], &[(current, frozen)], &[])?;
-        let prepared =
-            current.prepare_template_in(Some(frozen), normalize, lease.work, &capture)?;
+        lease.work.select_writer_outcome(mode);
+        let prepared = current
+            .prepare_template_in(Some(frozen), normalize, lease.work, &capture)
+            .map_err(SourceCopyFailure::from_captured_write)?;
         drop(lease);
         Ok(prepared)
     }
@@ -11380,20 +11760,52 @@ impl<'a> ScopedWordOperation<'a> {
         fields: Vec<(usize, crate::text::Field)>,
         frozen: Option<&'a CT_P>,
     ) -> Result<bool> {
+        self.install_template_prepared_fields_classified(
+            paragraph,
+            path,
+            fields,
+            frozen,
+            OutputOutcomeMode::Legacy,
+        )
+        .map_err(SourceCopyFailure::into_error)
+    }
+
+    #[doc(hidden)]
+    #[allow(clippy::type_complexity)]
+    pub fn install_template_prepared_fields_with_work_outcome(
+        &mut self,
+        paragraph: &mut CT_P,
+        path: &crate::text::AcceptedRunPath,
+        fields: Vec<(usize, crate::text::Field)>,
+        frozen: Option<&'a CT_P>,
+    ) -> Result<Result<bool>> {
+        SourceCopyFailure::public_outcome(self.install_template_prepared_fields_classified(
+            paragraph,
+            path,
+            fields,
+            frozen,
+            OutputOutcomeMode::Classified,
+        ))
+    }
+
+    fn install_template_prepared_fields_classified(
+        &mut self,
+        paragraph: &mut CT_P,
+        path: &crate::text::AcceptedRunPath,
+        fields: Vec<(usize, crate::text::Field)>,
+        frozen: Option<&'a CT_P>,
+        mode: OutputOutcomeMode,
+    ) -> std::result::Result<bool, SourceCopyFailure> {
         use crate::text::RunContent;
-        if self.field_work.resource_refused() {
-            return Err(self.field_work.writer_error(OxmlError::InvalidValue(
-                "scoped operation resource admission refused".into(),
-            )));
-        }
+        self.check_scoped_read_work()?;
         if let Some(frozen) = frozen
             && !self
                 .current_paragraphs
                 .contains_key(&(std::ptr::from_ref(frozen) as usize))
         {
-            return Err(OxmlError::InvalidValue(
-                "paragraph is not a frozen template input".into(),
-            ));
+            return Err(
+                OxmlError::InvalidValue("paragraph is not a frozen template input".into()).into(),
+            );
         }
         let mut owner = WordOwner::Paragraph(paragraph);
         for step in path.segments() {
@@ -11451,7 +11863,8 @@ impl<'a> ScopedWordOperation<'a> {
             {
                 return Err(OxmlError::InvalidValue(
                     "invalid operation-prepared Field slot".into(),
-                ));
+                )
+                .into());
             }
         }
         if fields.is_empty() {
@@ -11461,30 +11874,37 @@ impl<'a> ScopedWordOperation<'a> {
         for (slot, field) in fields {
             replacement.content[slot] = RunContent::Field(field);
         }
-        let emission = self.field_work.field_xml_emission();
         if let Some(frozen) = frozen {
             let (texts, field_pairs, raws) = template_paragraph_clone_pairs(frozen, paragraph)?;
             self.validate_template_word_origins(&texts, &field_pairs, &raws)?;
             let lease =
                 self.field_work
                     .template_word_source_context(&texts, &field_pairs, &raws)?;
+            lease.work.select_writer_outcome(mode);
+            let emission = lease.work.field_xml_emission();
             // Only the selected run is cloned above. The existing nested
             // installer keeps its own owner candidate alive through refresh.
-            paragraph.replace_accepted_run_segments_in(
-                path.segments(),
-                replacement,
-                Some(lease.work),
-                Some(&emission),
-                true,
-            )
+            paragraph
+                .replace_accepted_run_segments_in(
+                    path.segments(),
+                    replacement,
+                    Some(lease.work),
+                    Some(&emission),
+                    true,
+                )
+                .map_err(SourceCopyFailure::from_captured_write)
         } else {
-            paragraph.replace_accepted_run_segments_in(
-                path.segments(),
-                replacement,
-                Some(&mut self.field_work),
-                Some(&emission),
-                true,
-            )
+            let lease = self.field_work.scoped_writer_outcome(mode);
+            let emission = lease.work.field_xml_emission();
+            paragraph
+                .replace_accepted_run_segments_in(
+                    path.segments(),
+                    replacement,
+                    Some(lease.work),
+                    Some(&emission),
+                    true,
+                )
+                .map_err(SourceCopyFailure::from_captured_write)
         }
     }
 
@@ -11498,8 +11918,40 @@ impl<'a> ScopedWordOperation<'a> {
         source: &ScopedWordSource,
         normalize: bool,
     ) -> Result<crate::text::Field> {
+        self.prepare_template_field_from_read_classified(
+            current,
+            source,
+            normalize,
+            OutputOutcomeMode::Legacy,
+        )
+        .map_err(SourceCopyFailure::into_error)
+    }
+
+    #[doc(hidden)]
+    #[allow(clippy::type_complexity)]
+    pub fn prepare_template_field_from_read_with_work_outcome(
+        &mut self,
+        current: &crate::text::Field,
+        source: &ScopedWordSource,
+        normalize: bool,
+    ) -> Result<Result<crate::text::Field>> {
+        SourceCopyFailure::public_outcome(self.prepare_template_field_from_read_classified(
+            current,
+            source,
+            normalize,
+            OutputOutcomeMode::Classified,
+        ))
+    }
+
+    fn prepare_template_field_from_read_classified(
+        &mut self,
+        current: &crate::text::Field,
+        source: &ScopedWordSource,
+        normalize: bool,
+        mode: OutputOutcomeMode,
+    ) -> std::result::Result<crate::text::Field, SourceCopyFailure> {
         Ok(self
-            .prepare_template_field_from_read_observed(current, source, normalize)?
+            .prepare_template_field_from_read_observed(current, source, normalize, mode)?
             .0)
     }
 
@@ -11514,8 +11966,49 @@ impl<'a> ScopedWordOperation<'a> {
         read: &ScopedDocumentReadIdentity,
         normalize: bool,
     ) -> Result<(crate::text::Field, Option<ScopedFieldReadPreservation>)> {
+        self.prepare_template_field_from_read_with_preservation_classified(
+            current,
+            source,
+            read,
+            normalize,
+            OutputOutcomeMode::Legacy,
+        )
+        .map_err(SourceCopyFailure::into_error)
+    }
+
+    #[doc(hidden)]
+    #[allow(clippy::type_complexity)]
+    pub fn prepare_template_field_from_read_with_preservation_with_work_outcome(
+        &mut self,
+        current: &crate::text::Field,
+        source: &ScopedWordSource,
+        read: &ScopedDocumentReadIdentity,
+        normalize: bool,
+    ) -> Result<Result<(crate::text::Field, Option<ScopedFieldReadPreservation>)>> {
+        SourceCopyFailure::public_outcome(
+            self.prepare_template_field_from_read_with_preservation_classified(
+                current,
+                source,
+                read,
+                normalize,
+                OutputOutcomeMode::Classified,
+            ),
+        )
+    }
+
+    fn prepare_template_field_from_read_with_preservation_classified(
+        &mut self,
+        current: &crate::text::Field,
+        source: &ScopedWordSource,
+        read: &ScopedDocumentReadIdentity,
+        normalize: bool,
+        mode: OutputOutcomeMode,
+    ) -> std::result::Result<
+        (crate::text::Field, Option<ScopedFieldReadPreservation>),
+        SourceCopyFailure,
+    > {
         let (prepared, no_write) =
-            self.prepare_template_field_from_read_observed(current, source, normalize)?;
+            self.prepare_template_field_from_read_observed(current, source, normalize, mode)?;
         let preserved = no_write
             && read.matches_operation(&self.identity)
             && source
@@ -11541,14 +12034,11 @@ impl<'a> ScopedWordOperation<'a> {
         current: &crate::text::Field,
         source: &ScopedWordSource,
         normalize: bool,
-    ) -> Result<(crate::text::Field, bool)> {
+        mode: OutputOutcomeMode,
+    ) -> std::result::Result<(crate::text::Field, bool), SourceCopyFailure> {
         self.check_source(source)?;
         self.field_work.template_field_anchor(&self.identity);
-        if self.field_work.resource_refused() {
-            return Err(self.field_work.writer_error(OxmlError::InvalidValue(
-                "scoped operation resource admission refused".into(),
-            )));
-        }
+        self.check_scoped_read_work()?;
         if source
             .read_facts
             .lock()
@@ -11561,9 +12051,9 @@ impl<'a> ScopedWordOperation<'a> {
                 .source_map(current)
                 .is_none()
         {
-            return Err(OxmlError::InvalidValue(
-                "Field has no actual scoped model read".into(),
-            ));
+            return Err(
+                OxmlError::InvalidValue("Field has no actual scoped model read".into()).into(),
+            );
         }
         let fields = self.template_model_field_origins(vec![WordOwner::Field(current)], &[]);
         if normalize {
@@ -11574,8 +12064,10 @@ impl<'a> ScopedWordOperation<'a> {
         let lease = self
             .field_work
             .template_word_source_context(&[], &fields, &[])?;
-        let (prepared, no_write) =
-            current.prepare_template_observed_in(None, normalize, lease.work, &capture)?;
+        lease.work.select_writer_outcome(mode);
+        let (prepared, no_write) = current
+            .prepare_template_observed_in(None, normalize, lease.work, &capture)
+            .map_err(SourceCopyFailure::from_captured_write)?;
         drop(lease);
         Ok((prepared, no_write))
     }
@@ -11590,12 +12082,61 @@ impl<'a> ScopedWordOperation<'a> {
         field_origins: &[(&crate::text::Field, &'a crate::text::Field)],
         raw_origins: &[(&[u8], &'a [u8])],
     ) -> Result<ScopedWordSource> {
+        self.source_model_body_item_classified(
+            frame,
+            item,
+            ancestors,
+            text_origins,
+            field_origins,
+            raw_origins,
+            crate::text::OutputOutcomeMode::Legacy,
+        )
+        .map_err(SourceCopyFailure::into_error)
+    }
+
+    #[doc(hidden)]
+    #[allow(clippy::type_complexity)]
+    pub fn source_model_body_item_with_work_outcome(
+        &mut self,
+        frame: &CT_Document,
+        item: &BodyContent,
+        ancestors: &[&[(String, String)]],
+        text_origins: &[(&crate::text::CT_Text, &'a crate::text::CT_Text)],
+        field_origins: &[(&crate::text::Field, &'a crate::text::Field)],
+        raw_origins: &[(&[u8], &'a [u8])],
+    ) -> Result<Result<ScopedWordSource>> {
+        SourceCopyFailure::public_outcome(self.source_model_body_item_classified(
+            frame,
+            item,
+            ancestors,
+            text_origins,
+            field_origins,
+            raw_origins,
+            crate::text::OutputOutcomeMode::Classified,
+        ))
+    }
+
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "The existing writer operands keep their independent borrows and explicit outcome mode"
+    )]
+    fn source_model_body_item_classified(
+        &mut self,
+        frame: &CT_Document,
+        item: &BodyContent,
+        ancestors: &[&[(String, String)]],
+        text_origins: &[(&crate::text::CT_Text, &'a crate::text::CT_Text)],
+        field_origins: &[(&crate::text::Field, &'a crate::text::Field)],
+        raw_origins: &[(&[u8], &'a [u8])],
+        mode: crate::text::OutputOutcomeMode,
+    ) -> std::result::Result<ScopedWordSource, SourceCopyFailure> {
         self.source_model_body_item_with_targets(
             frame,
             item.into(),
             ancestors,
             (text_origins, field_origins, raw_origins),
             None,
+            mode,
         )
     }
 
@@ -11614,13 +12155,16 @@ impl<'a> ScopedWordOperation<'a> {
         let item = target.whole_item();
         let mut delivery = ParagraphRootDelivery::new();
         delivery.select(item, &target, own_declarations);
-        let source = self.source_model_body_item_with_targets(
-            frame,
-            item,
-            ancestors,
-            (text_origins, field_origins, raw_origins),
-            Some(&delivery),
-        )?;
+        let source = self
+            .source_model_body_item_with_targets(
+                frame,
+                item,
+                ancestors,
+                (text_origins, field_origins, raw_origins),
+                Some(&delivery),
+                crate::text::OutputOutcomeMode::Legacy,
+            )
+            .map_err(SourceCopyFailure::into_error)?;
         delivery.finish(source.as_bytes().len())?;
         Ok(source)
     }
@@ -11637,7 +12181,8 @@ impl<'a> ScopedWordOperation<'a> {
             &[(&[u8], &'a [u8])],
         ),
         delivery: Option<&ParagraphRootDelivery<'_>>,
-    ) -> Result<ScopedWordSource> {
+        mode: crate::text::OutputOutcomeMode,
+    ) -> std::result::Result<ScopedWordSource, SourceCopyFailure> {
         let (text_origins, field_origins, raw_origins) = origins;
         self.validate_template_word_origins(text_origins, field_origins, raw_origins)?;
         let owner = match item {
@@ -11658,7 +12203,9 @@ impl<'a> ScopedWordOperation<'a> {
             &field_origins,
             raw_origins,
         )?;
+        lease.work.select_writer_outcome(mode);
         let mut writer = Writer::new(output);
+        writer.get_mut().select_outcome(mode);
         lease.work.begin_namespace_item_output(&mut writer, false);
         let result = frame.write_body_item_in(
             item,
@@ -11669,11 +12216,12 @@ impl<'a> ScopedWordOperation<'a> {
             delivery,
         );
         let (namespace, _) = lease.work.finish_namespace_emission();
-        result?;
+        result.map_err(SourceCopyFailure::from_captured_write)?;
         let (bytes, source_map, word_events) = writer.into_inner().into_word_parts();
         drop(lease);
         let admitted = admit_word_source(&bytes, &[], None, None)?;
         Ok(ScopedWordSource {
+            copy_evidence: Default::default(),
             namespace_publication: None,
             namespace,
             publication: source_map.publication_output(),
@@ -11697,6 +12245,42 @@ impl<'a> ScopedWordOperation<'a> {
         field_origins: &[(&crate::text::Field, &'a crate::text::Field)],
         raw_origins: &[(&[u8], &'a [u8])],
     ) -> Result<ScopedWordSource> {
+        self.source_model_document_classified(
+            document,
+            text_origins,
+            field_origins,
+            raw_origins,
+            crate::text::OutputOutcomeMode::Legacy,
+        )
+        .map_err(SourceCopyFailure::into_error)
+    }
+
+    #[doc(hidden)]
+    #[allow(clippy::type_complexity)]
+    pub fn source_model_document_with_work_outcome(
+        &mut self,
+        document: &CT_Document,
+        text_origins: &[(&crate::text::CT_Text, &'a crate::text::CT_Text)],
+        field_origins: &[(&crate::text::Field, &'a crate::text::Field)],
+        raw_origins: &[(&[u8], &'a [u8])],
+    ) -> Result<Result<ScopedWordSource>> {
+        SourceCopyFailure::public_outcome(self.source_model_document_classified(
+            document,
+            text_origins,
+            field_origins,
+            raw_origins,
+            crate::text::OutputOutcomeMode::Classified,
+        ))
+    }
+
+    fn source_model_document_classified(
+        &mut self,
+        document: &CT_Document,
+        text_origins: &[(&crate::text::CT_Text, &'a crate::text::CT_Text)],
+        field_origins: &[(&crate::text::Field, &'a crate::text::Field)],
+        raw_origins: &[(&[u8], &'a [u8])],
+        mode: crate::text::OutputOutcomeMode,
+    ) -> std::result::Result<ScopedWordSource, SourceCopyFailure> {
         self.validate_template_word_origins(text_origins, field_origins, raw_origins)?;
         document.validate_resource_limits()?;
         let field_origins =
@@ -11708,17 +12292,22 @@ impl<'a> ScopedWordOperation<'a> {
             &field_origins,
             raw_origins,
         )?;
+        lease.work.select_writer_outcome(mode);
         let mut writer = Writer::new(output);
-        let _owned_capture = document.write_part_contents(
-            &mut writer,
-            PartWrite::Whole,
-            &mut |_| {},
-            Some(lease.work),
-            Some(&capture),
-        )?;
+        writer.get_mut().select_outcome(mode);
+        let _owned_capture = document
+            .write_part_contents(
+                &mut writer,
+                PartWrite::Whole,
+                &mut |_| {},
+                Some(lease.work),
+                Some(&capture),
+            )
+            .map_err(SourceCopyFailure::from_captured_write)?;
         let (bytes, source_map, word_events) = writer.into_inner().into_word_parts();
         drop(lease);
         let source = ScopedWordSource {
+            copy_evidence: Default::default(),
             namespace_publication: None,
             namespace: NamespaceTranscript::default(),
             publication: source_map.publication_output(),
@@ -11732,7 +12321,7 @@ impl<'a> ScopedWordOperation<'a> {
             read_facts: Default::default(),
             operation: std::sync::Arc::clone(&self.identity),
         };
-        let mut source = self.declare_source_w14_on_root(source)?;
+        let mut source = self.declare_source_w14_on_root_classified(source)?;
         if source.constructors.is_none() {
             let admitted = admit_word_source(&source.bytes, &[], None, None)?;
             source.constructors = Some(admitted.constructors);
@@ -11776,6 +12365,34 @@ impl<'a> ScopedWordOperation<'a> {
         document: &CT_Document,
         source: &ScopedWordSource,
     ) -> Result<ScopedWordSource> {
+        self.source_model_document_from_read_classified(
+            document,
+            source,
+            crate::text::OutputOutcomeMode::Legacy,
+        )
+        .map_err(SourceCopyFailure::into_error)
+    }
+
+    #[doc(hidden)]
+    #[allow(clippy::type_complexity)]
+    pub fn source_model_document_from_read_with_work_outcome(
+        &mut self,
+        document: &CT_Document,
+        source: &ScopedWordSource,
+    ) -> Result<Result<ScopedWordSource>> {
+        SourceCopyFailure::public_outcome(self.source_model_document_from_read_classified(
+            document,
+            source,
+            crate::text::OutputOutcomeMode::Classified,
+        ))
+    }
+
+    fn source_model_document_from_read_classified(
+        &mut self,
+        document: &CT_Document,
+        source: &ScopedWordSource,
+        mode: crate::text::OutputOutcomeMode,
+    ) -> std::result::Result<ScopedWordSource, SourceCopyFailure> {
         self.check_source(source)?;
         document.validate_resource_limits()?;
         let reads = source
@@ -11796,17 +12413,22 @@ impl<'a> ScopedWordOperation<'a> {
             &mut raws,
             &mut fields,
         )?;
+        lease.work.select_writer_outcome(mode);
         let mut writer = Writer::new(output);
-        let _owned_capture = document.write_part_contents(
-            &mut writer,
-            PartWrite::Whole,
-            &mut |_| {},
-            Some(lease.work),
-            Some(&capture),
-        )?;
+        writer.get_mut().select_outcome(mode);
+        let _owned_capture = document
+            .write_part_contents(
+                &mut writer,
+                PartWrite::Whole,
+                &mut |_| {},
+                Some(lease.work),
+                Some(&capture),
+            )
+            .map_err(SourceCopyFailure::from_captured_write)?;
         let (bytes, source_map, word_events) = writer.into_inner().into_word_parts();
         drop(lease);
         let source = ScopedWordSource {
+            copy_evidence: Default::default(),
             namespace_publication: None,
             namespace: NamespaceTranscript::default(),
             publication: source_map.publication_output(),
@@ -11820,7 +12442,7 @@ impl<'a> ScopedWordOperation<'a> {
             read_facts: Default::default(),
             operation: std::sync::Arc::clone(&self.identity),
         };
-        let mut source = self.declare_source_w14_on_root(source)?;
+        let mut source = self.declare_source_w14_on_root_classified(source)?;
         if source.constructors.is_none() {
             source.constructors =
                 Some(admit_word_source(&source.bytes, &[], None, None)?.constructors);
@@ -11838,6 +12460,44 @@ impl<'a> ScopedWordOperation<'a> {
         read: &ScopedDocumentReadIdentity,
         excluded: &[std::ops::Range<usize>],
     ) -> Result<Option<Vec<String>>> {
+        self.discover_original_template_textboxes_from_read_classified(
+            document,
+            source,
+            read,
+            excluded,
+            OutputOutcomeMode::Legacy,
+        )
+        .map_err(SourceCopyFailure::into_error)
+    }
+
+    #[doc(hidden)]
+    #[allow(clippy::type_complexity)]
+    pub fn discover_original_template_textboxes_from_read_with_work_outcome(
+        &mut self,
+        document: &CT_Document,
+        source: &ScopedWordSource,
+        read: &ScopedDocumentReadIdentity,
+        excluded: &[std::ops::Range<usize>],
+    ) -> Result<Result<Option<Vec<String>>>> {
+        SourceCopyFailure::public_outcome(
+            self.discover_original_template_textboxes_from_read_classified(
+                document,
+                source,
+                read,
+                excluded,
+                OutputOutcomeMode::Classified,
+            ),
+        )
+    }
+
+    fn discover_original_template_textboxes_from_read_classified(
+        &mut self,
+        document: &CT_Document,
+        source: &ScopedWordSource,
+        read: &ScopedDocumentReadIdentity,
+        excluded: &[std::ops::Range<usize>],
+        mode: OutputOutcomeMode,
+    ) -> std::result::Result<Option<Vec<String>>, SourceCopyFailure> {
         self.check_source(source)?;
         document.validate_resource_limits()?;
         let guard = source
@@ -11894,7 +12554,7 @@ impl<'a> ScopedWordOperation<'a> {
         })();
         drop(output);
         drop(lease);
-        prefix_result?;
+        prefix_result.map_err(SourceCopyFailure::from_captured_write)?;
         let map = source
             .source_map
             .with_word_source(&source.word_source_map, &source.word_events)?
@@ -11904,16 +12564,18 @@ impl<'a> ScopedWordOperation<'a> {
             map: std::sync::Arc::new(map),
             registry: std::sync::Arc::clone(&self.field_origins),
         };
+        let lease = self.field_work.scoped_writer_outcome(mode);
         let (_bytes, _count, discovered, _source_map) =
             crate::placeholder::replace_original_template_literals_in(
                 &source.bytes,
                 excluded,
                 &[],
                 &input,
-                (&mut self.field_work, &capture),
+                (lease.work, &capture),
                 &mut self.template_copy_work,
                 &self.template_datums,
-            )?;
+            )
+            .map_err(SourceCopyFailure::from_captured_write)?;
         capture.check_refusal()?;
         Ok(Some(discovered))
     }
@@ -11928,6 +12590,46 @@ impl<'a> ScopedWordOperation<'a> {
         body_index: usize,
         ancestors: &[&[(String, String)]],
     ) -> Result<ScopedWordSource> {
+        self.source_model_body_item_from_read_classified(
+            frame,
+            item,
+            source,
+            body_index,
+            ancestors,
+            crate::text::OutputOutcomeMode::Legacy,
+        )
+        .map_err(SourceCopyFailure::into_error)
+    }
+
+    #[doc(hidden)]
+    #[allow(clippy::type_complexity)]
+    pub fn source_model_body_item_from_read_with_work_outcome(
+        &mut self,
+        frame: &CT_Document,
+        item: &BodyContent,
+        source: &ScopedWordSource,
+        body_index: usize,
+        ancestors: &[&[(String, String)]],
+    ) -> Result<Result<ScopedWordSource>> {
+        SourceCopyFailure::public_outcome(self.source_model_body_item_from_read_classified(
+            frame,
+            item,
+            source,
+            body_index,
+            ancestors,
+            crate::text::OutputOutcomeMode::Classified,
+        ))
+    }
+
+    fn source_model_body_item_from_read_classified(
+        &mut self,
+        frame: &CT_Document,
+        item: &BodyContent,
+        source: &ScopedWordSource,
+        body_index: usize,
+        ancestors: &[&[(String, String)]],
+        mode: crate::text::OutputOutcomeMode,
+    ) -> std::result::Result<ScopedWordSource, SourceCopyFailure> {
         self.source_model_body_item_read_with_targets(
             frame,
             (item, body_index),
@@ -11935,6 +12637,7 @@ impl<'a> ScopedWordOperation<'a> {
             ancestors,
             None,
             None,
+            mode,
         )
         .map(|(source, _)| source)
     }
@@ -11971,14 +12674,17 @@ impl<'a> ScopedWordOperation<'a> {
         for (target, declarations) in targets {
             delivery.select(item.into(), target, declarations);
         }
-        let (output, _) = self.source_model_body_item_read_with_targets(
-            frame,
-            (item, body_index),
-            source,
-            ancestors,
-            Some(&delivery),
-            None,
-        )?;
+        let (output, _) = self
+            .source_model_body_item_read_with_targets(
+                frame,
+                (item, body_index),
+                source,
+                ancestors,
+                Some(&delivery),
+                None,
+                crate::text::OutputOutcomeMode::Legacy,
+            )
+            .map_err(SourceCopyFailure::into_error)?;
         let ranges = delivery.finish(output.as_bytes().len())?;
         Ok((
             output,
@@ -12035,6 +12741,122 @@ impl<'a> ScopedWordOperation<'a> {
             std::ops::Range<usize>,
         )>,
     )> {
+        self.source_model_body_item_from_read_with_namespace_declarations_classified(
+            frame,
+            item,
+            reader_source,
+            body_index,
+            ancestors,
+            requests,
+            crate::text::OutputOutcomeMode::Legacy,
+        )
+        .map_err(SourceCopyFailure::into_error)
+    }
+
+    #[doc(hidden)]
+    #[allow(clippy::type_complexity, clippy::needless_lifetimes)]
+    pub fn source_model_body_item_from_read_with_namespace_declarations_with_work_outcome<
+        'model,
+        'read,
+        'paragraph_requests,
+        'namespace_requests,
+        'target,
+        'declarations,
+    >(
+        &mut self,
+        frame: &'model CT_Document,
+        item: &'model BodyContent,
+        reader_source: &'read ScopedWordSource,
+        body_index: usize,
+        ancestors: &'model [&'model [(String, String)]],
+        requests: (
+            &'paragraph_requests [(
+                ParagraphPublicationTarget<'model>,
+                &'declarations [(String, String)],
+            )],
+            Option<(
+                &'target std::sync::Arc<ScopedWordSource>,
+                &'namespace_requests [(
+                    &'target WordNamespacePublicationTarget<'model, 'read>,
+                    &'declarations [(String, String)],
+                )],
+            )>,
+        ),
+    ) -> Result<
+        Result<(
+            std::sync::Arc<ScopedWordSource>,
+            Vec<(
+                &'paragraph_requests ParagraphPublicationTarget<'model>,
+                std::ops::Range<usize>,
+            )>,
+            Vec<(
+                WordNamespacePublicationTarget<'model, 'read>,
+                &'static str,
+                std::ops::Range<usize>,
+            )>,
+        )>,
+    > {
+        SourceCopyFailure::public_outcome(
+            self.source_model_body_item_from_read_with_namespace_declarations_classified(
+                frame,
+                item,
+                reader_source,
+                body_index,
+                ancestors,
+                requests,
+                crate::text::OutputOutcomeMode::Classified,
+            ),
+        )
+    }
+
+    #[allow(clippy::type_complexity, clippy::needless_lifetimes)]
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "The existing writer operands keep their independent borrows and explicit outcome mode"
+    )]
+    fn source_model_body_item_from_read_with_namespace_declarations_classified<
+        'model,
+        'read,
+        'paragraph_requests,
+        'namespace_requests,
+        'target,
+        'declarations,
+    >(
+        &mut self,
+        frame: &'model CT_Document,
+        item: &'model BodyContent,
+        reader_source: &'read ScopedWordSource,
+        body_index: usize,
+        ancestors: &'model [&'model [(String, String)]],
+        requests: (
+            &'paragraph_requests [(
+                ParagraphPublicationTarget<'model>,
+                &'declarations [(String, String)],
+            )],
+            Option<(
+                &'target std::sync::Arc<ScopedWordSource>,
+                &'namespace_requests [(
+                    &'target WordNamespacePublicationTarget<'model, 'read>,
+                    &'declarations [(String, String)],
+                )],
+            )>,
+        ),
+        mode: crate::text::OutputOutcomeMode,
+    ) -> std::result::Result<
+        (
+            std::sync::Arc<ScopedWordSource>,
+            Vec<(
+                &'paragraph_requests ParagraphPublicationTarget<'model>,
+                std::ops::Range<usize>,
+            )>,
+            Vec<(
+                WordNamespacePublicationTarget<'model, 'read>,
+                &'static str,
+                std::ops::Range<usize>,
+            )>,
+        ),
+        SourceCopyFailure,
+    > {
         let (paragraph_requests, namespace_requests) = requests;
         let (reads, rowless_owner) = {
             let facts = reader_source
@@ -12176,12 +12998,14 @@ impl<'a> ScopedWordOperation<'a> {
             ancestors,
             Some(&delivery),
             Some((rows, namespace_requests.is_some())),
+            mode,
         )?;
         let ranges = delivery.finish(source.as_bytes().len())?;
         if !valid {
             return Err(OxmlError::InvalidValue(
                 "namespace publication does not match the successful current scoped read".into(),
-            ));
+            )
+            .into());
         }
         let source = std::sync::Arc::new_cyclic(|actual| {
             source.namespace_publication = Some(ScopedNamespacePublication {
@@ -12283,6 +13107,10 @@ impl<'a> ScopedWordOperation<'a> {
         Ok((source, paragraphs, targets))
     }
 
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "The existing writer operands keep their independent borrows and explicit outcome mode"
+    )]
     fn source_model_body_item_read_with_targets(
         &mut self,
         frame: &CT_Document,
@@ -12291,7 +13119,11 @@ impl<'a> ScopedWordOperation<'a> {
         ancestors: &[&[(String, String)]],
         delivery: Option<&ParagraphRootDelivery<'_>>,
         namespace: Option<(&[ParagraphSourceRoot], bool)>,
-    ) -> Result<(ScopedWordSource, crate::text::WrittenNamespaceOwners)> {
+        mode: crate::text::OutputOutcomeMode,
+    ) -> std::result::Result<
+        (ScopedWordSource, crate::text::WrittenNamespaceOwners),
+        SourceCopyFailure,
+    > {
         let (item, body_index) = slot;
         self.check_source(source)?;
         let reads = source
@@ -12319,7 +13151,9 @@ impl<'a> ScopedWordOperation<'a> {
         let (output, lease) = self
             .field_work
             .template_read_source_output(&texts, &raws, &fields)?;
+        lease.work.select_writer_outcome(mode);
         let mut writer = Writer::new(output);
+        writer.get_mut().select_outcome(mode);
         lease.work.begin_namespace_item_output(
             &mut writer,
             namespace.is_some_and(|(_, final_write)| final_write),
@@ -12345,12 +13179,13 @@ impl<'a> ScopedWordOperation<'a> {
             delivery,
         );
         let (namespace, links) = lease.work.finish_namespace_emission();
-        result?;
+        result.map_err(SourceCopyFailure::from_captured_write)?;
         let (bytes, source_map, word_events) = writer.into_inner().into_word_parts();
         drop(lease);
         let admitted = admit_word_source(&bytes, &[], None, None)?;
         Ok((
             ScopedWordSource {
+                copy_evidence: Default::default(),
                 namespace_publication: None,
                 namespace,
                 publication: source_map.publication_output(),
@@ -12378,6 +13213,54 @@ impl<'a> ScopedWordOperation<'a> {
         raw_origins: &[(&[u8], &'a [u8])],
         prepare_drawing_namespaces: bool,
     ) -> Result<ScopedWordSource> {
+        self.source_model_notes_classified(
+            notes,
+            endnotes,
+            text_origins,
+            field_origins,
+            raw_origins,
+            prepare_drawing_namespaces,
+            crate::text::OutputOutcomeMode::Legacy,
+        )
+        .map_err(SourceCopyFailure::into_error)
+    }
+
+    #[doc(hidden)]
+    #[allow(clippy::type_complexity)]
+    pub fn source_model_notes_with_work_outcome(
+        &mut self,
+        notes: &crate::footnotes::CT_Footnotes,
+        endnotes: bool,
+        text_origins: &[(&crate::text::CT_Text, &'a crate::text::CT_Text)],
+        field_origins: &[(&crate::text::Field, &'a crate::text::Field)],
+        raw_origins: &[(&[u8], &'a [u8])],
+        prepare_drawing_namespaces: bool,
+    ) -> Result<Result<ScopedWordSource>> {
+        SourceCopyFailure::public_outcome(self.source_model_notes_classified(
+            notes,
+            endnotes,
+            text_origins,
+            field_origins,
+            raw_origins,
+            prepare_drawing_namespaces,
+            crate::text::OutputOutcomeMode::Classified,
+        ))
+    }
+
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "The existing writer operands keep their independent borrows and explicit outcome mode"
+    )]
+    fn source_model_notes_classified(
+        &mut self,
+        notes: &crate::footnotes::CT_Footnotes,
+        endnotes: bool,
+        text_origins: &[(&crate::text::CT_Text, &'a crate::text::CT_Text)],
+        field_origins: &[(&crate::text::Field, &'a crate::text::Field)],
+        raw_origins: &[(&[u8], &'a [u8])],
+        prepare_drawing_namespaces: bool,
+        mode: crate::text::OutputOutcomeMode,
+    ) -> std::result::Result<ScopedWordSource, SourceCopyFailure> {
         self.validate_template_word_origins(text_origins, field_origins, raw_origins)?;
         let owners = notes
             .footnotes
@@ -12396,7 +13279,9 @@ impl<'a> ScopedWordOperation<'a> {
             &field_origins,
             raw_origins,
         )?;
+        lease.work.select_writer_outcome(mode);
         let mut writer = Writer::new(output);
+        writer.get_mut().select_outcome(mode);
         let (root, item) = if endnotes {
             ("w:endnotes", "w:endnote")
         } else {
@@ -12405,10 +13290,13 @@ impl<'a> ScopedWordOperation<'a> {
         if prepare_drawing_namespaces {
             lease.work.prepare_note_drawing_bindings();
         }
-        notes.write_xml_root_in(&mut writer, root, item, Some(lease.work), Some(&capture))?;
+        notes
+            .write_xml_root_in(&mut writer, root, item, Some(lease.work), Some(&capture))
+            .map_err(SourceCopyFailure::from_captured_write)?;
         let (bytes, source_map, word_events) = writer.into_inner().into_word_parts();
         drop(lease);
         let source = ScopedWordSource {
+            copy_evidence: Default::default(),
             namespace_publication: None,
             namespace: NamespaceTranscript::default(),
             publication: source_map.publication_output(),
@@ -12422,7 +13310,7 @@ impl<'a> ScopedWordOperation<'a> {
             read_facts: Default::default(),
             operation: std::sync::Arc::clone(&self.identity),
         };
-        let mut source = self.declare_source_w14_on_root(source)?;
+        let mut source = self.declare_source_w14_on_root_classified(source)?;
         if source.constructors.is_none() {
             source.constructors =
                 Some(admit_word_source(&source.bytes, &[], None, None)?.constructors);
@@ -12439,6 +13327,42 @@ impl<'a> ScopedWordOperation<'a> {
         field_origins: &[(&crate::text::Field, &'a crate::text::Field)],
         raw_origins: &[(&[u8], &'a [u8])],
     ) -> Result<ScopedWordSource> {
+        self.source_model_comments_classified(
+            comments,
+            text_origins,
+            field_origins,
+            raw_origins,
+            crate::text::OutputOutcomeMode::Legacy,
+        )
+        .map_err(SourceCopyFailure::into_error)
+    }
+
+    #[doc(hidden)]
+    #[allow(clippy::type_complexity)]
+    pub fn source_model_comments_with_work_outcome(
+        &mut self,
+        comments: &crate::comments::CT_Comments,
+        text_origins: &[(&crate::text::CT_Text, &'a crate::text::CT_Text)],
+        field_origins: &[(&crate::text::Field, &'a crate::text::Field)],
+        raw_origins: &[(&[u8], &'a [u8])],
+    ) -> Result<Result<ScopedWordSource>> {
+        SourceCopyFailure::public_outcome(self.source_model_comments_classified(
+            comments,
+            text_origins,
+            field_origins,
+            raw_origins,
+            crate::text::OutputOutcomeMode::Classified,
+        ))
+    }
+
+    fn source_model_comments_classified(
+        &mut self,
+        comments: &crate::comments::CT_Comments,
+        text_origins: &[(&crate::text::CT_Text, &'a crate::text::CT_Text)],
+        field_origins: &[(&crate::text::Field, &'a crate::text::Field)],
+        raw_origins: &[(&[u8], &'a [u8])],
+        mode: crate::text::OutputOutcomeMode,
+    ) -> std::result::Result<ScopedWordSource, SourceCopyFailure> {
         self.validate_template_word_origins(text_origins, field_origins, raw_origins)?;
         comments.validate_writer()?;
         let owners = comments
@@ -12453,12 +13377,17 @@ impl<'a> ScopedWordOperation<'a> {
         let (output, lease) =
             self.field_work
                 .template_word_source_output(text_origins, &fields, raw_origins)?;
+        lease.work.select_writer_outcome(mode);
         let mut writer = Writer::new(output);
+        writer.get_mut().select_outcome(mode);
         lease.work.prepare_note_drawing_bindings();
-        comments.write_xml_in(&mut writer, Some(lease.work), Some(&capture))?;
+        comments
+            .write_xml_in(&mut writer, Some(lease.work), Some(&capture))
+            .map_err(SourceCopyFailure::from_captured_write)?;
         let (bytes, source_map, word_events) = writer.into_inner().into_word_parts();
         drop(lease);
         let source = ScopedWordSource {
+            copy_evidence: Default::default(),
             namespace_publication: None,
             namespace: NamespaceTranscript::default(),
             publication: source_map.publication_output(),
@@ -12472,7 +13401,7 @@ impl<'a> ScopedWordOperation<'a> {
             read_facts: Default::default(),
             operation: std::sync::Arc::clone(&self.identity),
         };
-        self.declare_source_w14_on_root(source)
+        self.declare_source_w14_on_root_classified(source)
     }
 
     /// Parse the same successful comments factory and retain its actual owners.
@@ -12481,12 +13410,25 @@ impl<'a> ScopedWordOperation<'a> {
         &mut self,
         source: &ScopedWordSource,
     ) -> Result<crate::comments::CT_Comments> {
+        self.source_comments_classified(source)
+            .map_err(SourceCopyFailure::into_error)
+    }
+
+    /// Preserve the cause selected by the actual operation and its existing errors.
+    #[doc(hidden)]
+    pub fn source_comments_with_work_outcome(
+        &mut self,
+        source: &ScopedWordSource,
+    ) -> Result<Result<crate::comments::CT_Comments>> {
+        SourceCopyFailure::public_outcome(self.source_comments_classified(source))
+    }
+
+    fn source_comments_classified(
+        &mut self,
+        source: &ScopedWordSource,
+    ) -> std::result::Result<crate::comments::CT_Comments, SourceCopyFailure> {
         self.check_source(source)?;
-        if self.field_work.resource_refused() {
-            return Err(self.field_work.writer_error(OxmlError::InvalidValue(
-                "scoped operation resource admission refused".into(),
-            )));
-        }
+        self.check_scoped_read_work()?;
         let map = source
             .source_map
             .with_word_source(&source.word_source_map, &source.word_events)?
@@ -12542,6 +13484,34 @@ impl<'a> ScopedWordOperation<'a> {
         comments: &crate::comments::CT_Comments,
         source: &ScopedWordSource,
     ) -> Result<ScopedWordSource> {
+        self.source_model_comments_from_read_classified(
+            comments,
+            source,
+            crate::text::OutputOutcomeMode::Legacy,
+        )
+        .map_err(SourceCopyFailure::into_error)
+    }
+
+    #[doc(hidden)]
+    #[allow(clippy::type_complexity)]
+    pub fn source_model_comments_from_read_with_work_outcome(
+        &mut self,
+        comments: &crate::comments::CT_Comments,
+        source: &ScopedWordSource,
+    ) -> Result<Result<ScopedWordSource>> {
+        SourceCopyFailure::public_outcome(self.source_model_comments_from_read_classified(
+            comments,
+            source,
+            crate::text::OutputOutcomeMode::Classified,
+        ))
+    }
+
+    fn source_model_comments_from_read_classified(
+        &mut self,
+        comments: &crate::comments::CT_Comments,
+        source: &ScopedWordSource,
+        mode: crate::text::OutputOutcomeMode,
+    ) -> std::result::Result<ScopedWordSource, SourceCopyFailure> {
         self.check_source(source)?;
         let reads = source
             .read_facts
@@ -12591,12 +13561,17 @@ impl<'a> ScopedWordOperation<'a> {
         let (output, lease) = self
             .field_work
             .template_read_source_output(&texts, &raws, &fields)?;
+        lease.work.select_writer_outcome(mode);
         let mut writer = Writer::new(output);
+        writer.get_mut().select_outcome(mode);
         lease.work.prepare_note_drawing_bindings();
-        comments.write_xml_in(&mut writer, Some(lease.work), Some(&capture))?;
+        comments
+            .write_xml_in(&mut writer, Some(lease.work), Some(&capture))
+            .map_err(SourceCopyFailure::from_captured_write)?;
         let (bytes, source_map, word_events) = writer.into_inner().into_word_parts();
         drop(lease);
         let source = ScopedWordSource {
+            copy_evidence: Default::default(),
             namespace_publication: None,
             namespace: NamespaceTranscript::default(),
             publication: source_map.publication_output(),
@@ -12610,7 +13585,7 @@ impl<'a> ScopedWordOperation<'a> {
             read_facts: Default::default(),
             operation: std::sync::Arc::clone(&self.identity),
         };
-        self.declare_source_w14_on_root(source)
+        self.declare_source_w14_on_root_classified(source)
     }
 
     /// Emit the actual glossary structural edit recipe with its source witnesses.
@@ -12621,6 +13596,42 @@ impl<'a> ScopedWordOperation<'a> {
         field_origins: &[(&crate::text::Field, &'a crate::text::Field)],
         raw_origins: &[(&[u8], &'a [u8])],
     ) -> Result<ScopedWordSource> {
+        self.source_model_glossary_classified(
+            glossary,
+            text_origins,
+            field_origins,
+            raw_origins,
+            crate::text::OutputOutcomeMode::Legacy,
+        )
+        .map_err(SourceCopyFailure::into_error)
+    }
+
+    #[doc(hidden)]
+    #[allow(clippy::type_complexity)]
+    pub fn source_model_glossary_with_work_outcome(
+        &mut self,
+        glossary: &crate::glossary::CT_GlossaryDocument,
+        text_origins: &[(&crate::text::CT_Text, &'a crate::text::CT_Text)],
+        field_origins: &[(&crate::text::Field, &'a crate::text::Field)],
+        raw_origins: &[(&[u8], &'a [u8])],
+    ) -> Result<Result<ScopedWordSource>> {
+        SourceCopyFailure::public_outcome(self.source_model_glossary_classified(
+            glossary,
+            text_origins,
+            field_origins,
+            raw_origins,
+            crate::text::OutputOutcomeMode::Classified,
+        ))
+    }
+
+    fn source_model_glossary_classified(
+        &mut self,
+        glossary: &crate::glossary::CT_GlossaryDocument,
+        text_origins: &[(&crate::text::CT_Text, &'a crate::text::CT_Text)],
+        field_origins: &[(&crate::text::Field, &'a crate::text::Field)],
+        raw_origins: &[(&[u8], &'a [u8])],
+        mode: crate::text::OutputOutcomeMode,
+    ) -> std::result::Result<ScopedWordSource, SourceCopyFailure> {
         self.validate_template_word_origins(text_origins, field_origins, raw_origins)?;
         glossary.validate_resource_limits()?;
         self.register_template_model_fields(
@@ -12637,11 +13648,15 @@ impl<'a> ScopedWordOperation<'a> {
             field_origins,
             raw_origins,
         )?;
-        let output = glossary.to_xml_in(Some(lease.work), Some(&capture))?;
+        lease.work.select_writer_outcome(mode);
+        let output = glossary
+            .to_xml_in(Some(lease.work), Some(&capture))
+            .map_err(SourceCopyFailure::from_captured_write)?;
         drop(lease);
         let admitted = admit_word_source(&output.bytes, &[], None, None)?;
         let source_map = output.source_map.expect("scoped glossary map");
         Ok(ScopedWordSource {
+            copy_evidence: Default::default(),
             namespace_publication: None,
             namespace: NamespaceTranscript::default(),
             publication: source_map.publication_output(),
@@ -12705,6 +13720,7 @@ impl<'a> ScopedWordOperation<'a> {
             .checked_add(range.end)
             .ok_or_else(|| OxmlError::InvalidValue("Word input position overflow".into()))?;
         Ok(ScopedWordSource {
+            copy_evidence: Default::default(),
             namespace_publication: None,
             namespace: NamespaceTranscript::default(),
             publication: Default::default(),
@@ -12729,6 +13745,23 @@ impl<'a> ScopedWordOperation<'a> {
         Ok(self.materialize_source(assembly, Some(constructors)))
     }
 
+    /// Compose selected physical source intervals using any direct fields
+    /// paired with the actual successful note read.
+    #[doc(hidden)]
+    pub fn compose_sources_with_retained_note_fields(
+        &mut self,
+        pieces: &[(Option<&ScopedWordSource>, std::ops::Range<usize>, &[u8])],
+        producer: Option<(&ScopedWordSource, &[&crate::text::Field])>,
+    ) -> Result<Result<ScopedWordSource>> {
+        let assembled = self.source_assembly_with_roots(pieces, producer)?;
+        SourceCopyFailure::public_outcome(
+            self.compose_assembled_source(assembled)
+                .map(|(assembly, constructors)| {
+                    self.materialize_source(assembly, Some(constructors))
+                }),
+        )
+    }
+
     fn prepare_source_composition<'s>(
         &mut self,
         pieces: &[(
@@ -12737,6 +13770,21 @@ impl<'a> ScopedWordOperation<'a> {
             &'s [u8],
         )],
     ) -> Result<(SourceAssembly<'s>, std::sync::Arc<ConstructorFailures>)> {
+        self.prepare_source_composition_classified(pieces)
+            .map_err(SourceCopyFailure::into_error)
+    }
+
+    fn prepare_source_composition_classified<'s>(
+        &mut self,
+        pieces: &[(
+            Option<&'s ScopedWordSource>,
+            std::ops::Range<usize>,
+            &'s [u8],
+        )],
+    ) -> std::result::Result<
+        (SourceAssembly<'s>, std::sync::Arc<ConstructorFailures>),
+        SourceCopyFailure,
+    > {
         let assembly = self.source_assembly(pieces)?;
         self.compose_assembled_source(assembly)
     }
@@ -12756,13 +13804,44 @@ impl<'a> ScopedWordOperation<'a> {
             &[u8],
         )],
     ) -> Result<ScopedWordSource> {
+        self.compose_sources_with_namespace_publication_classified(pieces)
+            .map_err(SourceCopyFailure::into_error)
+    }
+
+    #[doc(hidden)]
+    #[allow(clippy::type_complexity)]
+    pub fn compose_sources_with_namespace_publication_with_work_outcome(
+        &mut self,
+        pieces: &[(
+            Option<&ScopedWordSource>,
+            std::ops::Range<usize>,
+            Option<&WordNamespacePublicationBytes>,
+            &[u8],
+        )],
+    ) -> Result<Result<ScopedWordSource>> {
+        SourceCopyFailure::public_outcome(
+            self.compose_sources_with_namespace_publication_classified(pieces),
+        )
+    }
+
+    #[allow(clippy::type_complexity)]
+    fn compose_sources_with_namespace_publication_classified(
+        &mut self,
+        pieces: &[(
+            Option<&ScopedWordSource>,
+            std::ops::Range<usize>,
+            Option<&WordNamespacePublicationBytes>,
+            &[u8],
+        )],
+    ) -> std::result::Result<ScopedWordSource, SourceCopyFailure> {
         let mut assembly = SourceAssembly::new(pieces.len());
         for (scoped, range, ordinary, raw) in pieces {
             if let Some(ordinary) = ordinary {
                 if scoped.is_some() || !raw.is_empty() {
                     return Err(OxmlError::InvalidValue(
                         "conflicting namespace publication operands".into(),
-                    ));
+                    )
+                    .into());
                 }
                 let chunk = ordinary.as_bytes().get(range.clone()).ok_or_else(|| {
                     OxmlError::InvalidValue("selected source piece range is invalid".into())
@@ -12783,17 +13862,53 @@ impl<'a> ScopedWordOperation<'a> {
 
     fn compose_assembled_source<'s>(
         &mut self,
-        assembly: SourceAssembly<'s>,
-    ) -> Result<(SourceAssembly<'s>, std::sync::Arc<ConstructorFailures>)> {
+        mut assembly: SourceAssembly<'s>,
+    ) -> std::result::Result<
+        (SourceAssembly<'s>, std::sync::Arc<ConstructorFailures>),
+        SourceCopyFailure,
+    > {
         let (constructors, coverage, copied) = self.source_composition_admission(&assembly)?;
+        self.reserve_assembled_source_copy(&mut assembly, &coverage, copied)?;
+        Ok((assembly, constructors))
+    }
+
+    fn reserve_assembled_source_copy(
+        &mut self,
+        assembly: &mut SourceAssembly<'_>,
+        coverage: &WordPublicationCoverage,
+        copied: usize,
+    ) -> std::result::Result<(), SourceCopyFailure> {
         // Admission and all fallible map/length preparation precede the one
         // actual copy reservation. Imported rewrite has its own reservation.
-        self.field_work.reserve_source_publication_copy(
+        if let Some(failure) = assembly.source_map.producers.pending {
+            self.field_work.reserve_source_publication_copy_classified(
+                &assembly.source_map,
+                &coverage.fields,
+                copied,
+            )?;
+            return Err(SourceCopyFailure::Other(failure.into_error()));
+        }
+        assembly
+            .copy_evidence
+            .measure_selected_note_roots(&assembly.chunks)?;
+        assembly.stage_funded_destination();
+        self.field_work.reserve_funded_source_copy(
             &assembly.source_map,
             &coverage.fields,
             copied,
+            &mut assembly.copy_evidence,
+            assembly
+                .copy_destination
+                .as_mut()
+                .map(|bytes| (bytes, assembly.chunks.as_slice())),
         )?;
         #[cfg(test)]
+        Self::observe_source_copy_preflight();
+        Ok(())
+    }
+
+    #[cfg(test)]
+    fn observe_source_copy_preflight() {
         W14_DECLARATION_OBSERVATION.with(|count| {
             let (preflights, attempts) = count.get();
             count.set((
@@ -12803,7 +13918,6 @@ impl<'a> ScopedWordOperation<'a> {
                 attempts,
             ));
         });
-        Ok((assembly, constructors))
     }
 
     /// Select and replay an item with no intervening child or alias operation.
@@ -12813,7 +13927,31 @@ impl<'a> ScopedWordOperation<'a> {
         parent: &ScopedWordSource,
         range: std::ops::Range<usize>,
     ) -> Result<ScopedWordSource> {
-        let mut selected = self.compose_sources(&[(Some(parent), range, &[])])?;
+        self.compose_childless_template_item_classified(parent, range)
+            .map_err(SourceCopyFailure::into_error)
+    }
+
+    #[doc(hidden)]
+    #[allow(clippy::type_complexity)]
+    pub fn compose_childless_template_item_with_work_outcome(
+        &mut self,
+        parent: &ScopedWordSource,
+        range: std::ops::Range<usize>,
+    ) -> Result<Result<ScopedWordSource>> {
+        SourceCopyFailure::public_outcome(
+            self.compose_childless_template_item_classified(parent, range),
+        )
+    }
+
+    #[allow(clippy::type_complexity)]
+    fn compose_childless_template_item_classified(
+        &mut self,
+        parent: &ScopedWordSource,
+        range: std::ops::Range<usize>,
+    ) -> std::result::Result<ScopedWordSource, SourceCopyFailure> {
+        let (assembly, constructors) =
+            self.prepare_source_composition_classified(&[(Some(parent), range, &[])])?;
+        let mut selected = self.materialize_source(assembly, Some(constructors));
         // The empty child assembly still validates the whole selection and
         // reconstructs its publication maps. Only the bytes move unchanged.
         let assembly = self.source_assembly(&[(Some(&selected), 0..selected.bytes.len(), &[])])?;
@@ -12838,17 +13976,23 @@ impl<'a> ScopedWordOperation<'a> {
     fn source_composition_admission(
         &self,
         assembly: &SourceAssembly<'_>,
-    ) -> Result<(
-        std::sync::Arc<ConstructorFailures>,
-        WordPublicationCoverage,
-        usize,
-    )> {
-        if self.field_work.resource_refused() {
-            return Err(self.field_work.writer_error(OxmlError::InvalidValue(
-                "scoped operation resource admission refused".into(),
-            )));
+    ) -> std::result::Result<
+        (
+            std::sync::Arc<ConstructorFailures>,
+            WordPublicationCoverage,
+            usize,
+        ),
+        SourceCopyFailure,
+    > {
+        if let Some(cause) = self.field_work.publication_refusal() {
+            return Err(
+                cause.error(self.field_work.writer_error(OxmlError::InvalidValue(
+                    "scoped operation resource admission refused".into(),
+                ))),
+            );
         }
-        let admitted = admit_word_input(WordXmlInput::pieces(&assembly.chunks), &[], None, None)?;
+        let admitted = admit_word_input(WordXmlInput::pieces(&assembly.chunks), &[], None, None)
+            .map_err(OxmlError::from)?;
         let mut coverage = assembly.source_map.materialized_publication();
         coverage.add_ranges(assembly.coverage.fields.clone());
         let copied = coverage.copied_field_bytes(assembly.length)?;
@@ -12857,30 +14001,70 @@ impl<'a> ScopedWordOperation<'a> {
 
     /// Apply the actual part-root w14 declaration through checked composition.
     #[doc(hidden)]
-    #[doc(hidden)]
     pub fn wrap_fragment_identity_source(
         &mut self,
         source: &ScopedWordSource,
     ) -> Result<ScopedWordSource> {
+        self.wrap_fragment_identity_source_classified(source)
+            .map_err(SourceCopyFailure::into_error)
+    }
+
+    #[doc(hidden)]
+    #[allow(clippy::type_complexity)]
+    pub fn wrap_fragment_identity_source_with_work_outcome(
+        &mut self,
+        source: &ScopedWordSource,
+    ) -> Result<Result<ScopedWordSource>> {
+        SourceCopyFailure::public_outcome(self.wrap_fragment_identity_source_classified(source))
+    }
+
+    #[allow(clippy::type_complexity)]
+    fn wrap_fragment_identity_source_classified(
+        &mut self,
+        source: &ScopedWordSource,
+    ) -> std::result::Result<ScopedWordSource, SourceCopyFailure> {
         const OPEN: &[u8] = b"<f276:document xmlns:f276=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\"><f276:body>";
         const CLOSE: &[u8] = b"</f276:body></f276:document>";
-        let (mut assembly, constructors) = self.prepare_source_composition(&[
+        let mut assembly = self.source_assembly(&[
             (None, 0..0, OPEN),
             (Some(source), 0..source.bytes.len(), &[]),
             (None, 0..0, CLOSE),
         ])?;
+        let (constructors, coverage, copied) = self.source_composition_admission(&assembly)?;
+        assembly.stage_funded_destination();
+        let reservation = self.field_work.prepare_source_publication_copy(
+            &assembly.source_map,
+            &coverage.fields,
+            copied,
+            &mut assembly.copy_evidence,
+        )?;
+        #[cfg(test)]
+        Self::observe_source_copy_preflight();
         let capture = self.body_capture_work();
         let mut root = BytesStart::new("f276:document");
         if !capture.try_push_preescaped_namespace_attribute(&mut root, "xmlns:f276", W_NS)? {
             return Err(OxmlError::InvalidValue(
                 "fragment companion declaration byte overflow".into(),
-            ));
+            )
+            .into());
         }
         let mut writer = Writer::new(Vec::new());
-        writer.write_event(Event::Start(root))?;
-        writer.write_event(Event::Start(BytesStart::new("f276:body")))?;
+        writer
+            .write_event(Event::Start(root))
+            .map_err(OxmlError::from)?;
+        writer
+            .write_event(Event::Start(BytesStart::new("f276:body")))
+            .map_err(OxmlError::from)?;
         let opening = writer.into_inner();
         assembly.chunks[0] = opening.as_slice();
+        self.field_work.complete_source_publication_copy(
+            reservation,
+            &mut assembly.copy_evidence,
+            assembly
+                .copy_destination
+                .as_mut()
+                .map(|bytes| (bytes, assembly.chunks.as_slice())),
+        )?;
         Ok(self.materialize_source(assembly, Some(constructors)))
     }
 
@@ -12888,25 +14072,56 @@ impl<'a> ScopedWordOperation<'a> {
         &mut self,
         source: ScopedWordSource,
     ) -> Result<ScopedWordSource> {
+        self.declare_source_w14_on_root_classified(source)
+            .map_err(SourceCopyFailure::into_error)
+    }
+
+    /// Declare the part root with its actual Field and Body work accounts.
+    #[doc(hidden)]
+    pub fn declare_source_w14_on_root_with_work_outcome(
+        &mut self,
+        source: ScopedWordSource,
+    ) -> Result<Result<ScopedWordSource>> {
+        SourceCopyFailure::public_outcome(self.declare_source_w14_on_root_classified(source))
+    }
+
+    pub(crate) fn declare_source_w14_on_root_classified(
+        &mut self,
+        source: ScopedWordSource,
+    ) -> std::result::Result<ScopedWordSource, SourceCopyFailure> {
         self.check_source(&source)?;
-        if self.field_work.resource_refused() {
-            return Err(self.field_work.writer_error(OxmlError::InvalidValue(
-                "scoped operation resource admission refused".into(),
-            )));
-        }
+        self.check_scoped_read_work()?;
         let Some((at, declaration)) = crate::text::plan_w14_on_part_root(&source.bytes)? else {
             self.body_capture_work().check_refusal()?;
             return Ok(source);
         };
-        let (mut assembly, constructors) = self.prepare_source_composition(&[
+        let mut assembly = self.source_assembly(&[
             (Some(&source), 0..at, &[]),
             (None, 0..0, declaration.as_bytes()),
             (Some(&source), at..source.bytes.len(), &[]),
         ])?;
+        let (constructors, coverage, copied) = self.source_composition_admission(&assembly)?;
+        assembly.stage_funded_destination();
+        let reservation = self.field_work.prepare_source_publication_copy(
+            &assembly.source_map,
+            &coverage.fields,
+            copied,
+            &mut assembly.copy_evidence,
+        )?;
+        #[cfg(test)]
+        Self::observe_source_copy_preflight();
         let capture = self.body_capture_work();
         let mut actual = Vec::new();
         crate::text::write_w14_root_declaration(&mut actual, &capture)?;
         assembly.chunks[1] = actual.as_slice();
+        self.field_work.complete_source_publication_copy(
+            reservation,
+            &mut assembly.copy_evidence,
+            assembly
+                .copy_destination
+                .as_mut()
+                .map(|bytes| (bytes, assembly.chunks.as_slice())),
+        )?;
         Ok(self.materialize_source(assembly, Some(constructors)))
     }
 
@@ -12918,9 +14133,66 @@ impl<'a> ScopedWordOperation<'a> {
             &'s [u8],
         )],
     ) -> Result<SourceAssembly<'s>> {
+        self.source_assembly_with_roots(pieces, None)
+    }
+
+    fn source_assembly_with_roots<'s>(
+        &self,
+        pieces: &[(
+            Option<&'s ScopedWordSource>,
+            std::ops::Range<usize>,
+            &'s [u8],
+        )],
+        producer: Option<(&ScopedWordSource, &[&crate::text::Field])>,
+    ) -> Result<SourceAssembly<'s>> {
         let mut assembly = SourceAssembly::new(pieces.len());
+        let mut roots = None;
+        if let Some((source, fields)) = producer
+            && std::sync::Arc::ptr_eq(&source.operation, &self.identity)
+            && let Some(installation) = source
+                .read_facts
+                .lock()
+                .expect("returned Word facts poisoned")
+                .as_ref()
+                .and_then(|read| read.note_installation.clone())
+        {
+            let staged = self
+                .field_origins
+                .lock()
+                .expect("field origin registry poisoned")
+                .stage_offered_note_roots(
+                    fields,
+                    &self.identity,
+                    &source.publication,
+                    &installation,
+                );
+            match staged {
+                Ok(staged) => roots = Some(staged),
+                Err(error) => assembly.source_map.producers.pending = Some(error),
+            }
+        }
         for (source, range, generated) in pieces {
+            let at = assembly.length;
             self.append_source_piece(&mut assembly, *source, range.clone(), generated)?;
+            if let (Some(roots), Some(copied)) = (&roots, source) {
+                crate::text::FieldProducerPieces::stage_selected_roots(
+                    &mut assembly.copy_evidence,
+                    roots,
+                    &self.identity,
+                    &copied.publication,
+                    copied.as_bytes(),
+                    range,
+                    at,
+                )?;
+                assembly.source_map.producers.seed_copied_roots(
+                    roots,
+                    &self.identity,
+                    &copied.publication,
+                    copied.bytes.len(),
+                    range,
+                    at,
+                );
+            }
         }
         assembly.coverage.add_ordinary_ranges(Vec::new());
         Ok(assembly)
@@ -12953,6 +14225,9 @@ impl<'a> ScopedWordOperation<'a> {
             assembly
                 .namespace
                 .copy_occurrences(&source.namespace, &range, assembly.length);
+            assembly
+                .copy_evidence
+                .append(&source.copy_evidence, range.clone(), assembly.length);
             assembly.append_selected_maps(
                 &source.source_map,
                 &source.word_source_map,
@@ -12986,13 +14261,37 @@ impl<'a> ScopedWordOperation<'a> {
         owner: std::sync::Arc<ScopedWordSource>,
         replaced: std::ops::Range<usize>,
     ) -> Result<PendingRelatedTemplateOwner> {
+        self.compose_pending_related_template_owner_classified(gap, paragraph, owner, replaced)
+            .map_err(SourceCopyFailure::into_error)
+    }
+
+    #[doc(hidden)]
+    #[allow(clippy::type_complexity)]
+    pub fn compose_pending_related_template_owner_with_work_outcome(
+        &self,
+        gap: &ScopedWordSource,
+        paragraph: PendingRelatedTemplateParagraph,
+        owner: std::sync::Arc<ScopedWordSource>,
+        replaced: std::ops::Range<usize>,
+    ) -> Result<Result<PendingRelatedTemplateOwner>> {
+        SourceCopyFailure::public_outcome(
+            self.compose_pending_related_template_owner_classified(gap, paragraph, owner, replaced),
+        )
+    }
+
+    #[allow(clippy::type_complexity)]
+    fn compose_pending_related_template_owner_classified(
+        &self,
+        gap: &ScopedWordSource,
+        paragraph: PendingRelatedTemplateParagraph,
+        owner: std::sync::Arc<ScopedWordSource>,
+        replaced: std::ops::Range<usize>,
+    ) -> std::result::Result<PendingRelatedTemplateOwner, SourceCopyFailure> {
         let mut inner = SourceAssembly::new(4);
         self.append_source_piece(&mut inner, Some(gap), 0..gap.bytes.len(), &[])?;
         self.check_source_identity(&paragraph.operation)?;
         if !gap.bytes.is_empty() {
-            return Err(OxmlError::InvalidValue(
-                "related template gap is not empty".into(),
-            ));
+            return Err(OxmlError::InvalidValue("related template gap is not empty".into()).into());
         }
         inner.append_logical_source(
             &paragraph.chunks(),
@@ -13001,9 +14300,12 @@ impl<'a> ScopedWordOperation<'a> {
             &paragraph.word_source_map,
             &paragraph.word_events,
         )?;
+        inner
+            .copy_evidence
+            .append(&paragraph.copy_evidence, 0..paragraph.length, 0);
         inner.coverage.add_ordinary_ranges(Vec::new());
         self.source_composition_admission(&inner)?;
-        let root = self.assemble_related_template_part(
+        let mut root = self.assemble_related_template_part(
             &owner,
             &replaced,
             &inner.chunks,
@@ -13012,9 +14314,14 @@ impl<'a> ScopedWordOperation<'a> {
             &inner.word_source_map,
             &inner.word_events,
         )?;
+        root.copy_evidence
+            .append(&inner.copy_evidence, 0..inner.length, replaced.start);
         self.source_composition_admission(&root)?;
         let SourceAssembly {
             namespace: _,
+            copy_evidence,
+            copy_destination: _,
+            funded_publication: _,
             chunks,
             length,
             coverage,
@@ -13025,6 +14332,7 @@ impl<'a> ScopedWordOperation<'a> {
         drop(chunks);
         drop(inner);
         Ok(PendingRelatedTemplateOwner {
+            copy_evidence,
             paragraph,
             owner,
             replaced,
@@ -13073,8 +14381,32 @@ impl<'a> ScopedWordOperation<'a> {
         replaced: std::ops::Range<usize>,
         output: PendingRelatedTemplateOwner,
     ) -> Result<ScopedWordSource> {
+        self.compose_pending_related_template_part_classified(parent, replaced, output)
+            .map_err(SourceCopyFailure::into_error)
+    }
+
+    #[doc(hidden)]
+    #[allow(clippy::type_complexity)]
+    pub fn compose_pending_related_template_part_with_work_outcome(
+        &mut self,
+        parent: &ScopedWordSource,
+        replaced: std::ops::Range<usize>,
+        output: PendingRelatedTemplateOwner,
+    ) -> Result<Result<ScopedWordSource>> {
+        SourceCopyFailure::public_outcome(
+            self.compose_pending_related_template_part_classified(parent, replaced, output),
+        )
+    }
+
+    #[allow(clippy::type_complexity)]
+    fn compose_pending_related_template_part_classified(
+        &mut self,
+        parent: &ScopedWordSource,
+        replaced: std::ops::Range<usize>,
+        output: PendingRelatedTemplateOwner,
+    ) -> std::result::Result<ScopedWordSource, SourceCopyFailure> {
         self.check_source_identity(&output.paragraph.operation)?;
-        let assembly = self.assemble_related_template_part(
+        let mut assembly = self.assemble_related_template_part(
             parent,
             &replaced,
             &output.chunks(),
@@ -13084,10 +14416,20 @@ impl<'a> ScopedWordOperation<'a> {
             &output.word_events,
         )?;
         let (constructors, coverage, copied) = self.source_composition_admission(&assembly)?;
-        self.field_work.reserve_source_publication_copy(
+        let at = replaced.start;
+        assembly
+            .copy_evidence
+            .append(&output.copy_evidence, 0..output.length, at);
+        assembly.stage_funded_destination();
+        self.field_work.reserve_funded_source_copy(
             &assembly.source_map,
             &coverage.fields,
             copied,
+            &mut assembly.copy_evidence,
+            assembly
+                .copy_destination
+                .as_mut()
+                .map(|bytes| (bytes, assembly.chunks.as_slice())),
         )?;
         Ok(self.materialize_source(assembly, Some(constructors)))
     }
@@ -13107,14 +14449,20 @@ impl<'a> ScopedWordOperation<'a> {
             )
         });
 
-        let mut bytes = Vec::with_capacity(assembly.length);
-        for chunk in assembly.chunks {
-            bytes.extend_from_slice(chunk);
-        }
+        let bytes = assembly.copy_destination.unwrap_or_else(|| {
+            let mut bytes = Vec::with_capacity(assembly.length);
+            for chunk in assembly.chunks {
+                bytes.extend_from_slice(chunk);
+            }
+            bytes
+        });
         ScopedWordSource {
+            copy_evidence: assembly.copy_evidence,
             namespace_publication: None,
             namespace: assembly.namespace,
-            publication: std::sync::Arc::new(std::sync::Mutex::new(assembly.coverage)),
+            publication: assembly
+                .funded_publication
+                .unwrap_or_else(|| std::sync::Arc::new(std::sync::Mutex::new(assembly.coverage))),
             initial_delivery: false,
             bytes: ScopedWordBytes::Owned(bytes),
             source_map: assembly.source_map,
@@ -13133,6 +14481,25 @@ impl<'a> ScopedWordOperation<'a> {
         source: ScopedWordSource,
         scope: &std::collections::BTreeMap<String, String>,
     ) -> Result<ScopedWordSource> {
+        self.close_source_namespaces_classified(source, scope)
+            .map_err(SourceCopyFailure::into_error)
+    }
+
+    /// Close the original lexical namespace plan and preserve its copy refusal.
+    #[doc(hidden)]
+    pub fn close_source_namespaces_with_work_outcome(
+        &mut self,
+        source: ScopedWordSource,
+        scope: &std::collections::BTreeMap<String, String>,
+    ) -> Result<Result<ScopedWordSource>> {
+        SourceCopyFailure::public_outcome(self.close_source_namespaces_classified(source, scope))
+    }
+
+    pub(crate) fn close_source_namespaces_classified(
+        &mut self,
+        source: ScopedWordSource,
+        scope: &std::collections::BTreeMap<String, String>,
+    ) -> std::result::Result<ScopedWordSource, SourceCopyFailure> {
         let plan = self.plan_namespace_close(source, scope, false)?;
         self.finish_namespace_close(plan)
     }
@@ -13141,7 +14508,7 @@ impl<'a> ScopedWordOperation<'a> {
         &mut self,
         source: ScopedWordSource,
         scope: &std::collections::BTreeMap<String, String>,
-    ) -> Result<RelatedTemplateParagraph> {
+    ) -> std::result::Result<RelatedTemplateParagraph, SourceCopyFailure> {
         let plan = self.plan_namespace_close(source, scope, true)?;
         if plan.paragraph.declarations.is_empty() || plan.crosses {
             Ok(RelatedTemplateParagraph::Eager(
@@ -13154,18 +14521,28 @@ impl<'a> ScopedWordOperation<'a> {
 
     fn plan_namespace_close(
         &self,
-        source: ScopedWordSource,
+        mut source: ScopedWordSource,
         scope: &std::collections::BTreeMap<String, String>,
         defer: bool,
-    ) -> Result<NamespaceClosePlan> {
+    ) -> std::result::Result<NamespaceClosePlan, SourceCopyFailure> {
         self.check_source(&source)?;
-        if self.field_work.resource_refused() {
-            return Err(self.field_work.writer_error(OxmlError::InvalidValue(
-                "scoped operation resource admission refused".into(),
-            )));
-        }
+        self.check_scoped_read_work()?;
         let mut pool = CaptureDeclarations::default();
         let closure = FragmentNamespaceClosure::read(&source.bytes, scope, &mut pool)?;
+        let mut copy_evidence = crate::text::FieldCopyEvidence::default();
+        let mut original_evidence = crate::text::FieldCopyEvidence::default();
+        if closure.bytes != 0 {
+            let cut = closure.insertion;
+            let shifted = cut
+                .checked_add(closure.bytes)
+                .ok_or_else(|| OxmlError::InvalidValue("content fragment byte overflow".into()))?;
+            copy_evidence.append(&source.copy_evidence, 0..cut, 0);
+            copy_evidence.append(&source.copy_evidence, cut..source.bytes.len(), shifted);
+            original_evidence.append(&source.copy_evidence, 0..cut, 0);
+            original_evidence.append(&source.copy_evidence, cut..source.bytes.len(), cut);
+        } else {
+            copy_evidence = std::mem::take(&mut source.copy_evidence);
+        }
         let length = source
             .bytes
             .len()
@@ -13234,7 +14611,9 @@ impl<'a> ScopedWordOperation<'a> {
                 declarations.as_slice(),
                 &source.bytes[closure.insertion..],
             ];
-            admit_word_input(WordXmlInput::pieces(&chunks), &[], None, None)?.constructors
+            admit_word_input(WordXmlInput::pieces(&chunks), &[], None, None)
+                .map_err(OxmlError::from)?
+                .constructors
         };
         let namespace = if closure.bytes == 0 {
             source.namespace
@@ -13250,6 +14629,7 @@ impl<'a> ScopedWordOperation<'a> {
         };
         Ok(NamespaceClosePlan {
             paragraph: PendingRelatedTemplateParagraph {
+                copy_evidence,
                 namespace,
                 bytes: source.bytes,
                 declarations,
@@ -13263,32 +14643,54 @@ impl<'a> ScopedWordOperation<'a> {
                 operation: source.operation,
             },
             original_map: source.source_map,
+            original_evidence,
             original_fields: previous.fields,
             copied,
             crosses,
         })
     }
 
-    fn finish_namespace_close(&mut self, plan: NamespaceClosePlan) -> Result<ScopedWordSource> {
-        let paragraph = plan.paragraph;
+    fn finish_namespace_close(
+        &mut self,
+        mut plan: NamespaceClosePlan,
+    ) -> std::result::Result<ScopedWordSource, SourceCopyFailure> {
+        let mut paragraph = plan.paragraph;
+        let mut publication = None;
         let bytes = if paragraph.declarations.is_empty() {
             paragraph.bytes
         } else {
-            self.field_work.reserve_source_publication_copy(
+            let mut bytes = Vec::new();
+            let staged = plan
+                .original_evidence
+                .stage_destination(&mut bytes, paragraph.length);
+            if staged {
+                publication = Some(std::sync::Arc::new(std::sync::Mutex::new(std::mem::take(
+                    &mut paragraph.coverage,
+                ))));
+            }
+            let chunks = paragraph.chunks();
+            plan.original_evidence
+                .inherit_pending(&paragraph.copy_evidence);
+            self.field_work.reserve_funded_source_copy(
                 &plan.original_map,
                 &plan.original_fields,
                 plan.copied,
+                &mut plan.original_evidence,
+                staged.then_some((&mut bytes, chunks.as_slice())),
             )?;
-            let mut bytes = Vec::with_capacity(paragraph.length);
-            for chunk in paragraph.chunks() {
-                bytes.extend_from_slice(chunk);
+            if !staged {
+                for chunk in chunks {
+                    bytes.extend_from_slice(chunk);
+                }
             }
             ScopedWordBytes::Owned(bytes)
         };
         Ok(ScopedWordSource {
+            copy_evidence: paragraph.copy_evidence,
             namespace_publication: None,
             namespace: paragraph.namespace,
-            publication: std::sync::Arc::new(std::sync::Mutex::new(paragraph.coverage)),
+            publication: publication
+                .unwrap_or_else(|| std::sync::Arc::new(std::sync::Mutex::new(paragraph.coverage))),
             initial_delivery: false,
             source_map: paragraph.source_map,
             word_source_map: paragraph.word_source_map,
@@ -13322,7 +14724,22 @@ impl<'a> ScopedWordOperation<'a> {
     /// observations only, never a complete ordinary or fieldless certificate.
     #[doc(hidden)]
     pub fn source_document(&mut self, source: &ScopedWordSource) -> Result<CT_Document> {
-        Ok(self.source_document_in(source, false, None)?.0)
+        Ok(self
+            .source_document_in(source, false, None)
+            .map_err(SourceCopyFailure::into_error)?
+            .0)
+    }
+
+    /// Keep the original physical read and distinguish its reached work refusal.
+    #[doc(hidden)]
+    pub fn source_document_with_work_outcome(
+        &mut self,
+        source: &ScopedWordSource,
+    ) -> Result<Result<CT_Document>> {
+        SourceCopyFailure::public_outcome(
+            self.source_document_in(source, false, None)
+                .map(|(model, _, _)| model),
+        )
     }
 
     /// Parse this operation's actual whole-document source and jointly mint an
@@ -13332,11 +14749,25 @@ impl<'a> ScopedWordOperation<'a> {
         &mut self,
         source: &ScopedWordSource,
     ) -> Result<(CT_Document, ScopedDocumentReadIdentity)> {
-        let (document, identity, _) = self.source_document_in(source, true, None)?;
+        let (document, identity, _) = self
+            .source_document_in(source, true, None)
+            .map_err(SourceCopyFailure::into_error)?;
         Ok((
             document,
             identity.expect("joint document read always mints an installation identity"),
         ))
+    }
+
+    /// Keep the original physical read and distinguish its reached work refusal.
+    #[doc(hidden)]
+    pub fn source_document_with_read_identity_with_work_outcome(
+        &mut self,
+        source: &ScopedWordSource,
+    ) -> Result<Result<(CT_Document, ScopedDocumentReadIdentity)>> {
+        SourceCopyFailure::public_outcome(
+            self.source_document_in(source, true, None)
+                .map(|(model, id, _)| (model, id.expect("joint document read issues an identity"))),
+        )
     }
 
     /// Check whether `identity` still names the exact current document-read
@@ -13365,7 +14796,9 @@ impl<'a> ScopedWordOperation<'a> {
         source: &ScopedWordSource,
     ) -> Result<(CT_Document, Result<ParagraphSourceRoots>)> {
         let capture = NamespaceReadCapture::new(source.as_bytes(), &source.namespace);
-        let (model, _, roots) = self.source_document_in(source, false, Some(capture))?;
+        let (model, _, roots) = self
+            .source_document_in(source, false, Some(capture))
+            .map_err(SourceCopyFailure::into_error)?;
         Ok((model, roots.expect("requested namespace observation")))
     }
 
@@ -13381,11 +14814,37 @@ impl<'a> ScopedWordOperation<'a> {
         Result<ParagraphSourceRoots>,
     )> {
         let capture = NamespaceReadCapture::new(source.as_bytes(), &source.namespace);
-        let (model, identity, roots) = self.source_document_in(source, true, Some(capture))?;
+        let (model, identity, roots) = self
+            .source_document_in(source, true, Some(capture))
+            .map_err(SourceCopyFailure::into_error)?;
         Ok((
             model,
             identity.expect("joint document read issues an identity"),
             roots.expect("requested namespace observation"),
+        ))
+    }
+
+    /// Keep the original physical read and distinguish its reached work refusal.
+    #[doc(hidden)]
+    pub fn source_document_with_read_identity_and_paragraph_source_roots_with_work_outcome(
+        &mut self,
+        source: &ScopedWordSource,
+    ) -> Result<
+        Result<(
+            CT_Document,
+            ScopedDocumentReadIdentity,
+            Result<ParagraphSourceRoots>,
+        )>,
+    > {
+        let capture = NamespaceReadCapture::new(source.as_bytes(), &source.namespace);
+        SourceCopyFailure::public_outcome(self.source_document_in(source, true, Some(capture)).map(
+            |(model, id, roots)| {
+                (
+                    model,
+                    id.expect("joint document read issues an identity"),
+                    roots.expect("requested namespace observation"),
+                )
+            },
         ))
     }
 
@@ -13395,17 +14854,16 @@ impl<'a> ScopedWordOperation<'a> {
         source: &ScopedWordSource,
         with_identity: bool,
         namespace: Option<NamespaceReadCapture<'_>>,
-    ) -> Result<(
-        CT_Document,
-        Option<ScopedDocumentReadIdentity>,
-        Option<Result<ParagraphSourceRoots>>,
-    )> {
+    ) -> std::result::Result<
+        (
+            CT_Document,
+            Option<ScopedDocumentReadIdentity>,
+            Option<Result<ParagraphSourceRoots>>,
+        ),
+        SourceCopyFailure,
+    > {
         self.check_source(source)?;
-        if self.field_work.resource_refused() {
-            return Err(self.field_work.writer_error(OxmlError::InvalidValue(
-                "scoped operation resource admission refused".into(),
-            )));
-        }
+        self.check_scoped_read_work()?;
         let map = source
             .source_map
             .with_word_source(&source.word_source_map, &source.word_events)?
@@ -13482,6 +14940,25 @@ impl<'a> ScopedWordOperation<'a> {
 
     /// Inspect an actual operation source using its existing admission facts.
     pub fn source_paragraph(&mut self, source: &ScopedWordSource) -> Result<CT_P> {
+        self.source_paragraph_classified(source, OutputOutcomeMode::Legacy)
+            .map_err(SourceCopyFailure::into_error)
+    }
+
+    #[doc(hidden)]
+    pub fn source_paragraph_with_work_outcome(
+        &mut self,
+        source: &ScopedWordSource,
+    ) -> Result<Result<CT_P>> {
+        SourceCopyFailure::public_outcome(
+            self.source_paragraph_classified(source, OutputOutcomeMode::Classified),
+        )
+    }
+
+    fn source_paragraph_classified(
+        &mut self,
+        source: &ScopedWordSource,
+        mode: OutputOutcomeMode,
+    ) -> std::result::Result<CT_P, SourceCopyFailure> {
         let mut ordinary = Vec::new();
         let mut extras = Vec::new();
         let mut texts = Vec::new();
@@ -13503,7 +14980,12 @@ impl<'a> ScopedWordOperation<'a> {
                 .into_iter()
                 .map(|(field, _)| field),
         );
-        self.field_work.register_original_fields(roots)?;
+        let lease = self.field_work.scoped_writer_outcome(mode);
+        lease
+            .work
+            .register_original_fields(roots)
+            .map_err(SourceCopyFailure::from_captured_write)?;
+        drop(lease);
         WordOrdinaryFact::publish_all(ordinary);
         maps.paragraph(extras);
         maps.word_texts.push((
@@ -13524,6 +15006,7 @@ impl<'a> ScopedWordOperation<'a> {
             notes: Vec::new(),
             comments: None,
             document_installation: None,
+            note_installation: None,
             scalar_field_class: None,
         });
         Ok(paragraph)
@@ -13535,12 +15018,60 @@ impl<'a> ScopedWordOperation<'a> {
         &mut self,
         source: &ScopedWordSource,
     ) -> Result<crate::footnotes::CT_Footnotes> {
+        self.source_notes_classified(source, None)
+            .map_err(SourceCopyFailure::into_error)
+    }
+
+    /// Preserve the cause selected by the actual operation and its existing errors.
+    #[doc(hidden)]
+    pub fn source_notes_with_work_outcome(
+        &mut self,
+        source: &ScopedWordSource,
+    ) -> Result<Result<crate::footnotes::CT_Footnotes>> {
+        SourceCopyFailure::public_outcome(self.source_notes_classified(source, None))
+    }
+
+    /// Return the actual parsed notes and any deferred producer metadata failure.
+    #[doc(hidden)]
+    pub fn source_notes_with_producer_metadata(
+        &mut self,
+        source: &ScopedWordSource,
+    ) -> Result<(crate::footnotes::CT_Footnotes, Result<()>)> {
+        let mut pending = None;
+        let notes = self
+            .source_notes_classified(source, Some(&mut pending))
+            .map_err(SourceCopyFailure::into_error)?;
+        Ok((
+            notes,
+            pending.map_or(Ok(()), |error| Err(error.into_error())),
+        ))
+    }
+
+    /// Distinguish Field work at the actual note reader from its deferred metadata result.
+    #[doc(hidden)]
+    pub fn source_notes_with_producer_metadata_and_work_outcome(
+        &mut self,
+        source: &ScopedWordSource,
+    ) -> Result<Result<(crate::footnotes::CT_Footnotes, Result<()>)>> {
+        let mut pending = None;
+        SourceCopyFailure::public_outcome(
+            self.source_notes_classified(source, Some(&mut pending))
+                .map(|notes| {
+                    (
+                        notes,
+                        pending.map_or(Ok(()), |error| Err(error.into_error())),
+                    )
+                }),
+        )
+    }
+
+    fn source_notes_classified(
+        &mut self,
+        source: &ScopedWordSource,
+        metadata_failure: Option<&mut Option<crate::text::ProducerMetadataFailure>>,
+    ) -> std::result::Result<crate::footnotes::CT_Footnotes, SourceCopyFailure> {
         self.check_source(source)?;
-        if self.field_work.resource_refused() {
-            return Err(self.field_work.writer_error(OxmlError::InvalidValue(
-                "scoped operation resource admission refused".into(),
-            )));
-        }
+        self.check_scoped_read_work()?;
         let map = source
             .source_map
             .with_word_source(&source.word_source_map, &source.word_events)?
@@ -13557,7 +15088,7 @@ impl<'a> ScopedWordOperation<'a> {
             capture: Some(&capture),
         };
         let mut reads = Vec::new();
-        let notes = crate::footnotes::CT_Footnotes::from_xml_with_read_output(
+        let mut notes = crate::footnotes::CT_Footnotes::from_xml_with_read_output(
             &source.bytes,
             &mut context,
             Some(&mut reads),
@@ -13573,18 +15104,53 @@ impl<'a> ScopedWordOperation<'a> {
                     );
             }
         }
-        *source
+        let mut installed = source
             .read_facts
             .lock()
-            .expect("returned Word facts poisoned") = Some(ReturnedWordRead {
-            namespace_rowless: Vec::new(),
-            namespace: None,
-            body: Vec::new(),
+            .expect("returned Word facts poisoned");
+        *installed = Some(ReturnedWordRead {
             notes: reads,
-            comments: None,
-            document_installation: None,
-            scalar_field_class: None,
+            ..Default::default()
         });
+        let Some(pending) = metadata_failure else {
+            return Ok(notes);
+        };
+        let registry = self
+            .field_origins
+            .lock()
+            .expect("field origin registry poisoned");
+        let installation = std::sync::Arc::new(());
+        for note in &mut notes.footnotes {
+            for paragraph in &mut note.paragraphs {
+                for run in &mut paragraph.runs {
+                    for item in &mut run.content {
+                        if let crate::text::RunContent::Field(field) = item
+                            && let Err(error) = registry
+                                .stage_note_root_producer(
+                                    field,
+                                    &self.identity,
+                                    &source.publication,
+                                )
+                                .map(|()| {
+                                    crate::text::WordOperationWork::issue_note_read_receipt(
+                                        field,
+                                        &self.identity,
+                                        &installation,
+                                    )
+                                })
+                        {
+                            crate::text::ProducerMetadataFailure::merge(pending, error);
+                        }
+                    }
+                }
+            }
+        }
+        if pending.is_none() {
+            installed
+                .as_mut()
+                .expect("actual note read installation")
+                .note_installation = Some(installation);
+        }
         Ok(notes)
     }
 
@@ -13596,6 +15162,38 @@ impl<'a> ScopedWordOperation<'a> {
         endnotes: bool,
         source: &ScopedWordSource,
     ) -> Result<ScopedWordSource> {
+        self.source_model_notes_from_read_classified(
+            notes,
+            endnotes,
+            source,
+            crate::text::OutputOutcomeMode::Legacy,
+        )
+        .map_err(SourceCopyFailure::into_error)
+    }
+
+    #[doc(hidden)]
+    #[allow(clippy::type_complexity)]
+    pub fn source_model_notes_from_read_with_work_outcome(
+        &mut self,
+        notes: &crate::footnotes::CT_Footnotes,
+        endnotes: bool,
+        source: &ScopedWordSource,
+    ) -> Result<Result<ScopedWordSource>> {
+        SourceCopyFailure::public_outcome(self.source_model_notes_from_read_classified(
+            notes,
+            endnotes,
+            source,
+            crate::text::OutputOutcomeMode::Classified,
+        ))
+    }
+
+    fn source_model_notes_from_read_classified(
+        &mut self,
+        notes: &crate::footnotes::CT_Footnotes,
+        endnotes: bool,
+        source: &ScopedWordSource,
+        mode: crate::text::OutputOutcomeMode,
+    ) -> std::result::Result<ScopedWordSource, SourceCopyFailure> {
         self.check_source(source)?;
         let reads = source
             .read_facts
@@ -13630,16 +15228,26 @@ impl<'a> ScopedWordOperation<'a> {
         let (output, lease) = self
             .field_work
             .template_read_source_output(&texts, &raws, &fields)?;
+        lease.work.select_writer_outcome(mode);
+        lease.work.bind_scalar_note_reader(
+            &self.identity,
+            &source.publication,
+            reads.note_installation.as_ref(),
+        );
         let mut writer = Writer::new(output);
+        writer.get_mut().select_outcome(mode);
         let (root, item) = if endnotes {
             ("w:endnotes", "w:endnote")
         } else {
             ("w:footnotes", "w:footnote")
         };
-        notes.write_xml_root_in(&mut writer, root, item, Some(lease.work), Some(&capture))?;
+        notes
+            .write_xml_root_in(&mut writer, root, item, Some(lease.work), Some(&capture))
+            .map_err(SourceCopyFailure::from_captured_write)?;
         let (bytes, source_map, word_events) = writer.into_inner().into_word_parts();
         drop(lease);
         let source = ScopedWordSource {
+            copy_evidence: Default::default(),
             namespace_publication: None,
             namespace: NamespaceTranscript::default(),
             publication: source_map.publication_output(),
@@ -13653,7 +15261,7 @@ impl<'a> ScopedWordOperation<'a> {
             read_facts: Default::default(),
             operation: std::sync::Arc::clone(&self.identity),
         };
-        let mut source = self.declare_source_w14_on_root(source)?;
+        let mut source = self.declare_source_w14_on_root_classified(source)?;
         if source.constructors.is_none() {
             source.constructors =
                 Some(admit_word_source(&source.bytes, &[], None, None)?.constructors);
@@ -13670,14 +15278,53 @@ impl<'a> ScopedWordOperation<'a> {
         source: &ScopedWordSource,
         note_index: usize,
     ) -> Result<ScopedWordSource> {
+        self.source_model_note_from_read_classified(
+            note,
+            endnotes,
+            source,
+            note_index,
+            crate::text::OutputOutcomeMode::Legacy,
+        )
+        .map_err(SourceCopyFailure::into_error)
+    }
+
+    #[doc(hidden)]
+    #[allow(clippy::type_complexity)]
+    pub fn source_model_note_from_read_with_work_outcome(
+        &mut self,
+        note: &crate::footnotes::CT_Footnote,
+        endnotes: bool,
+        source: &ScopedWordSource,
+        note_index: usize,
+    ) -> Result<Result<ScopedWordSource>> {
+        SourceCopyFailure::public_outcome(self.source_model_note_from_read_classified(
+            note,
+            endnotes,
+            source,
+            note_index,
+            crate::text::OutputOutcomeMode::Classified,
+        ))
+    }
+
+    fn source_model_note_from_read_classified(
+        &mut self,
+        note: &crate::footnotes::CT_Footnote,
+        endnotes: bool,
+        source: &ScopedWordSource,
+        note_index: usize,
+        mode: crate::text::OutputOutcomeMode,
+    ) -> std::result::Result<ScopedWordSource, SourceCopyFailure> {
         self.check_source(source)?;
         let reads = source
             .read_facts
             .lock()
             .expect("returned Word facts poisoned");
-        let paragraphs = reads
+        let reads = reads
             .as_ref()
-            .and_then(|reads| reads.notes.get(note_index))
+            .ok_or_else(|| OxmlError::InvalidValue("source has no selected note read".into()))?;
+        let paragraphs = reads
+            .notes
+            .get(note_index)
             .ok_or_else(|| OxmlError::InvalidValue("source has no selected note read".into()))?;
         let mut texts = Vec::new();
         let mut raws = Vec::new();
@@ -13704,7 +15351,14 @@ impl<'a> ScopedWordOperation<'a> {
         let (output, lease) = self
             .field_work
             .template_read_source_output(&texts, &raws, &fields)?;
+        lease.work.select_writer_outcome(mode);
+        lease.work.bind_scalar_note_reader(
+            &self.identity,
+            &source.publication,
+            reads.note_installation.as_ref(),
+        );
         let mut writer = Writer::new(output);
+        writer.get_mut().select_outcome(mode);
         let (root, item) = if endnotes {
             ("w:endnotes", "w:endnote")
         } else {
@@ -13717,10 +15371,12 @@ impl<'a> ScopedWordOperation<'a> {
             item,
             Some(lease.work),
             Some(&capture),
-        )?;
+        )
+        .map_err(SourceCopyFailure::from_captured_write)?;
         let (bytes, source_map, word_events) = writer.into_inner().into_word_parts();
         drop(lease);
         let source = ScopedWordSource {
+            copy_evidence: Default::default(),
             namespace_publication: None,
             namespace: NamespaceTranscript::default(),
             publication: source_map.publication_output(),
@@ -13734,7 +15390,7 @@ impl<'a> ScopedWordOperation<'a> {
             read_facts: Default::default(),
             operation: std::sync::Arc::clone(&self.identity),
         };
-        let mut source = self.declare_source_w14_on_root(source)?;
+        let mut source = self.declare_source_w14_on_root_classified(source)?;
         if source.constructors.is_none() {
             source.constructors =
                 Some(admit_word_source(&source.bytes, &[], None, None)?.constructors);
@@ -13744,6 +15400,25 @@ impl<'a> ScopedWordOperation<'a> {
 
     /// Read actual grammar stretches, selecting only the TextWalk's inputs.
     pub fn template_replaceable_texts(&mut self, source: &ScopedWordSource) -> Result<Vec<String>> {
+        self.template_replaceable_texts_classified(source, OutputOutcomeMode::Legacy)
+            .map_err(SourceCopyFailure::into_error)
+    }
+
+    #[doc(hidden)]
+    pub fn template_replaceable_texts_with_work_outcome(
+        &mut self,
+        source: &ScopedWordSource,
+    ) -> Result<Result<Vec<String>>> {
+        SourceCopyFailure::public_outcome(
+            self.template_replaceable_texts_classified(source, OutputOutcomeMode::Classified),
+        )
+    }
+
+    fn template_replaceable_texts_classified(
+        &mut self,
+        source: &ScopedWordSource,
+        mode: OutputOutcomeMode,
+    ) -> std::result::Result<Vec<String>, SourceCopyFailure> {
         self.check_source(source)?;
         let mut extras = Vec::new();
         let mut texts = Vec::new();
@@ -13770,7 +15445,11 @@ impl<'a> ScopedWordOperation<'a> {
                 .into_iter()
                 .map(|(field, _)| field),
         );
-        self.field_work.register_original_fields(roots)?;
+        let lease = self.field_work.scoped_writer_outcome(mode);
+        lease
+            .work
+            .register_original_fields(roots)
+            .map_err(SourceCopyFailure::from_captured_write)?;
         let mut read = TemplateWordRead {
             map: &word_map,
             texts: &texts,
@@ -13780,9 +15459,10 @@ impl<'a> ScopedWordOperation<'a> {
         crate::placeholder::template_replaceable_texts_in(
             &mut paragraph,
             &extras,
-            &mut self.field_work,
+            lease.work,
             &mut read,
         )
+        .map_err(SourceCopyFailure::from_captured_write)
     }
 
     /// Discover or replace original raw-textbox literals with actual scoped inputs.
@@ -13794,6 +15474,38 @@ impl<'a> ScopedWordOperation<'a> {
         excluded: &[std::ops::Range<usize>],
         replacements: &[(&str, &str, &[&'a serde_json::Value])],
     ) -> Result<(ScopedWordSource, usize, Vec<String>)> {
+        self.replace_original_template_literals_classified(
+            source,
+            excluded,
+            replacements,
+            OutputOutcomeMode::Legacy,
+        )
+        .map_err(SourceCopyFailure::into_error)
+    }
+
+    #[doc(hidden)]
+    #[allow(clippy::type_complexity)]
+    pub fn replace_original_template_literals_with_work_outcome(
+        &mut self,
+        source: &ScopedWordSource,
+        excluded: &[std::ops::Range<usize>],
+        replacements: &[(&str, &str, &[&'a serde_json::Value])],
+    ) -> Result<Result<(ScopedWordSource, usize, Vec<String>)>> {
+        SourceCopyFailure::public_outcome(self.replace_original_template_literals_classified(
+            source,
+            excluded,
+            replacements,
+            OutputOutcomeMode::Classified,
+        ))
+    }
+
+    fn replace_original_template_literals_classified(
+        &mut self,
+        source: &ScopedWordSource,
+        excluded: &[std::ops::Range<usize>],
+        replacements: &[(&str, &str, &[&'a serde_json::Value])],
+        mode: OutputOutcomeMode,
+    ) -> std::result::Result<(ScopedWordSource, usize, Vec<String>), SourceCopyFailure> {
         self.check_source(source)?;
         let map = source
             .source_map
@@ -13805,16 +15517,18 @@ impl<'a> ScopedWordOperation<'a> {
             registry: std::sync::Arc::clone(&self.field_origins),
         };
         let capture = self.body_capture_work();
+        let lease = self.field_work.scoped_writer_outcome(mode);
         let (bytes, count, texts, source_map) =
             crate::placeholder::replace_original_template_literals_in(
                 &source.bytes,
                 excluded,
                 replacements,
                 &input,
-                (&mut self.field_work, &capture),
+                (lease.work, &capture),
                 &mut self.template_copy_work,
                 &self.template_datums,
-            )?;
+            )
+            .map_err(SourceCopyFailure::from_captured_write)?;
         let constructors = if replacements.is_empty() {
             source.constructors.clone()
         } else {
@@ -13822,6 +15536,7 @@ impl<'a> ScopedWordOperation<'a> {
         };
         Ok((
             ScopedWordSource {
+                copy_evidence: Default::default(),
                 namespace_publication: None,
                 namespace: NamespaceTranscript::default(),
                 publication: source_map.publication_output(),
@@ -13847,6 +15562,30 @@ impl<'a> ScopedWordOperation<'a> {
         &mut self,
         source: &ScopedWordSource,
     ) -> Result<(Vec<String>, Vec<usize>, Vec<usize>, bool)> {
+        self.template_row_replaceable_texts_classified(source, OutputOutcomeMode::Legacy)
+            .map_err(SourceCopyFailure::into_error)
+    }
+
+    #[doc(hidden)]
+    #[allow(clippy::type_complexity)]
+    pub fn template_row_replaceable_texts_with_work_outcome(
+        &mut self,
+        source: &ScopedWordSource,
+    ) -> Result<Result<(Vec<String>, Vec<usize>, Vec<usize>, bool)>> {
+        SourceCopyFailure::public_outcome(
+            self.template_row_replaceable_texts_classified(source, OutputOutcomeMode::Classified),
+        )
+    }
+
+    #[expect(
+        clippy::type_complexity,
+        reason = "The scoped producer uses the approved native tuple shape"
+    )]
+    fn template_row_replaceable_texts_classified(
+        &mut self,
+        source: &ScopedWordSource,
+        mode: OutputOutcomeMode,
+    ) -> std::result::Result<(Vec<String>, Vec<usize>, Vec<usize>, bool), SourceCopyFailure> {
         self.check_source(source)?;
         const OPEN: &[u8] =
             b"<w:tbl xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\">";
@@ -13856,11 +15595,12 @@ impl<'a> ScopedWordOperation<'a> {
             .checked_add(source.bytes.len())
             .and_then(|length| length.checked_add(CLOSE.len()))
             .ok_or_else(|| OxmlError::InvalidValue("wrapped row source length overflow".into()))?;
-        let wrapped = self.compose_sources(&[
+        let (assembly, constructors) = self.prepare_source_composition_classified(&[
             (None, 0..0, OPEN),
             (Some(source), 0..source.bytes.len(), &[]),
             (None, 0..0, CLOSE),
         ])?;
+        let wrapped = self.materialize_source(assembly, Some(constructors));
         debug_assert_eq!(wrapped.bytes.len(), length);
         let source_map = source
             .source_map
@@ -13897,8 +15637,11 @@ impl<'a> ScopedWordOperation<'a> {
             .rows
             .first_mut()
             .ok_or_else(|| OxmlError::MissingElement("prepared row source disappeared".into()))?;
-        self.field_work
-            .register_original_fields(row.writer_field_roots())?;
+        let lease = self.field_work.scoped_writer_outcome(mode);
+        lease
+            .work
+            .register_original_fields(row.writer_field_roots())
+            .map_err(SourceCopyFailure::from_captured_write)?;
         let hazard = !row.content_controls.is_empty()
             || row.extra_xml.iter().any(|(position, raw)| {
                 !crate::table::CT_Row::raw_is_root_attributes(*position, raw)
@@ -13907,9 +15650,10 @@ impl<'a> ScopedWordOperation<'a> {
             row,
             maps,
             &admitted.source_map,
-            &mut self.field_work,
+            lease.work,
             &mut self.template_copy_work,
-        )?;
+        )
+        .map_err(SourceCopyFailure::from_captured_write)?;
         Ok((buffers, direct, all, hazard))
     }
 
@@ -13929,8 +15673,59 @@ impl<'a> ScopedWordOperation<'a> {
             &[&'a serde_json::Value],
         )],
     ) -> Result<ScopedWordSource> {
-        let (source, scope) = self.emit_template_paragraph(source, children, occurrences)?;
-        self.close_source_namespaces(source, &scope)
+        self.format_paragraph_classified(
+            source,
+            children,
+            occurrences,
+            crate::text::OutputOutcomeMode::Legacy,
+        )
+        .map_err(SourceCopyFailure::into_error)
+    }
+
+    #[doc(hidden)]
+    #[allow(clippy::type_complexity)]
+    pub fn format_paragraph_with_work_outcome(
+        &mut self,
+        source: ScopedWordSource,
+        children: Vec<(std::ops::Range<usize>, ScopedWordSource)>,
+        occurrences: &[(
+            usize,
+            std::ops::Range<usize>,
+            &str,
+            Option<&crate::properties::CT_RPr>,
+            Option<&std::cell::Cell<bool>>,
+            &[&'a serde_json::Value],
+        )],
+    ) -> Result<Result<ScopedWordSource>> {
+        SourceCopyFailure::public_outcome(self.format_paragraph_classified(
+            source,
+            children,
+            occurrences,
+            crate::text::OutputOutcomeMode::Classified,
+        ))
+    }
+
+    #[expect(
+        clippy::type_complexity,
+        reason = "The scoped producer uses the approved native tuple shape"
+    )]
+    fn format_paragraph_classified(
+        &mut self,
+        source: ScopedWordSource,
+        children: Vec<(std::ops::Range<usize>, ScopedWordSource)>,
+        occurrences: &[(
+            usize,
+            std::ops::Range<usize>,
+            &str,
+            Option<&crate::properties::CT_RPr>,
+            Option<&std::cell::Cell<bool>>,
+            &[&'a serde_json::Value],
+        )],
+        mode: crate::text::OutputOutcomeMode,
+    ) -> std::result::Result<ScopedWordSource, SourceCopyFailure> {
+        let (source, scope) =
+            self.emit_template_paragraph_classified(source, children, occurrences, mode)?;
+        self.close_source_namespaces_classified(source, &scope)
     }
 
     /// Emit the same scoped Word paragraph for one childless related scalar.
@@ -13948,12 +15743,83 @@ impl<'a> ScopedWordOperation<'a> {
             &[&'a serde_json::Value],
         )],
     ) -> Result<RelatedTemplateParagraph> {
-        let (source, scope) = self.emit_template_paragraph(source, Vec::new(), occurrences)?;
+        self.format_related_template_paragraph_classified(
+            source,
+            occurrences,
+            crate::text::OutputOutcomeMode::Legacy,
+        )
+        .map_err(SourceCopyFailure::into_error)
+    }
+
+    #[doc(hidden)]
+    #[allow(clippy::type_complexity)]
+    pub fn format_related_template_paragraph_with_work_outcome(
+        &mut self,
+        source: ScopedWordSource,
+        occurrences: &[(
+            usize,
+            std::ops::Range<usize>,
+            &str,
+            Option<&crate::properties::CT_RPr>,
+            Option<&std::cell::Cell<bool>>,
+            &[&'a serde_json::Value],
+        )],
+    ) -> Result<Result<RelatedTemplateParagraph>> {
+        SourceCopyFailure::public_outcome(self.format_related_template_paragraph_classified(
+            source,
+            occurrences,
+            crate::text::OutputOutcomeMode::Classified,
+        ))
+    }
+
+    #[expect(
+        clippy::type_complexity,
+        reason = "The scoped producer uses the approved native tuple shape"
+    )]
+    fn format_related_template_paragraph_classified(
+        &mut self,
+        source: ScopedWordSource,
+        occurrences: &[(
+            usize,
+            std::ops::Range<usize>,
+            &str,
+            Option<&crate::properties::CT_RPr>,
+            Option<&std::cell::Cell<bool>>,
+            &[&'a serde_json::Value],
+        )],
+        mode: crate::text::OutputOutcomeMode,
+    ) -> std::result::Result<RelatedTemplateParagraph, SourceCopyFailure> {
+        let (source, scope) =
+            self.emit_template_paragraph_classified(source, Vec::new(), occurrences, mode)?;
         self.close_related_template_paragraph(source, &scope)
     }
 
+    #[cfg(test)]
     #[allow(clippy::type_complexity)] // Exact approved native operand tuple.
     fn emit_template_paragraph(
+        &mut self,
+        source: ScopedWordSource,
+        children: Vec<(std::ops::Range<usize>, ScopedWordSource)>,
+        occurrences: &[(
+            usize,
+            std::ops::Range<usize>,
+            &str,
+            Option<&crate::properties::CT_RPr>,
+            Option<&std::cell::Cell<bool>>,
+            &[&'a serde_json::Value],
+        )],
+    ) -> Result<(ScopedWordSource, std::collections::BTreeMap<String, String>)> {
+        self.emit_template_paragraph_classified(
+            source,
+            children,
+            occurrences,
+            crate::text::OutputOutcomeMode::Legacy,
+        )
+        .map_err(SourceCopyFailure::into_error)
+    }
+
+    #[allow(clippy::type_complexity)] // Exact approved native operand tuple.
+    fn emit_template_paragraph_classified(
         &mut self,
         source: ScopedWordSource,
         mut children: Vec<(std::ops::Range<usize>, ScopedWordSource)>,
@@ -13965,7 +15831,11 @@ impl<'a> ScopedWordOperation<'a> {
             Option<&std::cell::Cell<bool>>,
             &[&'a serde_json::Value],
         )],
-    ) -> Result<(ScopedWordSource, std::collections::BTreeMap<String, String>)> {
+        mode: crate::text::OutputOutcomeMode,
+    ) -> std::result::Result<
+        (ScopedWordSource, std::collections::BTreeMap<String, String>),
+        SourceCopyFailure,
+    > {
         self.check_source(&source)?;
         children.sort_by_key(|(range, _)| range.start);
         let mut previous = 0;
@@ -13973,9 +15843,7 @@ impl<'a> ScopedWordOperation<'a> {
         for (range, child) in &children {
             self.check_source(child)?;
             if range.start < previous || range.start > range.end || range.end > source.bytes.len() {
-                return Err(OxmlError::InvalidValue(
-                    "invalid formatted child range".into(),
-                ));
+                return Err(OxmlError::InvalidValue("invalid formatted child range".into()).into());
             }
             projected = projected
                 .checked_sub(range.len())
@@ -13999,7 +15867,8 @@ impl<'a> ScopedWordOperation<'a> {
                 at = range.end;
             }
             pieces.push((Some(&source), at..source.bytes.len(), &[][..]));
-            self.compose_sources(&pieces)?
+            let (assembly, constructors) = self.prepare_source_composition_classified(&pieces)?;
+            self.materialize_source(assembly, Some(constructors))
         };
         let mut maps = Vec::new();
         let word_map = source
@@ -14017,23 +15886,25 @@ impl<'a> ScopedWordOperation<'a> {
             .iter()
             .map(|(_, _, _, _, callback, dependencies)| (*callback, *dependencies))
             .collect::<Vec<_>>();
+        let lease = self.field_work.scoped_writer_outcome(mode);
         crate::placeholder::replace_prepared_occurrences_borrowed_in(
             &mut paragraph,
             &borrowed,
             Some(&mut maps),
-            Some(&mut self.field_work),
+            Some(lease.work),
             Some(crate::placeholder::PreparedTemplateInputs {
                 datums: &self.template_datums,
                 operands: &operands,
             }),
-        )?;
+        )
+        .map_err(SourceCopyFailure::from_captured_write)?;
         let mut roots = paragraph.writer_field_roots();
         roots.extend(
             crate::text::ordered_normalization_children(&paragraph)?
                 .into_iter()
                 .map(|(field, _)| field),
         );
-        self.field_work.register_original_fields(roots)?;
+        lease.work.register_original_fields(roots)?;
         let (bytes, source_map, word_events, scope) = {
             let _scope = crate::text::raw_root_binding_scope(&source.bytes, true)?;
             let scope = crate::text::emitted_bindings()
@@ -14043,12 +15914,15 @@ impl<'a> ScopedWordOperation<'a> {
                 .collect::<std::collections::BTreeMap<_, _>>();
             let (bytes, map, events) = crate::text::final_word_source(
                 crate::text::FinalWordBlock::Paragraph(&paragraph),
-                &mut self.field_work,
-            )?;
+                lease.work,
+            )
+            .map_err(SourceCopyFailure::from_captured_write)?;
             (bytes, map, events, scope)
         };
+        drop(lease);
         let admitted = admit_word_source(&bytes, &[], None, None)?;
         let source = ScopedWordSource {
+            copy_evidence: Default::default(),
             namespace_publication: None,
             namespace: NamespaceTranscript::default(),
             publication: source_map.publication_output(),
@@ -14128,27 +16002,50 @@ impl<'a> ScopedWordOperation<'a> {
         value: &str,
         escape: bool,
     ) -> Result<ScopedWordSource> {
+        self.source_imported_field_xml_classified(source, owner, value, escape)
+            .map_err(SourceCopyFailure::into_error)
+    }
+
+    #[doc(hidden)]
+    pub fn source_imported_field_xml_with_work_outcome(
+        &mut self,
+        source: &ScopedWordSource,
+        owner: std::ops::Range<usize>,
+        value: &str,
+        escape: bool,
+    ) -> Result<Result<ScopedWordSource>> {
+        SourceCopyFailure::public_outcome(
+            self.source_imported_field_xml_classified(source, owner, value, escape),
+        )
+    }
+
+    fn source_imported_field_xml_classified(
+        &mut self,
+        source: &ScopedWordSource,
+        owner: std::ops::Range<usize>,
+        value: &str,
+        escape: bool,
+    ) -> std::result::Result<ScopedWordSource, SourceCopyFailure> {
         self.check_source(source)?;
-        if self.field_work.resource_refused() {
-            return Err(self.field_work.writer_error(OxmlError::InvalidValue(
-                "scoped operation resource admission refused".into(),
-            )));
-        }
+        self.check_scoped_read_work()?;
         if owner.start >= owner.end || owner.end > source.bytes.len() {
-            return Err(OxmlError::InvalidValue(
-                "imported scalar owner range is invalid".into(),
-            ));
+            return Err(
+                OxmlError::InvalidValue("imported scalar owner range is invalid".into()).into(),
+            );
         }
         let field = source.imported_owner_kind(&owner).ok_or_else(|| {
             OxmlError::InvalidValue("imported scalar owner lacks proved whole ownership".into())
         })?;
-        let bytes = self.field_work.produce_imported_xml(value, escape, field)?;
+        let bytes = self
+            .field_work
+            .produce_imported_xml_classified(value, escape, field)?;
         let mut publication = WordPublicationCoverage::default();
         if field && !bytes.is_empty() {
             publication.add_ranges(std::iter::once(0..bytes.len()).collect());
         }
         let length = bytes.len();
         Ok(ScopedWordSource {
+            copy_evidence: Default::default(),
             namespace_publication: None,
             namespace: NamespaceTranscript::default(),
             initial_delivery: false,
@@ -14168,20 +16065,106 @@ impl<'a> ScopedWordOperation<'a> {
         })
     }
 
+    /// Apply the shared reference recipe and the caller's independent edits
+    /// to an actual source occurrence through one charged materialization.
+    #[doc(hidden)]
+    pub fn rewrite_reference_source(
+        &mut self,
+        source: ScopedWordSource,
+        renames: &std::collections::BTreeMap<String, String>,
+        other_edits: &[(std::ops::Range<usize>, Vec<u8>)],
+    ) -> Result<Result<ScopedWordSource>> {
+        SourceCopyFailure::public_outcome(self.rewrite_reference_source_classified(
+            source,
+            renames,
+            other_edits,
+        ))
+    }
+
+    fn rewrite_reference_source_classified(
+        &mut self,
+        source: ScopedWordSource,
+        renames: &std::collections::BTreeMap<String, String>,
+        other_edits: &[(std::ops::Range<usize>, Vec<u8>)],
+    ) -> std::result::Result<ScopedWordSource, SourceCopyFailure> {
+        self.check_source(&source)?;
+        self.check_scoped_read_work()?;
+        let (_, references) = crate::text::bookmark_reference_edits(source.as_bytes(), renames)?;
+        if references.is_empty() && other_edits.is_empty() {
+            return Ok(source);
+        }
+        let mut edits = references
+            .iter()
+            .map(|edit| (edit, true))
+            .chain(other_edits.iter().map(|edit| (edit, false)))
+            .collect::<Vec<_>>();
+        edits.sort_by_key(|((input, _), _)| (input.start, input.end));
+        let mut assembly = SourceAssembly::new(edits.len());
+        let mut previous = 0;
+        let mut positions = Vec::with_capacity(edits.len());
+        for ((input, replacement), reference) in edits {
+            if input.start < previous || input.start > input.end || input.end > source.bytes.len() {
+                return Err(OxmlError::InvalidValue(
+                    "reference source edit range is invalid".into(),
+                )
+                .into());
+            }
+            self.append_source_piece(&mut assembly, Some(&source), previous..input.start, &[])?;
+            let start = assembly.length;
+            self.append_source_piece(&mut assembly, None, 0..0, replacement)?;
+            positions.push((input.clone(), start..assembly.length, reference));
+            previous = input.end;
+        }
+        self.append_source_piece(
+            &mut assembly,
+            Some(&source),
+            previous..source.bytes.len(),
+            &[],
+        )?;
+        assembly.coverage.add_ordinary_ranges(Vec::new());
+        let (constructors, mut coverage, _) = self.source_composition_admission(&assembly)?;
+        let measured = assembly.copy_evidence.stage_reference_rewrite(
+            &source.copy_evidence,
+            &positions,
+            &assembly.chunks,
+        )?;
+        // Only a complete, measured recipe image establishes custody of
+        // replacement bytes. No ordinary edit enters that evidence.
+        coverage.add_ranges(measured.clone());
+        assembly.coverage.add_ranges(measured);
+        let copied = coverage.copied_field_bytes(assembly.length)?;
+        self.reserve_assembled_source_copy(&mut assembly, &coverage, copied)?;
+        Ok(self.materialize_source(assembly, Some(constructors)))
+    }
+
     /// Consume only actual scalar payloads produced for this exact parent.
     /// Unchanged pieces retain their maps. Replacements grant no input credit.
     #[doc(hidden)]
     pub fn rewrite_imported_source(
         &mut self,
         source: ScopedWordSource,
-        mut edits: Vec<(std::ops::Range<usize>, ScopedWordSource)>,
+        edits: Vec<(std::ops::Range<usize>, ScopedWordSource)>,
     ) -> Result<ScopedWordSource> {
+        self.rewrite_imported_source_classified(source, edits)
+            .map_err(SourceCopyFailure::into_error)
+    }
+
+    #[doc(hidden)]
+    pub fn rewrite_imported_source_with_work_outcome(
+        &mut self,
+        source: ScopedWordSource,
+        edits: Vec<(std::ops::Range<usize>, ScopedWordSource)>,
+    ) -> Result<Result<ScopedWordSource>> {
+        SourceCopyFailure::public_outcome(self.rewrite_imported_source_classified(source, edits))
+    }
+
+    fn rewrite_imported_source_classified(
+        &mut self,
+        source: ScopedWordSource,
+        mut edits: Vec<(std::ops::Range<usize>, ScopedWordSource)>,
+    ) -> std::result::Result<ScopedWordSource, SourceCopyFailure> {
         self.check_source(&source)?;
-        if self.field_work.resource_refused() {
-            return Err(self.field_work.writer_error(OxmlError::InvalidValue(
-                "scoped operation resource admission refused".into(),
-            )));
-        }
+        self.check_scoped_read_work()?;
         if edits.is_empty() {
             return Ok(source);
         }
@@ -14204,7 +16187,8 @@ impl<'a> ScopedWordOperation<'a> {
             if !std::sync::Weak::ptr_eq(&parent, &binding.parent) {
                 return Err(OxmlError::InvalidValue(
                     "scalar payload belongs to another source occurrence".into(),
-                ));
+                )
+                .into());
             }
             if range.start < previous
                 || range.start > range.end
@@ -14216,7 +16200,8 @@ impl<'a> ScopedWordOperation<'a> {
             {
                 return Err(OxmlError::InvalidValue(
                     "imported scalar edit range is invalid".into(),
-                ));
+                )
+                .into());
             }
             let field = coverage.covers_ranges(std::slice::from_ref(&binding.owner));
             let ordinary_index = coverage
@@ -14233,7 +16218,8 @@ impl<'a> ScopedWordOperation<'a> {
             {
                 return Err(OxmlError::InvalidValue(
                     "scalar payload ownership or prepayment is invalid".into(),
-                ));
+                )
+                .into());
             }
             projected = projected
                 .checked_sub(range.len())
@@ -14274,7 +16260,7 @@ impl<'a> ScopedWordOperation<'a> {
         copied.add_ranges(assembly.coverage.fields.clone());
         // Scalar payloads have generated maps and their own exact prepayment.
         // Only unchanged original Field pieces can add first-copy raw input.
-        self.field_work.reserve_source_publication_copy(
+        self.field_work.reserve_source_publication_copy_classified(
             &assembly.source_map,
             &copied.fields,
             demand,
@@ -14286,7 +16272,23 @@ impl<'a> ScopedWordOperation<'a> {
     /// Only positively observed Field intervals supply copied Field demand.
     /// Their complement remains unproved, rather than certified ordinary.
     pub fn repeat_source(&mut self, source: &ScopedWordSource) -> Result<ScopedWordSource> {
-        let (coverage, copied) = self.source_publication_extent(source)?;
+        self.repeat_source_classified(source)
+            .map_err(SourceCopyFailure::into_error)
+    }
+
+    #[doc(hidden)]
+    pub fn repeat_source_with_work_outcome(
+        &mut self,
+        source: &ScopedWordSource,
+    ) -> Result<Result<ScopedWordSource>> {
+        SourceCopyFailure::public_outcome(self.repeat_source_classified(source))
+    }
+
+    fn repeat_source_classified(
+        &mut self,
+        source: &ScopedWordSource,
+    ) -> std::result::Result<ScopedWordSource, SourceCopyFailure> {
+        let (coverage, copied) = self.source_publication_extent_classified(source)?;
         let mut source_map = source.source_map.clone();
         source_map.publication_owned = coverage.fields.clone();
         source_map.ordinary_owned = coverage.ordinary.clone();
@@ -14297,13 +16299,23 @@ impl<'a> ScopedWordOperation<'a> {
         let publication = std::sync::Arc::new(std::sync::Mutex::new(coverage));
         // All fallible preparations precede both reservation and actual byte
         // growth. No fallible producer remains after this one reservation.
-        self.field_work.reserve_source_publication_copy(
+        let mut copy_evidence = crate::text::FieldCopyEvidence::default();
+        copy_evidence.append(&source.copy_evidence, 0..source.bytes.len(), 0);
+        let mut bytes = Vec::new();
+        let staged = copy_evidence.stage_destination(&mut bytes, source.bytes.len());
+        let chunks = [source.as_bytes()];
+        self.field_work.reserve_funded_source_copy(
             &source_map,
             &source_map.publication_owned,
             copied,
+            &mut copy_evidence,
+            staged.then_some((&mut bytes, chunks.as_slice())),
         )?;
-        let bytes = source.as_bytes().to_vec();
+        if !staged {
+            bytes.extend_from_slice(source.as_bytes());
+        }
         Ok(ScopedWordSource {
+            copy_evidence,
             namespace_publication: None,
             namespace: NamespaceTranscript::default(),
             initial_delivery: false,
@@ -14319,15 +16331,17 @@ impl<'a> ScopedWordOperation<'a> {
         })
     }
 
-    fn source_publication_extent(
+    fn source_publication_extent_classified(
         &self,
         source: &ScopedWordSource,
-    ) -> Result<(WordPublicationCoverage, usize)> {
+    ) -> std::result::Result<(WordPublicationCoverage, usize), SourceCopyFailure> {
         self.check_source(source)?;
-        if self.field_work.resource_refused() {
-            return Err(self.field_work.writer_error(OxmlError::InvalidValue(
-                "normalized result exceeds its preflight source work".into(),
-            )));
+        if let Some(cause) = self.field_work.publication_refusal() {
+            return Err(
+                cause.error(self.field_work.writer_error(OxmlError::InvalidValue(
+                    "normalized result exceeds its preflight source work".into(),
+                ))),
+            );
         }
         let coverage = source.current_publication();
         let copied = coverage.copied_field_bytes(source.bytes.len())?;
@@ -14339,9 +16353,25 @@ impl<'a> ScopedWordOperation<'a> {
     #[doc(hidden)]
     pub fn share_template_publication(
         &self,
-        mut source: ScopedWordSource,
+        source: ScopedWordSource,
     ) -> Result<(std::sync::Arc<Vec<u8>>, ScopedWordSource)> {
-        self.source_publication_extent(&source)?;
+        self.share_template_publication_classified(source)
+            .map_err(SourceCopyFailure::into_error)
+    }
+
+    #[doc(hidden)]
+    pub fn share_template_publication_with_work_outcome(
+        &self,
+        source: ScopedWordSource,
+    ) -> Result<Result<(std::sync::Arc<Vec<u8>>, ScopedWordSource)>> {
+        SourceCopyFailure::public_outcome(self.share_template_publication_classified(source))
+    }
+
+    fn share_template_publication_classified(
+        &self,
+        mut source: ScopedWordSource,
+    ) -> std::result::Result<(std::sync::Arc<Vec<u8>>, ScopedWordSource), SourceCopyFailure> {
+        self.source_publication_extent_classified(&source)?;
         let bytes = match source.bytes {
             ScopedWordBytes::Owned(bytes) => std::sync::Arc::new(bytes),
             ScopedWordBytes::Published(bytes) => bytes,
@@ -14357,10 +16387,39 @@ impl<'a> ScopedWordOperation<'a> {
             .into_bytes())
     }
 
+    #[doc(hidden)]
+    pub fn finish_source_with_work_outcome(
+        &mut self,
+        source: ScopedWordSource,
+    ) -> Result<Result<Vec<u8>>> {
+        SourceCopyFailure::public_outcome(
+            self.finish_source_with_namespace_publication_classified(source)
+                .map(WordNamespacePublicationBytes::into_bytes),
+        )
+    }
+
     pub fn finish_source_with_namespace_publication(
         &mut self,
-        mut source: ScopedWordSource,
+        source: ScopedWordSource,
     ) -> Result<WordNamespacePublicationBytes> {
+        self.finish_source_with_namespace_publication_classified(source)
+            .map_err(SourceCopyFailure::into_error)
+    }
+
+    #[doc(hidden)]
+    pub fn finish_source_with_namespace_publication_with_work_outcome(
+        &mut self,
+        source: ScopedWordSource,
+    ) -> Result<Result<WordNamespacePublicationBytes>> {
+        SourceCopyFailure::public_outcome(
+            self.finish_source_with_namespace_publication_classified(source),
+        )
+    }
+
+    fn finish_source_with_namespace_publication_classified(
+        &mut self,
+        mut source: ScopedWordSource,
+    ) -> std::result::Result<WordNamespacePublicationBytes, SourceCopyFailure> {
         self.check_source(&source)?;
         let namespace = std::mem::take(&mut source.namespace);
         match source.bytes {
@@ -14369,13 +16428,23 @@ impl<'a> ScopedWordOperation<'a> {
                 Ok(bytes) => Ok(namespace.with_bytes(bytes)),
                 Err(bytes) => {
                     source.bytes = ScopedWordBytes::Published(bytes);
-                    let (coverage, copied) = self.source_publication_extent(&source)?;
-                    self.field_work.reserve_source_publication_copy(
+                    let (coverage, copied) = self.source_publication_extent_classified(&source)?;
+                    let mut bytes = Vec::new();
+                    let staged = source
+                        .copy_evidence
+                        .stage_destination(&mut bytes, source.bytes.len());
+                    let chunks = [&source.bytes[..]];
+                    self.field_work.reserve_funded_source_copy(
                         &source.source_map,
                         &coverage.fields,
                         copied,
+                        &mut source.copy_evidence,
+                        staged.then_some((&mut bytes, chunks.as_slice())),
                     )?;
-                    Ok(namespace.with_bytes(source.as_bytes().to_vec()))
+                    if !staged {
+                        bytes.extend_from_slice(source.as_bytes());
+                    }
+                    Ok(namespace.with_bytes(bytes))
                 }
             },
         }
@@ -14565,7 +16634,20 @@ impl<'a> ScopedWordOperation<'a> {
         scope: &std::collections::BTreeMap<String, String>,
     ) -> Result<CT_P> {
         let source = self.source(range, scope)?;
-        self.source_paragraph(&source)
+        self.source_paragraph_classified(&source, OutputOutcomeMode::Legacy)
+            .map_err(SourceCopyFailure::into_error)
+    }
+
+    #[doc(hidden)]
+    pub fn paragraph_with_work_outcome(
+        &mut self,
+        range: std::ops::Range<usize>,
+        scope: &std::collections::BTreeMap<String, String>,
+    ) -> Result<Result<CT_P>> {
+        let source = self.source(range, scope)?;
+        SourceCopyFailure::public_outcome(
+            self.source_paragraph_classified(&source, OutputOutcomeMode::Classified),
+        )
     }
 
     pub fn document_block(
@@ -14573,6 +16655,25 @@ impl<'a> ScopedWordOperation<'a> {
         range: std::ops::Range<usize>,
         scope: &std::collections::BTreeMap<String, String>,
     ) -> Result<CT_Document> {
+        self.document_block_classified(range, scope)
+            .map_err(SourceCopyFailure::into_error)
+    }
+
+    #[doc(hidden)]
+    #[allow(clippy::type_complexity)]
+    pub fn document_block_with_work_outcome(
+        &mut self,
+        range: std::ops::Range<usize>,
+        scope: &std::collections::BTreeMap<String, String>,
+    ) -> Result<Result<CT_Document>> {
+        SourceCopyFailure::public_outcome(self.document_block_classified(range, scope))
+    }
+
+    fn document_block_classified(
+        &mut self,
+        range: std::ops::Range<usize>,
+        scope: &std::collections::BTreeMap<String, String>,
+    ) -> std::result::Result<CT_Document, SourceCopyFailure> {
         let (closed, constructors, original_w_binding, source_map) =
             self.prepare(range, scope, Some(SdtOwner::Body))?;
         let mut wrapped = format!("<w:document xmlns:w=\"{W_NS}\"><w:body>").into_bytes();
@@ -14583,7 +16684,8 @@ impl<'a> ScopedWordOperation<'a> {
             // This wrapper can activate w owners that did not exist in the
             // original qualifier's context, changing control cursor order.
             let body_capture = self.body_capture_work();
-            return CT_Document::from_xml_with_body_work(&wrapped, &body_capture);
+            return CT_Document::from_xml_with_body_work(&wrapped, &body_capture)
+                .map_err(SourceCopyFailure::Other);
         }
         let constructors = constructors.after_insertion(0, prefix_bytes)?;
         let source_map = WordSourceMap::concat(&[
@@ -14601,6 +16703,7 @@ impl<'a> ScopedWordOperation<'a> {
         .with_source_map(source_map)?;
         let body_capture = self.body_capture_work();
         CT_Document::from_xml_admitted(&wrapped, admitted, None, Some(&body_capture))
+            .map_err(SourceCopyFailure::Other)
     }
 
     pub fn replace_block(
@@ -14611,14 +16714,55 @@ impl<'a> ScopedWordOperation<'a> {
         placeholder: &str,
         replacement: &str,
     ) -> Result<(Vec<u8>, usize)> {
+        self.replace_block_classified(
+            range,
+            scope,
+            paragraph,
+            placeholder,
+            replacement,
+            OutputOutcomeMode::Legacy,
+        )
+        .map_err(SourceCopyFailure::into_error)
+    }
+
+    #[doc(hidden)]
+    #[allow(clippy::type_complexity)]
+    pub fn replace_block_with_work_outcome(
+        &mut self,
+        range: std::ops::Range<usize>,
+        scope: &std::collections::BTreeMap<String, String>,
+        paragraph: Option<usize>,
+        placeholder: &str,
+        replacement: &str,
+    ) -> Result<Result<(Vec<u8>, usize)>> {
+        SourceCopyFailure::public_outcome(self.replace_block_classified(
+            range,
+            scope,
+            paragraph,
+            placeholder,
+            replacement,
+            OutputOutcomeMode::Classified,
+        ))
+    }
+
+    fn replace_block_classified(
+        &mut self,
+        range: std::ops::Range<usize>,
+        scope: &std::collections::BTreeMap<String, String>,
+        paragraph: Option<usize>,
+        placeholder: &str,
+        replacement: &str,
+        mode: OutputOutcomeMode,
+    ) -> std::result::Result<(Vec<u8>, usize), SourceCopyFailure> {
         let delivered = std::cell::Cell::new(false);
-        self.replace_block_with_literal_input(
+        self.replace_block_with_literal_input_classified(
             range,
             scope,
             paragraph,
             placeholder,
             replacement,
             &delivered,
+            mode,
         )
     }
 
@@ -14634,14 +16778,59 @@ impl<'a> ScopedWordOperation<'a> {
         replacement: &str,
         delivered: &std::cell::Cell<bool>,
     ) -> Result<(Vec<u8>, usize)> {
-        if self.field_work.resource_refused() {
-            return Err(self.field_work.writer_error(OxmlError::InvalidValue(
-                "scoped operation resource admission refused".into(),
-            )));
-        }
+        self.replace_block_with_literal_input_classified(
+            range,
+            scope,
+            paragraph,
+            placeholder,
+            replacement,
+            delivered,
+            OutputOutcomeMode::Legacy,
+        )
+        .map_err(SourceCopyFailure::into_error)
+    }
+
+    #[doc(hidden)]
+    #[allow(clippy::type_complexity)]
+    pub fn replace_block_with_literal_input_with_work_outcome(
+        &mut self,
+        range: std::ops::Range<usize>,
+        scope: &std::collections::BTreeMap<String, String>,
+        paragraph: Option<usize>,
+        placeholder: &str,
+        replacement: &str,
+        delivered: &std::cell::Cell<bool>,
+    ) -> Result<Result<(Vec<u8>, usize)>> {
+        SourceCopyFailure::public_outcome(self.replace_block_with_literal_input_classified(
+            range,
+            scope,
+            paragraph,
+            placeholder,
+            replacement,
+            delivered,
+            OutputOutcomeMode::Classified,
+        ))
+    }
+
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "The literal edit keeps its existing operands and explicit outcome mode"
+    )]
+    fn replace_block_with_literal_input_classified(
+        &mut self,
+        range: std::ops::Range<usize>,
+        scope: &std::collections::BTreeMap<String, String>,
+        paragraph: Option<usize>,
+        placeholder: &str,
+        replacement: &str,
+        delivered: &std::cell::Cell<bool>,
+        mode: OutputOutcomeMode,
+    ) -> std::result::Result<(Vec<u8>, usize), SourceCopyFailure> {
+        self.check_scoped_read_work()?;
         let (mut closed, constructors, _, source_map) =
             self.prepare(range, scope, Some(SdtOwner::Body))?;
         let body_capture = self.body_capture_work();
+        let lease = self.field_work.scoped_writer_outcome(mode);
         let count = crate::placeholder::try_replace_in_block_with_constructors_in(
             &mut closed,
             paragraph,
@@ -14650,11 +16839,12 @@ impl<'a> ScopedWordOperation<'a> {
             Some((constructors, source_map)),
             Some(crate::placeholder::ScopedLiteralContext {
                 capture: &body_capture,
-                work: &mut self.field_work,
+                work: lease.work,
                 delivered,
                 initial_delivery: true,
             }),
-        )?;
+        )
+        .map_err(SourceCopyFailure::from_captured_write)?;
         Ok((closed, count))
     }
 }
@@ -15210,7 +17400,7 @@ pub(crate) fn admit_revision_field_input(
     registry: Option<&std::sync::Arc<std::sync::Mutex<crate::text::FieldOriginRegistry>>>,
 ) -> Result<(usize, usize)> {
     admit_actual_field_reader(
-        xml,
+        WordXmlInput::Contiguous(xml),
         prefixes,
         WordSourceReader::OrderedRevision { require_author },
         registry,
@@ -15220,15 +17410,15 @@ pub(crate) fn admit_revision_field_input(
 /// The same actual paragraph reader is used for ordered and nested-run caches.
 /// Its real producer supplies the already-selected root opening and body bounds.
 pub(crate) fn admit_paragraph_result_field_input(
-    xml: &[u8],
+    xml: WordXmlInput<'_>,
     prefixes: &[String],
     opening_end: usize,
     result: std::ops::Range<usize>,
     registry: Option<&std::sync::Arc<std::sync::Mutex<crate::text::FieldOriginRegistry>>>,
 ) -> Result<(usize, usize)> {
-    if result.start > result.end || result.end > xml.len() || result.start < opening_end {
+    if result.start > result.end || result.end > xml.len()? || result.start < opening_end {
         // Unknown legacy range/EOF shapes retain their existing admission.
-        return admit_word_field_input(WordXmlInput::Contiguous(xml), prefixes, registry);
+        return admit_word_field_input(xml, prefixes, registry);
     }
     admit_actual_field_reader(
         xml,
@@ -15243,7 +17433,7 @@ pub(crate) fn admit_paragraph_result_field_input(
 }
 
 fn admit_actual_field_reader(
-    xml: &[u8],
+    xml: WordXmlInput<'_>,
     prefixes: &[String],
     source_reader: WordSourceReader,
     registry: Option<&std::sync::Arc<std::sync::Mutex<crate::text::FieldOriginRegistry>>>,
@@ -15252,7 +17442,7 @@ fn admit_actual_field_reader(
         let mut pool = CaptureDeclarations::default();
         let inherited = inherited_capture_declarations(prefixes, &mut pool)?;
         let (constructors, capture) = plan_capture_with_context(
-            WordXmlInput::Contiguous(xml),
+            xml,
             &inherited,
             prefixes,
             None,
@@ -15261,15 +17451,9 @@ fn admit_actual_field_reader(
             Some(source_reader),
         )?;
         capture
-            .admit(xml.len(), &pool)
+            .admit(xml.len().map_err(WordSourceFailure::Input)?, &pool)
             .map_err(WordSourceFailure::Resource)?;
-        admit_word_input_classified(
-            WordXmlInput::Contiguous(xml),
-            prefixes,
-            None,
-            None,
-            std::sync::Arc::new(constructors),
-        )
+        admit_word_input_classified(xml, prefixes, None, None, std::sync::Arc::new(constructors))
     })();
     admitted
         .map(|admitted| admitted.work)
@@ -25186,7 +27370,9 @@ impl CT_Body {
                             reader,
                             &prefixes,
                             Some(e),
-                            context.as_deref_mut(),
+                            context
+                                .as_deref_mut()
+                                .map(crate::document::WordParseContext::paragraph_inputs),
                             crate::text::WordParagraphReadOutput {
                                 ordinary: ordinary.as_ref().map(|_| &mut properties),
                                 extra_maps: read_output.as_ref().map(|_| &mut extras),
@@ -25263,7 +27449,7 @@ impl CT_Body {
                                 })
                             } else {
                                 cursor.captured_map(
-                                    reader,
+                                    crate::document::CursorReadPosition::from_slice(reader),
                                     event_start..reader.buffer_position(),
                                     &raw,
                                 )
@@ -25296,7 +27482,10 @@ impl CT_Body {
                             &raw,
                             &prefixes,
                             SdtOwner::Body,
-                            context.as_deref_mut(),
+                            context
+                                .as_deref_mut()
+                                .map(|ctx| (ctx.cursor.as_mut(), ctx.capture))
+                                .unwrap_or((None, None)),
                             captured_map,
                             (maps.as_mut(), child.as_ref()),
                             pending.as_ref().map(|_| &mut block_order),
@@ -26056,7 +28245,10 @@ impl CT_Document {
                             document_open = true;
                             word_prefixes = prefixes.into_owned();
                             if let Some(ordinary) = &mut ordinary
-                                && let Some(origin) = reader_input_origin(xml, &reader)
+                                && let Some(origin) = reader_input_origin(
+                                    xml,
+                                    crate::document::CursorReadPosition::from_slice(&reader),
+                                )
                             {
                                 ordinary.push(
                                     event_start + origin
@@ -26072,7 +28264,10 @@ impl CT_Document {
                                 return Err(OxmlError::UnexpectedElement("w:body".to_owned()));
                             }
                             let opening = ordinary.as_ref().and_then(|_| {
-                                let origin = reader_input_origin(xml, &reader)?;
+                                let origin = reader_input_origin(
+                                    xml,
+                                    crate::document::CursorReadPosition::from_slice(&reader),
+                                )?;
                                 Some(
                                     event_start + origin
                                         ..reader.buffer_position() as usize + origin,
@@ -26126,7 +28321,10 @@ impl CT_Document {
                             parsed_body.root_attributes = root_attributes;
                             body = Some(parsed_body);
                             if let Some(ordinary) = &mut ordinary
-                                && let Some(origin) = reader_input_origin(xml, &reader)
+                                && let Some(origin) = reader_input_origin(
+                                    xml,
+                                    crate::document::CursorReadPosition::from_slice(&reader),
+                                )
                             {
                                 ordinary.push(
                                     event_start + origin
@@ -26148,7 +28346,10 @@ impl CT_Document {
                         document_open = false;
                         document_closed = true;
                         if let Some(ordinary) = &mut ordinary
-                            && let Some(origin) = reader_input_origin(xml, &reader)
+                            && let Some(origin) = reader_input_origin(
+                                xml,
+                                crate::document::CursorReadPosition::from_slice(&reader),
+                            )
                         {
                             ordinary.push(
                                 event_start + origin..reader.buffer_position() as usize + origin,
@@ -30671,7 +32872,11 @@ mod tests {
         let raw = crate::raw_xml::capture_element(&mut reader, &element).unwrap();
         assert!(
             cursor
-                .simple_selector(&reader, start..reader.buffer_position(), &raw)
+                .simple_selector(
+                    crate::document::CursorReadPosition::from_slice(&reader),
+                    start..reader.buffer_position(),
+                    &raw
+                )
                 .unwrap()
                 .0
         );
@@ -30685,7 +32890,11 @@ mod tests {
         assert_eq!(raw, other_raw);
         assert!(
             cursor
-                .simple_selector(&other, other_start..other.buffer_position(), &other_raw)
+                .simple_selector(
+                    crate::document::CursorReadPosition::from_slice(&other),
+                    other_start..other.buffer_position(),
+                    &other_raw
+                )
                 .is_none(),
             "equal bytes on another live backing cannot establish identity"
         );
@@ -30699,7 +32908,11 @@ mod tests {
         other_cursor.confirm_standalone_paragraph(&reader, 0..xml.find('>').unwrap() as u64 + 1);
         assert!(
             other_cursor
-                .simple_selector(&reader, start..reader.buffer_position(), &raw)
+                .simple_selector(
+                    crate::document::CursorReadPosition::from_slice(&reader),
+                    start..reader.buffer_position(),
+                    &raw
+                )
                 .is_none()
         );
     }
@@ -46080,7 +48293,7 @@ mod tests {
         registry
             .lock()
             .unwrap()
-            .register_initial(actual, current.clone(), false)
+            .register_initial(actual, current.clone(), false, Default::default())
             .unwrap();
         // The second real delivered owner joins only the second input occurrence.
         left.lock().unwrap().fields.clear();
@@ -50754,21 +52967,42 @@ mod tests {
         let input = b"\xef\xbb\xbf<r/>".to_vec();
         let mut reader = quick_xml::Reader::from_reader(input.as_slice());
         reader.read_event().unwrap();
-        assert_eq!(super::reader_input_origin(&input, &reader), Some(3));
+        assert_eq!(
+            super::reader_input_origin(
+                &input,
+                crate::document::CursorReadPosition::from_slice(&reader)
+            ),
+            Some(3)
+        );
         let equal = input.clone();
         let mut foreign = quick_xml::Reader::from_reader(equal.as_slice());
         foreign.read_event().unwrap();
-        assert_eq!(super::reader_input_origin(&input, &foreign), None);
+        assert_eq!(
+            super::reader_input_origin(
+                &input,
+                crate::document::CursorReadPosition::from_slice(&foreign)
+            ),
+            None
+        );
         let mut without_bom = quick_xml::Reader::from_reader(&input[3..]);
         without_bom.read_event().unwrap();
         assert_eq!(
-            super::reader_input_origin(&input[3..], &without_bom),
+            super::reader_input_origin(
+                &input[3..],
+                crate::document::CursorReadPosition::from_slice(&without_bom)
+            ),
             Some(0)
         );
         let prefixed = b" <r/>";
         let mut unsupported = quick_xml::Reader::from_reader(&prefixed[1..]);
         unsupported.read_event().unwrap();
-        assert_eq!(super::reader_input_origin(prefixed, &unsupported), None);
+        assert_eq!(
+            super::reader_input_origin(
+                prefixed,
+                crate::document::CursorReadPosition::from_slice(&unsupported)
+            ),
+            None
+        );
     }
 
     #[test]
@@ -51182,6 +53416,1354 @@ mod tests {
         assert!(coverage.ordinary.is_empty());
         assert_eq!(coverage.returned_fields_joined, None);
         assert_eq!(source.as_bytes(), xml.as_bytes());
+    }
+
+    #[test]
+    fn f353_note_rows_exclude_opaque_content_and_shared_run_shells() {
+        const PART: &str = "/word/footnotes.xml";
+        let begin = r#"<w:fldChar w:fldCharType="begin"/>"#;
+        let code = "<w:instrText> REF anchor </w:instrText>";
+        let sep = r#"<w:fldChar w:fldCharType="separate"/>"#;
+        let end = r#"<w:fldChar w:fldCharType="end"/>"#;
+        let complex = format!("<w:r>{begin}{code}{sep}<w:t>old</w:t>{end}</w:r>");
+        let hole = r#"<x:extra xmlns:x="urn:excluded"/>"#;
+        let simple = format!(
+            r#"<w:fldSimple w:instr=" REF anchor ">{hole}<w:r><w:t>old</w:t></w:r></w:fldSimple>"#
+        );
+        let shared = format!(
+            "<w:r><w:t>outside</w:t>{begin}{code}{sep}<w:t>old</w:t>{end}<w:t>outside</w:t></w:r>"
+        );
+        for (body, excluded, whole) in [
+            (complex.as_str(), "", true),
+            (simple.as_str(), hole, false),
+            (shared.as_str(), "<w:t>outside</w:t>", false),
+        ] {
+            let xml = format!(
+                r#"<w:footnotes xmlns:w="{}"><w:footnote w:id="2"><w:p>{body}</w:p></w:footnote></w:footnotes>"#,
+                crate::namespace::W_NS
+            );
+            let mut op =
+                super::ScopedWordOperation::with_inputs(vec![(PART, xml.as_bytes())], vec![])
+                    .unwrap();
+            let source = op
+                .source_part(PART, 0..xml.len(), &Default::default())
+                .unwrap();
+            let (notes, metadata) = op.source_notes_with_producer_metadata(&source).unwrap();
+            metadata.unwrap();
+            let f = notes.footnotes[0].paragraphs[0]
+                .runs
+                .iter()
+                .flat_map(|r| &r.content)
+                .find_map(|item| match item {
+                    crate::text::RunContent::Field(f) => Some(f),
+                    _ => None,
+                })
+                .expect("actual parsed direct Field");
+            let at = xml.find(body).unwrap();
+            let assembled = op
+                .compose_sources_with_retained_note_fields(
+                    &[(Some(&source), 0..xml.len(), &[])],
+                    Some((&source, &[f])),
+                )
+                .unwrap()
+                .unwrap();
+            let observed = assembled.source_map.producers.outputs();
+            let covered = |byte: usize| observed.iter().any(|range| range.contains(&byte));
+            assert_eq!(assembled.as_bytes(), xml.as_bytes());
+            assert!(
+                (at..at + body.len()).any(covered),
+                "missing actual field ownership {body}"
+            );
+            if whole {
+                assert!(
+                    (at..at + body.len()).all(covered),
+                    "incomplete isolated physical image {observed:?}"
+                );
+            } else {
+                for (part, _) in body.match_indices(excluded) {
+                    assert!((at + part..at + part + excluded.len()).all(|byte| !covered(byte)));
+                }
+                if body == shared {
+                    assert!(!covered(at) && !covered(at + body.len() - 1));
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn f353_composed_note_rows_follow_the_supplied_read_and_actual_selected_owner() {
+        const PART: &str = "/word/footnotes.xml";
+        let field = r#"<w:fldSimple w:instr=" REF owner "><w:r><w:t>old</w:t></w:r></w:fldSimple>"#;
+        let notes = format!(
+            r#"<w:footnotes xmlns:w="{}"><w:footnote w:id="2"><w:p>{field}</w:p></w:footnote><w:footnote w:id="3"><w:p>{field}</w:p></w:footnote></w:footnotes>"#,
+            crate::namespace::W_NS
+        );
+        let first = notes.find(field).unwrap();
+        let last = notes.rfind(field).unwrap();
+        let mut op =
+            super::ScopedWordOperation::with_inputs(vec![(PART, notes.as_bytes())], vec![])
+                .unwrap();
+        let src = op
+            .source_part(PART, 0..notes.len(), &Default::default())
+            .unwrap();
+        let twin = op
+            .source_part(PART, 0..notes.len(), &Default::default())
+            .unwrap();
+        let (model, metadata) = op.source_notes_with_producer_metadata(&src).unwrap();
+        metadata.unwrap();
+        let (second, metadata) = op
+            .source_notes_with_producer_metadata_and_work_outcome(&twin)
+            .unwrap()
+            .unwrap();
+        metadata.unwrap();
+        fn root(model: &crate::footnotes::CT_Footnotes, index: usize) -> &crate::text::Field {
+            let crate::text::RunContent::Field(f) =
+                &model.footnotes[index].paragraphs[0].runs[0].content[0]
+            else {
+                panic!("expected a parsed note Field")
+            };
+            f
+        }
+        let a = root(&model, 0);
+        let b = root(&model, 1);
+        let x = root(&second, 0);
+        let mut edited = (*a).clone();
+        edited.cached_result.push('!');
+        let full = 0..notes.len();
+        let pieces = [(Some(&src), full.clone(), &[][..])];
+        let direct = op
+            .compose_sources_with_retained_note_fields(&pieces, Some((&src, &[a, a, b])))
+            .unwrap()
+            .unwrap();
+        assert_eq!(direct.as_bytes(), notes.as_bytes());
+        assert_eq!(
+            direct.source_map.producers.outputs(),
+            [first..first + field.len(), last..last + field.len()]
+        );
+        let slice = (first + 3)..(last + 5);
+        let clipped = direct.source_map.slice(slice.clone()).unwrap();
+        assert_eq!(
+            clipped.producers.outputs(),
+            [
+                0..field.len() - 3,
+                last - slice.start..last + 5 - slice.start
+            ]
+        );
+        for (source, owner) in [(&twin, a), (&src, x), (&src, &edited)] {
+            let assembly = op
+                .source_assembly_with_roots(&pieces, Some((source, &[owner])))
+                .unwrap();
+            assert!(assembly.source_map.producers.outputs().is_empty());
+        }
+        let ordinary = op.source_assembly(&pieces).unwrap();
+        assert_eq!(ordinary.source_map, direct.source_map);
+        assert!(ordinary.source_map.producers.outputs().is_empty());
+    }
+
+    #[test]
+    fn f353_initial_note_copy_requires_the_current_returned_occurrence() {
+        const PART: &str = "/word/footnotes.xml";
+        const XML: &[u8] = br#"<w:footnotes xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:footnote w:id="2"><w:p><w:fldSimple w:instr=" REF anchor "><w:r><w:t>old</w:t></w:r></w:fldSimple></w:p></w:footnote></w:footnotes>"#;
+        let mut operation =
+            super::ScopedWordOperation::with_inputs(vec![(PART, XML)], Vec::new()).unwrap();
+        let source = operation
+            .source_part(PART, 0..XML.len(), &Default::default())
+            .unwrap();
+        let (mut notes, metadata) = operation
+            .source_notes_with_producer_metadata(&source)
+            .unwrap();
+        metadata.unwrap();
+        let crate::text::RunContent::Field(field) =
+            &mut notes.footnotes[0].paragraphs[0].runs[0].content[0]
+        else {
+            panic!("expected an actual returned Field");
+        };
+        operation
+            .prepare_template_field_from_read(field, &source, true)
+            .unwrap();
+        operation.enter_template_story(Some(PART));
+        let stale_clone = field.clone();
+        field
+            .cached_result
+            .push_str(" changed before the first copy");
+        let pieces = [(Some(&source), 0..XML.len(), &[][..])];
+        let ordinary = operation
+            .compose_sources_with_retained_note_fields(&pieces, Some((&source, &[&stale_clone])))
+            .unwrap()
+            .unwrap();
+        assert!(ordinary.copy_evidence.test_ranges().is_empty());
+        assert_eq!(operation.field_work.test_field_copy_balance(), 0);
+        field.cached_result = "old".to_owned();
+        let (current, metadata) = operation
+            .source_notes_with_producer_metadata(&source)
+            .unwrap();
+        metadata.unwrap();
+        let stale_read = operation
+            .compose_sources_with_retained_note_fields(&pieces, Some((&source, &[field])))
+            .unwrap()
+            .unwrap();
+        assert!(stale_read.copy_evidence.test_ranges().is_empty());
+        let crate::text::RunContent::Field(current) =
+            &current.footnotes[0].paragraphs[0].runs[0].content[0]
+        else {
+            panic!("expected the current read's actual Field");
+        };
+        let copied = operation
+            .compose_sources_with_retained_note_fields(&pieces, Some((&source, &[current])))
+            .unwrap()
+            .unwrap();
+        assert_eq!(copied.copy_evidence.test_ranges().len(), 1);
+        assert!(operation.field_work.test_field_copy_balance() > 0);
+    }
+
+    #[test]
+    fn f353_root_wrappers_charge_only_the_actual_completed_field_copy() {
+        const PART: &str = "/word/footnotes.xml";
+        const XML: &[u8] = br#"<w:footnotes xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:footnote w:id="2"><w:p><w:fldSimple w:instr=" REF anchor "><w:r><w:t> w14:retained</w:t></w:r></w:fldSimple></w:p></w:footnote></w:footnotes>"#;
+        for wrap in [true, false] {
+            for body_refusal in [false, true] {
+                let raw = std::sync::Arc::new(XML.to_vec());
+                let body = super::ParseCaptureWork::for_document(
+                    &super::CT_Document::new(),
+                    None,
+                    None,
+                    None,
+                    &[&raw],
+                )
+                .unwrap();
+                let data = serde_json::Value::Null;
+                let mut operation =
+                    super::ScopedWordOperation::with_template_word_inputs_with_body_work(
+                        vec![(PART, raw.as_slice())],
+                        Vec::new(),
+                        Vec::new(),
+                        Vec::new(),
+                        Vec::new(),
+                        Vec::new(),
+                        super::TemplateBodyInput {
+                            data: &data,
+                            work: body,
+                        },
+                    )
+                    .unwrap();
+                let source = operation
+                    .source_part(PART, 0..XML.len(), &Default::default())
+                    .unwrap();
+                let (notes, metadata) = operation
+                    .source_notes_with_producer_metadata(&source)
+                    .unwrap();
+                metadata.unwrap();
+                let crate::text::RunContent::Field(field) =
+                    &notes.footnotes[0].paragraphs[0].runs[0].content[0]
+                else {
+                    panic!("expected a returned Field");
+                };
+                operation
+                    .prepare_template_field_from_read(field, &source, true)
+                    .unwrap();
+                operation.enter_template_story(Some(PART));
+                let pieces = [(Some(&source), 0..XML.len(), &[][..])];
+                let copied = operation
+                    .compose_sources_with_retained_note_fields(&pieces, Some((&source, &[field])))
+                    .unwrap()
+                    .unwrap();
+                let owner = copied
+                    .copy_evidence
+                    .test_ranges()
+                    .pop()
+                    .expect("real Field receipt");
+                let bytes = owner.len();
+                let balance = operation.field_work.test_field_copy_balance();
+                let (allowance, emitted, _) = operation.field_work.test_field_output();
+                operation
+                    .source_imported_field_xml(
+                        &copied,
+                        owner,
+                        &"a".repeat(allowance - emitted),
+                        false,
+                    )
+                    .unwrap();
+                let before = operation.field_work.test_field_output();
+                if body_refusal {
+                    let body = operation.body_capture_work();
+                    let remaining = {
+                        let state = body.state().lock().unwrap();
+                        state.capture_limit - state.namespace_spent
+                    };
+                    body.admit_namespace(remaining).unwrap();
+                }
+                let output = if wrap {
+                    operation.wrap_fragment_identity_source_with_work_outcome(&copied)
+                } else {
+                    operation.declare_source_w14_on_root_with_work_outcome(copied)
+                };
+                if body_refusal {
+                    assert!(
+                        matches!(output, Err(error) if error.to_string().contains(super::BODY_WORK_EXCEEDED))
+                    );
+                    assert_eq!(operation.field_work.test_field_output(), before);
+                    assert_eq!(operation.field_work.test_field_copy_balance(), balance);
+                } else {
+                    let output = output.unwrap().unwrap();
+                    assert_eq!(output.copy_evidence.test_ranges().len(), 1);
+                    let expected = if wrap { "<f276:document" } else { "xmlns:w14=" };
+                    assert!(
+                        std::str::from_utf8(output.as_bytes())
+                            .unwrap()
+                            .contains(expected)
+                    );
+                    assert_eq!(
+                        operation.field_work.test_field_output(),
+                        (before.0 + bytes, before.1 + bytes, false)
+                    );
+                    assert!(operation.field_work.test_field_copy_balance() > balance);
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn f353_immutable_note_copy_earns_only_for_the_actual_validated_source() {
+        const PART: &str = "/word/footnotes.xml";
+        const XML: &[u8] = br#"<w:footnotes xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:footnote w:id="2"><w:p><w:fldSimple w:instr=" REF anchor "><w:r><w:t>old</w:t></w:r></w:fldSimple></w:p></w:footnote></w:footnotes>"#;
+        for edit_after_copy in [false, true] {
+            let mut operation =
+                super::ScopedWordOperation::with_inputs(vec![(PART, XML)], Vec::new()).unwrap();
+            let source = operation
+                .source_part(PART, 0..XML.len(), &Default::default())
+                .unwrap();
+            let (mut notes, metadata) = operation
+                .source_notes_with_producer_metadata(&source)
+                .unwrap();
+            metadata.unwrap();
+            let crate::text::RunContent::Field(field) =
+                &mut notes.footnotes[0].paragraphs[0].runs[0].content[0]
+            else {
+                panic!("expected an actual returned Field");
+            };
+            let prepared = operation
+                .prepare_template_field_from_read(field, &source, true)
+                .unwrap();
+            assert_eq!(prepared.cached_result, "old");
+            operation.enter_template_story(Some(PART));
+            let pieces = [(Some(&source), 0..XML.len(), &[][..])];
+            let selected = operation
+                .compose_sources_with_retained_note_fields(&pieces, Some((&source, &[field])))
+                .unwrap()
+                .unwrap();
+            assert_eq!(
+                selected.copy_evidence.test_ranges().len(),
+                1,
+                "live selected Field must produce one actual receipt"
+            );
+            let initial_balance = operation.field_work.test_field_copy_balance();
+            assert_eq!(
+                initial_balance, 18_675,
+                "exact derived result and retained-source work"
+            );
+            let selected_pointer = selected.as_bytes().as_ptr();
+            if edit_after_copy {
+                field.cached_result.push_str(" changed");
+                let reoffer = operation
+                    .compose_sources_with_retained_note_fields(&pieces, Some((&source, &[field])))
+                    .unwrap()
+                    .unwrap();
+                assert!(
+                    reoffer.copy_evidence.test_ranges().is_empty(),
+                    "a changed cached value cannot reoffer the old model proof"
+                );
+                assert_eq!(
+                    operation.field_work.test_field_copy_balance(),
+                    initial_balance
+                );
+            }
+            let selected_copy = operation
+                .repeat_source_with_work_outcome(&selected)
+                .unwrap()
+                .unwrap();
+            assert_eq!(selected.as_bytes().as_ptr(), selected_pointer);
+            assert_ne!(selected_copy.as_bytes().as_ptr(), selected_pointer);
+            assert_eq!(selected_copy.as_bytes(), XML);
+            assert_eq!(
+                selected_copy.copy_evidence.test_ranges(),
+                selected.copy_evidence.test_ranges()
+            );
+            assert_eq!(
+                operation.field_work.test_field_copy_balance(),
+                2 * initial_balance
+            );
+            let balance_before_move = operation.field_work.test_field_copy_balance();
+            let pointer_before_move = selected_copy.as_bytes().as_ptr();
+            let moved = operation
+                .finish_source_with_work_outcome(selected_copy)
+                .unwrap()
+                .unwrap();
+            assert_eq!(moved.as_ptr(), pointer_before_move);
+            assert_eq!(
+                operation.field_work.test_field_copy_balance(),
+                balance_before_move
+            );
+        }
+    }
+
+    #[test]
+    fn f353_mixed_copy_cannot_charge_an_unproved_field_to_the_proved_field() {
+        const PART: &str = "/word/footnotes.xml";
+        const XML: &[u8] = br#"<w:footnotes xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:footnote w:id="2"><w:p><w:fldSimple w:instr=" REF first "><w:r><w:t>first</w:t></w:r></w:fldSimple></w:p></w:footnote><w:footnote w:id="3"><w:p><w:fldSimple w:instr=" REF second "><w:r><w:t>second</w:t></w:r></w:fldSimple></w:p></w:footnote></w:footnotes>"#;
+        let mut operation =
+            super::ScopedWordOperation::with_inputs(vec![(PART, XML)], Vec::new()).unwrap();
+        let source = operation
+            .source_part(PART, 0..XML.len(), &Default::default())
+            .unwrap();
+        let (notes, metadata) = operation
+            .source_notes_with_producer_metadata(&source)
+            .unwrap();
+        metadata.unwrap();
+        let crate::text::RunContent::Field(first) =
+            &notes.footnotes[0].paragraphs[0].runs[0].content[0]
+        else {
+            panic!("expected an actual returned Field");
+        };
+        let crate::text::RunContent::Field(second) =
+            &notes.footnotes[1].paragraphs[0].runs[0].content[0]
+        else {
+            panic!("expected the second returned Field");
+        };
+        for field in [first, second] {
+            operation
+                .prepare_template_field_from_read(field, &source, true)
+                .unwrap();
+        }
+        operation.enter_template_story(Some(PART));
+        let pieces = [(Some(&source), 0..XML.len(), &[][..])];
+        let mixed = operation
+            .compose_sources_with_retained_note_fields(&pieces, Some((&source, &[first])))
+            .unwrap()
+            .unwrap();
+        let first_range = mixed
+            .copy_evidence
+            .test_ranges()
+            .pop()
+            .expect("the measured first Field");
+        let balance = operation.field_work.test_field_copy_balance();
+        let (allowance, emitted, _) = operation.field_work.test_field_output();
+        operation
+            .source_imported_field_xml(&mixed, first_range, &"a".repeat(allowance - emitted), false)
+            .unwrap();
+        let before = operation.field_work.test_field_output();
+        let outcome = operation.repeat_source_with_work_outcome(&mixed).unwrap();
+        assert!(
+            outcome.is_err(),
+            "the unproved second Field needs ordinary budget"
+        );
+        let after = operation.field_work.test_field_output();
+        assert_eq!((after.0, after.1, after.2), (before.0, before.1, true));
+        assert_eq!(operation.field_work.test_field_copy_balance(), balance);
+    }
+
+    #[test]
+    fn f353_changed_note_scalar_uses_only_its_existing_field_balance() {
+        const PART: &str = "/word/footnotes.xml";
+        const XML: &[u8] = br#"<w:footnotes xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:footnote w:id="2"><w:p><w:fldSimple w:instr=" REF anchor "><w:r><w:t>old</w:t></w:r></w:fldSimple></w:p></w:footnote></w:footnotes>"#;
+        // The old header and run prefix consume 115 bytes before the
+        // 26-byte scalar. The later closing events require ordinary work.
+        for (typed, from_read) in [(false, true), (true, true), (false, false), (true, false)] {
+            for (active, remaining, consumed, scalar_bytes, debit, finished) in [
+                (true, 46, 0, 0, 0, false),
+                (true, 136, 141, 26, 5, false),
+                (false, 136, 115, 0, 0, false),
+                (true, 160, 155, 26, 0, false),
+                (true, 167, 167, 26, 0, true),
+                (false, 167, 167, 26, 0, true),
+            ] {
+                if !from_read && ![46, 160, 167].contains(&remaining) {
+                    continue;
+                }
+                let mut operation =
+                    super::ScopedWordOperation::with_inputs(vec![(PART, XML)], Vec::new()).unwrap();
+                let source = operation
+                    .source_part(PART, 0..XML.len(), &Default::default())
+                    .unwrap();
+                let (mut notes, metadata) = operation
+                    .source_notes_with_producer_metadata(&source)
+                    .unwrap();
+                metadata.unwrap();
+                let crate::text::RunContent::Field(field) =
+                    &mut notes.footnotes[0].paragraphs[0].runs[0].content[0]
+                else {
+                    panic!("expected a returned Field");
+                };
+                operation
+                    .prepare_template_field_from_read(field, &source, true)
+                    .unwrap();
+                operation.enter_template_story(Some(PART));
+                let pieces = [(Some(&source), 0..XML.len(), &[][..])];
+                let copied = operation
+                    .compose_sources_with_retained_note_fields(&pieces, Some((&source, &[field])))
+                    .unwrap()
+                    .unwrap();
+                let owner = copied
+                    .copy_evidence
+                    .test_ranges()
+                    .pop()
+                    .expect("the complete original Field");
+                let balance = operation.field_work.test_field_copy_balance();
+                let (allowance, emitted, refused) = operation.field_work.test_field_output();
+                assert!(!refused);
+                // A real, unrelated scalar materialization leaves only enough
+                // ordinary work to reach the later changed cache payload.
+                let base = allowance - emitted;
+                operation
+                    .source_imported_field_xml(&copied, owner, &"a".repeat(base - remaining), false)
+                    .unwrap();
+                field.cached_result = "a different current scalar".to_owned();
+                operation.enter_template_story(active.then_some(PART));
+                let before = operation.field_work.test_field_output();
+                let scalar_before = crate::text::FIELD_SCALAR_OUTPUT_BYTES.get();
+                let current = &notes.footnotes[0];
+                let result = match (typed, from_read) {
+                    (true, true) => operation
+                        .source_model_note_from_read_with_work_outcome(current, false, &source, 0)
+                        .expect("the real normalized refusal uses the inner result"),
+                    (false, true) => {
+                        operation.source_model_note_from_read(current, false, &source, 0)
+                    }
+                    (true, false) => operation
+                        .source_model_notes_with_work_outcome(&notes, false, &[], &[], &[], false)
+                        .expect("the model-only normalized refusal uses the inner result"),
+                    (false, false) => {
+                        operation.source_model_notes(&notes, false, &[], &[], &[], false)
+                    }
+                };
+                let after = operation.field_work.test_field_output();
+                let held = operation.field_work.test_field_copy_balance();
+                assert_eq!(
+                    crate::text::FIELD_SCALAR_OUTPUT_BYTES.get() - scalar_before,
+                    if from_read { scalar_bytes } else { 0 }
+                );
+                assert_eq!(after.0, before.0 + debit);
+                assert_eq!(after.1, before.1 + consumed);
+                assert_eq!(held, balance - debit);
+                assert_eq!(after.2, !finished);
+                if finished {
+                    let output = result.unwrap();
+                    let xml = std::str::from_utf8(output.as_bytes()).unwrap();
+                    assert!(xml.contains("<w:t>a different current scalar</w:t>"));
+                } else {
+                    let error = result.err().expect("the reached note writer refuses");
+                    let expected = "normalized result exceeds its preflight source work";
+                    match error {
+                        crate::OxmlError::InvalidValue(message) if remaining == 46 => {
+                            assert_eq!(message, expected)
+                        }
+                        crate::OxmlError::Io(error) if remaining != 46 => {
+                            assert_eq!(error.to_string(), expected)
+                        }
+                        other => panic!("wrong note writer payload: {other}"),
+                    }
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn f353_early_field_preparation_keeps_the_reached_constructor_refusal() {
+        use super::ScopedWordOperation;
+        use crate::text::{CT_P, RunContent};
+        use crate::{BodyContent, OxmlError, Result};
+        use std::collections::BTreeMap;
+
+        const NS: &str = "http://schemas.openxmlformats.org/wordprocessingml/2006/main";
+        const FIELD: &str = r#"<w:fldSimple w:instr=" QUOTE "><w:sdt><w:sdtContent><w:r><w:t>stored</w:t></w:r></w:sdtContent></w:sdt></w:fldSimple>"#;
+        const MESSAGE: &str = "normalized result exceeds its preflight source work";
+
+        fn classify(result: Result<Result<()>>) -> &'static str {
+            match result {
+                Ok(Err(OxmlError::InvalidValue(message))) if message == MESSAGE => "inner work",
+                Err(OxmlError::InvalidValue(message)) if message == MESSAGE => {
+                    "outer matched payload"
+                }
+                Ok(Ok(())) => "success",
+                other => panic!("unexpected public payload: {other:?}"),
+            }
+        }
+
+        let expected = "inner work";
+        let raw = format!(r#"<w:p xmlns:w="{NS}">{FIELD}</w:p>"#);
+        let paragraph = CT_P::from_xml_fragment(raw.as_bytes()).unwrap();
+        let RunContent::Field(frozen) = &paragraph.runs[0].content[0] else {
+            panic!("parsed ordered Field")
+        };
+        let mut candidate = frozen.clone();
+        candidate.cached_result = "\t".repeat(300_000);
+        let raw_doc = format!(
+            r#"<w:document xmlns:w="{NS}"><w:body><w:p>{FIELD}</w:p></w:body></w:document>"#
+        );
+        let data = serde_json::Value::Null;
+        let mut observed = Vec::new();
+        for (route, typed) in [
+            ("frozen", false),
+            ("frozen", true),
+            ("read", false),
+            ("read", true),
+            ("read preservation", false),
+            ("read preservation", true),
+        ] {
+            let mut work = ScopedWordOperation::with_template_word_inputs(
+                vec![("/word/document.xml", raw_doc.as_bytes())],
+                vec![&paragraph],
+                vec![],
+                vec![],
+                vec![frozen],
+                vec![],
+                &data,
+            )
+            .unwrap();
+            let source = work
+                .source_part("/word/document.xml", 0..raw_doc.len(), &BTreeMap::new())
+                .unwrap();
+            let (mut document, identity) =
+                work.source_document_with_read_identity(&source).unwrap();
+            let BodyContent::Paragraph(para) =
+                std::sync::Arc::make_mut(&mut document.body.content[0])
+            else {
+                panic!("actual read paragraph")
+            };
+            let RunContent::Field(current) = &mut para.runs[0].content[0] else {
+                panic!("actual read ordered Field")
+            };
+            current.cached_result.clone_from(&candidate.cached_result);
+            let result = match (route, typed) {
+                ("frozen", false) => work
+                    .prepare_template_field(&candidate, frozen, true)
+                    .map(|_| Ok(())),
+                ("frozen", true) => work
+                    .prepare_template_field_with_work_outcome(&candidate, frozen, true)
+                    .map(|result| result.map(|_| ())),
+                ("read", false) => work
+                    .prepare_template_field_from_read(current, &source, true)
+                    .map(|_| Ok(())),
+                ("read", true) => work
+                    .prepare_template_field_from_read_with_work_outcome(current, &source, true)
+                    .map(|result| result.map(|_| ())),
+                ("read preservation", false) => work
+                    .prepare_template_field_from_read_with_preservation(
+                        current, &source, &identity, true,
+                    )
+                    .map(|_| Ok(())),
+                ("read preservation", true) => work
+                    .prepare_template_field_from_read_with_preservation_with_work_outcome(
+                        current, &source, &identity, true,
+                    )
+                    .map(|result| result.map(|_| ())),
+                _ => unreachable!(),
+            };
+            let actual = classify(result);
+            let after = work.reserve_template_text_copy_with_work_outcome(0);
+            assert!(
+                matches!(after, Ok(Err(OxmlError::InvalidValue(message))) if message == MESSAGE),
+                "{route}/{typed} did not reach sticky normalized work"
+            );
+            observed.push((route, typed, actual));
+        }
+        for (route, typed, actual) in observed {
+            assert_eq!(
+                actual,
+                if typed {
+                    expected
+                } else {
+                    "outer matched payload"
+                },
+                "{route}"
+            );
+        }
+    }
+
+    #[test]
+    fn f353_nested_install_and_literal_writers_keep_the_reached_reservation() {
+        use crate::text::RunContent;
+        const PART: &str = "/word/input.xml";
+        const NOTE: &str = "/word/footnotes.xml";
+        const NOTE_XML: &[u8] = br#"<w:footnotes xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:footnote w:id="2"><w:p><w:fldSimple w:instr=" REF anchor "><w:r><w:t>old</w:t></w:r></w:fldSimple></w:p></w:footnote></w:footnotes>"#;
+        let word = crate::namespace::W_NS;
+        let tail = "kept tail ".repeat(32);
+        let field = format!(
+            r#"<w:fldSimple w:instr="PAGE"><w:ins w:id="2" w:author="A"><w:r><w:t>TOKEN</w:t></w:r><w:r><w:t>{tail}</w:t></w:r></w:ins></w:fldSimple>"#,
+        );
+        let original = revision_installer_xml().replace("kept", "TOKEN");
+        let frozen = crate::text::CT_P::from_xml_fragment(original.as_bytes()).unwrap();
+        let path = frozen
+            .accepted_run_paths()
+            .into_iter()
+            .find(|path| {
+                matches!(
+                    frozen.accepted_run(path).unwrap().content.first(),
+                    Some(RunContent::Field(_))
+                )
+            })
+            .unwrap();
+        let RunContent::Field(frozen_field) = &frozen.accepted_run(&path).unwrap().content[0]
+        else {
+            panic!("actual accepted revision Field");
+        };
+        for route in [
+            "frozen install",
+            "read install",
+            "block",
+            "literal block",
+            "textbox",
+        ] {
+            let xml = if route == "textbox" {
+                format!(
+                    r#"<part xmlns:w="{word}"><w:txbxContent><w:p>{field}</w:p></w:txbxContent></part>"#
+                )
+            } else if route.ends_with("block") {
+                format!(r#"<w:p xmlns:w="{word}">{field}</w:p>"#)
+            } else {
+                original.clone()
+            };
+            let raw = std::sync::Arc::new(xml.as_bytes().to_vec());
+            let mut legacy = None;
+            for typed in [false, true] {
+                let work = super::ParseCaptureWork::for_document(
+                    &super::CT_Document::new(),
+                    None,
+                    None,
+                    None,
+                    &[&raw],
+                )
+                .unwrap();
+                let mut operation =
+                    super::ScopedWordOperation::with_template_word_inputs_with_body_work(
+                        vec![(PART, xml.as_bytes()), (NOTE, NOTE_XML)],
+                        vec![&frozen],
+                        vec![],
+                        vec![],
+                        vec![frozen_field],
+                        vec![],
+                        super::TemplateBodyInput {
+                            data: &serde_json::Value::Null,
+                            work,
+                        },
+                    )
+                    .unwrap();
+                let source = operation
+                    .source_part(PART, 0..xml.len(), &Default::default())
+                    .unwrap();
+                let donor = operation
+                    .source_part(NOTE, 0..NOTE_XML.len(), &Default::default())
+                    .unwrap();
+                let (notes, metadata) = operation
+                    .source_notes_with_producer_metadata(&donor)
+                    .unwrap();
+                metadata.unwrap();
+                let RunContent::Field(donor_field) =
+                    &notes.footnotes[0].paragraphs[0].runs[0].content[0]
+                else {
+                    panic!("current donor Field");
+                };
+                operation
+                    .prepare_template_field_from_read(donor_field, &donor, true)
+                    .unwrap();
+                operation.enter_template_story(Some(NOTE));
+                let copy = operation
+                    .compose_sources_with_retained_note_fields(
+                        &[(Some(&donor), 0..NOTE_XML.len(), &[])],
+                        Some((&donor, &[donor_field])),
+                    )
+                    .unwrap()
+                    .unwrap();
+                let owner = copy.copy_evidence.test_ranges().pop().unwrap();
+
+                let mut input = if route == "read install" {
+                    operation.source_paragraph(&source).unwrap()
+                } else {
+                    frozen.clone()
+                };
+                let prepared = if route.ends_with("install") {
+                    let RunContent::Field(current) = &input.accepted_run(&path).unwrap().content[0]
+                    else {
+                        panic!("current revision Field");
+                    };
+                    let mut prepared = if route == "read install" {
+                        operation
+                            .prepare_template_field_from_read(current, &source, true)
+                            .unwrap()
+                    } else {
+                        operation
+                            .prepare_template_field(current, frozen_field, true)
+                            .unwrap()
+                    };
+                    prepared.cached_result = "a different current scalar".into();
+                    Some(prepared)
+                } else {
+                    None
+                };
+                if route.ends_with("block") {
+                    let (bytes, count) = operation
+                        .replace_block(0..xml.len(), &Default::default(), None, "TOKEN", "")
+                        .unwrap();
+                    assert_eq!(count, 1);
+                    assert!(!bytes.windows(5).any(|word| word == b"TOKEN"));
+                } else if route == "textbox" {
+                    let (bytes, count, _) = operation
+                        .replace_original_template_literals(&source, &[], &[("TOKEN", "", &[])])
+                        .unwrap();
+                    assert_eq!(count, 1);
+                    assert!(!bytes.as_bytes().windows(5).any(|word| word == b"TOKEN"));
+                }
+                // Measure available work only after the selected read. Leave
+                // no ordinary work through a genuine materialization.
+                let (allowed, emitted, refused) = operation.field_work.test_field_output();
+                assert!(!refused);
+                operation
+                    .source_imported_field_xml(&copy, owner, &"x".repeat(allowed - emitted), false)
+                    .unwrap();
+                let before = input.clone();
+                let event = std::cell::Cell::new(false);
+                match route {
+                    "frozen install" | "read install" => {
+                        let bad_slot = operation
+                            .install_template_prepared_fields_with_work_outcome(
+                                &mut input,
+                                &path,
+                                vec![(99, prepared.as_ref().unwrap().clone())],
+                                (route == "frozen install").then_some(&frozen),
+                            );
+                        assert!(
+                            matches!(bad_slot, Err(crate::OxmlError::InvalidValue(message))
+                            if message == "invalid operation-prepared Field slot")
+                        );
+                        assert_eq!(input, before);
+                    }
+                    "textbox" => {
+                        let foreign = super::ScopedWordOperation::new(xml.as_bytes())
+                            .source(0..xml.len(), &Default::default())
+                            .unwrap();
+                        let bad_owner = operation
+                            .replace_original_template_literals_with_work_outcome(
+                                &foreign,
+                                &[],
+                                &[("TOKEN", "", &[])],
+                            );
+                        assert!(
+                            matches!(bad_owner, Err(crate::OxmlError::InvalidValue(message))
+                            if message == "source belongs to another scoped operation")
+                        );
+                    }
+                    _ => {
+                        let malformed_range = operation.replace_block_with_work_outcome(
+                            0..xml.len() + 1,
+                            &Default::default(),
+                            None,
+                            "TOKEN",
+                            "",
+                        );
+                        assert!(matches!(
+                            malformed_range,
+                            Err(crate::OxmlError::InvalidValue(_))
+                        ));
+                    }
+                }
+                assert!(!operation.field_work.test_field_output().2, "{route}");
+                let result = match (route, typed) {
+                    ("frozen install" | "read install", false) => operation
+                        .install_template_prepared_fields(
+                            &mut input,
+                            &path,
+                            vec![(0, prepared.unwrap())],
+                            (route == "frozen install").then_some(&frozen),
+                        )
+                        .map(|_| Ok(())),
+                    ("frozen install" | "read install", true) => operation
+                        .install_template_prepared_fields_with_work_outcome(
+                            &mut input,
+                            &path,
+                            vec![(0, prepared.unwrap())],
+                            (route == "frozen install").then_some(&frozen),
+                        )
+                        .map(|r| r.map(|_| ())),
+                    ("block", false) => operation
+                        .replace_block(0..xml.len(), &Default::default(), None, "TOKEN", "	")
+                        .map(|_| Ok(())),
+                    ("block", true) => operation
+                        .replace_block_with_work_outcome(
+                            0..xml.len(),
+                            &Default::default(),
+                            None,
+                            "TOKEN",
+                            "	",
+                        )
+                        .map(|r| r.map(|_| ())),
+                    ("literal block", false) => operation
+                        .replace_block_with_literal_input(
+                            0..xml.len(),
+                            &Default::default(),
+                            None,
+                            "TOKEN",
+                            "	",
+                            &event,
+                        )
+                        .map(|_| Ok(())),
+                    ("literal block", true) => operation
+                        .replace_block_with_literal_input_with_work_outcome(
+                            0..xml.len(),
+                            &Default::default(),
+                            None,
+                            "TOKEN",
+                            "	",
+                            &event,
+                        )
+                        .map(|r| r.map(|_| ())),
+                    ("textbox", false) => operation
+                        .replace_original_template_literals(&source, &[], &[("TOKEN", "	", &[])])
+                        .map(|_| Ok(())),
+                    ("textbox", true) => operation
+                        .replace_original_template_literals_with_work_outcome(
+                            &source,
+                            &[],
+                            &[("TOKEN", "	", &[])],
+                        )
+                        .map(|r| r.map(|_| ())),
+                    _ => unreachable!(),
+                };
+                let error = match (typed, result) {
+                    (false, Err(error)) | (true, Ok(Err(error))) => error,
+                    (_, other) => panic!(
+                        "{route} typed={typed}: {other:?}, work={:?}",
+                        operation.field_work.test_field_output()
+                    ),
+                };
+                assert!(
+                    error
+                        .to_string()
+                        .contains("normalized result exceeds its preflight source work"),
+                    "{route} typed={typed}: {error:?}"
+                );
+                assert!(operation.field_work.test_field_output().2, "{route}");
+                let payload = format!("{error:?}");
+                if typed {
+                    assert_eq!(legacy.as_ref(), Some(&payload), "{route}");
+                } else {
+                    legacy = Some(payload);
+                }
+                assert_eq!(input, before);
+                assert_eq!(source.as_bytes(), xml.as_bytes());
+            }
+        }
+    }
+
+    #[test]
+    fn f353_non_note_writers_preserve_the_reached_field_reservation() {
+        use crate::text::RunContent;
+        const NOTE_PART: &str = "/word/footnotes.xml";
+        const MAIN_PART: &str = "/word/document.xml";
+        const COMMENT_PART: &str = "/word/comments.xml";
+        const NOTE_XML: &[u8] = br#"<w:footnotes xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:footnote w:id="2"><w:p><w:fldSimple w:instr=" REF anchor "><w:r><w:t>old</w:t></w:r></w:fldSimple></w:p></w:footnote></w:footnotes>"#;
+        const MAIN_XML: &[u8] = br#"<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body><w:p><w:fldSimple w:instr=" REF body "><w:r><w:t>old</w:t></w:r></w:fldSimple></w:p></w:body></w:document>"#;
+        const COMMENT_XML: &[u8] = br#"<w:comments xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:comment w:id="1" w:author="author"><w:p><w:fldSimple w:instr=" REF comment "><w:r><w:t>old</w:t></w:r></w:fldSimple></w:p></w:comment></w:comments>"#;
+        const GLOSSARY: &[u8] = br#"<w:glossaryDocument xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:docParts><w:docPart><w:docPartPr><w:name w:val="entry"/></w:docPartPr><w:docPartBody><w:p/></w:docPartBody></w:docPart></w:docParts></w:glossaryDocument>"#;
+        for typed in [false, true] {
+            for route in [
+                "body",
+                "read body",
+                "document",
+                "read document",
+                "comments",
+                "read comments",
+                "glossary",
+            ] {
+                let raw = std::sync::Arc::new(MAIN_XML.to_vec());
+                let capture = super::ParseCaptureWork::for_document(
+                    &super::CT_Document::new(),
+                    None,
+                    None,
+                    None,
+                    &[&raw],
+                )
+                .unwrap();
+                let data = serde_json::Value::Null;
+                let mut operation =
+                    super::ScopedWordOperation::with_template_word_inputs_with_body_work(
+                        vec![
+                            (NOTE_PART, NOTE_XML),
+                            (MAIN_PART, MAIN_XML),
+                            (COMMENT_PART, COMMENT_XML),
+                        ],
+                        vec![],
+                        vec![],
+                        vec![],
+                        vec![],
+                        vec![],
+                        super::TemplateBodyInput {
+                            data: &data,
+                            work: capture,
+                        },
+                    )
+                    .unwrap();
+                let note_source = operation
+                    .source_part(NOTE_PART, 0..NOTE_XML.len(), &Default::default())
+                    .unwrap();
+                let (notes, metadata) = operation
+                    .source_notes_with_producer_metadata(&note_source)
+                    .unwrap();
+                metadata.unwrap();
+                let RunContent::Field(note_field) =
+                    &notes.footnotes[0].paragraphs[0].runs[0].content[0]
+                else {
+                    panic!("actual note Field")
+                };
+                operation
+                    .prepare_template_field_from_read(note_field, &note_source, true)
+                    .unwrap();
+                operation.enter_template_story(Some(NOTE_PART));
+                let note = operation
+                    .compose_sources_with_retained_note_fields(
+                        &[(Some(&note_source), 0..NOTE_XML.len(), &[])],
+                        Some((&note_source, &[note_field])),
+                    )
+                    .unwrap()
+                    .unwrap();
+                let note_owner = note.copy_evidence.test_ranges().pop().unwrap();
+                let document_source = operation
+                    .source_part(MAIN_PART, 0..MAIN_XML.len(), &Default::default())
+                    .unwrap();
+                let mut document = operation.source_document(&document_source).unwrap();
+                let super::BodyContent::Paragraph(paragraph) =
+                    std::sync::Arc::make_mut(&mut document.body.content[0])
+                else {
+                    panic!("actual document paragraph")
+                };
+                let RunContent::Field(field) = &mut paragraph.runs[0].content[0] else {
+                    panic!("actual document Field")
+                };
+                operation
+                    .prepare_template_field_from_read(field, &document_source, true)
+                    .unwrap();
+                field.cached_result = "a different current scalar".to_owned();
+                let comments_source = operation
+                    .source_part(COMMENT_PART, 0..COMMENT_XML.len(), &Default::default())
+                    .unwrap();
+                let mut comments = operation.source_comments(&comments_source).unwrap();
+                let RunContent::Field(comment) =
+                    &mut comments.comments[0].paragraphs[0].runs[0].content[0]
+                else {
+                    panic!("actual comment Field")
+                };
+                operation
+                    .prepare_template_field_from_read(comment, &comments_source, true)
+                    .unwrap();
+                comment.cached_result = "a different current scalar".to_owned();
+                let mut glossary =
+                    crate::glossary::CT_GlossaryDocument::from_xml(GLOSSARY).unwrap();
+                glossary.doc_parts[0].body.content = document.body.content.clone();
+                let (allowance, emitted, _) = operation.field_work.test_field_output();
+                // The importer is a real materialization that leaves less
+                // ordinary work than the reached complete Field header.
+                operation
+                    .source_imported_field_xml(
+                        &note,
+                        note_owner,
+                        &"x".repeat(allowance - emitted - 46),
+                        false,
+                    )
+                    .unwrap();
+                let item = document.body.content[0].as_ref();
+                let result = match (route, typed) {
+                    ("body", false) => {
+                        operation.source_model_body_item(&document, item, &[], &[], &[], &[])
+                    }
+                    ("body", true) => operation
+                        .source_model_body_item_with_work_outcome(
+                            &document,
+                            item,
+                            &[],
+                            &[],
+                            &[],
+                            &[],
+                        )
+                        .expect("typed body work refusal"),
+                    ("read body", false) => operation.source_model_body_item_from_read(
+                        &document,
+                        item,
+                        &document_source,
+                        0,
+                        &[],
+                    ),
+                    ("read body", true) => operation
+                        .source_model_body_item_from_read_with_work_outcome(
+                            &document,
+                            item,
+                            &document_source,
+                            0,
+                            &[],
+                        )
+                        .expect("typed read body work refusal"),
+                    ("document", false) => {
+                        operation.source_model_document(&document, &[], &[], &[])
+                    }
+                    ("document", true) => operation
+                        .source_model_document_with_work_outcome(&document, &[], &[], &[])
+                        .expect("typed document work refusal"),
+                    ("read document", false) => {
+                        operation.source_model_document_from_read(&document, &document_source)
+                    }
+                    ("read document", true) => operation
+                        .source_model_document_from_read_with_work_outcome(
+                            &document,
+                            &document_source,
+                        )
+                        .expect("typed read document work refusal"),
+                    ("comments", false) => {
+                        operation.source_model_comments(&comments, &[], &[], &[])
+                    }
+                    ("comments", true) => operation
+                        .source_model_comments_with_work_outcome(&comments, &[], &[], &[])
+                        .expect("typed comments work refusal"),
+                    ("read comments", false) => {
+                        operation.source_model_comments_from_read(&comments, &comments_source)
+                    }
+                    ("read comments", true) => operation
+                        .source_model_comments_from_read_with_work_outcome(
+                            &comments,
+                            &comments_source,
+                        )
+                        .expect("typed read comments work refusal"),
+                    ("glossary", false) => {
+                        operation.source_model_glossary(&glossary, &[], &[], &[])
+                    }
+                    ("glossary", true) => operation
+                        .source_model_glossary_with_work_outcome(&glossary, &[], &[], &[])
+                        .expect("typed glossary work refusal"),
+                    _ => unreachable!(),
+                };
+                let error = result.err().expect("the early Field reservation refuses");
+                assert!(
+                    matches!(error, crate::OxmlError::InvalidValue(ref message) if message == "normalized result exceeds its preflight source work"),
+                    "{route}: {error}"
+                );
+                assert_eq!(
+                    operation.field_work.test_field_output(),
+                    (allowance, allowance - 46, true),
+                    "{route}"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn f353_second_current_scalar_cannot_reuse_the_first_spent_balance() {
+        const PART: &str = "/word/footnotes.xml";
+        const XML: &[u8] = br#"<w:footnotes xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:footnote w:id="2"><w:p><w:fldSimple w:instr=" REF anchor "><w:r><w:t>old</w:t></w:r></w:fldSimple></w:p></w:footnote></w:footnotes>"#;
+        let mut operation =
+            super::ScopedWordOperation::with_inputs(vec![(PART, XML)], Vec::new()).unwrap();
+        let source = operation
+            .source_part(PART, 0..XML.len(), &Default::default())
+            .unwrap();
+        let (mut notes, metadata) = operation
+            .source_notes_with_producer_metadata(&source)
+            .unwrap();
+        metadata.unwrap();
+        let crate::text::RunContent::Field(field) =
+            &mut notes.footnotes[0].paragraphs[0].runs[0].content[0]
+        else {
+            panic!("expected an actual returned Field");
+        };
+        operation
+            .prepare_template_field_from_read(field, &source, true)
+            .unwrap();
+        operation.enter_template_story(Some(PART));
+        let pieces = [(Some(&source), 0..XML.len(), &[][..])];
+        let copied = operation
+            .compose_sources_with_retained_note_fields(&pieces, Some((&source, &[field])))
+            .unwrap()
+            .unwrap();
+        let owner = copied
+            .copy_evidence
+            .test_ranges()
+            .pop()
+            .expect("the complete original Field");
+        let balance = operation.field_work.test_field_copy_balance();
+        let (allowance, emitted, _) = operation.field_work.test_field_output();
+        operation
+            .source_imported_field_xml(&copied, owner, &"a".repeat(allowance - emitted), false)
+            .unwrap();
+        let (allowance, emitted, false) = operation.field_work.test_field_output() else {
+            panic!("actual ordinary work reached its preflight allowance");
+        };
+        assert_eq!(allowance, emitted);
+        let (_output, lease) = operation
+            .field_work
+            .template_read_source_output(&[], &[], &[])
+            .unwrap();
+        lease.work.bind_scalar_note_reader(
+            &operation.identity,
+            &source.publication,
+            source
+                .read_facts
+                .lock()
+                .unwrap()
+                .as_ref()
+                .and_then(|read| read.note_installation.as_ref()),
+        );
+        field.cached_result = "x".repeat(balance - 2);
+        let produced = lease.work.test_emit_current_scalar(field).unwrap();
+        assert_eq!(produced, field.cached_result.as_bytes());
+        assert_eq!(lease.work.test_field_copy_balance(), 2);
+        let before = lease.work.test_field_output();
+        assert_eq!(
+            before,
+            (allowance + balance - 2, emitted + balance - 2, false)
+        );
+        field.cached_result = "new".to_owned();
+        assert!(matches!(
+            lease.work.test_emit_current_scalar(field),
+            Err(crate::text::SourceCopyFailure::NormalizedWork(_)),
+        ));
+        assert_eq!(lease.work.test_field_copy_balance(), 2);
+        assert_eq!(lease.work.test_field_output(), (before.0, before.1, true));
+    }
+
+    #[test]
+    fn f353_reference_rewrite_measures_the_real_changed_note_field() {
+        const PART: &str = "/word/footnotes.xml";
+        const XML: &[u8] = br#"<w:footnotes xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:footnote w:id="2"><w:p><w:fldSimple w:instr=" REF anchor "><w:r><w:t>old</w:t></w:r></w:fldSimple></w:p></w:footnote></w:footnotes>"#;
+        let mut operation =
+            super::ScopedWordOperation::with_inputs(vec![(PART, XML)], Vec::new()).unwrap();
+        let source = operation
+            .source_part(PART, 0..XML.len(), &Default::default())
+            .unwrap();
+        let (notes, metadata) = operation
+            .source_notes_with_producer_metadata(&source)
+            .unwrap();
+        metadata.unwrap();
+        let crate::text::RunContent::Field(field) =
+            &notes.footnotes[0].paragraphs[0].runs[0].content[0]
+        else {
+            panic!("expected a returned Field");
+        };
+        operation
+            .prepare_template_field_from_read(field, &source, true)
+            .unwrap();
+        operation.enter_template_story(Some(PART));
+        let pieces = [(Some(&source), 0..XML.len(), &[][..])];
+        let copied = operation
+            .compose_sources_with_retained_note_fields(&pieces, Some((&source, &[field])))
+            .unwrap()
+            .unwrap();
+        let original = copied
+            .copy_evidence
+            .test_ranges()
+            .pop()
+            .expect("the complete original Field");
+        let balance = operation.field_work.test_field_copy_balance();
+        let renames =
+            std::collections::BTreeMap::from([("anchor".to_owned(), "a longer anchor".to_owned())]);
+        let rewritten = operation
+            .rewrite_reference_source(copied, &renames, &[])
+            .unwrap()
+            .unwrap();
+        let changed = rewritten
+            .copy_evidence
+            .test_ranges()
+            .pop()
+            .expect("the completed derivative Field");
+        assert_eq!(original.start, changed.start);
+        assert!(changed.end > original.end);
+        let expected = std::str::from_utf8(XML)
+            .unwrap()
+            .replace("REF anchor ", "REF &quot;a longer anchor&quot; ");
+        assert_eq!(std::str::from_utf8(rewritten.as_bytes()).unwrap(), expected);
+        assert!(operation.field_work.test_field_copy_balance() > balance);
+        let before_alias = operation.field_work.test_field_copy_balance();
+        let pointer = rewritten.as_bytes().as_ptr();
+        let (held, same_source) = operation
+            .share_template_publication_with_work_outcome(rewritten)
+            .unwrap()
+            .unwrap();
+        assert_eq!(held.as_ptr(), pointer);
+        assert_eq!(same_source.as_bytes().as_ptr(), pointer);
+        assert_eq!(operation.field_work.test_field_copy_balance(), before_alias);
+        let finished = operation
+            .finish_source_with_work_outcome(same_source)
+            .unwrap()
+            .unwrap();
+        assert_ne!(finished.as_ptr(), pointer);
+        assert_eq!(finished, expected.as_bytes());
+    }
+
+    #[test]
+    fn f353_source_copy_and_read_report_the_first_reached_refusal() {
+        const XML: &[u8] = br#"<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body><w:p><w:fldSimple w:instr="CUSTOM"><w:r><w:t>cache</w:t></w:r></w:fldSimple></w:p></w:body></w:document>"#;
+        let mut original = super::ScopedWordOperation::new(XML);
+        let source = original.source(0..XML.len(), &Default::default()).unwrap();
+        let (model, id, roots) = original
+            .source_document_with_read_identity_and_paragraph_source_roots_with_work_outcome(
+                &source,
+            )
+            .unwrap()
+            .unwrap();
+        assert_eq!(
+            model.to_xml().unwrap(),
+            super::CT_Document::from_xml(XML).unwrap().to_xml().unwrap()
+        );
+        roots.unwrap();
+        assert!(
+            original
+                .document_read_identity_is_current(&source, &id)
+                .unwrap()
+        );
+        let copied = original
+            .repeat_source_with_work_outcome(&source)
+            .unwrap()
+            .unwrap();
+        assert_eq!(copied.as_bytes(), XML);
+        assert_ne!(copied.as_bytes().as_ptr(), source.as_bytes().as_ptr());
+        original
+            .source_document_with_work_outcome(&copied)
+            .unwrap()
+            .unwrap();
+        let Err(crate::OxmlError::InvalidValue(ref worked)) =
+            original.repeat_source_with_work_outcome(&copied).unwrap()
+        else {
+            panic!("the second charged publication must expose the actual normalized refusal")
+        };
+        assert_eq!(
+            worked,
+            "normalized result exceeds its preflight source work"
+        );
+        let mut independent = super::ScopedWordOperation::new(XML);
+        let foreign = independent
+            .source(0..XML.len(), &Default::default())
+            .unwrap();
+        let Err(crate::OxmlError::InvalidValue(outer)) =
+            original.source_document_with_work_outcome(&foreign)
+        else {
+            panic!("foreign membership must fail before the existing work refusal")
+        };
+        assert_eq!(outer, "source belongs to another scoped operation");
+        let Err(crate::OxmlError::InvalidValue(_)) =
+            original.source_document_with_work_outcome(&source).unwrap()
+        else {
+            panic!("the original normalized refusal must retain its channel")
+        };
+        assert!(
+            original
+                .document_read_identity_is_current(&source, &id)
+                .unwrap()
+        );
+        assert_eq!(
+            original
+                .finish_source_with_work_outcome(copied)
+                .unwrap()
+                .unwrap(),
+            XML
+        );
+        independent
+            .source_document_with_work_outcome(&foreign)
+            .unwrap()
+            .unwrap();
+        assert_eq!(independent.finish_source(foreign).unwrap(), XML);
     }
 
     #[test]

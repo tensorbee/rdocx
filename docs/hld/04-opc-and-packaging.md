@@ -4104,3 +4104,42 @@ A parsed Field can combine its retained outer XML with a replacement result.
 The writer carries a surviving opening through the exact copied QName and
 records a synthesized run at the branch that wrote it. Selecting a nested
 result run preserves the surrounding marker runs and revision content.
+
+### Physical bookmark reference edits
+
+The lower bookmark scanner uses the original XML offsets of Word instruction
+attributes and instruction text. It can replace a name split across text,
+CDATA, entities and separate runs. The first selected interval receives the
+replacement. Later selected intervals are emptied. Quotes, switches, run
+boundaries and text outside the operand keep their original bytes. An
+external hyperlink address supplies no local bookmark target.
+
+When a retained note copy validates a live Field from the successful scoped
+read, its completed immutable output can carry proof for the copied ranges.
+A later scoped copy uses that output's actual selected intervals. A move or
+sharing the buffer preserves the proof for those bytes and earns no work.
+An edit emitted from a Field model needs its own current writer relation.
+
+A completed qualifying copy adds work for its original Field key. The
+reservation pays unknown demand from the ordinary budget first. It can
+then spend credit from each byte's original key under the active story.
+Credit spent in a reservation becomes allowance and demand in the same
+transaction. The actual destination is reserved before the transaction and
+filled under the work lock. The shared bookmark recipe can also derive a
+complete changed Field interval for measurement in its original namespace
+scope. Unrelated generated pieces carry no Field proof.
+
+A later changed cache value can debit existing work for its original key
+while the actual current Field and note read still match the writer. The
+writer marks only the emitted text payload and carries those exact ranges
+into a later copy of that payload. Opening tags, generated declarations
+and unrelated bytes use ordinary work. If a later ordinary write refuses,
+the earlier completed scalar keeps its reached charge.
+
+The note reader associates each eligible Field with its actual installed
+read. An ordinary clone shares the immutable FieldSource and leaves the
+live proof with the returned Field. A subsequent read supersedes that
+association. For a qualified root wrap or declaration, the copy prepares
+its destination before the Body writer runs and spends Field work only
+when it produces the actual output. The Body writer's own errors remain
+visible at the original boundary.

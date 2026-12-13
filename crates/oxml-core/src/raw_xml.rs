@@ -9,8 +9,11 @@ use crate::error::Result;
 /// Capture a full XML subtree (from after the start tag through the matching end tag)
 /// and return it as raw bytes. The returned bytes include the start tag, all children,
 /// and the end tag.
-pub fn capture_element(reader: &mut Reader<&[u8]>, start: &BytesStart) -> Result<Vec<u8>> {
-    Ok(capture_element_in(reader, start, None)?.0)
+pub fn capture_element<R: std::io::BufRead>(
+    reader: &mut Reader<R>,
+    start: &BytesStart<'_>,
+) -> Result<Vec<u8>> {
+    Ok(capture_element_in(reader, start, None, None)?.0)
 }
 
 /// Capture with numeric copy ranges from this same live reader input.
@@ -25,7 +28,7 @@ pub fn capture_element_with_source_ranges(
     opening: Range<usize>,
 ) -> Result<(Vec<u8>, Option<Vec<(Range<usize>, Range<usize>)>>)> {
     let ranges = CaptureSourceRanges::begin(reader, start, input, opening, None);
-    capture_element_in(reader, start, ranges)
+    capture_element_in(reader, start, ranges, Some(|input| *input))
 }
 
 /// Capture the original bytes even when an optional source-range allocation fails.
@@ -42,7 +45,7 @@ pub fn capture_element_with_deferred_source_ranges(
 )> {
     let refusal = std::cell::Cell::new(None);
     let ranges = CaptureSourceRanges::begin(reader, start, input, opening, Some(&refusal));
-    let (bytes, ranges) = capture_element_in(reader, start, ranges)?;
+    let (bytes, ranges) = capture_element_in(reader, start, ranges, Some(|input| *input))?;
     Ok((
         bytes,
         match refusal.get() {
@@ -62,10 +65,9 @@ struct CaptureSourceRanges<'a> {
 }
 
 impl<'a> CaptureSourceRanges<'a> {
-    fn position(&self, reader: &Reader<&[u8]>) -> Option<usize> {
-        let consumed = usize::try_from(reader.buffer_position()).ok()?;
+    fn position(&self, consumed: u64, remaining: &[u8]) -> Option<usize> {
+        let consumed = usize::try_from(consumed).ok()?;
         let position = consumed.checked_add(self.reader_offset)?;
-        let remaining = *reader.get_ref();
         (self.input.len().checked_sub(position) == Some(remaining.len())
             && (self.input.as_ptr() as usize).checked_add(position)
                 == Some(remaining.as_ptr() as usize))
@@ -98,7 +100,7 @@ impl<'a> CaptureSourceRanges<'a> {
             trim_end: config.trim_text_end,
             pieces: Vec::new(),
         };
-        if ranges.position(reader)? != opening.end
+        if ranges.position(reader.buffer_position(), reader.get_ref())? != opening.end
             || opening.start > opening.end
             || !ranges.record(&Event::Start(start.borrow()), opening, 0)
         {
@@ -239,10 +241,11 @@ impl<'a> CaptureSourceRanges<'a> {
 }
 
 #[allow(clippy::type_complexity)] // Same concrete plain/mapped capture result.
-fn capture_element_in(
-    reader: &mut Reader<&[u8]>,
+fn capture_element_in<R: std::io::BufRead>(
+    reader: &mut Reader<R>,
     start: &BytesStart<'_>,
     mut ranges: Option<CaptureSourceRanges<'_>>,
+    remaining: Option<fn(&R) -> &[u8]>,
 ) -> Result<(Vec<u8>, Option<Vec<(Range<usize>, Range<usize>)>>)> {
     let mut output = Vec::new();
     if let Some(hint) = start.len().checked_add(2) {
@@ -261,12 +264,15 @@ fn capture_element_in(
     let mut depth = 1u32;
     let mut buf = Vec::new();
 
+    let position = |ranges: &CaptureSourceRanges<'_>, reader: &Reader<R>| {
+        ranges.position(reader.buffer_position(), remaining?(reader.get_ref()))
+    };
     loop {
-        let before = ranges.as_ref().and_then(|ranges| ranges.position(reader));
+        let before = ranges.as_ref().and_then(|ranges| position(ranges, reader));
         let event = reader.read_event_into(&mut buf);
         if let Some(current) = ranges.as_mut() {
             let proved = if let (Some(before), Ok(event), Some(after)) =
-                (before, event.as_ref(), current.position(reader))
+                (before, event.as_ref(), position(current, reader))
             {
                 current.record(event, before..after, writer.get_ref().len())
             } else {

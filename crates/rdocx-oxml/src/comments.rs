@@ -180,7 +180,9 @@ impl CT_Comments {
                                     .as_ref()
                                     .and_then(|cursor| {
                                         cursor.field_input(
-                                            &reader,
+                                            crate::document::CursorReadPosition::from_slice(
+                                                &reader,
+                                            ),
                                             event_start..reader.buffer_position(),
                                             &raw,
                                         )
@@ -375,7 +377,9 @@ fn parse_comment(
                         reader,
                         &child_prefixes,
                         Some(element),
-                        Some(&mut *context),
+                        Some(crate::document::WordParseContext::paragraph_inputs(
+                            &mut *context,
+                        )),
                         crate::text::WordParagraphReadOutput {
                             extra_maps: read_output.as_ref().map(|_| &mut extras),
                             text_facts: read_output.as_ref().map(|_| &mut texts),
@@ -431,7 +435,7 @@ fn parse_comment(
                                 .as_ref()
                                 .and_then(|cursor| {
                                     cursor.field_input(
-                                        reader,
+                                        crate::document::CursorReadPosition::from_slice(reader),
                                         event_start..reader.buffer_position(),
                                         &raw,
                                     )

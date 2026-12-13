@@ -1264,18 +1264,46 @@ pub(crate) fn generated_word_start_in<'name>(
     source_context: Option<&[(&str, &str)]>,
     emission: Option<&FieldXmlEmission>,
 ) -> Result<(BytesStart<'name>, String)> {
-    let snapshot = emitted_bindings();
-    generated_word_start_at(start, original, role, source_context, &snapshot, emission)
+    generated_word_start_in_classified(
+        start,
+        original,
+        role,
+        source_context,
+        emission,
+        crate::text::OutputOutcomeMode::Legacy,
+    )
+    .map_err(crate::text::SourceCopyFailure::into_error)
 }
 
-fn generated_word_start_at<'name>(
+pub(crate) fn generated_word_start_in_classified<'name>(
+    start: BytesStart<'name>,
+    original: &[String],
+    role: XmlWriteRole,
+    source_context: Option<&[(&str, &str)]>,
+    emission: Option<&FieldXmlEmission>,
+    output: crate::text::OutputOutcomeMode,
+) -> std::result::Result<(BytesStart<'name>, String), crate::text::SourceCopyFailure> {
+    let snapshot = emitted_bindings();
+    generated_word_start_at_classified(
+        start,
+        original,
+        role,
+        source_context,
+        &snapshot,
+        emission,
+        output,
+    )
+}
+
+pub(crate) fn generated_word_start_at_classified<'name>(
     mut start: BytesStart<'name>,
     original: &[String],
     role: XmlWriteRole,
     source_context: Option<&[(&str, &str)]>,
     snapshot: &EmittedBindingSnapshot,
     emission: Option<&FieldXmlEmission>,
-) -> Result<(BytesStart<'name>, String)> {
+    _output: crate::text::OutputOutcomeMode,
+) -> std::result::Result<(BytesStart<'name>, String), crate::text::SourceCopyFailure> {
     let mut bindings = if role == XmlWriteRole::Source {
         source_context.map_or_else(|| field_scope_bindings(original), |scope| scope.to_vec())
     } else if snapshot.paragraph_frame().is_some() {
@@ -1295,7 +1323,7 @@ fn generated_word_start_at<'name>(
         generated_word_name(&bindings)?
     };
     let local_name = start.local_name();
-    let local = std::str::from_utf8(local_name.as_ref())?;
+    let local = std::str::from_utf8(local_name.as_ref()).map_err(OxmlError::from)?;
     let name_len = plan
         .prefix_len()
         .checked_add(1)
@@ -1304,7 +1332,8 @@ fn generated_word_start_at<'name>(
     if let Some(emission) = emission {
         // Owned event input means set_name grows this same buffer. It performs
         // no distinct whole-event to_owned/clone before this growth guard.
-        emission.reserve_inner_xml(name_len.saturating_sub(start.name().as_ref().len()))?;
+        emission
+            .reserve_inner_xml_classified(name_len.saturating_sub(start.name().as_ref().len()))?;
         if plan.declaration {
             let bytes = 6usize
                 .checked_add(plan.prefix_len())
@@ -1313,7 +1342,7 @@ fn generated_word_start_at<'name>(
                 .ok_or_else(|| {
                     OxmlError::InvalidValue("normalized namespace event length overflow".into())
                 })?;
-            emission.reserve_inner_xml(bytes)?;
+            emission.reserve_inner_xml_classified(bytes)?;
         }
     }
     let prefix = plan.render();
@@ -1918,16 +1947,18 @@ impl RootMergeAttribute<'_> {
             Self::Decoded { value, .. } => Ok(Cow::Borrowed(value)),
         }
     }
-    fn push_source(
+    pub(crate) fn push_source_classified(
         &self,
         target: &mut BytesStart<'_>,
         emission: Option<&FieldXmlEmission>,
-    ) -> Result<()> {
+        _output: crate::text::OutputOutcomeMode,
+    ) -> std::result::Result<(), crate::text::SourceCopyFailure> {
         let value_len = match self {
             Self::Encoded(attribute) => attribute.value.len(),
-            Self::Decoded { name, value } => {
-                escaped_attribute_value_len(std::str::from_utf8(name)?, value)?
-            }
+            Self::Decoded { name, value } => escaped_attribute_value_len(
+                std::str::from_utf8(name).map_err(OxmlError::from)?,
+                value,
+            )?,
         };
         let length = self
             .name()
@@ -1938,13 +1969,15 @@ impl RootMergeAttribute<'_> {
                 OxmlError::InvalidValue("normalized retained root attribute length overflow".into())
             })?;
         if let Some(emission) = emission {
-            emission.reserve_inner_xml(length)?;
+            emission.reserve_inner_xml_classified(length)?;
         }
         match self {
             Self::Encoded(attribute) => target.push_attribute(attribute.clone()),
-            Self::Decoded { name, value } => {
-                push_attribute_value(target, std::str::from_utf8(name)?, value)
-            }
+            Self::Decoded { name, value } => push_attribute_value(
+                target,
+                std::str::from_utf8(name).map_err(OxmlError::from)?,
+                value,
+            ),
         }
         Ok(())
     }
@@ -2153,6 +2186,27 @@ fn push_root_attribute_record_in(
     emission: Option<&FieldXmlEmission>,
     context: &ParagraphStartContext<'_>,
 ) -> Result<Option<Vec<(String, String)>>> {
+    push_root_attribute_record_in_classified(
+        target,
+        raw,
+        replaced,
+        role,
+        emission,
+        context,
+        crate::text::OutputOutcomeMode::Legacy,
+    )
+    .map_err(crate::text::SourceCopyFailure::into_error)
+}
+
+fn push_root_attribute_record_in_classified(
+    target: &mut BytesStart<'_>,
+    raw: &[u8],
+    replaced: Option<(&str, &str)>,
+    role: XmlWriteRole,
+    emission: Option<&FieldXmlEmission>,
+    context: &ParagraphStartContext<'_>,
+    output: crate::text::OutputOutcomeMode,
+) -> std::result::Result<Option<Vec<(String, String)>>, crate::text::SourceCopyFailure> {
     let mut reader = NsReader::from_reader(raw);
     if let Some(original) = context.original {
         for (prefix, namespace) in original {
@@ -2165,25 +2219,30 @@ fn push_root_attribute_record_in(
             reader
                 .resolver_mut()
                 .add(declaration, Namespace(encoded.as_bytes()))
-                .map_err(quick_xml::Error::from)?;
+                .map_err(quick_xml::Error::from)
+                .map_err(OxmlError::from)?;
         }
     }
     let mut buffer = Vec::new();
     let element = loop {
-        match reader.read_resolved_event_into(&mut buffer)? {
+        match reader
+            .read_resolved_event_into(&mut buffer)
+            .map_err(OxmlError::from)?
+        {
             (_, Event::Empty(element)) if element.name().as_ref() == ROOT_ATTRIBUTES_ELEMENT => {
                 break element.into_owned();
             }
             (_, Event::Eof) => {
                 return Err(OxmlError::InvalidValue(
                     "invalid retained root-attribute record".to_owned(),
-                ));
+                )
+                .into());
             }
             _ => {}
         }
         buffer.clear();
     };
-    merge_root_attributes(
+    merge_root_attributes_classified(
         target,
         &RootMergeInput::Record {
             element: &element,
@@ -2194,6 +2253,7 @@ fn push_root_attribute_record_in(
         role,
         emission,
         context,
+        output,
     )
 }
 
@@ -2205,6 +2265,27 @@ fn merge_root_attributes(
     emission: Option<&FieldXmlEmission>,
     context: &ParagraphStartContext<'_>,
 ) -> Result<Option<Vec<(String, String)>>> {
+    merge_root_attributes_classified(
+        target,
+        input,
+        replaced,
+        role,
+        emission,
+        context,
+        crate::text::OutputOutcomeMode::Legacy,
+    )
+    .map_err(crate::text::SourceCopyFailure::into_error)
+}
+
+fn merge_root_attributes_classified(
+    target: &mut BytesStart<'_>,
+    input: &RootMergeInput<'_>,
+    replaced: Option<(&str, &str)>,
+    role: XmlWriteRole,
+    emission: Option<&FieldXmlEmission>,
+    context: &ParagraphStartContext<'_>,
+    output: crate::text::OutputOutcomeMode,
+) -> std::result::Result<Option<Vec<(String, String)>>, crate::text::SourceCopyFailure> {
     let existing = target
         .attributes()
         .filter_map(|attribute| attribute.ok())
@@ -2216,7 +2297,7 @@ fn merge_root_attributes(
         for attribute in input.attributes() {
             let attribute = attribute?;
             if !existing.contains(attribute.name()) {
-                attribute.push_source(target, emission)?;
+                attribute.push_source_classified(target, emission, output)?;
             }
         }
         return Ok(None);
@@ -2240,7 +2321,7 @@ fn merge_root_attributes(
         .chain(input.attributes().map(|item| (true, item)))
     {
         let attribute = attribute?;
-        let name = std::str::from_utf8(attribute.name())?;
+        let name = std::str::from_utf8(attribute.name()).map_err(OxmlError::from)?;
         if from_input
             && namespace_declaration(attribute.name())
             && let Some(local) = &mut original_local
@@ -2304,7 +2385,9 @@ fn merge_root_attributes(
                 .resolver()
                 .resolve_attribute(quick_xml::name::QName(attribute.name()));
             let namespace = match namespace {
-                ResolveResult::Bound(Namespace(uri)) => Some(std::str::from_utf8(uri)?),
+                ResolveResult::Bound(Namespace(uri)) => {
+                    Some(std::str::from_utf8(uri).map_err(OxmlError::from)?)
+                }
                 _ => None,
             };
             let value = attribute.decoded(input.decoder())?;
@@ -2316,10 +2399,10 @@ fn merge_root_attributes(
                 {
                     return Err(OxmlError::InvalidValue(format!(
                         "element XML namespace-valued root attribute referencing foreign {prefix} is unsupported"
-                    )));
+                    )).into());
                 }
                 if !prefix.is_empty() && prefix != "xml" && !input.resolver().bindings().any(|(binding, _)| matches!(binding, quick_xml::name::PrefixDeclaration::Named(bound) if bound == prefix.as_bytes())) {
-                    return Err(OxmlError::InvalidValue("element XML namespace-valued root attribute has an unbound prefix".into()));
+                    return Err(OxmlError::InvalidValue("element XML namespace-valued root attribute has an unbound prefix".into()).into());
                 }
             }
         }
@@ -2328,7 +2411,7 @@ fn merge_root_attributes(
     if !foreign_bindings.is_empty() {
         for attribute in input.attributes() {
             let attribute = attribute?;
-            let lexical_name = std::str::from_utf8(attribute.name())?;
+            let lexical_name = std::str::from_utf8(attribute.name()).map_err(OxmlError::from)?;
             if lexical_name == "xmlns" || lexical_name.starts_with("xmlns:") {
                 continue;
             }
@@ -2366,7 +2449,7 @@ fn merge_root_attributes(
                     OxmlError::InvalidValue("normalized namespace attribute length overflow".into())
                 })?;
             if let Some(emission) = emission {
-                emission.reserve_inner_xml(length)?;
+                emission.reserve_inner_xml_classified(length)?;
             }
             if let Some(capture) = context.capture {
                 capture.admit_namespace(length)?;
@@ -2378,7 +2461,7 @@ fn merge_root_attributes(
     for attribute in input.attributes() {
         let attribute = attribute?;
         let name = attribute.name();
-        let lexical_name = std::str::from_utf8(name)?;
+        let lexical_name = std::str::from_utf8(name).map_err(OxmlError::from)?;
         if lexical_name.strip_prefix("xmlns:").is_some_and(|prefix| {
             foreign_bindings
                 .iter()
@@ -2437,7 +2520,7 @@ fn merge_root_attributes(
                 continue;
             }
         }
-        let name = std::str::from_utf8(name)?;
+        let name = std::str::from_utf8(name).map_err(OxmlError::from)?;
         let value = attribute.decoded(input.decoder())?;
         if emission.is_some()
             || (context.capture.is_some() && namespace_declaration(name.as_bytes()))
@@ -2461,7 +2544,7 @@ fn merge_root_attributes(
                     OxmlError::InvalidValue("normalized root attribute length overflow".into())
                 })?;
             if let Some(emission) = emission {
-                emission.reserve_inner_xml(length)?;
+                emission.reserve_inner_xml_classified(length)?;
             }
             if namespace_declaration(name.as_bytes())
                 && let Some(capture) = context.capture
@@ -2659,10 +2742,13 @@ pub(crate) fn plan_w14_on_part_root(xml: &[u8]) -> Result<Option<(usize, String)
                         return Ok(None);
                     }
                 }
-                let origin =
-                    crate::document::reader_input_origin(xml, &reader).ok_or_else(|| {
-                        OxmlError::InvalidValue("w14 root reader origin is invalid".into())
-                    })?;
+                let origin = crate::document::reader_input_origin(
+                    xml,
+                    crate::document::CursorReadPosition::from_slice(&reader),
+                )
+                .ok_or_else(|| {
+                    OxmlError::InvalidValue("w14 root reader origin is invalid".into())
+                })?;
                 break (reader.buffer_position() as usize)
                     .checked_add(origin)
                     .ok_or_else(|| OxmlError::InvalidValue("w14 root position overflow".into()))?;
@@ -2769,10 +2855,7 @@ pub struct Field {
     source: Arc<FieldSource>,
     // Inert movable producer identity. All interval facts belong to the
     // operation. Ordinary models and parsers have no receipt.
-    template_word_receipt: Option<(
-        std::sync::Weak<crate::document::WordOperationIdentity>,
-        usize,
-    )>,
+    template_word_receipt: Option<TemplateFieldReceipt>,
     /// The physical run this field shares with text outside it, if any.
     span: Option<Arc<FieldRunSpan>>,
 }
@@ -3156,6 +3239,13 @@ impl Clone for Field {
 }
 
 impl Field {
+    fn is_note_read_occurrence(&self, installation: &std::sync::Weak<()>) -> bool {
+        self.template_word_receipt
+            .as_ref()
+            .and_then(|receipt| receipt.note_read.as_ref())
+            .is_some_and(|read| std::sync::Weak::ptr_eq(read, installation))
+    }
+
     fn clone_fields(
         &self,
         frozen: Option<&Field>,
@@ -3408,7 +3498,11 @@ impl Field {
             parsed_cached_runs,
             ordered_result: self.ordered_result.clone(),
             source: Arc::clone(&self.source),
-            template_word_receipt: self.template_word_receipt.clone(),
+            template_word_receipt: self
+                .template_word_receipt
+                .as_ref()
+                .filter(|receipt| receipt.serial.is_some())
+                .cloned(),
             span: self.span.as_ref().map(Arc::clone),
         }
     }
@@ -3687,9 +3781,879 @@ struct OriginalFieldKey {
     marker: Option<usize>,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum ProducerMetadataFailure {
+    Allocation,
+    Size,
+}
+
+impl ProducerMetadataFailure {
+    pub(crate) fn merge(pending: &mut Option<Self>, error: Self) {
+        if pending.is_none() || error == Self::Size {
+            *pending = Some(error);
+        }
+    }
+
+    pub(crate) fn into_error(self) -> OxmlError {
+        std::io::Error::from(match self {
+            Self::Allocation => std::io::ErrorKind::OutOfMemory,
+            Self::Size => std::io::ErrorKind::InvalidData,
+        })
+        .into()
+    }
+}
+
+/// Convert a checked geometric goal to the additional count requested by Vec.
+/// Allocator spare capacity can exceed the last requested goal.
+pub(crate) fn producer_growth(
+    requested: &mut usize,
+    length: usize,
+    capacity: usize,
+    width: usize,
+    additional: usize,
+) -> std::result::Result<usize, ProducerMetadataFailure> {
+    let limit = isize::MAX as usize / width;
+    let needed = length
+        .checked_add(additional)
+        .filter(|n| *n <= limit)
+        .ok_or(ProducerMetadataFailure::Size)?;
+    if needed <= capacity {
+        return Ok(0);
+    }
+    let goal = requested
+        .checked_mul(2)
+        .map(|next| next.max(needed))
+        .filter(|n| *n <= limit)
+        .ok_or(ProducerMetadataFailure::Size)?;
+    *requested = goal;
+    Ok(goal - length)
+}
+
+// The borrowed reader's scope can disappear before a copied story uses its
+// admitted Field. Keep only the original effective prefix strings.
+#[derive(Debug)]
+enum OriginalFieldContext {
+    Ready(Vec<String>),
+    Pending(ProducerMetadataFailure),
+    Unavailable,
+}
+
+impl OriginalFieldContext {
+    fn for_field(field: &Field) -> Self {
+        let FieldSource::Parsed { word_prefixes, .. } = field.source.as_ref() else {
+            return Self::Unavailable;
+        };
+        let mut scope = Vec::new();
+        if word_prefixes.len() > isize::MAX as usize / std::mem::size_of::<String>() {
+            return Self::Pending(ProducerMetadataFailure::Size);
+        }
+        if scope.try_reserve_exact(word_prefixes.len()).is_err() {
+            return Self::Pending(ProducerMetadataFailure::Allocation);
+        }
+        for word in word_prefixes {
+            let mut owned = String::new();
+            if owned.try_reserve_exact(word.len()).is_err() {
+                return Self::Pending(ProducerMetadataFailure::Allocation);
+            }
+            owned.push_str(word);
+            scope.push(owned);
+        }
+        Self::Ready(scope)
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+enum OriginalFieldGeometry {
+    Simple {
+        raw_len: usize,
+    },
+    Complex {
+        raw_len: usize,
+        begin: std::ops::Range<usize>,
+        end: std::ops::Range<usize>,
+    },
+}
+
+impl OriginalFieldGeometry {
+    fn complex(
+        raw_len: usize,
+        transcript: &[ComplexSourcePart],
+        first: usize,
+        last: usize,
+        begin: &std::ops::Range<usize>,
+        end: &std::ops::Range<usize>,
+    ) -> Option<Self> {
+        let at = |run, marker: &std::ops::Range<usize>| {
+            let mut owners = transcript
+                .iter()
+                .filter(|part| part.kind == ComplexSourceKind::Run(run));
+            let part = owners.next()?;
+            if owners.next().is_some() || marker.is_empty() || marker.end > part.output.len() {
+                return None;
+            }
+            Some(
+                part.output.start.checked_add(marker.start)?
+                    ..part.output.start.checked_add(marker.end)?,
+            )
+        };
+        let begin = at(first, begin)?;
+        let end = at(last, end)?;
+        (begin.end <= end.start && end.end <= raw_len).then_some(Self::Complex {
+            raw_len,
+            begin,
+            end,
+        })
+    }
+}
+
+/// Elementary bytes claimed by the original successful scanner. A numeric
+/// publication envelope includes opaque and nested children and is wider.
+#[derive(Debug, Default)]
+pub(crate) struct FieldExclusiveBytes {
+    ranges: Vec<std::ops::Range<usize>>,
+    pending: Option<ProducerMetadataFailure>,
+    requested: usize,
+}
+
+impl FieldExclusiveBytes {
+    pub(crate) fn push(&mut self, range: std::ops::Range<usize>) {
+        if range.is_empty() {
+            return;
+        }
+        if let Some(previous) = self.ranges.last_mut()
+            && previous.end == range.start
+        {
+            previous.end = range.end;
+        } else if self.pending.is_none() {
+            let growth = producer_growth(
+                &mut self.requested,
+                self.ranges.len(),
+                self.ranges.capacity(),
+                std::mem::size_of::<std::ops::Range<usize>>(),
+                1,
+            )
+            .and_then(|additional| {
+                self.ranges
+                    .try_reserve_exact(additional)
+                    .map_err(|_| ProducerMetadataFailure::Allocation)
+            });
+            match growth {
+                Ok(()) => self.ranges.push(range),
+                Err(error) => ProducerMetadataFailure::merge(&mut self.pending, error),
+            }
+        }
+    }
+}
+
+#[derive(Debug)]
 struct OriginalFieldFacts {
+    exclusive: FieldExclusiveBytes,
+    context: OriginalFieldContext,
+    geometry: Option<OriginalFieldGeometry>,
     key: OriginalFieldKey,
     current: usize,
+}
+
+#[derive(Debug, Default)]
+pub(crate) struct FieldProducerSlot(std::sync::OnceLock<FieldProducerOrigin>);
+
+// A new parsed allocation has no installed read relation. The three actual
+// forwarding producers can bind a successor only after their own checks.
+impl Clone for FieldProducerSlot {
+    fn clone(&self) -> Self {
+        Self::default()
+    }
+}
+
+#[derive(Clone, Debug)]
+enum FieldProducerPath {
+    Read,
+    IdentityCow(std::sync::Weak<FieldSource>),
+    RunProjection,
+}
+
+#[derive(Clone, Debug)]
+struct FieldProducerWitness {
+    operation: std::sync::Weak<crate::document::WordOperationIdentity>,
+    collector: std::sync::Weak<std::sync::Mutex<crate::document::WordPublicationCoverage>>,
+    facts: Arc<OriginalFieldFacts>,
+    owner: std::sync::Weak<FieldSource>,
+    emitter: std::sync::Weak<FieldSource>,
+    path: FieldProducerPath,
+}
+
+impl FieldProducerWitness {
+    fn same(&self, other: &Self) -> bool {
+        use std::sync::Weak;
+        Weak::ptr_eq(&self.operation, &other.operation)
+            && Weak::ptr_eq(&self.collector, &other.collector)
+            && Arc::ptr_eq(&self.facts, &other.facts)
+            && Weak::ptr_eq(&self.owner, &other.owner)
+            && Weak::ptr_eq(&self.emitter, &other.emitter)
+            && match (&self.path, &other.path) {
+                (FieldProducerPath::Read, FieldProducerPath::Read)
+                | (FieldProducerPath::RunProjection, FieldProducerPath::RunProjection) => true,
+                (FieldProducerPath::IdentityCow(a), FieldProducerPath::IdentityCow(b)) => {
+                    Weak::ptr_eq(a, b)
+                }
+                _ => false,
+            }
+    }
+}
+
+/// All three ranges describe one elementary correspondence. No capture-window
+/// endpoint or union of ownership ranges proves any bytes in its interior.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) struct FieldProducerImage {
+    emitted: std::ops::Range<usize>,
+    retained: std::ops::Range<usize>,
+    producing: std::ops::Range<usize>,
+}
+
+impl FieldProducerImage {
+    pub(crate) fn read(emitted: std::ops::Range<usize>, producing: std::ops::Range<usize>) -> Self {
+        Self {
+            retained: emitted.clone(),
+            emitted,
+            producing,
+        }
+    }
+
+    fn window(
+        &self,
+        offset: usize,
+        length: usize,
+    ) -> std::result::Result<Self, ProducerMetadataFailure> {
+        let clip = |range: &std::ops::Range<usize>| {
+            let start = range
+                .start
+                .checked_add(offset)
+                .ok_or(ProducerMetadataFailure::Size)?;
+            let end = start
+                .checked_add(length)
+                .ok_or(ProducerMetadataFailure::Size)?;
+            if end > range.end {
+                return Err(ProducerMetadataFailure::Size);
+            }
+            Ok(start..end)
+        };
+        Ok(Self {
+            emitted: clip(&self.emitted)?,
+            retained: clip(&self.retained)?,
+            producing: clip(&self.producing)?,
+        })
+    }
+}
+
+#[derive(Debug)]
+pub(crate) struct FieldProducerOrigin {
+    witness: FieldProducerWitness,
+    images: Vec<FieldProducerImage>,
+}
+
+impl FieldProducerOrigin {
+    fn current(field: &Field) -> Option<&Self> {
+        let FieldSource::Parsed { producer, .. } = field.source.as_ref() else {
+            return None;
+        };
+        let row = producer.0.get()?;
+        std::sync::Weak::ptr_eq(&row.witness.emitter, &Arc::downgrade(&field.source)).then_some(row)
+    }
+
+    fn direct(field: &Field) -> Option<&Self> {
+        let row = Self::current(field)?;
+        (!matches!(row.witness.path, FieldProducerPath::RunProjection)
+            && std::sync::Weak::ptr_eq(&row.witness.owner, &row.witness.emitter))
+        .then_some(row)
+    }
+    /// Snapshot the actual live owner before source COW. The weak link in
+    /// this value never keeps a model graph or its old allocation alive.
+    fn stage_forward(
+        field: &Field,
+        facts: Option<&Arc<OriginalFieldFacts>>,
+        ranges: Option<&[std::ops::Range<usize>]>,
+    ) -> std::result::Result<Option<Self>, ProducerMetadataFailure> {
+        let Some(row) = Self::direct(field) else {
+            return Ok(None);
+        };
+        if !facts.is_some_and(|facts| Arc::ptr_eq(facts, &row.witness.facts)) {
+            return Ok(None);
+        }
+        let mut witness = row.witness.clone();
+        let mut images = Vec::new();
+        if let Some(selected) = ranges {
+            let mut requested = 0;
+            witness.path = FieldProducerPath::RunProjection;
+            let mut base = 0usize;
+            for selected in selected {
+                for image in &row.images {
+                    let start = selected.start.max(image.emitted.start);
+                    let end = selected.end.min(image.emitted.end);
+                    if start >= end {
+                        continue;
+                    }
+                    let mut cut = image.window(start - image.emitted.start, end - start)?;
+                    let at = base
+                        .checked_add(start - selected.start)
+                        .ok_or(ProducerMetadataFailure::Size)?;
+                    cut.emitted = at..at
+                        .checked_add(end - start)
+                        .ok_or(ProducerMetadataFailure::Size)?;
+                    let additional = producer_growth(
+                        &mut requested,
+                        images.len(),
+                        images.capacity(),
+                        std::mem::size_of::<FieldProducerImage>(),
+                        1,
+                    )?;
+                    images
+                        .try_reserve_exact(additional)
+                        .map_err(|_| ProducerMetadataFailure::Allocation)?;
+                    images.push(cut);
+                }
+                base = base
+                    .checked_add(selected.len())
+                    .ok_or(ProducerMetadataFailure::Size)?;
+            }
+        } else {
+            witness.path = FieldProducerPath::IdentityCow(witness.emitter.clone());
+            images
+                .try_reserve_exact(row.images.len())
+                .map_err(|_| ProducerMetadataFailure::Allocation)?;
+            images.extend_from_slice(&row.images);
+        }
+        Ok(Some(Self { witness, images }))
+    }
+
+    fn bind_after(mut self, field: &Field) {
+        let FieldSource::Parsed {
+            producer, raw_xml, ..
+        } = field.source.as_ref()
+        else {
+            return;
+        };
+        if self.images.is_empty()
+            || self
+                .images
+                .iter()
+                .any(|image| image.emitted.end > raw_xml.len())
+        {
+            return;
+        }
+        self.witness.emitter = Arc::downgrade(&field.source);
+        if matches!(self.witness.path, FieldProducerPath::IdentityCow(_)) {
+            self.witness.owner = self.witness.emitter.clone();
+        }
+        let _ = producer.0.set(self);
+    }
+}
+
+#[derive(Clone, Debug)]
+struct FieldProducerPiece {
+    witness: FieldProducerWitness,
+    image: FieldProducerImage,
+    output: std::ops::Range<usize>,
+}
+
+#[derive(Clone, Debug)]
+struct FieldDemandSegment {
+    output: std::ops::Range<usize>,
+    owner: Arc<OriginalFieldFacts>,
+}
+
+#[derive(Debug, Default)]
+pub(crate) struct FieldProducerPieces {
+    scalar_demand: Vec<FieldDemandSegment>,
+    pieces: Vec<FieldProducerPiece>,
+    pub(crate) pending: Option<ProducerMetadataFailure>,
+    requested: usize,
+}
+
+impl Clone for FieldProducerPieces {
+    fn clone(&self) -> Self {
+        let mut result = Self::default();
+        result.append(self, 0..usize::MAX, 0);
+        result
+    }
+}
+
+impl FieldProducerPieces {
+    fn note_scalar_write(
+        &mut self,
+        output: std::ops::Range<usize>,
+        owner: Arc<OriginalFieldFacts>,
+    ) {
+        if output.is_empty() || self.pending.is_some() {
+            return;
+        }
+        if self.scalar_demand.try_reserve(1).is_err() {
+            ProducerMetadataFailure::merge(&mut self.pending, ProducerMetadataFailure::Allocation);
+        } else {
+            self.scalar_demand
+                .push(FieldDemandSegment { output, owner });
+        }
+    }
+
+    fn exact_scalar_bytes(&self, owner: &Arc<OriginalFieldFacts>) -> Result<usize> {
+        let mut selected = 0usize;
+        let mut previous = 0;
+        for row in &self.scalar_demand {
+            if row.output.start < previous {
+                return Ok(0);
+            }
+            previous = row.output.end;
+            if Arc::ptr_eq(owner, &row.owner) {
+                selected = selected
+                    .checked_add(row.output.len())
+                    .ok_or_else(|| ProducerMetadataFailure::Size.into_error())?;
+            }
+        }
+        Ok(selected)
+    }
+
+    #[cfg(test)]
+    pub(crate) fn outputs(&self) -> Vec<std::ops::Range<usize>> {
+        let mut ranges = self
+            .pieces
+            .iter()
+            .map(|piece| piece.output.clone())
+            .collect::<Vec<_>>();
+        ranges.sort_by_key(|range| (range.start, range.end));
+        ranges
+    }
+
+    fn push(&mut self, piece: FieldProducerPiece) {
+        if self.pieces.iter().any(|old| {
+            old.output == piece.output
+                && old.image == piece.image
+                && old.witness.same(&piece.witness)
+        }) {
+            return;
+        }
+        if self.pending.is_none() {
+            let growth = producer_growth(
+                &mut self.requested,
+                self.pieces.len(),
+                self.pieces.capacity(),
+                std::mem::size_of::<FieldProducerPiece>(),
+                1,
+            )
+            .and_then(|additional| {
+                self.pieces
+                    .try_reserve_exact(additional)
+                    .map_err(|_| ProducerMetadataFailure::Allocation)
+            });
+            match growth {
+                Ok(()) => self.pieces.push(piece),
+                Err(error) => ProducerMetadataFailure::merge(&mut self.pending, error),
+            }
+        }
+    }
+
+    pub(crate) fn append(&mut self, other: &Self, selected: std::ops::Range<usize>, output: usize) {
+        if let Some(error) = other.pending {
+            ProducerMetadataFailure::merge(&mut self.pending, error);
+        }
+        for row in &other.scalar_demand {
+            let start = row.output.start.max(selected.start);
+            let end = row.output.end.min(selected.end);
+            if start >= end {
+                continue;
+            }
+            let Some(start) = output.checked_add(start - selected.start) else {
+                ProducerMetadataFailure::merge(&mut self.pending, ProducerMetadataFailure::Size);
+                break;
+            };
+            let Some(end) = output.checked_add(end - selected.start) else {
+                ProducerMetadataFailure::merge(&mut self.pending, ProducerMetadataFailure::Size);
+                break;
+            };
+            self.note_scalar_write(start..end, Arc::clone(&row.owner));
+        }
+        for piece in &other.pieces {
+            self.copy_intersection(
+                &piece.witness,
+                &piece.image,
+                &piece.output,
+                &selected,
+                output,
+            );
+        }
+    }
+
+    fn copy_intersection(
+        &mut self,
+        witness: &FieldProducerWitness,
+        image: &FieldProducerImage,
+        input: &std::ops::Range<usize>,
+        selected: &std::ops::Range<usize>,
+        output: usize,
+    ) {
+        let start = selected.start.max(input.start);
+        let end = selected.end.min(input.end);
+        if start >= end {
+            return;
+        }
+        let result = (|| {
+            let clipped = image.window(start - input.start, end - start)?;
+            let target = output
+                .checked_add(start - selected.start)
+                .ok_or(ProducerMetadataFailure::Size)?;
+            let last = target
+                .checked_add(end - start)
+                .ok_or(ProducerMetadataFailure::Size)?;
+            Ok(FieldProducerPiece {
+                witness: witness.clone(),
+                image: clipped,
+                output: target..last,
+            })
+        })();
+        match result {
+            Ok(piece) => self.push(piece),
+            Err(error) => ProducerMetadataFailure::merge(&mut self.pending, error),
+        }
+    }
+
+    pub(crate) fn stage_selected_roots(
+        evidence: &mut FieldCopyEvidence,
+        roots: &std::collections::HashMap<usize, &FieldProducerOrigin>,
+        operation: &Arc<crate::document::WordOperationIdentity>,
+        collector: &Arc<std::sync::Mutex<crate::document::WordPublicationCoverage>>,
+        copied: &[u8],
+        selected: &std::ops::Range<usize>,
+        output: usize,
+    ) -> Result<()> {
+        for root in roots.values() {
+            if std::sync::Weak::ptr_eq(&root.witness.operation, &Arc::downgrade(operation))
+                && std::sync::Weak::ptr_eq(&root.witness.collector, &Arc::downgrade(collector))
+            {
+                evidence.stage_note_root(root, copied, selected, output)?;
+            }
+        }
+        Ok(())
+    }
+
+    pub(crate) fn seed_copied_roots(
+        &mut self,
+        roots: &std::collections::HashMap<usize, &FieldProducerOrigin>,
+        operation: &Arc<crate::document::WordOperationIdentity>,
+        collector: &Arc<std::sync::Mutex<crate::document::WordPublicationCoverage>>,
+        length: usize,
+        selected: &std::ops::Range<usize>,
+        output: usize,
+    ) {
+        use std::sync::Weak;
+        for row in roots.values() {
+            if !Weak::ptr_eq(&row.witness.operation, &Arc::downgrade(operation))
+                || !Weak::ptr_eq(&row.witness.collector, &Arc::downgrade(collector))
+            {
+                continue;
+            }
+            for image in &row.images {
+                if image.producing.end <= length {
+                    self.copy_intersection(&row.witness, image, &image.producing, selected, output);
+                }
+            }
+        }
+    }
+
+    pub(crate) fn from_emitter(field: &Field) -> Self {
+        let mut result = Self::default();
+        if let Some(row) = FieldProducerOrigin::current(field) {
+            for image in &row.images {
+                result.push(FieldProducerPiece {
+                    witness: row.witness.clone(),
+                    output: image.emitted.clone(),
+                    image: image.clone(),
+                });
+            }
+        }
+        result
+    }
+}
+
+// Immutable evidence is owned by the actual successful Scope buffer. It is
+// not a model fact or an original input range.
+#[derive(Clone)]
+struct FrozenFieldCopy {
+    facts: Arc<OriginalFieldFacts>,
+    output: std::ops::Range<usize>,
+    offset: usize,
+    full_len: usize,
+    contribution: Option<usize>,
+    installed: bool,
+}
+
+#[derive(Default)]
+pub(crate) struct FieldCopyEvidence {
+    rows: Vec<FrozenFieldCopy>,
+    pending: Option<ProducerMetadataFailure>,
+}
+
+impl FieldCopyEvidence {
+    pub(crate) fn has_rows(&self) -> bool {
+        !self.rows.is_empty()
+    }
+
+    pub(crate) fn inherit_pending(&mut self, other: &Self) {
+        if let Some(error) = other.pending {
+            ProducerMetadataFailure::merge(&mut self.pending, error);
+        }
+    }
+
+    pub(crate) fn defer_allocation(&mut self) {
+        ProducerMetadataFailure::merge(&mut self.pending, ProducerMetadataFailure::Allocation);
+    }
+
+    pub(crate) fn stage_destination(&mut self, bytes: &mut Vec<u8>, length: usize) -> bool {
+        if !self.has_rows() {
+            return false;
+        }
+        if bytes.try_reserve_exact(length).is_err() {
+            self.defer_allocation();
+            return false;
+        }
+        true
+    }
+
+    fn push(&mut self, row: FrozenFieldCopy) {
+        if self.pending.is_some() {
+            return;
+        }
+        if self.rows.try_reserve(1).is_err() {
+            self.pending = Some(ProducerMetadataFailure::Allocation);
+            return;
+        }
+        self.rows.push(row);
+    }
+
+    pub(crate) fn append(&mut self, parent: &Self, selected: std::ops::Range<usize>, at: usize) {
+        if let Some(error) = parent.pending {
+            ProducerMetadataFailure::merge(&mut self.pending, error);
+        }
+        for old in &parent.rows {
+            if self.pending.is_some() {
+                break;
+            }
+            let start = old.output.start.max(selected.start);
+            let end = old.output.end.min(selected.end);
+            if start >= end {
+                continue;
+            }
+            let Some(target) = at.checked_add(start - selected.start) else {
+                self.pending = Some(ProducerMetadataFailure::Size);
+                break;
+            };
+            let Some(last) = target.checked_add(end - start) else {
+                self.pending = Some(ProducerMetadataFailure::Size);
+                break;
+            };
+            let Some(offset) = old.offset.checked_add(start - old.output.start) else {
+                self.pending = Some(ProducerMetadataFailure::Size);
+                break;
+            };
+            self.push(FrozenFieldCopy {
+                facts: Arc::clone(&old.facts),
+                output: target..last,
+                offset,
+                full_len: old.full_len,
+                contribution: old.contribution,
+                installed: old.installed,
+            });
+        }
+    }
+
+    /// Before allowance can be issued, the supplied live producer must
+    /// account for the complete Field with the same sequence of actual
+    /// selected constructor byte images. A bounded scanner measures the
+    /// exact output window using its original inherited scope.
+    pub(crate) fn stage_note_root(
+        &mut self,
+        root: &FieldProducerOrigin,
+        copied: &[u8],
+        selected: &std::ops::Range<usize>,
+        out: usize,
+    ) -> Result<()> {
+        if self.pending.is_some() {
+            return Ok(());
+        }
+        let facts = &root.witness.facts;
+        let Some(geometry) = &facts.geometry else {
+            return Ok(());
+        };
+        let OriginalFieldContext::Ready(_) = &facts.context else {
+            return Ok(());
+        };
+        let raw_len = match geometry {
+            OriginalFieldGeometry::Simple { raw_len }
+            | OriginalFieldGeometry::Complex { raw_len, .. } => *raw_len,
+        };
+        let Some(first) = root.images.first() else {
+            return Ok(());
+        };
+        let base = first.producing.start;
+        let Some(last) = base.checked_add(raw_len) else {
+            self.pending = Some(ProducerMetadataFailure::Size);
+            return Ok(());
+        };
+        if base < selected.start || last > selected.end || last > copied.len() {
+            return Ok(());
+        }
+        let mut used = 0;
+        for atom in &root.images {
+            if atom.emitted.start != used
+                || atom.producing.start.checked_sub(base) != Some(used)
+                || atom.emitted.len() != atom.producing.len()
+            {
+                return Ok(());
+            }
+            used = atom.emitted.end;
+        }
+        if used != raw_len {
+            return Ok(());
+        }
+        let Some(start) = out.checked_add(base - selected.start) else {
+            self.pending = Some(ProducerMetadataFailure::Size);
+            return Ok(());
+        };
+        let Some(end) = start.checked_add(raw_len) else {
+            self.pending = Some(ProducerMetadataFailure::Size);
+            return Ok(());
+        };
+        self.push(FrozenFieldCopy {
+            facts: Arc::clone(facts),
+            output: start..end,
+            offset: 0,
+            full_len: raw_len,
+            contribution: None,
+            installed: false,
+        });
+        Ok(())
+    }
+
+    pub(crate) fn measure_selected_note_roots(&mut self, chunks: &[&[u8]]) -> Result<()> {
+        if self.pending.is_some() {
+            return Ok(());
+        }
+        for row in &mut self.rows {
+            if row.installed || row.contribution.is_some() {
+                continue;
+            }
+            let OriginalFieldContext::Ready(scope) = &row.facts.context else {
+                continue;
+            };
+            let input = crate::document::WordXmlInput::pieces(chunks).window(row.output.clone())?;
+            let (disposition, form) = match row.facts.geometry {
+                Some(OriginalFieldGeometry::Simple { .. }) => (
+                    DerivedFieldDisposition::read_simple(input, scope)?,
+                    FieldForm::Simple,
+                ),
+                Some(OriginalFieldGeometry::Complex { .. }) => (
+                    DerivedFieldDisposition::read_complex(input, scope)?,
+                    FieldForm::Complex,
+                ),
+                None => continue,
+            };
+            if let DerivedFieldDisposition::Measured(measure) = disposition
+                && measure.raw_len == row.full_len
+                && measure.form == form
+            {
+                let DerivedFieldMeasure {
+                    raw_len,
+                    current,
+                    summary: _completed,
+                    ..
+                } = measure;
+                row.contribution = Some(retained_owner_work(raw_len, scope, current)?);
+            }
+        }
+        self.rows.retain(|row| row.contribution.is_some());
+        Ok(())
+    }
+
+    pub(crate) fn stage_reference_rewrite(
+        &mut self,
+        parent: &Self,
+        edits: &[(std::ops::Range<usize>, std::ops::Range<usize>, bool)],
+        chunks: &[&[u8]],
+    ) -> Result<Vec<std::ops::Range<usize>>> {
+        let mut measured = Vec::new();
+        for row in &parent.rows {
+            if !row.installed || row.offset != 0 || row.output.len() != row.full_len {
+                continue;
+            }
+            let first = edits.partition_point(|(input, _, _)| input.end <= row.output.start);
+            let mut intersecting = edits[first..]
+                .iter()
+                .take_while(|(input, _, _)| input.start < row.output.end);
+            let Some((left, left_out, reference)) = intersecting.next() else {
+                continue;
+            };
+            if !reference || left.start <= row.output.start || left.end >= row.output.end {
+                continue;
+            }
+            let mut right = left;
+            let mut right_out = left_out;
+            let mut qualified = true;
+            for (input, output, reference) in intersecting {
+                if !reference || input.end >= row.output.end {
+                    qualified = false;
+                    break;
+                }
+                right = input;
+                right_out = output;
+            }
+            if !qualified {
+                continue;
+            }
+            let range = left_out.start - (left.start - row.output.start)
+                ..right_out.end + (row.output.end - right.end);
+            let OriginalFieldContext::Ready(scope) = &row.facts.context else {
+                continue;
+            };
+            let input = crate::document::WordXmlInput::pieces(chunks).window(range.clone())?;
+            let disposition = match row.facts.geometry {
+                Some(OriginalFieldGeometry::Simple { .. }) => {
+                    DerivedFieldDisposition::read_simple(input, scope)?
+                }
+                Some(OriginalFieldGeometry::Complex { .. }) => {
+                    DerivedFieldDisposition::read_complex(input, scope)?
+                }
+                None => continue,
+            };
+            let DerivedFieldDisposition::Measured(measure) = disposition else {
+                continue;
+            };
+            if measure.raw_len != range.len() {
+                continue;
+            }
+            let contribution = retained_owner_work(range.len(), scope, measure.current)?;
+            if measured.try_reserve(1).is_err() {
+                self.defer_allocation();
+                break;
+            }
+            self.rows.retain(|old| {
+                !Arc::ptr_eq(&old.facts, &row.facts)
+                    || old.output.end <= range.start
+                    || range.end <= old.output.start
+            });
+            self.push(FrozenFieldCopy {
+                facts: Arc::clone(&row.facts),
+                output: range.clone(),
+                offset: 0,
+                full_len: range.len(),
+                contribution: Some(contribution),
+                installed: false,
+            });
+            measured.push(range);
+        }
+        Ok(measured)
+    }
+
+    #[cfg(test)]
+    pub(crate) fn test_ranges(&self) -> Vec<std::ops::Range<usize>> {
+        self.rows.iter().map(|row| row.output.clone()).collect()
+    }
 }
 
 struct FieldOriginEntry {
@@ -3744,6 +4708,104 @@ impl FieldOriginEntry {
 }
 
 impl FieldOriginRegistry {
+    pub(crate) fn stage_note_root_producer(
+        &self,
+        field: &Field,
+        operation: &Arc<crate::document::WordOperationIdentity>,
+        collector: &Arc<std::sync::Mutex<crate::document::WordPublicationCoverage>>,
+    ) -> std::result::Result<(), ProducerMetadataFailure> {
+        let FieldSource::Parsed {
+            producer, raw_xml, ..
+        } = field.source.as_ref()
+        else {
+            return Ok(());
+        };
+        let Some(entry) = self.entries.get(&(Arc::as_ptr(&field.source) as usize)) else {
+            return Ok(());
+        };
+        if !entry
+            .source
+            .upgrade()
+            .is_some_and(|source| Arc::ptr_eq(&source, &field.source))
+        {
+            return Ok(());
+        }
+        let (Some(facts), Some(owned), Some(pieces)) = (
+            entry.original.as_ref(),
+            entry.publication_owned.as_ref(),
+            entry.publication.get(&(Arc::as_ptr(collector) as usize)),
+        ) else {
+            return Ok(());
+        };
+        if let OriginalFieldContext::Pending(failure) = facts.context {
+            return Err(failure);
+        }
+        if let Some(error) = facts.exclusive.pending {
+            return Err(error);
+        }
+        let images = crate::document::WordPublicationPiece::stage_producer_read_images(
+            pieces,
+            owned,
+            &facts.exclusive.ranges,
+            collector,
+        )?;
+        if images.is_empty() || images.iter().any(|image| image.emitted.end > raw_xml.len()) {
+            return Ok(());
+        }
+        // This occurrence belongs to the first successful complete read. A
+        // duplicate or conflicting reread cannot replace the published row.
+        let _ = producer.0.set(FieldProducerOrigin {
+            witness: FieldProducerWitness {
+                operation: Arc::downgrade(operation),
+                collector: Arc::downgrade(collector),
+                facts: Arc::clone(facts),
+                owner: Arc::downgrade(&field.source),
+                emitter: Arc::downgrade(&field.source),
+                path: FieldProducerPath::Read,
+            },
+            images,
+        });
+        Ok(())
+    }
+
+    pub(crate) fn stage_offered_note_roots<'f>(
+        &self,
+        fields: &[&'f Field],
+        operation: &Arc<crate::document::WordOperationIdentity>,
+        collector: &Arc<std::sync::Mutex<crate::document::WordPublicationCoverage>>,
+        installation: &Arc<()>,
+    ) -> std::result::Result<
+        std::collections::HashMap<usize, &'f FieldProducerOrigin>,
+        ProducerMetadataFailure,
+    > {
+        use std::sync::Weak;
+        let installation = Arc::downgrade(installation);
+        let mut roots = std::collections::HashMap::new();
+        for &field in fields {
+            let Some(row) = FieldProducerOrigin::direct(field) else {
+                continue;
+            };
+            if !field.is_note_read_occurrence(&installation)
+                || !Weak::ptr_eq(&row.witness.operation, &Arc::downgrade(operation))
+                || !Weak::ptr_eq(&row.witness.collector, &Arc::downgrade(collector))
+                || !self
+                    .original_for(field)
+                    .is_some_and(|facts| Arc::ptr_eq(&facts, &row.witness.facts))
+                || !field.is_unchanged()
+            {
+                continue;
+            }
+            let key = Arc::as_ptr(&field.source) as usize;
+            if !roots.contains_key(&key) {
+                roots
+                    .try_reserve(1)
+                    .map_err(|_| ProducerMetadataFailure::Allocation)?;
+                roots.insert(key, row);
+            }
+        }
+        Ok(roots)
+    }
+
     pub(crate) fn record_source_resource_failure(&mut self, error: &OxmlError) {
         self.source_resource_refused = true;
         // Classification happened at the actual resource producer. This only
@@ -3802,6 +4864,7 @@ impl FieldOriginRegistry {
         field: &Field,
         map: crate::document::WordSourceMap,
         initial_delivery: bool,
+        exclusive: FieldExclusiveBytes,
     ) -> Result<()> {
         let publication_simple = map.has_publication() && field.form() == FieldForm::Simple;
         let publication_length = map.len();
@@ -3817,7 +4880,19 @@ impl FieldOriginRegistry {
                     .map(|map| (Arc::clone(&owner.normalized_xml), map))
             })
             .transpose()?;
-        self.register_occurrence(field, map, original, initial_delivery)?;
+        let geometry = if let FieldSource::Parsed {
+            form: FieldForm::Simple,
+            raw_xml,
+            ..
+        } = field.source.as_ref()
+        {
+            Some(OriginalFieldGeometry::Simple {
+                raw_len: raw_xml.len(),
+            })
+        } else {
+            None
+        };
+        self.register_occurrence(field, map, original, initial_delivery, exclusive, geometry)?;
         if publication_simple {
             self.register_publication_ranges(
                 field,
@@ -3856,6 +4931,8 @@ impl FieldOriginRegistry {
         map: crate::document::WordSourceMap,
         original: Option<OriginalFieldKey>,
         initial_delivery: bool,
+        exclusive: FieldExclusiveBytes,
+        geometry: Option<OriginalFieldGeometry>,
     ) -> Result<()> {
         let incoming_record =
             initial_delivery && map.entirely_original() && map.original_pieces().len() == 1;
@@ -3864,8 +4941,11 @@ impl FieldOriginRegistry {
                 Some(Arc::clone(facts))
             } else if initial_delivery {
                 let facts = Arc::new(OriginalFieldFacts {
+                    exclusive,
                     key: key.clone(),
                     current: field.normalization_input_work()?.current,
+                    context: OriginalFieldContext::for_field(field),
+                    geometry,
                 });
                 self.original_facts.insert(key, Arc::clone(&facts));
                 Some(facts)
@@ -4280,10 +5360,154 @@ struct WrittenHyperlinkOpening {
     declaration: Option<std::ops::Range<usize>>,
 }
 
+#[derive(Clone, Copy, Debug)]
+pub(crate) enum OutputOutcomeMode {
+    Legacy,
+    Classified,
+}
+
+#[derive(Debug)]
+enum NormalizedWriteRefusal {
+    Io(Arc<std::io::Error>),
+    InvalidValue(String),
+}
+
+impl std::fmt::Display for NormalizedWriteRefusal {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::Io(old) => std::fmt::Display::fmt(old, f),
+            Self::InvalidValue(message) => f.write_str(message),
+        }
+    }
+}
+
+impl std::error::Error for NormalizedWriteRefusal {}
+
+#[derive(Debug)]
+pub(crate) enum SourceCopyFailure {
+    NormalizedWork(OxmlError),
+    Other(OxmlError),
+}
+
+impl SourceCopyFailure {
+    pub(crate) fn from_captured_write(error: OxmlError) -> Self {
+        match error {
+            OxmlError::Xml(error) => Self::from_xml_write(error),
+            OxmlError::Io(error) => Self::from_io_write(error),
+            error => Self::Other(error),
+        }
+    }
+
+    pub(crate) fn from_xml_write(error: quick_xml::Error) -> Self {
+        if let quick_xml::Error::Io(io) = &error
+            && let Some(refusal) = io
+                .get_ref()
+                .and_then(|e| e.downcast_ref::<NormalizedWriteRefusal>())
+        {
+            let old = match refusal {
+                NormalizedWriteRefusal::Io(old) => {
+                    OxmlError::Xml(quick_xml::Error::Io(Arc::clone(old)))
+                }
+                NormalizedWriteRefusal::InvalidValue(old) => OxmlError::InvalidValue(old.clone()),
+            };
+            return Self::NormalizedWork(old);
+        }
+        Self::Other(OxmlError::Xml(error))
+    }
+
+    pub(crate) fn from_io_write(error: std::io::Error) -> Self {
+        match error.downcast::<NormalizedWriteRefusal>() {
+            Ok(NormalizedWriteRefusal::Io(old)) => Self::NormalizedWork(OxmlError::Io(
+                Arc::try_unwrap(old)
+                    .expect("the direct private producer owns its original I/O error"),
+            )),
+            Ok(NormalizedWriteRefusal::InvalidValue(old)) => {
+                Self::NormalizedWork(OxmlError::InvalidValue(old))
+            }
+            Err(other) => Self::Other(OxmlError::Io(other)),
+        }
+    }
+
+    fn carry_io_write(error: std::io::Error) -> Self {
+        if error
+            .get_ref()
+            .is_some_and(|cause| cause.is::<NormalizedWriteRefusal>())
+        {
+            return Self::NormalizedWork(OxmlError::Io(error));
+        }
+        Self::Other(OxmlError::Io(error))
+    }
+
+    fn at_writer_error(self, work: &WordOperationWork) -> Self {
+        match self {
+            Self::NormalizedWork(old) => Self::NormalizedWork(work.writer_error(old)),
+            Self::Other(old) => Self::Other(work.writer_error(old)),
+        }
+    }
+
+    fn into_private_writer_error(self, mode: OutputOutcomeMode) -> OxmlError {
+        match (self, mode) {
+            (
+                Self::NormalizedWork(OxmlError::InvalidValue(payload)),
+                OutputOutcomeMode::Classified,
+            ) => OxmlError::Io(std::io::Error::other(NormalizedWriteRefusal::InvalidValue(
+                payload,
+            ))),
+            // Preserve the marker from the actual concrete sink unchanged.
+            (Self::NormalizedWork(old) | Self::Other(old), OutputOutcomeMode::Classified) => old,
+            (failure, OutputOutcomeMode::Legacy) => failure.into_error(),
+        }
+    }
+
+    pub(crate) fn into_error(self) -> OxmlError {
+        match self {
+            Self::NormalizedWork(OxmlError::Io(io))
+                if io
+                    .get_ref()
+                    .is_some_and(|cause| cause.is::<NormalizedWriteRefusal>()) =>
+            {
+                match Self::from_io_write(io) {
+                    Self::NormalizedWork(old) | Self::Other(old) => old,
+                }
+            }
+            Self::Other(error) | Self::NormalizedWork(error) => error,
+        }
+    }
+
+    pub(crate) fn public_outcome<T>(result: std::result::Result<T, Self>) -> Result<Result<T>> {
+        match result {
+            Ok(value) => Ok(Ok(value)),
+            Err(failure @ Self::NormalizedWork(_)) => Ok(Err(failure.into_error())),
+            Err(Self::Other(error)) => Err(error),
+        }
+    }
+}
+
+impl From<OxmlError> for SourceCopyFailure {
+    fn from(error: OxmlError) -> Self {
+        Self::Other(error)
+    }
+}
+
+pub(crate) enum PublicationRefusal {
+    NormalizedWork,
+    Registry,
+}
+
+impl PublicationRefusal {
+    pub(crate) fn error(self, payload: OxmlError) -> SourceCopyFailure {
+        match self {
+            Self::NormalizedWork => SourceCopyFailure::NormalizedWork(payload),
+            Self::Registry => SourceCopyFailure::Other(payload),
+        }
+    }
+}
+
 /// One checked model ingress. Derived models never register another baseline.
 /// This is the model-source branch of the operation context, not original OPC
 /// correspondence. Original parser admission must supply its mapped branch.
 pub(crate) struct WordOperationWork {
+    writer_outcome: OutputOutcomeMode,
     ordered_namespace: Option<OrderedNamespaceCapture>,
     child_field_source: Option<(usize, FieldNames)>,
     detached_field_names: Option<(usize, usize, FieldNames)>,
@@ -4353,6 +5577,25 @@ pub(crate) struct TemplateWordEvent {
     pub(crate) decoded: std::ops::Range<usize>,
 }
 
+#[derive(Debug)]
+struct TemplateFieldReceipt {
+    anchor: std::sync::Weak<crate::document::WordOperationIdentity>,
+    serial: Option<usize>,
+    note_read: Option<std::sync::Weak<()>>,
+}
+
+impl Clone for TemplateFieldReceipt {
+    fn clone(&self) -> Self {
+        // The existing template identity can be replayed by its established
+        // consumers. Only the actual live returned Field keeps the note role.
+        Self {
+            anchor: self.anchor.clone(),
+            serial: self.serial,
+            note_read: None,
+        }
+    }
+}
+
 struct TemplatePreparedFieldFact {
     frozen: usize,
     scalar: bool,
@@ -4393,7 +5636,16 @@ impl Drop for TemplateScalarLease<'_> {
     }
 }
 
+type ReadProducerSite = (
+    std::sync::Weak<crate::document::WordOperationIdentity>,
+    std::sync::Weak<std::sync::Mutex<crate::document::WordPublicationCoverage>>,
+    std::sync::Weak<()>,
+);
+
 pub(crate) struct TemplateWordCapture {
+    writer_outcome: OutputOutcomeMode,
+    read_producer: Option<ReadProducerSite>,
+    scalar_texts: std::collections::HashMap<usize, Arc<OriginalFieldFacts>>,
     note_drawing_bindings: bool,
     text_origins: Arc<std::collections::HashMap<usize, (TemplateWordOrigin, usize)>>,
     produced_texts: std::collections::HashMap<usize, TemplateScalarOrigin>,
@@ -4445,11 +5697,13 @@ impl TemplateWordCapture {
 
 pub(crate) struct TemplateWordWriterLease<'a> {
     previous: Option<Arc<std::sync::Mutex<TemplateWordCapture>>>,
+    previous_outcome: OutputOutcomeMode,
     pub(crate) work: &'a mut WordOperationWork,
 }
 impl Drop for TemplateWordWriterLease<'_> {
     fn drop(&mut self) {
         self.work.template_word_capture = self.previous.take();
+        self.work.select_writer_outcome(self.previous_outcome);
     }
 }
 
@@ -4625,7 +5879,7 @@ impl Drop for TemplateTextCloneLease<'_> {
 struct TemplateProducedText {
     run: usize,
     content: usize,
-    origin: TemplateScalarOrigin,
+    origin: Option<TemplateScalarOrigin>,
 }
 
 /// Only positively proved direct run slots are emitted by the replacement
@@ -4635,32 +5889,38 @@ struct TemplateProducedText {
 struct TemplateParagraphTextLease<'a> {
     _paragraph: &'a CT_P,
     previous: Vec<(usize, Option<TemplateScalarOrigin>)>,
+    scalar_previous: Vec<(usize, Option<Arc<OriginalFieldFacts>>)>,
     capture: Arc<std::sync::Mutex<TemplateWordCapture>>,
 }
 impl<'a> TemplateParagraphTextLease<'a> {
     fn new(
         paragraph: &'a CT_P,
         produced: Vec<TemplateProducedText>,
+        owner: Option<Arc<OriginalFieldFacts>>,
         capture: Option<&Arc<std::sync::Mutex<TemplateWordCapture>>>,
     ) -> Option<Self> {
         let capture = capture?;
+        let mut facts = capture.lock().expect("Word text capture poisoned");
         let mut previous = Vec::new();
+        let mut scalar_previous = Vec::new();
         for fact in produced {
             if let Some(run) = paragraph.runs.get(fact.run)
                 && let Some(RunContent::Text(text)) = run.content.get(fact.content)
             {
-                let key = std::ptr::from_ref(text) as usize;
-                let prior = capture
-                    .lock()
-                    .expect("Word text capture poisoned")
-                    .produced_texts
-                    .insert(key, fact.origin);
-                previous.push((key, prior));
+                let key = std::ptr::from_ref(text).addr();
+                if let Some(origin) = fact.origin {
+                    previous.push((key, facts.produced_texts.insert(key, origin)));
+                }
+                if let Some(owner) = &owner {
+                    scalar_previous.push((key, facts.scalar_texts.insert(key, Arc::clone(owner))));
+                }
             }
         }
+        drop(facts);
         Some(Self {
             _paragraph: paragraph,
             previous,
+            scalar_previous,
             capture: Arc::clone(capture),
         })
     }
@@ -4676,6 +5936,13 @@ impl Drop for TemplateParagraphTextLease<'_> {
                 capture.produced_texts.insert(key, origin);
             } else {
                 capture.produced_texts.remove(&key);
+            }
+        }
+        for (key, previous) in self.scalar_previous.drain(..).rev() {
+            if let Some(owner) = previous {
+                capture.scalar_texts.insert(key, owner);
+            } else {
+                capture.scalar_texts.remove(&key);
             }
         }
     }
@@ -4752,7 +6019,164 @@ impl Drop for WordPayloadTransport<'_> {
     }
 }
 
+#[cfg(test)]
+thread_local! {
+    pub(crate) static FIELD_SCALAR_OUTPUT_BYTES: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+
+struct ScalarDemandRange {
+    range: RetainedRevisionRange,
+    facts: Arc<OriginalFieldFacts>,
+}
+
+struct ScalarDemandTransport<'a> {
+    _bytes: &'a [u8],
+    previous: Option<ScalarDemandRange>,
+    output: Arc<std::sync::Mutex<NormalizedOutputWork>>,
+}
+
+impl<'a> ScalarDemandTransport<'a> {
+    fn new(
+        bytes: &'a [u8],
+        owner: &Arc<OriginalFieldFacts>,
+        output: &Arc<std::sync::Mutex<NormalizedOutputWork>>,
+    ) -> Result<Self> {
+        let start = bytes.as_ptr().addr();
+        let end = start
+            .checked_add(bytes.len())
+            .ok_or_else(|| OxmlError::InvalidValue("Field scalar range overflow".into()))?;
+        let previous = output
+            .lock()
+            .expect("normalization ledger poisoned")
+            .scalar_demand
+            .replace(ScalarDemandRange {
+                range: RetainedRevisionRange { next: start, end },
+                facts: Arc::clone(owner),
+            });
+        Ok(Self {
+            _bytes: bytes,
+            previous,
+            output: Arc::clone(output),
+        })
+    }
+}
+
+impl Drop for ScalarDemandTransport<'_> {
+    fn drop(&mut self) {
+        self.output
+            .lock()
+            .expect("normalization ledger poisoned")
+            .scalar_demand = self.previous.take();
+    }
+}
+
+pub(crate) enum SourceCopyReservation {
+    OldAlreadyReserved(Option<ProducerMetadataFailure>),
+    Qualified(PreparedSourceCopy),
+}
+
+pub(crate) struct PreparedSourceCopy {
+    added: usize,
+    constructor_allowance: usize,
+    removed: HashSet<(usize, usize)>,
+    updates: Vec<(usize, usize, usize)>,
+    demand: usize,
+    unknown: usize,
+    active: Option<usize>,
+    changes: Vec<CopyBalanceChange>,
+    segments: Vec<(usize, usize, usize)>,
+    gate: SourceCopyGate,
+}
+
+struct CopyBalanceChange {
+    key: OriginalFieldKey,
+    before: usize,
+    earned: usize,
+    remaining: usize,
+}
+
+#[derive(Default)]
+struct SourceCopyGate {
+    output: Option<Arc<std::sync::Mutex<NormalizedOutputWork>>>,
+}
+
+impl Drop for SourceCopyGate {
+    fn drop(&mut self) {
+        if let Some(output) = &self.output {
+            output
+                .lock()
+                .expect("normalization ledger poisoned")
+                .source_copy_prepared = false;
+        }
+    }
+}
+
+impl PreparedSourceCopy {
+    fn check_budget(
+        &mut self,
+        output: &mut NormalizedOutputWork,
+    ) -> std::result::Result<(usize, usize), SourceCopyFailure> {
+        let work_refusal = || {
+            SourceCopyFailure::NormalizedWork(OxmlError::InvalidValue(
+                "normalized result exceeds its preflight source work".into(),
+            ))
+        };
+        if output.refused {
+            return Err(work_refusal());
+        }
+        let overflow =
+            || OxmlError::InvalidValue("normalization affected-source work overflow".into());
+        let mut allowance = output
+            .allowance
+            .checked_add(self.added)
+            .ok_or_else(overflow)?;
+        let Some(emitted) = output.emitted.checked_add(self.demand) else {
+            output.refused = true;
+            return Err(work_refusal());
+        };
+        let Some(mut base) = allowance
+            .saturating_sub(output.emitted)
+            .checked_sub(self.unknown)
+        else {
+            output.refused = true;
+            return Err(work_refusal());
+        };
+        debug_assert_eq!(self.active, output.active_original_part);
+        for change in &mut self.changes {
+            debug_assert_eq!(
+                output
+                    .field_copy_balances
+                    .get(&change.key)
+                    .copied()
+                    .unwrap_or(0),
+                change.before
+            );
+            change.remaining = change.before + change.earned;
+        }
+        for &(_, owner, demand) in &self.segments {
+            let base_paid = base.min(demand);
+            base -= base_paid;
+            let paid = demand - base_paid;
+            let Some(held) = self.changes[owner].remaining.checked_sub(paid) else {
+                output.refused = true;
+                return Err(work_refusal());
+            };
+            self.changes[owner].remaining = held;
+            allowance = allowance.checked_add(paid).ok_or_else(overflow)?;
+        }
+        if emitted > allowance {
+            output.refused = true;
+            return Err(work_refusal());
+        }
+        Ok((allowance, emitted))
+    }
+}
+
 struct NormalizedOutputWork {
+    source_copy_prepared: bool,
+    scalar_demand: Option<ScalarDemandRange>,
+    field_copy_balances: std::collections::HashMap<OriginalFieldKey, usize>,
+    active_original_part: Option<usize>,
     property_validation_reads: usize,
     property_validation_bytes: usize,
     allowance: usize,
@@ -4768,6 +6192,37 @@ struct NormalizedOutputWork {
     mapped_final_writer: Option<usize>,
     word_payload: Option<WordPayloadRange>,
     publication_field: bool,
+}
+
+impl NormalizedOutputWork {
+    fn scalar_credit(&self, emitted: usize, facts: Option<&OriginalFieldFacts>) -> Option<usize> {
+        let needed = emitted.saturating_sub(self.allowance);
+        if needed == 0 {
+            return Some(0);
+        }
+        let facts = facts?;
+        let active = self.active_original_part?;
+        (!self.refused
+            && !self.source_copy_prepared
+            && facts
+                .key
+                .physical
+                .iter()
+                .all(|(part, _, _)| *part == active)
+            && self
+                .field_copy_balances
+                .get(&facts.key)
+                .is_some_and(|held| *held >= needed))
+        .then_some(needed)
+    }
+
+    fn debit_scalar(&mut self, facts: &OriginalFieldFacts, credit: usize) {
+        *self
+            .field_copy_balances
+            .get_mut(&facts.key)
+            .expect("selected scalar balance") -= credit;
+        self.allowance += credit;
+    }
 }
 
 struct FieldPublicationLease {
@@ -5035,6 +6490,7 @@ impl Drop for NewFieldEmission {
 
 /// Actual normalized XML bytes, distinct from unchanged captured transport.
 pub(crate) struct NormalizedWordOutput {
+    output_outcome: OutputOutcomeMode,
     bytes: Vec<u8>,
     namespace_position: Option<Arc<std::sync::atomic::AtomicUsize>>,
     source_map: crate::document::WordSourceMap,
@@ -5047,6 +6503,10 @@ pub(crate) struct NormalizedWordOutput {
 }
 
 impl NormalizedWordOutput {
+    pub(crate) fn select_outcome(&mut self, mode: OutputOutcomeMode) {
+        self.output_outcome = mode;
+    }
+
     pub(crate) fn into_word_parts(
         mut self,
     ) -> (
@@ -5087,13 +6547,25 @@ impl std::io::Write for NormalizedWordOutput {
             } else {
                 bytes.len()
             });
-        if local.is_none_or(|n| self.local_limit.is_some_and(|limit| n > limit))
-            || aggregate.is_none_or(|n| n > work.allowance)
+        let scalar = {
+            work.scalar_demand
+                .as_ref()
+                .filter(|selected| {
+                    start == selected.range.next && end.is_some_and(|end| end <= selected.range.end)
+                })
+                .map(|selected| Arc::clone(&selected.facts))
+        };
+        let credit = aggregate.and_then(|emitted| work.scalar_credit(emitted, scalar.as_deref()));
+        if local.is_none_or(|n| self.local_limit.is_some_and(|limit| n > limit)) || credit.is_none()
         {
             work.refused = true;
-            return Err(std::io::Error::other(
-                "normalized result exceeds its preflight source work",
-            ));
+            let old = std::io::Error::other("normalized result exceeds its preflight source work");
+            return Err(match self.output_outcome {
+                OutputOutcomeMode::Legacy => old,
+                OutputOutcomeMode::Classified => {
+                    std::io::Error::other(NormalizedWriteRefusal::Io(Arc::new(old)))
+                }
+            });
         }
         let mapped = work
             .mapped_transport
@@ -5154,6 +6626,10 @@ impl std::io::Write for NormalizedWordOutput {
             }
             payload.next = end.expect("checked Word payload range");
         }
+        if let Some(owner) = &scalar {
+            map.producers
+                .note_scalar_write(0..bytes.len(), Arc::clone(owner));
+        }
         if work.publication_field {
             map.mark_field_publication();
         }
@@ -5163,6 +6639,19 @@ impl std::io::Write for NormalizedWordOutput {
         self.bytes.extend_from_slice(bytes);
         if let Some(position) = &self.namespace_position {
             position.store(self.bytes.len(), std::sync::atomic::Ordering::Relaxed);
+        }
+        if let Some(scalar) = scalar {
+            #[cfg(test)]
+            FIELD_SCALAR_OUTPUT_BYTES.set(FIELD_SCALAR_OUTPUT_BYTES.get() + bytes.len());
+            let credit = credit.expect("checked scalar work");
+            if credit != 0 {
+                work.debit_scalar(&scalar, credit);
+            }
+            work.scalar_demand
+                .as_mut()
+                .expect("selected scalar range")
+                .range
+                .next = end.expect("checked scalar range");
         }
         work.emitted = aggregate.expect("checked output sum");
         if prepaid {
@@ -5190,8 +6679,40 @@ impl WordOperationWork {
         Self::model_fields(vec![root])
     }
 
+    pub(crate) fn select_writer_outcome(&mut self, mode: OutputOutcomeMode) {
+        self.writer_outcome = mode;
+        if let Some(capture) = &self.template_word_capture {
+            capture
+                .lock()
+                .expect("Word text capture poisoned")
+                .writer_outcome = mode;
+        }
+    }
+
+    pub(crate) fn scoped_writer_outcome(
+        &mut self,
+        mode: OutputOutcomeMode,
+    ) -> TemplateWordWriterLease<'_> {
+        let previous_outcome = self.writer_outcome;
+        let previous = self.template_word_capture.clone();
+        self.select_writer_outcome(mode);
+        TemplateWordWriterLease {
+            previous,
+            previous_outcome,
+            work: self,
+        }
+    }
+
+    pub(crate) fn enter_template_story(&self, part: Option<usize>) {
+        self.normalized_output
+            .lock()
+            .expect("normalization ledger poisoned")
+            .active_original_part = part;
+    }
+
     pub(crate) fn empty() -> Self {
         Self {
+            writer_outcome: OutputOutcomeMode::Legacy,
             ordered_namespace: None,
             child_field_source: None,
             detached_field_names: None,
@@ -5213,6 +6734,10 @@ impl WordOperationWork {
             template_word_capture: None,
             template_field_registry: None,
             normalized_output: Arc::new(std::sync::Mutex::new(NormalizedOutputWork {
+                source_copy_prepared: false,
+                scalar_demand: None,
+                field_copy_balances: Default::default(),
+                active_original_part: None,
                 property_validation_reads: 0,
                 property_validation_bytes: 0,
                 allowance: 0,
@@ -5328,10 +6853,12 @@ impl WordOperationWork {
         datums: &[(usize, usize)],
     ) -> Result<()> {
         let selected_fields = !pending.is_empty();
-        if self.resource_refused() {
-            return Err(OxmlError::InvalidValue(
-                "normalized result exceeds its preflight source work".into(),
-            ));
+        if let Some(cause) = self.publication_refusal() {
+            return Err(cause
+                .error(OxmlError::InvalidValue(
+                    "normalized result exceeds its preflight source work".into(),
+                ))
+                .into_private_writer_error(self.writer_outcome));
         }
         let mut event_keys = HashSet::new();
         let mut selected_datums = HashSet::new();
@@ -5487,16 +7014,38 @@ impl WordOperationWork {
 
     /// Select only original physical Field bytes reached by this actual copy.
     /// Discovery and semantic-current input membership stay unchanged.
-    pub(crate) fn reserve_source_publication_copy(
+    pub(crate) fn reserve_source_publication_copy_classified(
         &mut self,
         map: &crate::document::WordSourceMap,
         fields: &[std::ops::Range<usize>],
         bytes: usize,
-    ) -> Result<()> {
-        if self.resource_refused() {
-            return Err(OxmlError::InvalidValue(
+    ) -> std::result::Result<(), SourceCopyFailure> {
+        self.reserve_funded_source_copy(map, fields, bytes, &mut FieldCopyEvidence::default(), None)
+    }
+
+    pub(crate) fn reserve_funded_source_copy(
+        &mut self,
+        map: &crate::document::WordSourceMap,
+        fields: &[std::ops::Range<usize>],
+        bytes: usize,
+        evidence: &mut FieldCopyEvidence,
+        destination: Option<(&mut Vec<u8>, &[&[u8]])>,
+    ) -> std::result::Result<(), SourceCopyFailure> {
+        let prepared = self.prepare_source_publication_copy(map, fields, bytes, evidence)?;
+        self.complete_source_publication_copy(prepared, evidence, destination)
+    }
+
+    pub(crate) fn prepare_source_publication_copy(
+        &mut self,
+        map: &crate::document::WordSourceMap,
+        fields: &[std::ops::Range<usize>],
+        bytes: usize,
+        evidence: &mut FieldCopyEvidence,
+    ) -> std::result::Result<SourceCopyReservation, SourceCopyFailure> {
+        if let Some(cause) = self.publication_refusal() {
+            return Err(cause.error(OxmlError::InvalidValue(
                 "normalized result exceeds its preflight source work".into(),
-            ));
+            )));
         }
         let mut physical = Vec::new();
         for range in fields {
@@ -5509,31 +7058,256 @@ impl WordOperationWork {
             .constructor_allowance
             .checked_add(added)
             .ok_or_else(overflow)?;
-        let mut output = self
+        let ledger = Arc::clone(&self.normalized_output);
+        let mut output = ledger.lock().expect("normalization ledger poisoned");
+        assert!(
+            !output.source_copy_prepared,
+            "only one actual source copy is prepared at a time"
+        );
+        if output.refused {
+            return Err(SourceCopyFailure::NormalizedWork(OxmlError::InvalidValue(
+                "normalized result exceeds its preflight source work".into(),
+            )));
+        }
+        let active = output.active_original_part;
+        evidence.rows.retain(|row| {
+            row.installed
+                || active.is_some_and(|part| {
+                    row.facts
+                        .key
+                        .physical
+                        .iter()
+                        .all(|(owner, _, _)| *owner == part)
+                })
+        });
+        let mut changes = Vec::<CopyBalanceChange>::new();
+        let mut owners = std::collections::HashMap::<&OriginalFieldKey, usize>::new();
+        let mut segments = Vec::<(usize, usize, usize)>::new();
+        let mut unknown = bytes;
+        let mut fault = evidence.pending;
+        if let Some(part) = output.active_original_part {
+            evidence
+                .rows
+                .sort_unstable_by_key(|row| (row.output.start, row.output.end));
+            let mut previous = 0;
+            for (index, row) in evidence.rows.iter().enumerate() {
+                if fault.is_some() {
+                    break;
+                }
+                let key = &row.facts.key;
+                let overlaps_previous = row.output.start < previous;
+                previous = previous.max(row.output.end);
+                if row.output.is_empty()
+                    || overlaps_previous
+                    || evidence
+                        .rows
+                        .get(index + 1)
+                        .is_some_and(|next| next.output.start < row.output.end)
+                    || !key.physical.iter().all(|(owner, _, _)| *owner == part)
+                    || !fields
+                        .get(fields.partition_point(|field| field.end <= row.output.start))
+                        .is_some_and(|field| {
+                            field.start <= row.output.start && row.output.end <= field.end
+                        })
+                {
+                    continue;
+                }
+                let Some(rest) = unknown.checked_sub(row.output.len()) else {
+                    fault = Some(ProducerMetadataFailure::Size);
+                    break;
+                };
+                let grant = if row.offset == 0 && row.output.len() == row.full_len {
+                    row.contribution.expect("measured Field image")
+                } else {
+                    0
+                };
+                // Stage one balance per owner and keep each demand in actual
+                // physical order. A repeated occurrence can earn again.
+                let owner = if let Some(&index) = owners.get(key) {
+                    index
+                } else {
+                    let mut physical = Vec::new();
+                    if changes.try_reserve(1).is_err()
+                        || owners.try_reserve(1).is_err()
+                        || physical.try_reserve_exact(key.physical.len()).is_err()
+                    {
+                        fault = Some(ProducerMetadataFailure::Allocation);
+                        break;
+                    }
+                    physical.extend_from_slice(&key.physical);
+                    let balance = output.field_copy_balances.get(key).copied().unwrap_or(0);
+                    changes.push(CopyBalanceChange {
+                        key: OriginalFieldKey {
+                            physical,
+                            marker: key.marker,
+                        },
+                        before: balance,
+                        earned: 0,
+                        remaining: 0,
+                    });
+                    let index = changes.len() - 1;
+                    owners.insert(key, index);
+                    index
+                };
+                let change = &mut changes[owner];
+                let earned = change.earned.checked_add(grant);
+                let Some(earned) =
+                    earned.filter(|earned| change.before.checked_add(*earned).is_some())
+                else {
+                    fault = Some(ProducerMetadataFailure::Size);
+                    break;
+                };
+                if segments.try_reserve(1).is_err() {
+                    fault = Some(ProducerMetadataFailure::Allocation);
+                    break;
+                }
+                change.earned = earned;
+                segments.push((index, owner, row.output.len()));
+                unknown = rest;
+            }
+        }
+        drop(owners);
+        if fault.is_none() {
+            let absent = changes
+                .iter()
+                .filter(|change| !output.field_copy_balances.contains_key(&change.key))
+                .count();
+            if output.field_copy_balances.try_reserve(absent).is_err() {
+                fault = Some(ProducerMetadataFailure::Allocation);
+            }
+        }
+        if fault.is_some() {
+            changes.clear();
+            segments.clear();
+            unknown = bytes;
+        }
+        let mut prepared = PreparedSourceCopy {
+            added,
+            constructor_allowance,
+            removed,
+            updates,
+            demand: bytes,
+            unknown,
+            active,
+            changes,
+            segments,
+            gate: SourceCopyGate::default(),
+        };
+        let budget = prepared.check_budget(&mut output)?;
+        if prepared.segments.is_empty() {
+            self.commit_source_work(prepared, budget, &mut output);
+            return Ok(SourceCopyReservation::OldAlreadyReserved(fault));
+        }
+        output.source_copy_prepared = true;
+        prepared.gate.output = Some(Arc::clone(&ledger));
+        Ok(SourceCopyReservation::Qualified(prepared))
+    }
+
+    pub(crate) fn complete_source_publication_copy(
+        &mut self,
+        reservation: SourceCopyReservation,
+        evidence: &mut FieldCopyEvidence,
+        destination: Option<(&mut Vec<u8>, &[&[u8]])>,
+    ) -> std::result::Result<(), SourceCopyFailure> {
+        let fill = move || {
+            if let Some((bytes, chunks)) = destination {
+                debug_assert!(bytes.is_empty());
+                debug_assert!(
+                    chunks.iter().map(|chunk| chunk.len()).sum::<usize>() <= bytes.capacity()
+                );
+                for chunk in chunks {
+                    bytes.extend_from_slice(chunk);
+                }
+            }
+        };
+        match reservation {
+            SourceCopyReservation::OldAlreadyReserved(Some(failure)) => {
+                Err(failure.into_error().into())
+            }
+            SourceCopyReservation::OldAlreadyReserved(None) => {
+                fill();
+                Ok(())
+            }
+            SourceCopyReservation::Qualified(mut prepared) => {
+                let ledger = Arc::clone(&self.normalized_output);
+                let mut output = ledger.lock().expect("normalization ledger poisoned");
+                let budget = prepared.check_budget(&mut output)?;
+                let mut admitted = prepared
+                    .segments
+                    .iter()
+                    .map(|(index, _, _)| *index)
+                    .peekable();
+                let mut index = 0;
+                evidence.rows.retain_mut(|row| {
+                    let keep = admitted.next_if_eq(&index).is_some() || row.installed;
+                    row.installed = keep;
+                    index += 1;
+                    keep
+                });
+                prepared.gate.output.take();
+                output.source_copy_prepared = false;
+                self.commit_source_work(prepared, budget, &mut output);
+                fill();
+                Ok(())
+            }
+        }
+    }
+
+    fn commit_source_work(
+        &mut self,
+        prepared: PreparedSourceCopy,
+        (allowance, emitted): (usize, usize),
+        output: &mut NormalizedOutputWork,
+    ) {
+        for key in prepared.removed {
+            self.original_source_ranges.remove(&key);
+        }
+        for (part, start, end) in prepared.updates {
+            self.original_source_ranges.insert((part, start), end);
+        }
+        self.constructor_allowance = prepared.constructor_allowance;
+        output.allowance = allowance;
+        output.emitted = emitted;
+        for change in prepared.changes {
+            output
+                .field_copy_balances
+                .insert(change.key, change.remaining);
+        }
+    }
+
+    #[cfg(test)]
+    pub(crate) fn test_emit_current_scalar(
+        &self,
+        field: &Field,
+    ) -> std::result::Result<Vec<u8>, SourceCopyFailure> {
+        let facts = self
+            .field_owned_scalar_facts(field)
+            .expect("actual scoped read Field");
+        let emission = self.field_xml_emission();
+        let (output, _lease) =
+            emission.new_source_record_output_classified(OutputOutcomeMode::Classified);
+        let mut writer = Writer::new(output);
+        emission.write_owned_text(&mut writer, &field.cached_result, None, Some(&facts))?;
+        Ok(writer.into_inner().into_mapped_parts().0)
+    }
+
+    #[cfg(test)]
+    pub(crate) fn test_field_output(&self) -> (usize, usize, bool) {
+        let output = self
             .normalized_output
             .lock()
             .expect("normalization ledger poisoned");
-        let allowance = output.allowance.checked_add(added).ok_or_else(overflow)?;
-        let Some(emitted) = output
-            .emitted
-            .checked_add(bytes)
-            .filter(|emitted| *emitted <= allowance)
-        else {
-            output.refused = true;
-            return Err(OxmlError::InvalidValue(
-                "normalized result exceeds its preflight source work".into(),
-            ));
-        };
-        for key in removed {
-            self.original_source_ranges.remove(&key);
-        }
-        for (part, start, end) in updates {
-            self.original_source_ranges.insert((part, start), end);
-        }
-        self.constructor_allowance = constructor_allowance;
-        output.allowance = allowance;
-        output.emitted = emitted;
-        Ok(())
+        (output.allowance, output.emitted, output.refused)
+    }
+
+    #[cfg(test)]
+    pub(crate) fn test_field_copy_balance(&self) -> usize {
+        self.normalized_output
+            .lock()
+            .expect("normalization ledger poisoned")
+            .field_copy_balances
+            .values()
+            .sum()
     }
 
     /// Register only formatting positively selected from the frozen current
@@ -5607,23 +7381,51 @@ impl WordOperationWork {
             return Ok(reserved);
         }
         self.resource_refused = true;
-        Err(OxmlError::InvalidValue(
+        Err(SourceCopyFailure::NormalizedWork(OxmlError::InvalidValue(
             "normalized result exceeds its preflight source work".into(),
         ))
+        .into_private_writer_error(self.writer_outcome))
+    }
+
+    pub(crate) fn check_mapped_source_failure(&self) -> Result<()> {
+        if let Some(error) = self
+            .field_origins
+            .lock()
+            .expect("field origin registry poisoned")
+            .source_resource_failure()
+        {
+            return Err(error);
+        }
+        if let Some(cause) = self.publication_refusal() {
+            let old = self.writer_error(OxmlError::InvalidValue(
+                "mapped source resource admission refused".into(),
+            ));
+            return Err(cause
+                .error(old)
+                .into_private_writer_error(self.writer_outcome));
+        }
+        Ok(())
     }
 
     pub(crate) fn resource_refused(&self) -> bool {
-        self.resource_refused
+        self.publication_refusal().is_some()
+    }
+
+    pub(crate) fn publication_refusal(&self) -> Option<PublicationRefusal> {
+        if self.resource_refused
             || self
                 .normalized_output
                 .lock()
                 .expect("normalization ledger poisoned")
                 .refused
-            || self
-                .field_origins
-                .lock()
-                .expect("field origin registry poisoned")
-                .source_resource_refused
+        {
+            return Some(PublicationRefusal::NormalizedWork);
+        }
+        self.field_origins
+            .lock()
+            .expect("field origin registry poisoned")
+            .source_resource_refused
+            .then_some(PublicationRefusal::Registry)
     }
 
     pub(crate) fn retained_revision_transport<'a>(
@@ -5648,8 +7450,18 @@ impl WordOperationWork {
         })
     }
 
+    #[cfg(test)]
     fn normalized_output(&self, local_limit: Option<usize>) -> NormalizedWordOutput {
+        self.normalized_output_classified(local_limit, OutputOutcomeMode::Legacy)
+    }
+
+    fn normalized_output_classified(
+        &self,
+        local_limit: Option<usize>,
+        output_outcome: OutputOutcomeMode,
+    ) -> NormalizedWordOutput {
         NormalizedWordOutput {
+            output_outcome,
             bytes: Vec::new(),
             namespace_position: None,
             source_map: crate::document::WordSourceMap::generated(0),
@@ -5840,7 +7652,14 @@ impl WordOperationWork {
     }
 
     pub(crate) fn model_source_output(&self) -> NormalizedWordOutput {
-        let mut output = self.normalized_output(None);
+        self.model_source_output_classified(self.writer_outcome)
+    }
+
+    pub(crate) fn model_source_output_classified(
+        &self,
+        mode: OutputOutcomeMode,
+    ) -> NormalizedWordOutput {
+        let mut output = self.normalized_output_classified(None, mode);
         output.field_only = true;
         output
     }
@@ -5925,6 +7744,9 @@ impl WordOperationWork {
             }
         }
         let capture = Arc::new(std::sync::Mutex::new(TemplateWordCapture {
+            writer_outcome: self.writer_outcome,
+            read_producer: None,
+            scalar_texts: Default::default(),
             note_drawing_bindings: false,
             fields: Arc::new(fields),
             receipts: Arc::new(std::sync::Mutex::new(receipts)),
@@ -5951,6 +7773,7 @@ impl WordOperationWork {
         let previous = self.template_word_capture.replace(capture);
         Ok(TemplateWordWriterLease {
             previous,
+            previous_outcome: self.writer_outcome,
             work: self,
         })
     }
@@ -6041,6 +7864,50 @@ impl WordOperationWork {
         Ok(lease)
     }
 
+    pub(crate) fn bind_scalar_note_reader(
+        &mut self,
+        operation: &Arc<crate::document::WordOperationIdentity>,
+        collector: &Arc<std::sync::Mutex<crate::document::WordPublicationCoverage>>,
+        installation: Option<&Arc<()>>,
+    ) {
+        let mut capture = self
+            .template_word_capture
+            .as_ref()
+            .expect("actual scoped note writer")
+            .lock()
+            .expect("Word text capture poisoned");
+        capture.read_producer = installation.map(|installation| {
+            (
+                Arc::downgrade(operation),
+                Arc::downgrade(collector),
+                Arc::downgrade(installation),
+            )
+        });
+    }
+
+    fn field_owned_scalar_facts(&self, field: &Field) -> Option<Arc<OriginalFieldFacts>> {
+        let row = FieldProducerOrigin::direct(field)?;
+        let capture = self
+            .template_word_capture
+            .as_ref()?
+            .lock()
+            .expect("Word text capture poisoned");
+        let (operation, collector, installation) = capture.read_producer.as_ref()?;
+        if !field.is_note_read_occurrence(installation)
+            || !std::sync::Weak::ptr_eq(operation, &row.witness.operation)
+            || !std::sync::Weak::ptr_eq(collector, &row.witness.collector)
+        {
+            return None;
+        }
+        drop(capture);
+        let facts = self
+            .field_origins
+            .lock()
+            .expect("field origin registry poisoned")
+            .original_for(field)?;
+        Arc::ptr_eq(&facts, &row.witness.facts).then_some(facts)
+    }
+
     pub(crate) fn prepare_note_drawing_bindings(&mut self) {
         if let Some(capture) = &self.template_word_capture {
             capture
@@ -6064,13 +7931,33 @@ impl WordOperationWork {
         });
     }
 
+    pub(crate) fn issue_note_read_receipt(
+        field: &mut Field,
+        operation: &Arc<crate::document::WordOperationIdentity>,
+        installation: &Arc<()>,
+    ) {
+        if FieldProducerOrigin::direct(field).is_some() {
+            let receipt = field
+                .template_word_receipt
+                .get_or_insert_with(|| TemplateFieldReceipt {
+                    anchor: Arc::downgrade(operation),
+                    serial: None,
+                    note_read: None,
+                });
+            receipt.note_read = Some(Arc::downgrade(installation));
+        }
+    }
+
     fn template_receipt_fact(&self, field: &Field) -> Option<(usize, &TemplatePreparedFieldFact)> {
-        let (anchor, id) = field.template_word_receipt.as_ref()?;
+        let receipt = field.template_word_receipt.as_ref()?;
         let registry = self.template_field_registry.as_ref()?;
-        if !std::sync::Weak::ptr_eq(anchor, &registry.anchor) || anchor.strong_count() == 0 {
+        if !std::sync::Weak::ptr_eq(&receipt.anchor, &registry.anchor)
+            || receipt.anchor.strong_count() == 0
+        {
             return None;
         }
-        Some((*id, registry.facts.get(id)?))
+        let serial = receipt.serial?;
+        Some((serial, registry.facts.get(&serial)?))
     }
 
     // Only the actual operation-minted returned Field receipt can supply this
@@ -6133,7 +8020,11 @@ impl WordOperationWork {
         registry
             .facts
             .insert(next, TemplatePreparedFieldFact { frozen, scalar });
-        cloned.template_word_receipt = Some((registry.anchor.clone(), next));
+        cloned.template_word_receipt = Some(TemplateFieldReceipt {
+            anchor: registry.anchor.clone(),
+            serial: Some(next),
+            note_read: None,
+        });
         if scalar && let Some(capture) = &self.template_word_capture {
             let origin = capture
                 .lock()
@@ -6177,7 +8068,11 @@ impl WordOperationWork {
                 scalar: false,
             },
         );
-        field.template_word_receipt = Some((registry.anchor.clone(), next));
+        field.template_word_receipt = Some(TemplateFieldReceipt {
+            anchor: registry.anchor.clone(),
+            serial: Some(next),
+            note_read: None,
+        });
         Ok(())
     }
 
@@ -6244,6 +8139,7 @@ impl WordOperationWork {
             output,
             TemplateWordWriterLease {
                 previous,
+                previous_outcome: self.writer_outcome,
                 work: self,
             },
         )
@@ -6320,6 +8216,7 @@ impl WordOperationWork {
     pub(crate) fn field_xml_emission(&self) -> FieldXmlEmission {
         FieldXmlEmission {
             enabled: self.field_output_metric,
+            writer_outcome: self.writer_outcome,
             output: Arc::clone(&self.normalized_output),
             word_capture: self.template_word_capture.clone(),
         }
@@ -6327,25 +8224,34 @@ impl WordOperationWork {
 
     /// Actual copied Field ranges are output demand independently of whether
     /// another consumer has activated an input allowance. This grants no input.
+    #[cfg(test)]
     pub(crate) fn reserve_publication_copy(&self, bytes: usize) -> Result<()> {
+        self.reserve_publication_copy_classified(bytes)
+            .map_err(SourceCopyFailure::into_error)
+    }
+
+    pub(crate) fn reserve_publication_copy_classified(
+        &self,
+        bytes: usize,
+    ) -> std::result::Result<(), SourceCopyFailure> {
         let mut emission = self.field_xml_emission();
         emission.enabled = true;
-        emission.reserve_inner_xml(bytes)?;
+        emission.reserve_inner_xml_classified(bytes)?;
         Ok(())
     }
 
     /// Emit the finite import scalar through the existing full escape policy.
     /// The actual owner determines demand, never the global input-enabled flag.
-    pub(crate) fn produce_imported_xml(
+    pub(crate) fn produce_imported_xml_classified(
         &self,
         value: &str,
         escape: bool,
         field: bool,
-    ) -> Result<Vec<u8>> {
-        if self.resource_refused() {
-            return Err(self.writer_error(OxmlError::InvalidValue(
+    ) -> std::result::Result<Vec<u8>, SourceCopyFailure> {
+        if let Some(cause) = self.publication_refusal() {
+            return Err(cause.error(self.writer_error(OxmlError::InvalidValue(
                 "normalized result exceeds its preflight source work".into(),
-            )));
+            ))));
         }
         let length = if escape {
             escaped_source_len(value)?
@@ -6353,7 +8259,7 @@ impl WordOperationWork {
             value.len()
         };
         if field {
-            self.reserve_publication_copy(length)?;
+            self.reserve_publication_copy_classified(length)?;
         }
         let mut bytes = Vec::with_capacity(length);
         if escape {
@@ -6453,6 +8359,16 @@ enum ParsedFieldCache<'a> {
         paragraph: &'a CT_P,
         source_bytes: usize,
     },
+    MetricRuns {
+        runs: &'a [CT_R],
+        summaries: Option<&'a [ParsedFieldSummary]>,
+        current: &'a std::cell::Cell<Option<usize>>,
+    },
+    MetricOrdered {
+        paragraph: &'a CT_P,
+        source_bytes: usize,
+        current: &'a std::cell::Cell<Option<usize>>,
+    },
 }
 
 pub(crate) fn ordered_normalization_children(paragraph: &CT_P) -> Result<Vec<(&Field, usize)>> {
@@ -6542,8 +8458,16 @@ fn admit_initial_field_capture(
                 .inspect_err(&record)?;
         }
     }
+    let observed_current = match &cached {
+        ParsedFieldCache::MetricRuns { current, .. }
+        | ParsedFieldCache::MetricOrdered { current, .. } => Some(*current),
+        _ => None,
+    };
     match cached {
-        ParsedFieldCache::Runs { runs, summaries } => {
+        ParsedFieldCache::Runs { runs, summaries }
+        | ParsedFieldCache::MetricRuns {
+            runs, summaries, ..
+        } => {
             let mut summaries = summaries.map(|values| values.iter());
             for run in runs {
                 for content in &run.content {
@@ -6592,6 +8516,11 @@ fn admit_initial_field_capture(
         ParsedFieldCache::Ordered {
             paragraph,
             source_bytes,
+        }
+        | ParsedFieldCache::MetricOrdered {
+            paragraph,
+            source_bytes,
+            ..
         } => {
             result.affine.0 = result.affine.0.checked_add(source_bytes).ok_or_else(|| {
                 let error = OxmlError::InvalidValue(
@@ -6633,6 +8562,9 @@ fn admit_initial_field_capture(
             record(&error);
             error
         })?;
+    if let Some(observed) = observed_current {
+        observed.set(current);
+    }
     Ok(result)
 }
 
@@ -6741,6 +8673,7 @@ pub(crate) fn push_attribute_value(start: &mut BytesStart<'_>, name: &str, value
 /// The metadata-only Arc does not own a model or source buffer.
 pub(crate) struct FieldXmlEmission {
     enabled: bool,
+    writer_outcome: OutputOutcomeMode,
     output: Arc<std::sync::Mutex<NormalizedOutputWork>>,
     word_capture: Option<Arc<std::sync::Mutex<TemplateWordCapture>>>,
 }
@@ -6820,13 +8753,20 @@ impl FieldXmlRecord {
                         .lock()
                         .expect("normalization ledger poisoned")
                         .refused = true;
-                    return Err(std::io::Error::other(
+                    let old = std::io::Error::other(
                         "normalized result exceeds its preflight source work",
-                    )
+                    );
+                    return Err(match output.output_outcome {
+                        OutputOutcomeMode::Legacy => old,
+                        OutputOutcomeMode::Classified => {
+                            std::io::Error::other(NormalizedWriteRefusal::Io(Arc::new(old)))
+                        }
+                    }
                     .into());
                 }
                 let emission = FieldXmlEmission {
                     enabled: true,
+                    writer_outcome: output.output_outcome,
                     output: Arc::clone(&output.work),
                     word_capture: output.word_capture.clone(),
                 };
@@ -7034,8 +8974,22 @@ pub(crate) struct FieldXmlStart<'a, 'name> {
 
 impl<'a, 'name> FieldXmlStart<'a, 'name> {
     pub(crate) fn new(name: &'name str, emission: Option<&'a FieldXmlEmission>) -> Result<Self> {
+        Self::new_classified(name, emission, crate::text::OutputOutcomeMode::Legacy).map_err(
+            |failure| {
+                failure.into_private_writer_error(
+                    emission.map_or(OutputOutcomeMode::Legacy, FieldXmlEmission::writer_outcome),
+                )
+            },
+        )
+    }
+
+    pub(crate) fn new_classified(
+        name: &'name str,
+        emission: Option<&'a FieldXmlEmission>,
+        _output: crate::text::OutputOutcomeMode,
+    ) -> std::result::Result<Self, crate::text::SourceCopyFailure> {
         let prepaid = emission
-            .map(|value| value.reserve_inner_xml(name.len()))
+            .map(|value| value.reserve_inner_xml_classified(name.len()))
             .transpose()?
             .unwrap_or(false);
         Ok(Self {
@@ -7051,6 +9005,25 @@ impl<'a, 'name> FieldXmlStart<'a, 'name> {
         local: &str,
         emission: Option<&'a FieldXmlEmission>,
     ) -> Result<Self> {
+        Self::word_classified(
+            prefix,
+            local,
+            emission,
+            crate::text::OutputOutcomeMode::Legacy,
+        )
+        .map_err(|failure| {
+            failure.into_private_writer_error(
+                emission.map_or(OutputOutcomeMode::Legacy, FieldXmlEmission::writer_outcome),
+            )
+        })
+    }
+
+    pub(crate) fn word_classified(
+        prefix: &str,
+        local: &str,
+        emission: Option<&'a FieldXmlEmission>,
+        _output: crate::text::OutputOutcomeMode,
+    ) -> std::result::Result<Self, crate::text::SourceCopyFailure> {
         let reserved = prefix
             .len()
             .checked_add(1)
@@ -7059,7 +9032,7 @@ impl<'a, 'name> FieldXmlStart<'a, 'name> {
                 OxmlError::InvalidValue("normalized event QName length overflow".into())
             })?;
         let prepaid = emission
-            .map(|value| value.reserve_inner_xml(reserved))
+            .map(|value| value.reserve_inner_xml_classified(reserved))
             .transpose()?
             .unwrap_or(false);
         Ok(Self {
@@ -7075,6 +9048,25 @@ impl<'a, 'name> FieldXmlStart<'a, 'name> {
         local: &str,
         emission: Option<&'a FieldXmlEmission>,
     ) -> Result<(Self, String)> {
+        Self::planned_word_classified(
+            plan,
+            local,
+            emission,
+            crate::text::OutputOutcomeMode::Legacy,
+        )
+        .map_err(|failure| {
+            failure.into_private_writer_error(
+                emission.map_or(OutputOutcomeMode::Legacy, FieldXmlEmission::writer_outcome),
+            )
+        })
+    }
+
+    pub(crate) fn planned_word_classified(
+        plan: GeneratedWordName<'_>,
+        local: &str,
+        emission: Option<&'a FieldXmlEmission>,
+        _output: crate::text::OutputOutcomeMode,
+    ) -> std::result::Result<(Self, String), crate::text::SourceCopyFailure> {
         let length = plan
             .prefix_len()
             .checked_add(1)
@@ -7083,7 +9075,7 @@ impl<'a, 'name> FieldXmlStart<'a, 'name> {
                 OxmlError::InvalidValue("normalized event QName length overflow".into())
             })?;
         let prepaid = emission
-            .map(|value| value.reserve_inner_xml(length))
+            .map(|value| value.reserve_inner_xml_classified(length))
             .transpose()?
             .unwrap_or(false);
         let prefix = plan.render();
@@ -7104,6 +9096,22 @@ impl<'a, 'name> FieldXmlStart<'a, 'name> {
         local: &str,
         value: &str,
     ) -> Result<()> {
+        self.push_planned_word_classified(
+            plan,
+            local,
+            value,
+            crate::text::OutputOutcomeMode::Legacy,
+        )
+        .map_err(crate::text::SourceCopyFailure::into_error)
+    }
+
+    pub(crate) fn push_planned_word_classified(
+        &mut self,
+        plan: GeneratedWordName<'_>,
+        local: &str,
+        value: &str,
+        _output: crate::text::OutputOutcomeMode,
+    ) -> std::result::Result<(), crate::text::SourceCopyFailure> {
         let escaped = escaped_attribute_len(value)?;
         let length = plan
             .prefix_len()
@@ -7115,7 +9123,7 @@ impl<'a, 'name> FieldXmlStart<'a, 'name> {
                 OxmlError::InvalidValue("normalized planned attribute length overflow".into())
             })?;
         if let Some(emission) = self.emission {
-            emission.reserve_inner_xml(length)?;
+            emission.reserve_inner_xml_classified(length)?;
         }
         self.reserved = self.reserved.checked_add(length).ok_or_else(|| {
             OxmlError::InvalidValue("normalized event payload length overflow".into())
@@ -7130,6 +9138,20 @@ impl<'a, 'name> FieldXmlStart<'a, 'name> {
         plan: GeneratedWordName<'_>,
         namespace: &str,
     ) -> Result<()> {
+        self.push_planned_namespace_classified(
+            plan,
+            namespace,
+            crate::text::OutputOutcomeMode::Legacy,
+        )
+        .map_err(crate::text::SourceCopyFailure::into_error)
+    }
+
+    pub(crate) fn push_planned_namespace_classified(
+        &mut self,
+        plan: GeneratedWordName<'_>,
+        namespace: &str,
+        _output: crate::text::OutputOutcomeMode,
+    ) -> std::result::Result<(), crate::text::SourceCopyFailure> {
         let escaped = escaped_source_len(namespace)?;
         let length = 6usize
             .checked_add(plan.prefix_len())
@@ -7139,7 +9161,7 @@ impl<'a, 'name> FieldXmlStart<'a, 'name> {
                 OxmlError::InvalidValue("normalized planned namespace length overflow".into())
             })?;
         if let Some(emission) = self.emission {
-            emission.reserve_inner_xml(length)?;
+            emission.reserve_inner_xml_classified(length)?;
         }
         self.reserved = self.reserved.checked_add(length).ok_or_else(|| {
             OxmlError::InvalidValue("normalized event payload length overflow".into())
@@ -7151,6 +9173,21 @@ impl<'a, 'name> FieldXmlStart<'a, 'name> {
     }
 
     pub(crate) fn push(&mut self, name: &str, value: &str) -> Result<()> {
+        self.push_classified(name, value, crate::text::OutputOutcomeMode::Legacy)
+            .map_err(|failure| {
+                failure.into_private_writer_error(
+                    self.emission
+                        .map_or(OutputOutcomeMode::Legacy, FieldXmlEmission::writer_outcome),
+                )
+            })
+    }
+
+    pub(crate) fn push_classified(
+        &mut self,
+        name: &str,
+        value: &str,
+        _output: crate::text::OutputOutcomeMode,
+    ) -> std::result::Result<(), crate::text::SourceCopyFailure> {
         let length = name
             .len()
             .checked_add(4)
@@ -7163,7 +9200,7 @@ impl<'a, 'name> FieldXmlStart<'a, 'name> {
                 OxmlError::InvalidValue("normalized attribute event length overflow".into())
             })?;
         if let Some(emission) = self.emission {
-            emission.reserve_inner_xml(length)?;
+            emission.reserve_inner_xml_classified(length)?;
         }
         self.reserved = self.reserved.checked_add(length).ok_or_else(|| {
             OxmlError::InvalidValue("normalized event payload length overflow".into())
@@ -7178,6 +9215,21 @@ impl<'a, 'name> FieldXmlStart<'a, 'name> {
     }
 
     pub(crate) fn push_raw(&mut self, name: &str, value: &str) -> Result<()> {
+        self.push_raw_classified(name, value, crate::text::OutputOutcomeMode::Legacy)
+            .map_err(|failure| {
+                failure.into_private_writer_error(
+                    self.emission
+                        .map_or(OutputOutcomeMode::Legacy, FieldXmlEmission::writer_outcome),
+                )
+            })
+    }
+
+    pub(crate) fn push_raw_classified(
+        &mut self,
+        name: &str,
+        value: &str,
+        _output: crate::text::OutputOutcomeMode,
+    ) -> std::result::Result<(), crate::text::SourceCopyFailure> {
         let length = name
             .len()
             .checked_add(4)
@@ -7186,7 +9238,7 @@ impl<'a, 'name> FieldXmlStart<'a, 'name> {
                 OxmlError::InvalidValue("normalized retained attribute length overflow".into())
             })?;
         if let Some(emission) = self.emission {
-            emission.reserve_inner_xml(length)?;
+            emission.reserve_inner_xml_classified(length)?;
         }
         self.reserved = self.reserved.checked_add(length).ok_or_else(|| {
             OxmlError::InvalidValue("normalized event payload length overflow".into())
@@ -7203,6 +9255,20 @@ impl<'a, 'name> FieldXmlStart<'a, 'name> {
         &mut self,
         attribute: quick_xml::events::attributes::Attribute<'_>,
     ) -> Result<()> {
+        self.push_raw_attribute_classified(attribute, crate::text::OutputOutcomeMode::Legacy)
+            .map_err(|failure| {
+                failure.into_private_writer_error(
+                    self.emission
+                        .map_or(OutputOutcomeMode::Legacy, FieldXmlEmission::writer_outcome),
+                )
+            })
+    }
+
+    pub(crate) fn push_raw_attribute_classified(
+        &mut self,
+        attribute: quick_xml::events::attributes::Attribute<'_>,
+        _output: crate::text::OutputOutcomeMode,
+    ) -> std::result::Result<(), crate::text::SourceCopyFailure> {
         let length = attribute
             .key
             .as_ref()
@@ -7213,7 +9279,7 @@ impl<'a, 'name> FieldXmlStart<'a, 'name> {
                 OxmlError::InvalidValue("normalized retained attribute length overflow".into())
             })?;
         if let Some(emission) = self.emission {
-            emission.reserve_inner_xml(length)?;
+            emission.reserve_inner_xml_classified(length)?;
         }
         self.reserved = self.reserved.checked_add(length).ok_or_else(|| {
             OxmlError::InvalidValue("normalized event payload length overflow".into())
@@ -7223,6 +9289,22 @@ impl<'a, 'name> FieldXmlStart<'a, 'name> {
     }
 
     pub(crate) fn push_raw_word(&mut self, prefix: &str, local: &str, value: &str) -> Result<()> {
+        self.push_raw_word_classified(prefix, local, value, crate::text::OutputOutcomeMode::Legacy)
+            .map_err(|failure| {
+                failure.into_private_writer_error(
+                    self.emission
+                        .map_or(OutputOutcomeMode::Legacy, FieldXmlEmission::writer_outcome),
+                )
+            })
+    }
+
+    pub(crate) fn push_raw_word_classified(
+        &mut self,
+        prefix: &str,
+        local: &str,
+        value: &str,
+        _output: crate::text::OutputOutcomeMode,
+    ) -> std::result::Result<(), crate::text::SourceCopyFailure> {
         let key = prefix
             .len()
             .checked_add(1)
@@ -7237,7 +9319,7 @@ impl<'a, 'name> FieldXmlStart<'a, 'name> {
                 OxmlError::InvalidValue("normalized retained attribute length overflow".into())
             })?;
         if let Some(emission) = self.emission {
-            emission.reserve_inner_xml(length)?;
+            emission.reserve_inner_xml_classified(length)?;
         }
         self.reserved = self.reserved.checked_add(length).ok_or_else(|| {
             OxmlError::InvalidValue("normalized event payload length overflow".into())
@@ -7252,6 +9334,22 @@ impl<'a, 'name> FieldXmlStart<'a, 'name> {
     }
 
     pub(crate) fn push_word(&mut self, prefix: &str, local: &str, value: &str) -> Result<()> {
+        self.push_word_classified(prefix, local, value, crate::text::OutputOutcomeMode::Legacy)
+            .map_err(|failure| {
+                failure.into_private_writer_error(
+                    self.emission
+                        .map_or(OutputOutcomeMode::Legacy, FieldXmlEmission::writer_outcome),
+                )
+            })
+    }
+
+    pub(crate) fn push_word_classified(
+        &mut self,
+        prefix: &str,
+        local: &str,
+        value: &str,
+        _output: crate::text::OutputOutcomeMode,
+    ) -> std::result::Result<(), crate::text::SourceCopyFailure> {
         let key = prefix
             .len()
             .checked_add(1)
@@ -7268,7 +9366,7 @@ impl<'a, 'name> FieldXmlStart<'a, 'name> {
                 OxmlError::InvalidValue("normalized attribute event length overflow".into())
             })?;
         if let Some(emission) = self.emission {
-            emission.reserve_inner_xml(length)?;
+            emission.reserve_inner_xml_classified(length)?;
         }
         self.reserved = self.reserved.checked_add(length).ok_or_else(|| {
             OxmlError::InvalidValue("normalized event payload length overflow".into())
@@ -7288,8 +9386,24 @@ impl<'a, 'name> FieldXmlStart<'a, 'name> {
         role: XmlWriteRole,
         source_context: Option<&[(&str, &str)]>,
     ) -> Result<String> {
+        self.qualify_classified(
+            original,
+            role,
+            source_context,
+            crate::text::OutputOutcomeMode::Legacy,
+        )
+        .map_err(crate::text::SourceCopyFailure::into_error)
+    }
+
+    pub(crate) fn qualify_classified(
+        &mut self,
+        original: &[String],
+        role: XmlWriteRole,
+        source_context: Option<&[(&str, &str)]>,
+        output: crate::text::OutputOutcomeMode,
+    ) -> std::result::Result<String, crate::text::SourceCopyFailure> {
         let snapshot = emitted_bindings();
-        self.qualify_at(original, role, source_context, &snapshot)
+        self.qualify_at_classified(original, role, source_context, &snapshot, output)
     }
 
     fn qualify_at(
@@ -7299,14 +9413,33 @@ impl<'a, 'name> FieldXmlStart<'a, 'name> {
         source_context: Option<&[(&str, &str)]>,
         destination: &EmittedBindingSnapshot,
     ) -> Result<String> {
+        self.qualify_at_classified(
+            original,
+            role,
+            source_context,
+            destination,
+            crate::text::OutputOutcomeMode::Legacy,
+        )
+        .map_err(crate::text::SourceCopyFailure::into_error)
+    }
+
+    pub(crate) fn qualify_at_classified(
+        &mut self,
+        original: &[String],
+        role: XmlWriteRole,
+        source_context: Option<&[(&str, &str)]>,
+        destination: &EmittedBindingSnapshot,
+        output: crate::text::OutputOutcomeMode,
+    ) -> std::result::Result<String, crate::text::SourceCopyFailure> {
         let start = std::mem::replace(&mut self.start, BytesStart::new(""));
-        let (start, prefix) = generated_word_start_at(
+        let (start, prefix) = generated_word_start_at_classified(
             start,
             original,
             role,
             source_context,
             destination,
             self.emission,
+            output,
         )?;
         self.reserved = start.as_ref().len();
         self.start = start;
@@ -7314,8 +9447,16 @@ impl<'a, 'name> FieldXmlStart<'a, 'name> {
     }
 
     pub(crate) fn restore_word_binding(&mut self) -> Result<()> {
+        self.restore_word_binding_classified(crate::text::OutputOutcomeMode::Legacy)
+            .map_err(crate::text::SourceCopyFailure::into_error)
+    }
+
+    pub(crate) fn restore_word_binding_classified(
+        &mut self,
+        output: crate::text::OutputOutcomeMode,
+    ) -> std::result::Result<(), crate::text::SourceCopyFailure> {
         if needs_generated_word_binding(&self.start)? {
-            self.push("xmlns:w", crate::namespace::W_NS)?;
+            self.push_classified("xmlns:w", crate::namespace::W_NS, output)?;
         }
         Ok(())
     }
@@ -7324,9 +9465,18 @@ impl<'a, 'name> FieldXmlStart<'a, 'name> {
         start: BytesStart<'name>,
         emission: Option<&'a FieldXmlEmission>,
     ) -> Result<Self> {
+        Self::from_start_classified(start, emission, crate::text::OutputOutcomeMode::Legacy)
+            .map_err(crate::text::SourceCopyFailure::into_error)
+    }
+
+    pub(crate) fn from_start_classified(
+        start: BytesStart<'name>,
+        emission: Option<&'a FieldXmlEmission>,
+        _output: crate::text::OutputOutcomeMode,
+    ) -> std::result::Result<Self, crate::text::SourceCopyFailure> {
         let reserved = start.as_ref().len();
         let prepaid = emission
-            .map(|value| value.reserve_inner_xml(reserved))
+            .map(|value| value.reserve_inner_xml_classified(reserved))
             .transpose()?
             .unwrap_or(false);
         Ok(Self {
@@ -7342,6 +9492,21 @@ impl<'a, 'name> FieldXmlStart<'a, 'name> {
         attributes: &[&str],
         emission: Option<&'a FieldXmlEmission>,
     ) -> Result<Self> {
+        Self::from_raw_spans_classified(
+            name,
+            attributes,
+            emission,
+            crate::text::OutputOutcomeMode::Legacy,
+        )
+        .map_err(crate::text::SourceCopyFailure::into_error)
+    }
+
+    pub(crate) fn from_raw_spans_classified(
+        name: &str,
+        attributes: &[&str],
+        emission: Option<&'a FieldXmlEmission>,
+        _output: crate::text::OutputOutcomeMode,
+    ) -> std::result::Result<Self, crate::text::SourceCopyFailure> {
         let reserved = attributes
             .iter()
             .try_fold(name.len(), |n, part| n.checked_add(part.len()))
@@ -7349,7 +9514,7 @@ impl<'a, 'name> FieldXmlStart<'a, 'name> {
                 OxmlError::InvalidValue("normalized lexical event length overflow".into())
             })?;
         let prepaid = emission
-            .map(|value| value.reserve_inner_xml(reserved))
+            .map(|value| value.reserve_inner_xml_classified(reserved))
             .transpose()?
             .unwrap_or(false);
         let mut content = String::with_capacity(reserved);
@@ -7377,13 +9542,31 @@ impl<'a, 'name> FieldXmlStart<'a, 'name> {
         role: XmlWriteRole,
         replay: Option<&PropertyReplayContext<'_>>,
     ) -> Result<Option<Vec<(String, String)>>> {
+        self.root_record_classified(
+            raw,
+            replaced,
+            role,
+            replay,
+            crate::text::OutputOutcomeMode::Legacy,
+        )
+        .map_err(crate::text::SourceCopyFailure::into_error)
+    }
+
+    pub(crate) fn root_record_classified(
+        &mut self,
+        raw: &[u8],
+        replaced: Option<(&str, &str)>,
+        role: XmlWriteRole,
+        replay: Option<&PropertyReplayContext<'_>>,
+        output: crate::text::OutputOutcomeMode,
+    ) -> std::result::Result<Option<Vec<(String, String)>>, crate::text::SourceCopyFailure> {
         let destination = emitted_bindings();
         let mut context = ParagraphStartContext::at(&destination);
         if let Some(replay) = replay {
             context.original = replay.original;
             context.capture = replay.capture;
         }
-        self.root_record_at(raw, replaced, role, &context)
+        self.root_record_at_classified(raw, replaced, role, &context, output)
     }
 
     fn root_record_at(
@@ -7393,13 +9576,32 @@ impl<'a, 'name> FieldXmlStart<'a, 'name> {
         role: XmlWriteRole,
         context: &ParagraphStartContext<'_>,
     ) -> Result<Option<Vec<(String, String)>>> {
-        let original = push_root_attribute_record_in(
+        self.root_record_at_classified(
+            raw,
+            replaced,
+            role,
+            context,
+            crate::text::OutputOutcomeMode::Legacy,
+        )
+        .map_err(crate::text::SourceCopyFailure::into_error)
+    }
+
+    fn root_record_at_classified(
+        &mut self,
+        raw: &[u8],
+        replaced: Option<(&str, &str)>,
+        role: XmlWriteRole,
+        context: &ParagraphStartContext<'_>,
+        output: crate::text::OutputOutcomeMode,
+    ) -> std::result::Result<Option<Vec<(String, String)>>, crate::text::SourceCopyFailure> {
+        let original = push_root_attribute_record_in_classified(
             &mut self.start,
             raw,
             replaced,
             role,
             self.emission,
             context,
+            output,
         )?;
         self.reserved = self.start.as_ref().len();
         Ok(original)
@@ -7410,17 +9612,32 @@ impl<'a, 'name> FieldXmlStart<'a, 'name> {
     }
 
     pub(crate) fn write(self, writer: &mut Writer<impl std::io::Write>, empty: bool) -> Result<()> {
+        let mode = self
+            .emission
+            .map_or(OutputOutcomeMode::Legacy, FieldXmlEmission::writer_outcome);
+        self.write_classified(writer, empty, mode)
+            .map_err(|failure| failure.into_private_writer_error(mode))
+    }
+
+    pub(crate) fn write_classified(
+        self,
+        writer: &mut Writer<impl std::io::Write>,
+        empty: bool,
+        _output: crate::text::OutputOutcomeMode,
+    ) -> std::result::Result<(), crate::text::SourceCopyFailure> {
         debug_assert_eq!(self.reserved, self.start.as_ref().len());
         let _transport = self
             .emission
             .filter(|_| self.prepaid)
             .map(|emission| emission.prepaid_xml_transport(self.start.as_ref()))
             .transpose()?;
-        writer.write_event(if empty {
-            Event::Empty(self.start.borrow())
-        } else {
-            Event::Start(self.start.borrow())
-        })?;
+        writer
+            .write_event(if empty {
+                Event::Empty(self.start.borrow())
+            } else {
+                Event::Start(self.start.borrow())
+            })
+            .map_err(crate::text::SourceCopyFailure::carry_io_write)?;
         Ok(())
     }
 }
@@ -7487,6 +9704,10 @@ impl crate::document::CT_Body {
 }
 
 impl FieldXmlEmission {
+    fn writer_outcome(&self) -> OutputOutcomeMode {
+        self.writer_outcome
+    }
+
     pub(crate) fn record_property_validation_read(
         &self,
         before: usize,
@@ -7596,6 +9817,16 @@ impl FieldXmlEmission {
         output: &mut W,
         pieces: &[FieldSourcePiece<'_>],
     ) -> Result<()> {
+        self.write_xml_pieces_classified(output, pieces, crate::text::OutputOutcomeMode::Legacy)
+            .map_err(|failure| failure.into_private_writer_error(self.writer_outcome()))
+    }
+
+    fn write_xml_pieces_classified<W: std::io::Write>(
+        &self,
+        output: &mut W,
+        pieces: &[FieldSourcePiece<'_>],
+        _outcome_mode: crate::text::OutputOutcomeMode,
+    ) -> std::result::Result<(), crate::text::SourceCopyFailure> {
         let length = pieces.iter().try_fold(0usize, |sum, piece| {
             let length = match piece {
                 FieldSourcePiece::Raw(bytes) | FieldSourcePiece::Literal(bytes) => bytes.len(),
@@ -7604,8 +9835,8 @@ impl FieldXmlEmission {
             sum.checked_add(length)
                 .ok_or_else(|| OxmlError::InvalidValue("field XML recipe length overflow".into()))
         })?;
-        let prepaid = self.reserve_inner_xml(length)?;
-        let mut write = |bytes: &[u8]| -> Result<()> {
+        let prepaid = self.reserve_inner_xml_classified(length)?;
+        let mut write = |bytes: &[u8]| -> std::result::Result<(), SourceCopyFailure> {
             if bytes.is_empty() {
                 return Ok(());
             }
@@ -7614,7 +9845,9 @@ impl FieldXmlEmission {
             let _transport = prepaid
                 .then(|| self.prepaid_xml_transport(bytes))
                 .transpose()?;
-            output.write_all(bytes)?;
+            output
+                .write_all(bytes)
+                .map_err(crate::text::SourceCopyFailure::carry_io_write)?;
             Ok(())
         };
         for piece in pieces {
@@ -7641,11 +9874,24 @@ impl FieldXmlEmission {
         writer: &mut Writer<impl std::io::Write>,
         bytes: &[u8],
     ) -> Result<()> {
-        let prepaid = self.reserve_inner_xml(bytes.len())?;
+        self.write_copy_classified(writer, bytes, crate::text::OutputOutcomeMode::Legacy)
+            .map_err(|failure| failure.into_private_writer_error(self.writer_outcome()))
+    }
+
+    pub(crate) fn write_copy_classified(
+        &self,
+        writer: &mut Writer<impl std::io::Write>,
+        bytes: &[u8],
+        _output: crate::text::OutputOutcomeMode,
+    ) -> std::result::Result<(), crate::text::SourceCopyFailure> {
+        let prepaid = self.reserve_inner_xml_classified(bytes.len())?;
         let _transport = prepaid
             .then(|| self.prepaid_xml_transport(bytes))
             .transpose()?;
-        writer.get_mut().write_all(bytes)?;
+        writer
+            .get_mut()
+            .write_all(bytes)
+            .map_err(crate::text::SourceCopyFailure::from_io_write)?;
         Ok(())
     }
 
@@ -7654,16 +9900,35 @@ impl FieldXmlEmission {
         writer: &mut Writer<impl std::io::Write>,
         name: &str,
     ) -> Result<()> {
-        let prepaid = self.reserve_inner_xml(name.len())?;
+        self.write_end_name_classified(writer, name, crate::text::OutputOutcomeMode::Legacy)
+            .map_err(crate::text::SourceCopyFailure::into_error)
+    }
+
+    pub(crate) fn write_end_name_classified(
+        &self,
+        writer: &mut Writer<impl std::io::Write>,
+        name: &str,
+        _output: crate::text::OutputOutcomeMode,
+    ) -> std::result::Result<(), crate::text::SourceCopyFailure> {
+        let prepaid = self.reserve_inner_xml_classified(name.len())?;
         let _transport = prepaid
             .then(|| self.prepaid_xml_transport(name.as_bytes()))
             .transpose()?;
-        writer.write_event(Event::End(BytesEnd::new(name)))?;
+        writer
+            .write_event(Event::End(BytesEnd::new(name)))
+            .map_err(crate::text::SourceCopyFailure::from_io_write)?;
         Ok(())
     }
 
     pub(crate) fn new_source_record_output(
         &self,
+    ) -> (NormalizedWordOutput, PrepaidXmlTransport<'static>) {
+        self.new_source_record_output_classified(self.writer_outcome())
+    }
+
+    pub(crate) fn new_source_record_output_classified(
+        &self,
+        output_outcome: OutputOutcomeMode,
     ) -> (NormalizedWordOutput, PrepaidXmlTransport<'static>) {
         let previous = self
             .output
@@ -7678,6 +9943,7 @@ impl FieldXmlEmission {
         };
         (
             NormalizedWordOutput {
+                output_outcome,
                 bytes: Vec::new(),
                 namespace_position: None,
                 source_map: crate::document::WordSourceMap::generated(0),
@@ -7700,6 +9966,26 @@ impl FieldXmlEmission {
         attributes: &[Option<(&str, &str)>],
         empty: bool,
     ) -> Result<String> {
+        self.write_word_attributes_classified(
+            writer,
+            plan,
+            local,
+            attributes,
+            empty,
+            crate::text::OutputOutcomeMode::Legacy,
+        )
+        .map_err(crate::text::SourceCopyFailure::into_error)
+    }
+
+    pub(crate) fn write_word_attributes_classified(
+        &self,
+        writer: &mut Writer<impl std::io::Write>,
+        plan: GeneratedWordName<'_>,
+        local: &str,
+        attributes: &[Option<(&str, &str)>],
+        empty: bool,
+        _output: crate::text::OutputOutcomeMode,
+    ) -> std::result::Result<String, crate::text::SourceCopyFailure> {
         let overflow =
             || OxmlError::InvalidValue("normalized attribute event length overflow".into());
         let prefix_len = plan.prefix_len();
@@ -7725,7 +10011,7 @@ impl FieldXmlEmission {
                 .and_then(|n| n.checked_add(value_len))
                 .ok_or_else(overflow)?;
         }
-        let prepaid = self.reserve_inner_xml(length)?;
+        let prepaid = self.reserve_inner_xml_classified(length)?;
         let prefix = plan.render();
         let mut element = BytesStart::new(format!("{prefix}:{local}"));
         if plan.declaration {
@@ -7754,11 +10040,13 @@ impl FieldXmlEmission {
         let _transport = prepaid
             .then(|| self.prepaid_xml_transport(element.as_ref()))
             .transpose()?;
-        writer.write_event(if empty {
-            Event::Empty(element.borrow())
-        } else {
-            Event::Start(element.borrow())
-        })?;
+        writer
+            .write_event(if empty {
+                Event::Empty(element.borrow())
+            } else {
+                Event::Start(element.borrow())
+            })
+            .map_err(crate::text::SourceCopyFailure::from_io_write)?;
         Ok(prefix)
     }
 
@@ -7768,8 +10056,29 @@ impl FieldXmlEmission {
         prefix: &str,
         local: &str,
     ) -> Result<()> {
-        self.write_word_end_planned(writer, GeneratedWordName::fixed(prefix), local)
-            .map(|_| ())
+        self.write_word_end_classified(
+            writer,
+            prefix,
+            local,
+            crate::text::OutputOutcomeMode::Legacy,
+        )
+        .map_err(|failure| failure.into_private_writer_error(self.writer_outcome()))
+    }
+
+    pub(crate) fn write_word_end_classified(
+        &self,
+        writer: &mut Writer<impl std::io::Write>,
+        prefix: &str,
+        local: &str,
+        output: crate::text::OutputOutcomeMode,
+    ) -> std::result::Result<(), crate::text::SourceCopyFailure> {
+        self.write_word_end_planned_classified(
+            writer,
+            GeneratedWordName::fixed(prefix),
+            local,
+            output,
+        )
+        .map(|_| ())
     }
 
     pub(crate) fn write_word_end_planned(
@@ -7778,6 +10087,22 @@ impl FieldXmlEmission {
         plan: GeneratedWordName<'_>,
         local: &str,
     ) -> Result<String> {
+        self.write_word_end_planned_classified(
+            writer,
+            plan,
+            local,
+            crate::text::OutputOutcomeMode::Legacy,
+        )
+        .map_err(|failure| failure.into_private_writer_error(self.writer_outcome()))
+    }
+
+    pub(crate) fn write_word_end_planned_classified(
+        &self,
+        writer: &mut Writer<impl std::io::Write>,
+        plan: GeneratedWordName<'_>,
+        local: &str,
+        _output: crate::text::OutputOutcomeMode,
+    ) -> std::result::Result<String, crate::text::SourceCopyFailure> {
         let length = plan
             .prefix_len()
             .checked_add(1)
@@ -7785,13 +10110,15 @@ impl FieldXmlEmission {
             .ok_or_else(|| {
                 OxmlError::InvalidValue("normalized end event length overflow".into())
             })?;
-        let prepaid = self.reserve_inner_xml(length)?;
+        let prepaid = self.reserve_inner_xml_classified(length)?;
         let prefix = plan.render();
         let name = format!("{prefix}:{local}");
         let _transport = prepaid
             .then(|| self.prepaid_xml_transport(name.as_bytes()))
             .transpose()?;
-        writer.write_event(Event::End(BytesEnd::new(name.as_str())))?;
+        writer
+            .write_event(Event::End(BytesEnd::new(name.as_str())))
+            .map_err(crate::text::SourceCopyFailure::carry_io_write)?;
         Ok(prefix)
     }
 
@@ -7802,6 +10129,24 @@ impl FieldXmlEmission {
         local: &str,
         value: &str,
     ) -> Result<()> {
+        self.write_word_value_classified(
+            writer,
+            prefix,
+            local,
+            value,
+            crate::text::OutputOutcomeMode::Legacy,
+        )
+        .map_err(crate::text::SourceCopyFailure::into_error)
+    }
+
+    pub(crate) fn write_word_value_classified<W: std::io::Write>(
+        &self,
+        writer: &mut Writer<W>,
+        prefix: &str,
+        local: &str,
+        value: &str,
+        _output: crate::text::OutputOutcomeMode,
+    ) -> std::result::Result<(), crate::text::SourceCopyFailure> {
         let overflow = || OxmlError::InvalidValue("normalized value event length overflow".into());
         let name = prefix
             .len()
@@ -7814,7 +10159,7 @@ impl FieldXmlEmission {
             .and_then(|n| n.checked_add(key))
             .and_then(|n| n.checked_add(4))
             .ok_or_else(overflow)?;
-        let prepaid = self.reserve_inner_xml(length)?;
+        let prepaid = self.reserve_inner_xml_classified(length)?;
         let mut element = BytesStart::new(format!("{prefix}:{local}"));
         push_attribute_value(&mut element, &format!("{prefix}:val"), value);
         #[cfg(test)]
@@ -7822,25 +10167,47 @@ impl FieldXmlEmission {
         let _transport = prepaid
             .then(|| self.prepaid_xml_transport(element.as_ref()))
             .transpose()?;
-        writer.write_event(Event::Empty(element.borrow()))?;
+        writer
+            .write_event(Event::Empty(element.borrow()))
+            .map_err(crate::text::SourceCopyFailure::from_io_write)?;
         Ok(())
     }
 
     pub(crate) fn reserve_inner_xml(&self, bytes: usize) -> Result<bool> {
+        self.reserve_inner_xml_classified(bytes)
+            .map_err(|failure| failure.into_private_writer_error(self.writer_outcome()))
+    }
+
+    pub(crate) fn reserve_inner_xml_classified(
+        &self,
+        bytes: usize,
+    ) -> std::result::Result<bool, SourceCopyFailure> {
+        self.reserve_inner_xml_for_scalar(bytes, None)
+    }
+
+    fn reserve_inner_xml_for_scalar(
+        &self,
+        bytes: usize,
+        owner: Option<(&OriginalFieldFacts, usize)>,
+    ) -> std::result::Result<bool, SourceCopyFailure> {
         if !self.enabled {
             return Ok(false);
         }
         let mut output = self.output.lock().expect("normalization ledger poisoned");
-        let Some(emitted) = output
-            .emitted
-            .checked_add(bytes)
-            .filter(|n| *n <= output.allowance)
-        else {
+        let reservation = output.emitted.checked_add(bytes).and_then(|emitted| {
+            let credit = output.scalar_credit(emitted, owner.map(|(facts, _)| facts))?;
+            let owned = owner.map_or(0, |(_, bytes)| bytes);
+            (credit <= owned).then_some((emitted, credit))
+        });
+        let Some((emitted, credit)) = reservation else {
             output.refused = true;
-            return Err(OxmlError::InvalidValue(
+            return Err(SourceCopyFailure::NormalizedWork(OxmlError::InvalidValue(
                 "normalized result exceeds its preflight source work".into(),
-            ));
+            )));
         };
+        if credit != 0 {
+            output.debit_scalar(owner.expect("checked scalar work").0, credit);
+        }
         output.emitted = emitted;
         Ok(true)
     }
@@ -7870,15 +10237,42 @@ impl FieldXmlEmission {
         value: &str,
         word: Option<TemplateWordTextInput>,
     ) -> Result<()> {
+        self.write_text_classified(writer, value, word, crate::text::OutputOutcomeMode::Legacy)
+            .map_err(|failure| failure.into_private_writer_error(self.writer_outcome()))
+    }
+
+    pub(crate) fn write_text_classified<W: std::io::Write>(
+        &self,
+        writer: &mut Writer<W>,
+        value: &str,
+        word: Option<TemplateWordTextInput>,
+        _output: crate::text::OutputOutcomeMode,
+    ) -> std::result::Result<(), crate::text::SourceCopyFailure> {
+        self.write_owned_text(writer, value, word, None)
+    }
+
+    fn write_owned_text<W: std::io::Write>(
+        &self,
+        writer: &mut Writer<W>,
+        value: &str,
+        word: Option<TemplateWordTextInput>,
+        owner: Option<&Arc<OriginalFieldFacts>>,
+    ) -> std::result::Result<(), SourceCopyFailure> {
         let length = escaped_source_len(value)?;
         if length == value.len() {
             let _word = word
                 .map(|input| WordPayloadTransport::new(value.as_bytes(), input))
                 .transpose()?;
-            writer.write_event(Event::Text(BytesText::from_escaped(value)))?;
+            let _scalar = owner
+                .map(|owner| ScalarDemandTransport::new(value.as_bytes(), owner, &self.output))
+                .transpose()?;
+            writer
+                .write_event(Event::Text(BytesText::from_escaped(value)))
+                .map_err(crate::text::SourceCopyFailure::carry_io_write)?;
             return Ok(());
         }
-        let prepaid = self.reserve_inner_xml(length)?;
+        let prepaid =
+            self.reserve_inner_xml_for_scalar(length, owner.map(|owner| (owner.as_ref(), length)))?;
         let mut output = Vec::with_capacity(length);
         append_escaped_source(&mut output, value);
         let text = String::from_utf8(output).expect("escaping preserves UTF-8");
@@ -7891,7 +10285,12 @@ impl FieldXmlEmission {
         let _word = word
             .map(|input| WordPayloadTransport::new(event.as_ref(), input))
             .transpose()?;
-        writer.write_event(Event::Text(event.borrow()))?;
+        let _scalar = owner
+            .map(|owner| ScalarDemandTransport::new(event.as_ref(), owner, &self.output))
+            .transpose()?;
+        writer
+            .write_event(Event::Text(event.borrow()))
+            .map_err(crate::text::SourceCopyFailure::carry_io_write)?;
         Ok(())
     }
 }
@@ -8766,17 +11165,20 @@ impl Field {
         let requested = plan.requested.to_owned();
         let _requested_input = work.template_field_scalar(self, &requested);
         let mut produced_texts = Vec::new();
+        let scalar_owner = explicit_cache
+            .then(|| work.field_owned_scalar_facts(self))
+            .flatten();
         let owner = candidate.ordered_result.as_mut().expect("retained result");
         let paragraph = Arc::make_mut(&mut owner.paragraph);
         paragraph.normalize_field_owners_in(work, Some(capture))?;
         if explicit_cache && field_result_paragraph_text(paragraph, Some(capture))? != requested {
-            replace_ordered_result_text(
+            replace_ordered_result_text_observed(
                 paragraph,
                 &requested,
                 source_context,
                 normalization_work,
                 work,
-                Some(&mut produced_texts),
+                (Some(&mut produced_texts), scalar_owner.is_some()),
                 Some(capture),
             )?;
             paragraph.normalize_field_owners_in(work, Some(capture))?;
@@ -8799,6 +11201,7 @@ impl Field {
             let text_lease = TemplateParagraphTextLease::new(
                 paragraph,
                 produced_texts,
+                scalar_owner,
                 template_capture.as_ref(),
             );
             let observe = work
@@ -8838,8 +11241,12 @@ impl Field {
                 output_map.clone(),
                 Arc::clone(&work.field_origins),
             );
-            let mut normalized =
-                parse_ordered_field_result(&xml, word_prefixes, Some(&mapped), Some(capture))?;
+            let mut normalized = parse_ordered_field_result(
+                crate::document::WordXmlInput::Contiguous(&xml),
+                word_prefixes,
+                Some(&mapped),
+                Some(capture),
+            )?;
             #[cfg(test)]
             {
                 own_constructions = ORDERED_DIAGNOSTIC_SIMPLE_PARSE_CALLS
@@ -9678,6 +12085,7 @@ impl Field {
             span: None,
             template_word_receipt: None,
             source: Arc::new(FieldSource::Parsed {
+                producer: Default::default(),
                 source_id,
                 owner_id: source_id,
                 form,
@@ -11466,6 +13874,7 @@ fn ruby_field_source_eq(left: &FieldSource, right: &FieldSource) -> bool {
                 original_legacy_form: llf,
                 original_result_published: lrp,
                 word_prefixes: lp,
+                ..
             },
             FieldSource::Parsed {
                 source_id: rsid,
@@ -11481,6 +13890,7 @@ fn ruby_field_source_eq(left: &FieldSource, right: &FieldSource) -> bool {
                 original_legacy_form: rlf,
                 original_result_published: rrp,
                 word_prefixes: rp,
+                ..
             },
         ) => {
             lsid == rsid
@@ -11722,6 +14132,7 @@ pub(crate) fn project_ruby_complex_fields(
         maps
     });
     project_complex_fields(ComplexFieldProjection {
+        complex_metric: None,
         capture,
         source_maps: maps.as_mut(),
         inline_complete_only: true,
@@ -12403,6 +14814,7 @@ pub(crate) enum FieldSource {
         cached_segments: Vec<CachedDisplaySegment>,
     },
     Parsed {
+        producer: FieldProducerSlot,
         source_id: u64,
         owner_id: u64,
         form: FieldForm,
@@ -14302,6 +16714,7 @@ impl CT_R {
                 let facts = capture.lock().expect("Word text capture poisoned");
                 FieldXmlEmission {
                     enabled: false,
+                    writer_outcome: facts.writer_outcome,
                     output: Arc::clone(&facts.output),
                     word_capture: Some(Arc::clone(capture)),
                 }
@@ -14363,8 +16776,24 @@ impl CT_R {
                     }
                     e.write(writer, false)?;
                     let word_text = template_word_text_input(word_capture, t);
+                    let scalar = word_capture.and_then(|capture| {
+                        let capture = capture.lock().expect("Word text capture poisoned");
+                        capture
+                            .scalar_texts
+                            .get(&std::ptr::from_ref(t).addr())
+                            .map(|owner| (Arc::clone(owner), Arc::clone(&capture.output)))
+                    });
                     if let Some(emission) = emission {
-                        emission.write_text(writer, &t.text, word_text)?;
+                        emission
+                            .write_owned_text(
+                                writer,
+                                &t.text,
+                                word_text,
+                                scalar.as_ref().map(|(owner, _)| owner),
+                            )
+                            .map_err(|failure| {
+                                failure.into_private_writer_error(emission.writer_outcome())
+                            })?;
                     } else {
                         let event = BytesText::new(&t.text);
                         #[cfg(test)]
@@ -14374,6 +16803,12 @@ impl CT_R {
                         }
                         let _word = word_text
                             .map(|input| WordPayloadTransport::new(event.as_ref(), input))
+                            .transpose()?;
+                        let _scalar = scalar
+                            .as_ref()
+                            .map(|(owner, output)| {
+                                ScalarDemandTransport::new(event.as_ref(), owner, output)
+                            })
                             .transpose()?;
                         writer.write_event(Event::Text(event.borrow()))?;
                     }
@@ -14430,6 +16865,7 @@ impl CT_R {
                         let facts = capture.lock().expect("Word text capture poisoned");
                         facts.note_drawing_bindings.then(|| FieldXmlEmission {
                             enabled: false,
+                            writer_outcome: facts.writer_outcome,
                             output: Arc::clone(&facts.output),
                             word_capture: Some(Arc::clone(capture)),
                         })
@@ -15290,34 +17726,110 @@ impl SimpleFieldHeader {
     }
 }
 
+#[derive(Clone, Copy)]
+struct SimpleRootObservation {
+    start: u64,
+    opening_end: u64,
+    empty: bool,
+}
+
+#[derive(Default)]
+struct SimpleMetricObservation {
+    root: std::cell::Cell<Option<SimpleRootObservation>>,
+    selector: std::cell::Cell<Option<(u64, u64)>>,
+    current: std::cell::Cell<Option<usize>>,
+}
+
+fn copy_field_source(input: crate::document::WordXmlInput<'_>) -> Vec<u8> {
+    match input {
+        crate::document::WordXmlInput::Contiguous(bytes) => bytes.to_vec(),
+        _ => {
+            let mut bytes =
+                Vec::with_capacity(input.len().expect("prepared input has a checked size"));
+            input.append_to(&mut bytes);
+            bytes
+        }
+    }
+}
+
+fn simple_result_window(
+    input: crate::document::WordXmlInput<'_>,
+    range: std::ops::Range<usize>,
+) -> Result<crate::document::WordXmlInput<'_>> {
+    match input {
+        crate::document::WordXmlInput::Contiguous(bytes) => {
+            Ok(crate::document::WordXmlInput::Contiguous(&bytes[range]))
+        }
+        pieces => pieces.window(range),
+    }
+}
+
+fn simple_result_may_have_nested(mut input: crate::document::WordXmlInput<'_>) -> bool {
+    if let crate::document::WordXmlInput::Contiguous(bytes) = input {
+        return bytes.windows(7).any(|b| b == b"fldChar")
+            || bytes.windows(9).any(|b| b == b"fldSimple")
+            || source_has_note_reference_name(bytes);
+    }
+    let patterns: &[&[u8]] = &[
+        b"fldChar",
+        b"fldSimple",
+        b"footnoteReference",
+        b"endnoteReference",
+        b"commentReference",
+    ];
+    let mut suffix = [0u8; 17];
+    let mut count = 0;
+    loop {
+        let chunk = std::io::BufRead::fill_buf(&mut input).expect("in-memory Word input");
+        if chunk.is_empty() {
+            return false;
+        }
+        for &byte in chunk {
+            if count == suffix.len() {
+                suffix.copy_within(1.., 0);
+                count -= 1;
+            }
+            suffix[count] = byte;
+            count += 1;
+            if patterns.iter().any(|p| suffix[..count].ends_with(p)) {
+                return true;
+            }
+        }
+        let consumed = chunk.len();
+        std::io::BufRead::consume(&mut input, consumed);
+    }
+}
+
 fn parse_empty_simple_field(
     start: &BytesStart<'_>,
-    raw: &[u8],
+    raw: crate::document::WordXmlInput<'_>,
     prefixes: Vec<String>,
     mapped: Option<&crate::document::WordFieldInput>,
+    metric: Option<&SimpleMetricObservation>,
 ) -> Result<Option<(Field, ParsedFieldSummary)>> {
     let header = SimpleFieldHeader::read(start, &prefixes, true);
     let Some(syntax) = header.syntax else {
         return Ok(None);
     };
     let dirty = header.dirty;
-    let metadata = ParsedFieldMetadata::read(
-        crate::document::WordXmlInput::Contiguous(raw),
-        FieldForm::Simple,
-        &prefixes,
-        &syntax.name,
-        "",
-    );
+    let metadata = ParsedFieldMetadata::read(raw, FieldForm::Simple, &prefixes, &syntax.name, "");
     let summary = admit_initial_field_capture(
         &syntax,
         &[],
         "",
-        raw.len(),
+        raw.len()?,
         &prefixes,
         &metadata,
-        ParsedFieldCache::Runs {
-            runs: &[],
-            summaries: Some(&[]),
+        match metric {
+            Some(metric) => ParsedFieldCache::MetricRuns {
+                runs: &[],
+                summaries: Some(&[]),
+                current: &metric.current,
+            },
+            None => ParsedFieldCache::Runs {
+                runs: &[],
+                summaries: Some(&[]),
+            },
         },
         mapped.map(crate::document::WordFieldInput::registry),
     )?;
@@ -15329,7 +17841,7 @@ fn parse_empty_simple_field(
             Vec::new(),
             dirty,
             FieldForm::Simple,
-            (raw.to_vec(), prefixes),
+            (copy_field_source(raw), prefixes),
             Some(metadata),
         ),
         summary,
@@ -15356,16 +17868,19 @@ fn parse_simple_field_with_summary(
     mapped: Option<&crate::document::WordFieldInput>,
     capture: Option<&crate::document::ParseCaptureWork<'_>>,
 ) -> Result<Option<(Field, ParsedFieldSummary)>> {
+    let mut exclusive = FieldExclusiveBytes::default();
     let parsed = parse_simple_field_body(
-        raw,
+        crate::document::WordXmlInput::Contiguous(raw),
         word_prefixes,
         prepared_header,
         prepared_selector,
         mapped,
         capture,
+        None,
+        mapped.map(|_| &mut exclusive),
     )?;
     if let (Some(mapped), Some((field, _))) = (mapped, &parsed) {
-        mapped.register(field)?;
+        mapped.register(field, exclusive)?;
     }
     if let Some(capture) = capture {
         capture.admit_namespace(0)?;
@@ -15373,13 +17888,19 @@ fn parse_simple_field_with_summary(
     Ok(parsed)
 }
 
+#[expect(
+    clippy::too_many_arguments,
+    reason = "The real selector, Body budget, and optional parser observations are distinct inputs"
+)]
 fn parse_simple_field_body(
-    raw: &[u8],
+    raw: crate::document::WordXmlInput<'_>,
     word_prefixes: &[String],
     mut prepared_header: Option<SimpleFieldHeader>,
     prepared_selector: Option<(bool, std::ops::Range<usize>)>,
     mapped: Option<&crate::document::WordFieldInput>,
     capture: Option<&crate::document::ParseCaptureWork<'_>>,
+    metric: Option<&SimpleMetricObservation>,
+    mut exclusive: Option<&mut FieldExclusiveBytes>,
 ) -> Result<Option<(Field, ParsedFieldSummary)>> {
     #[cfg(test)]
     ORDERED_DIAGNOSTIC_SIMPLE_PARSE_CALLS.set(
@@ -15392,11 +17913,23 @@ fn parse_simple_field_body(
     reader.config_mut().trim_text(false);
     let mut buffer = Vec::new();
     let (syntax, dirty, prefixes) = loop {
+        let before = reader.buffer_position();
         match reader.read_event_into(&mut buffer)? {
             Event::Start(start) if matches_local_name(start.name().as_ref(), b"fldSimple") => {
                 let prefixes = word_prefixes_at(&start, word_prefixes, None)?;
                 if !is_word_element(start.name().as_ref(), b"fldSimple", &prefixes) {
                     return Ok(None);
+                }
+                if let Some(owned) = exclusive.as_deref_mut() {
+                    owned.push(before as usize..reader.buffer_position() as usize);
+                }
+                if let Some(metric) = metric {
+                    let start = before;
+                    metric.root.set(Some(SimpleRootObservation {
+                        start,
+                        opening_end: reader.buffer_position(),
+                        empty: false,
+                    }));
                 }
                 let header = prepared_header
                     .take()
@@ -15411,7 +17944,24 @@ fn parse_simple_field_body(
                 if !is_word_element(start.name().as_ref(), b"fldSimple", &prefixes) {
                     return Ok(None);
                 }
-                return parse_empty_simple_field(&start, raw, prefixes.into_owned(), mapped);
+                if let Some(owned) = exclusive.as_deref_mut() {
+                    owned.push(before as usize..reader.buffer_position() as usize);
+                }
+                if let Some(metric) = metric {
+                    let start = before;
+                    metric.root.set(Some(SimpleRootObservation {
+                        start,
+                        opening_end: reader.buffer_position(),
+                        empty: true,
+                    }));
+                }
+                return parse_empty_simple_field(
+                    &start,
+                    raw,
+                    prefixes.into_owned(),
+                    mapped,
+                    metric,
+                );
             }
             Event::Eof => return Ok(None),
             _ => {}
@@ -15425,8 +17975,28 @@ fn parse_simple_field_body(
         SIMPLE_SELECTOR_REUSES.set(SIMPLE_SELECTOR_REUSES.get() + 1);
         prepared
     } else {
-        simple_result_ownership(raw, &prefixes, initial_result_start)?
+        match (raw, metric) {
+            (crate::document::WordXmlInput::Contiguous(bytes), None) => {
+                simple_result_ownership(bytes, &prefixes, initial_result_start)?
+            }
+            _ => {
+                let mut selector = Reader::from_reader(raw);
+                selector.config_mut().trim_text(false);
+                simple_result_ownership_in(
+                    &mut selector,
+                    &prefixes,
+                    initial_result_start,
+                    metric.map(|m| &m.selector),
+                )
+                .map_err(OxmlError::from)?
+            }
+        }
     };
+    if metric.is_some()
+        && (result_bounds.start > result_bounds.end || result_bounds.end > raw.len()?)
+    {
+        return Ok(None);
+    }
     if ordered {
         crate::document::admit_paragraph_result_field_input(
             raw,
@@ -15439,7 +18009,7 @@ fn parse_simple_field_body(
             .map(|input| input.slice(result_bounds.clone()))
             .transpose()?;
         let paragraph = parse_ordered_field_result(
-            &raw[result_bounds.clone()],
+            simple_result_window(raw, result_bounds.clone())?,
             &prefixes,
             result_input.as_ref(),
             capture,
@@ -15449,7 +18019,7 @@ fn parse_simple_field_body(
             return Ok(None);
         }
         let metadata = ParsedFieldMetadata::read(
-            crate::document::WordXmlInput::Contiguous(raw),
+            raw,
             FieldForm::Simple,
             &prefixes,
             &syntax.name,
@@ -15459,12 +18029,19 @@ fn parse_simple_field_body(
             &syntax,
             &[],
             &cached_result,
-            raw.len(),
+            raw.len()?,
             &prefixes,
             &metadata,
-            ParsedFieldCache::Ordered {
-                paragraph: &paragraph,
-                source_bytes: result_bounds.len(),
+            match metric {
+                Some(m) => ParsedFieldCache::MetricOrdered {
+                    paragraph: &paragraph,
+                    source_bytes: result_bounds.len(),
+                    current: &m.current,
+                },
+                None => ParsedFieldCache::Ordered {
+                    paragraph: &paragraph,
+                    source_bytes: result_bounds.len(),
+                },
             },
             mapped.map(crate::document::WordFieldInput::registry),
         )?;
@@ -15475,12 +18052,15 @@ fn parse_simple_field_body(
             Vec::new(),
             dirty,
             FieldForm::Simple,
-            (raw.to_vec(), prefixes.into_owned()),
+            (copy_field_source(raw), prefixes.into_owned()),
             Some(metadata),
         );
         field.ordered_result = Some(OrderedFieldResult {
             paragraph: Arc::new(paragraph),
-            normalized_xml: Arc::new(raw[result_bounds.clone()].to_vec()),
+            normalized_xml: Arc::new(copy_field_source(simple_result_window(
+                raw,
+                result_bounds.clone(),
+            )?)),
             source_range: result_bounds,
             normalized_cache: cached_result,
             pending: false,
@@ -15501,10 +18081,8 @@ fn parse_simple_field_body(
         );
         return Ok(Some((field, summary)));
     }
-    let result_xml = &raw[result_bounds.clone()];
-    let possible_nested = result_xml.windows(7).any(|bytes| bytes == b"fldChar")
-        || result_xml.windows(9).any(|bytes| bytes == b"fldSimple")
-        || source_has_note_reference_name(result_xml);
+    let result_xml = simple_result_window(raw, result_bounds.clone())?;
+    let possible_nested = simple_result_may_have_nested(result_xml);
     if possible_nested {
         crate::document::admit_paragraph_result_field_input(
             raw,
@@ -15525,7 +18103,7 @@ fn parse_simple_field_body(
         }
         let cached_result: String = paragraph.runs.iter().map(cached_run_display).collect();
         let metadata = ParsedFieldMetadata::read(
-            crate::document::WordXmlInput::Contiguous(raw),
+            raw,
             FieldForm::Simple,
             &prefixes,
             &syntax.name,
@@ -15535,12 +18113,19 @@ fn parse_simple_field_body(
             &syntax,
             &[],
             &cached_result,
-            raw.len(),
+            raw.len()?,
             &prefixes,
             &metadata,
-            ParsedFieldCache::Runs {
-                runs: &paragraph.runs,
-                summaries: None,
+            match metric {
+                Some(m) => ParsedFieldCache::MetricRuns {
+                    runs: &paragraph.runs,
+                    summaries: None,
+                    current: &m.current,
+                },
+                None => ParsedFieldCache::Runs {
+                    runs: &paragraph.runs,
+                    summaries: None,
+                },
             },
             mapped.map(crate::document::WordFieldInput::registry),
         )?;
@@ -15551,7 +18136,7 @@ fn parse_simple_field_body(
             Vec::new(),
             dirty,
             FieldForm::Simple,
-            (raw.to_vec(), prefixes.into_owned()),
+            (copy_field_source(raw), prefixes.into_owned()),
             Some(metadata),
         );
         field.parsed_cached_comment_ranges = paragraph.comment_ranges;
@@ -15564,7 +18149,12 @@ fn parse_simple_field_body(
         );
         return Ok(Some((field, summary)));
     }
-    let cursor = mapped.map(|input| input.cursor(raw)).transpose()?;
+    let cursor = match (mapped, raw) {
+        (Some(input), crate::document::WordXmlInput::Contiguous(bytes)) => {
+            Some(input.cursor(bytes)?)
+        }
+        _ => None,
+    };
     let mut cached_result = String::new();
     let mut cached_segments = Vec::new();
     let mut result_run_index = 0usize;
@@ -15578,7 +18168,17 @@ fn parse_simple_field_body(
                 if is_word_element(start.name().as_ref(), b"r", &child_prefixes) {
                     let run_raw = capture_element(&mut reader, &start)?;
                     let child_input = cursor.as_ref().and_then(|cursor| {
-                        cursor.field_input(&reader, event_start..reader.buffer_position(), &run_raw)
+                        cursor.field_input(
+                            crate::document::CursorReadPosition {
+                                remaining: match *reader.get_ref() {
+                                    crate::document::WordXmlInput::Contiguous(bytes) => bytes,
+                                    _ => return None,
+                                },
+                                logical: reader.buffer_position(),
+                            },
+                            event_start..reader.buffer_position(),
+                            &run_raw,
+                        )
                     });
                     let run = parse_run_raw_with_observation(
                         &run_raw,
@@ -15596,7 +18196,19 @@ fn parse_simple_field_body(
                         let text = cached_run_display(&run);
                         (!text.is_empty()).then_some(text)
                     } else {
-                        simple_result_run_display(&run_raw, &child_prefixes)?
+                        let before = event_start as usize;
+                        let end = reader.buffer_position() as usize;
+                        let original = exclusive
+                            .as_deref_mut()
+                            .filter(|_| {
+                                if let crate::document::WordXmlInput::Contiguous(raw) = raw {
+                                    raw.get(before..end) == Some(run_raw.as_slice())
+                                } else {
+                                    false
+                                }
+                            })
+                            .map(|owned| (owned, before));
+                        simple_result_run_display(&run_raw, &child_prefixes, original)?
                     };
                     if let Some(text) = run_display {
                         cached_result.push_str(&text);
@@ -15613,6 +18225,9 @@ fn parse_simple_field_body(
                 }
             }
             Event::End(end) if matches_local_name(end.name().as_ref(), b"fldSimple") => {
+                if let Some(owned) = exclusive.as_deref_mut() {
+                    owned.push(event_start as usize..reader.buffer_position() as usize);
+                }
                 break;
             }
             Event::Eof => break,
@@ -15624,7 +18239,7 @@ fn parse_simple_field_body(
         return Ok(None);
     }
     let metadata = ParsedFieldMetadata::read(
-        crate::document::WordXmlInput::Contiguous(raw),
+        raw,
         FieldForm::Simple,
         &prefixes,
         &syntax.name,
@@ -15634,12 +18249,19 @@ fn parse_simple_field_body(
         &syntax,
         &[],
         &cached_result,
-        raw.len(),
+        raw.len()?,
         &prefixes,
         &metadata,
-        ParsedFieldCache::Runs {
-            runs: &result_runs,
-            summaries: None,
+        match metric {
+            Some(m) => ParsedFieldCache::MetricRuns {
+                runs: &result_runs,
+                summaries: None,
+                current: &m.current,
+            },
+            None => ParsedFieldCache::Runs {
+                runs: &result_runs,
+                summaries: None,
+            },
         },
         mapped.map(crate::document::WordFieldInput::registry),
     )?;
@@ -15650,7 +18272,7 @@ fn parse_simple_field_body(
         cached_segments,
         dirty,
         FieldForm::Simple,
-        (raw.to_vec(), prefixes.to_vec()),
+        (copy_field_source(raw), prefixes.to_vec()),
         Some(metadata),
     );
     // Keep physical facts even when opaque source children have a legacy
@@ -15767,6 +18389,11 @@ fn retain_field_source_identity(
             "normalized field source slot changed its published facts".into(),
         ));
     }
+    let successor = FieldProducerOrigin::stage_forward(
+        current,
+        current_map.as_ref().and_then(|(_, facts)| facts.as_ref()),
+        None,
+    );
     if let (
         FieldSource::Parsed {
             source_id,
@@ -15776,10 +18403,12 @@ fn retain_field_source_identity(
         FieldSource::Parsed {
             source_id: next_id,
             owner_id: next_owner,
+            producer,
             ..
         },
     ) = (previous.source.as_ref(), Arc::make_mut(&mut current.source))
     {
+        producer.0.take();
         *next_id = *source_id;
         *next_owner = *owner_id;
     }
@@ -15835,12 +18464,22 @@ fn retain_field_source_identity(
     if let Some(owner) = current.ordered_result.as_mut() {
         owner.pending = false;
     }
-    if let (Some(origins), Some((map, facts))) = (origins, current_map) {
+    if let (Some(origins), Some((mut map, facts))) = (origins, current_map) {
+        let successor = match successor {
+            Ok(successor) => successor,
+            Err(error) => {
+                ProducerMetadataFailure::merge(&mut map.producers.pending, error);
+                None
+            }
+        };
         current.template_word_receipt = previous.template_word_receipt.clone();
         origins
             .lock()
             .expect("field origin registry poisoned")
             .register_forwarded(current, map, facts)?;
+        if let Some(row) = successor {
+            row.bind_after(current);
+        }
     }
     Ok(())
 }
@@ -15915,10 +18554,11 @@ pub(crate) fn paragraph_content_mapped_in(
     capture: Option<&crate::document::ParseCaptureWork<'_>>,
 ) -> Result<(Vec<u8>, crate::document::WordSourceMap)> {
     let _source_scope = root_binding_scope(0);
+    let outcome = work.writer_outcome;
     let output = if emission.is_some() {
-        work.normalized_output(local_limit)
+        work.normalized_output_classified(local_limit, outcome)
     } else {
-        work.model_source_output()
+        work.model_source_output_classified(outcome)
     };
     let mut writer = Writer::new(output);
     let observed = work.ordered_namespace.as_mut().filter(|state| {
@@ -15943,7 +18583,11 @@ pub(crate) fn paragraph_content_mapped_in(
             extra_maps,
             None,
         )
-        .map_err(|error| work.writer_error(error));
+        .map_err(|error| {
+            SourceCopyFailure::from_captured_write(error)
+                .at_writer_error(work)
+                .into_private_writer_error(outcome)
+        });
     if observes {
         work.ordered_namespace
             .as_mut()
@@ -15954,15 +18598,37 @@ pub(crate) fn paragraph_content_mapped_in(
     Ok(writer.into_inner().into_mapped_parts())
 }
 
+#[cfg(test)]
 fn replace_ordered_result_text(
     paragraph: &mut CT_P,
     value: &str,
     source_context: Option<&[(&str, &str)]>,
     local_work: usize,
     work: &mut WordOperationWork,
-    mut produced: Option<&mut Vec<TemplateProducedText>>,
+    produced: Option<&mut Vec<TemplateProducedText>>,
     capture: Option<&crate::document::ParseCaptureWork<'_>>,
 ) -> Result<()> {
+    replace_ordered_result_text_observed(
+        paragraph,
+        value,
+        source_context,
+        local_work,
+        work,
+        (produced, false),
+        capture,
+    )
+}
+
+fn replace_ordered_result_text_observed(
+    paragraph: &mut CT_P,
+    value: &str,
+    source_context: Option<&[(&str, &str)]>,
+    local_work: usize,
+    work: &mut WordOperationWork,
+    observation: (Option<&mut Vec<TemplateProducedText>>, bool),
+    capture: Option<&crate::document::ParseCaptureWork<'_>>,
+) -> Result<()> {
+    let (mut produced, observe_scalar) = observation;
     oxml_core::xml::reject_non_xml_characters("field result", value)?;
     // These are separate units under the already selected local guard. The
     // operation's aggregate reservation must also surround this producer.
@@ -15985,9 +18651,11 @@ fn replace_ordered_result_text(
     for part in FieldResultParts::new(value) {
         if let FieldResultPart::Text(text) = part
             && produced.is_some()
-            && let Some(input) = template_word_scalar_input(work, text)
         {
-            replacement_inputs.push((replacement.len(), input.origin));
+            let origin = template_word_scalar_input(work, text).map(|input| input.origin);
+            if observe_scalar || origin.is_some() {
+                replacement_inputs.push((replacement.len(), origin));
+            }
         }
         replacement.push(part.into_run_content());
     }
@@ -16397,109 +19065,123 @@ fn simple_result_ownership(
     prefixes: &[String],
     initial_start: usize,
 ) -> Result<(bool, std::ops::Range<usize>)> {
+    let mut reader = Reader::from_reader(crate::document::WordXmlInput::Contiguous(raw));
+    reader.config_mut().trim_text(false);
+    simple_result_ownership_in(&mut reader, prefixes, initial_start, None).map_err(OxmlError::from)
+}
+
+fn simple_result_ownership_in(
+    reader: &mut Reader<crate::document::WordXmlInput<'_>>,
+    prefixes: &[String],
+    initial_start: usize,
+    completion: Option<&std::cell::Cell<Option<(u64, u64)>>>,
+) -> std::result::Result<(bool, std::ops::Range<usize>), SelectorFailure> {
     #[cfg(test)]
     SIMPLE_SELECTOR_SCANS.set(SIMPLE_SELECTOR_SCANS.get() + 1);
-    (|| -> std::result::Result<_, SelectorFailure> {
-        let mut reader = Reader::from_reader(raw);
-        reader.config_mut().trim_text(false);
-        let mut contexts = Vec::<Vec<String>>::new();
-        let mut buffer = Vec::new();
-        let mut ordered = false;
-        let mut start = initial_start;
-        let mut end = initial_start;
-        let mut result_seen = false;
-        loop {
-            let before = reader.buffer_position() as usize;
-            match reader.read_event_into(&mut buffer)? {
-                Event::Start(element) => {
-                    let current = word_prefixes_at(
-                        &element,
-                        contexts.last().map_or(prefixes, Vec::as_slice),
-                        None,
-                    )?;
-                    match simple_ownership_action(
+    let mut contexts = Vec::<Vec<String>>::new();
+    let mut buffer = Vec::new();
+    let mut ordered = false;
+    let mut start = initial_start;
+    let mut end = initial_start;
+    let mut result_seen = false;
+    let mut root_start = None;
+    loop {
+        let before_position = reader.buffer_position();
+        let before = before_position as usize;
+        match reader.read_event_into(&mut buffer)? {
+            Event::Start(element) => {
+                let current = word_prefixes_at(
+                    &element,
+                    contexts.last().map_or(prefixes, Vec::as_slice),
+                    None,
+                )?;
+                match simple_ownership_action(
+                    element.local_name().as_ref(),
+                    is_word_element(
+                        element.name().as_ref(),
                         element.local_name().as_ref(),
-                        is_word_element(
-                            element.name().as_ref(),
-                            element.local_name().as_ref(),
-                            &current,
-                        ),
-                        contexts.len(),
-                        result_seen,
-                        false,
-                    ) {
-                        SimpleOwnershipAction::Root => contexts.push(current.into_owned()),
-                        SimpleOwnershipAction::LeadingData => {
-                            reader.read_to_end_into(element.name(), &mut Vec::new())?;
-                            start = reader.buffer_position() as usize;
+                        &current,
+                    ),
+                    contexts.len(),
+                    result_seen,
+                    false,
+                ) {
+                    SimpleOwnershipAction::Root => {
+                        if completion.is_some() {
+                            root_start = Some(before_position);
                         }
-                        SimpleOwnershipAction::Traverse {
-                            ordered: child_ordered,
-                        } => {
-                            result_seen = true;
-                            ordered |= child_ordered;
-                            contexts.push(current.into_owned());
-                        }
-                        SimpleOwnershipAction::Consume {
-                            ordered: child_ordered,
-                        } => {
-                            result_seen = true;
-                            ordered |= child_ordered;
-                            reader.read_to_end_into(element.name(), &mut Vec::new())?;
-                        }
-                        SimpleOwnershipAction::Empty { .. } => {
-                            unreachable!("started ownership action")
-                        }
+                        contexts.push(current.into_owned());
+                    }
+                    SimpleOwnershipAction::LeadingData => {
+                        reader.read_to_end_into(element.name(), &mut Vec::new())?;
+                        start = reader.buffer_position() as usize;
+                    }
+                    SimpleOwnershipAction::Traverse {
+                        ordered: child_ordered,
+                    } => {
+                        result_seen = true;
+                        ordered |= child_ordered;
+                        contexts.push(current.into_owned());
+                    }
+                    SimpleOwnershipAction::Consume {
+                        ordered: child_ordered,
+                    } => {
+                        result_seen = true;
+                        ordered |= child_ordered;
+                        reader.read_to_end_into(element.name(), &mut Vec::new())?;
+                    }
+                    SimpleOwnershipAction::Empty { .. } => {
+                        unreachable!("started ownership action")
                     }
                 }
-                Event::Empty(element) => {
-                    let current = word_prefixes_at(
-                        &element,
-                        contexts.last().map_or(prefixes, Vec::as_slice),
-                        None,
-                    )?;
-                    match simple_ownership_action(
-                        element.local_name().as_ref(),
-                        is_word_element(
-                            element.name().as_ref(),
-                            element.local_name().as_ref(),
-                            &current,
-                        ),
-                        contexts.len(),
-                        result_seen,
-                        true,
-                    ) {
-                        SimpleOwnershipAction::LeadingData => {
-                            start = reader.buffer_position() as usize
-                        }
-                        SimpleOwnershipAction::Empty {
-                            ordered: child_ordered,
-                        } => {
-                            result_seen = true;
-                            ordered |= child_ordered;
-                        }
-                        _ => unreachable!("empty ownership action"),
-                    }
-                }
-                Event::End(_) => {
-                    contexts.pop();
-                    if contexts.is_empty() {
-                        end = before;
-                        break;
-                    }
-                }
-                Event::Eof => break,
-                _ => {}
             }
-            buffer.clear();
+            Event::Empty(element) => {
+                let current = word_prefixes_at(
+                    &element,
+                    contexts.last().map_or(prefixes, Vec::as_slice),
+                    None,
+                )?;
+                match simple_ownership_action(
+                    element.local_name().as_ref(),
+                    is_word_element(
+                        element.name().as_ref(),
+                        element.local_name().as_ref(),
+                        &current,
+                    ),
+                    contexts.len(),
+                    result_seen,
+                    true,
+                ) {
+                    SimpleOwnershipAction::LeadingData => start = reader.buffer_position() as usize,
+                    SimpleOwnershipAction::Empty {
+                        ordered: child_ordered,
+                    } => {
+                        result_seen = true;
+                        ordered |= child_ordered;
+                    }
+                    _ => unreachable!("empty ownership action"),
+                }
+            }
+            Event::End(_) => {
+                contexts.pop();
+                if contexts.is_empty() {
+                    end = before;
+                    if let (Some(cell), Some(root_start)) = (completion, root_start) {
+                        cell.set(Some((root_start, reader.buffer_position())));
+                    }
+                    break;
+                }
+            }
+            Event::Eof => break,
+            _ => {}
         }
-        Ok((ordered, start..end))
-    })()
-    .map_err(OxmlError::from)
+        buffer.clear();
+    }
+    Ok((ordered, start..end))
 }
 
 fn parse_ordered_field_result(
-    raw: &[u8],
+    raw: crate::document::WordXmlInput<'_>,
     prefixes: &[String],
     mapped: Option<&crate::document::WordFieldInput>,
     capture: Option<&crate::document::ParseCaptureWork<'_>>,
@@ -16516,7 +19198,7 @@ fn parse_ordered_field_result(
     let mut xml = format!("<{name}>").into_bytes();
     let prefix_bytes = xml.len();
     let closing = format!("</{name}>");
-    xml.extend_from_slice(raw);
+    raw.append_to(&mut xml);
     xml.extend_from_slice(closing.as_bytes());
     let mut reader = Reader::from_reader(xml.as_slice());
     let root = match reader.read_event()? {
@@ -16555,13 +19237,20 @@ pub fn story_simple_field_is_typed(raw: &[u8], word_prefixes: &[String]) -> bool
         .is_some()
 }
 
-fn simple_result_run_display(raw: &[u8], word_prefixes: &[String]) -> Result<Option<String>> {
+fn simple_result_run_display(
+    raw: &[u8],
+    word_prefixes: &[String],
+    mut original: Option<(&mut FieldExclusiveBytes, usize)>,
+) -> Result<Option<String>> {
     let mut reader = Reader::from_reader(raw);
     reader.config_mut().trim_text(false);
     let mut buffer = Vec::new();
     let run_prefixes = loop {
         match reader.read_event_into(&mut buffer)? {
             Event::Start(start) if matches_local_name(start.name().as_ref(), b"r") => {
+                if let Some((owned, base)) = original.as_mut() {
+                    owned.push(*base..*base + reader.buffer_position() as usize);
+                }
                 break word_prefixes_at(&start, word_prefixes, None)?;
             }
             Event::Eof => return Ok(None),
@@ -16572,6 +19261,8 @@ fn simple_result_run_display(raw: &[u8], word_prefixes: &[String]) -> Result<Opt
     let mut display = None::<String>;
     loop {
         buffer.clear();
+        let begin = reader.buffer_position() as usize;
+        let mut certified = false;
         match reader.read_event_into(&mut buffer)? {
             Event::Start(start) => {
                 let prefixes = word_prefixes_at(&start, &run_prefixes, None)?;
@@ -16580,7 +19271,12 @@ fn simple_result_run_display(raw: &[u8], word_prefixes: &[String]) -> Result<Opt
                 {
                     let text = reader
                         .read_text(start.name())
-                        .map(|text| crate::xml_text::decode_escaped(&text))
+                        .map(|text| {
+                            // read_text accepts nested markup as literal text.
+                            // Only an actual scalar content interval is exclusive.
+                            certified = !text.as_ref().contains(&b'<');
+                            crate::xml_text::decode_escaped(&text)
+                        })
                         .unwrap_or_default();
                     display.get_or_insert_default().push_str(&text);
                 } else if is_word_element(start.name().as_ref(), b"tab", &prefixes) {
@@ -16599,6 +19295,7 @@ fn simple_result_run_display(raw: &[u8], word_prefixes: &[String]) -> Result<Opt
                 }
             }
             Event::Empty(element) => {
+                certified = true;
                 let prefixes = word_prefixes_at(&element, &run_prefixes, None)?;
                 if is_word_element(element.name().as_ref(), b"t", &prefixes)
                     || is_word_element(element.name().as_ref(), b"delText", &prefixes)
@@ -16630,13 +19327,21 @@ fn simple_result_run_display(raw: &[u8], word_prefixes: &[String]) -> Result<Opt
                             display.get_or_insert_default().push('\t')
                         }
                     }
+                } else {
+                    certified = false;
                 }
             }
             Event::End(end) if matches_local_name(end.name().as_ref(), b"r") => {
+                if let Some((owned, base)) = original.as_mut() {
+                    owned.push(*base + begin..*base + reader.buffer_position() as usize);
+                }
                 return Ok(display);
             }
             Event::Eof => return Ok(display),
             _ => {}
+        }
+        if certified && let Some((owned, base)) = original.as_mut() {
+            owned.push(*base + begin..*base + reader.buffer_position() as usize);
         }
     }
 }
@@ -17524,9 +20229,9 @@ fn local_name(name: &[u8]) -> &[u8] {
 #[derive(Debug)]
 enum ComplexFieldEvent {
     Begin(Option<bool>, usize),
-    Separate(Option<bool>),
+    Separate(Option<bool>, usize),
     End(Option<bool>, usize),
-    Instruction(String),
+    Instruction(String, usize),
     Result(usize),
     Raw(usize),
     Display(&'static str),
@@ -17538,6 +20243,8 @@ struct ComplexRunSources {
     properties: Option<std::ops::Range<usize>>,
     end: std::ops::Range<usize>,
     raw: Vec<Option<std::ops::Range<usize>>>,
+    exclusive_raw: Vec<bool>,
+    typed: Vec<Option<std::ops::Range<usize>>>,
 }
 
 // Read marker/code authority from the original raw-child slots. Typed result
@@ -17577,6 +20284,8 @@ fn complex_field_events(
         properties: None,
         end: raw.len()..raw.len(),
         raw: vec![None; run.extra_xml.len()],
+        exclusive_raw: vec![false; run.extra_xml.len()],
+        typed: vec![None; run.content.len()],
     });
     let mut raw_children = Vec::new();
     let property = usize::from(run.properties.is_some());
@@ -17623,12 +20332,31 @@ fn complex_field_events(
                 .iter()
                 .any(|local| is_word_element(name.as_ref(), local, &prefixes))
                     || parse_typed_special_run_child(&root, &prefixes)?.is_some()));
+        let input_leaf = [
+            b"fldChar".as_slice(),
+            b"instrText",
+            b"t",
+            b"delText",
+            b"tab",
+            b"br",
+        ]
+        .iter()
+        .any(|name| is_word_element(root.name().as_ref(), name, &prefixes));
+        let mut scalar = empty;
+        let before_typed = typed;
         if text && note_mark_empty {
             let value = crate::xml_text::read_element_text(&mut reader, root.name());
             note_mark_empty = value.is_empty();
         } else {
             if !empty {
-                reader.read_to_end_into(root.name(), &mut Vec::new())?;
+                let inner = reader.read_to_end_into(root.name(), &mut Vec::new())?;
+                if input_leaf && sources.is_some() {
+                    scalar = usize::try_from(inner.start)
+                        .ok()
+                        .zip(usize::try_from(inner.end).ok())
+                        .and_then(|(start, end)| raw.get(start..end))
+                        .is_some_and(|bytes| !bytes.contains(&b'<'));
+                }
             }
             if is_ruby {
                 let end = reader.buffer_position() as usize;
@@ -17660,7 +20388,13 @@ fn complex_field_events(
             if properties {
                 sources.properties = Some(range);
             } else if !modeled {
-                raw_children.push((ordinal, range));
+                raw_children.push((ordinal, range, scalar && input_leaf));
+            } else if typed == before_typed + 1
+                && input_leaf
+                && scalar
+                && let Some(slot) = sources.typed.get_mut(before_typed)
+            {
+                *slot = Some(range);
             }
         }
         if modeled {
@@ -17675,7 +20409,8 @@ fn complex_field_events(
                 continue;
             }
             match children.next() {
-                Some((ordinal, range)) if ordinal == CT_R::raw_child_position(*at) => {
+                Some((ordinal, range, exclusive)) if ordinal == CT_R::raw_child_position(*at) => {
+                    captured.exclusive_raw[index] = exclusive;
                     captured.raw[index] = Some(range)
                 }
                 _ => {
@@ -17738,6 +20473,7 @@ fn complex_field_events(
                     } else if is_word_element(root.name().as_ref(), b"instrText", &prefixes) {
                         events.push(ComplexFieldEvent::Instruction(
                             crate::xml_text::read_element_text(&mut source, root.name()),
+                            index,
                         ));
                     } else {
                         // The legacy field display accepts paired tab/br even
@@ -17799,6 +20535,7 @@ fn push_field_char_event(
         Some("separate") => events.push(ComplexFieldEvent::Separate(
             optional_word_attribute(element, b"dirty", word_prefixes)
                 .and_then(|value| parse_field_bool(&value)),
+            raw_slot,
         )),
         Some("end") => events.push(ComplexFieldEvent::End(
             optional_word_attribute(element, b"dirty", word_prefixes)
@@ -18689,6 +21426,7 @@ pub(crate) fn inline_field_paragraph_from_facts(
         ));
     }
     project_complex_fields(ComplexFieldProjection {
+        complex_metric: None,
         capture,
         source_maps: source_maps.as_mut(),
         legacy_consumed_owner: false,
@@ -18734,7 +21472,75 @@ pub(crate) fn inline_field_paragraph_from_facts(
     Ok((paragraph, run_sources, retained_comments, run_coverage))
 }
 
+#[derive(Default)]
+struct ComplexExclusiveBytes {
+    parts: Vec<(usize, std::ops::Range<usize>)>,
+    pending: Option<ProducerMetadataFailure>,
+    requested: usize,
+}
+
+impl ComplexExclusiveBytes {
+    fn observe(&mut self, run: usize, range: &std::ops::Range<usize>) {
+        if range.is_empty() {
+            return;
+        }
+        if let Some((last, prior)) = self.parts.last_mut()
+            && *last == run
+            && prior.end == range.start
+        {
+            prior.end = range.end;
+        } else if self.pending.is_none() {
+            let growth = producer_growth(
+                &mut self.requested,
+                self.parts.len(),
+                self.parts.capacity(),
+                std::mem::size_of::<(usize, std::ops::Range<usize>)>(),
+                1,
+            )
+            .and_then(|additional| {
+                self.parts
+                    .try_reserve_exact(additional)
+                    .map_err(|_| ProducerMetadataFailure::Allocation)
+            });
+            match growth {
+                Ok(()) => self.parts.push((run, range.clone())),
+                Err(error) => ProducerMetadataFailure::merge(&mut self.pending, error),
+            }
+        }
+    }
+
+    fn assembled(self, transcript: Option<&[ComplexSourcePart]>) -> FieldExclusiveBytes {
+        let mut result = FieldExclusiveBytes {
+            pending: self.pending,
+            ..Default::default()
+        };
+        let Some(transcript) = transcript else {
+            return result;
+        };
+        let mut runs = transcript
+            .iter()
+            .filter_map(|part| match part.kind {
+                ComplexSourceKind::Run(index) => Some((index, &part.output)),
+                _ => None,
+            })
+            .peekable();
+        for (index, local) in self.parts {
+            while runs.peek().is_some_and(|(at, _)| *at < index) {
+                runs.next();
+            }
+            if let Some(&(at, output)) = runs.peek()
+                && at == index
+                && local.end <= output.len()
+            {
+                result.push(output.start + local.start..output.start + local.end);
+            }
+        }
+        result
+    }
+}
+
 struct ComplexFieldBuilder {
+    exclusive: ComplexExclusiveBytes,
     publication_start: Option<crate::document::WordPublicationPiece>,
     publication_shells: Vec<crate::document::WordPublicationPiece>,
     publication_local_start: Option<std::ops::Range<usize>>,
@@ -18809,6 +21615,7 @@ pub(crate) enum WordBlockComponent {
 
 #[derive(Default)]
 pub(crate) struct WordParagraphReadOutput<'a> {
+    pub(crate) complex_metric: Option<&'a mut ComplexMetricState>,
     pub(crate) source_facts: Option<&'a mut crate::revision::RevisionSourceFacts>,
     pub(crate) extra_maps: Option<&'a mut WordExtraSourceMaps>,
     pub(crate) text_facts: Option<&'a mut WordParagraphTextFacts>,
@@ -18924,7 +21731,128 @@ impl WordProjectionSourceMaps {
     }
 }
 
+#[derive(Debug)]
+pub(crate) struct DerivedFieldMeasure {
+    form: FieldForm,
+    raw_len: usize,
+    current: usize,
+    summary: ParsedFieldSummary,
+}
+
+pub(crate) enum DerivedFieldDisposition {
+    NotTyped,
+    Unqualified,
+    Measured(DerivedFieldMeasure),
+}
+
+impl DerivedFieldDisposition {
+    fn read_simple(input: crate::document::WordXmlInput<'_>, scope: &[String]) -> Result<Self> {
+        let observation = SimpleMetricObservation::default();
+        let parsed = parse_simple_field_body(
+            input,
+            scope,
+            None,
+            None,
+            None,
+            None,
+            Some(&observation),
+            None,
+        )?;
+        let Some((field, summary)) = parsed else {
+            return Ok(
+                if observation.root.get().is_some() && observation.current.get().is_some() {
+                    Self::Unqualified
+                } else {
+                    Self::NotTyped
+                },
+            );
+        };
+        let Some(root) = observation.root.get() else {
+            return Ok(Self::Unqualified);
+        };
+        let raw_len = input.len()?;
+        let full = usize::try_from(root.opening_end).ok().is_some_and(|end| {
+            root.start == 0
+                && if root.empty {
+                    end == raw_len
+                } else {
+                    observation.selector.get().is_some_and(|(start, last)| {
+                        start == 0
+                            && root.opening_end <= last
+                            && usize::try_from(last).ok() == Some(raw_len)
+                    })
+                }
+        });
+        let Some(current) = observation
+            .current
+            .get()
+            .filter(|_| full && field.form() == FieldForm::Simple)
+        else {
+            return Ok(Self::Unqualified);
+        };
+        Ok(Self::Measured(DerivedFieldMeasure {
+            form: FieldForm::Simple,
+            raw_len,
+            current,
+            summary,
+        }))
+    }
+
+    fn read_complex(input: crate::document::WordXmlInput<'_>, scope: &[String]) -> Result<Self> {
+        let mut state = ComplexMetricState {
+            expected: input.len()?,
+            consumed: None,
+            root_seen: false,
+            isolated: true,
+            completed: None,
+        };
+        let mut reader = Reader::from_reader(input);
+        let _paragraph = CT_P::from_xml_with_read_output(
+            &mut reader,
+            scope,
+            None,
+            None,
+            WordParagraphReadOutput {
+                complex_metric: Some(&mut state),
+                ..Default::default()
+            },
+        )?;
+        if !state.root_seen {
+            return Ok(Self::NotTyped);
+        }
+        let complete = state.consumed.is_some_and(|(start, end)| {
+            start == 0 && usize::try_from(end).ok() == Some(state.expected)
+        });
+        Ok(if complete {
+            state.completed.map_or(Self::Unqualified, Self::Measured)
+        } else {
+            Self::Unqualified
+        })
+    }
+}
+
+pub(crate) struct ComplexMetricState {
+    expected: usize,
+    consumed: Option<(u64, u64)>,
+    root_seen: bool,
+    isolated: bool,
+    completed: Option<DerivedFieldMeasure>,
+}
+
+struct ComplexRootCandidate {
+    current: usize,
+    expected: usize,
+    start: usize,
+    end: usize,
+}
+
+struct FieldSpanReadOutput<'a> {
+    ordinary: Option<&'a mut Vec<Option<crate::document::WordOrdinaryFact>>>,
+    metric: Option<(ComplexRootCandidate, &'a mut Option<DerivedFieldMeasure>)>,
+}
+
 struct ComplexFieldProjection<'a> {
+    complex_metric: Option<&'a mut ComplexMetricState>,
     capture: Option<&'a crate::document::ParseCaptureWork<'a>>,
     source_maps: Option<&'a mut WordProjectionSourceMaps>,
     inline_complete_only: bool,
@@ -18948,6 +21876,7 @@ struct ComplexFieldProjection<'a> {
 
 fn project_complex_fields(projection: ComplexFieldProjection<'_>) -> Result<bool> {
     let ComplexFieldProjection {
+        mut complex_metric,
         capture,
         mut source_maps,
         inline_complete_only,
@@ -18972,6 +21901,7 @@ fn project_complex_fields(projection: ComplexFieldProjection<'_>) -> Result<bool
         return Ok(false);
     }
     let mut retain_namespace_frame = false;
+    let mut root_candidate = None;
     let mut stack = Vec::<ComplexFieldBuilder>::new();
     let mut completed = Vec::<(
         usize,
@@ -19080,69 +22010,131 @@ fn project_complex_fields(projection: ComplexFieldProjection<'_>) -> Result<bool
             legacy_consumed_owner,
             true,
         )?;
-        for event in events {
-            match event {
-                ComplexFieldEvent::Begin(dirty, raw_slot) => stack.push(ComplexFieldBuilder {
-                    publication_local_start: publication_sources
-                        .as_ref()
-                        .and_then(|sources| sources.raw.get(raw_slot))
-                        .cloned()
+        let observed = publication_sources.as_ref().filter(|_| {
+            source_maps
+                .as_ref()
+                .is_some_and(|maps| maps.initial_delivery)
+        });
+        let count = events.len();
+        let single_owner = observed.is_some()
+            && !events.is_empty()
+            && match events.first() {
+                Some(ComplexFieldEvent::Begin(_, _)) => stack.is_empty(),
+                _ => stack.len() == 1,
+            }
+            && events.iter().enumerate().all(|(at, event)| match event {
+                ComplexFieldEvent::Begin(_, _) => at == 0,
+                ComplexFieldEvent::End(_, _) => at + 1 == count,
+                _ => true,
+            });
+        for (at, event) in events.into_iter().enumerate() {
+            let observe = |field: &mut ComplexFieldBuilder, sources: &ComplexRunSources| {
+                if single_owner && at == 0 {
+                    field.exclusive.observe(run_index, &sources.start);
+                }
+                let part = match &event {
+                    ComplexFieldEvent::Begin(_, index)
+                    | ComplexFieldEvent::End(_, index)
+                    | ComplexFieldEvent::Separate(_, index)
+                    | ComplexFieldEvent::Instruction(_, index) => sources
+                        .exclusive_raw
+                        .get(*index)
+                        .copied()
+                        .unwrap_or(false)
+                        .then(|| sources.raw.get(*index)?.as_ref())
                         .flatten(),
-                    publication_local_shells: publication_sources
-                        .as_ref()
-                        .map(|sources| {
-                            let mut shells = vec![sources.start.clone()];
-                            shells.extend(sources.properties.iter().cloned());
-                            shells
-                        })
-                        .unwrap_or_default(),
-                    publication_start: publication_map
-                        .as_ref()
-                        .zip(publication_sources.as_ref())
-                        .and_then(|(map, sources)| {
-                            sources
-                                .raw
-                                .get(raw_slot)
-                                .and_then(Option::as_ref)
-                                .and_then(|range| map.publication_boundary(range.clone()))
-                        }),
-                    publication_shells: publication_map
-                        .as_ref()
-                        .zip(publication_sources.as_ref())
-                        .map(|(map, sources)| {
-                            let mut shells =
-                                map.publication_selection(std::slice::from_ref(&sources.start));
-                            if let Some(properties) = &sources.properties {
-                                shells.extend(
-                                    map.publication_selection(std::slice::from_ref(properties)),
-                                );
-                            }
-                            shells
-                        })
-                        .unwrap_or_default(),
-                    original_marker: source_maps
-                        .as_deref()
-                        .and_then(|maps| maps.runs.get(run_index))
-                        .and_then(Option::as_deref)
-                        .filter(|map| map.entirely_original())
-                        .map(|map| OriginalFieldKey {
-                            physical: map.original_pieces(),
-                            marker: Some(raw_slot),
-                        }),
-                    start_run: run_index,
-                    separate_run: None,
-                    dirty,
-                    instruction: Vec::new(),
-                    cached_result: String::new(),
-                    cached_segments: Vec::new(),
-                    cached_child_ranges: Vec::new(),
-                    cached_child_summaries: Vec::new(),
-                    cached_runs: Vec::new(),
-                    cached_run_index: None,
-                    cached_physical_runs: Vec::new(),
-                    valid: true,
-                }),
-                ComplexFieldEvent::Instruction(text) => {
+                    ComplexFieldEvent::Result(index) => {
+                        sources.typed.get(*index).and_then(Option::as_ref)
+                    }
+                    _ => None,
+                };
+                if let Some(part) = part {
+                    field.exclusive.observe(run_index, part);
+                }
+                if single_owner && at + 1 == count {
+                    field.exclusive.observe(run_index, &sources.end);
+                }
+            };
+            if !matches!(event, ComplexFieldEvent::Begin(_, _))
+                && let (Some(field), Some(sources)) = (stack.last_mut(), observed)
+            {
+                observe(field, sources);
+            }
+            match event {
+                ComplexFieldEvent::Begin(dirty, raw_slot) => {
+                    if let Some(state) = complex_metric.as_deref_mut() {
+                        state.isolated &= !state.root_seen && stack.is_empty() && run_index == 0;
+                        state.root_seen = true;
+                    }
+                    stack.push(ComplexFieldBuilder {
+                        exclusive: Default::default(),
+                        publication_local_start: publication_sources
+                            .as_ref()
+                            .and_then(|sources| sources.raw.get(raw_slot))
+                            .cloned()
+                            .flatten(),
+                        publication_local_shells: publication_sources
+                            .as_ref()
+                            .map(|sources| {
+                                let mut shells = vec![sources.start.clone()];
+                                shells.extend(sources.properties.iter().cloned());
+                                shells
+                            })
+                            .unwrap_or_default(),
+                        publication_start: publication_map
+                            .as_ref()
+                            .zip(publication_sources.as_ref())
+                            .and_then(|(map, sources)| {
+                                sources
+                                    .raw
+                                    .get(raw_slot)
+                                    .and_then(Option::as_ref)
+                                    .and_then(|range| map.publication_boundary(range.clone()))
+                            }),
+                        publication_shells: publication_map
+                            .as_ref()
+                            .zip(publication_sources.as_ref())
+                            .map(|(map, sources)| {
+                                let mut shells =
+                                    map.publication_selection(std::slice::from_ref(&sources.start));
+                                if let Some(properties) = &sources.properties {
+                                    shells.extend(
+                                        map.publication_selection(std::slice::from_ref(properties)),
+                                    );
+                                }
+                                shells
+                            })
+                            .unwrap_or_default(),
+                        original_marker: source_maps
+                            .as_deref()
+                            .and_then(|maps| maps.runs.get(run_index))
+                            .and_then(Option::as_deref)
+                            .filter(|map| map.entirely_original())
+                            .map(|map| OriginalFieldKey {
+                                physical: map.original_pieces(),
+                                marker: Some(raw_slot),
+                            }),
+                        start_run: run_index,
+                        separate_run: None,
+                        dirty,
+                        instruction: Vec::new(),
+                        cached_result: String::new(),
+                        cached_segments: Vec::new(),
+                        cached_child_ranges: Vec::new(),
+                        cached_child_summaries: Vec::new(),
+                        cached_runs: Vec::new(),
+                        cached_run_index: None,
+                        cached_physical_runs: Vec::new(),
+                        valid: true,
+                    });
+                    if let Some(sources) = observed {
+                        observe(
+                            stack.last_mut().expect("just pushed the real Begin"),
+                            sources,
+                        );
+                    }
+                }
+                ComplexFieldEvent::Instruction(text, _) => {
                     if let Some(field) = stack.last_mut()
                         && field.separate_run.is_none()
                     {
@@ -19232,7 +22224,7 @@ fn project_complex_fields(projection: ComplexFieldProjection<'_>) -> Result<bool
                         }
                     }
                 }
-                ComplexFieldEvent::Separate(dirty) => {
+                ComplexFieldEvent::Separate(dirty, _) => {
                     if let Some(field) = stack.last_mut() {
                         merge_field_dirty(&mut field.dirty, dirty);
                         if field.separate_run.replace(run_index).is_some() {
@@ -19286,6 +22278,10 @@ fn project_complex_fields(projection: ComplexFieldProjection<'_>) -> Result<bool
                         &instruction_syntax.name,
                         &field.cached_result,
                     );
+                    let root_current = complex_metric
+                        .as_ref()
+                        .filter(|state| state.isolated && state.root_seen && stack.is_empty())
+                        .map(|_| std::cell::Cell::new(None));
                     let initial_summary = admit_initial_field_capture(
                         &instruction_syntax,
                         &nested_summaries,
@@ -19293,9 +22289,16 @@ fn project_complex_fields(projection: ComplexFieldProjection<'_>) -> Result<bool
                         raw_bytes,
                         source_prefixes,
                         &metadata,
-                        ParsedFieldCache::Runs {
-                            runs: &field.cached_runs,
-                            summaries: Some(&field.cached_child_summaries),
+                        match &root_current {
+                            Some(current) => ParsedFieldCache::MetricRuns {
+                                runs: &field.cached_runs,
+                                summaries: Some(&field.cached_child_summaries),
+                                current,
+                            },
+                            None => ParsedFieldCache::Runs {
+                                runs: &field.cached_runs,
+                                summaries: Some(&field.cached_child_summaries),
+                            },
                         },
                         source_maps.as_deref().map(|maps| &maps.registry),
                     )?;
@@ -19344,6 +22347,26 @@ fn project_complex_fields(projection: ComplexFieldProjection<'_>) -> Result<bool
                     parsed.normalization_work_budget()?;
                     parsed.nested_order = nested_order;
                     if let (Some(map), Some(maps)) = (origin, source_maps.as_deref()) {
+                        let geometry = match (
+                            source_transcript.as_deref(),
+                            field.publication_local_start.as_ref(),
+                            publication_sources
+                                .as_ref()
+                                .and_then(|sources| sources.raw.get(raw_slot))
+                                .and_then(Option::as_ref),
+                        ) {
+                            (Some(transcript), Some(begin), Some(end)) => {
+                                OriginalFieldGeometry::complex(
+                                    raw_bytes,
+                                    transcript,
+                                    field.start_run,
+                                    run_index,
+                                    begin,
+                                    end,
+                                )
+                            }
+                            _ => None,
+                        };
                         maps.registry
                             .lock()
                             .expect("field origin registry poisoned")
@@ -19352,6 +22375,8 @@ fn project_complex_fields(projection: ComplexFieldProjection<'_>) -> Result<bool
                                 map,
                                 field.original_marker.clone(),
                                 maps.initial_delivery,
+                                field.exclusive.assembled(source_transcript.as_deref()),
+                                geometry,
                             )?;
                         let publication_owned =
                             publication_owned.or_else(|| match parsed.source.as_ref() {
@@ -19490,6 +22515,18 @@ fn project_complex_fields(projection: ComplexFieldProjection<'_>) -> Result<bool
                             parent.cached_run_index = None;
                         }
                     } else if valid {
+                        if let (Some(state), Some(current)) = (
+                            complex_metric.as_ref(),
+                            root_current.and_then(|cell| cell.get()),
+                        ) && run_index + 1 == runs.len()
+                        {
+                            root_candidate = Some(ComplexRootCandidate {
+                                current,
+                                expected: state.expected,
+                                start: field.start_run,
+                                end: run_index,
+                            });
+                        }
                         completed.push((
                             field.start_run,
                             run_index,
@@ -19509,7 +22546,19 @@ fn project_complex_fields(projection: ComplexFieldProjection<'_>) -> Result<bool
         Vec<(Field, Option<CT_RPr>)>,
         Vec<Option<Vec<ComplexSourcePart>>>,
     )>::new();
+    if completed.len() != 1
+        || !stack.is_empty()
+        || complex_metric.as_ref().is_some_and(|state| !state.isolated)
+    {
+        root_candidate = None;
+    }
+    let mut grouped_candidate = None;
     for (start, end, field, properties, transcript) in completed {
+        if let Some(candidate) = root_candidate.take()
+            && (candidate.start, candidate.end) == (start, end)
+        {
+            grouped_candidate = Some(candidate);
+        }
         // Fields that share a physical run form one span, so the splice of
         // one never removes the run that holds the next.
         if let Some((_, group_end, fields, transcripts)) = grouped.last_mut()
@@ -19522,7 +22571,11 @@ fn project_complex_fields(projection: ComplexFieldProjection<'_>) -> Result<bool
             grouped.push((start, end, vec![(field, properties)], vec![transcript]));
         }
     }
+    if grouped.len() != 1 {
+        grouped_candidate = None;
+    }
     for (start, end, mut fields, transcripts) in grouped.into_iter().rev() {
+        let candidate = grouped_candidate.take();
         let group_prefixes = hyperlink_sources
             .iter()
             .enumerate()
@@ -19648,6 +22701,7 @@ fn project_complex_fields(projection: ComplexFieldProjection<'_>) -> Result<bool
                         .any(|content| matches!(content, RunContent::Ruby(_)))
                 }));
         let mut owner_projection = ComplexFieldProjection {
+            complex_metric: None,
             capture,
             source_maps: source_maps.as_deref_mut(),
             inline_complete_only,
@@ -19770,6 +22824,28 @@ fn project_complex_fields(projection: ComplexFieldProjection<'_>) -> Result<bool
             .zip(source_maps.as_deref().map(|maps| &maps.registry));
         let mut replacement_texts = Vec::new();
         let mut replacement_properties = Vec::new();
+        let metric = candidate.filter(|candidate| {
+            candidate.start == start
+                && candidate.end == end
+                && candidate.expected == raw_xml.len()
+                && !needs_current_owner
+                && fields.len() == 1
+                && content_controls.is_empty()
+                && hyperlinks.is_empty()
+                && revisions.is_empty()
+                && bookmark_markers.is_empty()
+                && comment_ranges.is_empty()
+                && extra_xml.is_empty()
+        });
+        let mut measure = None;
+        let ordinary = source_maps
+            .as_deref()
+            .is_some_and(|maps| maps.collect_properties)
+            .then_some(&mut replacement_properties);
+        let span_output = (metric.is_some() || ordinary.is_some()).then(|| FieldSpanReadOutput {
+            ordinary,
+            metric: metric.map(|candidate| (candidate, &mut measure)),
+        });
         let replacement = field_span_runs(
             &raw_xml,
             fields,
@@ -19780,11 +22856,11 @@ fn project_complex_fields(projection: ComplexFieldProjection<'_>) -> Result<bool
                 .as_deref()
                 .is_some_and(|maps| maps.text_facts_enabled)
                 .then_some(&mut replacement_texts),
-            source_maps
-                .as_deref()
-                .is_some_and(|maps| maps.collect_properties)
-                .then_some(&mut replacement_properties),
+            span_output,
         )?;
+        if let Some(state) = complex_metric.as_deref_mut() {
+            state.completed = measure;
+        }
         if let (Some(map), Some(maps)) = (group_origin, source_maps.as_deref()) {
             let mut registry = maps
                 .registry
@@ -20713,8 +23789,11 @@ fn field_span_runs(
         &Arc<std::sync::Mutex<FieldOriginRegistry>>,
     )>,
     text_facts: Option<&mut WordParagraphTextFacts>,
-    ordinary_facts: Option<&mut Vec<Option<crate::document::WordOrdinaryFact>>>,
+    output: Option<FieldSpanReadOutput<'_>>,
 ) -> Result<Vec<CT_R>> {
+    let (ordinary_facts, metric) = output
+        .map(|output| (output.ordinary, output.metric))
+        .unwrap_or((None, None));
     let mut outside_texts = Vec::new();
     let mut outside_properties = Vec::new();
     let mut publication_ranges = None;
@@ -20861,7 +23940,8 @@ fn field_span_runs(
         }
     }
     let Some(shape) = shape else {
-        return Ok(fields
+        let mut recorded = None;
+        let runs = fields
             .into_iter()
             .zip(summaries)
             .map(|((field, properties), _summary)| {
@@ -20870,9 +23950,22 @@ fn field_span_runs(
                     _summary,
                     ParsedFieldSummary::from_model(&field).expect("guarded field publication")
                 );
-                field_run(field, properties)
+                let run = field_run(field, properties);
+                if let Some((candidate, _)) = metric.as_ref() {
+                    recorded = Some(DerivedFieldMeasure {
+                        form: FieldForm::Complex,
+                        raw_len: raw.len(),
+                        current: candidate.current,
+                        summary: _summary,
+                    });
+                }
+                run
             })
-            .collect());
+            .collect();
+        if let Some((_, output)) = metric {
+            *output = recorded;
+        }
+        return Ok(runs);
     };
     let mut fields = fields.into_iter().zip(summaries).enumerate();
     Ok(shape
@@ -21337,11 +24430,15 @@ fn wrapper_resource_failure(
     mapped
         .and_then(crate::document::WordFieldInput::resource_failure)
         .or_else(|| {
-            work.filter(|work| work.resource_refused()).map(|_| {
-                OxmlError::InvalidValue(
-                    "normalized result exceeds its preflight source work".into(),
-                )
-            })
+            let work = work?;
+            let cause = work.publication_refusal()?;
+            Some(
+                cause
+                    .error(OxmlError::InvalidValue(
+                        "normalized result exceeds its preflight source work".into(),
+                    ))
+                    .into_private_writer_error(work.writer_outcome),
+            )
         })
 }
 
@@ -21423,7 +24520,9 @@ pub(crate) fn run_wrapper_paragraph_in(
             &mut reader,
             &prefixes,
             Some(&root),
-            parse_context.as_mut(),
+            parse_context
+                .as_mut()
+                .map(crate::document::WordParseContext::paragraph_inputs),
             WordParagraphReadOutput {
                 extra_maps: extra_maps.as_ref().map(|_| &mut produced_maps),
                 text_facts: word_facts.as_ref().map(|_| &mut texts),
@@ -25505,7 +28604,9 @@ impl CT_P {
                 format!("\0mc\0{}", crate::namespace::MC_NS),
             ],
             None,
-            Some(&mut context),
+            Some(crate::document::WordParseContext::paragraph_inputs(
+                &mut context,
+            )),
             WordParagraphReadOutput {
                 extra_maps,
                 text_facts,
@@ -25617,7 +28718,9 @@ impl CT_P {
                         &mut reader,
                         &prefixes,
                         Some(&element),
-                        context.as_deref_mut(),
+                        context
+                            .as_deref_mut()
+                            .map(crate::document::WordParseContext::paragraph_inputs),
                         WordParagraphReadOutput {
                             extra_maps,
                             text_facts,
@@ -25809,8 +28912,9 @@ impl CT_P {
             reader,
             word_prefixes,
             root,
-            context,
+            context.map(crate::document::WordParseContext::paragraph_inputs),
             WordParagraphReadOutput {
+                complex_metric: None,
                 source_facts,
                 extra_maps,
                 text_facts,
@@ -25821,15 +28925,16 @@ impl CT_P {
         )
     }
 
-    pub(crate) fn from_xml_with_read_output(
-        reader: &mut Reader<&[u8]>,
+    pub(crate) fn from_xml_with_read_output<R: std::io::BufRead>(
+        reader: &mut Reader<R>,
         word_prefixes: &[String],
         root: Option<&BytesStart<'_>>,
-        mut context: Option<&mut crate::document::WordParseContext<'_, '_>>,
+        inputs: Option<crate::document::ParagraphReadInputs<'_, '_, '_, R>>,
         output: WordParagraphReadOutput<'_>,
     ) -> Result<Self> {
-        let capture = context.as_ref().and_then(|context| context.capture);
+        let (mut field, namespace, capture) = inputs.unwrap_or((None, None, None));
         let WordParagraphReadOutput {
+            mut complex_metric,
             mut source_facts,
             extra_maps,
             text_facts,
@@ -25837,14 +28942,13 @@ impl CT_P {
             mut nested_maps,
             mut reference_order,
         } = output;
+        let metric_start = complex_metric.as_ref().map(|_| reader.buffer_position());
         if let Some(output) = &mut ordinary {
             output.clear();
         }
         let mut selected_property = None;
         reader.config_mut().trim_text(false);
-        let namespace_reader = context
-            .as_deref()
-            .and_then(|context| context.namespace_read);
+        let namespace_reader = namespace.map(|(read, _)| read);
         let mut property_sources = crate::paragraph_properties::PropertyChildSources::default();
         let mut properties = None;
         let mut runs = Vec::new();
@@ -25864,18 +28968,15 @@ impl CT_P {
         let mut projected_run_count = 0usize;
         let mut tracked_run_count = 0usize;
         let mut buf = Vec::new();
-        let mut projection_maps = context
-            .as_deref()
-            .and_then(|context| context.cursor.as_ref())
-            .and_then(|facts| {
-                facts.field_registry().map(|registry| {
-                    WordProjectionSourceMaps::new(
-                        registry,
-                        facts.initial_field_delivery(),
-                        text_facts.is_some(),
-                    )
-                })
-            });
+        let mut projection_maps = field.as_ref().and_then(|facts| {
+            facts.cursor.field_registry().map(|registry| {
+                WordProjectionSourceMaps::new(
+                    registry,
+                    facts.cursor.initial_field_delivery(),
+                    text_facts.is_some(),
+                )
+            })
+        });
         if let Some(maps) = &mut projection_maps {
             maps.collect_properties = ordinary.is_some();
         }
@@ -25904,11 +29005,8 @@ impl CT_P {
                     let prefixes = word_prefixes_at(e, word_prefixes, None)?;
                     if is_word_element(name.as_ref(), b"pPr", &prefixes) {
                         let (raw, mapped) = if ordinary.is_some() {
-                            if let Some(cursor) = context
-                                .as_deref()
-                                .and_then(|context| context.cursor.as_ref())
-                            {
-                                cursor.capture_element(reader, e, event_start)?
+                            if let Some(cursor) = field.as_ref() {
+                                (cursor.capture)(cursor.cursor, reader, e, event_start)?
                             } else {
                                 (capture_element(reader, e)?, None)
                             }
@@ -25943,11 +29041,8 @@ impl CT_P {
                         } else {
                             prefixes
                         };
-                        let (raw, mapped) = if let Some(cursor) = context
-                            .as_deref()
-                            .and_then(|context| context.cursor.as_ref())
-                        {
-                            cursor.capture_element(reader, e, event_start)?
+                        let (raw, mapped) = if let Some(cursor) = field.as_ref() {
+                            (cursor.capture)(cursor.cursor, reader, e, event_start)?
                         } else {
                             (capture_element(reader, e)?, None)
                         };
@@ -26000,12 +29095,9 @@ impl CT_P {
                         }
                     } else if is_word_element(name.as_ref(), b"sdt", &prefixes) {
                         let (raw, captured_map) = if ordinary.is_some() {
-                            if let Some(cursor) = context
-                                .as_deref()
-                                .and_then(|context| context.cursor.as_ref())
-                            {
+                            if let Some(cursor) = field.as_ref() {
                                 let (raw, mapped) =
-                                    cursor.capture_element(reader, e, event_start)?;
+                                    (cursor.capture)(cursor.cursor, reader, e, event_start)?;
                                 let map = mapped
                                     .map(|input| Arc::new(input.projection_parts().0.clone()));
                                 (raw, map)
@@ -26014,16 +29106,13 @@ impl CT_P {
                             }
                         } else {
                             let raw = capture_element(reader, e)?;
-                            let map = context
-                                .as_deref()
-                                .and_then(|context| context.cursor.as_ref())
-                                .and_then(|facts| {
-                                    facts.captured_map(
-                                        reader,
-                                        event_start..reader.buffer_position(),
-                                        &raw,
-                                    )
-                                });
+                            let map = field.as_ref().and_then(|facts| {
+                                facts.cursor.captured_map(
+                                    facts.position(reader),
+                                    event_start..reader.buffer_position(),
+                                    &raw,
+                                )
+                            });
                             (raw, map)
                         };
                         let mut property_maps =
@@ -26034,13 +29123,14 @@ impl CT_P {
                                     ..Default::default()
                                 }
                             });
-                        if let Some(sdt) = CT_Sdt::from_raw_with_mapped_context_and_maps(
+                        if let Some(sdt) = CT_Sdt::from_raw_with_reference_order(
                             &raw,
                             &prefixes,
                             crate::content_control::SdtOwner::Inline,
-                            context.as_deref_mut(),
+                            (field.as_mut().map(|frame| &mut *frame.cursor), capture),
                             captured_map,
-                            property_maps.as_mut(),
+                            (property_maps.as_mut(), None),
+                            None,
                         ) {
                             let raw_before = raw_xml_count_at(&extra_xml, runs.len());
                             let markers_before = comment_ranges
@@ -26083,33 +29173,32 @@ impl CT_P {
                             extra_xml.push((runs.len(), raw));
                         }
                     } else if is_word_element(name.as_ref(), b"hyperlink", &prefixes) {
-                        let namespace_read =
-                            context.as_ref().and_then(|context| context.namespace_read);
-                        let mut namespace_opening =
-                            namespace_read.and_then(|capture| capture.opening(reader, event_start));
+                        let mut namespace_opening = namespace.and_then(|(capture, remaining)| {
+                            capture.opening(
+                                crate::document::CursorReadPosition {
+                                    remaining: remaining(reader.get_ref()),
+                                    logical: reader.buffer_position(),
+                                },
+                                event_start,
+                            )
+                        });
                         let (rel_id, anchor, tooltip, doc_location, extra_attributes) =
                             parse_hyperlink_attributes(e, &prefixes, namespace_opening.as_mut())?;
                         let (raw, mapped) = if ordinary.is_some() {
-                            if let Some(cursor) = context
-                                .as_deref()
-                                .and_then(|context| context.cursor.as_ref())
-                            {
-                                cursor.capture_element(reader, e, event_start)?
+                            if let Some(cursor) = field.as_ref() {
+                                (cursor.capture)(cursor.cursor, reader, e, event_start)?
                             } else {
                                 (capture_element(reader, e)?, None)
                             }
                         } else {
                             let raw = capture_element(reader, e)?;
-                            let mapped = context
-                                .as_deref()
-                                .and_then(|context| context.cursor.as_ref())
-                                .and_then(|facts| {
-                                    facts.field_input(
-                                        reader,
-                                        event_start..reader.buffer_position(),
-                                        &raw,
-                                    )
-                                });
+                            let mapped = field.as_ref().and_then(|facts| {
+                                facts.cursor.field_input(
+                                    facts.position(reader),
+                                    event_start..reader.buffer_position(),
+                                    &raw,
+                                )
+                            });
                             (raw, mapped)
                         };
                         let parsed = parse_hyperlink_children(
@@ -26195,11 +29284,14 @@ impl CT_P {
                                 extra_xml: parsed.extra_xml,
                                 preserved_raw_before,
                             });
-                            if let (Some(capture), Some(opening)) =
-                                (namespace_read, namespace_opening)
+                            if let (Some((capture, remaining)), Some(opening)) =
+                                (namespace, namespace_opening)
                             {
                                 capture.complete(
-                                    reader,
+                                    crate::document::CursorReadPosition {
+                                        remaining: remaining(reader.get_ref()),
+                                        logical: reader.buffer_position(),
+                                    },
                                     opening,
                                     hyperlink_index,
                                     &hyperlinks[hyperlink_index],
@@ -26218,17 +29310,14 @@ impl CT_P {
                         }
                     } else if is_word_element(name.as_ref(), b"fldSimple", &prefixes) {
                         let prepared_header = if source_facts.is_none() {
-                            context
-                                .as_deref()
-                                .and_then(|context| context.cursor.as_ref())
-                                .and_then(|facts| {
-                                    facts.simple_header(
-                                        reader,
-                                        event_start..reader.buffer_position(),
-                                        e,
-                                        &prefixes,
-                                    )
-                                })
+                            field.as_ref().and_then(|facts| {
+                                facts.cursor.simple_header(
+                                    facts.position(reader),
+                                    event_start..reader.buffer_position(),
+                                    e,
+                                    &prefixes,
+                                )
+                            })
                         } else {
                             None
                         };
@@ -26237,26 +29326,20 @@ impl CT_P {
                             facts.simple_fields_deferred = true;
                             extra_xml.push((runs.len(), raw));
                         } else {
-                            let mapped = context
-                                .as_deref()
-                                .and_then(|context| context.cursor.as_ref())
-                                .and_then(|facts| {
-                                    facts.field_input(
-                                        reader,
-                                        event_start..reader.buffer_position(),
-                                        &raw,
-                                    )
-                                });
-                            let prepared_selector = context
-                                .as_deref()
-                                .and_then(|context| context.cursor.as_ref())
-                                .and_then(|facts| {
-                                    facts.simple_selector(
-                                        reader,
-                                        event_start..reader.buffer_position(),
-                                        &raw,
-                                    )
-                                });
+                            let mapped = field.as_ref().and_then(|facts| {
+                                facts.cursor.field_input(
+                                    facts.position(reader),
+                                    event_start..reader.buffer_position(),
+                                    &raw,
+                                )
+                            });
+                            let prepared_selector = field.as_ref().and_then(|facts| {
+                                facts.cursor.simple_selector(
+                                    facts.position(reader),
+                                    event_start..reader.buffer_position(),
+                                    &raw,
+                                )
+                            });
                             if let Some((field, summary)) = parse_simple_field_with_summary(
                                 &raw,
                                 &prefixes,
@@ -26315,11 +29398,8 @@ impl CT_P {
                         || is_word_element(name.as_ref(), b"moveTo", &prefixes)
                     {
                         let raw_before = raw_xml_count_at(&extra_xml, runs.len());
-                        let (raw, mapped) = if let Some(cursor) = context
-                            .as_deref()
-                            .and_then(|context| context.cursor.as_ref())
-                        {
-                            cursor.capture_element(reader, e, event_start)?
+                        let (raw, mapped) = if let Some(cursor) = field.as_ref() {
+                            (cursor.capture)(cursor.cursor, reader, e, event_start)?
                         } else {
                             (capture_element(reader, e)?, None)
                         };
@@ -26424,22 +29504,20 @@ impl CT_P {
                         extra_xml.push((runs.len(), capture_empty_element(e)?));
                     } else if is_word_element(name.as_ref(), b"fldSimple", &prefixes) {
                         let raw = capture_empty_element(e)?;
-                        let mapped = context
-                            .as_deref()
-                            .and_then(|context| context.cursor.as_ref())
-                            .and_then(|facts| {
-                                facts.field_input(
-                                    reader,
-                                    event_start..reader.buffer_position(),
-                                    &raw,
-                                )
-                            });
+                        let mapped = field.as_ref().and_then(|facts| {
+                            facts.cursor.field_input(
+                                facts.position(reader),
+                                event_start..reader.buffer_position(),
+                                &raw,
+                            )
+                        });
                         let field = if source_facts.is_none() {
                             parse_empty_simple_field(
                                 e,
-                                &raw,
+                                crate::document::WordXmlInput::Contiguous(&raw),
                                 prefixes.into_owned(),
                                 mapped.as_ref(),
+                                None,
                             )?
                             .map(|(field, _)| field)
                         } else {
@@ -26451,7 +29529,9 @@ impl CT_P {
                         };
                         if let Some(field) = field {
                             if let Some(mapped) = mapped {
-                                mapped.register(&field)?;
+                                let mut exclusive = FieldExclusiveBytes::default();
+                                exclusive.push(0..raw.len());
+                                mapped.register(&field, exclusive)?;
                             }
                             runs.push(field_run(field, None));
                             run_sources.push(None);
@@ -26471,12 +29551,11 @@ impl CT_P {
                                 raw.clone(),
                                 &prefixes,
                                 false,
-                                context
-                                    .as_deref()
-                                    .and_then(|context| context.cursor.as_ref())
+                                field
+                                    .as_ref()
                                     .and_then(|facts| {
-                                        facts.field_input(
-                                            reader,
+                                        facts.cursor.field_input(
+                                            facts.position(reader),
                                             event_start..reader.buffer_position(),
                                             &raw,
                                         )
@@ -26531,41 +29610,43 @@ impl CT_P {
                 Err(e) => return Err(e.into()),
                 _ => {}
             }
-            if let (Some(maps), Some(facts)) = (
-                &mut projection_maps,
-                context
-                    .as_deref()
-                    .and_then(|context| context.cursor.as_ref()),
-            ) {
+            if let (Some(maps), Some(facts)) = (&mut projection_maps, field.as_ref()) {
                 if maps.text_facts_enabled {
                     maps.texts.resize_with(run_sources.len(), || None);
                 }
                 let captured = event_start..reader.buffer_position();
                 maps.runs
                     .extend(run_sources[maps.runs.len()..].iter().map(|raw| {
-                        raw.as_ref()
-                            .and_then(|raw| facts.captured_map(reader, captured.clone(), raw))
+                        raw.as_ref().and_then(|raw| {
+                            facts
+                                .cursor
+                                .captured_map(facts.position(reader), captured.clone(), raw)
+                        })
                     }));
-                maps.extras.extend(
-                    extra_xml[before[1]..]
-                        .iter()
-                        .map(|(_, raw)| facts.captured_map(reader, captured.clone(), raw)),
-                );
-                maps.comments.extend(
-                    comment_sources[before[2]..]
-                        .iter()
-                        .map(|(_, raw)| facts.captured_map(reader, captured.clone(), raw)),
-                );
-                maps.controls.extend(
-                    control_sources[before[3]..]
-                        .iter()
-                        .map(|(_, _, _, raw)| facts.captured_map(reader, captured.clone(), raw)),
-                );
-                maps.hyperlink_sources.extend(
-                    hyperlink_sources[before[4]..]
-                        .iter()
-                        .map(|(_, _, raw)| facts.captured_map(reader, captured.clone(), raw)),
-                );
+                maps.extras
+                    .extend(extra_xml[before[1]..].iter().map(|(_, raw)| {
+                        facts
+                            .cursor
+                            .captured_map(facts.position(reader), captured.clone(), raw)
+                    }));
+                maps.comments
+                    .extend(comment_sources[before[2]..].iter().map(|(_, raw)| {
+                        facts
+                            .cursor
+                            .captured_map(facts.position(reader), captured.clone(), raw)
+                    }));
+                maps.controls
+                    .extend(control_sources[before[3]..].iter().map(|(_, _, _, raw)| {
+                        facts
+                            .cursor
+                            .captured_map(facts.position(reader), captured.clone(), raw)
+                    }));
+                maps.hyperlink_sources
+                    .extend(hyperlink_sources[before[4]..].iter().map(|(_, _, raw)| {
+                        facts
+                            .cursor
+                            .captured_map(facts.position(reader), captured.clone(), raw)
+                    }));
                 for link in hyperlinks.iter().skip(maps.hyperlink_extras.len()) {
                     maps.hyperlink_extras.push(vec![None; link.extra_xml.len()]);
                 }
@@ -26580,6 +29661,7 @@ impl CT_P {
             maps.retained_revision_slots = Some((0..revisions.len()).collect());
         }
         let retain_legacy_namespace_frame = project_complex_fields(ComplexFieldProjection {
+            complex_metric: complex_metric.as_deref_mut(),
             capture,
             source_maps: projection_maps.as_mut(),
             inline_complete_only: false,
@@ -26751,6 +29833,9 @@ impl CT_P {
         }
         if let Some(namespace) = namespace_reader {
             namespace.finished_properties(property_sources);
+        }
+        if let (Some(state), Some(start)) = (complex_metric, metric_start) {
+            state.consumed = Some((start, reader.buffer_position()));
         }
         Ok(CT_P {
             properties,
@@ -28273,13 +31358,16 @@ fn run_field_for_write_observed<'a>(
     let mut own = field.clone();
     own.span = None;
     let mut detached_map = None;
+    let mut projected_origin = None;
     if let FieldSource::Parsed {
         raw_xml,
         publication_owned,
+        producer,
         word_prefixes,
         ..
     } = Arc::make_mut(&mut own.source)
     {
+        producer.0.take();
         let ranges = field_span_parts(raw_xml, word_prefixes, None, None)?
             .and_then(|parts| {
                 parts
@@ -28302,6 +31390,13 @@ fn run_field_for_write_observed<'a>(
                     .map(|range| map.slice(range.clone()))
                     .collect::<Result<Vec<_>>>()?,
             )?);
+        }
+        if let Some(map) = detached_map.as_mut() {
+            match FieldProducerOrigin::stage_forward(field, original_facts.as_ref(), Some(&ranges))
+            {
+                Ok(row) => projected_origin = row,
+                Err(error) => ProducerMetadataFailure::merge(&mut map.producers.pending, error),
+            }
         }
         let projected = publication_owned.as_ref().map(|owned| {
             let mut projected = Vec::new();
@@ -28334,6 +31429,9 @@ fn run_field_for_write_observed<'a>(
             .lock()
             .expect("field origin registry poisoned")
             .register_forwarded(&own, map, original_facts)?;
+        if let Some(row) = projected_origin {
+            row.bind_after(&own);
+        }
     }
     Ok((Cow::Owned(own), owned))
 }
@@ -28441,7 +31539,13 @@ fn field_raw_output_maps(
                         .flatten()
                 })
                 .unwrap_or_else(|| crate::document::WordSourceMap::generated(raw.len()));
-            Some(base.with_publication_owned(owned.clone())?)
+            let mut map = base.with_publication_owned(owned.clone())?;
+            let pending = map.producers.pending;
+            map.producers = FieldProducerPieces::from_emitter(field);
+            if let Some(error) = pending {
+                ProducerMetadataFailure::merge(&mut map.producers.pending, error);
+            }
+            Some(map)
         }
         _ => None,
     };
@@ -28687,13 +31791,14 @@ fn write_field_raw_output_in<W: std::io::Write>(
             return Ok(());
         }
         let (produced, prepaid, produced_map) = match plan {
-            Some(plan) => emit_retained_roots_observed_in(
+            Some(plan) => emit_retained_roots_partitioned_in(
                 raw,
                 plan,
                 Some(&emission),
                 word_map,
                 body_work,
                 observed,
+                work.field_owned_scalar_facts(field).as_ref(),
             )?,
             None => {
                 if word_map.is_none()
@@ -29878,7 +32983,21 @@ fn write_field_with_result_properties<W: std::io::Write>(
                         let source_map = crate::document::WordSourceMap::concat(&maps)?;
                         let record = FieldSourceEdit::new(raw_xml.len(), 0..raw_xml.len(), pieces)?;
                         let projected = record.projected;
-                        let prepaid = work.reserve_inner_xml(projected)?;
+                        let scalar_owner = work.field_owned_scalar_facts(field);
+                        let emission = work.field_xml_emission();
+                        let scalar = scalar_owner
+                            .as_ref()
+                            .map(|owner| {
+                                let owned = source_map.producers.exact_scalar_bytes(owner)?;
+
+                                Ok::<_, OxmlError>((owner.as_ref(), owned))
+                            })
+                            .transpose()?;
+                        let prepaid = emission
+                            .reserve_inner_xml_for_scalar(projected, scalar)
+                            .map_err(|failure| {
+                                failure.into_private_writer_error(emission.writer_outcome())
+                            })?;
                         let updated = record.emit_sources(
                             raw_xml,
                             produced.as_mut().and_then(ProducedField::recording_names),
@@ -32134,6 +35253,7 @@ fn update_simple_field_source_observed<'a>(
                             &element,
                             (!wrote_result).then_some(field.cached_result.as_str()),
                             !inherited.iter().any(|prefix| prefix == "w"),
+                            field,
                             work,
                         )?;
                         wrote_result = true;
@@ -32226,6 +35346,7 @@ fn update_simple_field_source_observed<'a>(
                             &element,
                             (!wrote_result).then_some(field.cached_result.as_str()),
                             !inherited.iter().any(|prefix| prefix == "w"),
+                            field,
                             work,
                         )?;
                         wrote_result = true;
@@ -33755,9 +36876,9 @@ fn update_complex_field_source_observed(
                                 work,
                             )?;
                         } else {
-                            write_field_result_content_with_binding(
+                            write_observed_field_result_content(
                                 &mut writer,
-                                &field.cached_result,
+                                field,
                                 canonical_word_binding,
                                 work,
                             )?;
@@ -33770,9 +36891,9 @@ fn update_complex_field_source_observed(
                         && kind.as_deref() == Some("begin")
                         && !wrote_result
                     {
-                        write_field_result_content_with_binding(
+                        write_observed_field_result_content(
                             &mut writer,
-                            &field.cached_result,
+                            field,
                             canonical_word_binding,
                             work,
                         )?;
@@ -33817,9 +36938,9 @@ fn update_complex_field_source_observed(
                     if cached_changed {
                         reader.read_to_end(element.name())?;
                         if !wrote_result {
-                            write_field_result_content_with_binding(
+                            write_observed_field_result_content(
                                 &mut writer,
-                                &field.cached_result,
+                                field,
                                 canonical_word_binding,
                                 work,
                             )?;
@@ -33858,9 +36979,9 @@ fn update_complex_field_source_observed(
                 {
                     reader.read_to_end(element.name())?;
                     if outer_result && field_depth == 1 && !wrote_result {
-                        write_field_result_content_with_binding(
+                        write_observed_field_result_content(
                             &mut writer,
-                            &field.cached_result,
+                            field,
                             canonical_word_binding,
                             work,
                         )?;
@@ -33938,9 +37059,9 @@ fn update_complex_field_source_observed(
                                 work,
                             )?;
                         } else {
-                            write_field_result_content_with_binding(
+                            write_observed_field_result_content(
                                 &mut writer,
-                                &field.cached_result,
+                                field,
                                 canonical_word_binding,
                                 work,
                             )?;
@@ -33953,9 +37074,9 @@ fn update_complex_field_source_observed(
                         && kind.as_deref() == Some("begin")
                         && !wrote_result
                     {
-                        write_field_result_content_with_binding(
+                        write_observed_field_result_content(
                             &mut writer,
-                            &field.cached_result,
+                            field,
                             canonical_word_binding,
                             work,
                         )?;
@@ -33993,9 +37114,9 @@ fn update_complex_field_source_observed(
                 {
                     if cached_changed {
                         if !wrote_result {
-                            write_field_result_content_with_binding(
+                            write_observed_field_result_content(
                                 &mut writer,
-                                &field.cached_result,
+                                field,
                                 canonical_word_binding,
                                 work,
                             )?;
@@ -34022,9 +37143,9 @@ fn update_complex_field_source_observed(
                                 )?))
                 {
                     if outer_result && field_depth == 1 && !wrote_result {
-                        write_field_result_content_with_binding(
+                        write_observed_field_result_content(
                             &mut writer,
-                            &field.cached_result,
+                            field,
                             canonical_word_binding,
                             work,
                         )?;
@@ -34251,19 +37372,21 @@ fn write_updated_text_element<W: std::io::Write>(
     source: &BytesStart<'_>,
     value: Option<&str>,
     canonical_word_binding: bool,
+    current: &Field,
     work: &WordOperationWork,
 ) -> Result<()> {
     reader.read_to_end_into(source.name(), &mut Vec::new())?;
     if let Some(value) = value {
-        write_field_result_content_inner(
+        write_owned_field_result_content(
             writer,
             value,
             Some(source),
             canonical_word_binding,
             work,
+            work.field_owned_scalar_facts(current).as_ref(),
         )?;
     } else {
-        write_field_text_with_source(writer, "", Some(source), canonical_word_binding, work)?;
+        write_field_text_with_source(writer, "", Some(source), canonical_word_binding, work, None)?;
     }
     Ok(())
 }
@@ -34273,18 +37396,20 @@ fn write_updated_empty_text_element<W: std::io::Write>(
     source: &BytesStart<'_>,
     value: Option<&str>,
     canonical_word_binding: bool,
+    current: &Field,
     work: &WordOperationWork,
 ) -> Result<()> {
     if let Some(value) = value {
-        write_field_result_content_inner(
+        write_owned_field_result_content(
             writer,
             value,
             Some(source),
             canonical_word_binding,
             work,
+            work.field_owned_scalar_facts(current).as_ref(),
         )?;
     } else {
-        write_field_text_with_source(writer, "", Some(source), canonical_word_binding, work)?;
+        write_field_text_with_source(writer, "", Some(source), canonical_word_binding, work, None)?;
     }
     Ok(())
 }
@@ -34297,6 +37422,22 @@ fn write_field_result_content<W: std::io::Write>(
     let input = Field::new("CUSTOM", value);
     let work = WordOperationWork::model_field(&input)?;
     write_field_result_content_with_binding(writer, value, false, &work)
+}
+
+fn write_observed_field_result_content<W: std::io::Write>(
+    writer: &mut Writer<W>,
+    field: &Field,
+    canonical_word_binding: bool,
+    work: &WordOperationWork,
+) -> Result<()> {
+    write_owned_field_result_content(
+        writer,
+        &field.cached_result,
+        None,
+        canonical_word_binding,
+        work,
+        work.field_owned_scalar_facts(field).as_ref(),
+    )
 }
 
 fn write_field_result_content_with_binding<W: std::io::Write>(
@@ -34384,6 +37525,17 @@ fn write_field_result_content_inner<W: std::io::Write>(
     canonical_word_binding: bool,
     work: &WordOperationWork,
 ) -> Result<()> {
+    write_owned_field_result_content(writer, value, source, canonical_word_binding, work, None)
+}
+
+fn write_owned_field_result_content<W: std::io::Write>(
+    writer: &mut Writer<W>,
+    value: &str,
+    source: Option<&BytesStart<'_>>,
+    canonical_word_binding: bool,
+    work: &WordOperationWork,
+    owner: Option<&Arc<OriginalFieldFacts>>,
+) -> Result<()> {
     let mut used_source = false;
     for part in FieldResultParts::new(value) {
         let (name, break_type) = match part {
@@ -34394,6 +37546,7 @@ fn write_field_result_content_inner<W: std::io::Write>(
                     (!used_source).then_some(source).flatten(),
                     canonical_word_binding,
                     work,
+                    owner,
                 )?;
                 used_source = true;
                 continue;
@@ -34404,7 +37557,7 @@ fn write_field_result_content_inner<W: std::io::Write>(
             FieldResultPart::Break(BreakType::Column) => ("w:br", Some("column")),
         };
         if !used_source && source.is_some() {
-            write_field_text_with_source(writer, "", source, canonical_word_binding, work)?;
+            write_field_text_with_source(writer, "", source, canonical_word_binding, work, None)?;
             used_source = true;
         }
         let emission = work.field_xml_emission();
@@ -34426,6 +37579,7 @@ fn write_field_text_with_source<W: std::io::Write>(
     source: Option<&BytesStart<'_>>,
     canonical_word_binding: bool,
     work: &WordOperationWork,
+    owner: Option<&Arc<OriginalFieldFacts>>,
 ) -> Result<()> {
     // Keep the source Word alias when canonical w would shadow foreign
     // attribute bindings. Generated text without a source gets its own scope.
@@ -34484,7 +37638,9 @@ fn write_field_text_with_source<W: std::io::Write>(
     let word = (element.start.local_name().as_ref() == b"t")
         .then(|| template_word_scalar_input(work, value))
         .flatten();
-    emission.write_text(writer, value, word)?;
+    emission
+        .write_owned_text(writer, value, word, owner)
+        .map_err(|failure| failure.into_private_writer_error(emission.writer_outcome()))?;
     writer.write_event(Event::End(BytesEnd::new(end_name)))?;
     Ok(())
 }
@@ -35800,7 +38956,11 @@ fn parse_hyperlink_children(
                     } else {
                         let raw = capture_element(&mut reader, &element)?;
                         let mapped = cursor.as_ref().and_then(|cursor| {
-                            cursor.field_input(&reader, event_start..reader.buffer_position(), &raw)
+                            cursor.field_input(
+                                crate::document::CursorReadPosition::from_slice(&reader),
+                                event_start..reader.buffer_position(),
+                                &raw,
+                            )
                         });
                         (raw, mapped)
                     };
@@ -35823,7 +38983,7 @@ fn parse_hyperlink_children(
                                 .as_ref()
                                 .and_then(|cursor| {
                                     cursor.captured_map(
-                                        &reader,
+                                        crate::document::CursorReadPosition::from_slice(&reader),
                                         event_start..reader.buffer_position(),
                                         &raw,
                                     )
@@ -35850,7 +39010,7 @@ fn parse_hyperlink_children(
                             .as_ref()
                             .and_then(|cursor| {
                                 cursor.field_input(
-                                    &reader,
+                                    crate::document::CursorReadPosition::from_slice(&reader),
                                     event_start..reader.buffer_position(),
                                     &raw,
                                 )
@@ -35881,7 +39041,9 @@ fn parse_hyperlink_children(
                                     .as_ref()
                                     .and_then(|cursor| {
                                         cursor.field_input(
-                                            &reader,
+                                            crate::document::CursorReadPosition::from_slice(
+                                                &reader,
+                                            ),
                                             event_start..reader.buffer_position(),
                                             &raw,
                                         )
@@ -35908,7 +39070,7 @@ fn parse_hyperlink_children(
                             .as_ref()
                             .and_then(|cursor| {
                                 cursor.field_input(
-                                    &reader,
+                                    crate::document::CursorReadPosition::from_slice(&reader),
                                     event_start..reader.buffer_position(),
                                     &raw,
                                 )
@@ -35956,15 +39118,19 @@ fn parse_hyperlink_children(
         let captured = event_start..reader.buffer_position();
         run_maps.extend(run_sources[before_runs..].iter().map(|raw| {
             raw.as_ref().and_then(|raw| {
-                cursor
-                    .as_ref()?
-                    .captured_map(&reader, captured.clone(), raw)
+                cursor.as_ref()?.captured_map(
+                    crate::document::CursorReadPosition::from_slice(&reader),
+                    captured.clone(),
+                    raw,
+                )
             })
         }));
         extra_maps.extend(extra_xml[before_extras..].iter().map(|(_, _, raw)| {
-            cursor
-                .as_ref()?
-                .captured_map(&reader, captured.clone(), raw)
+            cursor.as_ref()?.captured_map(
+                crate::document::CursorReadPosition::from_slice(&reader),
+                captured.clone(),
+                raw,
+            )
         }));
         buffer.clear();
     }
@@ -38535,7 +41701,19 @@ pub(crate) fn emit_retained_roots_observed_in<'a>(
     emission: Option<&FieldXmlEmission>,
     source_map: Option<&crate::document::WordSourceMap>,
     capture: Option<&crate::document::ParseCaptureWork<'_>>,
+    observation: Option<&mut RetainedNamespaceWrite<'_, '_>>,
+) -> Result<(Cow<'a, [u8]>, bool, Option<crate::document::WordSourceMap>)> {
+    emit_retained_roots_partitioned_in(raw, plan, emission, source_map, capture, observation, None)
+}
+
+fn emit_retained_roots_partitioned_in<'a>(
+    raw: &'a [u8],
+    plan: RetainedRootPlan<'_>,
+    emission: Option<&FieldXmlEmission>,
+    source_map: Option<&crate::document::WordSourceMap>,
+    capture: Option<&crate::document::ParseCaptureWork<'_>>,
     mut observation: Option<&mut RetainedNamespaceWrite<'_, '_>>,
+    owner: Option<&Arc<OriginalFieldFacts>>,
 ) -> Result<(Cow<'a, [u8]>, bool, Option<crate::document::WordSourceMap>)> {
     if let Some(capture) = capture {
         capture.admit_namespace(0)?;
@@ -38558,8 +41736,21 @@ pub(crate) fn emit_retained_roots_observed_in<'a>(
                 .map(crate::document::WordSourceMap::word_only),
         ));
     }
+    // The retained-root plan inserts declarations and copies every original
+    // payload interval once. The inserted bytes remain ordinary demand.
+    let scalar = owner
+        .zip(source_map)
+        .map(|(owner, map)| {
+            let owned = map.producers.exact_scalar_bytes(owner)?;
+            Ok::<_, OxmlError>((owner.as_ref(), owned))
+        })
+        .transpose()?;
     let prepaid = emission
-        .map(|emission| emission.reserve_inner_xml(projected))
+        .map(|emission| {
+            emission
+                .reserve_inner_xml_for_scalar(projected, scalar)
+                .map_err(|failure| failure.into_private_writer_error(emission.writer_outcome()))
+        })
         .transpose()?
         .unwrap_or(false);
     if let Some(capture) = capture {
@@ -40328,6 +43519,349 @@ fn lex_field_text(input: &str) -> Vec<InstructionToken> {
     tokens
 }
 
+/// Return the original instruction bytes occupied by the selected bookmark name,
+/// excluding its outer quotes, and the decoded name.
+#[doc(hidden)]
+pub fn bookmark_reference_instruction_target(
+    instruction: &str,
+) -> Option<(std::ops::Range<usize>, String)> {
+    let tokens = lex_field_text(instruction);
+    if tokens.iter().any(|token| !token.well_formed) {
+        return None;
+    }
+    let word = |i: usize| match &tokens.get(i)?.argument {
+        InstructionOperand::Text(value) => Some(value.as_str()),
+        InstructionOperand::Nested(_) => None,
+    };
+    let kind = word(0)?.to_ascii_uppercase();
+    let wanted = match kind.as_str() {
+        "REF" | "PAGEREF" | "NOTEREF" | "GOTOBUTTON" => None,
+        "TOC" | "INDEX" => Some("b"),
+        "XE" => Some("r"),
+        "HYPERLINK" => Some("l"),
+        _ => return None,
+    };
+    let hyperlink = kind == "HYPERLINK";
+    let switch = |i| {
+        let token: &InstructionToken = tokens.get(i)?;
+        let name = word(i)?.strip_prefix('\\')?;
+        (!token.quoted && !name.is_empty() && (!hyperlink || !name.starts_with('\\')))
+            .then_some(name)
+    };
+    let mut selected = None;
+    let mut first_argument = None;
+    let mut index = 1;
+    while index < tokens.len() {
+        let Some(name) = switch(index) else {
+            first_argument.get_or_insert(index);
+            index += 1;
+            continue;
+        };
+        let name = name.to_ascii_lowercase();
+        let operand = index + 1;
+        let available = tokens.get(operand).is_some()
+            && switch(operand).is_none()
+            && (hyperlink || tokens[operand].quoted || !word(operand)?.starts_with('\\'));
+        let owned = wanted == Some(name.as_str());
+        let required = hyperlink && matches!(name.as_str(), "l" | "o" | "t" | "*" | "#" | "@");
+        if required && !available {
+            return None;
+        }
+        let consumes = if hyperlink {
+            required
+                || matches!(name.as_str(), "r" | "s" | "d" | "b" | "f")
+                || (!matches!(name.as_str(), "m" | "n")
+                    && tokens.get(operand).is_some_and(|t| t.quoted))
+        } else {
+            owned
+                || switch_takes_argument(&kind, &name)
+                || (!switch_is_known_flag(&kind, &name)
+                    && tokens.get(operand).is_some_and(|t| t.quoted))
+        };
+        if consumes && available {
+            if owned {
+                selected.get_or_insert(operand);
+            }
+            index += 2;
+        } else {
+            index += 1;
+        }
+    }
+    if hyperlink && first_argument.is_some() {
+        return None;
+    }
+    let selected = if wanted.is_some() {
+        selected
+    } else {
+        first_argument
+    }?;
+    let token = &tokens[selected];
+    let mut range = token.source_span.clone()?;
+    if token.quoted {
+        range.start += 1;
+        range.end -= 1;
+    }
+    Some((range, word(selected)?.to_owned()))
+}
+
+#[derive(Clone, Copy, PartialEq)]
+enum ReferenceCarrier {
+    Attribute,
+    Text,
+    CData,
+}
+
+struct ReferenceAtom {
+    logical: std::ops::Range<usize>,
+    physical: std::ops::Range<usize>,
+    carrier: ReferenceCarrier,
+    entity: bool,
+}
+
+#[derive(Default)]
+struct ReferenceInstruction {
+    text: String,
+    atoms: Vec<ReferenceAtom>,
+    cache: bool,
+    nested_instruction: bool,
+}
+
+impl ReferenceInstruction {
+    fn append(&mut self, raw: &str, at: usize, carrier: ReferenceCarrier) -> Result<()> {
+        let mut used = 0;
+        while used < raw.len() {
+            let rest = &raw[used..];
+            let count = if carrier == ReferenceCarrier::CData {
+                rest.len()
+            } else {
+                rest.find('&').unwrap_or(rest.len())
+            };
+            let (width, decoded) = if count == 0 {
+                let end = rest.find(';').ok_or_else(|| {
+                    OxmlError::InvalidValue("unterminated field instruction entity".into())
+                })? + 1;
+                (
+                    end,
+                    quick_xml::escape::unescape(&rest[..end]).map_err(|error| {
+                        OxmlError::InvalidValue(format!(
+                            "invalid field instruction entity: {error}"
+                        ))
+                    })?,
+                )
+            } else {
+                (count, Cow::Borrowed(&rest[..count]))
+            };
+            let start = self.text.len();
+            self.text.push_str(&decoded);
+            self.atoms.push(ReferenceAtom {
+                logical: start..self.text.len(),
+                physical: at + used..at + used + width,
+                carrier,
+                entity: count == 0,
+            });
+            used += width;
+        }
+        Ok(())
+    }
+
+    fn collect(
+        self,
+        renames: &std::collections::BTreeMap<String, String>,
+        names: &mut Vec<(usize, String)>,
+        edits: &mut Vec<(std::ops::Range<usize>, Vec<u8>)>,
+    ) {
+        if self.nested_instruction {
+            return;
+        }
+        let Some((target, name)) = bookmark_reference_instruction_target(&self.text) else {
+            return;
+        };
+        let Some(first) = self.atoms.first() else {
+            return;
+        };
+        let replacement = renames.get(&name).filter(|new| *new != &name);
+        names.push((first.physical.start, name));
+        let Some(replacement) = replacement else {
+            return;
+        };
+        let quoted = target.start > 0 && self.text.as_bytes()[target.start - 1] == b'"';
+        let mut encoded = String::new();
+        push_canonical_field_token(&mut encoded, replacement, quoted);
+        let mut remaining = Some(if quoted {
+            &encoded[2..encoded.len() - 1]
+        } else {
+            &encoded[1..]
+        });
+        for atom in self.atoms {
+            let left = atom.logical.start.max(target.start);
+            let right = atom.logical.end.min(target.end);
+            let empty =
+                target.is_empty() && atom.logical.contains(&target.start) && remaining.is_some();
+            if left >= right && !empty {
+                continue;
+            }
+            let range = if atom.entity && !empty {
+                atom.physical.clone()
+            } else if empty && atom.entity {
+                atom.physical.start..atom.physical.start
+            } else {
+                (atom.physical.start + left - atom.logical.start)
+                    ..(atom.physical.start + right - atom.logical.start)
+            };
+            let bytes = remaining
+                .take()
+                .map_or_else(Vec::new, |value| match atom.carrier {
+                    ReferenceCarrier::CData => value.replace("]]>", "]]]]><![CDATA[>").into_bytes(),
+                    ReferenceCarrier::Text => quick_xml::escape::partial_escape(value)
+                        .into_owned()
+                        .into_bytes(),
+                    ReferenceCarrier::Attribute => quick_xml::escape::escape(value)
+                        .replace('\t', "&#9;")
+                        .replace('\n', "&#10;")
+                        .replace('\r', "&#13;")
+                        .into_bytes(),
+                });
+            edits.push((range, bytes));
+        }
+    }
+}
+
+/// Collect reference names and physical XML edits in occurrence order. Each
+/// replacement uses the first selected carrier, keeping all intervening markup.
+#[doc(hidden)]
+#[allow(clippy::type_complexity)]
+pub fn bookmark_reference_edits(
+    xml: &[u8],
+    renames: &std::collections::BTreeMap<String, String>,
+) -> Result<(Vec<String>, Vec<(std::ops::Range<usize>, Vec<u8>)>)> {
+    let mut reader = NsReader::from_reader(xml);
+    let mut fields: Vec<ReferenceInstruction> = Vec::new();
+    let mut depth = 0;
+    let mut instruction_depth = None;
+    let mut names = Vec::new();
+    let mut edits = Vec::new();
+    let offset = |bytes: &[u8]| -> Result<usize> {
+        let bytes = field_attribute_source(xml, bytes)?;
+        Ok(bytes.as_ptr() as usize - xml.as_ptr() as usize)
+    };
+    let is_word = |namespace: ResolveResult<'_>| {
+        matches!(namespace,ResolveResult::Bound(Namespace(uri)) if crate::namespace::is_word_namespace(uri)
+        || std::str::from_utf8(uri).ok().and_then(|value|quick_xml::escape::unescape(value).ok()).is_some_and(|value|crate::namespace::is_word_namespace_str(&value)))
+    };
+    loop {
+        let event = reader.read_event()?;
+        match &event {
+            Event::Start(element) | Event::Empty(element) => {
+                let (ns, local) = reader.resolver().resolve_element(element.name());
+                if is_word(ns) {
+                    let wanted = match local.as_ref() {
+                        b"fldSimple" => Some(&b"instr"[..]),
+                        b"fldChar" => Some(&b"fldCharType"[..]),
+                        _ => None,
+                    };
+                    if let Some(key) = wanted {
+                        for attribute in element.attributes() {
+                            let attribute = attribute?;
+                            let (ns, local_attr) =
+                                reader.resolver().resolve_attribute(attribute.key);
+                            if !is_word(ns) || local_attr.as_ref() != key {
+                                continue;
+                            }
+                            let value = std::str::from_utf8(&attribute.value)?;
+                            if key == b"instr" {
+                                if let Some(parent) = fields.last_mut().filter(|frame| !frame.cache)
+                                {
+                                    parent.nested_instruction = true;
+                                }
+                                let mut simple = ReferenceInstruction::default();
+                                simple.append(
+                                    value,
+                                    offset(&attribute.value)?,
+                                    ReferenceCarrier::Attribute,
+                                )?;
+                                simple.collect(renames, &mut names, &mut edits);
+                            } else {
+                                match quick_xml::escape::unescape(value)
+                                    .map_err(|error| {
+                                        OxmlError::InvalidValue(format!(
+                                            "invalid field character type: {error}"
+                                        ))
+                                    })?
+                                    .as_ref()
+                                {
+                                    "begin" => {
+                                        if let Some(parent) =
+                                            fields.last_mut().filter(|frame| !frame.cache)
+                                        {
+                                            parent.nested_instruction = true;
+                                        }
+                                        fields.push(ReferenceInstruction::default());
+                                    }
+                                    "separate" => {
+                                        if let Some(frame) = fields.last_mut() {
+                                            frame.cache = true;
+                                        }
+                                    }
+                                    "end" => {
+                                        if let Some(frame) = fields.pop() {
+                                            frame.collect(renames, &mut names, &mut edits);
+                                        }
+                                    }
+                                    _ => {}
+                                }
+                            }
+                            break;
+                        }
+                    } else if local.as_ref() == b"instrText" && matches!(event, Event::Start(_)) {
+                        instruction_depth = Some(depth + 1);
+                    }
+                }
+                if matches!(event, Event::Start(_)) {
+                    depth += 1;
+                }
+            }
+            Event::End(_) => {
+                if instruction_depth == Some(depth) {
+                    instruction_depth = None;
+                }
+                depth -= 1;
+            }
+            Event::Text(_) | Event::GeneralRef(_) | Event::CData(_)
+                if instruction_depth == Some(depth) =>
+            {
+                if let Some(frame) = fields
+                    .last_mut()
+                    .filter(|frame| !frame.cache && !frame.nested_instruction)
+                {
+                    match event {
+                        Event::Text(text) => frame.append(
+                            std::str::from_utf8(text.as_ref())?,
+                            offset(text.as_ref())?,
+                            ReferenceCarrier::Text,
+                        )?,
+                        Event::CData(data) => frame.append(
+                            std::str::from_utf8(data.as_ref())?,
+                            offset(data.as_ref())?,
+                            ReferenceCarrier::CData,
+                        )?,
+                        Event::GeneralRef(reference) => {
+                            let at = offset(reference.as_ref())? - 1;
+                            let raw = &xml[at..at + reference.len() + 2];
+                            frame.append(std::str::from_utf8(raw)?, at, ReferenceCarrier::Text)?;
+                        }
+                        _ => unreachable!(),
+                    }
+                }
+            }
+            Event::Eof => break,
+            _ => {}
+        }
+    }
+    names.sort_by_key(|row| row.0);
+    edits.sort_by_key(|row| row.0.start);
+    Ok((names.into_iter().map(|(_, name)| name).collect(), edits))
+}
+
 /// Replace only bibliography l, f and m token spans, retaining other raw spelling.
 ///
 /// This checked edit uses the shared field lexer. Ambiguous source boundaries
@@ -40493,6 +44027,323 @@ pub(crate) fn source_value_is_modeled(
 
 #[cfg(test)]
 mod tests {
+
+    #[test]
+    fn f353_fraction_carries_the_reached_argument_raw_slot_failure() {
+        let math = crate::math::CT_OMath::from_xml(br#"<m:oMath xmlns:m="http://schemas.openxmlformats.org/officeDocument/2006/math" xmlns:q="urn:retained"><m:f><m:num><m:r><m:t>A</m:t></m:r><q:tail/></m:num><m:den><m:r><m:t>B</m:t></m:r></m:den></m:f></m:oMath>"#).unwrap();
+        let old = math.to_xml().unwrap();
+        let slot = b"<q:tail/>";
+        let limit = old
+            .windows(slot.len())
+            .position(|value| value == slot)
+            .unwrap();
+        assert!(old[..limit].ends_with(b"</m:r>"));
+        let field = Field::new("PAGE", &"x".repeat(old.len()));
+        let work = WordOperationWork::model_fields(vec![&field]).unwrap();
+        let mut selected = Writer::new(
+            work.normalized_output_classified(Some(limit), OutputOutcomeMode::Classified),
+        );
+        let result =
+            math.write_xml_in_classified(&mut selected, true, None, OutputOutcomeMode::Classified);
+        assert!(matches!(
+            result,
+            Err(SourceCopyFailure::NormalizedWork(OxmlError::Io(_)))
+        ));
+        assert_eq!(selected.get_ref().bytes, old[..limit]);
+        let mut physical = vec![0; limit];
+        let mut external = Writer::new(physical.as_mut_slice());
+        let result =
+            math.write_xml_in_classified(&mut external, true, None, OutputOutcomeMode::Classified);
+        assert!(matches!(
+            result,
+            Err(SourceCopyFailure::Other(OxmlError::Io(_)))
+        ));
+        assert_eq!(physical, old[..limit]);
+        let mut healthy = Writer::new(Vec::new());
+        math.write_xml_in_classified(&mut healthy, true, None, OutputOutcomeMode::Classified)
+            .unwrap();
+        assert_eq!(healthy.into_inner(), old);
+    }
+
+    #[test]
+    fn f353_shading_preserves_the_actual_reservation_and_writer_cause() {
+        let shd = crate::properties::CT_Shd {
+            fill: Some("001122".into()),
+            ..Default::default()
+        };
+        let field = Field::new("PAGE", "1");
+        let work = WordOperationWork::model_fields(vec![&field]).unwrap();
+        let emission = work.field_xml_emission();
+        while work.reserve_publication_copy(1).is_ok() {}
+        let mut preflight = Writer::new(Vec::new());
+        let fail = shd.write_xml_in_classified(
+            &mut preflight,
+            "w:shd",
+            XmlWriteRole::Publication,
+            None,
+            Some(&emission),
+            OutputOutcomeMode::Classified,
+        );
+        assert!(matches!(
+            fail,
+            Err(SourceCopyFailure::NormalizedWork(OxmlError::InvalidValue(
+                _
+            )))
+        ));
+        assert!(preflight.into_inner().is_empty());
+        let work = WordOperationWork::model_fields(vec![]).unwrap();
+        let sink = work.normalized_output_classified(Some(0), OutputOutcomeMode::Classified);
+        let mut writer = Writer::new(sink);
+        let fail = shd.write_xml_in_classified(
+            &mut writer,
+            "w:shd",
+            XmlWriteRole::Publication,
+            None,
+            None,
+            OutputOutcomeMode::Classified,
+        );
+        assert!(matches!(
+            fail,
+            Err(SourceCopyFailure::NormalizedWork(OxmlError::Io(_)))
+        ));
+        let mut out = [0u8; 1];
+        let mut short = Writer::new(out.as_mut_slice());
+        let fail = shd.write_xml_in_classified(
+            &mut short,
+            "w:shd",
+            XmlWriteRole::Publication,
+            None,
+            None,
+            OutputOutcomeMode::Classified,
+        );
+        assert!(matches!(
+            fail,
+            Err(SourceCopyFailure::Other(OxmlError::Io(_)))
+        ));
+        let mut ordinary = Writer::new(Vec::new());
+        shd.write_xml(&mut ordinary, "w:shd").unwrap();
+        let mut typed = Writer::new(Vec::new());
+        shd.write_xml_in_classified(
+            &mut typed,
+            "w:shd",
+            XmlWriteRole::Publication,
+            None,
+            None,
+            OutputOutcomeMode::Classified,
+        )
+        .unwrap();
+        assert_eq!(typed.into_inner(), ordinary.into_inner());
+    }
+
+    #[test]
+    fn f353_normalized_sink_returns_the_original_error_and_excludes_external_lookalikes() {
+        use std::io::Write;
+        let work = WordOperationWork::model_fields(vec![]).unwrap();
+        for direct in [true, false] {
+            let mut writer =
+                work.normalized_output_classified(Some(0), OutputOutcomeMode::Classified);
+            let refused = writer.write_all(b"ordinary input").unwrap_err();
+            let expected = "normalized result exceeds its preflight source work";
+            let failure = if direct {
+                SourceCopyFailure::from_io_write(refused)
+            } else {
+                SourceCopyFailure::from_xml_write(quick_xml::Error::from(refused))
+            };
+            let SourceCopyFailure::NormalizedWork(error) = failure else {
+                panic!("lost private sink refusal")
+            };
+            match error {
+                OxmlError::Io(io) if direct => {
+                    assert_eq!(io.to_string(), expected);
+                    assert!(
+                        io.get_ref()
+                            .unwrap()
+                            .downcast_ref::<NormalizedWriteRefusal>()
+                            .is_none()
+                    );
+                }
+                OxmlError::Xml(quick_xml::Error::Io(io)) if !direct => {
+                    assert_eq!(io.to_string(), expected);
+                    assert!(
+                        io.get_ref()
+                            .unwrap()
+                            .downcast_ref::<NormalizedWriteRefusal>()
+                            .is_none()
+                    );
+                }
+                other => panic!("unexpected wrapper {other}"),
+            }
+            let external = std::io::Error::other(expected);
+            assert!(matches!(
+                SourceCopyFailure::from_io_write(external),
+                SourceCopyFailure::Other(OxmlError::Io(_))
+            ));
+        }
+    }
+
+    #[test]
+    fn f353_prepared_chunks_use_the_actual_field_constructor_and_final_summary() {
+        use super::{DerivedFieldDisposition as D, FieldForm, ParsedFieldSummary};
+        use crate::document::WordXmlInput;
+        let scope = vec!["w".to_owned(), format!("\0w\0{}", crate::namespace::W_NS)];
+        let simple =
+            br#"<w:fldSimple w:instr="REF bookmark"><w:r><w:t>cache</w:t></w:r></w:fldSimple>"#;
+        let ordinary = super::parse_simple_field(simple, &scope, None, None)
+            .unwrap()
+            .unwrap();
+        let expected = ParsedFieldSummary::from_model(&ordinary).unwrap();
+        for split in 1..simple.len() {
+            let chunks: &[&[u8]] = &[b"XXX", &simple[..split], &[], &simple[split..], b"YYY"];
+            let input = WordXmlInput::pieces(chunks)
+                .window(3..3 + simple.len())
+                .unwrap();
+            let D::Measured(measure) = D::read_simple(input, &scope).unwrap() else {
+                panic!("Simple split {split}")
+            };
+            assert_eq!(
+                (
+                    measure.form,
+                    measure.raw_len,
+                    measure.current,
+                    measure.summary
+                ),
+                (
+                    FieldForm::Simple,
+                    simple.len(),
+                    ordinary.normalization_input_work().unwrap().current,
+                    expected
+                )
+            );
+        }
+        for xml in [
+            br#"<w:r><w:fldChar w:fldCharType="begin"/><w:instrText> REF bookmark </w:instrText><w:fldChar w:fldCharType="separate"/><w:t>cache</w:t><w:fldChar w:fldCharType="end"/></w:r>"#.as_slice(),
+            br#"<w:r><w:fldChar w:fldCharType="begin"/></w:r><w:r><w:instrText> REF bookmark </w:instrText></w:r><w:r><w:fldChar w:fldCharType="separate"/></w:r><w:r><w:t>cache</w:t></w:r><w:r><w:fldChar w:fldCharType="end"/></w:r>"#.as_slice(),
+        ] {
+            let mut reader=quick_xml::Reader::from_reader(xml);
+            let ordinary=super::CT_P::from_xml_with_prefixes(&mut reader,&scope).unwrap();
+            let [run]=ordinary.runs.as_slice() else {panic!("single grouped run")};
+            let [super::RunContent::Field(field)]=run.content.as_slice() else {panic!("single grouped Field")};
+            for split in [1, xml.len()/2, xml.len()-1] {
+                let chunks: &[&[u8]]=&[&xml[..split], &[], &xml[split..]];
+                let input=WordXmlInput::pieces(chunks).window(0..xml.len()).unwrap();
+                let D::Measured(measure)=D::read_complex(input,&scope).unwrap() else {panic!("Complex split {split}: {}",String::from_utf8_lossy(xml))};
+                assert_eq!((measure.form,measure.raw_len,measure.current,measure.summary),(FieldForm::Complex,xml.len(),field.normalization_input_work().unwrap().current,ParsedFieldSummary::from_model(field).unwrap()));
+            }
+            let extra=[xml,b"<w:r><w:t>outside</w:t></w:r>"].concat();
+            assert!(matches!(D::read_complex(WordXmlInput::Contiguous(&extra),&scope).unwrap(),D::Unqualified));
+        }
+    }
+
+    #[test]
+    fn f353_target_keeps_quoted_switch_roles_and_current_operand_bounds() {
+        let cases = [
+            (r#"HYPERLINK \o "tooltip \l wrong" \l "Loop""#, Some("Loop")),
+            (r#"HYPERLINK "\l" Loop \l Actual"#, None),
+            (r#"HYPERLINK \\host\document \l Loop"#, None),
+            (r#"HYPERLINK \o \\host\tooltip \l Loop"#, Some("Loop")),
+            (r#"TOC \o "tooltip \b wrong" \b Loop"#, Some("Loop")),
+            (r#"INDEX \b Loop"#, Some("Loop")),
+            (r#"XE "word" \r Loop"#, Some("Loop")),
+            (r#"REF \h Loop"#, Some("Loop")),
+            (r#"NOTEREF "incomplete"#, None),
+        ];
+        for (text, expected) in cases {
+            let actual = super::bookmark_reference_instruction_target(text);
+            assert_eq!(
+                actual.as_ref().map(|(_, name)| name.as_str()),
+                expected,
+                "{text}"
+            );
+            if let Some((range, name)) = actual {
+                assert_eq!(&text[range], name);
+            }
+        }
+    }
+
+    #[test]
+    fn f353_recipe_edits_only_actual_physical_target_atoms() {
+        let source = concat!(
+            r#"<x:p xmlns:x="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:f="foreign">"#,
+            r#"<x:fldSimple x:instr=" HYPERLINK \o &quot;show \l Loop&quot; \l &quot;L&#111;op&quot; "><x:r><x:t>Loop</x:t></x:r></x:fldSimple>"#,
+            r#"<x:r><x:fldChar x:fldCharType="begin"/></x:r>"#,
+            r#"<x:r><x:instrText> REF &quot;L&#111;</x:instrText></x:r><x:r><x:instrText><![CDATA[op]]>&quot; \h </x:instrText></x:r>"#,
+            r#"<x:r><x:fldChar x:fldCharType="separate"/><x:t>Loop</x:t><x:fldChar x:fldCharType="end"/></x:r>"#,
+            r#"<f:fldSimple x:instr="REF Loop"/><x:fldSimple f:instr="REF Loop"/></x:p>"#,
+        );
+        let unchanged =
+            super::bookmark_reference_edits(source.as_bytes(), &Default::default()).unwrap();
+        assert_eq!(unchanged.0, ["Loop", "Loop"]);
+        assert!(unchanged.1.is_empty());
+        let renamed =
+            std::collections::BTreeMap::from([("Loop".to_string(), "MailMerge1".to_string())]);
+        let (names, edits) = super::bookmark_reference_edits(source.as_bytes(), &renamed).unwrap();
+        assert_eq!(names, unchanged.0);
+        assert!(
+            edits
+                .windows(2)
+                .all(|pair| pair[0].0.end <= pair[1].0.start)
+        );
+        let mut actual = source.as_bytes().to_vec();
+        for (range, replacement) in edits.into_iter().rev() {
+            actual.splice(range, replacement);
+        }
+        let expected = source
+            .replace("L&#111;op&quot;", "MailMerge1&quot;")
+            .replace("L&#111;</x:instrText>", "MailMerge1</x:instrText>")
+            .replace("<![CDATA[op]]>", "<![CDATA[]]>");
+        assert_eq!(std::str::from_utf8(&actual).unwrap(), expected);
+    }
+
+    #[test]
+    fn f353_ordered_constructor_actions_keep_the_reached_outcome() {
+        let paragraph = parse_paragraph(
+            r#"<w:fldSimple w:instr=" QUOTE "><w:sdt><w:sdtContent><w:r><w:t>stored</w:t></w:r></w:sdtContent></w:sdt></w:fldSimple>"#,
+        );
+        let original = parsed_field(&paragraph, 0);
+        for mode in [OutputOutcomeMode::Legacy, OutputOutcomeMode::Classified] {
+            let mut work = WordOperationWork::model_field(original).unwrap();
+            let mut current = original.clone();
+            current.cached_result = "\t".repeat(work.constructor_allowance + 1);
+            let mut target = current.stored_ordered_result().unwrap().clone();
+            let local = current.normalization_work_budget().unwrap();
+            assert!(local > work.constructor_allowance);
+            let before = work.constructor_actions;
+            let lease = work.scoped_writer_outcome(mode);
+            let error = replace_ordered_result_text_observed(
+                &mut target,
+                &current.cached_result,
+                None,
+                local,
+                lease.work,
+                (None, false),
+                None,
+            )
+            .unwrap_err();
+            assert_eq!(lease.work.constructor_actions, before);
+            assert!(lease.work.resource_refused());
+            let classified = SourceCopyFailure::public_outcome::<()>(Err(
+                SourceCopyFailure::from_captured_write(error),
+            ));
+            let original = match mode {
+                OutputOutcomeMode::Legacy => classified.unwrap_err(),
+                OutputOutcomeMode::Classified => classified.unwrap().unwrap_err(),
+            };
+            assert!(
+                matches!(original, OxmlError::InvalidValue(message) if message == "normalized result exceeds its preflight source work")
+            );
+        }
+    }
+
+    #[test]
+    fn f353_literal_cdata_reference_key() {
+        let xml = br#"<w:p xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:r><w:fldChar w:fldCharType="begin"/></w:r><w:r><w:instrText><![CDATA[ REF L&amp; ]]></w:instrText></w:r><w:r><w:fldChar w:fldCharType="end"/></w:r></w:p>"#;
+        let renames =
+            std::collections::BTreeMap::from([("L&amp;".to_owned(), "target".to_owned())]);
+        let (names, edits) = super::bookmark_reference_edits(xml, &renames).unwrap();
+        assert_eq!(names, ["L&amp;"]);
+        assert_eq!(edits.len(), 1);
+        assert_eq!(&xml[edits[0].0.clone()], b"L&amp;");
+    }
 
     #[test]
     fn q3320_generated_word_placement_isolates_scope_and_restores_after_error() {
