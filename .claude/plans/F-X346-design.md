@@ -86,7 +86,7 @@ unchanged across the existing bindings.
 | `ScopedLegacyBodyStory`, `legacy_body_story`, `legacy_body_story_with_retained_forms`, `ScopedTemplateStoryActivation`, `enter_legacy_body_story`, `restore_template_story`, `carries_original_legacy_body` | Native template replay and Main publication carry the selected physical roots and restore the previous story after each attempt. |
 | `LegacyBodyFragmentCopy`, `repeat_original_legacy_body_fragment` | Native form import repeats the original fragment and retains its published backing. |
 | `ScopedLegacyFormNames`, `ScopedLegacyFormNames::values`, `source_document_with_legacy_form_names`, `compose_legacy_form_value_edits` | Native scoped document reads and the existing form and bookmark identity splice carry physical Name positions and the drawing edit correspondence. |
-| `observe_held_legacy_forms`, `template_replaceable_texts_with_form_occupancy`, `CT_P::collect_accepted_direct_form_names` | Native template inventory and formatting use the accepted direct paragraph owner, including related-part occupancy. |
+| `observe_held_legacy_forms`, `template_replaceable_texts_with_form_occupancy`, `CT_P::collect_accepted_form_names` | Native template inventory and formatting use the accepted direct paragraph owner, including related-part occupancy. |
 | `validate_strict_xml_1_0_with_insertion`, `validate_template_table_preview` | Lower checks exact table-view segments through Core. Native table discovery borrows the existing checked model table when the preview agrees. |
 | `source_model_body_item_and_repeat_held`, `compose_sources_with_held_namespace_publication`, `repeat_and_close_held_template_cell`, `compose_paid_legacy_container` | Native model writing, nested template replay and mandatory cell validation reuse an exact installed Main read or an actual retained copy. |
 
@@ -208,8 +208,8 @@ Original requirements remain binding. A7/A8 pending decisions do not waive disti
 
 ### Current source qualification
 
-The compiled candidate binds the seven changed Rust source files to
-linked artifact graph e31e77454bd8189cd615e44ff6c997b38985db94568da792821d4a792153dd1e.
+The pre-review candidate bound seven Rust source files to artifact
+graph e31e77454bd8189cd615e44ff6c997b38985db94568da792821d4a792153dd1e.
 The active raw text box saves and reopens on the versioned and legacy
 routes. Its independent archive reader verifies both scalar values,
 the two unchanged outside Form Names, the later copied Name and its
@@ -218,6 +218,18 @@ formatter retains its established refusal before callbacks, with
 exact ZIP rollback. All three dormant controls save and reopen with
 their original results. Occupied and plain Table Cell and content
 control controls preserve the physical owner across all three APIs.
+
+Independent review added the admitted inline-control Form to the
+outside occupancy cases. Graph
+dc12db208d9f68bfc80f009a2eff31e0dd080ca599722ac7124622b1dd1f8691
+passes all 12 occupied and plain Main and Header outcomes. The grouped
+Field owns its unchanged physical inline runs. Following ordinary
+children retain their own source facts through the true projection.
+The same exact captured reader contributes the accepted Form's
+original name and, for Main, the copy association needed for the
+existing retained publication. The outside inline Form stays
+unchanged and the copied Main Form receives MailMerge2 when that
+outside Form reserves MailMerge1.
 
 The ordinary first copy, exact installed Main read, retained copy
 roster and prior-work branches now close the representative B1 and B2
