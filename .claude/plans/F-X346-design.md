@@ -7932,6 +7932,23 @@ The old splice refuses 682 units with 10 unclassified at an
 ordinary balance of 17,712. The separate trace SHA-256 is
 `6ba12908a06de3d3f962bbd293418c0ec6addec02dab553d97f4f96d228707d4`.
 
+The imported Body splice now completes its 682-unit reservation
+on all six Native routes. The two keys pay from separate prior
+balances before the old peer grant. All 11 direct Lower controls
+pass, including the ample ordinary case. That case starts after
+the real peer drawdown and an independent ordinary refill. The
+old writer emits 682 bytes and keeps the selected balance at 341.
+The Body receipt SHA-256 is
+`2558238a19525574b9ce961fa3d047284c64fc7f397eb19fd9add6610428c994`.
+
+The next generated document writer uses a fresh captured
+83-byte opening, the exact 1,515-byte Body, and a literal
+13-byte close. It refuses its own 682-unit copy with 10 Name
+bytes unclassified at an ordinary balance of 18,394. The actual
+opening comes from the existing capture writer. The untouched
+next-writer trace SHA-256 is
+`eead2cb0d9200476949f85edb2b490c1e9c000ad3ad5246e164aac7ef1f7ad68`.
+
 ### Historical all-kind representative scope
 
 The unchanged historical public probes were relinked against a
