@@ -7824,3 +7824,25 @@ ordinary Body namespace splice still refuses 682 units, of which
 occurs before the public formatter can run. The separate traced
 stdout matches the selected run byte for byte. The trace SHA-256 is
 `506321c022b1aa26d86dabf7dcb5d9e0bb25164d9a574d19e1a1f77de3857254`.
+
+The three-kind diagnostic changes only the two direct capture
+predicates and the late installed direct Field check. It accepts
+the existing instruction and form-kind pairs. All three routes
+now save and reopen the bookmarked Checkbox with the correct
+names and checked values. The two-item Dropdown captures now
+preserve both distinct names and the original selection and
+choices. The surrounding-Bookmark representative assigns
+`MailMerge2` to the second Field and its own markers while keeping
+the related `MailMerge1` Form intact. The exact historical probe
+receipt SHA-256 is
+`d33f8c1583a2a03e9619187093a48aea6f70dd8917ee50b886d7abf90465524c`.
+
+The unpaired Checkbox first pays its existing selected-item and
+outer-vector copies, then the first ordinary Body namespace splice
+refuses 748 units, with 10 unclassified and no ordinary headroom.
+The one internal Checkbox still refuses at its item package.
+The three-item internal Dropdown still refuses at the later
+childless selection. Those exact negative controls keep their
+existing callback counts and caller archive bytes. The separate
+same-paragraph roster and distinct per-envelope ownership remain
+open.

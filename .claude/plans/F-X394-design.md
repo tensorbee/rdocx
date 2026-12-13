@@ -5265,3 +5265,12 @@ Native receipt SHA-256 is
 `8934bc51eff8168565a4b55d154856d309e8abefbc177a4f24c460de9f92c05e`.
 The new clean installed rehearsal and the retained production
 interface remain open.
+
+On the exact Note-restored source, both fresh standard installed
+harnesses exit zero. Taylor and Creative each produce 22 results
+identical to their authenticated earlier reference reports. All
+44 rows pass, including the three Taylor Note edits and separate
+saved result. The installed receipt SHA-256 is
+`0f9394f9f2e6706e7081a2f9acb35db412d67ded37d78566f40c2f7205958cd3`.
+The retained production interface and numerical acceptance remain
+open.
