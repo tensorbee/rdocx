@@ -5282,3 +5282,32 @@ source, installed wheel and extension, both harness exits, and
 all 44 results. The original Cargo log is unavailable. The
 successor build now checks its source and evidence destinations
 before writing any output.
+
+The next installed rehearsal gives the retained writer roster a
+concrete type and ties every copied-child observation to its
+actual reader instance. Both standard installed harnesses exit
+zero. All 44 results match the earlier green reports byte for byte.
+All 15 entries in this installed receipt authenticate. Its SHA-256
+is `7662d92206d680085a7c37786138a0646f928950f05a3451cb28aba401754cc4`.
+
+One distinct negative uses a single current allocation for two
+equal-byte physical slots. Both real reads accept and the complete
+mandatory partition succeeds. The original optional correction
+incorrectly accepts the alias. The isolated fix declines only the
+optional correction and still accepts two distinct equal-byte
+allocations. Its focused red and green receipt SHA-256 is
+`5b0dc4dc7743da90b4c33c577d0ed9549cc8cd0eba4b6b6156a811056099a759`.
+The installed rehearsal predates that isolated fix. The finite
+append and Note-splice interfaces are still under qualification.
+
+The typed Native run also passes all three actual Taylor
+paragraph replacements and the real late failure. Every saved
+stage retains all 35 authored zero values and the physical
+section-reference order. The final archive matches the reference
+byte for byte and reopens with the three exact selected XML values.
+At the observed successful replacement calls, the existing `Arc::make_mut`
+copies 488 handles, or 3,904 pointer bytes, while both sampled old
+child allocations keep their identities. The rebuilt roster is unique
+at the subsequent in-place edit check. The Native replacement
+receipt SHA-256 is
+`a62f8ac1f933b8aebbfd6ae8a3ea5c6bc8aa79466693d893713657e01c1795e0`.
