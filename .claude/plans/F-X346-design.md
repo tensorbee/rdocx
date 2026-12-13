@@ -289,6 +289,14 @@ ZIP rollback on this prototype. The existing F331 duplicate group
 rule remains due on the product path. The six-case receipt SHA-256
 is `cdac13597f7efc73e900a45d12160c11aeaa837173114fbfb85cd8da5048336a`.
 
+The same 152 inputs ran against unchanged sprint commit `260001ec6`
+through the public rendering routes. All runner processes completed.
+Of these rows, 52 passed the acceptance checks, 93 refused and kept
+their original DOCX bytes, and seven rendered with acceptance
+differences. Source hashes matched before and after the build. The
+341-file baseline receipt SHA-256 is
+`06def35d48239ad77a2a2e07c45a8e4f4753a7772d5d81b75ac35a7461f8d143`.
+
 ## Test matrix
 
 | Case | Combined states | Expected discriminator | Wrong implementation rejected |
