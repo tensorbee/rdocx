@@ -4544,3 +4544,36 @@ independent contract review. The debug candidate's editable coordinate
 interface and extra paragraph opening reads are prototype artifacts.
 Finish the original installed release operations and record bounded work
 before the quiet timing reference and latency policy.
+
+### Opaque candidate and frame custody
+
+The opaque correctness candidate passed four focused lower controls
+and both complete Taylor archive comparisons on first save and reopen.
+The exact package and source manifest SHA-256 is
+`d3c81efe31438fab93a2baff3991520e0199badea2de6da06ed15c2169c697b8`.
+The same existing paragraph reader supplied the delimiter positions.
+The retained path relocated 239 namespace records. Initial save and
+reopen applied zero corrections in both runs.
+
+The winning assembly has 488 direct children. Its ten selected
+contributors cover 111,023 bytes. Eight hits reuse the receipts on
+91,829 bytes of exact cached blocks and two fresh plain writes supply
+the remaining contributors. Twelve actual raw bookmark direct children
+also pass through this assembly.
+
+Both foreign-envelope controls reached the candidate's raw public
+operands. One supplied a foreign document frame. The other used a
+genuine Word frame with an unclosed foreign namespace envelope from a
+raw child. Both changed the expanded foreign bold attribute. These
+outcomes require a stronger construction boundary before this transport
+can be approved for shipping.
+
+Mint the opaque head, tail and opener marks in the actually reached
+canonical frame writer. Carry checked closed-child authority from
+actual writer output or the installed raw child. For the Taylor raw
+bookmarks, derive that authority from the accepted direct Empty event
+and the existing namespace closure, tied to the exact current owner
+and slot. The root correction uses the actual fixed declaration
+producer and its checked insertion. The retained splice consumes the
+assembled state into the setter-only path. Qualify both full Taylor
+outputs and foreign-envelope controls through the stronger interface.
