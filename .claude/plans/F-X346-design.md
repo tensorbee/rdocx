@@ -220,6 +220,15 @@ change, each in `word/document.xml` alone. The independent 337-file
 receipt SHA-256 is
 `9680d7620ea225bfb8812085c51928cbbfc7194e0d8c47fc3cd48c080d6cf935`.
 
+The duplicate unpaired fixture now passes all three public routes.
+Neither duplicated source name qualifies for first-copy retention.
+The four physical Forms reopen as MailMerge1 through MailMerge4,
+with their original caches and no invented bookmarks. The rebuilt
+bank passes 131 cases. The other 149 saved archives match the
+preceding run, and only Main changes in the three intended saves.
+The independent 337-file receipt SHA-256 is
+`39d62d50489e63797dec7f680413032dcd7f6f75c4aadf352bc85fb2556cafcf`.
+
 ## Test matrix
 
 | Case | Combined states | Expected discriminator | Wrong implementation rejected |
