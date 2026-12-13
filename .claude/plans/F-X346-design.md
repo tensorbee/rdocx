@@ -7740,3 +7740,19 @@ publisher's actual flush and installed read. The dynamic and
 longer log digests are
 `57d6f3f16162a40ce9a85f087dd9f6b2cdc593d5fd8f4ee65a9ba3349ed040a0`
 and `7b98c0b866178c926f1eaa000f245962c9383088abe59762d042f06a94df8350`.
+
+The separate final publisher probe uses both cuts from the same
+post-flush parent, the exact new paid Body allocation, and the
+accepted read on the installed OPC part. The real dynamic and
+longer branches now finish with one rendered occurrence. Each
+formatter route runs one callback. Each literal branch keeps its
+early unchanged return before that publisher copy. All 36 public
+saves reopen with both old caches, expected generated names and
+physical bookmark roles, and the related occupants intact. Four
+formatter errors keep their exact original error and saved archive.
+The dynamic, literal and longer public reopen log digests are
+`f75a59ac5de177b6fddfb8eeb86c198f00aec5dc8e528c0155d821868948dc6d`,
+`c7bd42a688e73fe195c972bb81e3a3b340dddbb34b9ab4c93721212cc169db89`
+and `dd87a0958fa9315928c30cb0b39011d609cae52118fc0a8146f3e91bf72d4f3e`.
+This disposable scope ends at the existing writer. Other form
+rosters and the formal story review remain open.

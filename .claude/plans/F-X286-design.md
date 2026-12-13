@@ -1636,5 +1636,17 @@ uses the current local writer record before the retained writer
 record. Both provisional files parse through rustfmt. The static
 census SHA-256 is
 `da7e26ca20afc5197dfaccf35197437d7a264b91f1e481fef004f94670ab49ab`.
-Type checking and equivalence on the final composed source
+The provisional Native and Python all-target type check passes.
+The actual rich removal and second staged edit also pass in nine
+fresh Native test processes. Normal, WriterRecords, RecordPartBytes,
+NamespaceFacts, ChildRead, WriterModels, BlockCore, NativeAll and
+PythonAll preserve the authored value and agree on the archive and
+every member. When a writer omission uses a temporary comparison
+owner, the control verifies a clone cannot carry it and the owner
+expires by reopen. Each process also exercises the original
+late entry-count failure and verifies exact caller rollback. The
+Natively exercised PythonAll policy is separate from installed
+Python equivalence. The rich-removal receipt SHA-256 is
+`58219b9aa3951073cef5f35142a06da7b6640087bd018adc49ec42789865b0f2`.
+Final source equivalence and all deciding memory measurements
 remain due.
