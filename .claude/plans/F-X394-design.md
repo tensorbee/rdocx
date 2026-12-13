@@ -4653,3 +4653,43 @@ source spelling, wrong live owner, wrong frame, changed group bytes
 and active namespace replay before repeating all untimed installed
 subject cases. This diagnostic neither approves the design nor provides
 timing evidence.
+
+### Ordinary release preservation and namespace classification
+
+The exact grouped-writer candidate built in the ordinary optimized
+release profile. Its wheel SHA-256 is
+`ae2c10e135631d8c1ca200e9b0d424ab820cc5d81d8b775fa44fd9973834a4e7`.
+The source manifest stayed at
+`24fcb4af9371192b3c32d338173cd59d32d3fb46df489c5d56ef576666a37163`.
+All 22 Creative rows passed. All 11 Taylor calls succeeded and reopened
+with the expected owner behavior. Five Taylor preservation rows passed,
+including Run.text, Paragraph.text, Paragraph.add_run,
+Document.add_paragraph and no-edit save. Positional paragraph insertion
+and Cell.text changed nine untouched children. Row addition, XML
+replacement, removal and note insertion changed ten. Their exact census
+contains 35 authored bold value spelling changes in nine children and
+six coordinate changes from one header/footer swap in the section
+inside the unchanged SDT. The census SHA-256 is
+`e7e5d84a7045bc7aa072919e2c00df16e9102266e799983bf8d6e4fbb9f99c3c`.
+
+A separate installed diagnostic carries the empty namespace
+classification only when the previous actual writer produced a complete
+closed span partition with no declaring spans, the final frame matches
+after its existing W14 step, and the final owned assembly has the exact
+qualified lexical corrections. The actual Taylor comparison and final
+save each reported 6,312 spans and zero declaring spans. In each writer
+the carried result avoided the 4,316,230-byte fallback scan. Dropping
+only the classification handoff restored that scan and produced the
+same complete 85-member package. Correctly rejected controls cover
+missing lexical evidence, late W14 frame insertion and an active
+namespace declaration. Evidence SHA-256 is
+`3cf047e8f558bcffdc02c87b370bd2bd727dc95d4e707244478a0c44396d2fbc`.
+
+The full release preservation gate still fails. Trace the first
+failing publication for each distinct path. Prove unchanged moved
+owners at their actual emitted positions and preserve the installed
+section order through the real staged reopens. Bounded work still
+requires eliminating repeated marked-property search and qualifying
+the actual comparison and movement extents independently of the
+namespace classification. No deciding timing or threshold selection
+follows from the installed artifacts above.
