@@ -1684,5 +1684,14 @@ its operation-local canonical writer under the omission. The
 two modes' saved DOCX files are byte-identical. The runtime
 receipt SHA-256 is
 `d1611ae5887cd00dfab1e6ada97a39d255597944ddd6b6d1ba33822b4872b1ef`.
-Installed Python, endpoint absence at the Note boundary,
-final-source equivalence and memory acceptance remain open.
+The installed release then repeats the three real public Taylor
+note edits under Normal and WriterRecords. Startup reports the
+expected empty and WriterRecords policy masks. Both resulting ZIPs
+match the Native reference across all 85 members and reopen note
+IDs 25, 26 and 27 at the same direct slots. Both ordinary wrong-
+document refusals preserve the held paragraphs and exact package.
+The independent comparison and all four subprocesses exit zero.
+The 38-file functional receipt SHA-256 is
+`668736e5e5952b8ed673ccace27846e7343cd170312e2478e7669d9e6e0e4331`.
+The existing late refusal remains covered by the separate Native
+test. Final-source equivalence and memory qualification remain due.

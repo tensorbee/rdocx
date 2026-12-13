@@ -8022,6 +8022,23 @@ or 2,046 units with two. Both cases roll back before the setter
 and callbacks. The separate observation SHA-256 is
 `2eb70cc453570ac5e174fff57346d2ff45146e8151711e3bea2458b0ad935cb6`.
 
+The revised Body rejoin uses the actual note-inventory emission
+only after the existing Main writer accepts its final block record.
+The second canonical selection and first structural Main setter
+read that same scoped Source and live original package storage. The
+Main replacement then completes the existing 1,364- or 2,046-unit
+reservation on all 12 combinations of literal and dynamic title,
+two and three copies, and the three public render APIs. The exact
+functional receipt SHA-256 is
+`18c53748b86da65d05be75f9a5c7c6011d944afc25a6db49fe5c37d28b1a2137`.
+
+The next existing late childless paragraph writer still refuses
+341 units with an unclassified 10-byte Name. Each route preserves
+the exact original ZIP, form names, bookmarks and cached values
+after reopen. The dynamic formatter route calls the formatter once.
+The literal routes call it zero times. Successful rendered save and
+reopen remain due.
+
 ### Historical all-kind representative scope
 
 The unchanged historical public probes were relinked against a
