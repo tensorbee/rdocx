@@ -275,3 +275,16 @@ Native observation SHA-256 is
 `0d2fc0ec6fe469ebfa1cae97f578778c04afd12e129c6e76bf757c376226fb92`.
 Qualification on the integrated providers still needs the actual
 related range. The separate F-X336 provider question remains open.
+
+Independent inspection bounds this observation to a refusal before
+formatter execution on the nonempty uncopied Header or Footer ranges.
+The diagnostic only records zero legacy-form observations. Trace the
+actual selected item, namespace close, aggregate, repeat and any later
+pre-formatter boundary to identify the first refusing reservation before
+attributing a fix. F-X336 supplies the checked related owner and its
+existing materialization boundary. F-X346 supplies the selected Body
+legacy-form proof. Qualify the simple and complex argument-free Field
+readers on the actual related owner and compare the exact instruction,
+wrapper and cached value after save and reopen. Preserve the original's
+two separate Body scalars when the related range is removed, and keep
+the outside-range related bytes exact while its independent Body loop changes.

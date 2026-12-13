@@ -5130,5 +5130,39 @@ The current combined untimed candidate uses the raw and two
 initial reader changes. The tail needs separate qualification
 under external and nested namespace scopes, using the existing
 same-call guard and the actual early writer selection. This
-preserves the approved public API scope and the old cached
-writer path before the fresh-assembly candidate.
+preserves the old cached writer path before the fresh-assembly
+candidate. The combined preservation patch still needs its
+complete cross-crate API reconciliation.
+
+### Optimized diagnostic preservation and writer scope
+
+The first combined wheel linked a private dependency through
+the shared Cargo cache. Its first actual open failed. The
+fresh ordinary release from the exact pinned diagnostic source
+passed installed package admission and the original 44-case
+matrix. Both original harnesses exited zero. All 44 full
+reports and all 22 separately saved DOCX archives match the
+authenticated raw-copy reference byte for byte. The row and
+archive receipts are
+`2b58649fcf8e026e58a0082680b92c3f57d9d6cc718e49fc09a2c02446895781`
+and `22b7a08bc95372063b7f0492f1823ff6cca7e9fc467bf928e73aceb27c642eaa`.
+
+Independent review found that the tail experiment could omit a
+live Field writer. A separate guarded diagnostic retains the
+old writer for typed Field, opaque Field and private bookmark
+controls. It matches exact archives and the actual late staged
+reopen refusal. The original package and Body owner stay live.
+The 13 focused tests pass with log SHA-256
+`1c1856da5cab83f91c648f0c2549c8644c3b08fc2e1d28d5012c00373c3dfe28`.
+The safe tail diagnostic supplies no required bounded-work
+result for the original large cases. The proposed product path
+keeps the original tail writer and the independently observed
+raw and paired-reader reductions.
+
+The Lower observer and publication declarations all originate in
+the conservative preservation experiment. The raw and paired
+reader changes add no Lower declarations. Reconcile the actual
+cross-crate callers and keep parsing and evidence inside their
+existing owners. The completed writer may authorize only its
+actual full roster and physical destination. Candidate timing
+still awaits the absolute and same-file acceptance decision.

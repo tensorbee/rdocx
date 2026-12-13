@@ -7629,3 +7629,39 @@ separate external repeat then reaches the original refusal
 before formatter callbacks or any public document change.
 The new Native trace begins `3190e8d0`. Lower package controls
 are still being qualified.
+
+### Independent name replay and distinct physical rows
+
+The frozen package control bank passed its 20 scoped cases.
+The existing external repeat then pays one separate 341-byte
+debit and finishes by moving its newly allocated retained bytes.
+The later generated Body wrapper uses the original paid package
+through the actual zero-declaration close. It surrounds the closed
+paragraph with 91 opening and 22 closing bytes and pays its own
+341-byte debit. Its 15 new controls and the prior 69 pass. All 12
+reached public paths advance to the existing childless item refusal.
+No formatter runs, public bytes remain exact, and no selected proof
+leaves the wrapper. The Native and lower log digests start
+`52e36a73` and `6c68116a`.
+
+The childless diagnostic separates the second unpaired or mismatched
+single item with zero scalar operations from the owned scalar inside
+a repeated paragraph. Only the latter starts with an owned observation,
+which the existing scalar-count gate drops before the same ordinary
+writer. Actual first-only unpaired and mismatched items reach the old
+second metadata rebind. Zero items run no childless selection. The next
+disposable proof concerns only the actual second physical singleton.
+
+For two Fields in separate direct paragraphs, the genuine import calls
+the original-body repeat in `field.rs` after generic replay. Both original
+Field ranges are complete and have distinct active physical roots. The
+existing singleton guard declines both rows, so the import pays all 682
+ordinary units and earns no credit. A later generated Body packet then
+needs 682 ordinary units with 558 available. Two Fields in one paragraph
+reach the same refusal with no active roots because the earlier grammar
+observer clears its candidate after the second Field. The measured
+trace SHA-256 is
+`a995c0ee550131d0c8a930a35efa533caa1667ddcd3b81956484c3411b485d5e`.
+Any joint first earning needs the full exact independent roster before
+that existing import commits its ordinary copy. Subsequent spend and
+the distinct same-paragraph producer still need qualification.
