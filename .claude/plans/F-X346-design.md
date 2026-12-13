@@ -7906,3 +7906,14 @@ childless selection. Those exact negative controls keep their
 existing callback counts and caller archive bytes. The separate
 same-paragraph roster and distinct per-envelope ownership remain
 open.
+
+The actual namespace close guard was observed separately on
+three outside-title Text and three unpaired Checkbox routes. The
+accepted original scopes bind `p` and `w`. The refreshed scopes
+preserve both, adding the standard `mc`, `r` and `wp` bindings.
+The exact original publication, reader, geometry and budget gates
+all succeed. The first failed condition permits `mc` and `wp` in
+the added set and does not yet permit the actual standard `r`
+binding. Both public output banks match the earlier run byte for
+byte. The exact observer receipt SHA-256 is
+`f6220db986a41374b78fd4d50af37f13d7da00981c6be95f4a4d68f9613aafe9`.

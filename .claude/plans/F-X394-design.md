@@ -5300,6 +5300,26 @@ allocations. Its focused red and green receipt SHA-256 is
 The installed rehearsal predates that isolated fix. The finite
 append and Note-splice interfaces are still under qualification.
 
+The finite append, Note splice and receiving-alias rehearsal
+passes all 44 original installed rows with both reports identical
+to the earlier green references. Both harnesses exit zero and all
+15 entries in the new receipt authenticate. The receipt SHA-256 is
+`547b99fb7d5886e1ac41fa807170b5c466ae23673923587e2e637ef07f7ef1cd`.
+
+A separate adverse control changes three bytes in the exact
+overwritten paragraph without changing its width. The two splices
+produce identical final bytes and both pass the mandatory final
+partition. The old optional Note receipt incorrectly accepted the
+changed prior paragraph. The exact RED receipt SHA-256 is
+`242c2b82f3b5d6e287bea3307b2f2bc104c4fa7f55b7bb458a60d4462d3c9eb1`.
+The focused repair checks actual removed bytes at the prior writer
+range. The complete final partition remains successful with the
+changed input and the optional receipt declines. The prior positive,
+inner range, namespace insertion and receiving-alias controls pass.
+The focused GREEN receipt SHA-256 is
+`d68b52ef9505179143ad120313bae11e08f9a2221f0e6a97acbabc222f81961d`.
+The real Taylor path is still under qualification on that repair.
+
 The typed Native run also passes all three actual Taylor
 paragraph replacements and the real late failure. Every saved
 stage retains all 35 authored zero values and the physical
