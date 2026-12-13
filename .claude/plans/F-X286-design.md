@@ -1549,6 +1549,21 @@ keeps its independently approved callable sequence and evidence.
 Use the approved final-source reconstruction and retain the historical
 reports under their existing identities.
 
+### Approved Native calibration phase alignment
+
+On 2026-12-13 the user approved calibrating the two Native builds
+across their shared public operations and retaining every private
+prepared reopen and drop phase in the full qualification. Run three
+fresh alternating ordinary and private Normal pairs on the exact
+final-source fixture. Match the public baseline, open, changed font
+setter, warm edit sequence, actual public clone and drop, saved ZIP
+buffer and reopen lifetimes, and final drop. Apply calibration only
+to the corresponding public phases. Keep the full private omission
+and All comparisons, every prepared reopen and drop, forced ZIP
+fallback and saved-byte controls, history checks and raw RSS samples.
+Use the existing compiler-free order and the approved final-source
+reconstruction. Preserve the historical reports.
+
 ### Private route observation roles
 
 The approved omission roster has 30 Native and 32 installed

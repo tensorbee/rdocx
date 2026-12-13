@@ -5167,6 +5167,31 @@ existing owners. The completed writer may authorize only its
 actual full roster and physical destination. Candidate timing
 still awaits the absolute and same-file acceptance decision.
 
+### Approved public edit latency decision
+
+On 2026-12-13 the user approved a 5.0 ms median cap for each of the
+ten edits on each complete supplied document. The user also approved
+deriving a separate same-file comparison from the measured reference
+controls and recording the rule before any candidate timing. Retain
+the exact reference intervals, document identities, separate open
+and save measurements, and the existing independent synthetic
+scaling gate. The precise reference comparison is due before timing
+the repaired candidate.
+
+Use the geometric mean of the qualified insert and append reference
+medians as the same-file scale. Normalize that scale to the approved
+5.0 ms cap on Taylor, the larger original document. For each edit,
+require its candidate median divided by the same-file scale to be at
+most `5.0 / sqrt(0.9687920100986958 * 0.45849999878555536)` in addition
+to the absolute cap. The Creative reference medians are
+`0.3797910176217556` and `0.2002089750021696` ms. The resulting
+comparison limits are approximately 2.069 ms for Creative and
+5.0 ms for Taylor. Compute the rule from the unrounded medians.
+Report the ratio to each individual control and the same-edit
+reference as supplemental measurements. Retain the first append
+sample even when it differs from the two later samples. Keep the
+existing three-call measurement and both original full documents.
+
 ### Retained replacement and the actual copied-slot read
 
 The writer-owned diagnostic rejects a freshly read equal detached

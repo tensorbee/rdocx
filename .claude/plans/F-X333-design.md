@@ -781,3 +781,24 @@ The original R1 and R2 header cases are in
 first-copy bookmark names, simple REF, hyperlink, cached content,
 and section attachment. C6 note custody uses its own actual refresh,
 temporary read and selected-note copy cases.
+
+### Approved original Header reader extension
+
+On 2026-12-13 the user approved extending the existing successful
+original Header paragraph read to hand its accepted physical REF
+field to the actual first companion copy. Bind the selected field to
+the current installed Header part and scoped source returned by that
+read. Preserve the real copy reservation and the existing accounting
+for later retained copies. The field must have been admitted at the
+existing read and remain in the actual selected source. A copied name,
+an equal detached source, a stale read, or an unrelated part does not
+supply that association. Preserve the existing direct Header read's
+text, package owner, and typed failure order. Keep the selected note
+reader and the other template sources on their existing paths.
+
+The worker retains the R1 and R2 acceptance with exact field targets,
+first-copy bookmark identity, reopened cache text and section ownership.
+Check stale and detached offers, the actual first copy reservation, and
+the already qualified note and error propagation controls. Reconcile
+the implementation with the integrated F-X346 readers and preserve
+both their Form handling and all earlier F-X333 acceptance rows.
