@@ -7336,3 +7336,26 @@ The next probe must use only the exact accepted direct owner. Its
 existing second reassembly validates the selected backing and owes
 no additional destination copy. Keep later replay and aggregation
 separate.
+
+### Direct paragraph replay
+
+The actual childless paragraph copy pays 341 prior units and
+completes on all three Native routes. Its next metadata-only
+reassembly preserves that copied buffer, creates its actual new
+publication identity and adds no copy charge. The wrapped Field's
+name remains generated and the same two physical rows survive.
+
+The next reached ordinary copy is the inner replay assembly. It
+takes the existing empty gap and the full selected paragraph.
+It refuses on 341 bytes of Field demand including the ten
+generated Name bytes, with allowance and emitted work both at
+8,505. The separate Body prefix and tail and outer aggregate
+remain beyond this failure. All three operations keep the
+original package exact and deliver zero formatter callbacks.
+
+The frozen result, lower bank and exact Native log SHA-256 are
+`e2fd992c683bc45a04703a14e806f221807762ca387e7588179b15ca7681f5d4`,
+`c905eea38bd25bb76845af91752a07fd9c90741434da1de9deae97787f7465b1`
+and `a779b5dd12e1d077aa114aa6ee9710d58c9c755dacc3df0f91a160d879ecaf55`.
+The reviewed next probe confines any offer to that actual two-piece
+packet after the existing replay selection and guards.

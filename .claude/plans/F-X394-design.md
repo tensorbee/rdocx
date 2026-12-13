@@ -4875,3 +4875,34 @@ reader's unchanged placement. Require exact direct extent and final
 frame before editing. Maintain the existing cold and warm reader
 error order. Confirm how the affected record views keep their bytes
 without retaining earlier complete packages across repeated edits.
+
+### Original three-call note and replacement reruns
+
+The disposable rebuilt correction passes the complete original
+three-call note and XML replacement rows, including held, reacquired
+and reopened owners. There are no changed untouched subtrees.
+All five repaired rebuilt writes prove 487 unchanged direct child
+extents and correct the same incoming allocation. Each copies
+110,883 bytes into ten updated owned child views. The first
+replacement uses its existing full reader. The installed pair
+manifest SHA-256 is
+`21bf3345275ffc55489f53ac2408fcb4ad36dccb1e7a2d180f45871811657e4c`.
+The note and replacement semantic receipts SHA-256 are
+`f3164cf9355350ab452af3e01f441ff1feb1718548d16e99e5d99daf428ecadf`
+and `ce9d1b066c19adb1e1e58d059ea4d5722b18565d757e1d509b82ade8c6c055e3`.
+
+The replacement keeps its actual late missing-comment error on a
+corrected candidate. Both enabled and declined runs keep the
+original package and handle state. The note's actual prepared
+reopen refuses after correction and keeps the original part Arc,
+bytes and held owners. An independent disjoint-slot sequence
+shows the earlier whole backing is released after the next reopen.
+The exact late replacement comparison and focused Native log
+SHA-256 are
+`6c6c540ae0a60a5b89d8eafeb624752d5ac40fd3c05fead95f0c7b136e49f959`
+and `c12723c2a5c3e47121b7eb5c4493562e0faa1a98c2b25a5e02182785ce4677f1`.
+
+Repeat removal still needs the first changed reconciliation writer
+qualified on its third call. Merge the candidate paths only after
+the remaining selected boundaries and controls hold. Measure the
+copy cost and whole-package retention on the combined code.
