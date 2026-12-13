@@ -288,3 +288,15 @@ readers on the actual related owner and compare the exact instruction,
 wrapper and cached value after save and reopen. Preserve the original's
 two separate Body scalars when the related range is removed, and keep
 the outside-range related bytes exact while its independent Body loop changes.
+
+A trace-only build of the clean sprint product identifies that first
+refusal on all 30 nonempty failing cases. The full 63 public outcomes
+match the untraced and earlier runs byte for byte. The simple form
+spends 67 ordinary units at its first covered reservation and the
+complex form spends 224. The next original checked composition in
+`package_body_source_items` demands the same complete Field after
+the authoritative import and before any formatter callback. No
+original Field credit or installed row is present. The traced case
+index SHA-256 is
+`e1d6bf27696c1f9b673be220c932e2ef273a5e7fd07e51dfcf91f7ecf4967204`.
+Reconfirm the actual sequence once the related-owner provider lands.

@@ -462,3 +462,25 @@ destination has separate custody and supplies no earlier event
 for the uncopied original. A same-part observation, original
 callback locations, exact reopened PAGE content and the genuine
 copied-footer control remain required.
+
+### Measured original related packaging boundary
+
+A trace-only current-source build keeps all 63 public outcomes
+identical to the untraced control. The authentic simple PAGE
+at original bytes 403..470 first spends 67 ordinary units in
+the generated replay. Its next full demand of 67 refuses after
+the authoritative import enters `package_body_source_items`.
+Native replay still identifies the exact original Header or Footer.
+The later reservation sees the original Field range with no installed
+Field rows or active original key. The trace SHA-256 is
+`2ced59be4513a58457370079de7826d9467ec8389e86c152bd7e6cc9ed6981f0`.
+
+Recheck both seats after F-X333 lands. The actual accepted
+related reader must establish the original key and exact current
+Field image before the first eligible paid copy. The first full
+ordinary debit stays at its real producer. Any reusable proof
+belongs to the actual successful immutable output. The later
+per-item package has its own reservation and checked owner and
+error boundary. Selecting the early repeat mapper alone cannot
+classify that later refusal. No new producer, credit amount or
+API is selected by this observation.

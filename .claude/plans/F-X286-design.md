@@ -1575,3 +1575,29 @@ Body formatting leaves the live context unchanged on this fixture.
 The recorded results are on a current prefix. Final-source
 complete equivalence, retained-owner checks, calibration and
 deciding RSS remain due.
+
+### Full input and actual prepared reopen routes
+
+The current-prefix debug companion calls the actual Native reopen
+bridges in 33 fresh private processes. OpeningRecord, NativeAll
+and PythonAll take the prepared ZIP fallback. The other 30 use
+the eligible no-ZIP route. The authored control and forced route
+both write a ZIP. The saved operation parses the actual serialized
+main part. All resulting archives and mandatory identifier fields
+agree with the edited model. The exact receipt SHA-256 is
+`40c858ff7ead52368d54e948404978e4e73b8ba595aa4fab38d4d6e8d7d04ae7`.
+
+The installed prefix Ordinary, Normal and PythonAll each exercise
+the authenticated 20,000-paragraph input and all 101 actual font
+edits. The semantic checker visits all 120,000 runs and the final
+section in each saved result. It preserves the exact lexical
+observations for XML's equivalent Boolean false literals. All
+three modes match on their common public save and reopen. The held
+Normal and PythonAll clones retain the checked original values.
+Their prepared, forced ZIP and saved archives agree byte for byte.
+The result archive is
+`7faa80647fc70a36fc37dbc2bb812f5b82f22fa4792a0e3b08a2fc7090c33764`.
+The installed private and public comparison receipts are
+`a167dbc21e41f796eba41238eb9a5cc0d9c50bb352341c678c24ceb58bcdd76e`
+and `b0d016108eec1ecd7504900d06d3fdd6e8f4e997f6eb21c4fbd39e634323dbc7`.
+These observations are untimed and bound to the current prefix.
