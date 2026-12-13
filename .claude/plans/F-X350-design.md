@@ -251,3 +251,21 @@ were simple NUMPAGES and SECTION on all three routes. The remaining 18
 refused. On three items all 24 range rows refused. The preflight exercised the existing copy sequence. The F-X346 provider
 dependency, the related-owner and paired wrapper matrix, and the F-X350
 approval and implementation gates remain due.
+
+### Related PAGE observations before the provider
+
+The full original F4c archive and six minimal or regenerated
+controls now have complete-input results on the authenticated
+ordinary `4426a7e52` Python wheel. The original holds a separate
+two-item Body range. The related range succeeds at zero items
+and refuses at one and three on the original, both minimal
+simple inputs and both in-range complex inputs. All refusals
+preserve the exact pre-render package. The regenerated outside
+range complex header and footer render at all three counts and
+retain the related part byte for byte. Legacy and grammar 1
+agree on all 21 pairs. The fixture manifest and observation log
+digests start `c8b63444` and `9d8adb7c`.
+
+The same related inputs still need actual Native formatter and
+post-provider qualification. These baseline observations keep
+the separate F-X336 provider question open.

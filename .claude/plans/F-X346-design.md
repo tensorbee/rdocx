@@ -7542,3 +7542,39 @@ The complete aggregate is a separate immutable publication.
 The first untouched refusal still sees 682 Field bytes of demand,
 ten unknown Name bytes, and ordinary allowance and emission
 both at 13,620. The public document remains byte-identical.
+
+### Exact original FORMTEXT save and reopen
+
+The disposable scalar Body splice now pays all 682 from the prior
+288,754 units and preserves the original grant of 14,849. Both
+generated tag slices belong to the exact installed derivative.
+The prior paid aggregate uses separate storage. The longer title
+moves the two Field selections and the generated Name by 14 bytes
+with unchanged work. The focused lower log records both passing
+tests and 25 new controls under SHA-256
+`b4b8d5d8`.
+
+The separate second main write independently matches the accepted
+read before and after its normal flush. The original ingress only
+qualifies the earlier structural write. The final scalar write sees
+the actual [392,1898,13] widths, or [392,1912,13] with the longer title.
+It pays 682 from prior balance 302,921 and takes the existing 14,849
+grant. The setter receives the ordinary completed result.
+
+The original owned two-item FORMTEXT case renders, saves and
+reopens with `FieldOwner` and `MailMerge1` as matching Field and
+bookmark names on legacy, grammar 1 and formatter. Each returns
+one scalar occurrence and the formatter executes one callback.
+The same artifact repeats the longer-title success and holds the
+explicit formatter refusal before publication. The authenticated
+Native artifact SHA-256 is
+`b1c4ea0772e18c7aa2da88fe5f7ffdd696b2abb190ef79975f0ececc3d1c978d`.
+The original, longer-title and refusal log digests start
+`b50e823d`, `f5bb1187` and `38bd128f`.
+
+The same instrumented source retains duplicate names in the
+unpaired form control and still refuses a scalar inside the
+repeated paragraph. Per-occurrence naming, all form kinds, the
+admitted owner matrix and clean independent verification remain
+open. This is one original public reproduction and does not close
+the design blockers.

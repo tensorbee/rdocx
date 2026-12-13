@@ -5068,3 +5068,27 @@ It records 89.76 percent mean host idle before the children and
 the reference. The timing report retains that host load for
 interpretation. Candidate timing and the formal absolute and
 relative acceptance decision remain pending.
+
+### Actual primary writer attribution
+
+The original Taylor routes run with exact source, receiver and
+phase markers. For Run.text, the primary path assembles 11
+complete images and copies seven writer records. Its Native
+debug references assemble 14 and copy 14. The binding debug
+reference assembles four with no record copy. The six earlier
+Paragraph.text images all belong to the debug reference paths.
+Its primary indexed route assembles and copies zero. Footnote
+creation assembles 11 and copies five on the primary path.
+Its Native debug reference assembles and copies eight. Its
+binding debug reference assembles four without a record copy.
+The complete attribution SHA-256 is
+`6bedc7171fa3ef40eabfd501a562a84445362dfe604cde3f110015d00c2b6e8e`.
+
+The initial staged Run.text pair reaches the same unchanged
+main comparison twice on the same live clone, roster and scope.
+Footnote creation first reacquires the main image inside one
+immutable paragraph-location lookup. A separate actual note
+writer observes the canonical placement. Drawing and relationship
+queries after the reference splice have distinct protection and
+mutation boundaries. The next untimed controls target the two
+initial pairs and preserve the existing owner and error checks.
