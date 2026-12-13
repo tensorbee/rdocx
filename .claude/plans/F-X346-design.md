@@ -7665,3 +7665,27 @@ trace SHA-256 is
 Any joint first earning needs the full exact independent roster before
 that existing import commits its ordinary copy. Subsequent spend and
 the distinct same-paragraph producer still need qualification.
+
+### Independent later package and outer vector
+
+The disposable independent Body splice, generated document wrap and
+first generated item each pay their real 341-unit prior debit. The
+existing next namespace close inserts nothing and keeps its backing
+with a fresh publication. Its later package takes the actual leading
+and trailing zero spans from the same generated parent. The existing
+package reservation pays another 341 units and publishes 677 or 749
+bytes with two original Field slices and the generated Name in both
+maps. The 12 public paths reach the next unchanged refusal and all 33
+public outcomes match. The exact later package result SHA-256 is
+`05301e8766bbc0eaa79e507aae2d2639dfd1d210f48ac5d888853fe77e4a133b`.
+
+The original outer vector then presents two physical Field
+occurrences and three installed rows under one original key. Its
+first full occurrence accounts for the existing prospective grant
+of 23,529 units. The later edited occurrence supplies two original
+slices around its generated Name. The old reserve refuses 682 units
+with zero ordinary work left and retains the prior balance. A later
+disposable proof needs the full prior debit before the original
+commit can earn anything. Keep the owned path's separate 14,849-unit
+grant and its existing proof. No outer proof is issued by the
+independent later package.

@@ -5166,3 +5166,26 @@ cross-crate callers and keep parsing and evidence inside their
 existing owners. The completed writer may authorize only its
 actual full roster and physical destination. Candidate timing
 still awaits the absolute and same-file acceptance decision.
+
+### Retained replacement and the actual copied-slot read
+
+The writer-owned diagnostic rejects a freshly read equal detached
+owner, a changed Body opening and an independently allocated
+reader frame. The actual Taylor canonical rebuild serializes the
+bookmark-bearing table in slot one into a new block and byte
+allocation. Its required fresh reader accepts that block. The real
+final walk confirms the same exact bytes, extent and frame, while
+the old writer-owned receipt declines the different owner. The
+trace-only fallback preserves the original package and held owner
+after the late entry-count error and passes the normal save and
+reopen comparison. Its log digest starts `7de94daf`.
+
+The next bounded probe uses the existing reader of the actual
+emitted copied slot for the same mandatory fresh read. It still
+requires the live bookmark writer, the exact copied bytes and
+frame, and the unchanged old first-error and installation order.
+A warm result does not issue a new observation. Unchanged owners
+outside that actual path retain their original reader. The checked
+reader proposal SHA-256 is
+`94a0f0e2190bf4c0a0b254f0953aa0352bdd170d7d692427550c622a7ce49ab2`.
+The production crossing and numerical acceptance remain open.

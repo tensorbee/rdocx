@@ -1621,3 +1621,11 @@ The installed private and public comparison receipts are
 `a167dbc21e41f796eba41238eb9a5cc0d9c50bb352341c678c24ceb58bcdd76e`
 and `b0d016108eec1ecd7504900d06d3fdd6e8f4e997f6eb21c4fbd39e634323dbc7`.
 These observations are untimed and bound to the current prefix.
+
+A disposable Lower-only rebase preserves both F-X394's existing
+ordinary delimiter selection and F-X286's borrowed namespace
+occurrences at the actual child reader. Eight affected F-X394
+tests and five adjacent namespace and transport tests pass.
+The exact composition receipt is
+`ff10ac0a20843f76821adc7b69697aafcbd577f331d6a997acc3d3ff59a3813b`.
+The final Native overlap and composed build remain due.
