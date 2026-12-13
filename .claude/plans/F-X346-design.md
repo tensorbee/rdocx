@@ -151,7 +151,7 @@ All actual copy emission, namespace closure, model re-read, Source role checks, 
 | A1 | Each form kind, main range, versioned/legacy/formatter and scalar-free loop |0/1/3items produce0/1/3accepted form occurrences with correct text/boolean/choice values and ordinary scalar count. Retain historical2item cases | Port F1/F3/F7 to existing regression entrypoint with asserting output/inventory | Actual provider-Base RED, fixed GREEN pending |
 | A2 | All kinds outside range, mixed and own paragraphs, plus0item removal | Outside form/metadata/source unchanged, no new refusal, deleted range leaves no copied form | F2/F8 and current18route legs, exact untouched spans | Existing currentBase failures are not futureGREEN |
 | A3 | Rendered save/reopen and part/ordinal setter | Same fresh inventory/order/default/value/choices, independently set one copy and leave other copies unchanged. Held snapshots stay historical | Existing native APIs plus Python final snapshot/setter composition | Local Native and final binding pending |
-| A4 | All current107qualified controls | Explain each actual outcome under current providers, retain all valid controls and exact unchanged-on-error observations | Source-bound expected table, not process exit0 | Initial24invalid related controls remain explicitly excluded |
+| A4 | Documented ordinary cases from the original 107 qualified observations | Rebuild a source-bound expected matrix and verify current providers, reopened output and unchanged input on refusal | Retained exact public fixtures plus new cases for uncovered documented shapes | Preserve the original totals as historical evidence. The initial 24 invalid related controls remain excluded |
 | A5 | Nonempty unique named form and physical own bookmark, three copies | First follows F331 retention, later actual form names and owned bookmarks use the same fresh copy target. Outside REF resolves first, inside reference follows current copy | Both internal-start and surrounding-marker witnesses, original/current/reopened | No multi-copy identity success yet |
 | A6 | Same-name unrelated bookmark, foreign/raw name, local prefix rebound, Start/Empty | Only actual direct qualified form value changes when policy calls for it. Unrelated bookmark never supplies a replacement | Exact source spans and topology controls | Prototype and negative mutation pending |
 | A7 | No bookmark, mismatched bookmark, absent/empty names | Apply explicit Q policies without input refusal, invented bookmark, forced equality or erased optional state | Per-occurrence expected vectors and reopened inventory | INT adoption and representative prototype pending |
@@ -163,6 +163,20 @@ All actual copy emission, namespace closure, model re-read, Source role checks, 
 | A13 | Repeated unchanged/changed model versions and growing owner sets | Borrowed inventory does not materialize duplicate bytes, every actual output copy has finite admitted work and sticky refusal remains | Actual counters/source producers, not26or64constant | F362LOCAL plus F346 focused integration, no timing/RSS claim |
 
 Original requirements remain binding. A7/A8 pending decisions do not waive distinct identities for ordinary uniquely named forms. Any unresolved duplicate/ownership conflict remains blocking before approval.
+
+### Rebuilt regression bank approval
+
+On 2026-12-13 the user approved rebuilding the ordinary A4 regression
+bank and retaining the historical counts. The recorded fixture sources,
+per-case outputs and custody folders are unavailable. Preserve the
+original 131 physical calls, 107 qualified observations, 71 refusals,
+36 renders and 24 excluded inputs in the historical record. The new
+bank's count follows its documented scenario coverage. Each case
+records its own source and expected result. Reuse the retained ordinary
+clients, add documented uncovered cases, and verify the actual saved
+and reopened owners, values, names, counts and callback behavior.
+Preserve exact unchanged input on applicable refusals. The new bank
+has its own identity and acceptance record.
 
 ## Test matrix
 
@@ -1648,7 +1662,7 @@ The original F362 provider and B1 representative work gate remain separate. F331
 
 The next representative contract must map actual public inputs to original criteria, not enumerate every possible private arena state:
 
-- A1/A2/A4 require the three legacy kinds on each original route, outside/mixed/own paragraphs, zero/one/three plus retained historical two-item controls. Explain the107 qualified observations under the actual provider, preserving the24 excluded invalid related controls and actual process/product distinction. A compiler or new observer row cannot replace any of these public outcomes.
+- A1/A2/A4 require the three legacy kinds on each original route, outside, mixed and own paragraphs, and zero, one and three items plus retained two-item controls. Verify the rebuilt matrix under the actual providers and retain the 107 qualified historical observations and 24 excluded controls with their original counts. Each result must come from a public render and its checked output.
 - A5/A6/A7/A8/A11 require both proved own topologies, same-name unrelated/mismatched/nonowner states, Start/Empty qualified names, aliases/rebinding/raw vocabulary, absent/empty names, per-occurrence duplicate names and global form-only collisions. Demonstrate exact affected name/marker vectors and untouched lexical bytes on the actual copied source. Adopted duplicate bookmark groups remain limited by F331 rather than repaired through value equality.
 - A9/A12 require the actual admitted nested range/table/control and shared merge consumers, cancellation/first-copy state, and existing reference expectations. The lower recursive/instruction/revision controls help guard mechanism changes but do not prove these consumers. Do not broaden parser admission to create a convenient positive.
 - A3 requires current/reopened part/ordinal and optional-name inventory/setter agreement, independent edit of one copy, unchanged other copies and historical held snapshots. Existing Python frozen contracts remain final binding evidence, not inferred from CT_P equality. No new Python/WASM/CLI method is proposed.
@@ -8109,6 +8123,18 @@ SHA-256 is `72635b8601f2b04e9779514bd4ad09a84e3ce4c472b2ed4c7808a58507ee57b2`.
 The same-paragraph, duplicate unpaired, form-only occupancy and
 same-paragraph scalar inputs still refuse on the separate 24-case
 bank. The three internal-marker refusals remain unchanged.
+
+The internal Checkbox now saves and reopens on all three public
+render routes. One exact consumed bookmark start fills the original
+Field image. The first copy preserves its typed Name and changes
+only two existing marker value slots. Each real copy uses the same
+verified physical extent and pays its own old reservation. The
+reopened Checkbox keeps FieldOwner, Checked(true), its default and
+the original callback counts. The other 27 form rows and the strict
+paired bank match their preceding outputs. The three-route receipt
+SHA-256 is `49377963a2919a59ecfe1a11497375096f2d20f24c3072aa6b06b3bb1858bf5f`.
+Both internal Dropdown routes still need their later installed
+paragraph handoff.
 
 ### Historical all-kind representative scope
 
