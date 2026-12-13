@@ -198,6 +198,16 @@ a removed zero-item range. The 694-file bank receipt SHA-256 is
 The source-bound final runner clears prototype switches. It still
 needs the diagnostic-free product candidate and all expected rows.
 
+The next candidate also renders the same-paragraph Form pair on
+all 12 strict public cases. Each repeated paragraph keeps both
+physical Forms and their matched bookmarks. The rebuilt matrix
+now passes 125 and records 27 exact refusals. Only the three
+same-paragraph rows change, and their saved ZIPs change only
+`word/document.xml`. All 152 pre-render archives and the other
+149 saved archives match the earlier candidate byte for byte.
+The independent 335-file delta receipt SHA-256 is
+`fd7ecde44585f174e4d70dc6b7a4b02322ad71e57ddb8d1bfd59a3412990a21d`.
+
 ## Test matrix
 
 | Case | Combined states | Expected discriminator | Wrong implementation rejected |
