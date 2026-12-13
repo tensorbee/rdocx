@@ -4726,3 +4726,42 @@ The four staged paths still need their first-publication and reopen
 proofs. Keep actual comment reconciliation, checked replacements,
 note allocation and first-error order. The profiles above provide
 scope and preservation evidence only. Deciding timing remains due.
+
+### Removal reconciliation and staged save
+
+The public Taylor removal initially changed the untouched subtree
+during comment reconciliation. Once that writer restored the original
+positions, the next preparation write still normalized the same
+values. Its namespace cache hit proved scope facts but had no witness
+that the existing reader closed the full direct child. The later
+ordinary writer consequently declined the corrected image.
+
+The removal diagnostic borrows the existing predecessor backing
+during the second actual write. The first writer closed and confirmed
+487 children and installed its corrected output. The second acquired
+that same 4,315,270-byte backing through a weak reference. It checked
+391 unchanged predecessor children against their current slots and
+frame as they were copied. Its own namespace replay confirmed all
+487 children. The borrow count returned to its starting value before
+the corrected successor was installed. The final save reused the
+corrected package.
+
+The actual installed comparator passed held and reopened owner
+checks, including expected stale handles. All 84 other member images
+match the first failed package. The changed main part restores the
+35 original value spellings and the original section reference order.
+The source manifest SHA-256 is
+`6e66f7eb3b0605308391ad6423506df1d86cbe808a763b072f134c90231c37fd`.
+The two-write trace SHA-256 is
+`37bf224e9562dddbc0e55899ef0fcca0ba2fffb962cbcee05f3a540721b64c22`.
+The complete installed comparison SHA-256 is
+`c2489e140e7ff9bda1e715be70f6453ca661b97f8544ef97bd6b74186f96a6e7`.
+The independent member comparison SHA-256 is
+`9639a45bbdf5965db46fdf25af6edae386d1630d275af07d7f5f433c126625d6`.
+
+A delayed reopen and an equal-byte foreign package must receive
+no authority from this operation. Keep that check at the actual
+lower append. The cross-operation row path must establish its own
+complete reader closure. The removal result is one installed
+correctness diagnostic. The combined preservation and work gates
+remain due.
