@@ -53,12 +53,40 @@ pub fn reject_non_xml_characters(what: &str, value: &str) -> Result<()> {
 
 /// Validate the format-neutral lexical rules required by strict OOXML readers.
 pub fn validate_strict_xml_1_0(xml: &[u8]) -> std::result::Result<(), XmlLexicalError> {
+    validate_xml_1_0_text(xml)?;
+    validate_strict_xml_1_0_reader(std::io::Cursor::new(xml))
+}
+
+/// Validate the concatenation as one XML stream. The segments must meet
+/// between UTF-8 scalar values.
+#[doc(hidden)]
+pub fn validate_strict_xml_1_0_with_insertion(
+    before: &[u8],
+    insertion: &[u8],
+    after: &[u8],
+) -> std::result::Result<(), XmlLexicalError> {
+    use std::io::Read;
+    for segment in [before, insertion, after] {
+        validate_xml_1_0_text(segment)?;
+    }
+    let input = std::io::Cursor::new(before)
+        .chain(std::io::Cursor::new(insertion))
+        .chain(std::io::Cursor::new(after));
+    validate_strict_xml_1_0_reader(input)
+}
+
+fn validate_xml_1_0_text(xml: &[u8]) -> std::result::Result<(), XmlLexicalError> {
     let text = std::str::from_utf8(xml).map_err(|_| XmlLexicalError::InvalidUtf8)?;
     if !text.chars().all(is_xml_1_0_character) {
         return Err(XmlLexicalError::ForbiddenLiteralCharacter);
     }
+    Ok(())
+}
 
-    let mut reader = Reader::from_reader(xml);
+fn validate_strict_xml_1_0_reader(
+    input: impl std::io::BufRead,
+) -> std::result::Result<(), XmlLexicalError> {
+    let mut reader = Reader::from_reader(input);
     let mut namespaces = LexicalNamespaces::default();
     reader.config_mut().trim_text(false);
     reader.config_mut().check_comments = true;

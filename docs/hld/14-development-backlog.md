@@ -9738,7 +9738,21 @@ Use F-X349 shared current Field-display preparation for admitted Field-contained
 **Test gate**: regression
 **Spec reference**: 10-bindings-spec.md template ranges.
 
-A grammar 1 `{% for %}` range in the main body refuses when an item holds a legacy form field such as a FORMTEXT field with its `w:ffData`, even when no header or footer copy is involved. The F-X346 design draft found the refusal is wider: FORMTEXT and FORMCHECKBOX fields refuse in any template render, outside a range too, because each inventory pass charges their field work again with no argument allowance. Found by the F-X331 design contract pass 3 on 2026-11-14, present on the Base, and moved into S96.1 under Q-S961-INT-57 by the user's ruling that every finding in this sprint is fixed in it with the INT recommendation taken. Make text, check box and drop-down form fields expand inside a range on the versioned, legacy, formatter and loop-only routes, give each copy's form field and its bookmark a distinct name in the way F-X331 renames bookmarks, keep a form field outside any range unchanged, and pin each kind. Independent review and its own labelled commit. The hash harness is expected unchanged.
+Before F-X346, grammar 1 Main body ranges could refuse when an item
+held a legacy form field. The F-X331 design review on 2026-11-14 found
+that FORMTEXT and FORMCHECKBOX could also refuse outside a range when
+inventory materialized the Field again. Q-S961-INT-57 carried that
+finding into the sprint work. F-X346 covers text, checkbox and
+drop-down fields in legacy, versioned, formatter and scalar-free
+ranges. The expected hash harness is unchanged.
+
+F-X346 uses the accepted physical form positions from the Lower reader
+and the existing Native template identity allocator. Versioned, legacy,
+formatter and scalar-free ranges support legacy Form copies inside the
+Main body. Paired names follow their copied bookmark, independent
+nonempty names reserve their own targets, and outside form data stays
+with the original owner. Native inventory, save and reopen, and the
+existing part and ordinal setter observe the resulting physical copies.
 
 Q-S961-INT-561 corrects punctuation in the shared pending design text without changing its public signatures, algorithm or qualification obligations.
 

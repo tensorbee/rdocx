@@ -14717,6 +14717,12 @@ struct MainReaderContinuity {
     body_declarations: Vec<(String, String)>,
 }
 
+pub(crate) struct HeldTemplateInventoryItem {
+    pub(crate) original: Arc<rdocx_oxml::document::ScopedWordSource>,
+    pub(crate) range: Range<usize>,
+    pub(crate) receipts: Vec<Arc<rdocx_oxml::document::ScopedLegacyBodyReceipt>>,
+}
+
 pub(crate) struct TemplateMainSources {
     // The first required observation survives model mutation, replacement and
     // intermediate reads until this template transaction reaches live publication.
@@ -14731,6 +14737,7 @@ pub(crate) struct TemplateMainSources {
     notes_model_read: bool,
     related: BTreeMap<String, (Arc<Vec<u8>>, Arc<rdocx_oxml::document::ScopedWordSource>)>,
     items: Vec<Option<TemplateBodyItemSource>>,
+    pub(crate) held_inventory_items: BTreeMap<usize, HeldTemplateInventoryItem>,
     blocks: Vec<std::sync::Weak<BodyBlockScan>>,
     model_lineage_valid: bool,
     first_visit: bool,
@@ -14755,6 +14762,7 @@ impl Default for TemplateMainSources {
             notes_model_read: false,
             related: BTreeMap::new(),
             items: Vec::new(),
+            held_inventory_items: BTreeMap::new(),
             blocks: Vec::new(),
             model_lineage_valid: true,
             first_visit: true,
@@ -14806,6 +14814,7 @@ impl TemplateMainSources {
         operation: &mut rdocx_oxml::document::ScopedWordOperation<'_>,
         source: Arc<rdocx_oxml::document::ScopedWordSource>,
         observe_roots: bool,
+        form_names: Option<&mut Option<rdocx_oxml::document::ScopedLegacyFormNames>>,
     ) -> Result<(CT_Document, Option<rdocx_oxml::Result<ReadNamespaceRoots>>)> {
         #[cfg(test)]
         crate::field::note_f380_suffix_work(|work| {
@@ -14813,8 +14822,14 @@ impl TemplateMainSources {
             work.source_input_bytes[4] += source.as_bytes().len();
         });
         let (model, identity, roots) = if observe_roots {
-            let (model, identity, roots) =
-                operation.source_document_with_read_identity_and_paragraph_source_roots(&source)?;
+            let (model, identity, roots) = if let Some(output) = form_names {
+                let (model, identity, roots, names) =
+                    operation.source_document_with_legacy_form_names(&source)?;
+                *output = Some(names);
+                (model, identity, roots)
+            } else {
+                operation.source_document_with_read_identity_and_paragraph_source_roots(&source)?
+            };
             if let Err(rdocx_oxml::OxmlError::Io(error)) = &roots {
                 self.namespace_pending.get_or_insert(error.kind());
             }
@@ -14831,6 +14846,30 @@ impl TemplateMainSources {
         self.reader_identity = Some(identity);
         self.reader_continuity = None;
         Ok((model, roots))
+    }
+
+    pub(crate) fn installed_body_read(
+        &self,
+        source: &rdocx_oxml::document::ScopedWordSource,
+        part: &Arc<Vec<u8>>,
+    ) -> Option<&rdocx_oxml::document::ScopedDocumentReadIdentity> {
+        let (stored, published) = self.published_main.as_ref()?;
+        if self.namespace_pending.is_some()
+            || !Arc::ptr_eq(part, stored)
+            || !std::ptr::eq(source, published.as_ref())
+            || !self
+                .reader_source
+                .as_ref()
+                .is_some_and(|reader| Arc::ptr_eq(reader, published))
+            || !self
+                .source
+                .as_ref()
+                .is_some_and(|live| Arc::ptr_eq(live, published))
+            || !std::ptr::eq(source.as_bytes(), part.as_slice())
+        {
+            return None;
+        }
+        self.reader_identity.as_ref()
     }
 
     pub(crate) fn from_fragment_read(
@@ -15706,6 +15745,7 @@ impl MainPartBlocks {
                     .and_then(|seen| seen.scoped_inputs)
                     .filter(|(original, _)| std::ptr::eq(*original, frame));
                 let mut scoped_written = None;
+                let mut retained_held_block = None;
                 let mut written_paragraph = None;
                 let xml = if let Some(plan) = ordinary_plan {
                     let session = plan.session.borrow_mut().take().ok_or_else(|| {
@@ -15881,23 +15921,58 @@ impl MainPartBlocks {
                         .then(|| template.lineage.model_writer_inputs(index, item))
                         .flatten()
                 {
-                    let source = template.operation.source_model_body_item(
-                        frame,
-                        item,
-                        &[],
-                        &inputs.texts,
-                        &inputs.fields,
-                        &inputs.raw,
-                    )?;
-                    // The block cache owns a real second byte copy. Reserve
-                    // that copy through the existing producer before moving it.
-                    let copied = template.operation.repeat_source(&source)?;
-                    let xml = template.operation.finish_source(copied)?;
-                    template.sources.items[index] = Some(TemplateBodyItemSource {
-                        source: Arc::new(source),
-                        publication: None,
-                    });
-                    xml
+                    let held = (output_kind == MainWriterOutput::Inventory
+                        && template.lineage.unchanged_main_item(index, item))
+                    .then(|| template.sources.held_inventory_items.remove(&index))
+                    .flatten();
+                    if let Some(held) = held {
+                        let (emitted, repeated) =
+                            template.operation.source_model_body_item_and_repeat_held(
+                                frame,
+                                item,
+                                (&inputs.texts, &inputs.fields, &inputs.raw),
+                                &held.original,
+                                held.range,
+                                held.receipts,
+                            )?;
+                        let (source, xml) = match repeated {
+                            rdocx_oxml::document::LegacyBodyFragmentCopy::Paid {
+                                bytes,
+                                source,
+                            } => {
+                                let length = bytes.len();
+                                retained_held_block = Some(BodyBlockBytes::Assembled {
+                                    part: bytes,
+                                    range: 0..length,
+                                });
+                                (source, Vec::new())
+                            }
+                            rdocx_oxml::document::LegacyBodyFragmentCopy::Ordinary(copied) => {
+                                (Arc::new(emitted), template.operation.finish_source(copied)?)
+                            }
+                        };
+                        template.sources.items[index] = Some(TemplateBodyItemSource {
+                            source,
+                            publication: None,
+                        });
+                        xml
+                    } else {
+                        let source = template.operation.source_model_body_item(
+                            frame,
+                            item,
+                            &[],
+                            &inputs.texts,
+                            &inputs.fields,
+                            &inputs.raw,
+                        )?;
+                        let copied = template.operation.repeat_source(&source)?;
+                        let xml = template.operation.finish_source(copied)?;
+                        template.sources.items[index] = Some(TemplateBodyItemSource {
+                            source: Arc::new(source),
+                            publication: None,
+                        });
+                        xml
+                    }
                 } else if let Some(order) = selected {
                     note_staging_work(|work| work.ordered_reference_children += 1);
                     frame.ordinary_sdt_body_item_xml_in(
@@ -15919,10 +15994,11 @@ impl MainPartBlocks {
                         }
                     })?
                 };
-                let declares_namespace = bytes_declare_namespace(&xml);
-                let holds_field_words = holds_field_words(&xml);
+                let bytes = retained_held_block.unwrap_or(BodyBlockBytes::Owned(xml));
+                let declares_namespace = bytes_declare_namespace(&bytes);
+                let holds_field_words = holds_field_words(&bytes);
                 blocks.push(Arc::new(BodyBlockScan {
-                    bytes: BodyBlockBytes::Owned(xml),
+                    bytes,
                     owners: Vec::new(),
                     items: None,
                     staged: Some(Arc::new(BodyContent::clone(item))),
@@ -23298,6 +23374,11 @@ enum ScopedStoryPublication {
     ShareRelated(Arc<Vec<u8>>),
 }
 
+pub(crate) struct TemplateBodyPublication<'a> {
+    pub(crate) story: &'a rdocx_oxml::document::ScopedLegacyBodyStory,
+    pub(crate) bound: Option<&'a mut bool>,
+}
+
 #[allow(
     clippy::large_enum_variant,
     reason = "Both operation-produced variants keep their checked Source metadata inline"
@@ -23476,6 +23557,7 @@ fn set_story_source_input(
                         template.operation,
                         Arc::new(source),
                         true,
+                        None,
                     )?;
                     read_roots = roots;
                     template.sources.published_main = Some((
@@ -25429,7 +25511,7 @@ fn template_direct_table_children(
 fn prepare_template_source_programs(
     source: &StorySource<'_>,
 ) -> Result<Vec<crate::template::TemplateProgram>> {
-    prepare_template_source_programs_in(source, None)
+    prepare_template_source_programs_in(source, None, None)
 }
 
 fn validate_template_inventory_parent(
@@ -25463,12 +25545,21 @@ fn template_inventory_range(
     }
 }
 
+struct TemplateMainInventory<'a, 'frozen> {
+    lineage: &'a crate::template::TemplateWordLineage<'frozen>,
+    content: &'a [Arc<rdocx_oxml::document::BodyContent>],
+    emitted: &'a [Option<TemplateBodyItemSource>],
+    original: bool,
+    installed_read: bool,
+}
+
 fn prepare_template_source_programs_in(
     source: &StorySource<'_>,
     mut scoped: Option<(
         &mut rdocx_oxml::document::ScopedWordOperation<'_>,
         &Arc<rdocx_oxml::document::ScopedWordSource>,
     )>,
+    main: Option<TemplateMainInventory<'_, '_>>,
 ) -> Result<Vec<crate::template::TemplateProgram>> {
     use crate::template::{TemplateItemKind, TemplateProgram, TemplateProgramItem};
     if let Some((operation, parent)) = &mut scoped {
@@ -25659,7 +25750,7 @@ fn prepare_template_source_programs_in(
                     | StoryItemKind::ContentControl => {
                         let slot = direct_body_slot;
                         direct_body_slot = slot.and_then(|slot| slot.checked_add(1));
-                        slot.filter(|_| item.kind == StoryItemKind::Paragraph)
+                        slot
                     }
                     _ => {
                         direct_body_slot = None;
@@ -25702,25 +25793,76 @@ fn prepare_template_source_programs_in(
                 let rows = table_children.get(&item.full.start).ok_or_else(|| {
                     Error::Other("template table lacks its admitted physical projection".into())
                 })?;
-                let closed = if let Some((operation, parent)) = &mut scoped {
-                    let selected = operation.compose_sources(&[(
-                        Some(parent.as_ref()),
-                        item.full.clone(),
-                        &[],
-                    )])?;
-                    #[cfg(test)]
-                    crate::template::INVENTORY_TABLE_SELECTIONS
-                        .set(crate::template::INVENTORY_TABLE_SELECTIONS.get() + 1);
-                    let closed = operation
-                        .close_source_namespaces(selected, &item_scopes[&item.full.start])?;
-                    operation.finish_source(closed)?
+                let typed_table = main.as_ref().and_then(|main| {
+                    let slot = input_body_slot?;
+                    let current = main.content.get(slot)?;
+                    let BodyContent::Table(table) = current.as_ref() else {
+                        return None;
+                    };
+                    if !main.installed_read {
+                        if !main.lineage.unchanged_main_table(slot, current) {
+                            return None;
+                        }
+                        if !main.original
+                            && !main
+                                .emitted
+                                .get(slot)
+                                .and_then(Option::as_ref)
+                                .and_then(|item| item.publication.as_ref())
+                                .is_some_and(|publication| {
+                                    publication.range == item.full
+                                        && qualified_parent.is_some_and(|parent| {
+                                            publication.parent.upgrade().is_some_and(|published| {
+                                                Arc::ptr_eq(&published, parent)
+                                            })
+                                        })
+                                })
+                        {
+                            return None;
+                        }
+                    }
+                    let start = owners.partition_point(|owner| owner.full.start < item.full.start);
+                    (field_owned
+                        || owners[start..]
+                            .iter()
+                            .zip(&template_fields[start..])
+                            .take_while(|(owner, _)| owner.full.start < item.full.end)
+                            .any(|(owner, fields)| {
+                                owner.kind == StoryKind::TableCell
+                                    && owner.full.end <= item.full.end
+                                    && !fields.is_empty()
+                            }))
+                    .then_some(table.as_ref())
+                });
+                let scope = &item_scopes[&item.full.start];
+                let checked;
+                let table = if let Some(current) = typed_table.filter(|_| {
+                    scoped.is_some()
+                        && rdocx_oxml::document::validate_template_table_preview(
+                            &source.xml[item.full.clone()],
+                            scope,
+                        )
+                        .is_ok()
+                }) {
+                    current
                 } else {
-                    close_content_fragment_namespaces(
-                        &source.xml[item.full.clone()],
-                        &item_scopes[&item.full.start].clone(),
-                    )?
+                    let closed = if let Some((operation, parent)) = &mut scoped {
+                        let selected = operation.compose_sources(&[(
+                            Some(parent.as_ref()),
+                            item.full.clone(),
+                            &[],
+                        )])?;
+                        #[cfg(test)]
+                        crate::template::INVENTORY_TABLE_SELECTIONS
+                            .set(crate::template::INVENTORY_TABLE_SELECTIONS.get() + 1);
+                        let closed = operation.close_source_namespaces(selected, scope)?;
+                        operation.finish_source(closed)?
+                    } else {
+                        close_content_fragment_namespaces(&source.xml[item.full.clone()], scope)?
+                    };
+                    checked = CT_Tbl::from_xml_fragment_checked(&closed)?;
+                    &checked
                 };
-                let table = CT_Tbl::from_xml_fragment_checked(&closed)?;
                 if rows.iter().filter(|(_, row)| *row).count() != table.rows.len() {
                     return Err(Error::Other(
                         "template direct row source does not match the existing table model".into(),
@@ -35053,6 +35195,7 @@ impl Document {
                             template.operation,
                             Arc::new(source),
                             true,
+                            None,
                         )?)?;
                 } else {
                     let updated = crate::field::patch_bookmark_ids(
@@ -35170,6 +35313,7 @@ impl Document {
                 template.operation,
                 Arc::new(source),
                 true,
+                None,
             )?)?;
         } else {
             let xml = (match capture {
@@ -36555,6 +36699,7 @@ impl Document {
                     writer.operation,
                     Arc::new(source),
                     true,
+                    None,
                 )?)?;
                 self.main_part_blocks = None;
                 self.main_body_scans
@@ -36633,11 +36778,13 @@ impl Document {
                     let source = apply_template_source_edits(writer.operation, source, edits)?;
                     let retained = writer.operation.repeat_source(&source)?;
                     let bytes = writer.operation.finish_source(retained)?;
-                    self.document = DocumentModel::from_namespace_read(
-                        writer
-                            .sources
-                            .read_document(writer.operation, Arc::new(source), true)?,
-                    )?;
+                    self.document =
+                        DocumentModel::from_namespace_read(writer.sources.read_document(
+                            writer.operation,
+                            Arc::new(source),
+                            true,
+                            None,
+                        )?)?;
                     self.package.set_part(&owner, bytes);
                     let bytes = self
                         .package
@@ -36752,6 +36899,7 @@ impl Document {
                     writer.operation,
                     Arc::new(source),
                     true,
+                    None,
                 )?)?;
                 self.main_part_blocks = None;
                 self.main_body_scans
@@ -65131,6 +65279,31 @@ impl Document {
         Ok(roots)
     }
 
+    pub(crate) fn installed_template_main_read<'a>(
+        &self,
+        sources: &'a TemplateMainSources,
+        source: &rdocx_oxml::document::ScopedWordSource,
+    ) -> Option<&'a rdocx_oxml::document::ScopedDocumentReadIdentity> {
+        let current = self.package.get_part_shared(&self.doc_part_name)?;
+        let (part, published) = sources.published_main.as_ref()?;
+        if sources.namespace_pending.is_some()
+            || !Arc::ptr_eq(current, part)
+            || !self
+                .document
+                .namespace_part
+                .as_ref()
+                .is_some_and(|model| model.as_ptr() == Arc::as_ptr(current))
+            || !std::ptr::eq(source, published.as_ref())
+            || !sources
+                .reader_source
+                .as_ref()
+                .is_some_and(|read| Arc::ptr_eq(read, published))
+        {
+            return None;
+        }
+        sources.reader_identity.as_ref()
+    }
+
     pub(crate) fn template_programs_scoped<'frozen>(
         &mut self,
         operation: &mut rdocx_oxml::document::ScopedWordOperation<'frozen>,
@@ -65161,8 +65334,11 @@ impl Document {
             };
             #[cfg(test)]
             for _ in 0..crate::template::SCOPED_INVENTORY_REPEATS.replace(0) {
-                let read =
-                    prepare_template_source_programs_in(&story, Some((writer.operation, source)))?;
+                let read = prepare_template_source_programs_in(
+                    &story,
+                    Some((writer.operation, source)),
+                    None,
+                )?;
                 for program in &read {
                     let (actual, _) = program
                         .content
@@ -65171,8 +65347,41 @@ impl Document {
                     assert!(std::ptr::eq(actual, source.as_ref()));
                 }
             }
-            let mut programs =
-                prepare_template_source_programs_in(&story, Some((writer.operation, source)))?;
+            let installed_read = self
+                .installed_template_main_read(writer.sources, source)
+                .is_some_and(|identity| {
+                    writer
+                        .operation
+                        .document_read_identity_is_current(source, identity)
+                        .unwrap_or(false)
+                });
+            let main = (writer.sources.model_lineage_valid || installed_read).then(|| {
+                TemplateMainInventory {
+                    lineage: writer.lineage,
+                    content: &self.document.body.content,
+                    emitted: &writer.sources.items,
+                    original: writer
+                        .sources
+                        .original_body_source
+                        .as_ref()
+                        .and_then(std::sync::Weak::upgrade)
+                        .is_some_and(|original| Arc::ptr_eq(&original, source))
+                        && self
+                            .package
+                            .get_part_shared(&self.doc_part_name)
+                            .is_some_and(|current| {
+                                writer
+                                    .lineage
+                                    .original_main_storage_matches(&self.doc_part_name, current)
+                            }),
+                    installed_read,
+                }
+            });
+            let mut programs = prepare_template_source_programs_in(
+                &story,
+                Some((writer.operation, source)),
+                main,
+            )?;
             // Only rows emitted by the exact parent being scanned may name a
             // direct body owner. Byte equality and callback paths are not joins.
             if writer.sources.model_lineage_valid {
@@ -65267,6 +65476,7 @@ impl Document {
                     roots.extend(prepare_template_source_programs_in(
                         &actual,
                         Some((writer.operation, &source)),
+                        None,
                     )?);
                     writer
                         .sources
@@ -65471,6 +65681,15 @@ impl Document {
         operation: &mut rdocx_oxml::document::ScopedWordOperation<'_>,
     ) -> Result<crate::template::TemplateProgram> {
         let closed = operation.close_source_namespaces(source, scope)?;
+        Self::template_fragment_program_from_closed_source(part, closed, kind, operation)
+    }
+
+    fn template_fragment_program_from_closed_source(
+        part: &str,
+        closed: rdocx_oxml::document::ScopedWordSource,
+        kind: StoryKind,
+        operation: &mut rdocx_oxml::document::ScopedWordOperation<'_>,
+    ) -> Result<crate::template::TemplateProgram> {
         let closed_len = closed.as_bytes().len();
         let (source, generated_coords) = if kind == StoryKind::Body {
             let doc_open = format!(r#"<w:document xmlns:w="{WORD_NAMESPACE}">"#);
@@ -65500,7 +65719,7 @@ impl Document {
             xml: Cow::Borrowed(source.as_bytes()),
         };
         let mut programs =
-            prepare_template_source_programs_in(&actual, Some((operation, &source)))?;
+            prepare_template_source_programs_in(&actual, Some((operation, &source)), None)?;
         if programs.len() != 1 {
             return Err(Error::Other(
                 "template imported source has ambiguous root ownership".into(),
@@ -65527,12 +65746,21 @@ impl Document {
         source: rdocx_oxml::document::ScopedWordSource,
         scope: &BTreeMap<String, String>,
         operation: &mut rdocx_oxml::document::ScopedWordOperation<'_>,
+        held: Option<(
+            &rdocx_oxml::document::ScopedWordSource,
+            &std::ops::Range<usize>,
+            &rdocx_oxml::document::ScopedDocumentReadIdentity,
+        )>,
     ) -> Result<rdocx_oxml::document::ScopedWordSource> {
-        let selected = operation.repeat_source(&source)?;
-        let program = Self::template_fragment_program_from_source(
+        let closed = if let Some((parent, range, read)) = held {
+            operation.repeat_and_close_held_template_cell(&source, scope, parent, range, read)?
+        } else {
+            let selected = operation.repeat_source(&source)?;
+            operation.close_source_namespaces(selected, scope)?
+        };
+        let program = Self::template_fragment_program_from_closed_source(
             &self.doc_part_name,
-            selected,
-            scope,
+            closed,
             StoryKind::TableCell,
             operation,
         )?;
@@ -65567,6 +65795,7 @@ impl Document {
         operation: &mut rdocx_oxml::document::ScopedWordOperation<'frozen>,
         lineage: &crate::template::TemplateWordLineage<'frozen>,
         sources: &mut TemplateMainSources,
+        body: Option<TemplateBodyPublication<'_>>,
     ) -> Result<()> {
         let replacement = replacement.into();
         let program_bytes = program.content.bytes()?;
@@ -65630,55 +65859,79 @@ impl Document {
                 "root paired template owner requires its qualified containing item".into(),
             ));
         }
-        let (updated, bytes, publication) = match replacement {
-            TemplateProgramPublication::Source(replacement) => {
-                let updated = context.operation.compose_sources(&[
-                    (Some(&source), 0..owner.full.start, &[]),
-                    (Some(&replacement), 0..replacement.as_bytes().len(), &[]),
-                    (Some(&source), owner.full.end..source.as_bytes().len(), &[]),
-                ])?;
-                if part == &self.doc_part_name && program.story.kind() == StoryKind::Body {
-                    (updated, Vec::new(), ScopedStoryPublication::ShareMain)
-                } else {
-                    let retained = context.operation.repeat_source(&updated)?;
+        let previous = if let Some(body) = body
+            && part == &self.doc_part_name
+            && program.story.kind() == StoryKind::Body
+            && let TemplateProgramPublication::Source(replacement) = &replacement
+            && let Some((expected, selected)) =
+                program.content.scoped_piece(0..program_bytes.len())?
+            && std::ptr::eq(expected, source.as_ref())
+            && selected == owner.full
+            && context
+                .operation
+                .carries_original_legacy_body(replacement, body.story)?
+        {
+            let previous = context.operation.enter_legacy_body_story(body.story);
+            if let Some(bound) = body.bound {
+                *bound = previous.is_some();
+            }
+            previous
+        } else {
+            None
+        };
+        let published = (|| {
+            let (updated, bytes, publication) = match replacement {
+                TemplateProgramPublication::Source(replacement) => {
+                    let updated = context.operation.compose_sources(&[
+                        (Some(&source), 0..owner.full.start, &[]),
+                        (Some(&replacement), 0..replacement.as_bytes().len(), &[]),
+                        (Some(&source), owner.full.end..source.as_bytes().len(), &[]),
+                    ])?;
+                    if part == &self.doc_part_name && program.story.kind() == StoryKind::Body {
+                        (updated, Vec::new(), ScopedStoryPublication::ShareMain)
+                    } else {
+                        let retained = context.operation.repeat_source(&updated)?;
+                        (
+                            updated,
+                            context.operation.finish_source(retained)?,
+                            ScopedStoryPublication::Copy,
+                        )
+                    }
+                }
+                TemplateProgramPublication::PendingRelated(replacement) => {
+                    if !matches!(root_kind, StoryKind::Header | StoryKind::Footer)
+                        || owner.kind != root_kind
+                        || owner.owner_index != 0
+                        || self.comments_part_name.as_ref() == Some(part)
+                        || self.footnotes_part_name.as_ref() == Some(part)
+                        || self.glossary_part_name.as_ref() == Some(part)
+                    {
+                        return Err(Error::Other(
+                            "deferred template owner is not a related root".into(),
+                        ));
+                    }
+                    let updated = context.operation.compose_pending_related_template_part(
+                        &source,
+                        owner.full,
+                        replacement,
+                    )?;
+                    let (bytes, updated) = context.operation.share_template_publication(updated)?;
                     (
                         updated,
-                        context.operation.finish_source(retained)?,
-                        ScopedStoryPublication::Copy,
+                        Vec::new(),
+                        ScopedStoryPublication::ShareRelated(bytes),
                     )
                 }
-            }
-            TemplateProgramPublication::PendingRelated(replacement) => {
-                if !matches!(root_kind, StoryKind::Header | StoryKind::Footer)
-                    || owner.kind != root_kind
-                    || owner.owner_index != 0
-                    || self.comments_part_name.as_ref() == Some(part)
-                    || self.footnotes_part_name.as_ref() == Some(part)
-                    || self.glossary_part_name.as_ref() == Some(part)
-                {
-                    return Err(Error::Other(
-                        "deferred template owner is not a related root".into(),
-                    ));
-                }
-                let updated = context.operation.compose_pending_related_template_part(
-                    &source,
-                    owner.full,
-                    replacement,
-                )?;
-                let (bytes, updated) = context.operation.share_template_publication(updated)?;
-                (
-                    updated,
-                    Vec::new(),
-                    ScopedStoryPublication::ShareRelated(bytes),
-                )
-            }
-        };
-        set_story_source_xml_in(
-            self,
-            part,
-            bytes,
-            Some((&mut context, updated, publication)),
-        )
+            };
+            set_story_source_xml_in(
+                self,
+                part,
+                bytes,
+                Some((&mut context, updated, publication)),
+            )
+        })();
+        context.operation.restore_template_story(previous);
+        published
     }
 
     pub(crate) fn claim_pending_drawing_ids(
@@ -65846,7 +66099,11 @@ impl Document {
         // Every repeated copy of one render draws from one identity state.
         let mut identity_state = match evaluation.identity_state.take() {
             Some(state) => state,
-            None => crate::field::BodyIdentityState::for_template(self, Some(&capture))?,
+            None => crate::field::BodyIdentityState::for_template(
+                self,
+                Some(&capture),
+                &evaluation.lineage.occupied_form_names,
+            )?,
         };
         if first_copy {
             let selected = match &selected {
@@ -66262,6 +66519,33 @@ impl Document {
         }
     }
 
+    pub(crate) fn template_original_main_source_is_live(
+        &self,
+        sources: &TemplateMainSources,
+        source: &Arc<rdocx_oxml::document::ScopedWordSource>,
+    ) -> bool {
+        sources.model_lineage_valid
+            && sources
+                .original_body_source
+                .as_ref()
+                .and_then(std::sync::Weak::upgrade)
+                .is_some_and(|original| Arc::ptr_eq(&original, source))
+            && sources
+                .source
+                .as_ref()
+                .is_some_and(|current| Arc::ptr_eq(current, source))
+            && sources
+                .published_main
+                .as_ref()
+                .is_some_and(|(stored, published)| {
+                    Arc::ptr_eq(published, source)
+                        && self
+                            .package
+                            .get_part_shared(&self.doc_part_name)
+                            .is_some_and(|actual| Arc::ptr_eq(actual, stored))
+                })
+    }
+
     pub(crate) fn template_raw_sources_scoped<'frozen>(
         &self,
         operation: &mut rdocx_oxml::document::ScopedWordOperation<'frozen>,
@@ -66276,7 +66560,22 @@ impl Document {
         let mut parts = Vec::new();
         for (part, _) in self.raw_text_bearing_part_names() {
             let source = if part == self.doc_part_name {
-                Arc::new(context.document_source(&self.document)?)
+                let original = context
+                    .sources
+                    .source
+                    .as_ref()
+                    .filter(|source| {
+                        self.template_original_main_source_is_live(context.sources, source)
+                    })
+                    .cloned();
+                if let Some(original) = original
+                    && let Some(current) = self.template_current_main_inventory(&mut context)?
+                    && Arc::ptr_eq(&current, &original)
+                {
+                    current
+                } else {
+                    Arc::new(context.document_source(&self.document)?)
+                }
             } else {
                 let Some(bytes) = self.package.get_part_shared(&part) else {
                     continue;
@@ -66316,7 +66615,7 @@ impl Document {
     pub(crate) fn template_publish_scalar_source<'frozen>(
         &mut self,
         part: &str,
-        original: &[u8],
+        original: (&[u8], Option<&Arc<rdocx_oxml::document::ScopedWordSource>>),
         source: rdocx_oxml::document::ScopedWordSource,
         operation: &mut rdocx_oxml::document::ScopedWordOperation<'frozen>,
         lineage: &crate::template::TemplateWordLineage<'frozen>,
@@ -66329,8 +66628,19 @@ impl Document {
             lineage,
             sources,
         };
+        let (original, retained) = original;
         let matches = if part == self.doc_part_name {
-            context.document_source(&self.document)?.as_bytes() == original
+            if let Some(retained) = retained
+                && self.template_original_main_source_is_live(context.sources, retained)
+                && self
+                    .template_current_main_inventory(&mut context)?
+                    .as_ref()
+                    .is_some_and(|current| Arc::ptr_eq(current, retained))
+            {
+                retained.as_bytes() == original
+            } else {
+                context.document_source(&self.document)?.as_bytes() == original
+            }
         } else {
             self.package.get_part(part) == Some(original)
         };
@@ -85761,7 +86071,7 @@ mod tests {
             };
             let unscoped = prepare_template_source_programs(&source).unwrap();
             let scoped =
-                prepare_template_source_programs_in(&source, Some((&mut operation, &parent)))
+                prepare_template_source_programs_in(&source, Some((&mut operation, &parent)), None)
                     .unwrap();
             assert_eq!(unscoped.len(), 1);
             assert_eq!(scoped.len(), 1);
@@ -86319,6 +86629,7 @@ mod tests {
                     let scoped = prepare_template_source_programs_in(
                         &story,
                         Some((&mut operation, &parent)),
+                        None,
                     )
                     .unwrap();
                     assert_eq!(unscoped.len(), scoped.len());
@@ -86378,7 +86689,8 @@ mod tests {
             };
             let mut foreign = rdocx_oxml::document::ScopedWordOperation::new(xml.as_bytes());
             assert!(
-                prepare_template_source_programs_in(&story, Some((&mut foreign, &parent))).is_err()
+                prepare_template_source_programs_in(&story, Some((&mut foreign, &parent)), None)
+                    .is_err()
             );
             let read = operation.source_document(&parent).unwrap();
             let field = read
@@ -86409,7 +86721,7 @@ mod tests {
             }
             assert!(copied > 0);
             assert!(
-                prepare_template_source_programs_in(&story, Some((&mut operation, &parent)))
+                prepare_template_source_programs_in(&story, Some((&mut operation, &parent)), None)
                     .is_err()
             );
             assert!(operation.repeat_source(&parent).is_err());
@@ -140322,7 +140634,7 @@ fn scoped_template_returned_field_preparation_uses_same_operation_before_next_wr
         current.document = DocumentModel::from_namespace_read(
             context
                 .sources
-                .read_document(context.operation, Arc::new(source), true)
+                .read_document(context.operation, Arc::new(source), true, None)
                 .unwrap(),
         )
         .unwrap();
@@ -147114,7 +147426,7 @@ fn fx362_inventory_reads_do_not_pay_or_renew_real_field_copy_allowance() {
         let mut field_range = None;
         for _ in 0..passes {
             let programs =
-                prepare_template_source_programs_in(&story, Some((&mut operation, &parent)))
+                prepare_template_source_programs_in(&story, Some((&mut operation, &parent)), None)
                     .unwrap();
             assert!(!programs.is_empty());
             for program in &programs {
@@ -147283,7 +147595,7 @@ fn fx362_carrier_keeps_actual_parent_offsets_and_rejects_foreign_storage() {
         xml: Cow::Borrowed(&copied_buf),
     };
     assert!(
-        prepare_template_source_programs_in(&foreign_buf_story, Some((&mut op1, &parent1)))
+        prepare_template_source_programs_in(&foreign_buf_story, Some((&mut op1, &parent1)), None)
             .is_err()
     );
 
@@ -147300,7 +147612,8 @@ fn fx362_carrier_keeps_actual_parent_offsets_and_rejects_foreign_storage() {
         xml: Cow::Borrowed(parent1.as_bytes()),
     };
     assert!(
-        prepare_template_source_programs_in(&same_buf_story, Some((&mut op2, &parent1))).is_err()
+        prepare_template_source_programs_in(&same_buf_story, Some((&mut op2, &parent1)), None)
+            .is_err()
     );
 
     // Unscoped fallback stays owned and returns Ok(None) from scoped_piece/select.
@@ -147574,7 +147887,7 @@ fn fx362_bom_positive_inventory_preserves_exact_parent_offsets() {
         xml: Cow::Borrowed(body_xml.as_bytes()),
     };
     let scoped_bom =
-        prepare_template_source_programs_in(&bom_story, Some((&mut op, &parent))).unwrap();
+        prepare_template_source_programs_in(&bom_story, Some((&mut op, &parent)), None).unwrap();
     let unscoped_bom = prepare_template_source_programs(&bom_story).unwrap();
     let unscoped_plain = prepare_template_source_programs(&plain_story).unwrap();
 

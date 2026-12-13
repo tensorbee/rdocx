@@ -55,7 +55,12 @@ pub(crate) struct TemplateCommentSelection<'a> {
 
 // Part name, original bytes, rendered bytes.
 type PartRewrite = (String, Vec<u8>, Vec<u8>);
-type ScopedPartRewrite = (String, Vec<u8>, rdocx_oxml::document::ScopedWordSource);
+type ScopedPartRewrite = (
+    String,
+    Vec<u8>,
+    rdocx_oxml::document::ScopedWordSource,
+    Option<Arc<rdocx_oxml::document::ScopedWordSource>>,
+);
 
 #[derive(Clone)]
 pub(crate) struct GeneratedBodyReplay {
@@ -315,6 +320,16 @@ fn scalar_tokens(source: &str, versioned: bool) -> Result<Vec<ScalarToken>> {
     Ok(tokens)
 }
 
+enum LegacyBodyGrammar<'source> {
+    Unqualified,
+    Original,
+    OriginalContainer,
+    Retained {
+        original: &'source TemplateProgram,
+        read: &'source rdocx_oxml::document::ScopedDocumentReadIdentity,
+    },
+}
+
 struct ParsedProgram<'source> {
     source: &'source TemplateProgram,
     // Borrowed only from the actual pre-normalization root-program join.
@@ -323,6 +338,22 @@ struct ParsedProgram<'source> {
     blocks: Vec<Block<usize>>,
     scalars: Vec<Vec<(usize, ScalarToken)>>,
     children: Vec<Vec<ParsedProgram<'source>>>,
+    legacy_body_part: Option<std::sync::Weak<Vec<u8>>>,
+    legacy_body: Vec<(
+        usize,
+        std::cell::RefCell<Vec<Arc<rdocx_oxml::document::ScopedLegacyBodyReceipt>>>,
+    )>,
+}
+
+impl ParsedProgram<'_> {
+    fn legacy_body_is_current(&self, candidate: &Document) -> bool {
+        self.legacy_body_part.as_ref().is_some_and(|part| {
+            candidate
+                .package
+                .get_part_shared(&self.source.part)
+                .is_some_and(|stored| part.as_ptr() == Arc::as_ptr(stored))
+        })
+    }
 }
 
 // Stretch, token range, rendered text, formatting, actual borrowed operands,
@@ -647,6 +678,7 @@ fn record_body_preparation<'a>(
 pub(crate) struct TemplateWordLineage<'a> {
     pub(crate) records: Option<&'a crate::document::TemplateWordRecordInputs>,
     original_document: &'a Document,
+    pub(crate) occupied_form_names: Vec<String>,
     main_body: &'a [Arc<rdocx_oxml::document::BodyContent>],
     frozen_notes: &'a [rdocx_oxml::footnotes::CT_Footnote],
     frozen_comments: Option<&'a rdocx_oxml::comments::CT_Comments>,
@@ -719,6 +751,7 @@ impl<'a> TemplateWordLineage<'a> {
             Self {
                 records: None,
                 original_document: document,
+                occupied_form_names: Vec::new(),
                 main_body: &document.document.body.content,
                 frozen_notes: &document.footnotes.footnotes,
                 frozen_comments: document.comments.as_deref(),
@@ -781,8 +814,26 @@ impl<'a> TemplateWordLineage<'a> {
         matches!(
             current.as_ref(),
             rdocx_oxml::document::BodyContent::Paragraph(_)
-        ) && self
-            .main_body
+        ) && self.unchanged_main_item(slot, current)
+    }
+
+    pub(crate) fn unchanged_main_table(
+        &self,
+        slot: usize,
+        current: &Arc<rdocx_oxml::document::BodyContent>,
+    ) -> bool {
+        matches!(
+            current.as_ref(),
+            rdocx_oxml::document::BodyContent::Table(_)
+        ) && self.unchanged_main_item(slot, current)
+    }
+
+    pub(crate) fn unchanged_main_item(
+        &self,
+        slot: usize,
+        current: &Arc<rdocx_oxml::document::BodyContent>,
+    ) -> bool {
+        self.main_body
             .get(slot)
             .is_some_and(|original| Arc::ptr_eq(original, current))
     }
@@ -1262,17 +1313,102 @@ fn parse_program<'program>(
     )>,
     capture: Option<&rdocx_oxml::document::ParseCaptureWork<'_>>,
 ) -> Result<ParsedProgram<'program>> {
+    parse_program_with_legacy_body(
+        source,
+        versioned,
+        inherited_field,
+        scoped,
+        capture,
+        LegacyBodyGrammar::Unqualified,
+        None,
+    )
+}
+
+fn parse_program_with_legacy_body<'program>(
+    source: &'program TemplateProgram,
+    versioned: bool,
+    inherited_field: bool,
+    scoped: &mut Option<(
+        &mut rdocx_oxml::document::ScopedWordOperation<'_>,
+        &rdocx_oxml::document::ScopedWordSource,
+    )>,
+    capture: Option<&rdocx_oxml::document::ParseCaptureWork<'_>>,
+    legacy_grammar: LegacyBodyGrammar<'_>,
+    mut occupied: Option<&mut Vec<String>>,
+) -> Result<ParsedProgram<'program>> {
     let mut markers = Vec::new();
     let mut scalars = Vec::new();
     let mut children = Vec::new();
-    for item in &source.items {
+    let mut legacy_body = Vec::new();
+    for (index, item) in source.items.iter().enumerate() {
         let mut tokens = Vec::new();
         let marker = if item.kind == TemplateItemKind::Source(crate::StoryItemKind::Paragraph) {
             let texts = if let Some((operation, parent)) = scoped {
-                let selected =
-                    operation.compose_sources(&[(Some(*parent), item.range.clone(), &[])])?;
-                let closed = operation.close_source_namespaces(selected, &item.scope)?;
-                operation.template_replaceable_texts(&closed)?
+                let retained = match &legacy_grammar {
+                    LegacyBodyGrammar::Retained { original, read }
+                        if item.direct_body_slot == Some(index) =>
+                    {
+                        original
+                            .items
+                            .get(index)
+                            .filter(|before| {
+                                before.original_body_slot == Some(index)
+                                    && before.kind == item.kind
+                                    && before.scope.iter().all(|(prefix, namespace)| {
+                                        item.scope.get(prefix) == Some(namespace)
+                                    })
+                            })
+                            .and_then(|before| {
+                                let start = original.ranges.first()?.start;
+                                original
+                                    .content
+                                    .scoped_piece(
+                                        before.range.start.checked_sub(start)?
+                                            ..before.range.end.checked_sub(start)?,
+                                    )
+                                    .ok()
+                                    .flatten()
+                                    .filter(|(_, range)| range == &before.range)
+                                    .map(|(parent, range)| (parent, range, *read))
+                            })
+                    }
+                    _ => None,
+                };
+                if (matches!(legacy_grammar, LegacyBodyGrammar::Original)
+                    && item.original_body_slot == Some(index)
+                    || matches!(legacy_grammar, LegacyBodyGrammar::OriginalContainer)
+                    || retained.is_some())
+                    && let Some((actual, selected)) = source.content.scoped_piece(
+                        item.range.start - source.ranges[0].start
+                            ..item.range.end - source.ranges[0].start,
+                    )?
+                    && std::ptr::eq(actual, *parent)
+                    && selected == item.range
+                {
+                    let (texts, receipts) = operation.read_original_legacy_body_paragraph(
+                        parent,
+                        selected,
+                        &item.scope,
+                        occupied.as_deref_mut(),
+                        retained,
+                    )?;
+                    if !receipts.is_empty() {
+                        legacy_body.push((
+                            index,
+                            std::cell::RefCell::new(receipts.into_iter().map(Arc::new).collect()),
+                        ));
+                    }
+                    texts
+                } else {
+                    let selected =
+                        operation.compose_sources(&[(Some(*parent), item.range.clone(), &[])])?;
+                    let closed = operation.close_source_namespaces(selected, &item.scope)?;
+                    match occupied.as_deref_mut() {
+                        Some(names) => operation
+                            .template_replaceable_texts_with_form_occupancy(&closed, names)?,
+                        None => operation.template_replaceable_texts(&closed)?,
+                    }
+                }
             } else {
                 let closed = crate::document::close_content_fragment_namespaces_in(
                     item.raw.bytes()?,
@@ -1283,6 +1419,9 @@ fn parse_program<'program>(
                     Some(work) => CT_P::from_xml_fragment_with_body_work(&closed, work),
                     None => CT_P::from_xml_fragment(&closed),
                 })?;
+                if let Some(names) = occupied.as_deref_mut() {
+                    paragraph.collect_accepted_form_names(names);
+                }
                 placeholder::replaceable_texts(&paragraph)
             };
             let marker = program_marker(&texts, versioned)?;
@@ -1379,14 +1518,25 @@ fn parse_program<'program>(
                             blocks: Vec::new(),
                             scalars: Vec::new(),
                             children: Vec::new(),
+                            legacy_body_part: None,
+                            legacy_body: Vec::new(),
                         })
                     } else {
-                        parse_program(
+                        parse_program_with_legacy_body(
                             child,
                             versioned,
                             inherited_field || item.field_owned,
                             scoped,
                             capture,
+                            if matches!(
+                                legacy_grammar,
+                                LegacyBodyGrammar::Original | LegacyBodyGrammar::OriginalContainer
+                            ) {
+                                LegacyBodyGrammar::OriginalContainer
+                            } else {
+                                LegacyBodyGrammar::Unqualified
+                            },
+                            occupied.as_deref_mut(),
                         )
                     }
                 })
@@ -1401,6 +1551,8 @@ fn parse_program<'program>(
         blocks,
         scalars,
         children,
+        legacy_body_part: None,
+        legacy_body,
     })
 }
 
@@ -2035,6 +2187,75 @@ fn replay_item_gap<'source>(
     Ok((range, gap))
 }
 
+fn held_original_containers(
+    programs: &[ParsedProgram<'_>],
+    executions: &[ProgramExecution<'_>],
+    receipts: &mut Vec<Arc<rdocx_oxml::document::ScopedLegacyBodyReceipt>>,
+) -> Option<()> {
+    if programs.len() != executions.len() {
+        return None;
+    }
+    for (program, execution) in programs.iter().zip(executions) {
+        if execution.blocks.len() != program.source.items.len() || program.source.ranges.len() != 1
+        {
+            return None;
+        }
+        for (slot, block) in execution.blocks.iter().enumerate() {
+            let ExecutedBlock::Item {
+                index,
+                scalars,
+                children,
+            } = block
+            else {
+                return None;
+            };
+            if *index != slot || !scalars.is_empty() {
+                return None;
+            }
+            if let Ok(at) = program
+                .legacy_body
+                .binary_search_by_key(&slot, |(index, _)| *index)
+            {
+                let batch = program.legacy_body[at].1.borrow();
+                receipts.try_reserve_exact(batch.len()).ok()?;
+                receipts.extend(batch.iter().cloned());
+            }
+            held_original_containers(&program.children[slot], children, receipts)?;
+        }
+    }
+    Some(())
+}
+
+type HeldContainerScope<'a> = (
+    &'a rdocx_oxml::document::ScopedWordSource,
+    std::ops::Range<usize>,
+);
+
+#[allow(clippy::type_complexity)]
+fn compose_replay_sources(
+    evaluation: &mut TemplateEvaluation<'_, '_>,
+    candidate: &Document,
+    pieces: &[(
+        Option<&rdocx_oxml::document::ScopedWordSource>,
+        std::ops::Range<usize>,
+        Option<&WordNamespacePublicationBytes>,
+        &[u8],
+    )],
+    held: Option<&HeldContainerScope<'_>>,
+) -> Result<rdocx_oxml::document::ScopedWordSource> {
+    if let Some((parent, range)) = held
+        && let Some(read) = candidate.installed_template_main_read(&evaluation.sources, parent)
+    {
+        Ok(evaluation
+            .operation
+            .compose_sources_with_held_namespace_publication(pieces, parent, range, read)?)
+    } else {
+        Ok(evaluation
+            .operation
+            .compose_sources_with_namespace_publication(pieces)?)
+    }
+}
+
 #[allow(clippy::too_many_arguments)]
 fn replay_program_blocks<'data>(
     program: &ParsedProgram<'_>,
@@ -2046,13 +2267,14 @@ fn replay_program_blocks<'data>(
     pending_drawings: &mut HashSet<u32>,
     evaluation: &mut TemplateEvaluation<'data, '_>,
     related_scalar: bool,
+    held_scope: Option<&HeldContainerScope<'_>>,
 ) -> Result<TemplateProgramReplay> {
     let mut output = WordNamespacePublicationBytes::untracked(Vec::new());
     let mut output_sources = Vec::<TemplateReplay>::new();
     let mut retained = Some(false);
     let structural = note_copies.is_some();
-    let related_scalar = related_scalar
-        && !structural
+    let late_scalar_replay = related_scalar && !structural;
+    let related_scalar = late_scalar_replay
         && matches!(
             current.story.kind(),
             crate::StoryKind::Header | crate::StoryKind::Footer
@@ -2103,11 +2325,114 @@ fn replay_program_blocks<'data>(
                 }
                 let owner_start = current.ranges[0].start;
                 let childless = children.is_empty();
+                let mut paid_scope = None;
                 let mut raw = if let Some((parent, absolute)) = current
                     .content
                     .scoped_piece(item.range.start - owner_start..item.range.end - owner_start)?
                 {
-                    let source = if childless {
+                    let within_held = held_scope.is_some_and(|(owner, range)| {
+                        std::ptr::eq(*owner, parent)
+                            && range.start <= absolute.start
+                            && absolute.end <= range.end
+                    });
+                    let enters_held = late_scalar_replay
+                        && current.story.kind() == crate::StoryKind::Body
+                        && matches!(
+                            item.kind,
+                            TemplateItemKind::Source(
+                                crate::StoryItemKind::Table | crate::StoryItemKind::ContentControl
+                            )
+                        );
+                    let mut held = Vec::new();
+                    if within_held
+                        && let Ok(at) = program
+                            .legacy_body
+                            .binary_search_by_key(index, |(slot, _)| *slot)
+                    {
+                        held.extend(program.legacy_body[at].1.borrow().iter().cloned());
+                    }
+                    let source = if (enters_held || within_held)
+                        && current.part == candidate.doc_part_name
+                        && scalars.is_empty()
+                        && let Some(original) = program.source.items.get(*index)
+                        && (within_held || original.direct_body_slot.is_some())
+                        && let TemplateInventoryBytes::Scoped {
+                            parent: original_parent,
+                            range: original_range,
+                        } = &original.raw
+                        && original.range == *original_range
+                        && let Some(read) =
+                            candidate.installed_template_main_read(&evaluation.sources, parent)
+                        && held_original_containers(&program.children[*index], children, &mut held)
+                            .is_some()
+                        && !held.is_empty()
+                    {
+                        let (source, paid) = evaluation.operation.compose_paid_legacy_container(
+                            parent,
+                            absolute.clone(),
+                            read,
+                            (original_parent, original_range.clone()),
+                            held,
+                            childless,
+                        )?;
+                        if paid {
+                            paid_scope = Some((parent, absolute));
+                        }
+                        source
+                    } else if childless {
+                        let original_program = if program.source.original_main.is_some() {
+                            program.source
+                        } else {
+                            program.original.unwrap_or(program.source)
+                        };
+                        if late_scalar_replay
+                            && current.story.kind() == crate::StoryKind::Body
+                            && current.part == candidate.doc_part_name
+                            && original_program.story.kind() == crate::StoryKind::Body
+                            && original_program.part == current.part
+                            && let Some(original) = original_program.items.get(*index)
+                            && original.original_body_slot == Some(*index)
+                            && let [owner] = original_program.ranges.as_slice()
+                            && let Some((original_parent, original_range)) =
+                                original_program.content.scoped_piece(
+                                    original.range.start - owner.start
+                                        ..original.range.end - owner.start,
+                                )?
+                            && original_range == original.range
+                            && let Some(stored) = candidate.package.get_part_shared(&current.part)
+                            && let Some(read) =
+                                evaluation.sources.installed_body_read(parent, stored)
+                            && let Ok(slot) = program
+                                .legacy_body
+                                .binary_search_by_key(index, |(slot, _)| *slot)
+                        {
+                            evaluation.operation.observe_held_legacy_forms(
+                                Some((original_parent, original_range)),
+                                parent,
+                                absolute.clone(),
+                                read,
+                                program.legacy_body[slot].1.take(),
+                            );
+                        } else if structural
+                            && std::ptr::eq(program.source, current)
+                            && current.story.kind() == crate::StoryKind::Body
+                            && current.part == candidate.doc_part_name
+                            && item.direct_body_slot == Some(*index)
+                            && program.legacy_body_is_current(candidate)
+                            && let Some(read) =
+                                candidate.installed_template_main_read(&evaluation.sources, parent)
+                            && let Ok(slot) = program
+                                .legacy_body
+                                .binary_search_by_key(index, |(slot, _)| *slot)
+                        {
+                            evaluation.operation.observe_held_legacy_forms(
+                                None,
+                                parent,
+                                absolute.clone(),
+                                read,
+                                program.legacy_body[slot].1.borrow().clone(),
+                            );
+                        }
                         evaluation
                             .operation
                             .compose_childless_template_item(parent, absolute)?
@@ -2198,7 +2523,10 @@ fn replay_program_blocks<'data>(
                                 };
                             &alias_source
                         };
-                        let mut replacement = replay_program(
+                        let nested_scope = (alias == 0)
+                            .then(|| paid_scope.as_ref().or(held_scope))
+                            .flatten();
+                        let mut replacement = match replay_program_in(
                             source,
                             &execution.blocks,
                             selected,
@@ -2208,7 +2536,14 @@ fn replay_program_blocks<'data>(
                             pending_drawings,
                             false,
                             evaluation,
-                        )?;
+                            false,
+                            nested_scope,
+                        )? {
+                            TemplateProgramReplay::Complete(output) => output,
+                            TemplateProgramReplay::PendingRelated(_) => {
+                                unreachable!("nested replay cannot defer")
+                            }
+                        };
                         if let Some(alias_range) = original_alias {
                             replacement = restore_paired_copy_root(
                                 &raw,
@@ -2262,9 +2597,12 @@ fn replay_program_blocks<'data>(
                         }
                         pieces.push((Some(&source), at..source.as_bytes().len(), None, &[][..]));
                         TemplateReplay::Scoped {
-                            source: evaluation
-                                .operation
-                                .compose_sources_with_namespace_publication(&pieces)?,
+                            source: compose_replay_sources(
+                                evaluation,
+                                candidate,
+                                &pieces,
+                                paid_scope.as_ref().or(held_scope),
+                            )?,
                             facts: nested_facts,
                         }
                     }
@@ -2450,6 +2788,7 @@ fn replay_program_blocks<'data>(
                     .get(first..end)
                     .ok_or_else(|| template_error("repeated source items are missing"))?;
                 let mut fragment_sources = Vec::new();
+                let mut live_legacy_body = Vec::new();
                 if current.content.is_scoped() {
                     for (position, item) in selected.iter().enumerate() {
                         if position > 0 {
@@ -2462,14 +2801,35 @@ fn replay_program_blocks<'data>(
                                     .expect("scoped template program"),
                             );
                         }
-                        let selected = current
-                            .content
-                            .select(
-                                &mut evaluation.operation,
-                                item.range.start - current.ranges[0].start
-                                    ..item.range.end - current.ranges[0].start,
-                            )?
-                            .expect("scoped template program");
+                        let relative = item.range.start - current.ranges[0].start
+                            ..item.range.end - current.ranges[0].start;
+                        let index = first + position;
+                        let receipt = if std::ptr::eq(program.source, current)
+                            && item.direct_body_slot == Some(index)
+                            && program.legacy_body_is_current(candidate)
+                            && let Some((parent, range)) =
+                                current.content.scoped_piece(relative.clone())?
+                            && let Ok(slot) = program
+                                .legacy_body
+                                .binary_search_by_key(&index, |(slot, _)| *slot)
+                        {
+                            let receipts = program.legacy_body[slot].1.take();
+                            (!receipts.is_empty()).then_some((parent, range, receipts))
+                        } else {
+                            None
+                        };
+                        let selected = if let Some((parent, range, receipts)) = receipt {
+                            let selected = evaluation
+                                .operation
+                                .compose_original_legacy_body_item(parent, range, &receipts)?;
+                            live_legacy_body.extend(receipts);
+                            selected
+                        } else {
+                            current
+                                .content
+                                .select(&mut evaluation.operation, relative)?
+                                .expect("scoped template program")
+                        };
                         fragment_sources.push(
                             evaluation
                                 .operation
@@ -2748,9 +3108,7 @@ fn replay_program_blocks<'data>(
                 }
             })
             .collect::<Vec<_>>();
-        let source = evaluation
-            .operation
-            .compose_sources_with_namespace_publication(&pieces)?;
+        let source = compose_replay_sources(evaluation, candidate, &pieces, held_scope)?;
         Ok(TemplateProgramReplay::Complete(TemplateReplay::Scoped {
             source,
             facts: ReplayFacts {
@@ -2870,6 +3228,7 @@ fn replay_program<'data>(
         refresh_root,
         evaluation,
         false,
+        None,
     )? {
         TemplateProgramReplay::Complete(source) => Ok(source),
         TemplateProgramReplay::PendingRelated(_) => unreachable!("ordinary replay cannot defer"),
@@ -2888,6 +3247,7 @@ fn replay_program_in<'data>(
     refresh_root: bool,
     evaluation: &mut TemplateEvaluation<'data, '_>,
     related_scalar: bool,
+    held_scope: Option<&HeldContainerScope<'_>>,
 ) -> Result<TemplateProgramReplay> {
     if current.items.is_empty()
         || (note_copies.is_none()
@@ -2940,6 +3300,7 @@ fn replay_program_in<'data>(
         pending_drawings,
         evaluation,
         related_scalar && !refresh_root,
+        held_scope,
     )? {
         TemplateProgramReplay::Complete(output) => output,
         pending @ TemplateProgramReplay::PendingRelated(_) => return Ok(pending),
@@ -2986,14 +3347,19 @@ fn replay_program_in<'data>(
             }
         }
         pieces.push((Some(parent), suffix, None, &[][..]));
-        let source = evaluation
-            .operation
-            .compose_sources_with_namespace_publication(&pieces)?;
+        let held = held_scope.filter(|(installed, _)| std::ptr::eq(*installed, parent));
+        let source = compose_replay_sources(evaluation, candidate, &pieces, held)?;
         let source = if current.required_paragraph {
+            let held = held.and_then(|(parent, range)| {
+                candidate
+                    .installed_template_main_read(&evaluation.sources, parent)
+                    .map(|read| (*parent, range, read))
+            });
             candidate.template_require_cell_source(
                 source,
                 &current.scope,
                 &mut evaluation.operation,
+                held,
             )?
         } else {
             source
@@ -3490,9 +3856,12 @@ fn prepare_unowned_textbox_edits<'a>(
             &operands,
         )?;
         if rendered.as_bytes() != original.as_bytes() {
+            let current = (part == document.doc_part_name
+                && document.template_original_main_source_is_live(main_sources, &original))
+            .then(|| Arc::clone(&original));
             let retained = operation.repeat_source(&original)?;
             let original = operation.finish_source(retained)?;
-            edits.push((part, original, rendered));
+            edits.push((part, original, rendered, current));
         } else {
             document.template_retain_raw_source(&part, rendered, main_sources)?;
         }
@@ -3566,6 +3935,65 @@ pub(crate) fn template_operation<'a>(
     )
 }
 
+struct TemplateNoteSourceBytes {
+    package: std::sync::Weak<Vec<u8>>,
+    source: std::sync::Weak<rdocx_oxml::document::ScopedWordSource>,
+    unchanged: bool,
+}
+
+/// Keep an original Note's genuine installed bytes if the execution has no work for it.
+fn keep_installed_template_note(
+    candidate: &Document,
+    sources: &crate::document::TemplateMainSources,
+    original: &TemplateProgram,
+    current: &TemplateProgram,
+    blocks: &[ExecutedBlock<'_>],
+    checked_parts: &mut HashMap<String, TemplateNoteSourceBytes>,
+) -> Result<bool> {
+    if matches!(
+        current.story.kind(),
+        crate::StoryKind::Footnote | crate::StoryKind::Endnote
+    ) && current.story.kind() == original.story.kind()
+        && current.story.owner_index() == original.story.owner_index()
+        && current.part == original.part
+        && !current.required_paragraph
+        && !current.table_rows
+        && blocks.len() == current.items.len()
+        && blocks.iter().enumerate().all(|(position, block)| {
+            matches!(block, ExecutedBlock::Item { index, children, scalars }
+                if *index == position && children.is_empty() && scalars.is_empty())
+        })
+        && let [range] = current.ranges.as_slice()
+        && let Some((parent, exact)) = current.content.scoped_piece(0..range.len())?
+        && exact == *range
+        && let Some(stored) = candidate.package.get_part_shared(&current.part)
+        && let Some(installed) = sources.related_source(&current.part, stored)
+        && std::ptr::eq(parent, installed.as_ref())
+    {
+        let package = Arc::downgrade(stored);
+        let source = Arc::downgrade(installed);
+        let unchanged = if let Some(prior) = checked_parts.get(&current.part)
+            && prior.package.ptr_eq(&package)
+            && prior.source.ptr_eq(&source)
+        {
+            prior.unchanged
+        } else {
+            let unchanged = parent.as_bytes() == stored.as_slice();
+            checked_parts.insert(
+                current.part.clone(),
+                TemplateNoteSourceBytes {
+                    package,
+                    source,
+                    unchanged,
+                },
+            );
+            unchanged
+        };
+        return Ok(unchanged && original.content.bytes()? == current.content.bytes()?);
+    }
+    Ok(false)
+}
+
 #[allow(clippy::type_complexity)] // Same non-static formatter contract as the evaluation field.
 pub(crate) fn render_grammar(
     document: &mut Document,
@@ -3635,10 +4063,13 @@ pub(crate) fn render_grammar(
         &mut main_sources,
     )?;
     let raw_changed = !raw_textboxes.is_empty();
-    for (part, original, rendered) in raw_textboxes {
+    let raw_main_changed = raw_textboxes
+        .iter()
+        .any(|(part, _, _, _)| *part == candidate.doc_part_name);
+    for (part, original, rendered, retained) in raw_textboxes {
         candidate.template_publish_scalar_source(
             &part,
-            &original,
+            (&original, retained.as_ref()),
             rendered,
             &mut operation,
             &lineage,
@@ -3668,6 +4099,7 @@ pub(crate) fn render_grammar(
         &mut operation,
     )?;
     let main_part = candidate.doc_part_name.clone();
+    let mut occupied_form_names = Vec::new();
     let programs = sources
         .iter()
         .zip(&originals)
@@ -3681,12 +4113,78 @@ pub(crate) fn render_grammar(
                     .and_then(|bytes| main_sources.related_source(&source.part, bytes))
             };
             let mut scoped = actual_source.map(|source| (&mut operation, source.as_ref()));
-            let mut program =
-                parse_program(source, versioned, false, &mut scoped, Some(&body_capture))?;
+            let original_body = source.story.kind() == crate::StoryKind::Body
+                && source.part == main_part
+                && original.part == main_part
+                && source
+                    .original_main
+                    .as_ref()
+                    .zip(original.original_main.as_ref())
+                    .is_some_and(|(current, original)| std::sync::Weak::ptr_eq(current, original))
+                && source.original_main.as_ref().is_some_and(|original| {
+                    candidate
+                        .package
+                        .get_part_shared(&main_part)
+                        .is_some_and(|stored| {
+                            std::sync::Weak::ptr_eq(original, &Arc::downgrade(stored))
+                        })
+                });
+            let related_owner = match source.story.kind() {
+                crate::StoryKind::Header | crate::StoryKind::Footer => {
+                    source.story.owner_index() == 0
+                }
+                crate::StoryKind::Footnote | crate::StoryKind::Endnote => {
+                    source.story.owner_index() == original.story.owner_index()
+                }
+                _ => false,
+            };
+            // Names reserve values from the actual accepted current owner.
+            // Original-copy eligibility still requires the separate ingress proof.
+            let occupancy = (related_owner
+                || (source.story.kind() == crate::StoryKind::Body && source.part == main_part))
+                && original.story.kind() == source.story.kind()
+                && original.part == source.part
+                && candidate.package.get_part_shared(&source.part).is_some();
+            let legacy_grammar = if original_body {
+                LegacyBodyGrammar::Original
+            } else if raw_main_changed
+                && source.story.kind() == crate::StoryKind::Body
+                && source.part == main_part
+                && original.part == main_part
+                && original.original_main.as_ref().is_some_and(|storage| {
+                    lineage
+                        .original_document
+                        .package
+                        .get_part_shared(&main_part)
+                        .is_some_and(|frozen| storage.as_ptr() == Arc::as_ptr(frozen))
+                })
+                && let Some(parent) = actual_source
+                && let Some(read) = candidate.installed_template_main_read(&main_sources, parent)
+            {
+                LegacyBodyGrammar::Retained { original, read }
+            } else {
+                LegacyBodyGrammar::Unqualified
+            };
+            let mut program = parse_program_with_legacy_body(
+                source,
+                versioned,
+                false,
+                &mut scoped,
+                Some(&body_capture),
+                legacy_grammar,
+                occupancy.then_some(&mut occupied_form_names),
+            )?;
             program.original = Some(original);
+            if !program.legacy_body.is_empty() {
+                program.legacy_body_part = candidate
+                    .package
+                    .get_part_shared(&source.part)
+                    .map(Arc::downgrade);
+            }
             Ok(program)
         })
         .collect::<Result<Vec<_>>>()?;
+    lineage.occupied_form_names = occupied_form_names;
     for program in &programs {
         let actual_source = if program.source.part == main_part {
             main_sources.source.as_ref()
@@ -3749,6 +4247,58 @@ pub(crate) fn render_grammar(
             ))
         })
         .collect::<Result<HashMap<_, _>>>()?;
+    for (program, execution) in programs.iter().zip(&executions) {
+        if program.source.story.kind() != crate::StoryKind::Body
+            || program.source.part != main_part
+            || !program.legacy_body_is_current(&candidate)
+        {
+            continue;
+        }
+        for block in &execution.blocks {
+            let ExecutedBlock::Item {
+                index,
+                scalars,
+                children,
+            } = block
+            else {
+                continue;
+            };
+            let item = &program.source.items[*index];
+            if !scalars.is_empty()
+                || !matches!(
+                    item.kind,
+                    TemplateItemKind::Source(
+                        crate::StoryItemKind::Table | crate::StoryItemKind::ContentControl
+                    )
+                )
+            {
+                continue;
+            }
+            let mut receipts = Vec::new();
+            if held_original_containers(&program.children[*index], children, &mut receipts)
+                .is_none()
+                || receipts.is_empty()
+            {
+                continue;
+            }
+            let (Some(slot), TemplateInventoryBytes::Scoped { parent, range }) =
+                (item.direct_body_slot, &item.raw)
+            else {
+                continue;
+            };
+            if item.range != *range {
+                continue;
+            }
+            evaluation.sources.held_inventory_items.insert(
+                slot,
+                crate::document::HeldTemplateInventoryItem {
+                    original: Arc::clone(parent),
+                    range: range.clone(),
+                    receipts,
+                },
+            );
+        }
+    }
     let mut note_origins = HashMap::new();
     for (kind, part, id, owner) in
         candidate.template_note_identities(Some(&mut crate::document::TemplateMainWriter {
@@ -3762,6 +4312,7 @@ pub(crate) fn render_grammar(
             .ok_or_else(|| template_error("original note has no prepared template owner"))?;
         note_origins.insert((kind, part, id), *index);
     }
+    evaluation.sources.held_inventory_items.clear();
     // A header or footer copied with a repeated range renders through the
     // program of the template part it was copied from.
     let is_story = |kind: crate::StoryKind| {
@@ -3782,7 +4333,57 @@ pub(crate) fn render_grammar(
     let mut allocations = Vec::new();
     let mut pending_drawings = HashSet::new();
     let mut structural_edits = Vec::new();
+    let mut checked_note_parts = HashMap::new();
     for (program, execution) in programs.iter().zip(&executions) {
+        if keep_installed_template_note(
+            &candidate,
+            &evaluation.sources,
+            program.source,
+            program.source,
+            &execution.blocks,
+            &mut checked_note_parts,
+        )? {
+            continue;
+        }
+        let body_story = if program.source.story.kind() == crate::StoryKind::Body
+            && program.source.part == main_part
+            && program.legacy_body_is_current(&candidate)
+        {
+            let mut receipts = Vec::new();
+            for block in &execution.blocks {
+                let ExecutedBlock::Repeat {
+                    source_range,
+                    copies,
+                    ..
+                } = block
+                else {
+                    continue;
+                };
+                if copies.iter().all(Vec::is_empty) {
+                    continue;
+                }
+                let start = program
+                    .legacy_body
+                    .partition_point(|(index, _)| *index < source_range.start);
+                receipts.extend(
+                    program.legacy_body[start..]
+                        .iter()
+                        .take_while(|(index, _)| *index < source_range.end)
+                        .map(|(_, receipt)| receipt.borrow()),
+                );
+            }
+            evaluation.operation.legacy_body_story(
+                &main_part,
+                receipts
+                    .iter()
+                    .flat_map(|batch| batch.iter().map(Arc::as_ref)),
+            )
+        } else {
+            None
+        };
+        let previous = body_story
+            .as_ref()
+            .and_then(|story| evaluation.operation.enter_legacy_body_story(story));
         let rendered = replay_program(
             program,
             &execution.blocks,
@@ -3793,14 +4394,25 @@ pub(crate) fn render_grammar(
             &mut pending_drawings,
             true,
             &mut evaluation,
-        )?;
+        );
+        evaluation.operation.restore_template_story(previous);
+        let rendered = rendered?;
         let fresh = canonical_root_base(
             &mut candidate,
             program.source,
             &pending_drawings,
             &mut evaluation,
         )?;
-        structural_edits.push((fresh, rendered));
+        let original_owner = if raw_main_changed && program.source.original_main.is_none() {
+            program.original.unwrap_or(program.source)
+        } else {
+            program.source
+        };
+        structural_edits.push((
+            fresh,
+            rendered,
+            body_story.map(|story| (original_owner, story)),
+        ));
     }
     let mut allocated = 0;
     while allocated < allocations.len() {
@@ -3878,12 +4490,13 @@ pub(crate) fn render_grammar(
             }
             let fresh =
                 canonical_root_base(&mut candidate, current, &pending_drawings, &mut evaluation)?;
-            structural_edits.push((fresh, rendered));
+            structural_edits.push((fresh, rendered, None));
         }
         allocated = end;
     }
     let mut changed = !charts.is_empty() || raw_changed;
-    for (source, rendered) in structural_edits {
+    let mut published_body = None;
+    for (source, rendered, original_body) in structural_edits {
         // A copied range, zero-item range or false condition can leave a
         // header or footer without a section to publish into.
         if is_story(source.story.kind())
@@ -3907,13 +4520,67 @@ pub(crate) fn render_grammar(
             source: produced, ..
         } = rendered
         {
+            let active = if source.story.kind() == crate::StoryKind::Body
+                && source.part == main_part
+                && let Some((original, story)) = original_body.as_ref()
+                && key(original) == key(&source)
+                && evaluation
+                    .operation
+                    .carries_original_legacy_body(&produced, story)?
+                && let [original_range] = original.ranges.as_slice()
+                && let [current_range] = source.ranges.as_slice()
+                && let Some((_, range)) = original.content.scoped_piece(0..original_range.len())?
+                && let Some((current_parent, current)) =
+                    source.content.scoped_piece(0..current_range.len())?
+                && range == *original_range
+                && current == *current_range
+                && evaluation
+                    .sources
+                    .source
+                    .as_ref()
+                    .is_some_and(|actual| std::ptr::eq(actual.as_ref(), current_parent))
+                && let Some(stored) = evaluation
+                    .lineage
+                    .original_document
+                    .package
+                    .get_part_shared(&main_part)
+                && original
+                    .original_main
+                    .as_ref()
+                    .is_some_and(|frozen| std::sync::Weak::ptr_eq(frozen, &Arc::downgrade(stored)))
+            {
+                Some(story)
+            } else {
+                None
+            };
+            let mut bound = false;
             candidate.template_publish_program_source(
                 &source,
                 produced,
                 &mut evaluation.operation,
                 &evaluation.lineage,
                 &mut evaluation.sources,
+                active.map(|story| crate::document::TemplateBodyPublication {
+                    story,
+                    bound: Some(&mut bound),
+                }),
             )?;
+            if bound
+                && let Some((original, story)) = original_body
+                && let Some(published) = evaluation.sources.source.as_ref()
+                && let Some(stored) = candidate.package.get_part_shared(&main_part)
+                && std::ptr::eq(published.as_bytes(), stored.as_slice())
+                && evaluation
+                    .operation
+                    .carries_original_legacy_body(published, &story)?
+            {
+                published_body = Some((
+                    original,
+                    story,
+                    Arc::clone(published),
+                    Arc::downgrade(stored),
+                ));
+            }
         } else {
             evaluation.sources.invalidate_model();
             candidate.template_publish_program(
@@ -4023,6 +4690,7 @@ pub(crate) fn render_grammar(
                 &mut evaluation.operation,
                 &evaluation.lineage,
                 &mut evaluation.sources,
+                None,
             )?;
         } else {
             evaluation.sources.invalidate_model();
@@ -4051,13 +4719,13 @@ pub(crate) fn render_grammar(
         .map(|(id, _)| id)
         .collect::<HashSet<_>>();
     for current in expanded {
-        let (program, mut execution) = match bindings.remove(&key(&current)) {
-            Some((origin, execution)) => (&programs[origin], execution),
+        let (program, mut execution, original_owner) = match bindings.remove(&key(&current)) {
+            Some((origin, execution)) => (&programs[origin], execution, true),
             None => {
                 let (index, execution) = copy_bindings.remove(&key(&current)).ok_or_else(|| {
                     template_error("expanded owner has no prepared source provenance")
                 })?;
-                (&copy_programs[index], execution)
+                (&copy_programs[index], execution, false)
             }
         };
         let mut position = 0;
@@ -4071,7 +4739,60 @@ pub(crate) fn render_grammar(
         if position != current.items.len() && !(position == 0 && current.required_paragraph) {
             return Err(template_error("expanded owner has unbound source items"));
         }
-        match replay_program_in(
+        if original_owner
+            && keep_installed_template_note(
+                &candidate,
+                &evaluation.sources,
+                program.source,
+                &current,
+                &execution.blocks,
+                &mut checked_note_parts,
+            )?
+        {
+            continue;
+        }
+        let active = if current.story.kind() == crate::StoryKind::Body
+            && current.part == main_part
+            && let Some((original, story, published, stored)) = &published_body
+            && (std::ptr::eq(*original, program.source)
+                || program
+                    .original
+                    .is_some_and(|frozen| std::ptr::eq(*original, frozen)))
+            && let [range] = current.ranges.as_slice()
+            && let Some((parent, selected)) = current.content.scoped_piece(0..range.len())?
+            && *range == selected
+            && std::ptr::eq(parent, published.as_ref())
+            && candidate
+                .package
+                .get_part_shared(&main_part)
+                .is_some_and(|current| std::sync::Weak::ptr_eq(stored, &Arc::downgrade(current)))
+            && evaluation
+                .operation
+                .carries_original_legacy_body(parent, story)?
+        {
+            Some(story)
+        } else {
+            None
+        };
+        let retained_active = if raw_main_changed
+            && let Some(story) = active
+            && let Some((_, _, published, _)) = &published_body
+            && let Some(read) =
+                candidate.installed_template_main_read(&evaluation.sources, published)
+        {
+            let mut receipts = Vec::new();
+            for (_, batch) in &program.legacy_body {
+                receipts.extend(batch.borrow().iter().cloned());
+            }
+            evaluation
+                .operation
+                .legacy_body_story_with_retained_forms(story, published, read, &receipts)
+        } else {
+            None
+        };
+        let active = retained_active.as_ref().or(active);
+        let previous = active.and_then(|story| evaluation.operation.enter_legacy_body_story(story));
+        let replayed = replay_program_in(
             program,
             &execution.blocks,
             &current,
@@ -4082,7 +4803,10 @@ pub(crate) fn render_grammar(
             false,
             &mut evaluation,
             true,
-        )? {
+            None,
+        );
+        evaluation.operation.restore_template_story(previous);
+        match replayed? {
             TemplateProgramReplay::PendingRelated(produced) => {
                 changed |= !produced.matches_original(current.content.bytes()?);
                 candidate.template_publish_program_source(
@@ -4091,6 +4815,7 @@ pub(crate) fn render_grammar(
                     &mut evaluation.operation,
                     &evaluation.lineage,
                     &mut evaluation.sources,
+                    None,
                 )?;
             }
             TemplateProgramReplay::Complete(TemplateReplay::Scoped {
@@ -4103,6 +4828,10 @@ pub(crate) fn render_grammar(
                     &mut evaluation.operation,
                     &evaluation.lineage,
                     &mut evaluation.sources,
+                    active.map(|story| crate::document::TemplateBodyPublication {
+                        story,
+                        bound: None,
+                    }),
                 )?;
             }
             TemplateProgramReplay::Complete(TemplateReplay::Unscoped {
@@ -7233,6 +7962,7 @@ pub(crate) fn f381_repeated_modern_source_control(
                 &mut evaluation.operation,
                 &evaluation.lineage,
                 &mut evaluation.sources,
+                None,
             )?;
         } else {
             let mut bytes = fresh.content.bytes()?.to_vec();
@@ -7566,6 +8296,7 @@ pub(crate) fn f378_publish_repeated_selected_story_fixture(
             &mut evaluation.operation,
             &evaluation.lineage,
             &mut evaluation.sources,
+            None,
         )?,
         TemplateReplay::Unscoped { bytes, .. } => {
             evaluation.sources.invalidate_model();
@@ -10018,6 +10749,7 @@ fn f380_empty_suffix_copy_feeds_later_same_operation_factory() {
                 &mut evaluation.operation,
                 &evaluation.lineage,
                 &mut evaluation.sources,
+                None,
             )
             .unwrap();
         assert_eq!(
@@ -10597,6 +11329,7 @@ fn related_template_next_reader_retains_only_the_actual_installed_source() {
             false,
             &mut evaluation,
             true,
+            None,
         )
         .unwrap();
         let TemplateProgramReplay::PendingRelated(output) = output else {
@@ -10609,6 +11342,7 @@ fn related_template_next_reader_retains_only_the_actual_installed_source() {
                 &mut evaluation.operation,
                 &evaluation.lineage,
                 &mut evaluation.sources,
+                None,
             )
             .unwrap();
         let published = Arc::clone(candidate.package.get_part_shared(&part).unwrap());
@@ -11115,6 +11849,7 @@ fn q3312_selected_comment_pair_replays_through_actual_source_and_bytes_factories
                         &mut evaluation.operation,
                         &evaluation.lineage,
                         &mut evaluation.sources,
+                        None,
                     )
                     .unwrap();
             }

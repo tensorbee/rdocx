@@ -5842,7 +5842,10 @@ pub(crate) fn import_document_fragment_content(
     )>,
     template_decode: Option<(&[u8], crate::template::TemplateCommentSelection<'_>)>,
     capture: Option<&rdocx_oxml::document::ParseCaptureWork<'_>>,
-) -> Result<(Vec<u8>, Option<Arc<rdocx_oxml::document::ScopedWordSource>>)> {
+) -> Result<(
+    FragmentXml,
+    Option<Arc<rdocx_oxml::document::ScopedWordSource>>,
+)> {
     // A caller that imports several copies passes one state, so every copy's
     // bookmark names, control ids and non-visual drawing ids stay distinct.
     let mut fresh = None;
@@ -5875,6 +5878,7 @@ fn apply_fragment_xml_edits(
     source: &mut Option<Arc<rdocx_oxml::document::ScopedWordSource>>,
     operation: Option<&mut rdocx_oxml::document::ScopedWordOperation<'_>>,
     mut edits: Vec<FieldSourceEdit>,
+    form_names: Option<&mut rdocx_oxml::document::ScopedLegacyFormNames>,
 ) -> Result<()> {
     if edits.is_empty() {
         return Ok(());
@@ -5902,7 +5906,12 @@ fn apply_fragment_xml_edits(
                 .map(|(_, range, bytes)| range.len() + bytes.len())
                 .sum::<usize>();
         });
-        let updated = operation.compose_sources(&pieces)?;
+        let updated = match form_names {
+            Some(observed) => {
+                operation.compose_legacy_form_value_edits(parent, &pieces, observed)?
+            }
+            None => operation.compose_sources(&pieces)?,
+        };
         #[cfg(test)]
         note_f380_suffix_work(|work| work.source_completed[0] += 1);
         #[cfg(test)]
@@ -5930,9 +5939,46 @@ fn apply_fragment_xml_edits(
     Ok(())
 }
 
+pub(crate) enum FragmentXml {
+    Owned(Vec<u8>),
+    Shared(Arc<Vec<u8>>),
+}
+
+impl std::ops::Deref for FragmentXml {
+    type Target = [u8];
+
+    fn deref(&self) -> &[u8] {
+        match self {
+            Self::Owned(bytes) => bytes.as_slice(),
+            Self::Shared(bytes) => bytes.as_slice(),
+        }
+    }
+}
+
+fn edit_fragment_xml(
+    xml: &mut FragmentXml,
+    source: &mut Option<Arc<rdocx_oxml::document::ScopedWordSource>>,
+    operation: Option<&mut rdocx_oxml::document::ScopedWordOperation<'_>>,
+    edits: Vec<FieldSourceEdit>,
+    form_names: Option<&mut rdocx_oxml::document::ScopedLegacyFormNames>,
+) -> Result<()> {
+    if edits.is_empty() {
+        return Ok(());
+    }
+    let old = std::mem::replace(xml, FragmentXml::Owned(Vec::new()));
+    let mut bytes = match old {
+        FragmentXml::Owned(bytes) => bytes,
+        FragmentXml::Shared(_) if source.is_some() => Vec::new(),
+        FragmentXml::Shared(_) => unreachable!("shared import has its paid Source"),
+    };
+    let result = apply_fragment_xml_edits(&mut bytes, source, operation, edits, form_names);
+    *xml = FragmentXml::Owned(bytes);
+    result
+}
+
 struct ImportedFragmentContent {
     typed: Vec<BodyContent>,
-    xml: Vec<u8>,
+    xml: FragmentXml,
     source: Option<Arc<rdocx_oxml::document::ScopedWordSource>>,
 }
 
@@ -6474,7 +6520,7 @@ fn import_fragment_content_with_state(
         ));
     }
     let mut fragment_xml_source = template.as_ref().map(|(_, input)| Arc::clone(&input.main));
-    let mut fragment_xml = if template.is_none() {
+    let mut fragment_xml = FragmentXml::Owned(if template.is_none() {
         fragment
             .package
             .get_part(&fragment.doc_part_name)
@@ -6482,7 +6528,7 @@ fn import_fragment_content_with_state(
             .to_vec()
     } else {
         Vec::new()
-    };
+    });
     if let Some((evaluation, _)) = template.as_mut() {
         fragment.prepare_staged_template_package(
             &mut evaluation.operation,
@@ -6496,21 +6542,31 @@ fn import_fragment_content_with_state(
     }
     if policy.preserves_source_effective_defaults() {
         prepare_fragment_body_effective_defaults(&mut fragment)?;
-        fragment_xml = (match capture {
-            Some(work) => fragment.document.to_xml_with_body_work(work),
-            None => fragment.document.to_xml(),
-        })?;
+        fragment_xml = FragmentXml::Owned(
+            (match capture {
+                Some(work) => fragment.document.to_xml_with_body_work(work),
+                None => fragment.document.to_xml(),
+            })?,
+        );
         fragment
             .package
-            .set_part(&fragment.doc_part_name, fragment_xml.clone());
+            .set_part(&fragment.doc_part_name, fragment_xml.to_vec());
     }
     if let Some((evaluation, _)) = template.as_mut() {
-        let retained = evaluation.operation.repeat_source(
+        use rdocx_oxml::document::LegacyBodyFragmentCopy;
+        match evaluation.operation.repeat_original_legacy_body_fragment(
             fragment_xml_source
                 .as_ref()
                 .expect("actual authoritative fragment input"),
-        )?;
-        fragment_xml = evaluation.operation.finish_source(retained)?;
+        )? {
+            LegacyBodyFragmentCopy::Ordinary(retained) => {
+                fragment_xml = FragmentXml::Owned(evaluation.operation.finish_source(retained)?);
+            }
+            LegacyBodyFragmentCopy::Paid { bytes, source } => {
+                fragment_xml = FragmentXml::Shared(bytes);
+                fragment_xml_source = Some(source);
+            }
+        }
     }
     if document.glossary_part_name.as_deref() == Some(destination_part) {
         // The prepared physical body selects current note ids, excluding root payload.
@@ -6522,20 +6578,23 @@ fn import_fragment_content_with_state(
                     .as_mut()
                     .expect("fragment omission sources"),
             };
-            (fragment_xml, fragment_xml_source) = fragment
-                .omit_glossary_selected_body_comments_in(
-                    include_final_section_properties,
-                    Some(&mut writer),
-                    capture,
-                )?;
+            let (xml, source) = fragment.omit_glossary_selected_body_comments_in(
+                include_final_section_properties,
+                Some(&mut writer),
+                capture,
+            )?;
+            fragment_xml = FragmentXml::Owned(xml);
+            fragment_xml_source = source;
         } else {
-            fragment_xml = fragment
-                .omit_glossary_selected_body_comments_in(
-                    include_final_section_properties,
-                    None,
-                    capture,
-                )?
-                .0;
+            fragment_xml = FragmentXml::Owned(
+                fragment
+                    .omit_glossary_selected_body_comments_in(
+                        include_final_section_properties,
+                        None,
+                        capture,
+                    )?
+                    .0,
+            );
         }
     }
     let final_section_properties = fragment.document.body.sect_pr.take();
@@ -6554,7 +6613,7 @@ fn import_fragment_content_with_state(
             ))));
     }
     let model_xml = if policy.preserves_source_effective_defaults() {
-        fragment_xml.clone()
+        fragment_xml.to_vec()
     } else if let Some((evaluation, _)) = template.as_mut() {
         let mut writer = crate::document::TemplateMainWriter {
             operation: &mut evaluation.operation,
@@ -6685,7 +6744,7 @@ fn import_fragment_content_with_state(
                 .insert(style.style_id.clone(), style.style_id.clone());
         }
     } else {
-        remap_fragment_style_collisions(
+        remap_fragment_style_collisions_in(
             document,
             &mut fragment,
             &mut fragment_xml,
@@ -7037,13 +7096,14 @@ fn import_fragment_content_with_state(
         });
     }
     let edits = fragment_note_id_edits(&fragment_xml, &note_id_maps)?;
-    apply_fragment_xml_edits(
+    edit_fragment_xml(
         &mut fragment_xml,
         &mut fragment_xml_source,
         template
             .as_mut()
             .map(|(evaluation, _)| &mut evaluation.operation),
         edits,
+        None,
     )?;
     for note in &mut note_copies {
         let edits = fragment_note_id_edits(&note.xml, &note_id_maps)?;
@@ -7054,6 +7114,7 @@ fn import_fragment_content_with_state(
                 .as_mut()
                 .map(|(evaluation, _)| &mut evaluation.operation),
             edits,
+            None,
         )?;
     }
     if let Some(comments) = fragment.comments.as_mut().map(Arc::make_mut) {
@@ -7364,13 +7425,14 @@ fn import_fragment_content_with_state(
                 b"dataBinding",
                 b"storeItemID",
             )?;
-            apply_fragment_xml_edits(
+            edit_fragment_xml(
                 &mut fragment_xml,
                 &mut fragment_xml_source,
                 template
                     .as_mut()
                     .map(|(evaluation, _)| &mut evaluation.operation),
                 edits,
+                None,
             )?;
         }
         for note in &mut note_copies {
@@ -7389,6 +7451,7 @@ fn import_fragment_content_with_state(
                         .as_mut()
                         .map(|(evaluation, _)| &mut evaluation.operation),
                     edits,
+                    None,
                 )?;
             }
         }
@@ -7426,15 +7489,17 @@ fn import_fragment_content_with_state(
     }
     if !relationship_map.is_empty() {
         let edits = relationship_value_edits(&fragment_xml, &relationship_map)?;
-        apply_fragment_xml_edits(
+        edit_fragment_xml(
             &mut fragment_xml,
             &mut fragment_xml_source,
             template
                 .as_mut()
                 .map(|(evaluation, _)| &mut evaluation.operation),
             edits,
+            None,
         )?;
     }
+    let mut observed_form_names = None;
     fragment.document = if let (Some((evaluation, _)), Some(source)) =
         (template.as_mut(), fragment_xml_source.as_ref())
     {
@@ -7442,7 +7507,12 @@ fn import_fragment_content_with_state(
             fragment_sources
                 .as_mut()
                 .expect("fragment read state")
-                .read_document(&mut evaluation.operation, Arc::clone(source), true)?,
+                .read_document(
+                    &mut evaluation.operation,
+                    Arc::clone(source),
+                    true,
+                    Some(&mut observed_form_names),
+                )?,
         )?
     } else {
         crate::document::DocumentModel::unproved(CT_Document::from_xml_with_reference_order_in(
@@ -7451,7 +7521,7 @@ fn import_fragment_content_with_state(
             capture,
         )?)
     };
-    let mut identity_xml = fragment_xml.clone();
+    let mut identity_xml = fragment_xml.to_vec();
     // Bookmark ids defined in note and comment copies, which main-body
     // bookmark canonicalization must treat as occupied once renamed.
     let mut companion_bookmark_ids = Vec::new();
@@ -7558,13 +7628,14 @@ fn import_fragment_content_with_state(
             ..Default::default()
         };
         let edits = body_identity_edits(&fragment_xml, &comment_remap, true)?;
-        apply_fragment_xml_edits(
+        edit_fragment_xml(
             &mut fragment_xml,
             &mut fragment_xml_source,
             template
                 .as_mut()
                 .map(|(evaluation, _)| &mut evaluation.operation),
             edits,
+            None,
         )?;
         for note in &mut note_copies {
             remap_fragment_companion(
@@ -7605,6 +7676,7 @@ fn import_fragment_content_with_state(
                 .as_mut()
                 .map(|(evaluation, _)| &mut evaluation.operation),
             edits,
+            None,
         )?;
         fragment.document =
             if let (Some((evaluation, _)), Some(source)) = (template.as_mut(), updated_source) {
@@ -7612,7 +7684,7 @@ fn import_fragment_content_with_state(
                     fragment_sources
                         .as_mut()
                         .expect("fragment canonical read")
-                        .read_document(&mut evaluation.operation, source, true)?,
+                        .read_document(&mut evaluation.operation, source, true, None)?,
                 )?
             } else {
                 crate::document::DocumentModel::unproved(
@@ -7708,25 +7780,57 @@ fn import_fragment_content_with_state(
             replacement,
         })
         .collect();
-    apply_fragment_xml_edits(
+    edit_fragment_xml(
         &mut fragment_xml,
         &mut fragment_xml_source,
         template
             .as_mut()
             .map(|(evaluation, _)| &mut evaluation.operation),
         edits,
+        observed_form_names.as_mut(),
     )?;
-    let main_reference_input = fragment_xml.clone();
+    let main_reference_input = fragment_xml.to_vec();
     let phase_a_bookmark_names = identity_remap.bookmark_names.clone();
-    let edits = body_identity_edits(&fragment_xml, &identity_remap, true)?;
-    apply_fragment_xml_edits(
+    let mut edits = body_identity_edits(&fragment_xml, &identity_remap, true)?;
+    if let (Some(observed), Some((evaluation, _)), Some(source)) = (
+        observed_form_names.as_ref(),
+        template.as_ref(),
+        fragment_xml_source.as_ref(),
+    ) {
+        for (name, value, paired) in observed.values(&evaluation.operation, source) {
+            let replacement = if let Some(paired) = paired {
+                edits
+                    .iter()
+                    .find(|edit| edit.start == paired.start && edit.end == paired.end)
+                    .map(|edit| edit.replacement.clone())
+            } else if identity_state.template_first_copy
+                && identity_state.unique_form_names.contains(name)
+            {
+                None
+            } else {
+                Some(identity_state.allocate_name()?.into_bytes())
+            };
+            if let Some(replacement) = replacement
+                && source.as_bytes().get(value.clone()) != Some(replacement.as_slice())
+            {
+                edits.push(FieldSourceEdit {
+                    start: value.start,
+                    end: value.end,
+                    replacement,
+                });
+            }
+        }
+    }
+    edit_fragment_xml(
         &mut fragment_xml,
         &mut fragment_xml_source,
         template
             .as_mut()
             .map(|(evaluation, _)| &mut evaluation.operation),
         edits,
+        observed_form_names.as_mut(),
     )?;
+    let mut edited_form_names = None;
     fragment.document = if let (Some((evaluation, _)), Some(source)) =
         (template.as_mut(), fragment_xml_source.as_ref())
     {
@@ -7734,7 +7838,14 @@ fn import_fragment_content_with_state(
             fragment_sources
                 .as_mut()
                 .expect("fragment read state")
-                .read_document(&mut evaluation.operation, Arc::clone(source), true)?,
+                .read_document(
+                    &mut evaluation.operation,
+                    Arc::clone(source),
+                    true,
+                    observed_form_names
+                        .is_some()
+                        .then_some(&mut edited_form_names),
+                )?,
         )?
     } else {
         crate::document::DocumentModel::unproved(CT_Document::from_xml_with_reference_order_in(
@@ -7765,13 +7876,14 @@ fn import_fragment_content_with_state(
         .map(|(old, new)| (old.to_string(), new.to_string()))
         .collect::<BTreeMap<_, _>>();
     let edits = word_value_edits(&fragment_xml, &[b"numId"], &numbering_values, None)?;
-    apply_fragment_xml_edits(
+    edit_fragment_xml(
         &mut fragment_xml,
         &mut fragment_xml_source,
         template
             .as_mut()
             .map(|(evaluation, _)| &mut evaluation.operation),
         edits,
+        None,
     )?;
     if let Some(comments) = document.comments.as_mut().map(Arc::make_mut) {
         for comment in &mut comments.comments {
@@ -7812,6 +7924,7 @@ fn import_fragment_content_with_state(
                     .as_mut()
                     .map(|(evaluation, _)| &mut evaluation.operation),
                 edits,
+                None,
             )?;
         }
         let edits = word_value_edits(&note.xml, &[b"numId"], &numbering_values, None)?;
@@ -7822,6 +7935,7 @@ fn import_fragment_content_with_state(
                 .as_mut()
                 .map(|(evaluation, _)| &mut evaluation.operation),
             edits,
+            None,
         )?;
         let old_note_input = note.xml.clone();
         remap_fragment_companion(
@@ -7841,6 +7955,7 @@ fn import_fragment_content_with_state(
                 .as_mut()
                 .map(|(evaluation, _)| &mut evaluation.operation),
             edits,
+            None,
         )?;
         if let (Some((evaluation, _)), Some(source)) = (template.as_mut(), note.source) {
             let mut writer = crate::document::TemplateMainWriter {
@@ -7876,13 +7991,14 @@ fn import_fragment_content_with_state(
         });
     }
     let edits = fragment_marker_id_edits(document, &fragment_xml)?;
-    apply_fragment_xml_edits(
+    edit_fragment_xml(
         &mut fragment_xml,
         &mut fragment_xml_source,
         template
             .as_mut()
             .map(|(evaluation, _)| &mut evaluation.operation),
         edits,
+        None,
     )?;
     let selected_owners = fragment_selected_dependency_owners(
         &original_inputs,
@@ -8147,6 +8263,7 @@ fn import_fragment_content_with_state(
                 .as_mut()
                 .map(|(evaluation, _)| &mut evaluation.operation),
             edits,
+            None,
         )?;
         let edits = word_value_edits(
             &note.xml,
@@ -8161,6 +8278,7 @@ fn import_fragment_content_with_state(
                 .as_mut()
                 .map(|(evaluation, _)| &mut evaluation.operation),
             edits,
+            None,
         )?;
         let numbering_values = dependency_maps
             .numbering
@@ -8175,6 +8293,7 @@ fn import_fragment_content_with_state(
                 .as_mut()
                 .map(|(evaluation, _)| &mut evaluation.operation),
             edits,
+            None,
         )?;
         let edits = fragment_note_id_edits(&note.xml, &note_id_maps)?;
         apply_fragment_xml_edits(
@@ -8184,6 +8303,7 @@ fn import_fragment_content_with_state(
                 .as_mut()
                 .map(|(evaluation, _)| &mut evaluation.operation),
             edits,
+            None,
         )?;
         let mut note_identity = new_owner_identities
             .get(&owner.story)
@@ -8230,6 +8350,7 @@ fn import_fragment_content_with_state(
                 .as_mut()
                 .map(|(evaluation, _)| &mut evaluation.operation),
             edits,
+            None,
         )?;
         if let Some((evaluation, _)) = template.as_mut() {
             let source = note.source.ok_or_else(|| {
@@ -8416,13 +8537,14 @@ fn import_fragment_content_with_state(
             &mut reference_census_bytes,
         )?;
         if !edits.is_empty() {
-            apply_fragment_xml_edits(
+            edit_fragment_xml(
                 &mut fragment_xml,
                 &mut fragment_xml_source,
                 template
                     .as_mut()
                     .map(|(evaluation, _)| &mut evaluation.operation),
                 edits,
+                None,
             )?;
             imported_parent_changed = true;
         }
@@ -8554,7 +8676,7 @@ fn import_fragment_content_with_state(
                 )?;
                 document.template_publish_scalar_source(
                     &retained.destination_part,
-                    &storage,
+                    (&storage, None),
                     updated,
                     &mut evaluation.operation,
                     &evaluation.lineage,
@@ -8647,13 +8769,14 @@ fn import_fragment_content_with_state(
                 &fragment_xml,
                 &BTreeMap::from([(old_parent_id.clone(), new_id.clone())]),
             )?;
-            apply_fragment_xml_edits(
+            edit_fragment_xml(
                 &mut fragment_xml,
                 &mut fragment_xml_source,
                 template
                     .as_mut()
                     .map(|(evaluation, _)| &mut evaluation.operation),
                 edits,
+                None,
             )?;
             completed_parent_ids.insert((parent_part.clone(), old_parent_id.clone()), new_id);
             imported_parent_changed = true;
@@ -8827,13 +8950,14 @@ fn import_fragment_content_with_state(
                 &fragment_xml,
                 &BTreeMap::from([(old_parent_id.clone(), new_id.clone())]),
             )?;
-            apply_fragment_xml_edits(
+            edit_fragment_xml(
                 &mut fragment_xml,
                 &mut fragment_xml_source,
                 template
                     .as_mut()
                     .map(|(evaluation, _)| &mut evaluation.operation),
                 parent_edits,
+                None,
             )?;
             completed_parent_ids.insert((parent_part.clone(), old_parent_id.clone()), new_id);
             imported_parent_changed = true;
@@ -8879,7 +9003,7 @@ fn import_fragment_content_with_state(
             let produced = evaluation.operation.compose_sources(&pieces)?;
             document.template_publish_scalar_source(
                 &destination,
-                &actual_a,
+                (&actual_a, None),
                 produced,
                 &mut evaluation.operation,
                 &evaluation.lineage,
@@ -8919,7 +9043,7 @@ fn import_fragment_content_with_state(
             fragment_sources
                 .as_mut()
                 .expect("actual imported parent reader state")
-                .read_document(&mut evaluation.operation, Arc::clone(source), false)?
+                .read_document(&mut evaluation.operation, Arc::clone(source), false, None)?
                 .0
         } else {
             CT_Document::from_xml_with_reference_order_in(&fragment_xml, None, capture)?
@@ -9089,6 +9213,7 @@ fn import_fragment_content_with_state(
                             &mut current_source,
                             Some(&mut evaluation.operation),
                             batch.edits.clone(),
+                            None,
                         )?;
                     }
                 }
@@ -9789,7 +9914,7 @@ fn import_fragment_content_with_state(
                     )?;
                     document.template_publish_scalar_source(
                         &part,
-                        &storage,
+                        (&storage, None),
                         updated,
                         &mut evaluation.operation,
                         &evaluation.lineage,
@@ -9941,6 +10066,7 @@ fn import_fragment_content_with_state(
                         &mut source,
                         Some(&mut evaluation.operation),
                         edits,
+                        None,
                     )?;
                     let source = source.expect("actual changed comment writer source");
                     #[cfg(test)]
@@ -10019,7 +10145,7 @@ fn import_fragment_content_with_state(
                 // scoped preparation can inspect its newly parsed Fields.
                 document.template_publish_scalar_source(
                     &part,
-                    storage.as_slice(),
+                    (storage.as_slice(), None),
                     source,
                     &mut evaluation.operation,
                     &evaluation.lineage,
@@ -10044,13 +10170,14 @@ fn import_fragment_content_with_state(
                 Some(&final_names),
             )?;
             if !edits.is_empty() {
-                apply_fragment_xml_edits(
+                edit_fragment_xml(
                     &mut imported.xml,
                     &mut imported.source,
                     template
                         .as_mut()
                         .map(|(evaluation, _)| &mut evaluation.operation),
                     edits,
+                    None,
                 )?;
                 suffix_parent_changed = true;
             }
@@ -10085,6 +10212,7 @@ fn import_fragment_content_with_state(
                     .as_mut()
                     .map(|(evaluation, _)| &mut evaluation.operation),
                 std::mem::take(&mut transport.suffix_edits),
+                None,
             )?;
             if let Some((evaluation, _)) = template.as_mut() {
                 let source = current_source
@@ -10100,7 +10228,7 @@ fn import_fragment_content_with_state(
                 note_f380_suffix_work(|work| work.source_completed[1] += 1);
                 document.template_publish_scalar_source(
                     &transport.destination,
-                    &transport.current,
+                    (&transport.current, None),
                     produced,
                     &mut evaluation.operation,
                     &evaluation.lineage,
@@ -10135,13 +10263,14 @@ fn import_fragment_content_with_state(
                         &imported.xml,
                         &BTreeMap::from([(old_id.clone(), new_id)]),
                     )?;
-                    apply_fragment_xml_edits(
+                    edit_fragment_xml(
                         &mut imported.xml,
                         &mut imported.source,
                         template
                             .as_mut()
                             .map(|(evaluation, _)| &mut evaluation.operation),
                         edits,
+                        None,
                     )?;
                     suffix_parent_changed = true;
                 }
@@ -10161,7 +10290,7 @@ fn import_fragment_content_with_state(
                 fragment_sources
                     .as_mut()
                     .expect("actual imported parent reader state")
-                    .read_document(&mut evaluation.operation, Arc::clone(source), false)?
+                    .read_document(&mut evaluation.operation, Arc::clone(source), false, None)?
                     .0
             } else {
                 #[cfg(test)]
@@ -11907,6 +12036,7 @@ fn import_fragment_modern_comments(
                     .as_mut()
                     .map(|evaluation| &mut evaluation.operation),
                 edits,
+                None,
             )?;
             completed_relationships = maps;
             rows.push(FragmentModernRow {
@@ -12559,10 +12689,45 @@ fn remap_numbering_level_run_styles(
     }
 }
 
+#[cfg(test)]
 fn remap_fragment_style_collisions(
     destination: &Document,
     fragment: &mut Document,
     fragment_xml: &mut Vec<u8>,
+    reuse_equivalent: bool,
+    reuse_equivalent_numbering: bool,
+    source_owned_numbering: bool,
+    source: Option<(
+        &mut rdocx_oxml::document::ScopedWordOperation<'_>,
+        &mut Option<Arc<rdocx_oxml::document::ScopedWordSource>>,
+        &mut crate::document::TemplateMainSources,
+    )>,
+    maps: &mut FragmentDependencyMaps,
+    capture: Option<&ParseCaptureWork<'_>>,
+) -> Result<bool> {
+    let mut xml = FragmentXml::Owned(std::mem::take(fragment_xml));
+    let result = remap_fragment_style_collisions_in(
+        destination,
+        fragment,
+        &mut xml,
+        reuse_equivalent,
+        reuse_equivalent_numbering,
+        source_owned_numbering,
+        source,
+        maps,
+        capture,
+    );
+    let FragmentXml::Owned(bytes) = xml else {
+        unreachable!("test supplied owned XML")
+    };
+    *fragment_xml = bytes;
+    result
+}
+
+fn remap_fragment_style_collisions_in(
+    destination: &Document,
+    fragment: &mut Document,
+    fragment_xml: &mut FragmentXml,
     reuse_equivalent: bool,
     reuse_equivalent_numbering: bool,
     source_owned_numbering: bool,
@@ -12637,9 +12802,12 @@ fn remap_fragment_style_collisions(
             if let Some((operation, source, _)) = source.as_mut() {
                 let replacements = BTreeMap::from([(old.clone(), new.clone())]);
                 let edits = word_value_edits(fragment_xml, &[element], &replacements, None)?;
-                apply_fragment_xml_edits(fragment_xml, source, Some(operation), edits)?;
+                edit_fragment_xml(fragment_xml, source, Some(operation), edits, None)?;
             } else {
-                patch_word_value(fragment_xml, element, old, new)?;
+                let FragmentXml::Owned(bytes) = fragment_xml else {
+                    unreachable!("shared import has its paid Source");
+                };
+                patch_word_value(bytes, element, old, new)?;
             }
         }
     }
@@ -12674,6 +12842,7 @@ fn remap_fragment_style_collisions(
                         &mut note_source,
                         source.as_mut().map(|(operation, _, _)| &mut **operation),
                         edits,
+                        None,
                     )?;
                 }
             }
@@ -22495,6 +22664,8 @@ pub(crate) struct BodyIdentityState {
     /// The names the current import keeps instead of renaming. Set only for
     /// the first copy of a template range and cleared after its import.
     kept_names: HashSet<String>,
+    unique_form_names: HashSet<String>,
+    template_first_copy: bool,
 }
 
 impl BodyIdentityState {
@@ -22511,6 +22682,8 @@ impl BodyIdentityState {
             next_name: 1,
             template_names: HashSet::new(),
             kept_names: HashSet::new(),
+            unique_form_names: HashSet::new(),
+            template_first_copy: false,
         };
         for document in documents {
             let xml = (match capture {
@@ -22562,8 +22735,19 @@ impl BodyIdentityState {
     pub(crate) fn for_template(
         document: &Document,
         capture: Option<&rdocx_oxml::document::ParseCaptureWork<'_>>,
+        occupied_forms: &[String],
     ) -> Result<Self> {
         let mut state = Self::from_documents(std::slice::from_ref(document), capture)?;
+        state.used_names.extend(occupied_forms.iter().cloned());
+        let mut forms = HashMap::<&str, usize>::new();
+        for name in occupied_forms {
+            *forms.entry(name).or_default() += 1;
+        }
+        state.unique_form_names = forms
+            .into_iter()
+            .filter(|&(_, count)| count == 1)
+            .map(|(name, _)| name.to_owned())
+            .collect();
         let mut counts = HashMap::<String, usize>::new();
         let mut count = |values: BodyIdentityValues| {
             for name in values.bookmark_names {
@@ -22600,6 +22784,7 @@ impl BodyIdentityState {
         selected: &[u8],
         capture: Option<&rdocx_oxml::document::ParseCaptureWork<'_>>,
     ) -> Result<()> {
+        self.template_first_copy = true;
         self.kept_names = body_identity_values(&wrap_fragment_companion_in(selected, capture)?)?
             .bookmark_names
             .into_iter()
@@ -22609,6 +22794,7 @@ impl BodyIdentityState {
     }
 
     pub(crate) fn clear_kept_names(&mut self) {
+        self.template_first_copy = false;
         self.kept_names.clear();
     }
 

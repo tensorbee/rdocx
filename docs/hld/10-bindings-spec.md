@@ -3208,6 +3208,18 @@ and preserved row and cell XML. Repeated list items retain one source numbering
 identity and level, so their sequence continues across iterations.
 A bookmark in a repeated range stays with the first iteration, so references
 from outside the range resolve to it, and later iterations receive fresh names.
+A repeated legacy Text, Checkbox or Dropdown field carries its cached
+value, default, choices and metadata into every copy. The original form
+keeps its qualified owned bookmark name on the first eligible copy, and
+later copies use the actual new bookmark names. Existing duplicate
+bookmark groups keep the same per-iteration grouping. Independent
+nonempty names use the document's existing name allocator, which
+reserves names in admitted outside forms and related parts. Missing
+and empty names stay as imported. Saving and reopening exposes each
+copy at its actual part and ordinal. The existing setter can edit that
+copy independently. Returned render counts still count scalar
+substitutions, and formatter callbacks keep their original locations.
+
 A qualified Word hyperlink without a qualified relationship id follows its
 copied local bookmark. With that id present, its Word anchor remains unchanged.
 The rule applies to legacy, grammar1 and formatter rendering, independently of
@@ -3231,6 +3243,14 @@ including a retained leading UTF8 signature. Existing admitted body and related
 table templates agree with qualified owner and namespace readers. Grammar,
 original callback identity, counts/order, atomic errors and binding signatures
 remain unchanged. Correct coordinates grant no new Source authority or work.
+
+An exact current table preview borrows the checked model. Replay retains
+the physical Cell or content-control owner and keeps mandatory cell
+validation, including the minimum empty paragraph. An unchanged original
+Footnote or Endnote still reserves its admitted names and keeps the
+existing installed bytes. Inline controls in Main and related parts
+reserve accepted Form names without changing the outside field or its
+control. Later copy names still follow the existing allocator.
 Native replay borrows byte views from one private scoped-or-unscoped carrier
 without adding a public binding type or changing template methods. Legacy,
 grammar1 and formatter consumers retain the same original physical callback

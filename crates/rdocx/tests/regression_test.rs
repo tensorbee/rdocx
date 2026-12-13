@@ -434931,3 +434931,533 @@ fn fx355_ruby_boundaries_preserve_the_originating_revision_refresh() {
         }
     }
 }
+fn fx346_form_xml(name: &str, own_bookmark: bool) -> String {
+    let start = if own_bookmark {
+        format!(r#"<w:bookmarkStart w:id="1" w:name="{name}"/>"#)
+    } else {
+        String::new()
+    };
+    let end = if own_bookmark {
+        r#"<w:bookmarkEnd w:id="1"/>"#
+    } else {
+        ""
+    };
+    format!(
+        concat!(
+            r#"{}<w:r><w:fldChar w:fldCharType="begin"><w:ffData>"#,
+            r#"<w:name w:val="{}"/><w:textInput><w:default w:val="old"/></w:textInput>"#,
+            r#"</w:ffData></w:fldChar></w:r><w:r><w:instrText xml:space="preserve"> FORMTEXT </w:instrText></w:r>"#,
+            r#"<w:r><w:fldChar w:fldCharType="separate"/></w:r><w:r><w:t>old</w:t></w:r>"#,
+            r#"<w:r><w:fldChar w:fldCharType="end"/></w:r>{}"#,
+        ),
+        start, name, end
+    )
+}
+
+fn fx346_form_package(document: &mut Document, edits: &[(&str, &str, String)]) -> Vec<u8> {
+    let mut package =
+        oxml_opc::OpcPackage::from_reader(std::io::Cursor::new(document.to_bytes().unwrap()))
+            .unwrap();
+    for (part, old, new) in edits {
+        let xml = std::str::from_utf8(package.get_part(part).unwrap()).unwrap();
+        assert_eq!(xml.matches(old).count(), 1, "{part}: {old}");
+        let xml = xml.replacen(old, new, 1);
+        package.set_part(part, xml.into_bytes());
+    }
+    let mut output = std::io::Cursor::new(Vec::new());
+    package.write_to(&mut output).unwrap();
+    output.into_inner()
+}
+
+fn fx346_saved_main(saved: &[u8]) -> String {
+    let package = oxml_opc::OpcPackage::from_reader(std::io::Cursor::new(saved)).unwrap();
+    String::from_utf8(package.get_part("/word/document.xml").unwrap().to_vec()).unwrap()
+}
+
+fn fx346_saved_form_paragraph<'a>(xml: &'a str, name: &str) -> &'a str {
+    let bookmark_name = format!(r#"w:name="{name}""#);
+    let mut paragraphs = xml.split("</w:p>").filter(|paragraph| {
+        paragraph.contains("<w:bookmarkStart ") && paragraph.contains(&bookmark_name)
+    });
+    let paragraph = paragraphs.next().expect("saved bookmark paragraph");
+    assert!(
+        paragraphs.next().is_none(),
+        "{name} must have one owning paragraph"
+    );
+    let start = paragraph.find("<w:bookmarkStart ").unwrap();
+    let field = paragraph.find("<w:ffData>").unwrap();
+    let field_end = paragraph.find("</w:ffData>").unwrap();
+    let start_tag = paragraph[start..].split_once('>').unwrap().0;
+    let id = start_tag
+        .split("w:id=\"")
+        .nth(1)
+        .unwrap()
+        .split('"')
+        .next()
+        .unwrap();
+    let ending = format!(r#"<w:bookmarkEnd w:id="{id}"/>"#);
+    assert!(start < field && field_end < paragraph.find(&ending).unwrap());
+    let data = &paragraph[field..field_end];
+    assert!(
+        data.contains(&format!(r#"w:val="{name}""#)) || data.contains(&format!("f:val='{name}'")),
+        "{name} must own the bookmark in its saved paragraph"
+    );
+    paragraph
+}
+
+fn fx346_render_form_routes(
+    input: &[u8],
+    expected_callbacks: &[(usize, &str, &str)],
+) -> Vec<(Document, Vec<u8>)> {
+    let data = serde_json::json!({"items": ["first", "second"], "title": "Expanded title"});
+    let mut rendered = Vec::new();
+    for route in ["legacy", "versioned", "formatter"] {
+        let mut document = Document::from_bytes(input).unwrap();
+        let mut callbacks = Vec::new();
+        let expected_locations = if route == "formatter" {
+            expected_callbacks
+                .iter()
+                .map(|(paragraph, _, _)| {
+                    document
+                        .paragraph_story_location(*paragraph)
+                        .unwrap()
+                        .unwrap()
+                })
+                .collect::<Vec<_>>()
+        } else {
+            Vec::new()
+        };
+        let count = match route {
+            "legacy" => document.render_template(&data),
+            "versioned" => document.render_template_versioned(&data, 1),
+            _ => document.render_template_with_formatter(&data, &mut |context, formatted| {
+                callbacks.push((
+                    context.location.clone(),
+                    context.path.to_owned(),
+                    context.occurrence,
+                    formatted.text.clone(),
+                ));
+                Ok(())
+            }),
+        }
+        .unwrap_or_else(|error| panic!("{route}: {error}"));
+        assert_eq!(count, expected_callbacks.len(), "{route}");
+        if route == "formatter" {
+            assert_eq!(callbacks.len(), expected_callbacks.len());
+            for (
+                index,
+                ((location, path, occurrence, value), (_, expected_path, expected_value)),
+            ) in callbacks.iter().zip(expected_callbacks).enumerate()
+            {
+                assert_eq!(location, &expected_locations[index]);
+                assert_eq!(
+                    (path.as_str(), *occurrence, value.as_str()),
+                    (*expected_path, index, *expected_value)
+                );
+            }
+        }
+        let saved = document.to_bytes().unwrap();
+        let reopened = Document::from_bytes(&saved).unwrap();
+        let xml = fx346_saved_main(&saved);
+        assert_eq!(xml.matches("<w:t>Expanded title</w:t>").count(), 1);
+        for bookmark in reopened.bookmarks() {
+            fx346_saved_form_paragraph(&xml, bookmark.name().unwrap());
+        }
+        rendered.push((reopened, saved));
+    }
+    rendered
+}
+
+fn fx346_form_identities(document: &Document) -> (Vec<(String, String)>, Vec<String>) {
+    let mut names = Vec::new();
+    for (field, default) in document.legacy_form_fields_with_defaults().unwrap() {
+        assert_eq!(field.value, rdocx::LegacyFormFieldValue::Text("old".into()));
+        assert_eq!(default, Some(field.value));
+        names.push((field.source_part, field.name.unwrap()));
+    }
+    let bookmarks = document
+        .bookmarks()
+        .iter()
+        .map(|bookmark| bookmark.name().unwrap().to_owned())
+        .collect();
+    (names, bookmarks)
+}
+
+#[test]
+fn fx346_template_forms_keep_occupied_names_and_render_adjacent_scalars() {
+    const MAIN: &str = "/word/document.xml";
+    const SLOT: &str = "<w:r><w:t>FORM-SLOT</w:t></w:r>";
+    const TITLE: &str = "<w:r><w:t>{{ title }}</w:t></w:r>";
+    const ITEM: &str = "<w:r><w:t>{{ item }}</w:t></w:r>";
+    for mode in ["adjacent", "mixed", "separate"] {
+        let occupy = mode != "adjacent";
+        let mut document = Document::new();
+        document.add_paragraph("{{ title }}");
+        document.add_paragraph("{% for item in items %}");
+        document.add_paragraph("FORM-SLOT");
+        document.add_paragraph("{% endfor %}");
+        let form = fx346_form_xml("FieldOwner", true);
+        let mut edits = Vec::new();
+        let copy_name = if occupy {
+            let first = fx346_form_xml("MailMerge1", false);
+            let second = fx346_form_xml("MailMerge2", false);
+            let prefix = if mode == "separate" {
+                format!("{TITLE}</w:p><w:p>{first}</w:p><w:p>{second}")
+            } else {
+                format!("{TITLE}{first}{second}")
+            };
+            edits.push((MAIN, TITLE, prefix));
+            edits.push((MAIN, SLOT, form));
+            "MailMerge3"
+        } else {
+            edits.push((MAIN, SLOT, format!("{form}{ITEM}")));
+            "MailMerge1"
+        };
+        let bytes = fx346_form_package(&mut document, &edits);
+        let mut callbacks = vec![(0, "title", "Expanded title")];
+        if !occupy {
+            callbacks.extend([(2, "item", "first"), (2, "item", "second")]);
+        }
+        for (reopened, saved) in fx346_render_form_routes(&bytes, &callbacks) {
+            let (names, bookmarks) = fx346_form_identities(&reopened);
+            let mut expected = Vec::new();
+            if occupy {
+                expected.extend([
+                    (MAIN.into(), "MailMerge1".into()),
+                    (MAIN.into(), "MailMerge2".into()),
+                ]);
+            }
+            expected.extend([
+                (MAIN.into(), "FieldOwner".into()),
+                (MAIN.into(), copy_name.into()),
+            ]);
+            assert_eq!(names, expected);
+            assert_eq!(bookmarks, ["FieldOwner", copy_name]);
+            if !occupy {
+                let xml = fx346_saved_main(&saved);
+                assert!(
+                    fx346_saved_form_paragraph(&xml, "FieldOwner").contains("<w:t>first</w:t>")
+                );
+                assert!(
+                    fx346_saved_form_paragraph(&xml, "MailMerge1").contains("<w:t>second</w:t>")
+                );
+            }
+        }
+    }
+}
+
+#[test]
+fn fx346_template_forms_reserve_names_in_referenced_notes() {
+    const MAIN: &str = "/word/document.xml";
+    for note_part in ["/word/footnotes.xml", "/word/endnotes.xml"] {
+        let mut document = Document::new();
+        if note_part == "/word/endnotes.xml" {
+            document.add_paragraph("outside");
+            let location = document.paragraph_story_location(0).unwrap().unwrap();
+            document.create_endnote(&location, "note control").unwrap();
+        } else {
+            let note = document.add_footnote("note control");
+            document.add_paragraph("outside").add_footnote_ref(note);
+        }
+        document.add_paragraph("{{ title }}");
+        document.add_paragraph("{% for item in items %}");
+        document.add_paragraph("FORM-SLOT");
+        document.add_paragraph("{% endfor %}");
+        let input = fx346_form_package(
+            &mut document,
+            &[
+                (
+                    MAIN,
+                    "<w:r><w:t>FORM-SLOT</w:t></w:r>",
+                    fx346_form_xml("FieldOwner", true),
+                ),
+                (
+                    note_part,
+                    "<w:r><w:t>note control</w:t></w:r>",
+                    fx346_form_xml("MailMerge1", false),
+                ),
+            ],
+        );
+        let original = oxml_opc::OpcPackage::from_reader(std::io::Cursor::new(&input)).unwrap();
+        for (reopened, saved) in fx346_render_form_routes(&input, &[(1, "title", "Expanded title")])
+        {
+            let (names, bookmarks) = fx346_form_identities(&reopened);
+            assert_eq!(
+                names,
+                [
+                    (MAIN.into(), "FieldOwner".into()),
+                    (MAIN.into(), "MailMerge2".into()),
+                    (note_part.into(), "MailMerge1".into()),
+                ]
+            );
+            assert_eq!(bookmarks, ["FieldOwner", "MailMerge2"]);
+            let package = oxml_opc::OpcPackage::from_reader(std::io::Cursor::new(saved)).unwrap();
+            assert_eq!(package.get_part(note_part), original.get_part(note_part));
+        }
+    }
+}
+
+#[test]
+fn fx346_template_forms_keep_bookmark_name_after_drawing_id_rewrite() {
+    const MAIN: &str = "/word/document.xml";
+    let mut document = Document::new();
+    document.add_paragraph("{{ title }}");
+    document.add_paragraph("{% for item in items %}");
+    document.add_paragraph("FORM-SLOT");
+    let picture = f_x204_picture_fixture(b"fx346");
+    for _ in 0..2 {
+        document.add_picture(
+            &picture,
+            "form-neighbor.png",
+            Length::inches(1.0),
+            Length::inches(1.0),
+        );
+    }
+    document.add_paragraph("{% endfor %}");
+    let input = fx346_form_package(
+        &mut document,
+        &[
+            (
+                MAIN,
+                "<w:r><w:t>FORM-SLOT</w:t></w:r>",
+                fx346_form_xml("FieldOwner", true),
+            ),
+            (MAIN, r#"<wp:docPr id="2""#, r#"<wp:docPr id="1""#.into()),
+        ],
+    );
+    for (reopened, saved) in fx346_render_form_routes(&input, &[(0, "title", "Expanded title")]) {
+        let (names, bookmarks) = fx346_form_identities(&reopened);
+        assert_eq!(
+            names,
+            [
+                (MAIN.into(), "FieldOwner".into()),
+                (MAIN.into(), "MailMerge1".into())
+            ]
+        );
+        assert_eq!(bookmarks, ["FieldOwner", "MailMerge1"]);
+        let package = oxml_opc::OpcPackage::from_reader(std::io::Cursor::new(saved)).unwrap();
+        let xml = std::str::from_utf8(package.get_part(MAIN).unwrap()).unwrap();
+        let drawing_ids: std::collections::HashSet<_> = xml
+            .split("<wp:docPr id=\"")
+            .skip(1)
+            .map(|suffix| suffix.split('"').next().unwrap())
+            .collect();
+        assert_eq!(xml.matches("<wp:docPr id=\"").count(), 4);
+        assert_eq!(drawing_ids.len(), 4);
+    }
+}
+
+#[test]
+fn fx346_template_forms_reserve_the_name_of_an_outside_cell_form() {
+    const MAIN: &str = "/word/document.xml";
+    let mut document = Document::new();
+    document.add_paragraph("{{ title }}");
+    document
+        .add_table(1, 1)
+        .cell(0, 0)
+        .unwrap()
+        .set_text("CELL-FORM-SLOT");
+    document.add_paragraph("{% for item in items %}");
+    document.add_paragraph("FORM-SLOT");
+    document.add_paragraph("{% endfor %}");
+    let input = fx346_form_package(
+        &mut document,
+        &[
+            (
+                MAIN,
+                "<w:r><w:t>CELL-FORM-SLOT</w:t></w:r>",
+                fx346_form_xml("MailMerge1", false),
+            ),
+            (
+                MAIN,
+                "<w:r><w:t>FORM-SLOT</w:t></w:r>",
+                fx346_form_xml("FieldOwner", true),
+            ),
+        ],
+    );
+    for (reopened, saved) in fx346_render_form_routes(&input, &[(0, "title", "Expanded title")]) {
+        let (names, bookmarks) = fx346_form_identities(&reopened);
+        assert_eq!(
+            names,
+            [
+                (MAIN.into(), "MailMerge1".into()),
+                (MAIN.into(), "FieldOwner".into()),
+                (MAIN.into(), "MailMerge2".into()),
+            ]
+        );
+        assert_eq!(bookmarks, ["FieldOwner", "MailMerge2"]);
+        let xml = fx346_saved_main(&saved);
+        let cell = xml
+            .split_once("<w:tc>")
+            .unwrap()
+            .1
+            .split_once("</w:tc>")
+            .unwrap()
+            .0;
+        assert!(cell.contains(&fx346_form_xml("MailMerge1", false)));
+    }
+}
+
+#[test]
+fn fx346_template_forms_keep_current_occupancy_after_unowned_text_box_edit() {
+    const MAIN: &str = "/word/document.xml";
+    const TITLE: &str = "<w:r><w:t>{{ title }}</w:t></w:r>";
+    let mut document = Document::new();
+    document.add_paragraph("{{ title }}");
+    document.add_paragraph("{% for item in items %}");
+    document.add_paragraph("FORM-SLOT");
+    document.add_paragraph("{% endfor %}");
+    let input = fx346_form_package(
+        &mut document,
+        &[
+            (
+                MAIN,
+                TITLE,
+                format!(
+                    "{TITLE}{}{}",
+                    fx346_form_xml("MailMerge1", false),
+                    fx346_form_xml("MailMerge2", false)
+                ),
+            ),
+            (
+                MAIN,
+                "<w:r><w:t>FORM-SLOT</w:t></w:r>",
+                fx346_form_xml("FieldOwner", true),
+            ),
+            (
+                MAIN,
+                "<w:sectPr>",
+                concat!(
+                    "<w:custom><w:txbxContent><w:p><w:r><w:t>{{ box_title }}</w:t></w:r>",
+                    "</w:p></w:txbxContent></w:custom><w:sectPr>",
+                )
+                .into(),
+            ),
+        ],
+    );
+    let data = serde_json::json!({"items": ["first", "second"], "title": "TITLE", "box_title": "RAW TITLE"});
+    for versioned in [false, true] {
+        let mut document = Document::from_bytes(&input).unwrap();
+        let count = if versioned {
+            document.render_template_versioned(&data, 1).unwrap()
+        } else {
+            document.render_template(&data).unwrap()
+        };
+        assert_eq!(count, 2);
+        let saved = document.to_bytes().unwrap();
+        let reopened = Document::from_bytes(&saved).unwrap();
+        let (names, bookmarks) = fx346_form_identities(&reopened);
+        assert_eq!(
+            names,
+            [
+                (MAIN.into(), "MailMerge1".into()),
+                (MAIN.into(), "MailMerge2".into()),
+                (MAIN.into(), "FieldOwner".into()),
+                (MAIN.into(), "MailMerge3".into()),
+            ]
+        );
+        assert_eq!(bookmarks, ["FieldOwner", "MailMerge3"]);
+        let package = oxml_opc::OpcPackage::from_reader(std::io::Cursor::new(saved)).unwrap();
+        let xml = std::str::from_utf8(package.get_part(MAIN).unwrap()).unwrap();
+        let (main, box_start) = xml.split_once("<w:txbxContent>").unwrap();
+        let (box_xml, _) = box_start.split_once("</w:txbxContent>").unwrap();
+        assert!(main.contains("<w:t>TITLE</w:t>"));
+        assert!(box_xml.contains("<w:t>RAW TITLE</w:t>"));
+        fx346_saved_form_paragraph(xml, "FieldOwner");
+        fx346_saved_form_paragraph(xml, "MailMerge3");
+    }
+    let mut document = Document::from_bytes(&input).unwrap();
+    let before = document.to_bytes().unwrap();
+    let error = document
+        .render_template_with_formatter(&data, &mut |_, _| panic!("unexpected formatter call"))
+        .unwrap_err();
+    assert!(error.to_string().contains("raw textbox scalar"));
+    assert_eq!(document.to_bytes().unwrap(), before);
+}
+
+#[test]
+fn fx346_template_forms_preserve_qualified_name_spelling_and_foreign_metadata() {
+    const MAIN: &str = "/word/document.xml";
+    const SLOT: &str = "<w:r><w:t>FORM-SLOT</w:t></w:r>";
+    const VALUE: &str = concat!(
+        r#"<f:name xmlns:f="http://schemas.openxmlformats.org/wordprocessingml/2006/main" "#,
+        r#"xmlns:p="urn:example:producer" f:val='FieldOwner' p:keep="A&amp;B"> </f:name>"#,
+        r#"<p:name xmlns:p="urn:example:producer" w:val='FieldOwner'/>"#,
+    );
+    let mut document = Document::new();
+    document.add_paragraph("{{ title }}");
+    document.add_paragraph("{% for item in items %}");
+    document.add_paragraph("FORM-SLOT");
+    document.add_paragraph("{% endfor %}");
+    let field =
+        fx346_form_xml("FieldOwner", true).replace(r#"<w:name w:val="FieldOwner"/>"#, VALUE);
+    let input = fx346_form_package(&mut document, &[(MAIN, SLOT, field)]);
+    for (reopened, saved) in fx346_render_form_routes(&input, &[(0, "title", "Expanded title")]) {
+        let (names, bookmarks) = fx346_form_identities(&reopened);
+        assert_eq!(
+            names,
+            [
+                (MAIN.into(), "FieldOwner".into()),
+                (MAIN.into(), "MailMerge1".into())
+            ]
+        );
+        assert_eq!(bookmarks, ["FieldOwner", "MailMerge1"]);
+        let package = oxml_opc::OpcPackage::from_reader(std::io::Cursor::new(saved)).unwrap();
+        let xml = std::str::from_utf8(package.get_part(MAIN).unwrap()).unwrap();
+        assert_eq!(xml.matches(VALUE).count(), 1);
+        assert_eq!(
+            xml.matches(&VALUE.replacen("FieldOwner", "MailMerge1", 1))
+                .count(),
+            1
+        );
+    }
+}
+
+#[test]
+fn fx346_template_forms_reserve_inline_control_names() {
+    const MAIN: &str = "/word/document.xml";
+    const HEADER: &str = "/word/header1.xml";
+    const FORM_SLOT: &str = "<w:r><w:t>FORM-SLOT</w:t></w:r>";
+    const CONTROL_SLOT: &str = "<w:r><w:t>INLINE-FORM-SLOT</w:t></w:r>";
+
+    for part in [MAIN, HEADER] {
+        let mut document = Document::new();
+        document.add_paragraph("{{ title }}");
+        if part == MAIN {
+            document.add_paragraph("INLINE-FORM-SLOT");
+        } else {
+            document.set_header("INLINE-FORM-SLOT");
+        }
+        document.add_paragraph("{% for item in items %}");
+        document.add_paragraph("FORM-SLOT");
+        document.add_paragraph("{% endfor %}");
+        let outside = format!(
+            "<w:sdt><w:sdtPr/><w:sdtContent>{}<w:r><w:t>Outside</w:t></w:r></w:sdtContent></w:sdt>",
+            fx346_form_xml("MailMerge1", false),
+        );
+        let input = fx346_form_package(
+            &mut document,
+            &[
+                (part, CONTROL_SLOT, outside.clone()),
+                (MAIN, FORM_SLOT, fx346_form_xml("FieldOwner", true)),
+            ],
+        );
+        for (reopened, saved) in fx346_render_form_routes(&input, &[(0, "title", "Expanded title")])
+        {
+            let (names, bookmarks) = fx346_form_identities(&reopened);
+            let mut expected = vec![
+                (MAIN.into(), "FieldOwner".into()),
+                (MAIN.into(), "MailMerge2".into()),
+            ];
+            expected.insert(
+                if part == MAIN { 0 } else { 2 },
+                (part.into(), "MailMerge1".into()),
+            );
+            assert_eq!(names, expected);
+            assert_eq!(bookmarks, ["FieldOwner", "MailMerge2"]);
+            let package = oxml_opc::OpcPackage::from_reader(std::io::Cursor::new(saved)).unwrap();
+            let xml = std::str::from_utf8(package.get_part(part).unwrap()).unwrap();
+            assert!(xml.contains(&outside));
+        }
+    }
+}

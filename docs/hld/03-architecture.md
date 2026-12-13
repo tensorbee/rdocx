@@ -1211,6 +1211,16 @@ retain untouched entry spans, container attributes and unsupported siblings.
 Glossary capture and insertion share the document-fragment dependency
 transaction, using the physical glossary part as relationship owner.
 
+The accepted Lower paragraph reader records the physical legacy Form
+Field and the exact qualified `w:name` value it owns. Native joins this
+observation to the existing template identity allocation and the actual
+bytes selected for the copy. The initial copy pays the ordinary Field
+work. Later reads and publications use the still-retained Field and
+its proven physical position, including after a drawing ID rewrite or
+an edit in a neighboring raw text box. In an inline control, the Form reader
+projects the actual grouped runs and carries ordinary child source facts
+from their physical slots to the resulting model.
+
 Strict XML 1.0 lexical policy is shared by these glossary and facade scanners
 through `oxml_core::xml::validate_strict_xml_1_0`. The shared pass owns UTF-8,
 declaration grammar, literal characters, names, namespace bindings, expanded
@@ -1218,6 +1228,12 @@ attribute uniqueness, references, comments, and processing instruction
 targets. Each format owner keeps its document roots, schema positions,
 declaration placement, doctype policy, semantic whitespace, diagnostic labels,
 and public error variants.
+
+A borrowed table preview runs the same lexical check over the table
+segments and namespace declarations as one XML stream. The split lies
+between UTF-8 scalars at the root tag closure. The checked Table parser
+still supplies the existing fallback when the borrowed preview cannot
+use the current model table.
 The validator and its concrete error enum are additive pre-1.0 Rust APIs.
 
 The same grammar crate owns Transitional OfficeMath. One concrete recursive

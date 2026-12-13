@@ -2,7 +2,7 @@
 
 use std::borrow::Cow;
 use std::cell::{Cell, RefCell};
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::rc::Rc;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -41,7 +41,15 @@ pub(crate) fn validate_word_owner_fragment(xml: &[u8], root: &[u8], checked: boo
         oxml_core::xml::validate_strict_xml_1_0(xml)
             .map_err(|error| OxmlError::InvalidValue(format!("element XML: {error:?}")))?;
     }
-    let mut reader = NsReader::from_reader(xml);
+    validate_word_owner_fragment_input(xml, root, checked)
+}
+
+pub(crate) fn validate_word_owner_fragment_input(
+    input: impl std::io::BufRead,
+    root: &[u8],
+    checked: bool,
+) -> Result<()> {
+    let mut reader = NsReader::from_reader(input);
     reader.config_mut().trim_text(false);
     let mut stack = Vec::<CheckedTextOwner>::new();
     let mut root_seen = false;
@@ -3695,6 +3703,8 @@ fn legacy_field_work_bytes(
 }
 
 struct ParsedFieldMetadata {
+    form_name_image: Option<std::ops::Range<usize>>,
+    legacy_begin: Option<std::ops::Range<usize>>,
     legacy_form: Option<LegacyFormFieldData>,
     reset_default: Option<LegacyFormFieldValue>,
     text_default: Option<String>,
@@ -3709,15 +3719,29 @@ impl ParsedFieldMetadata {
         scope: &[String],
         name: &str,
         cache: &str,
+        prove_begin: bool,
+        prove_name: bool,
     ) -> Self {
         let result_published = form == FieldForm::Simple || complex_outer_result_present(source);
-        let (legacy_form, reset_default, text_default, parse_error) =
-            match parse_legacy_form_data(source, scope, name, cache, result_published) {
-                Ok(Some((data, reset, text))) => (Some(data), reset, text, false),
-                Ok(None) => (None, None, None, false),
-                Err(_) => (None, None, None, true),
+        let (legacy_form, reset_default, text_default, legacy_begin, form_name_image, parse_error) =
+            match parse_legacy_form_data(
+                source,
+                scope,
+                name,
+                cache,
+                result_published,
+                prove_begin,
+                prove_name,
+            ) {
+                Ok(Some((data, reset, text, begin, name))) => {
+                    (Some(data), reset, text, begin, name, false)
+                }
+                Ok(None) => (None, None, None, None, None, false),
+                Err(_) => (None, None, None, None, None, true),
             };
         Self {
+            legacy_begin,
+            form_name_image,
             legacy_form,
             reset_default,
             text_default,
@@ -3908,7 +3932,7 @@ impl OriginalFieldGeometry {
 
 /// Elementary bytes claimed by the original successful scanner. A numeric
 /// publication envelope includes opaque and nested children and is wider.
-#[derive(Debug, Default)]
+#[derive(Clone, Debug, Default)]
 pub(crate) struct FieldExclusiveBytes {
     ranges: Vec<std::ops::Range<usize>>,
     pending: Option<ProducerMetadataFailure>,
@@ -3916,6 +3940,22 @@ pub(crate) struct FieldExclusiveBytes {
 }
 
 impl FieldExclusiveBytes {
+    fn include_intervening(&mut self, gap: &std::ops::Range<usize>) -> bool {
+        if self.pending.is_some() {
+            return false;
+        }
+        let Some(left) = self
+            .ranges
+            .windows(2)
+            .position(|pair| pair[0].end == gap.start && pair[1].start == gap.end)
+        else {
+            return false;
+        };
+        let right = self.ranges.remove(left + 1);
+        self.ranges[left].end = right.end;
+        true
+    }
+
     pub(crate) fn push(&mut self, range: std::ops::Range<usize>) {
         if range.is_empty() {
             return;
@@ -3947,11 +3987,173 @@ impl FieldExclusiveBytes {
 
 #[derive(Debug)]
 struct OriginalFieldFacts {
+    legacy_body: bool,
     exclusive: FieldExclusiveBytes,
     context: OriginalFieldContext,
     geometry: Option<OriginalFieldGeometry>,
     key: OriginalFieldKey,
     current: usize,
+}
+
+#[derive(Default)]
+pub(crate) struct LegacyBodyObservation {
+    pub(crate) collector:
+        std::sync::Weak<std::sync::Mutex<crate::document::WordPublicationCoverage>>,
+    candidates: HashMap<usize, LegacyBodyCandidate>,
+    ambiguous: bool,
+}
+
+struct LegacyBodyCandidate {
+    field: std::sync::Weak<FieldSource>,
+    facts: Arc<OriginalFieldFacts>,
+}
+
+pub(crate) struct LegacyBodyField {
+    field: Field,
+    facts: Arc<OriginalFieldFacts>,
+    images: Vec<FieldProducerImage>,
+}
+
+impl LegacyBodyField {
+    pub(crate) fn copy_root(&self) -> LegacyBodyCopyRoot {
+        LegacyBodyCopyRoot(Arc::clone(&self.facts))
+    }
+
+    pub(crate) fn producing_range(&self) -> Option<std::ops::Range<usize>> {
+        let first = self.images.first()?.producing.start;
+        let mut used = 0usize;
+        for atom in &self.images {
+            if atom.emitted.start != used
+                || atom.producing.start.checked_sub(first) != Some(used)
+                || atom.emitted.len() != atom.producing.len()
+            {
+                return None;
+            }
+            used = atom.emitted.end;
+        }
+        let FieldSource::Parsed { raw_xml, .. } = self.field.source.as_ref() else {
+            return None;
+        };
+        (used == raw_xml.len()).then_some(first..first.checked_add(used)?)
+    }
+}
+
+impl LegacyBodyObservation {
+    pub(crate) fn new(
+        collector: &Arc<std::sync::Mutex<crate::document::WordPublicationCoverage>>,
+    ) -> Self {
+        Self {
+            collector: Arc::downgrade(collector),
+            ..Self::default()
+        }
+    }
+
+    fn observe(
+        &mut self,
+        field: &Field,
+        key: &OriginalFieldKey,
+        exclusive: &FieldExclusiveBytes,
+        geometry: Option<&OriginalFieldGeometry>,
+    ) {
+        let Some(geometry @ OriginalFieldGeometry::Complex { .. }) = geometry else {
+            return;
+        };
+        if exclusive.pending.is_some() || self.ambiguous || !field.is_unchanged() {
+            return;
+        }
+        let context = OriginalFieldContext::for_field(field);
+        let Ok(work) = field.normalization_input_work() else {
+            return;
+        };
+        let facts = Arc::new(OriginalFieldFacts {
+            legacy_body: true,
+            exclusive: exclusive.clone(),
+            context,
+            geometry: Some(geometry.clone()),
+            key: key.clone(),
+            current: work.current,
+        });
+        let key = Arc::as_ptr(&field.source) as usize;
+        if self.candidates.contains_key(&key) || self.candidates.try_reserve(1).is_err() {
+            self.ambiguous = true;
+            self.candidates.clear();
+            return;
+        }
+        self.candidates.insert(
+            key,
+            LegacyBodyCandidate {
+                field: Arc::downgrade(&field.source),
+                facts,
+            },
+        );
+    }
+
+    fn rebind_exact(&mut self, old: &std::sync::Weak<FieldSource>, updated: &Field) {
+        if let Some(mut candidate) = self.candidates.remove(&(old.as_ptr() as usize)) {
+            candidate.field = Arc::downgrade(&updated.source);
+            let key = Arc::as_ptr(&updated.source) as usize;
+            if self.candidates.insert(key, candidate).is_some() {
+                self.ambiguous = true;
+                self.candidates.clear();
+            }
+        }
+    }
+
+    pub(crate) fn take_paragraph_forms(
+        &mut self,
+        paragraph: &CT_P,
+        registry: &FieldOriginRegistry,
+        mut original: impl FnMut(std::ops::Range<usize>) -> Option<std::ops::Range<usize>>,
+    ) -> Option<Vec<LegacyBodyField>> {
+        if self.ambiguous || self.candidates.is_empty() {
+            return None;
+        }
+        let collector = self.collector.upgrade()?;
+        let mut candidates = std::mem::take(&mut self.candidates);
+        let mut direct = Vec::new();
+        direct.try_reserve_exact(candidates.len()).ok()?;
+        for field in paragraph.writer_field_roots() {
+            let key = Arc::as_ptr(&field.source) as usize;
+            let Some(candidate) = candidates.remove(&key) else {
+                continue;
+            };
+            if !field.is_unchanged() {
+                return None;
+            }
+            let entry = registry.entries.get(&key)?;
+            if !std::sync::Weak::ptr_eq(&entry.source, &candidate.field) {
+                return None;
+            }
+            let pieces = entry.publication.get(&(Arc::as_ptr(&collector) as usize))?;
+            let owned = entry.publication_owned.as_ref()?;
+            let mut images = crate::document::WordPublicationPiece::stage_producer_read_images(
+                pieces,
+                owned,
+                &candidate.facts.exclusive.ranges,
+                &collector,
+            )
+            .ok()?;
+            for image in &mut images {
+                image.producing = original(image.producing.clone())?;
+            }
+            let field = LegacyBodyField {
+                field: field.clone(),
+                facts: candidate.facts,
+                images,
+            };
+            let range = field.producing_range()?;
+            direct.push((range, field));
+        }
+        direct.sort_unstable_by_key(|(range, _)| range.start);
+        if !candidates.is_empty()
+            || direct
+                .windows(2)
+                .any(|pair| pair[0].0.end > pair[1].0.start)
+        {
+            return None;
+        }
+        Some(direct.into_iter().map(|(_, field)| field).collect())
+    }
 }
 
 #[derive(Debug, Default)]
@@ -4384,13 +4586,82 @@ struct FrozenFieldCopy {
     installed: bool,
 }
 
+#[derive(Clone, Debug)]
+pub(crate) struct LegacyBodyCopyRoot(Arc<OriginalFieldFacts>);
+
+pub(crate) type LegacyBodyCopyRoots = std::collections::HashMap<usize, LegacyBodyCopyRoot>;
+
+impl LegacyBodyCopyRoot {
+    pub(crate) fn belongs_to(&self, part: usize) -> bool {
+        !self.0.key.physical.is_empty()
+            && self
+                .0
+                .key
+                .physical
+                .iter()
+                .all(|(owner, _, _)| *owner == part)
+    }
+
+    pub(crate) fn identity(&self) -> usize {
+        Arc::as_ptr(&self.0) as usize
+    }
+}
+
+#[derive(Clone, Debug)]
+pub(crate) struct LegacyFormCopyPlacement {
+    pub(crate) root: LegacyBodyCopyRoot,
+    pub(crate) field: std::ops::Range<usize>,
+    pub(crate) generated: [Option<std::ops::Range<usize>>; 3],
+}
+
+impl LegacyFormCopyPlacement {
+    pub(crate) fn project(&self, selected: &std::ops::Range<usize>, at: usize) -> Option<Self> {
+        let shift = |range: &std::ops::Range<usize>| {
+            Some(
+                at.checked_add(range.start.checked_sub(selected.start)?)?
+                    ..at.checked_add(range.end.checked_sub(selected.start)?)?,
+            )
+        };
+        if selected.start > self.field.start || self.field.end > selected.end {
+            return None;
+        }
+        Some(Self {
+            root: self.root.clone(),
+            field: shift(&self.field)?,
+            generated: self
+                .generated
+                .each_ref()
+                .map(|range| range.as_ref().and_then(shift)),
+        })
+    }
+}
+
+#[derive(Clone, Copy)]
+pub(crate) enum LegacyBodyRosterCopy {
+    Initial,
+    HeldInitial,
+    Retained,
+}
+
 #[derive(Default)]
 pub(crate) struct FieldCopyEvidence {
     rows: Vec<FrozenFieldCopy>,
     pending: Option<ProducerMetadataFailure>,
+    legacy_roster: Option<LegacyBodyRosterCopy>,
+    form_edits: Vec<LegacyFormCopyPlacement>,
 }
 
 impl FieldCopyEvidence {
+    pub(crate) fn has_legacy_body(&self, roots: &LegacyBodyCopyRoots) -> bool {
+        self.rows.iter().any(|row| {
+            row.installed
+                && row.facts.legacy_body
+                && row.offset == 0
+                && row.output.len() == row.full_len
+                && roots.contains_key(&(Arc::as_ptr(&row.facts) as usize))
+        })
+    }
+
     pub(crate) fn has_rows(&self) -> bool {
         !self.rows.is_empty()
     }
@@ -4410,9 +4681,57 @@ impl FieldCopyEvidence {
             return false;
         }
         if bytes.try_reserve_exact(length).is_err() {
-            self.defer_allocation();
+            if self.legacy_roster.take().is_some() {
+                self.rows.clear();
+            } else {
+                self.defer_allocation();
+            }
             return false;
         }
+        true
+    }
+
+    pub(crate) fn stage_legacy_roster(
+        &mut self,
+        mut staged: Self,
+        mode: LegacyBodyRosterCopy,
+        count: usize,
+    ) -> bool {
+        if self.pending.is_some()
+            || self.has_rows()
+            || staged.pending.is_some()
+            || staged.rows.len() != count
+            || staged
+                .rows
+                .iter()
+                .any(|row| row.contribution.is_none_or(|value| value == 0))
+        {
+            return false;
+        }
+        staged.legacy_roster = Some(mode);
+        *self = staged;
+        true
+    }
+
+    pub(crate) fn stage_retained_held_roster(
+        &mut self,
+        placements: &[LegacyFormCopyPlacement],
+    ) -> bool {
+        if self.pending.is_some() || placements.is_empty() || self.rows.len() != placements.len() {
+            return false;
+        }
+        if !self.rows.iter().zip(placements).all(|(row, placement)| {
+            row.installed
+                && Arc::ptr_eq(&row.facts, &placement.root.0)
+                && row.offset == 0
+                && row.output == placement.field
+                && row.full_len == placement.field.len()
+                && row.contribution.is_some_and(|value| value != 0)
+                && placement.generated.iter().all(Option::is_none)
+        }) {
+            return false;
+        }
+        self.legacy_roster = Some(LegacyBodyRosterCopy::Retained);
         true
     }
 
@@ -4529,6 +4848,201 @@ impl FieldCopyEvidence {
             installed: false,
         });
         Ok(())
+    }
+
+    pub(crate) fn stage_legacy_body_root(
+        &mut self,
+        root: &LegacyBodyField,
+        source: &[u8],
+        output: std::ops::Range<usize>,
+    ) -> Result<Option<LegacyBodyCopyRoot>> {
+        let OriginalFieldContext::Ready(scope) = &root.facts.context else {
+            return Ok(None);
+        };
+        let FieldSource::Parsed { raw_xml, .. } = root.field.source.as_ref() else {
+            return Ok(None);
+        };
+        if source.get(output.clone()) != Some(raw_xml.as_slice()) {
+            return Ok(None);
+        }
+        let full_len = output.len();
+        let contribution = retained_owner_work(full_len, scope, root.facts.current)?;
+        self.push(FrozenFieldCopy {
+            facts: Arc::clone(&root.facts),
+            output,
+            offset: 0,
+            full_len,
+            contribution: Some(contribution),
+            installed: false,
+        });
+        Ok(self
+            .pending
+            .is_none()
+            .then(|| LegacyBodyCopyRoot(Arc::clone(&root.facts))))
+    }
+
+    pub(crate) fn append_legacy_body_root(
+        &mut self,
+        paid: &Self,
+        input: &std::ops::Range<usize>,
+        output: std::ops::Range<usize>,
+    ) -> Option<LegacyBodyCopyRoot> {
+        let row = paid.rows.iter().find(|row| {
+            row.installed
+                && row.facts.legacy_body
+                && row.offset == 0
+                && row.output.len() == row.full_len
+                && row.output == *input
+        })?;
+        let mut copied = row.clone();
+        copied.output = output;
+        self.push(copied);
+        self.pending
+            .is_none()
+            .then(|| LegacyBodyCopyRoot(Arc::clone(&row.facts)))
+    }
+
+    pub(crate) fn installed_unchanged_body_forms(
+        &self,
+    ) -> impl Iterator<Item = (usize, &std::ops::Range<usize>)> {
+        self.rows
+            .iter()
+            .filter(|row| {
+                self.pending.is_none()
+                    && row.installed
+                    && row.facts.legacy_body
+                    && row.offset == 0
+                    && row.output.len() == row.full_len
+                    && row.contribution.is_some_and(|value| value != 0)
+            })
+            .map(|row| (Arc::as_ptr(&row.facts) as usize, &row.output))
+    }
+
+    pub(crate) fn installed_body_form_ranges(
+        &self,
+    ) -> impl Iterator<Item = &std::ops::Range<usize>> {
+        self.rows
+            .iter()
+            .filter(|row| {
+                row.installed
+                    && row.facts.legacy_body
+                    && row.offset == 0
+                    && row.full_len == row.output.len()
+            })
+            .map(|row| &row.output)
+    }
+
+    pub(crate) fn legacy_body_root(
+        &self,
+        field: &std::ops::Range<usize>,
+    ) -> Option<LegacyBodyCopyRoot> {
+        let mut exact = self.rows.iter().filter(|row| {
+            row.installed
+                && row.facts.legacy_body
+                && row.output == *field
+                && row.full_len == field.len()
+                && row.offset == 0
+        });
+        let row = exact.next()?;
+        exact
+            .next()
+            .is_none()
+            .then(|| LegacyBodyCopyRoot(Arc::clone(&row.facts)))
+    }
+
+    pub(crate) fn validate_form_edit_slices(
+        &self,
+        placement: &LegacyFormCopyPlacement,
+        original: &[(std::ops::Range<usize>, std::ops::Range<usize>)],
+        field_len: usize,
+    ) -> Option<[Option<usize>; 4]> {
+        if self.pending.is_some() || original.len() > 4 {
+            return None;
+        }
+        let mut found = [None; 4];
+        for (index, row) in self.rows.iter().enumerate().filter(|(_, row)| {
+            row.output.start < placement.field.end && placement.field.start < row.output.end
+        }) {
+            if !row.installed
+                || !Arc::ptr_eq(&row.facts, &placement.root.0)
+                || row.full_len != field_len
+            {
+                return None;
+            }
+            let seat = original.iter().position(|(from, to)| {
+                row.offset == from.start && row.output == *to && from.len() == to.len()
+            })?;
+            if found[seat].replace(index).is_some() {
+                return None;
+            }
+        }
+        (found.iter().flatten().count() == original.len()).then_some(found)
+    }
+
+    pub(crate) fn bind_form_edit_slices(
+        &mut self,
+        placement: &LegacyFormCopyPlacement,
+        found: [Option<usize>; 4],
+    ) {
+        for slot in found.into_iter().flatten() {
+            let row = &mut self.rows[slot];
+            row.offset = row.output.start - placement.field.start;
+            row.full_len = placement.field.len();
+        }
+    }
+
+    pub(crate) fn retains_form_edit(&self, placement: &LegacyFormCopyPlacement) -> bool {
+        let field = &placement.field;
+        if self.pending.is_some() {
+            return false;
+        }
+        if placement.generated[0].is_none() {
+            return self.installed_legacy_body_root(&placement.root, field);
+        }
+        let count = self
+            .rows
+            .iter()
+            .filter(|row| row.output.start < field.end && field.start < row.output.end)
+            .count();
+        let exact = |part: std::ops::Range<usize>| {
+            self.rows.iter().any(|row| {
+                row.installed
+                    && Arc::ptr_eq(&row.facts, &placement.root.0)
+                    && row.offset == part.start - field.start
+                    && row.full_len == field.len()
+                    && row.output == part
+            })
+        };
+        let mut at = field.start;
+        for hole in placement.generated.iter().flatten() {
+            if hole.start <= at
+                || hole.end >= field.end
+                || hole.is_empty()
+                || !exact(at..hole.start)
+            {
+                return false;
+            }
+            at = hole.end;
+        }
+        count == placement.generated.iter().flatten().count() + 1 && exact(at..field.end)
+    }
+
+    pub(crate) fn set_legacy_form_edits(&mut self, placements: Vec<LegacyFormCopyPlacement>) {
+        self.form_edits = placements;
+    }
+
+    pub(crate) fn installed_legacy_body_root(
+        &self,
+        root: &LegacyBodyCopyRoot,
+        output: &std::ops::Range<usize>,
+    ) -> bool {
+        self.rows.iter().any(|row| {
+            row.installed
+                && row.offset == 0
+                && row.output.len() == row.full_len
+                && row.output == *output
+                && Arc::ptr_eq(&root.0, &row.facts)
+        })
     }
 
     pub(crate) fn measure_selected_note_roots(&mut self, chunks: &[&[u8]]) -> Result<()> {
@@ -4941,6 +5455,7 @@ impl FieldOriginRegistry {
                 Some(Arc::clone(facts))
             } else if initial_delivery {
                 let facts = Arc::new(OriginalFieldFacts {
+                    legacy_body: false,
                     exclusive,
                     key: key.clone(),
                     current: field.normalization_input_work()?.current,
@@ -6085,6 +6600,7 @@ pub(crate) struct PreparedSourceCopy {
     active: Option<usize>,
     changes: Vec<CopyBalanceChange>,
     segments: Vec<(usize, usize, usize)>,
+    form_demands: Vec<(usize, usize)>,
     gate: SourceCopyGate,
 }
 
@@ -6153,7 +6669,12 @@ impl PreparedSourceCopy {
             );
             change.remaining = change.before + change.earned;
         }
-        for &(_, owner, demand) in &self.segments {
+        for (owner, demand) in self
+            .segments
+            .iter()
+            .map(|&(_, owner, demand)| (owner, demand))
+            .chain(self.form_demands.iter().copied())
+        {
             let base_paid = base.min(demand);
             base -= base_paid;
             let paid = demand - base_paid;
@@ -6177,6 +6698,7 @@ struct NormalizedOutputWork {
     scalar_demand: Option<ScalarDemandRange>,
     field_copy_balances: std::collections::HashMap<OriginalFieldKey, usize>,
     active_original_part: Option<usize>,
+    legacy_body_roots: Option<Arc<LegacyBodyCopyRoots>>,
     property_validation_reads: usize,
     property_validation_bytes: usize,
     allowance: usize,
@@ -6194,21 +6716,36 @@ struct NormalizedOutputWork {
     publication_field: bool,
 }
 
+/// Saved activation for the lexical duration of a scoped Body producer.
+#[doc(hidden)]
+pub struct ScopedTemplateStoryActivation {
+    part: Option<usize>,
+    legacy_body_roots: Option<Arc<LegacyBodyCopyRoots>>,
+}
+
 impl NormalizedOutputWork {
+    fn permits_original_field(&self, facts: &OriginalFieldFacts) -> bool {
+        self.legacy_body_roots
+            .as_ref()
+            .is_none_or(|roots| roots.contains_key(&(std::ptr::from_ref(facts) as usize)))
+            && self.active_original_part.is_some_and(|active| {
+                facts
+                    .key
+                    .physical
+                    .iter()
+                    .all(|(part, _, _)| *part == active)
+            })
+    }
+
     fn scalar_credit(&self, emitted: usize, facts: Option<&OriginalFieldFacts>) -> Option<usize> {
         let needed = emitted.saturating_sub(self.allowance);
         if needed == 0 {
             return Some(0);
         }
         let facts = facts?;
-        let active = self.active_original_part?;
         (!self.refused
             && !self.source_copy_prepared
-            && facts
-                .key
-                .physical
-                .iter()
-                .all(|(part, _, _)| *part == active)
+            && self.permits_original_field(facts)
             && self
                 .field_copy_balances
                 .get(&facts.key)
@@ -6704,10 +7241,38 @@ impl WordOperationWork {
     }
 
     pub(crate) fn enter_template_story(&self, part: Option<usize>) {
-        self.normalized_output
+        self.replace_template_story(ScopedTemplateStoryActivation {
+            part,
+            legacy_body_roots: None,
+        });
+    }
+
+    pub(crate) fn enter_legacy_body_story(
+        &self,
+        part: usize,
+        roots: &Arc<LegacyBodyCopyRoots>,
+    ) -> ScopedTemplateStoryActivation {
+        self.replace_template_story(ScopedTemplateStoryActivation {
+            part: Some(part),
+            legacy_body_roots: Some(Arc::clone(roots)),
+        })
+    }
+
+    pub(crate) fn replace_template_story(
+        &self,
+        active: ScopedTemplateStoryActivation,
+    ) -> ScopedTemplateStoryActivation {
+        let mut output = self
+            .normalized_output
             .lock()
-            .expect("normalization ledger poisoned")
-            .active_original_part = part;
+            .expect("normalization ledger poisoned");
+        ScopedTemplateStoryActivation {
+            part: std::mem::replace(&mut output.active_original_part, active.part),
+            legacy_body_roots: std::mem::replace(
+                &mut output.legacy_body_roots,
+                active.legacy_body_roots,
+            ),
+        }
     }
 
     pub(crate) fn empty() -> Self {
@@ -6738,6 +7303,7 @@ impl WordOperationWork {
                 scalar_demand: None,
                 field_copy_balances: Default::default(),
                 active_original_part: None,
+                legacy_body_roots: None,
                 property_validation_reads: 0,
                 property_validation_bytes: 0,
                 allowance: 0,
@@ -7014,6 +7580,18 @@ impl WordOperationWork {
 
     /// Select only original physical Field bytes reached by this actual copy.
     /// Discovery and semantic-current input membership stay unchanged.
+    pub(crate) fn legacy_form_root_is_active(&self, root: &LegacyBodyCopyRoot) -> bool {
+        let output = self
+            .normalized_output
+            .lock()
+            .expect("normalization ledger poisoned");
+        output
+            .legacy_body_roots
+            .as_ref()
+            .is_some_and(|active| active.contains_key(&root.identity()))
+            && output.permits_original_field(&root.0)
+    }
+
     pub(crate) fn reserve_source_publication_copy_classified(
         &mut self,
         map: &crate::document::WordSourceMap,
@@ -7021,6 +7599,23 @@ impl WordOperationWork {
         bytes: usize,
     ) -> std::result::Result<(), SourceCopyFailure> {
         self.reserve_funded_source_copy(map, fields, bytes, &mut FieldCopyEvidence::default(), None)
+    }
+
+    pub(crate) fn can_spend_prior_held_copy(
+        &self,
+        root: &LegacyBodyCopyRoot,
+        demand: usize,
+    ) -> bool {
+        let output = self
+            .normalized_output
+            .lock()
+            .expect("normalization ledger poisoned");
+        !output.refused
+            && output.allowance == output.emitted
+            && output
+                .field_copy_balances
+                .get(&root.0.key)
+                .is_some_and(|prior| *prior >= demand)
     }
 
     pub(crate) fn reserve_funded_source_copy(
@@ -7075,6 +7670,7 @@ impl WordOperationWork {
         let mut segments = Vec::<(usize, usize, usize)>::new();
         let mut unknown = bytes;
         let mut fault = evidence.pending;
+        let roster = evidence.legacy_roster.take();
         evidence
             .rows
             .sort_unstable_by_key(|row| (row.output.start, row.output.end));
@@ -7105,8 +7701,10 @@ impl WordOperationWork {
             } else {
                 0
             };
-            let can_spend =
-                active.is_some_and(|part| key.physical.iter().all(|(owner, _, _)| *owner == part));
+            // A newly observed Body Field earns only after this actual
+            // ordinary copy succeeds. Existing immutable rows can spend.
+            let can_spend = (!row.facts.legacy_body || row.installed)
+                && output.permits_original_field(&row.facts);
             if !can_spend && grant == 0 {
                 continue;
             }
@@ -7160,7 +7758,100 @@ impl WordOperationWork {
             segments.push((index, owner, demand));
             unknown = rest;
         }
+        let mut form_demands = Vec::new();
+        let ordinary = output.allowance.saturating_sub(output.emitted);
+        let held_title_shortfall = ordinary < unknown
+            && evidence
+                .form_edits
+                .iter()
+                .any(|placement| placement.generated[0].is_none());
+        if fault.is_none()
+            && added == 0
+            && (ordinary == 0 || held_title_shortfall)
+            && unknown != 0
+            && let Some(active) = output.legacy_body_roots.as_ref()
+            && !evidence.form_edits.is_empty()
+        {
+            let qualify = || {
+                let mut totals = Vec::<usize>::new();
+                totals.try_reserve_exact(changes.len()).ok()?;
+                totals.resize(changes.len(), 0);
+                for &(_, owner, demand) in &segments {
+                    totals[owner] = totals[owner].checked_add(demand)?;
+                }
+                let mut demands = Vec::new();
+                demands.try_reserve_exact(evidence.form_edits.len()).ok()?;
+                let mut generated = 0usize;
+                let mut prior_end = 0;
+                let mut repeat_present = false;
+                for placement in &evidence.form_edits {
+                    let owner = *owners.get(&placement.root.0.key)?;
+                    let repeated = placement.generated[0].is_some();
+                    repeat_present |= repeated;
+                    let exact_role = if repeated {
+                        active.contains_key(&placement.root.identity())
+                            && output.permits_original_field(&placement.root.0)
+                    } else {
+                        output
+                            .active_original_part
+                            .is_some_and(|part| placement.root.belongs_to(part))
+                    };
+                    if !exact_role
+                        || !evidence.retains_form_edit(placement)
+                        || prior_end > placement.field.start
+                        || !fields
+                            .get(fields.partition_point(|field| field.end <= placement.field.start))
+                            .is_some_and(|field| {
+                                field.start <= placement.field.start
+                                    && placement.field.end <= field.end
+                            })
+                    {
+                        return None;
+                    }
+                    prior_end = placement.field.end;
+                    let demand = if repeated {
+                        placement
+                            .generated
+                            .iter()
+                            .flatten()
+                            .map(std::ops::Range::len)
+                            .try_fold(0usize, usize::checked_add)?
+                    } else if output.permits_original_field(&placement.root.0) {
+                        // The ordinary retained row already reserved its complete Field.
+                        let row = evidence
+                            .rows
+                            .partition_point(|row| row.output.start < placement.field.start);
+                        let segment = segments
+                            .binary_search_by_key(&row, |&(index, _, _)| index)
+                            .ok()?;
+                        if segments[segment] != (row, owner, placement.field.len()) {
+                            return None;
+                        }
+                        0
+                    } else {
+                        placement.field.len()
+                    };
+                    totals[owner] = totals[owner].checked_add(demand)?;
+                    generated = generated.checked_add(demand)?;
+                    if demand != 0 {
+                        demands.push((owner, demand));
+                    }
+                }
+                (repeat_present
+                    && generated == unknown
+                    && totals
+                        .iter()
+                        .zip(&changes)
+                        .all(|(total, change)| *total <= change.before))
+                .then_some(demands)
+            };
+            if let Some(qualified) = qualify() {
+                unknown = 0;
+                form_demands = qualified;
+            }
+        }
         drop(owners);
+        evidence.form_edits.clear();
         if fault.is_none() {
             let absent = changes
                 .iter()
@@ -7170,9 +7861,49 @@ impl WordOperationWork {
                 fault = Some(ProducerMetadataFailure::Allocation);
             }
         }
+        if let Some(mode) = roster {
+            let all_selected = output.legacy_body_roots.as_ref().is_some_and(|active| {
+                evidence.rows.iter().all(|row| {
+                    let belongs = active.contains_key(&(Arc::as_ptr(&row.facts) as usize));
+                    if matches!(mode, LegacyBodyRosterCopy::HeldInitial) {
+                        let root = LegacyBodyCopyRoot(Arc::clone(&row.facts));
+                        !belongs
+                            && output
+                                .active_original_part
+                                .is_some_and(|part| root.belongs_to(part))
+                    } else {
+                        belongs && output.permits_original_field(&row.facts)
+                    }
+                })
+            });
+            let complete = all_selected
+                && changes.len() == evidence.rows.len()
+                && segments.len() == evidence.rows.len();
+            let payable = match mode {
+                LegacyBodyRosterCopy::Initial | LegacyBodyRosterCopy::HeldInitial => {
+                    unknown == bytes
+                }
+                LegacyBodyRosterCopy::Retained => {
+                    unknown == 0
+                        && output.allowance.checked_add(added) == Some(output.emitted)
+                        && segments.iter().all(|&(_, owner, amount)| {
+                            amount != 0 && changes[owner].before >= amount
+                        })
+                }
+            };
+            if fault.is_some() || !complete || !payable {
+                evidence.rows.clear();
+                changes.clear();
+                segments.clear();
+                form_demands.clear();
+                unknown = bytes;
+                fault = None;
+            }
+        }
         if fault.is_some() {
             changes.clear();
             segments.clear();
+            form_demands.clear();
             unknown = bytes;
         }
         let mut prepared = PreparedSourceCopy {
@@ -7185,6 +7916,7 @@ impl WordOperationWork {
             active,
             changes,
             segments,
+            form_demands,
             gate: SourceCopyGate::default(),
         };
         let budget = prepared.check_budget(&mut output)?;
@@ -12044,6 +12776,8 @@ impl Field {
                 &word_prefixes,
                 &instruction.name,
                 &cached_result,
+                false,
+                false,
             )
         });
         let ParsedFieldMetadata {
@@ -12053,6 +12787,8 @@ impl Field {
             parse_error: legacy_form_parse_error,
             result_published,
             form: metadata_form,
+            legacy_begin: _,
+            form_name_image: _,
         } = metadata;
         debug_assert_eq!(metadata_form, form);
         let derived_parent_cache = cached_result.clone();
@@ -12633,7 +13369,7 @@ impl Field {
         fields
     }
 
-    fn is_unchanged(&self) -> bool {
+    pub(crate) fn is_unchanged(&self) -> bool {
         if let Some(owner) = &self.ordered_result {
             if owner.pending || owner.pending_payload || owner.paragraph.has_changed_field_owners()
             {
@@ -17807,7 +18543,15 @@ fn parse_empty_simple_field(
         return Ok(None);
     };
     let dirty = header.dirty;
-    let metadata = ParsedFieldMetadata::read(raw, FieldForm::Simple, &prefixes, &syntax.name, "");
+    let metadata = ParsedFieldMetadata::read(
+        raw,
+        FieldForm::Simple,
+        &prefixes,
+        &syntax.name,
+        "",
+        false,
+        false,
+    );
     let summary = admit_initial_field_capture(
         &syntax,
         &[],
@@ -18019,6 +18763,8 @@ fn parse_simple_field_body(
             &prefixes,
             &syntax.name,
             &cached_result,
+            false,
+            false,
         );
         let summary = admit_initial_field_capture(
             &syntax,
@@ -18103,6 +18849,8 @@ fn parse_simple_field_body(
             &prefixes,
             &syntax.name,
             &cached_result,
+            false,
+            false,
         );
         let summary = admit_initial_field_capture(
             &syntax,
@@ -18239,6 +18987,8 @@ fn parse_simple_field_body(
         &prefixes,
         &syntax.name,
         &cached_result,
+        false,
+        false,
     );
     let summary = admit_initial_field_capture(
         &syntax,
@@ -19395,6 +20145,8 @@ type ParsedLegacyForm = (
     LegacyFormFieldData,
     Option<LegacyFormFieldValue>,
     Option<String>,
+    Option<std::ops::Range<usize>>,
+    Option<std::ops::Range<usize>>,
 );
 type LegacyAuthorParts = (
     &'static str,
@@ -19411,6 +20163,8 @@ fn parse_legacy_form_data(
     instruction_name: &str,
     cached_result: &str,
     result_published: bool,
+    mut prove_begin: bool,
+    mut prove_name: bool,
 ) -> Result<Option<ParsedLegacyForm>> {
     let mut reader = Reader::from_reader(raw);
     reader.config_mut().trim_text(false);
@@ -19419,6 +20173,9 @@ fn parse_legacy_form_data(
     let mut prefixes = word_prefixes.to_vec();
     let mut prefix_scopes = Vec::new();
     let mut begin_depth = None;
+    let mut begin_start = None;
+    let mut begin_image = None;
+    let mut name_image = None;
     let mut ff_data_depth = None;
     let mut ff_data_count = 0usize;
     let mut kind_depth = None;
@@ -19426,7 +20183,17 @@ fn parse_legacy_form_data(
     let mut projection = LegacyFormProjection::default();
 
     loop {
-        match reader.read_event_into(&mut buffer)? {
+        let event_start = (prove_begin || prove_name).then(|| reader.buffer_position());
+        let event = reader.read_event_into(&mut buffer)?;
+        let in_begin = begin_depth.is_some() && begin_start.is_some();
+        if prove_begin && in_begin {
+            prove_begin = match &event {
+                Event::Start(_) | Event::Empty(_) | Event::End(_) => true,
+                Event::Text(bytes) => is_xml_whitespace(bytes.as_ref()),
+                _ => false,
+            };
+        }
+        match event {
             Event::Start(element) => {
                 if leaf_depth.is_some() {
                     return Err(OxmlError::InvalidValue(
@@ -19452,6 +20219,17 @@ fn parse_legacy_form_data(
                         == Some("begin")
                 {
                     begin_depth = Some(depth);
+                    if prove_name {
+                        prove_name = distinct_observed_word_attributes(&element, &prefixes);
+                    }
+                    if prove_begin {
+                        begin_start = event_start;
+                        prove_begin = legacy_begin_known_attributes(
+                            &element,
+                            &prefixes,
+                            &[b"fldCharType", b"dirty"],
+                        );
+                    }
                 } else if local.as_deref() == Some("ffData") && begin_depth == depth.checked_sub(1)
                 {
                     ff_data_count += 1;
@@ -19461,6 +20239,12 @@ fn parse_legacy_form_data(
                         ));
                     }
                     ff_data_depth = Some(depth);
+                    if prove_name {
+                        prove_name = distinct_observed_word_attributes(&element, &prefixes);
+                    }
+                    if prove_begin {
+                        prove_begin = legacy_begin_known_attributes(&element, &prefixes, &[]);
+                    }
                 } else if let Some(ff_depth) = ff_data_depth {
                     leaf_depth = project_legacy_form_element(
                         &element,
@@ -19472,6 +20256,24 @@ fn parse_legacy_form_data(
                         &mut projection,
                     )?
                     .then_some(depth);
+                    if prove_name && depth == ff_depth + 1 && local.as_deref() == Some("name") {
+                        name_image = event_start.and_then(|at| {
+                            observed_word_attribute(&element, &prefixes, b"val", at)
+                        });
+                    }
+                    if prove_begin {
+                        prove_begin = legacy_begin_known_element(
+                            &element,
+                            local.as_deref(),
+                            depth,
+                            ff_depth,
+                            kind_depth.zip(projection.kind),
+                            &prefixes,
+                            leaf_depth.is_some(),
+                        );
+                    }
+                } else if in_begin {
+                    prove_begin = false;
                 }
             }
             Event::Empty(element) => {
@@ -19498,6 +20300,7 @@ fn parse_legacy_form_data(
                     begin_depth = Some(depth);
                 } else if local.as_deref() == Some("ffData") && begin_depth == depth.checked_sub(1)
                 {
+                    prove_begin = false;
                     ff_data_count += 1;
                     if ff_data_count > 1 {
                         return Err(OxmlError::InvalidValue(
@@ -19505,7 +20308,7 @@ fn parse_legacy_form_data(
                         ));
                     }
                 } else if let Some(ff_depth) = ff_data_depth {
-                    project_legacy_form_element(
+                    let is_leaf = project_legacy_form_element(
                         &element,
                         local.as_deref(),
                         depth,
@@ -19514,11 +20317,29 @@ fn parse_legacy_form_data(
                         &mut kind_depth,
                         &mut projection,
                     )?;
+                    if prove_name && depth == ff_depth + 1 && local.as_deref() == Some("name") {
+                        name_image = event_start.and_then(|at| {
+                            observed_word_attribute(&element, &local_prefixes, b"val", at)
+                        });
+                    }
+                    if prove_begin {
+                        prove_begin = legacy_begin_known_element(
+                            &element,
+                            local.as_deref(),
+                            depth,
+                            ff_depth,
+                            kind_depth.zip(projection.kind),
+                            &local_prefixes,
+                            is_leaf,
+                        );
+                    }
                     if depth == ff_depth + 1
                         && matches!(local.as_deref(), Some("checkBox" | "ddList" | "textInput"))
                     {
                         kind_depth = None;
                     }
+                } else if in_begin {
+                    prove_begin = false;
                 }
             }
             Event::End(_) => {
@@ -19538,6 +20359,12 @@ fn parse_legacy_form_data(
                     .pop()
                     .unwrap_or_else(|| word_prefixes.to_vec());
                 if closes_begin {
+                    if let Some(start) = begin_start.filter(|_| prove_begin) {
+                        begin_image = usize::try_from(start)
+                            .ok()
+                            .zip(usize::try_from(reader.buffer_position()).ok())
+                            .map(|(start, end)| start..end);
+                    }
                     break;
                 }
             }
@@ -19665,7 +20492,133 @@ fn parse_legacy_form_data(
         },
         reset_default,
         text_default,
+        begin_image,
+        name_image,
     )))
+}
+
+fn distinct_observed_word_attributes(element: &BytesStart<'_>, prefixes: &[String]) -> bool {
+    let mut seen = HashSet::new();
+    element.attributes().all(|attribute| {
+        let Ok(attribute) = attribute else {
+            return false;
+        };
+        let key = attribute.key.into_inner();
+        let local = local_name(key);
+        !is_word_attribute(key, local, prefixes)
+            || (seen.try_reserve(1).is_ok() && seen.insert(local))
+    })
+}
+
+fn observed_word_attribute(
+    element: &BytesStart<'_>,
+    prefixes: &[String],
+    local: &[u8],
+    event_start: u64,
+) -> Option<std::ops::Range<usize>> {
+    if !distinct_observed_word_attributes(element, prefixes) {
+        return None;
+    }
+    let mut found = None;
+    for attribute in element.attributes() {
+        let attribute = attribute.ok()?;
+        if !is_word_attribute(attribute.key.as_ref(), local, prefixes) {
+            continue;
+        }
+        if found.is_some() {
+            return None;
+        }
+        let raw = element.as_ref();
+        let std::borrow::Cow::Borrowed(value) = attribute.value else {
+            return None;
+        };
+        let start = (value.as_ptr() as usize).checked_sub(raw.as_ptr() as usize)?;
+        if start.checked_add(value.len())? > raw.len() {
+            return None;
+        }
+        let start = usize::try_from(event_start)
+            .ok()?
+            .checked_add(1)?
+            .checked_add(start)?;
+        found = Some(start..start.checked_add(value.len())?);
+    }
+    found
+}
+
+fn legacy_begin_known_attributes(
+    element: &BytesStart<'_>,
+    prefixes: &[String],
+    allowed: &[&[u8]],
+) -> bool {
+    if !oxml_core::xml::validate_xml_qname(element.name().as_ref())
+        .is_ok_and(|prefix| !matches!(prefix, Some(b"xml" | b"xmlns")))
+    {
+        return false;
+    }
+    let mut seen = 0u8;
+    element.attributes().all(|attribute| {
+        let Ok(attribute) = attribute else {
+            return false;
+        };
+        let name = attribute.key.as_ref();
+        let Ok(Some(prefix)) = oxml_core::xml::validate_xml_qname(name) else {
+            return false;
+        };
+        if matches!(prefix, b"xml" | b"xmlns")
+            || !prefixes.iter().any(|word| word.as_bytes() == prefix)
+            || attribute.value.contains(&b'<')
+        {
+            return false;
+        }
+        let Some(slot) = allowed
+            .iter()
+            .position(|local| *local == &name[prefix.len() + 1..])
+        else {
+            return false;
+        };
+        let mask = 1u8 << slot;
+        if seen & mask != 0 {
+            return false;
+        }
+        let Ok(decoded) =
+            attribute.decoded_and_normalized_value(XmlVersion::Implicit1_0, element.decoder())
+        else {
+            return false;
+        };
+        if !decoded.chars().all(oxml_core::xml::is_xml_1_0_character)
+            || (allowed[slot] == b"dirty" && parse_field_bool(&decoded).is_none())
+        {
+            return false;
+        }
+        seen |= mask;
+        true
+    })
+}
+
+fn legacy_begin_known_element(
+    element: &BytesStart<'_>,
+    local: Option<&str>,
+    depth: usize,
+    ff_depth: usize,
+    kind: Option<(usize, LegacyFormFieldKind)>,
+    prefixes: &[String],
+    leaf: bool,
+) -> bool {
+    let Some(local) = local else { return false };
+    let known = if depth == ff_depth + 1 {
+        legacy_form_ff_data_slot(Some(local)).is_some()
+    } else {
+        kind.is_some_and(|(parent, kind)| {
+            depth == parent + 1 && legacy_form_kind_child_slot(kind, local).is_some()
+        })
+    };
+    let allowed: &[&[u8]] = match local {
+        "helpText" | "statusText" => &[b"type", b"val"],
+        "sizeAuto" => &[b"val"],
+        _ if leaf => &[b"val"],
+        _ => &[],
+    };
+    known && legacy_begin_known_attributes(element, prefixes, allowed)
 }
 
 fn complex_outer_result_present(raw: crate::document::WordXmlInput<'_>) -> bool {
@@ -21256,7 +22209,9 @@ pub(crate) fn inline_field_paragraph_from_facts(
     }
     let mut source_maps = mapped.map(|mapped| {
         let (_, registry, initial) = mapped.projection_parts();
-        WordProjectionSourceMaps::new(registry, initial, false)
+        let mut maps = WordProjectionSourceMaps::new(registry, initial, false);
+        maps.legacy_body = mapped.legacy_body.clone();
+        maps
     });
     let mut paragraph = CT_P::default();
     let mut run_sources = Vec::new();
@@ -21535,6 +22490,8 @@ impl ComplexExclusiveBytes {
 }
 
 struct ComplexFieldBuilder {
+    isolated_begin: bool,
+    observe_name: bool,
     exclusive: ComplexExclusiveBytes,
     publication_start: Option<crate::document::WordPublicationPiece>,
     publication_shells: Vec<crate::document::WordPublicationPiece>,
@@ -21608,8 +22565,32 @@ pub(crate) enum WordBlockComponent {
     ControlRevision(usize),
 }
 
+pub(crate) struct LegacyFormNameField {
+    pub(crate) full: std::ops::Range<usize>,
+    pub(crate) value: std::ops::Range<usize>,
+    pub(crate) name: String,
+    pub(crate) internal_bookmark: Option<std::ops::Range<usize>>,
+    pub(crate) kind: LegacyFormFieldKind,
+}
+
+pub(crate) struct LegacyFormNameBookmark {
+    pub(crate) id: i32,
+    pub(crate) id_value: std::ops::Range<usize>,
+    pub(crate) full: std::ops::Range<usize>,
+    pub(crate) name_value: Option<std::ops::Range<usize>>,
+    pub(crate) name: Option<String>,
+}
+
+#[derive(Default)]
+pub(crate) struct LegacyFormParagraphNames {
+    pub(crate) fields: Vec<LegacyFormNameField>,
+    pub(crate) markers: Vec<LegacyFormNameBookmark>,
+    pub(crate) unsupported_marker: bool,
+}
+
 #[derive(Default)]
 pub(crate) struct WordParagraphReadOutput<'a> {
+    pub(crate) form_names: Option<&'a mut LegacyFormParagraphNames>,
     pub(crate) complex_metric: Option<&'a mut ComplexMetricState>,
     pub(crate) source_facts: Option<&'a mut crate::revision::RevisionSourceFacts>,
     pub(crate) extra_maps: Option<&'a mut WordExtraSourceMaps>,
@@ -21631,6 +22612,25 @@ pub(crate) struct WordBlockSourceMaps {
 }
 
 impl WordBlockSourceMaps {
+    pub(crate) fn reindex_inline_control_children(&mut self, slots: &[Option<usize>]) {
+        fn reindex<T>(facts: &mut Vec<(Vec<WordBlockComponent>, T)>, slots: &[Option<usize>]) {
+            facts.retain_mut(|(path, _)| {
+                if let Some(WordBlockComponent::SdtContent(index)) = path.first_mut() {
+                    let Some(Some(projected)) = slots.get(*index) else {
+                        return false;
+                    };
+                    *index = *projected;
+                }
+                true
+            });
+        }
+
+        reindex(&mut self.paragraphs, slots);
+        reindex(&mut self.word_texts, slots);
+        reindex(&mut self.word_runs, slots);
+        reindex(&mut self.word_raws, slots);
+    }
+
     pub(crate) fn paragraph(&mut self, maps: WordExtraSourceMaps) {
         self.paragraphs.push((Vec::new(), maps));
     }
@@ -21657,6 +22657,7 @@ impl WordBlockSourceMaps {
 }
 
 struct WordProjectionSourceMaps {
+    form_names: Option<Vec<LegacyFormNameField>>,
     text_facts_enabled: bool,
     collect_properties: bool,
     ordinary_runs: Vec<Option<crate::document::WordOrdinaryFact>>,
@@ -21672,6 +22673,7 @@ struct WordProjectionSourceMaps {
     hyperlink_extras: Vec<Vec<Option<Arc<crate::document::WordSourceMap>>>>,
     registry: Arc<std::sync::Mutex<FieldOriginRegistry>>,
     initial_delivery: bool,
+    legacy_body: Option<Arc<std::sync::Mutex<LegacyBodyObservation>>>,
 }
 
 impl WordProjectionSourceMaps {
@@ -21696,6 +22698,8 @@ impl WordProjectionSourceMaps {
             hyperlink_extras: Vec::new(),
             registry,
             initial_delivery,
+            legacy_body: None,
+            form_names: None,
         }
     }
 
@@ -21842,6 +22846,7 @@ struct ComplexRootCandidate {
 }
 
 struct FieldSpanReadOutput<'a> {
+    legacy_body: Option<&'a Arc<std::sync::Mutex<LegacyBodyObservation>>>,
     ordinary: Option<&'a mut Vec<Option<crate::document::WordOrdinaryFact>>>,
     metric: Option<(ComplexRootCandidate, &'a mut Option<DerivedFieldMeasure>)>,
 }
@@ -22008,7 +23013,7 @@ fn project_complex_fields(projection: ComplexFieldProjection<'_>) -> Result<bool
         let observed = publication_sources.as_ref().filter(|_| {
             source_maps
                 .as_ref()
-                .is_some_and(|maps| maps.initial_delivery)
+                .is_some_and(|maps| maps.initial_delivery || maps.legacy_body.is_some())
         });
         let count = events.len();
         let single_owner = observed.is_some()
@@ -22062,6 +23067,14 @@ fn project_complex_fields(projection: ComplexFieldProjection<'_>) -> Result<bool
                         state.root_seen = true;
                     }
                     stack.push(ComplexFieldBuilder {
+                        isolated_begin: single_owner && count == 1 && stack.is_empty(),
+                        observe_name: count == 1
+                            && stack.is_empty()
+                            && publication_sources.is_some()
+                            && publication_map.is_some()
+                            && source_maps
+                                .as_ref()
+                                .is_some_and(|maps| maps.form_names.is_some()),
                         exclusive: Default::default(),
                         publication_local_start: publication_sources
                             .as_ref()
@@ -22266,12 +23279,33 @@ fn project_complex_fields(projection: ComplexFieldProjection<'_>) -> Result<bool
                         .ok_or_else(|| {
                             OxmlError::InvalidValue("field source byte overflow".into())
                         })?;
+                    let observe_legacy_body = stack.is_empty()
+                        && matches!(
+                            instruction_syntax.name.as_str(),
+                            "FORMTEXT" | "FORMCHECKBOX" | "FORMDROPDOWN"
+                        )
+                        && field.isolated_begin
+                        && source_maps
+                            .as_ref()
+                            .is_some_and(|maps| maps.legacy_body.is_some());
+                    let observe_name = field.observe_name
+                        && stack.is_empty()
+                        && matches!(
+                            instruction_syntax.name.as_str(),
+                            "FORMTEXT" | "FORMCHECKBOX" | "FORMDROPDOWN"
+                        );
                     let metadata = ParsedFieldMetadata::read(
                         crate::document::WordXmlInput::pieces(&source_parts),
                         FieldForm::Complex,
                         source_prefixes,
                         &instruction_syntax.name,
                         &field.cached_result,
+                        observe_legacy_body
+                            || (source_maps
+                                .as_ref()
+                                .is_some_and(|maps| maps.initial_delivery)
+                                && field.isolated_begin),
+                        observe_name || observe_legacy_body,
                     );
                     let root_current = complex_metric
                         .as_ref()
@@ -22310,6 +23344,23 @@ fn project_complex_fields(projection: ComplexFieldProjection<'_>) -> Result<bool
                             .extend(map.publication_selection(std::slice::from_ref(&sources.end)));
                         origin.publication_owner_ranges(start, &end, &shells)
                     });
+                    let form_name = metadata.form_name_image.as_ref().and_then(|value| {
+                        let origin = origin.as_ref()?;
+                        Some((
+                            origin
+                                .publication_boundary(0..raw_bytes)?
+                                .current_range()
+                                .clone(),
+                            origin
+                                .publication_boundary(value.clone())?
+                                .current_range()
+                                .clone(),
+                        ))
+                    });
+                    let copy_name = observe_legacy_body
+                        .then(|| metadata.form_name_image.clone())
+                        .flatten();
+                    let legacy_begin = metadata.legacy_begin.clone();
                     let source = assemble_field_source(&source_parts)?;
                     let (instruction, nested_order) = instruction_syntax.materialize(nested_fields);
                     let mut parsed = Field::parsed(
@@ -22362,6 +23413,45 @@ fn project_complex_fields(projection: ComplexFieldProjection<'_>) -> Result<bool
                             }
                             _ => None,
                         };
+                        let mut exclusive = field.exclusive.assembled(source_transcript.as_deref());
+                        if let (
+                            Some(legacy_begin),
+                            Some(OriginalFieldGeometry::Complex { begin, .. }),
+                        ) = (legacy_begin.as_ref(), &geometry)
+                            && legacy_begin == begin
+                        {
+                            exclusive.include_intervening(begin);
+                        }
+                        if observe_legacy_body
+                            && let (Some(observation), Some(key)) =
+                                (maps.legacy_body.as_ref(), field.original_marker.as_ref())
+                        {
+                            // The copy-only receipt can retain an accepted original
+                            // Begin with opaque contents. The initial work metric
+                            // above still uses the stricter modeled shape.
+                            let copy = if legacy_begin.is_none()
+                                && let Some(OriginalFieldGeometry::Complex { begin, .. }) =
+                                    &geometry
+                                && copy_name.as_ref().is_some_and(|name| {
+                                    begin.start < name.start && name.end < begin.end
+                                })
+                                && parsed.legacy_form.is_some()
+                                && parsed.validate_legacy_form_owner().is_ok()
+                            {
+                                let mut copy = exclusive.clone();
+                                copy.include_intervening(begin).then_some(copy)
+                            } else {
+                                None
+                            };
+                            if let Some(copy) =
+                                copy.as_ref().or(legacy_begin.as_ref().map(|_| &exclusive))
+                            {
+                                observation
+                                    .lock()
+                                    .expect("legacy Body observation poisoned")
+                                    .observe(&parsed, key, copy, geometry.as_ref());
+                            }
+                        }
                         maps.registry
                             .lock()
                             .expect("field origin registry poisoned")
@@ -22370,7 +23460,11 @@ fn project_complex_fields(projection: ComplexFieldProjection<'_>) -> Result<bool
                                 map,
                                 field.original_marker.clone(),
                                 maps.initial_delivery,
-                                field.exclusive.assembled(source_transcript.as_deref()),
+                                if maps.initial_delivery {
+                                    exclusive
+                                } else {
+                                    Default::default()
+                                },
                                 geometry,
                             )?;
                         let publication_owned =
@@ -22510,6 +23604,26 @@ fn project_complex_fields(projection: ComplexFieldProjection<'_>) -> Result<bool
                             parent.cached_run_index = None;
                         }
                     } else if valid {
+                        if observe_name
+                            && parsed.nested_order.is_empty()
+                            && parsed.cached_fields.is_empty()
+                            && parsed.validate_legacy_form_owner().is_ok()
+                            && let Some(fields) = source_maps
+                                .as_deref_mut()
+                                .and_then(|maps| maps.form_names.as_mut())
+                            && let Some((full, value)) = form_name
+                            && let Some(form) = parsed.legacy_form.as_ref()
+                            && let Some(name) = form.name.as_ref()
+                            && !name.is_empty()
+                        {
+                            fields.push(LegacyFormNameField {
+                                full,
+                                value,
+                                name: name.clone(),
+                                internal_bookmark: None,
+                                kind: form.kind,
+                            });
+                        }
                         if let (Some(state), Some(current)) = (
                             complex_metric.as_ref(),
                             root_current.and_then(|cell| cell.get()),
@@ -22625,6 +23739,21 @@ fn project_complex_fields(projection: ComplexFieldProjection<'_>) -> Result<bool
         } else {
             None
         };
+        let consumed_marker = owned_bookmark
+            .filter(|_| {
+                source_maps
+                    .as_ref()
+                    .is_some_and(|maps| maps.form_names.is_some() || maps.legacy_body.is_some())
+            })
+            .and_then(|index| {
+                let marker = &bookmark_markers[index];
+                extra_xml
+                    .iter()
+                    .enumerate()
+                    .filter(|(_, (at, _))| *at == marker.run_index)
+                    .nth(marker.raw_before)
+                    .map(|(slot, _)| slot)
+            });
         let ComplexSourceAssembly {
             parts: raw_parts,
             maps: raw_part_maps,
@@ -22837,10 +23966,17 @@ fn project_complex_fields(projection: ComplexFieldProjection<'_>) -> Result<bool
             .as_deref()
             .is_some_and(|maps| maps.collect_properties)
             .then_some(&mut replacement_properties);
-        let span_output = (metric.is_some() || ordinary.is_some()).then(|| FieldSpanReadOutput {
-            ordinary,
-            metric: metric.map(|candidate| (candidate, &mut measure)),
-        });
+        let legacy_body = source_maps
+            .as_deref()
+            .and_then(|maps| maps.legacy_body.as_ref());
+        let span_output =
+            (metric.is_some() || ordinary.is_some() || legacy_body.is_some()).then(|| {
+                FieldSpanReadOutput {
+                    legacy_body,
+                    ordinary,
+                    metric: metric.map(|candidate| (candidate, &mut measure)),
+                }
+            });
         let replacement = field_span_runs(
             &raw_xml,
             fields,
@@ -22855,6 +23991,58 @@ fn project_complex_fields(projection: ComplexFieldProjection<'_>) -> Result<bool
         )?;
         if let Some(state) = complex_metric.as_deref_mut() {
             state.completed = measure;
+        }
+        if let Some(slot) = consumed_marker
+            && let Some(maps) = source_maps.as_deref_mut()
+            && let Some(origin) = group_origin.as_ref()
+            && let [run] = replacement.as_slice()
+            && let [RunContent::Field(field)] = run.content.as_slice()
+            && let Some(part) = group_transcript.as_ref().and_then(|parts| {
+                parts
+                    .iter()
+                    .find(|part| part.kind == ComplexSourceKind::Extra(slot))
+            })
+            && let Some(current) = origin.publication_boundary(0..raw_xml.len())
+            && let Some(marker) = origin.publication_boundary(part.output.clone())
+            && marker
+                .current_range()
+                .start
+                .checked_sub(current.current_range().start)
+                == Some(part.output.start)
+            && marker
+                .current_range()
+                .end
+                .checked_sub(current.current_range().start)
+                == Some(part.output.end)
+        {
+            if let Some(rows) = &mut maps.form_names
+                && let Some(row) = rows
+                    .iter_mut()
+                    .find(|row| &row.full == current.current_range())
+            {
+                row.internal_bookmark = Some(marker.current_range().clone());
+            }
+            if let Some(observed) = &maps.legacy_body
+                && origin.entirely_original()
+            {
+                let mut observed = observed.lock().expect("legacy Body observation poisoned");
+                if let Some(candidate) = observed
+                    .candidates
+                    .get_mut(&(Arc::as_ptr(&field.source) as usize))
+                    && let Some(facts) = Arc::get_mut(&mut candidate.facts)
+                    && let [before, after] = facts.exclusive.ranges.as_slice()
+                {
+                    let complete = before.start == 0
+                        && before.end == part.output.start
+                        && after.start == part.output.end
+                        && after.end == current.current_range().len();
+                    if complete {
+                        let end = after.end;
+                        facts.exclusive.ranges[0].end = end;
+                        facts.exclusive.ranges.truncate(1);
+                    }
+                }
+            }
         }
         if let (Some(map), Some(maps)) = (group_origin, source_maps.as_deref()) {
             let mut registry = maps
@@ -23786,9 +24974,9 @@ fn field_span_runs(
     text_facts: Option<&mut WordParagraphTextFacts>,
     output: Option<FieldSpanReadOutput<'_>>,
 ) -> Result<Vec<CT_R>> {
-    let (ordinary_facts, metric) = output
-        .map(|output| (output.ordinary, output.metric))
-        .unwrap_or((None, None));
+    let (ordinary_facts, metric, legacy_body) = output
+        .map(|output| (output.ordinary, output.metric, output.legacy_body))
+        .unwrap_or((None, None, None));
     let mut outside_texts = Vec::new();
     let mut outside_properties = Vec::new();
     let mut publication_ranges = None;
@@ -23880,6 +25068,9 @@ fn field_span_runs(
                 .expect("field origin registry poisoned")
                 .original_for(field)
         });
+        let original_legacy_image = legacy_body.filter(|_| matches!(
+            field.source.as_ref(), FieldSource::Parsed { raw_xml, .. } if raw_xml.as_slice() == raw,
+        )).map(|observation| (observation, Arc::downgrade(&field.source)));
         if let FieldSource::Parsed {
             raw_xml: source,
             publication_owned,
@@ -23908,6 +25099,12 @@ fn field_span_runs(
             if let Some(owner_id) = owner_id {
                 *field_owner_id = owner_id;
             }
+        }
+        if let Some((observation, old)) = original_legacy_image {
+            observation
+                .lock()
+                .expect("legacy Body observation poisoned")
+                .rebind_exact(&old, field);
         }
         if let Some((map, registry)) = origins {
             registry
@@ -25549,8 +26746,60 @@ fn append_accepted_revision_runs<'a>(revision: &'a CT_Revision, output: &mut Vec
     }
 }
 
+fn collect_field_form_names(field: &Field, occupied: &mut Vec<String>) {
+    if field.validate_legacy_form_owner().is_err() {
+        return;
+    }
+    if let Some(name) = field
+        .legacy_form
+        .as_ref()
+        .and_then(|form| form.name.as_ref())
+        && !name.is_empty()
+    {
+        occupied.push(name.clone());
+    }
+    for nested in field.nested_fields_in_source_order() {
+        collect_field_form_names(nested, occupied);
+    }
+}
+
+fn collect_run_form_names(run: &CT_R, occupied: &mut Vec<String>) {
+    for content in &run.content {
+        if let RunContent::Field(field) = content {
+            collect_field_form_names(field, occupied);
+        }
+    }
+}
+
+fn collect_control_form_names(
+    control: &crate::content_control::CT_Sdt,
+    occupied: &mut Vec<String>,
+) {
+    use crate::content_control::SdtContent;
+
+    for child in &control.content {
+        match child {
+            SdtContent::Run(run) => collect_run_form_names(run, occupied),
+            SdtContent::ContentControl(control) => collect_control_form_names(control, occupied),
+            SdtContent::Paragraph(paragraph) => paragraph.collect_accepted_form_names(occupied),
+            _ => {}
+        }
+    }
+}
+
 #[allow(non_snake_case)]
 impl CT_P {
+    /// Collect accepted nonempty Form names from the paragraph and its inline controls.
+    #[doc(hidden)]
+    pub fn collect_accepted_form_names(&self, occupied: &mut Vec<String>) {
+        for run in &self.runs {
+            collect_run_form_names(run, occupied);
+        }
+        for (_, _, _, control) in &self.content_controls {
+            collect_control_form_names(control, occupied);
+        }
+    }
+
     pub fn new() -> Self {
         CT_P {
             properties: None,
@@ -28909,6 +30158,7 @@ impl CT_P {
             root,
             context.map(crate::document::WordParseContext::paragraph_inputs),
             WordParagraphReadOutput {
+                form_names: None,
                 complex_metric: None,
                 source_facts,
                 extra_maps,
@@ -28929,6 +30179,7 @@ impl CT_P {
     ) -> Result<Self> {
         let (mut field, namespace, capture) = inputs.unwrap_or((None, None, None));
         let WordParagraphReadOutput {
+            mut form_names,
             mut complex_metric,
             mut source_facts,
             extra_maps,
@@ -28965,11 +30216,14 @@ impl CT_P {
         let mut buf = Vec::new();
         let mut projection_maps = field.as_ref().and_then(|facts| {
             facts.cursor.field_registry().map(|registry| {
-                WordProjectionSourceMaps::new(
+                let mut maps = WordProjectionSourceMaps::new(
                     registry,
                     facts.cursor.initial_field_delivery(),
                     text_facts.is_some(),
-                )
+                );
+                maps.legacy_body = facts.cursor.legacy_body.clone();
+                maps.form_names = form_names.as_ref().map(|_| Vec::new());
+                maps
             })
         });
         if let Some(maps) = &mut projection_maps {
@@ -29375,6 +30629,9 @@ impl CT_P {
                             .and_then(|value| value.parse().ok());
                         let bookmark_name = optional_word_attribute(e, b"name", &prefixes);
                         let raw = capture_element(reader, e)?;
+                        if let Some(names) = &mut form_names {
+                            names.unsupported_marker = true;
+                        }
                         bookmark_markers.push(BookmarkMarker {
                             start,
                             id,
@@ -29485,6 +30742,39 @@ impl CT_P {
                         let id = optional_word_attribute(e, b"id", &prefixes)
                             .and_then(|value| value.parse().ok());
                         let bookmark_name = optional_word_attribute(e, b"name", &prefixes);
+                        let raw = capture_empty_element(e)?;
+                        if let Some(names) = &mut form_names {
+                            match field.as_ref().and_then(|reader_facts| {
+                                let full = reader_facts.cursor.unchanged_capture_range(
+                                    reader_facts.position(reader),
+                                    event_start..reader.buffer_position(),
+                                    &raw,
+                                )?;
+                                let id = id?;
+                                let id_value =
+                                    observed_word_attribute(e, &prefixes, b"id", event_start)?;
+                                let name_value = if start {
+                                    Some(observed_word_attribute(
+                                        e,
+                                        &prefixes,
+                                        b"name",
+                                        event_start,
+                                    )?)
+                                } else {
+                                    None
+                                };
+                                Some(LegacyFormNameBookmark {
+                                    id,
+                                    id_value,
+                                    full,
+                                    name_value,
+                                    name: bookmark_name.clone(),
+                                })
+                            }) {
+                                Some(marker) => names.markers.push(marker),
+                                None => names.unsupported_marker = true,
+                            }
+                        }
                         bookmark_markers.push(BookmarkMarker {
                             start,
                             id,
@@ -29496,7 +30786,7 @@ impl CT_P {
                             word_prefixes: prefixes.to_vec(),
                             has_child_content: false,
                         });
-                        extra_xml.push((runs.len(), capture_empty_element(e)?));
+                        extra_xml.push((runs.len(), raw));
                     } else if is_word_element(name.as_ref(), b"fldSimple", &prefixes) {
                         let raw = capture_empty_element(e)?;
                         let mapped = field.as_ref().and_then(|facts| {
@@ -29677,6 +30967,9 @@ impl CT_P {
             hyperlinks: &mut hyperlinks,
             word_prefixes,
         })?;
+        if let (Some(names), Some(maps)) = (form_names, projection_maps.as_mut()) {
+            names.fields = maps.form_names.take().unwrap_or_default();
+        }
         if let (Some(output), Some(maps)) = (nested_maps, projection_maps.as_ref())
             && let (Some(controls), Some(revisions)) =
                 (&maps.retained_control_slots, &maps.retained_revision_slots)
@@ -56568,6 +57861,8 @@ mod tests {
             &[],
             &syntax.name,
             "cached",
+            false,
+            false,
         );
         admit_initial_field_capture(
             &syntax,

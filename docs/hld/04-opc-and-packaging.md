@@ -1142,6 +1142,15 @@ tolerant and writers use the fixed Word prefixes.
 
 A valid isolated legacy field admits Word's exact own-name bookmark pair at pure begin and end run boundaries. The internal start stays verbatim inside the field source and the external end stays in the paragraph. Its semantic endpoints use the actual accepted and tracked prefix counts, including preceding wrappers. Other interior markers, partial or crossing pairs, duplicate IDs, mismatched names and shared boundary content retain the untyped fallback. The sole nested exception is one total complex ordinary TIME, DATE or formula leaf in either the cached result or one direct instruction argument of an own-bookmarked FORMTEXT TextInput. The instruction variant has no extra literal operand or nested switch argument. Both parsed sources and their physical markers remain authoritative. Children in both regions, multiple or deep children, simple children, nested legacy owners and private interior owners retain the fallback. Actual source inspection excludes an unmodeled simple instruction child and private instruction content without projected display. Untouched and same-current output keeps the child source. A changed literal parent uses the existing result writer, preserving reset metadata and both bookmark markers. It retains an instruction child and removes only a result child. Canonical rebuilding with a retained own-name bookmark refuses if the original instruction identity cannot be preserved. Run-root namespace sidecars are scope metadata, not extra physical run children. Projection retains one exact paragraph namespace frame, including both marker aliases, foreign opaque names and the default namespace, without hoisting child scopes. Bindings conflicting with the shared inline validation scope or the generated `w15` types decline projection before mutation. Existing root declarations are merged once. If typed rich fragment merge makes such an identity authored and canonical ordering renumbers it, the existing whole-XML bookmark patch and reparse updates both markers. Preserved imported IDs remain outside authored renumbering.
 
+Template range copies use the current qualified field positions to
+change only the copied form name value. When the form owns a physical
+bookmark pair, its copied name follows the target chosen for that
+bookmark occurrence. Independent nonempty names use the existing
+allocator and keep an eligible unique name on the first copy. Missing
+and empty names, unmodeled metadata, and form fields outside the range
+retain their imported spelling and contents. Every actual copying and
+namespace publication step uses the existing work reservation.
+
 Bookmark source metadata retains the original marker occurrences, raw slots,
 namespace scopes and malformed or duplicate evidence. The doc-hidden
 `CT_P::current_bookmark_projection` read accessor recomputes only accepted and

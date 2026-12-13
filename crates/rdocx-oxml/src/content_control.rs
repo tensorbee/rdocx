@@ -2784,6 +2784,10 @@ impl CT_Sdt {
     ) -> Option<Self> {
         let (mut source_maps, namespace) = output;
         let (parent_facts, capture) = parent;
+        let legacy_body = parent_facts
+            .as_deref()
+            .filter(|_| owner == SdtOwner::Inline)
+            .and_then(|cursor| cursor.legacy_body.clone());
         let resource_registry = parent_facts
             .as_deref()
             .and_then(crate::document::ControlSourceCursor::field_registry);
@@ -2812,7 +2816,11 @@ impl CT_Sdt {
         };
 
         if let Some(map) = captured_map {
-            child_facts = child_facts.map(|facts| facts.bind_capture(raw, map));
+            child_facts = child_facts.map(|facts| {
+                let mut facts = facts.bind_capture(raw, map);
+                facts.legacy_body = legacy_body;
+                facts
+            });
         }
 
         let mut child_context = Some(crate::document::WordParseContext {
@@ -3977,13 +3985,13 @@ fn project_complete_inline_fields(
     content: &mut Vec<SdtContent>,
     revisions: &mut Vec<(usize, CT_Revision)>,
     inline_sources: &mut Vec<InlineRunSource>,
-    source: &[u8],
-    spans: &[Range<usize>],
+    (source, spans): (&[u8], &[Range<usize>]),
     prefixes: &[String],
     input: (
         Option<&crate::document::WordFieldInput>,
         Option<&crate::document::ParseCaptureWork<'_>>,
     ),
+    source_maps: Option<&mut crate::text::WordBlockSourceMaps>,
 ) -> Result<()> {
     let (mapped, capture) = input;
     let mut complete_candidate = false;
@@ -4045,9 +4053,13 @@ fn project_complete_inline_fields(
     let mut comments = comments
         .into_iter()
         .collect::<std::collections::BTreeMap<_, _>>();
+    let mut slots = source_maps.as_ref().map(|_| vec![None; kinds.len()]);
     let mut physical = 0usize;
     while physical < kinds.len() {
         let new_index = content.len();
+        if let Some(slots) = &mut slots {
+            slots[physical] = Some(new_index);
+        }
         match kinds[physical] {
             0 => {
                 let (run, raw_source) = runs.next().ok_or_else(|| {
@@ -4085,6 +4097,11 @@ fn project_complete_inline_fields(
                     original.raw_xml = raw_source;
                     original
                 } else {
+                    // The complete Field owns these physical child runs. Their
+                    // old run-text facts cannot address the resulting Field.
+                    if let Some(slots) = &mut slots {
+                        slots[physical] = None;
+                    }
                     InlineRunSource {
                         content_index: new_index,
                         original: run.clone(),
@@ -4132,6 +4149,9 @@ fn project_complete_inline_fields(
         return Err(OxmlError::InvalidValue(
             "inline projection left an unconsumed current/source occurrence".into(),
         ));
+    }
+    if let (Some(maps), Some(slots)) = (source_maps, slots) {
+        maps.reindex_inline_control_children(&slots);
     }
     Ok(())
 }
@@ -4403,10 +4423,10 @@ fn parse_content(
             &mut content,
             revisions,
             inline_run_sources,
-            physical_source,
-            &physical_spans,
+            (physical_source, &physical_spans),
             inherited,
             (mapped.as_ref(), capture),
+            source_maps,
         )?;
     }
     Ok(content)
