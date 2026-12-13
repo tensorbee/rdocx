@@ -229,6 +229,16 @@ preceding run, and only Main changes in the three intended saves.
 The independent 337-file receipt SHA-256 is
 `39d62d50489e63797dec7f680413032dcd7f6f75c4aadf352bc85fb2556cafcf`.
 
+The repeated paragraph with a disjoint scalar now saves and reopens
+on all three public routes. The actual Text read places that scalar
+after the Form and its bookmark. The public formatter emits TITLE,
+one and two in order. The two Form Names match their physical
+bookmarks and keep the original cached values. The rebuilt bank
+now passes 134 cases. The remaining 18 preserve exact rollback.
+Only the three intended saves change, each in `word/document.xml`
+alone. The independent 339-file receipt SHA-256 is
+`60a84f00eec806b7689711388077cf2218d3e12a125fa4b1afc79a55b5b6c0a3`.
+
 ## Test matrix
 
 | Case | Combined states | Expected discriminator | Wrong implementation rejected |
