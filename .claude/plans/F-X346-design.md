@@ -7032,3 +7032,31 @@ refusal. Keep the three earlier producer seats in the work diagnosis.
 Any new deferred assembly must keep the real range, namespace closure,
 Body and Field admission, and final charged output. The copy funding
 blocker and independent approval remain open.
+
+### Integrated provider replay and next Body import check
+
+The corrected F-X353 prefix reproduced all 27 public cases and five
+role controls exactly. The 12 text and checkbox range cases still
+refuse, and the successful dropdown case still exposes the independent
+name collision. The current progress record pins the real artifacts
+and predecessor observations.
+
+For the next bounded probe, keep one actual scoped Body Source through
+the existing read-only import and edit consumers. The repeated bytes
+currently feed the initial Body input in `field.rs`, the Body result of
+`apply_fragment_xml_edits`, and the Native drawing check after
+authoritative package assembly. At each handoff prove the actual
+operation, extent and current backing. Retain the old sticky and
+admission decisions at their reached positions, including any
+constructor allowance that depends on the physical original union.
+The actual edit publication and changed namespace closure still
+materialize and pay for their output. Preserve distinct live inputs
+used to collect companion relationships or query an earlier image.
+
+Repeat the full 27 and five-case control banks, the existing drawing
+offset and namespace controls, and the paired unscoped and old first
+error cases. Trace the first reached reservation for each of the four
+paired and unpaired text and checkbox shapes under one, two and three
+items. The current successful dropdown and exact current owned
+bookmark pairing remain separate controls. Rebind the changed Native
+identity interfaces after F-X333's implementation is available.
