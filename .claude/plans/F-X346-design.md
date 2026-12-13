@@ -7387,3 +7387,46 @@ Each exact Lower bank passes its 19 new focused controls.
 The next probe must preserve the actual capture and the original
 checked coordinate shifts before qualifying the wrapper. It does
 not carry temporary Name evidence into the later package selector.
+
+### Enclosing document wrapper and generated Body selector
+
+The enclosing wrapper pays on all three Native routes using
+the original captured 83-byte opening, complete 766-byte Body
+and 13-byte closing. The guarded prior balance is 218,942.
+One 341-byte debit produces a distinct document whose Name stays
+generated at bytes 531 through 541. The two original physical
+rows survive. Real capture refusal, an independently captured
+equal opening and existing constructor and producer errors
+retain their old outcomes.
+
+The old generated Body selector then reaches its first complete
+item copy, after the original leading gap and scope lookup.
+The first refusal needs 341 Field bytes including ten generated
+Name bytes. Allowance and emitted work both equal 9,528. All
+three APIs preserve the original package and invoke no formatter.
+This is the later ordinary selection and does not use the early
+form preparation or its retained repeat.
+
+The frozen result, exact Native run and final Lower bank SHA-256
+are `034f4a231ee4efca1b1e063ccc10a498021565afb930a40cf7b67b7d1ba24164`,
+`01688b7b68bc782736b84f4c4b37c5261f3a2f9887646602ee6b7087e56550d4`
+and `3f161617cc644055b870138490aa7fd22552dfefdbc1ddb120bd179b6c27bd88`.
+The next probe confines its offer to the actual direct paragraph.
+The following namespace close, package assembly and final repeat
+remain separate.
+
+The later generated selector's first item copy now succeeds
+through the old leading empty gap and effective scope checks.
+All three routes pay 341 of 218,601 prior units and copy the
+actual paragraph to a distinct 749-byte allocation. The existing
+ordinary close inserts no declarations, moves that allocation
+and issues a fresh publication identity. Then the real trailing
+empty selection executes. The separate ordinary package
+reservation sees [0,749,0] and still refuses with allowance and
+emitted work both at 9,869. No extra retained repeat is added.
+
+The final instrumented Native run and focused Lower run SHA-256
+are `cf3b3ed9c6f57fca2efa38d796557846e63526e52a859f72ffdd12d4e80b5878`
+and `9ff0ca7200d74638e66a1d9c1e1dfd8e5bf6cf0853735a3b8caa47d4c86fb8f4`.
+The current ordinary close follows the existing nonempty
+declaration reservation in the paired adverse case.

@@ -4926,3 +4926,26 @@ The focused current raw-owner and reader control SHA-256 is
 The next trial lends the existing reader's completion only from the
 live unchanged block. It must keep the original result if optional
 typed refresh fails.
+
+The isolated complete warm-reader trial passes the original
+installed three-removal sequence. All held, stale, reacquired
+and reopened owner checks pass. All 35 values and the original
+mixed section order remain exact. The third call confirms all
+485 copies. With the optional warm witness disabled the same
+writer confirms 104 and produces the exact earlier failed
+archive. The actual 381 warm selections cover 3,953,668 bytes
+on the existing copy. This diagnostic adds 931,926 bytes of
+frame comparisons. It uses no additional payload comparison
+or reader pass.
+
+The three-call installed semantic receipt SHA-256 is
+`ebb0b13f8a0c2f9e4ada972eda79d64164975465a18d2db7ae968035586687c5`.
+The exact ON trace SHA-256 is
+`e9f48fc80dd41760151a32cc61f9ec2ad28d995ca5397e4369295bea5279249d`.
+The focused ARM64 layout and actual old reader controls SHA-256
+are recorded together as
+`af78a08fa2ff61d00e89a28cbb75f160e79da22697bbf91446a3afe38cda03fe`.
+The block, lock slot and span proof measure 896, 128 and 120
+bytes respectively in this cut. The combined writer must bind its
+closure witness to the exact current child and frame without the
+diagnostic's freely paired input or repeated frame comparisons.
