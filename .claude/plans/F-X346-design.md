@@ -7459,3 +7459,30 @@ and `fe0fcdbec1feb9ee390330beee78581d2ac1c78a48181a86eb4ccb10bd1644ad`.
 Both focused Lower tests pass all 20 new package controls.
 The original packages and zero callback outcomes are verified.
 The later outer Body splice and publication are still unreached.
+
+The outer aggregate now pays its existing 682-byte copy on all
+three Native routes. The old full row supplies its own checked
+14,849-unit grant. The separate renamed package supplies two
+partial rows. All 682 units must be available in the 217,919-unit
+prior balance inside the same reservation. The resulting balance
+is 232,086. The generated Name exists only in the temporary ledger
+admission and remains generated in the final output maps. The
+output contains the three ordinary rows.
+
+The exact lower controls preserve the original grant at a 682-unit
+prior balance. With 681 and zero ordinary headroom the refusal
+retains all 681 and commits neither debit nor grant. The same 681
+with ample ordinary headroom follows the old successful reservation
+and earns the original grant. The focused Lower run passes 2 tests
+and 20 controls. Its receipt SHA-256 is
+`d2783a7d258585efbc08b3d19e57cfb87a749b29b733f8cedeb8f6461c3af235`.
+The exact Native run SHA-256 is
+`805e79437d35bac59887ee3daf8f7d0050d3d5cddb04434f4ce44fe3340dac14`.
+
+The first remaining refusal is the root splice after the existing
+`canonical_root_base` refresh. It sees allowance and emitted work
+both at 10,892, 682 Field bytes of demand including ten
+generated Name bytes, three eligible rows and no new original
+extent. The proof ends with the aggregate. All three public calls
+retain byte-identical packages and invoke zero formatter callbacks.
+Final publication remains unreached.

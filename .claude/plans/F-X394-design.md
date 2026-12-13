@@ -4968,3 +4968,33 @@ The source manifest SHA-256 is
 The standard release matrix and actual grouped work bounds still
 require execution. The diagnostic run supplies no timing or
 release acceptance.
+
+### Standard release preservation and the internal row gate
+
+The first standard release completed the original checks at
+43 of 44. Creative passed all 22 rows. Taylor passed the call
+checks and all semantic rows except `Table.add_row`. That row
+changed 41 values in the original section and nine original
+Boolean subtrees. It preserved the modeled reopen results.
+The exact Taylor report SHA-256 is
+`6c52aaa859ca9fd348d0cec20986bbdb05239d17088e0cc12b4619ee931e398a`.
+
+The same-artifact row test isolates the internal, ungrouped
+current opening. Without the existing scoped writer lease it
+confirms 104 of 488 rows and reproduces the failure. The internal
+opening already verifies the live child placement. Letting this
+path use the same leased comparison confirms the remaining 384
+rows. The original three-call held and reopened comparison then
+passes. The exact positive report SHA-256 is
+`fb205e4468ff394c6e9fdb9eabca7f4d6bfd7b2b7d285a72b61e8705c0fd50eb`.
+
+Five focused checks pass for the grouped writer's sorted borrowed
+property lookup. The lookup keeps each live property tied to its
+authored output position, including duplicate, missing and wrong
+QName controls. The Native control confirms an actual authored
+namespace declaration with an empty transcript. The old declaration
+check still sees that declaration. The full grouped image comparison
+remains. The exact focused log SHA-256 is
+`ac043cdb0366d7ff298d99c75e8765474995cba7172cb4be8bf8c60a44d00812`.
+A second standard release is being checked with both changes.
+Deciding work and timing measurements have yet to run.
