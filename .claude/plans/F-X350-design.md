@@ -300,3 +300,33 @@ original Field credit or installed row is present. The traced case
 index SHA-256 is
 `e1d6bf27696c1f9b673be220c932e2ef273a5e7fd07e51dfcf91f7ecf4967204`.
 Reconfirm the actual sequence once the related-owner provider lands.
+
+### Cumulative template preflight and scalar-free range
+
+The current cumulative F346 prototype reproduces all 234 prior public
+observations from the authentic related and historical Main banks.
+The output files match the earlier observations byte for byte. Both
+PAGE forms pass outside ranges and at zero items within a range.
+With existing scalar tags, both PAGE forms still refuse at one and
+three items. The 26-file receipt SHA-256 is
+`4dd21d026caa739d8ba9eb546ff1fbde434bb0642a6ccfc89094d2735090dd05`.
+
+The separate new scalar-free matrix reuses the existing PAGE XML
+and actual loop markers, removes the title and item substitutions,
+and runs each public render route at zero, one and three items. Both
+forms render at zero and remove the field. Simple PAGE also renders
+at one item as a typed Simple field, with cache 31 and exact lexical
+instruction in the saved part. Complex at one and both forms at
+three refuse and reopen the exact original ZIP. All 18 cases use
+zero callbacks. Every successful route returns zero replacements.
+The 74-file receipt SHA-256 is
+`901dc93b22b588622ca5f65d3f328f962a43d9e1c477823027a32d6a555c9a1a`.
+
+The exact current trace identifies distinct first reservations.
+Simple PAGE at three reaches the ordinary childless paragraph writer
+and refuses 68 unclassified units. Complex PAGE at one and three
+first refuses 225 unclassified units at the existing imported Body
+wrapper. The diagnostic runs reproduce all 18 public results and all
+38 archives byte for byte. The 95-file receipt SHA-256 is
+`3894af8b92a6ed4ce630b290f3a1559c2faf73c00ab8b07ae647c199856ff8d8`.
+The provider-complete claim and remaining range fixes are still due.

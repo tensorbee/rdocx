@@ -8074,6 +8074,24 @@ with one Name window unclassified. Each case restores the original
 ZIP. The paired edit public receipt SHA-256 is
 `eb32feb49932c81cd739f6c5060c1fc13d47858ab5af8a60bfc2a45a28b732c2`.
 
+Both individually selected paragraphs and namespace closes then
+complete their existing 341-unit reservation. The actual immediate
+package assembles both names and charges 341 prior units to each
+physical key. The following retained copy still refuses 682 units
+with the two Name windows absent from its reservation. All 12 routes
+restore the exact original ZIP. The receipt SHA-256 is
+`fa7e7d52b33522d049cecc47c38162f73a8881297dc3f4e9b07422767ddce47e`.
+
+The retained repeat, moved finish and Body wrapper subsequently
+complete on all 12 routes. The same typed reader observes both
+current direct Names. Both existing childless writes then pay
+their own prior costs, for 24 completed paragraph copies. The
+untouched four-piece inner aggregate refuses 682 units with both
+Name windows unclassified. The 27-case and five-case standalone
+reports match the preceding cumulative results byte for byte.
+The paired wrapper receipt SHA-256 is
+`eb81b2ccb53c870689074e7c3593ebaa7cef825dae178d49898cc0cc4a607e89`.
+
 ### Historical all-kind representative scope
 
 The unchanged historical public probes were relinked against a
