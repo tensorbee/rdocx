@@ -7430,3 +7430,32 @@ are `cf3b3ed9c6f57fca2efa38d796557846e63526e52a859f72ffdd12d4e80b5878`
 and `9ff0ca7200d74638e66a1d9c1e1dfd8e5bf6cf0853735a3b8caa47d4c86fb8f4`.
 The current ordinary close follows the existing nonempty
 declaration reservation in the paired adverse case.
+
+### Later ordinary package and enclosing repeat
+
+The later packet pays its existing [0,749,0] copy in all three
+Native routes. Both empty selections come from the same actual
+generated Body at the old item endpoints. The close uses the
+normal zero-insertion path before the package reservation. The
+packet consumes 341 of 218,260 prior units, preserves the two
+partial rows and leaves the ten Name bytes generated. Its result
+does not perform a retained repeat.
+
+The next ordinary failure is the real outer repeat aggregate.
+Its six actual scoped widths are [0,44,749,749,0,11]. The two
+paragraph packages are distinct and come from the same original
+selected Field. The first supplies one full row and the second
+supplies two partial rows around its generated Name. The aggregate
+needs 682 Field bytes including the ten Name bytes. Ordinary
+allowance and emitted work both equal 10,210. The trace measures
+217,919 prior units and the original potential grant of 14,849
+from the full row. The failed copy commits neither its debit nor
+that grant. A next offer must qualify all 682 from prior balance
+and preserve the existing grant accounting.
+
+The exact package and outer trace SHA-256 are
+`b640a140742abf52023ef87ad6ae0c11872bf1b09b40810729887a49ea5ca244`
+and `fe0fcdbec1feb9ee390330beee78581d2ac1c78a48181a86eb4ccb10bd1644ad`.
+Both focused Lower tests pass all 20 new package controls.
+The original packages and zero callback outcomes are verified.
+The later outer Body splice and publication are still unreached.

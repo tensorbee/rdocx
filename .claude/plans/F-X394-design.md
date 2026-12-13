@@ -4949,3 +4949,22 @@ The block, lock slot and span proof measure 896, 128 and 120
 bytes respectively in this cut. The combined writer must bind its
 closure witness to the exact current child and frame without the
 diagnostic's freely paired input or repeated frame comparisons.
+
+### Reconciled untimed preservation
+
+The optimized diagnostic reconciliation passed all 44 original
+Taylor and Creative rows in two installed processes. Taylor and
+Creative report SHA-256 values are
+`e9228b4e610775b5eb75e45a3fa9cd977adc29bf6afcb9f55e847f35a99aef26`
+and `fc93a5b0c13b9ca36e4ba8487a30501ee277f414e2a2cdbc814fcb3654f2eab3`.
+The independent sealed checkout runs the mandatory actual
+partition check through the ordinary append lease. Its scoped
+Native and Python check passes. The focused actual-reader
+controls reject an equal-byte foreign child and a late wrong
+tail, and retire the evidence after a real root insertion.
+The source manifest SHA-256 is
+`7581eb8ba3ceea7695ec4ce5898cd4fbe1054439d4908e7a163b6b443c88c53d`.
+
+The standard release matrix and actual grouped work bounds still
+require execution. The diagnostic run supplies no timing or
+release acceptance.
