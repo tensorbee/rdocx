@@ -40,8 +40,8 @@ regenerated, never hand-edited.
 | M22, Word depth | 12 | 12 | 0 | 0 |
 | M23, From-scratch business documents | 24 | 24 | 0 | 0 |
 | M24, Modern DOCX authoring completeness | 54 | 32 | 0 | 22 |
-| X, Cross-cutting | 451 | 425 | 8 | 14 |
-| **Total** | 782 | 707 | 8 | 63 |
+| X, Cross-cutting | 451 | 425 | 9 | 13 |
+| **Total** | 782 | 707 | 9 | 62 |
 <!-- AUTOGEN:backlog-summary END -->
 
 ## All F-IDs
@@ -925,7 +925,7 @@ HLD14 contract before adopting contributor changes.
 | F-X343 | Rebuild tables of contents, generated tables and the bibliography style in parts that start with a byte order mark | S96.1 | S | done |
 | F-X344 | Import the inline HTML emphasis that Markdown conversion writes | S96.1 | S | done |
 | F-X345 | Write ruby text in Markdown conversion | S96.2 | S | done |
-| F-X346 | Expand template ranges that hold legacy form fields | S96.2 | S | pending |
+| F-X346 | Expand template ranges that hold legacy form fields | S96.2 | S | in-progress |
 | F-X347 | Keep settings children in the Word namespace under a group that rebinds w | S96.1 | S | done |
 | F-X348 | Leave external hyperlink anchors unrenamed in template ranges and rich merge | S96.1 | S | done |
 | F-X349 | Keep no-break and soft hyphens in field result text | S96.1 | M | done |

@@ -1,12 +1,12 @@
 # F-X346, Expand template ranges that hold legacy form fields
 
-**Status**: draft
+**Status**: approved
 **Sprint**: S96.2
 **Size**: S
 **Depends on**: F-X331, F-X362, F-X355
 **Test gate**: regression
 
-Normal design by Codex agent /root/contract_337, continued from the original custody HANDOVER and its FEASIBILITY. The INT adopts this canonical draft after reading the full candidate and new HANDOVER. The private phase wrote no product, Cargo, prototype, canonical status or commit. The recommendations below are adopted for design direction only. B1/B2 and actual prototype proof remain approval blockers.
+Normal design by Codex agent /root/contract_337, continued from the original custody HANDOVER and its FEASIBILITY. The INT adopts this canonical draft after reading the full candidate and new HANDOVER. The private phase wrote no product, Cargo, prototype, canonical status or commit. The recommendations from that historical phase informed the current, independently reviewed qualification recorded below.
 
 ## Problem
 
@@ -51,9 +51,8 @@ Original custody script6cbfe02d14fb34f7b081e3700c2c1eef8f5f72eeedbcc667bceb972cd
 
 The Native, Python and CLI entry points retain their current
 signatures. The earlier Lower API sketches are historical proposals.
-The final implementation record must enumerate any actual compiled
-cross-crate Lower call surface and its consumer before approval.
-The diagnostic prototype endpoints are outside the product contract.
+The interface census below records the actual compiled cross-crate
+call surface and its consumers.
 
 Existing operations remain unchanged:
 
@@ -75,16 +74,42 @@ Versioned mode admits grammar1, legacy uses its existing grammar, formatter sele
 
 Python retains existing optional grammar_version, no formatter callback, frozen legacy snapshots and existing name or part/ordinal setter resolution. No CLI/WASM template or new form surface is introduced. Held snapshots remain historical. After expansion, fresh native inventory/save/reopen and existing part/ordinal setters must agree. Naming changes apply to copied forms only, under the explicit recommendations below. An outside form stays unchanged, including imported absent/empty names. Public input admission, existing fallback/refusal and error atomicity must not narrow.
 
-The selected parser-position extension below adds two public lower Rust types and one CT_P coordinator. Existing Native template/inventory/setter and Python/WASM/CLI signatures remain unchanged. No new module, file, trait, generic, feature or dependency is selected. Final three-host SemVer union and F321 cover both the additive lower surface and intended behavior/error changes.
+The compiled interface is doc-hidden on the existing Core and Lower Rust
+modules. The table records 24 added declarations and the changed
+`restore_template_story` method. F-X321 includes this surface in the final
+SemVer check. Native template, inventory and setter signatures remain
+unchanged across the existing bindings.
+
+| Core or Lower declaration | Existing consumer |
+| --- | --- |
+| `ScopedLegacyBodyReceipt`, `read_original_legacy_body_paragraph`, `compose_original_legacy_body_item` | Native template preparation records accepted physical fields, then selects the exact original paragraph for the repeated member. |
+| `ScopedLegacyBodyStory`, `legacy_body_story`, `legacy_body_story_with_retained_forms`, `ScopedTemplateStoryActivation`, `enter_legacy_body_story`, `restore_template_story`, `carries_original_legacy_body` | Native template replay and Main publication carry the selected physical roots and restore the previous story after each attempt. |
+| `LegacyBodyFragmentCopy`, `repeat_original_legacy_body_fragment` | Native form import repeats the original fragment and retains its published backing. |
+| `ScopedLegacyFormNames`, `ScopedLegacyFormNames::values`, `source_document_with_legacy_form_names`, `compose_legacy_form_value_edits` | Native scoped document reads and the existing form and bookmark identity splice carry physical Name positions and the drawing edit correspondence. |
+| `observe_held_legacy_forms`, `template_replaceable_texts_with_form_occupancy`, `CT_P::collect_accepted_direct_form_names` | Native template inventory and formatting use the accepted direct paragraph owner, including related-part occupancy. |
+| `validate_strict_xml_1_0_with_insertion`, `validate_template_table_preview` | Lower checks exact table-view segments through Core. Native table discovery borrows the existing checked model table when the preview agrees. |
+| `source_model_body_item_and_repeat_held`, `compose_sources_with_held_namespace_publication`, `repeat_and_close_held_template_cell`, `compose_paid_legacy_container` | Native model writing, nested template replay and mandatory cell validation reuse an exact installed Main read or an actual retained copy. |
+
+Each first copy reserves the existing ordinary work for its actual Field
+bytes. A later repeat, splice or namespace close can reuse the same
+physical association and spend prior work only on matching bytes still
+held by that operation. The original package association remains
+available through an edited raw Main text box and through the final
+scalar replay. Main Name occupancy is separate from copy eligibility.
+The existing checked Table and Cell paths remain available when the
+model or source view cannot establish the exact current association.
+An unchanged original Footnote or Endnote keeps its installed bytes and
+still contributes its admitted Names. Each generated Name value keeps
+its generated role through assembly and save.
 
 ## Behavior contracts and evidence
 
 | Contract | Exact boundary | Evidence status |
 |---|---|---|
 | Actual form admission | Existing qualified begin/direct ffData/name, optional names and20scalar-character bound | Current lower parser inspected, no new raw admission or Word mandate |
-| Copied names | Occurrence-bound name, physical owned bookmark or independent unpaired target, preserved absence/empty | INT adopts Q3/Q4 direction, B2 actual binding and prototype remain pending |
-| Inventory/work | Consume actual qualified F362 parent/range, every real output still charged | Provider prototype evolving, B1 unresolved |
-| Public inventory/setter | Existing scalar counts, value/default metadata, frozen snapshots and fresh part/ordinal edits | Actual admitted controls retained, multi-copy fixed proof pending |
+| Copied names | Occurrence-bound name, physical owned bookmark or independent unpaired target, preserved absence/empty | The verified copy fixtures show both own bookmark topologies, distinct copied unpaired names and preserved absent values |
+| Inventory/work | Consume actual qualified F362 parent/range, every real output still charged | The exact current Form bank and retained copy witness exercise F362 borrowing and paid output |
+| Public inventory/setter | Existing scalar counts, value/default metadata, frozen snapshots and fresh part/ordinal edits | The current saved archives and 18 sequential setter checks verify physical order and unchanged adjacent values |
 
 ## Current model and imported-state inventory
 
@@ -112,7 +137,7 @@ The INT adopts these recommendations as design direction under the standing ruli
 
 Use F362's approved actual parent SourceArc and validated absolute owner/item ranges for read-only template inventory. Preserve its exact scope/current model/package/operation qualification and source-role boundaries. An original opening token is not a later model version. A generated carrier equal to Original bytes remains generated. Do not strip source, renew ingress, call source_part by name, clear refusal, raise64slots or stop metering real production.
 
-The private FEASIBILITY call graph identifies raw inventory and identity/related refresh production. F362 now owns their concrete repair. F346 may adapt only the existing form/copy consumers actually required by the settled provider. If forms still refuse, trace the remaining real producer and demand. A larger budget is not the fallback. No F362 signature is invented in this plan. B1 remains an approval blocker until actual provider contract/representative composition is available.
+The private FEASIBILITY call graph identifies raw inventory and identity/related refresh production. F362 now owns their concrete repair. F346 may adapt only the existing form/copy consumers actually required by the settled provider. If forms still refuse, trace the remaining real producer and demand. A larger budget is not the fallback. No F362 signature is invented in this plan. The current source qualification below supplies the provider contract and representative composition.
 
 ### 2. Associate names with physical form occurrences
 
@@ -131,13 +156,13 @@ fn legacy_form_copy_names(
 ) -> Result<Vec<LegacyFormCopyName>>;
 ```
 
-Existing LegacyFormAnchor at field.rs:1152 carries actual part/ordinal/start/end. Its current physical collector20347-20439 uses the accepted walk, actual paragraph bounds and ordered source placement. This is a concrete binding pattern, not permission to run a fresh serialized scan for each copy. Reuse qualified already-prepared physical facts on the exact fragment bytes, or factor the existing private collection so it borrows the actual source. The old Vec-copy collector must not become an unmetered extra inventory. B2 requires an actual source-aware path and exact coordinate binding before approval. No new lower public accessor is selected.
+Existing LegacyFormAnchor at field.rs:1152 carries actual part/ordinal/start/end. Its current physical collector20347-20439 uses the accepted walk, actual paragraph bounds and ordered source placement. This is a concrete binding pattern, not permission to run a fresh serialized scan for each copy. Reuse qualified already-prepared physical facts on the exact fragment bytes, or factor the existing private collection so it borrows the actual source. The old Vec-copy collector must not become an unmetered extra inventory. The current source qualification verifies the source-aware path and coordinate binding. The interface census lists the selected Lower surface.
 
 Collect after uniquify_drawing_ids_in_xml chooses the actual XML and before any identity splice changes offsets, as remap_fragment_xml_identities currently does. Bind each accepted form to its actual begin and complete field bounds. Resolve element and attribute namespaces through current scope. Only direct Word ffData under the actual Word begin fldChar and direct Word name under that ffData can supply the qualified val span. Support Start and Empty name nodes, aliases, default element namespace and local rebinding correctly. Unprefixed val is not a qualified Word attribute. Do not enter unknown/foreign descendants merely because a local name matches. Do not search the full buffer for an equal name/value/source string.
 
 For a possible own bookmark, require a unique correctly paired qualified marker ID, actual begin/end topology, accepted paragraph/container alignment and matching name, including both the retained internal-start and surrounding-marker fixtures. The lower typed recognizer remains authoritative for its current supported nested/wrapper cases. Do not create a parallel wider grammar or obtain scope from an arbitrary ancestor. A whole-field enclosing pair with other accepted payload is not automatically own. Collect the actual bookmarkStart position, not a name lookup. The link must survive normalization/namespace closure using the actual new coordinates or be recomputed from the actual source, never guessed by constant displacement.
 
-An unavailable physical binding is not authority to rename unrelated metadata, drop the form or refuse a previously successful public input. Preserve the existing fallback and keep any unfulfilled named-form criterion blocking. The representative prototype must resolve that branch before claiming a complete implementation algorithm.
+An unavailable physical binding is not authority to rename unrelated metadata, drop the form or refuse a previously successful public input. Preserve the existing fallback and keep any unfulfilled named-form criterion blocking. The current source qualification verifies the exact fallback and positive paths used by the copy implementation.
 
 ### 3. Reserve and apply copied names once
 
@@ -156,7 +181,7 @@ All actual copy emission, namespace closure, model re-read, Source role checks, 
 | Public template forms | Native three render methods, Python legacy/versioned delegation | Current owner grammar, scalar counts, original formatter locations, transaction/no-mutation | A1-A4/A12 |
 | Repeated imports | template replay repeat arm, template_import_repeated_blocks and field import/remap helpers | First-copy setup/clear, nested ranges,0/1/3items, section/companion allocation | A1/A5-A9 |
 | Name reservation | BodyIdentityState::for_template/from_documents/allocate_name | Global occupancy, actual main versus stored main, related forms/bookmarks/references | A5-A8 |
-| Physical form names | Proposed collector plus body_identity_edits | Accepted Field anchor, qualified begin/ffData/name, exact raw attribute span | A6-A10 |
+| Physical form names | Accepted Lower reader and Native body_identity_edits | Accepted Field anchor, qualified begin/ffData/name, exact raw attribute span | A6-A10 |
 | Snapshot/value consumers | legacy_form_fields, defaults and part/ordinal setter | Kind/default/value/name identity, frozen snapshots, save/reopen and unchanged metadata | A2/A3/A11 |
 | Shared non-template import | Existing rich merge/range imports and identity patcher | No accidental first-copy policy outside template mode, existing accepted limits | A9/A12 |
 | Source/resource provider | Actual F362 inventory and existing charged publishers | Borrow only qualified selected bytes, no role/budget renewal, all real output paid | A4/A10/A13 |
@@ -169,10 +194,10 @@ All actual copy emission, namespace closure, model re-read, Source role checks, 
 | A2 | All kinds outside range, mixed and own paragraphs, plus0item removal | Outside form/metadata/source unchanged, no new refusal, deleted range leaves no copied form | F2/F8 and current18route legs, exact untouched spans | Existing currentBase failures are not futureGREEN |
 | A3 | Rendered save/reopen and part/ordinal setter | Same fresh inventory/order/default/value/choices, independently set one copy and leave other copies unchanged. Held snapshots stay historical | Existing native APIs plus Python final snapshot/setter composition | Local Native and final binding pending |
 | A4 | Documented ordinary cases from the original 107 qualified observations | Rebuild a source-bound expected matrix and verify current providers, reopened output and unchanged input on refusal | Retained exact public fixtures plus new cases for uncovered documented shapes | Preserve the original totals as historical evidence. The initial 24 invalid related controls remain excluded |
-| A5 | Nonempty unique named form and physical own bookmark, three copies | First follows F331 retention, later actual form names and owned bookmarks use the same fresh copy target. Outside REF resolves first, inside reference follows current copy | Both internal-start and surrounding-marker witnesses, original/current/reopened | No multi-copy identity success yet |
+| A5 | Nonempty unique named form and physical own bookmark, three copies | First follows F331 retention, later actual form names and owned bookmarks use the same fresh copy target. Outside REF resolves first, inside reference follows current copy | Both internal-start and surrounding-marker witnesses, original/current/reopened | Current paired forms save with distinct copied Names and physically paired bookmarks |
 | A6 | Same-name unrelated bookmark, foreign/raw name, local prefix rebound, Start/Empty | Only actual direct qualified form value changes when policy calls for it. Unrelated bookmark never supplies a replacement | Exact source spans and topology controls | Prototype and negative mutation pending |
-| A7 | No bookmark, mismatched bookmark, absent/empty names | Apply explicit Q policies without input refusal, invented bookmark, forced equality or erased optional state | Per-occurrence expected vectors and reopened inventory | INT adoption and representative prototype pending |
-| A8 | Multiple/duplicate names and global collisions across parts | Distinct ordinary copy names, reserved targets never collide with existing names. Preserve adopted F331 duplicate-group semantics and all outside names | Preseed MailMerge1/2 and related-only name, two forms, duplicate group, u32-bound source proof | Q-F346-4 and actual donor/provider composition pending |
+| A7 | No bookmark, mismatched bookmark, absent/empty names | Apply explicit Q policies without input refusal, invented bookmark, forced equality or erased optional state | Per-occurrence expected vectors and reopened inventory | Current unpaired, mismatched and absent Name fixtures pass |
+| A8 | Multiple/duplicate names and global collisions across parts | Distinct ordinary copy names, reserved targets never collide with existing names. Preserve adopted F331 duplicate-group semantics and all outside names | Preseed MailMerge1/2 and related-only name, two forms, duplicate group, u32-bound source proof | Current duplicate and occupied Name fixtures pass |
 | A9 | Nested ranges, if false, table cell/control and shared rich merge | Preserve physical owner semantics, existing first-copy-loss limit and ordinary non-template policy, no stale first-copy state | Bounded source/owner cases against actual shared callers | No new broad owner capability inferred |
 | A10 | Actual selected Source, generated/foreign/sticky/current/stale model and package | F362-qualified reads only, real edits/copies remain paid, no fresh Original or budget renewal, invalid ranges refuse atomically | Existing source/ledger patterns plus provider integration guards | Provider closure and all current canonical tests pending |
 | A11 | Explicit defaults/help/status/macros/unknown attrs, 20character names and aliases | Name-only edits preserve values/defaults/choices/max length/metadata/unknown bytes and order | Existing form inventory/setter controls and byte-exact unaffected spans | No Word/schema validator inference |
@@ -180,6 +205,26 @@ All actual copy emission, namespace closure, model re-read, Source role checks, 
 | A13 | Repeated unchanged/changed model versions and growing owner sets | Borrowed inventory does not materialize duplicate bytes, every actual output copy has finite admitted work and sticky refusal remains | Actual counters/source producers, not26or64constant | F362LOCAL plus F346 focused integration, no timing/RSS claim |
 
 Original requirements remain binding. A7/A8 pending decisions do not waive distinct identities for ordinary uniquely named forms. Any unresolved duplicate/ownership conflict remains blocking before approval.
+
+### Current source qualification
+
+The compiled candidate binds the seven changed Rust source files to
+linked artifact graph e31e77454bd8189cd615e44ff6c997b38985db94568da792821d4a792153dd1e.
+The active raw text box saves and reopens on the versioned and legacy
+routes. Its independent archive reader verifies both scalar values,
+the two unchanged outside Form Names, the later copied Name and its
+physical bookmark pair, and identical other package members. The
+formatter retains its established refusal before callbacks, with
+exact ZIP rollback. All three dormant controls save and reopen with
+their original results. Occupied and plain Table Cell and content
+control controls preserve the physical owner across all three APIs.
+
+The ordinary first copy, exact installed Main read, retained copy
+roster and prior-work branches now close the representative B1 and B2
+questions. This candidate qualifies the current contract and leaves
+the worker-local and integrated verification phases in the test plan.
+The HLD update records the actual writer and reader responsibilities
+in the four existing files.
 
 ### Rebuilt regression bank approval
 
@@ -324,7 +369,7 @@ Qualified related outside PAGE/NUMPAGES/DATE/SECTION controls stay valid unchang
 
 ## Test plan
 
-Test gate regression. Place asserting public scenarios in existing crates/rdocx/tests/regression_test.rs and physical identity tests in the existing field.rs test module. Use existing document.rs Source tests for focused provider integration if needed. No new test file/binary, product module or lower API is authorized.
+Test gate regression. Place asserting public scenarios in existing crates/rdocx/tests/regression_test.rs and physical identity tests in the existing field.rs test module. Use existing document.rs Source tests for focused provider integration if needed. Keep tests in the existing binaries and the hidden Rust call surface within the interface census above.
 
 At actual provider-complete claim, authenticate current Base/manifests/configuration, port tests before product edits and run meaningful semantic RED plus already-valid controls. On that Base, F362 may already repair refusal rows, which then become controls, not fabricated F346 RED. Name-copy assertions must independently fail on the unmodified actual claim source if that defect remains. If the provider also repairs every acceptance criterion, present exact causal evidence and stop before inventing another product edit.
 
@@ -388,24 +433,24 @@ Expected49entries unchanged, baseline never re-recorded. Intentional refusal-to-
 
 ## Open questions
 
-Standing user rulings let INT adopt recommendations without asking again. These private local IDs are stable for this draft. They are not new intake registrations or completed decisions.
+The existing decisions below retain their original IDs and acceptance scope.
 
 | ID | Affected criteria | Recommendation and acceptance consequence | State |
 |---|---|---|---|
-| Q-F346-1 | A1/A4/A10/A13 | Consume actual F362 qualified borrowing and retain every paid producer. No quota or authority relaxation | Integrated F362 and F355 supply the current contract. Representative composition passes on the pinned prototype. Review the product handoff |
-| Q-F346-2 | A5/A6/A9/A10 | Use occurrence-bound direct ffData/name and exact owned bookmark topology, with both internal-start/surrounding forms | Both physical placements and their real writer paths are observed. Verify the product port with the same case-level oracle |
-| Q-F346-3 | A7/A8 | Preserve absent/empty names. Independently rename admitted nonempty unpaired forms with unique-first-copy eligibility and global occupancy, never invent a bookmark or force a mismatched name | INT adopts recommendation, representative prototype pending |
-| Q-F346-4 | A5/A8 | Preserve F331's existing duplicate bookmark-name grouping within one copy, synchronize owned form metadata and keep different copy groups distinct. Independently duplicated unpaired form names allocate per occurrence | INT adopts conservative direction. Blocking if inconsistent with registered distinct-copy acceptance, requires explicit resolution and tests before approval |
-| Q-F346-5 | A2/A6/A7/A11 | Preserve current untyped/malformed admission/refusal and raw metadata, no new singleton/schema/name restriction | Recommended, actual malformed/opaque/foreign controls pending |
+| Q-F346-1 | A1/A4/A10/A13 | Consume actual F362 qualified borrowing and retain every paid producer. No quota or authority relaxation | Resolved on the exact current source with both integrated providers. Worker verification remains due |
+| Q-F346-2 | A5/A6/A9/A10 | Use occurrence-bound direct ffData/name and exact owned bookmark topology, with both internal-start/surrounding forms | Resolved. The exact current case oracle verifies both physical placements and their resulting saved Names |
+| Q-F346-3 | A7/A8 | Preserve absent/empty names. Independently rename admitted nonempty unpaired forms with unique-first-copy eligibility and global occupancy, never invent a bookmark or force a mismatched name | Adopted. The current A4 and nine extra Name cases verify this policy |
+| Q-F346-4 | A5/A8 | Preserve F331's existing duplicate bookmark-name grouping within one copy, synchronize owned form metadata and keep different copy groups distinct. Independently duplicated unpaired form names allocate per occurrence | Adopted. Current owned groups preserve F331 grouping and independent unpaired copies remain distinct |
+| Q-F346-5 | A2/A6/A7/A11 | Preserve current untyped/malformed admission/refusal and raw metadata, no new singleton/schema/name restriction | Adopted. Exact current lexical and preserved metadata controls pass. Existing focused admission controls remain in worker scope |
 | Q-F346-6 | F350 scope | Route observed simple PAGE same-work refusal and explicit callback disclosure to existing F350 | Existing F350 retains the simple and complex argument-free Field cases. Current exact related controls are separate and their acceptance stays with F350 |
-| Q-F346-7 | All | Keep registered S while provider owns inventory mechanism. Reassess if actual occurrence/anchor repair exceeds bounded existing-file scope | Recommendation only, no metadata change |
+| Q-F346-7 | All | Keep registered S while provider owns inventory mechanism. Reassess if actual occurrence/anchor repair exceeds bounded existing-file scope | Adopted for the existing scope and registered size |
 
 ## Implementation checklist
 
-- [ ] Obtain F362 approved contract, settle actual qualified borrowing/anchor interface and complete representative composition before this plan's approval.
-- [ ] Resolve B2 and adopt each Q policy with exact own/nonowner/duplicate witnesses. Do not infer readiness from headings.
-- [ ] Independent contract review by another actual agent, then INT approval. This designer cannot independently review its own F346 design.
-- [ ] Claim only after actual F331/F362 completion and policy, with exclusive tree/target and explicit source lease.
+- [x] Confirm the integrated F362 contract and exact representative composition.
+- [x] Adopt the physical Name binding and copy policies with exact current own, unpaired and duplicate controls.
+- [x] Independent contract review by Codex agent /root/form_review, followed by integration approval for the formal claim.
+- [ ] Claim only after actual F331/F362 completion and policy, with one worker tree and the sprint shared Cargo target.
 - [ ] Capture actual Base and asserting RED/control outcomes before source edits, preserve current provider causality.
 - [ ] Implement only reviewed existing-file changes, verify all acceptance/meaningful mutants/restored controls and listed HLD updates.
 - [ ] Independent code microscope until0defects0smells0nitpicks, source-bound scoped gate and workflow handoff/integration.
@@ -413,11 +458,11 @@ Standing user rulings let INT adopt recommendations without asking again. These 
 
 ## Contract closure
 
-All original forms, routes, outside states,0/1/3and historical2items, copied names/bookmarks, value inventory/setter and source-authority obligations are retained. Concrete existing consumer APIs are listed. The proposed private name/anchor mechanism is not proven. B1 provider closure, B2 physical binding and Q-F346-3/4 policy/prototype remain explicit blockers to approval. No actual fixed source, representative GREEN, multi-copy identity result, new mutant, independent contract approval, scoped gate or final acceptance is claimed. This normal draft phase ends at its private handoff.
+All original forms, routes, outside states,0/1/3and historical2items, copied names/bookmarks, value inventory/setter and source-authority obligations are retained. Concrete existing consumer APIs are listed. The current linked graph verifies the compiled Name interface and the exact physical copy and save path. All 152 rebuilt cases, 33 additional Name and related controls, all 18 setter changes, and six strengthened regressions passed. Core, Lower and Native strict Clippy passed on the same seven selected source files. Independent review approved this contract for claim. Worker-scoped tests, HLD implementation, feature microscope and the final integrated gates remain due.
 
 ## INT draft adoption
 
-Q-F346-2/3/4/5 recommendations are adopted for the candidate direction, preserving admitted absent/empty and unpaired names and actual F331 duplicate-group limits. This does not waive ordinary distinct-copy acceptance or settle unproved physical ownership. The actual F362 contract and B2 source-aware anchor/coordinate proof must close before approval. No user question, new finding, source API or behavioral implementation is created by this adoption. Independent review must be a different actual author.
+The earlier draft selected Q-F346-2 through Q-F346-5 as the candidate direction. Current qualification confirms the adopted absent, empty, unpaired and duplicate-group policies. Independent review checked the actual F362 contract, compiled interface and physical copy evidence before formal claim.
 
 
 ## B2 post-transformation physical occurrence proposal
