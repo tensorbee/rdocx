@@ -178,6 +178,26 @@ and reopened owners, values, names, counts and callback behavior.
 Preserve exact unchanged input on applicable refusals. The new bank
 has its own identity and acceptance record.
 
+The rebuilt related comparator has 24 independent cases from the
+retained qualified outside-PAGE Header and Footer fixtures. In each
+derived input only the bare instruction changes. PAGE, NUMPAGES,
+DATE and SECTION each remain in their original related owner while
+three separate Main values render on all public routes. The saved
+and reopened related bytes match exactly. The current candidate
+receipt SHA-256 is
+`26b07c04b2bf3279320f4afb77c9ebf62a03f8dc0a5cad86d09bcdf1b60a2201`.
+Rerun these separate comparators on the final candidate.
+
+The rebuilt Form bank has 152 cases, consisting of 80 retained
+cases and 72 new controls for documented ordinary shapes. On the
+current Dropdown prototype, 122 pass the expected contract and
+30 still refuse with exact saved ZIP rollback. Both new mixed
+outside groups pass, including the preserved outside Form beside
+a removed zero-item range. The 694-file bank receipt SHA-256 is
+`8a540e229a3dbada83fdda52eb6ff78b7fcdd15db83c1f84eebc11686ffbfa18`.
+The source-bound final runner clears prototype switches. It still
+needs the diagnostic-free product candidate and all expected rows.
+
 ## Test matrix
 
 | Case | Combined states | Expected discriminator | Wrong implementation rejected |
@@ -8135,6 +8155,16 @@ paired bank match their preceding outputs. The three-route receipt
 SHA-256 is `49377963a2919a59ecfe1a11497375096f2d20f24c3072aa6b06b3bb1858bf5f`.
 Both internal Dropdown routes still need their later installed
 paragraph handoff.
+
+The internal Dropdown now also saves and reopens on all three
+public routes, both with and without the reserved Header name.
+The original Form keeps FieldOwner. Later Forms and their own
+physical bookmarks use MailMerge1 and MailMerge2, or MailMerge2
+and MailMerge3 when the Header occupies MailMerge1. Existing
+choices, defaults, cached values and callback counts pass. The
+ordered copied Fields use their real late paragraph, Body and
+Main reservations. The latest strict receipt SHA-256 is
+`316e7f6cc398fd542115794aab215fabc81cd9058d9413fe961f59c0ac12d694`.
 
 ### Historical all-kind representative scope
 
