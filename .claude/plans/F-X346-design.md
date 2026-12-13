@@ -7136,3 +7136,49 @@ reuse the existing grammar read with the live Field through a later
 physical selection, validate the actual frozen Body operand and its
 scoped transformation, and leave the preceding copy fully incurred.
 The exact Native design and independent review remain due.
+
+### Bounded legacy Begin feasibility
+
+The fourth disposable lower prototype passed its independent assessment
+with zero defects, smells and nitpicks. It uses the existing lexical
+QName, XML 1.0 character and attribute-decoding checks only when claiming
+the known direct Begin extent. The original semantic reader still owns
+its previous permissive and error decisions. Actual live mapped fields
+of all three form kinds supported further paid copies. Correct aliases,
+explicit valid checkbox size values in both event shapes, XML whitespace,
+and an escaped less-than form name qualified. The tests retained exact
+bytes with no grant for opaque children and attributes, namespace aliases
+that duplicate an expanded attribute, an unrecognized Boolean or
+undecodable value, non-XML whitespace, raw forbidden name characters,
+the same-byte generated interruption and a shared Begin run. Retain the
+ordinary REF, wrong-owner and sticky-refusal checks. This supports the
+lower geometry only.
+
+For the separate representative Native proof, begin with the direct
+Body paragraph that already has `original_body_slot` in
+`Document::template_programs_scoped`. That slot comes from the exact
+original Source allocation and the unchanged original model paragraph.
+Require the current scoped inventory parent, independently held original
+package bytes and actual absolute paragraph range already used by
+`parse_program`. Finish the existing range selection and existing
+namespace close before the existing grammar read. The paragraph returned
+by that read supplies the live Field. Qualify only its complete directly
+owned physical Field interval as the selected parent plus a checked
+namespace-only projection. Reject missing, moved, generated, changed or
+otherwise unqualified source pieces. There is no claim for the earlier
+paragraph selection.
+
+Hold the live direct Field in the actual parsed-program owner through
+the first real subsequent selected copy. Consume it only when replay
+uses the corresponding exact actual parent and selected range. Bind the
+Field to its real current parser result, the operation, the producing
+parent and the two physical coordinate intervals. Preserve the
+existing copy ledger and owner activation rules. Later operations may
+carry only the already approved exact immutable-byte relation and
+charge each actual copy. Do not promote a derived paragraph to ordinary
+initial delivery or renew original input work. Probe the canonical
+positive and same-byte different Source or generated controls without
+changing other parser paths. Rows, cells, nested or moved sources,
+malformed and later-error precedence, form-name edits and final
+qualification remain due. The exact lower and Native interface for this
+proposal still requires independent design review before production.
