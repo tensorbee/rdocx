@@ -7911,9 +7911,26 @@ The actual namespace close guard was observed separately on
 three outside-title Text and three unpaired Checkbox routes. The
 accepted original scopes bind `p` and `w`. The refreshed scopes
 preserve both, adding the standard `mc`, `r` and `wp` bindings.
-The exact original publication, reader, geometry and budget gates
+The other original publication, reader, geometry and OPC checks
 all succeed. The first failed condition permits `mc` and `wp` in
 the added set and does not yet permit the actual standard `r`
 binding. Both public output banks match the earlier run byte for
 byte. The exact observer receipt SHA-256 is
 `f6220db986a41374b78fd4d50af37f13d7da00981c6be95f4a4d68f9613aafe9`.
+
+The separately frozen correction admits the standard `r` binding
+only when the original scope lacks it and the real refreshed
+root contains one exact writer declaration marked generated in
+both source maps. All six outside-title cases now save and reopen
+through the original public routes. Text retains its old value,
+Checkbox remains checked, and the two physical form names are
+`FieldOwner` and `MailMerge1`. Their callback counts remain 0, 0
+and 1 for v1, legacy and the formatter route. All 27 cases in
+that bank now render. The other 21 rows and the separate five
+representatives match their earlier results byte for byte.
+
+Wrong `r`, rebound original `r`, an unrelated added prefix and
+a stale original Source each preserve the old exact refusal and
+rollback. Each independent control matches all 27 preceding
+public rows. The authenticated probe receipt SHA-256 is
+`3b2857895fc5c3e470079958e8b9e0384f7528c8ba7b724c5ad84d3a8b53b7f9`.
