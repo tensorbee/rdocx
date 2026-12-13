@@ -15108,8 +15108,18 @@ impl<'a> ScopedWordOperation<'a> {
             .read_facts
             .lock()
             .expect("returned Word facts poisoned");
+        // Temporary ordinary readers refresh their maps without replacing
+        // the previously installed model's producer authority.
+        let note_installation = if metadata_failure.is_none() {
+            installed
+                .as_mut()
+                .and_then(|read| read.note_installation.take())
+        } else {
+            None
+        };
         *installed = Some(ReturnedWordRead {
             notes: reads,
+            note_installation,
             ..Default::default()
         });
         let Some(pending) = metadata_failure else {
@@ -53718,6 +53728,266 @@ mod tests {
                     );
                     assert!(operation.field_work.test_field_copy_balance() > balance);
                 }
+            }
+        }
+    }
+
+    #[test]
+    fn f353_plain_note_reads_keep_only_the_installed_producer() {
+        use crate::footnotes::CT_Footnotes;
+        use crate::text::{Field, RunContent};
+        const PART: &str = "/word/footnotes.xml";
+        const OPEN: &[u8] = br#"<w:footnotes xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">"#;
+        const CLOSE: &[u8] = b"</w:footnotes>";
+        const FIRST: &[u8] = br#"<w:footnote w:id="2"><w:p><w:fldSimple w:instr=" REF first "><w:r><w:t>one</w:t></w:r></w:fldSimple></w:p></w:footnote>"#;
+        const SECOND: &[u8] = br#"<w:footnote w:id="3"><w:p><w:fldSimple w:instr=" REF goal "><w:r><w:t>two</w:t></w:r></w:fldSimple></w:p></w:footnote>"#;
+
+        fn field(notes: &CT_Footnotes, slot: usize) -> &Field {
+            let RunContent::Field(field) = &notes.footnotes[slot].paragraphs[0].runs[0].content[0]
+            else {
+                panic!("actual direct note Field");
+            };
+            field
+        }
+
+        let xml = [OPEN, FIRST, SECOND, CLOSE].concat();
+        for (plain, typed, offer_current) in [
+            (true, false, true),
+            (true, true, true),
+            (true, false, false),
+            (true, true, false),
+            (false, true, true),
+            (false, true, false),
+        ] {
+            let mut operation =
+                super::ScopedWordOperation::with_inputs(vec![(PART, &xml)], Vec::new()).unwrap();
+            let source = operation
+                .source_part(PART, 0..xml.len(), &Default::default())
+                .unwrap();
+            let (installed, metadata) = operation
+                .source_notes_with_producer_metadata_and_work_outcome(&source)
+                .unwrap()
+                .unwrap();
+            metadata.unwrap();
+            for slot in 0..2 {
+                operation
+                    .prepare_template_field_from_read(field(&installed, slot), &source, true)
+                    .unwrap();
+            }
+            operation.enter_template_story(Some(PART));
+            let first_copy = operation
+                .compose_sources_with_retained_note_fields(
+                    &[
+                        (None, 0..0, OPEN),
+                        (Some(&source), OPEN.len()..OPEN.len() + FIRST.len(), &[]),
+                        (None, 0..0, CLOSE),
+                    ],
+                    Some((&source, &[field(&installed, 0)])),
+                )
+                .unwrap()
+                .unwrap();
+            assert_eq!(first_copy.as_bytes(), [OPEN, FIRST, CLOSE].concat());
+            assert_eq!(first_copy.copy_evidence.test_ranges().len(), 1);
+            let first_balance = operation.field_work.test_field_copy_balance();
+            assert!(first_balance > 0);
+            let temporary = match (plain, typed) {
+                (true, false) => operation.source_notes(&source).unwrap(),
+                (true, true) => operation
+                    .source_notes_with_work_outcome(&source)
+                    .unwrap()
+                    .unwrap(),
+                (false, _) => {
+                    let (new, metadata) = operation
+                        .source_notes_with_producer_metadata_and_work_outcome(&source)
+                        .unwrap()
+                        .unwrap();
+                    metadata.unwrap();
+                    new
+                }
+            };
+            assert_eq!(temporary.footnotes.len(), 2);
+            assert!(!std::ptr::eq(field(&temporary, 1), field(&installed, 1)));
+            let offered = if offer_current == plain {
+                &installed
+            } else {
+                &temporary
+            };
+            let second_start = OPEN.len() + FIRST.len();
+            let second = operation
+                .compose_sources_with_retained_note_fields(
+                    &[
+                        (None, 0..0, OPEN),
+                        (
+                            Some(&source),
+                            second_start..second_start + SECOND.len(),
+                            &[],
+                        ),
+                        (None, 0..0, CLOSE),
+                    ],
+                    Some((&source, &[field(offered, 1)])),
+                )
+                .unwrap()
+                .unwrap();
+            assert_eq!(second.as_bytes(), [OPEN, SECOND, CLOSE].concat());
+            assert_ne!(second.as_bytes().as_ptr(), first_copy.as_bytes().as_ptr());
+            assert_eq!(
+                second.copy_evidence.test_ranges().len(),
+                usize::from(offer_current),
+                "plain={plain}, typed={typed}, actual current offer={offer_current}"
+            );
+            let balance = operation.field_work.test_field_copy_balance();
+            if offer_current {
+                assert!(balance > first_balance);
+            } else {
+                assert_eq!(balance, first_balance);
+            }
+            let renames =
+                std::collections::BTreeMap::from([("goal".to_owned(), "longer_goal".to_owned())]);
+            let rewritten = operation
+                .rewrite_reference_source(second, &renames, &[])
+                .unwrap()
+                .unwrap();
+            let expected = String::from_utf8([OPEN, SECOND, CLOSE].concat())
+                .unwrap()
+                .replace(" REF goal ", " REF longer_goal ");
+            assert_eq!(rewritten.as_bytes(), expected.as_bytes());
+            if offer_current {
+                assert!(operation.field_work.test_field_copy_balance() > balance);
+            } else {
+                assert_eq!(operation.field_work.test_field_copy_balance(), balance);
+            }
+        }
+    }
+
+    #[test]
+    fn f353_structural_note_copy_earns_with_ordinary_work_before_story_activation() {
+        use crate::text::RunContent;
+        const PART: &str = "/word/footnotes.xml";
+        const WRONG: &str = "/word/unrelated.xml";
+        const XML: &[u8] = br#"<w:footnotes xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:footnote w:id="2"><w:p><w:fldSimple w:instr=" REF anchor "><w:r><w:t>old</w:t></w:r></w:fldSimple></w:p></w:footnote></w:footnotes>"#;
+        const RUN: &[u8] = b"<w:r><w:t>old</w:t></w:r>";
+        const OPEN: &[u8] =
+            br#"<w:p xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">"#;
+        const CLOSE: &[u8] = b"</w:p>";
+        const OTHER: &[u8] =
+            br#"<w:p xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"/>"#;
+        const REFUSAL: &str = "normalized result exceeds its preflight source work";
+
+        for (first, later, first_needs_credit) in [
+            (None, Some(PART), false),
+            (Some(WRONG), Some(PART), false),
+            (Some(PART), Some(PART), false),
+            (Some(PART), None, false),
+            (Some(PART), Some(WRONG), false),
+            (None, Some(PART), true),
+            (Some(WRONG), Some(PART), true),
+            (Some(PART), Some(PART), true),
+        ] {
+            let mut operation = super::ScopedWordOperation::with_inputs(
+                vec![(PART, XML), (WRONG, OTHER)],
+                Vec::new(),
+            )
+            .unwrap();
+            let source = operation
+                .source_part(PART, 0..XML.len(), &Default::default())
+                .unwrap();
+            let (notes, metadata) = operation
+                .source_notes_with_producer_metadata_and_work_outcome(&source)
+                .unwrap()
+                .unwrap();
+            metadata.unwrap();
+            let RunContent::Field(field) = &notes.footnotes[0].paragraphs[0].runs[0].content[0]
+            else {
+                panic!("the actual returned note Field");
+            };
+            operation
+                .prepare_template_field_from_read(field, &source, true)
+                .unwrap();
+            let owner = source.current_publication().fields[0].clone();
+            let start = XML.windows(RUN.len()).position(|part| part == RUN).unwrap();
+            let run = start..start + RUN.len();
+            assert!(owner.start < run.start && run.end < owner.end);
+
+            operation.enter_template_story(first);
+            if first_needs_credit {
+                let (allowance, emitted, _) = operation.field_work.test_field_output();
+                operation
+                    .source_imported_field_xml(
+                        &source,
+                        owner.clone(),
+                        &"x".repeat(allowance - emitted),
+                        false,
+                    )
+                    .unwrap();
+            }
+            let before = operation.field_work.test_field_output();
+            let first_copy = operation
+                .compose_sources_with_retained_note_fields(
+                    &[(Some(&source), 0..XML.len(), &[])],
+                    Some((&source, &[field])),
+                )
+                .unwrap();
+            if first_needs_credit && first != Some(PART) {
+                assert!(
+                    matches!(first_copy, Err(crate::OxmlError::InvalidValue(message)) if message == REFUSAL)
+                );
+                assert_eq!(
+                    operation.field_work.test_field_output(),
+                    (before.0, before.1, true)
+                );
+                assert_eq!(operation.field_work.test_field_copy_balance(), 0);
+                continue;
+            }
+            let copied = first_copy.expect("the first actual copy has valid Field proof");
+            let first_spent = if first_needs_credit { owner.len() } else { 0 };
+            let balance = 18_675 - first_spent;
+            assert_eq!(copied.as_bytes(), XML);
+            assert_ne!(copied.as_bytes().as_ptr(), source.as_bytes().as_ptr());
+            assert_eq!(
+                copied.copy_evidence.test_ranges(),
+                std::slice::from_ref(&owner)
+            );
+            assert_eq!(
+                operation.field_work.test_field_output(),
+                (before.0 + first_spent, before.1 + owner.len(), false)
+            );
+            assert_eq!(operation.field_work.test_field_copy_balance(), balance);
+
+            let (allowance, emitted, _) = operation.field_work.test_field_output();
+            operation
+                .source_imported_field_xml(&copied, owner, &"x".repeat(allowance - emitted), false)
+                .unwrap();
+            operation.enter_template_story(later);
+            let before = operation.field_work.test_field_output();
+            let partial = operation
+                .compose_sources_with_retained_note_fields(
+                    &[
+                        (None, 0..0, OPEN),
+                        (Some(&copied), run, &[]),
+                        (None, 0..0, CLOSE),
+                    ],
+                    None,
+                )
+                .unwrap();
+            if later == Some(PART) {
+                assert_eq!(partial.unwrap().as_bytes(), [OPEN, RUN, CLOSE].concat());
+                assert_eq!(
+                    operation.field_work.test_field_output(),
+                    (before.0 + RUN.len(), before.1 + RUN.len(), false)
+                );
+                assert_eq!(
+                    operation.field_work.test_field_copy_balance(),
+                    balance - RUN.len()
+                );
+            } else {
+                assert!(
+                    matches!(partial, Err(crate::OxmlError::InvalidValue(message)) if message == REFUSAL)
+                );
+                assert_eq!(
+                    operation.field_work.test_field_output(),
+                    (before.0, before.1, true)
+                );
+                assert_eq!(operation.field_work.test_field_copy_balance(), balance);
             }
         }
     }

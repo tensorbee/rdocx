@@ -7070,101 +7070,95 @@ impl WordOperationWork {
             )));
         }
         let active = output.active_original_part;
-        evidence.rows.retain(|row| {
-            row.installed
-                || active.is_some_and(|part| {
-                    row.facts
-                        .key
-                        .physical
-                        .iter()
-                        .all(|(owner, _, _)| *owner == part)
-                })
-        });
         let mut changes = Vec::<CopyBalanceChange>::new();
         let mut owners = std::collections::HashMap::<&OriginalFieldKey, usize>::new();
         let mut segments = Vec::<(usize, usize, usize)>::new();
         let mut unknown = bytes;
         let mut fault = evidence.pending;
-        if let Some(part) = output.active_original_part {
-            evidence
-                .rows
-                .sort_unstable_by_key(|row| (row.output.start, row.output.end));
-            let mut previous = 0;
-            for (index, row) in evidence.rows.iter().enumerate() {
-                if fault.is_some() {
-                    break;
-                }
-                let key = &row.facts.key;
-                let overlaps_previous = row.output.start < previous;
-                previous = previous.max(row.output.end);
-                if row.output.is_empty()
-                    || overlaps_previous
-                    || evidence
-                        .rows
-                        .get(index + 1)
-                        .is_some_and(|next| next.output.start < row.output.end)
-                    || !key.physical.iter().all(|(owner, _, _)| *owner == part)
-                    || !fields
-                        .get(fields.partition_point(|field| field.end <= row.output.start))
-                        .is_some_and(|field| {
-                            field.start <= row.output.start && row.output.end <= field.end
-                        })
+        evidence
+            .rows
+            .sort_unstable_by_key(|row| (row.output.start, row.output.end));
+        let mut previous = 0;
+        for (index, row) in evidence.rows.iter().enumerate() {
+            if fault.is_some() {
+                break;
+            }
+            let key = &row.facts.key;
+            let overlaps_previous = row.output.start < previous;
+            previous = previous.max(row.output.end);
+            if row.output.is_empty()
+                || overlaps_previous
+                || evidence
+                    .rows
+                    .get(index + 1)
+                    .is_some_and(|next| next.output.start < row.output.end)
+                || !fields
+                    .get(fields.partition_point(|field| field.end <= row.output.start))
+                    .is_some_and(|field| {
+                        field.start <= row.output.start && row.output.end <= field.end
+                    })
+            {
+                continue;
+            }
+            let grant = if row.offset == 0 && row.output.len() == row.full_len {
+                row.contribution.expect("measured Field image")
+            } else {
+                0
+            };
+            let can_spend =
+                active.is_some_and(|part| key.physical.iter().all(|(owner, _, _)| *owner == part));
+            if !can_spend && grant == 0 {
+                continue;
+            }
+            // Inactive keys still earn from a completed copy. Their demand
+            // stays in ordinary work and the segment only installs proof.
+            let demand = if can_spend { row.output.len() } else { 0 };
+            let Some(rest) = unknown.checked_sub(demand) else {
+                fault = Some(ProducerMetadataFailure::Size);
+                break;
+            };
+            // Stage one balance per owner and keep each demand in actual
+            // physical order. A repeated occurrence can earn again.
+            let owner = if let Some(&index) = owners.get(key) {
+                index
+            } else {
+                let mut physical = Vec::new();
+                if changes.try_reserve(1).is_err()
+                    || owners.try_reserve(1).is_err()
+                    || physical.try_reserve_exact(key.physical.len()).is_err()
                 {
-                    continue;
-                }
-                let Some(rest) = unknown.checked_sub(row.output.len()) else {
-                    fault = Some(ProducerMetadataFailure::Size);
-                    break;
-                };
-                let grant = if row.offset == 0 && row.output.len() == row.full_len {
-                    row.contribution.expect("measured Field image")
-                } else {
-                    0
-                };
-                // Stage one balance per owner and keep each demand in actual
-                // physical order. A repeated occurrence can earn again.
-                let owner = if let Some(&index) = owners.get(key) {
-                    index
-                } else {
-                    let mut physical = Vec::new();
-                    if changes.try_reserve(1).is_err()
-                        || owners.try_reserve(1).is_err()
-                        || physical.try_reserve_exact(key.physical.len()).is_err()
-                    {
-                        fault = Some(ProducerMetadataFailure::Allocation);
-                        break;
-                    }
-                    physical.extend_from_slice(&key.physical);
-                    let balance = output.field_copy_balances.get(key).copied().unwrap_or(0);
-                    changes.push(CopyBalanceChange {
-                        key: OriginalFieldKey {
-                            physical,
-                            marker: key.marker,
-                        },
-                        before: balance,
-                        earned: 0,
-                        remaining: 0,
-                    });
-                    let index = changes.len() - 1;
-                    owners.insert(key, index);
-                    index
-                };
-                let change = &mut changes[owner];
-                let earned = change.earned.checked_add(grant);
-                let Some(earned) =
-                    earned.filter(|earned| change.before.checked_add(*earned).is_some())
-                else {
-                    fault = Some(ProducerMetadataFailure::Size);
-                    break;
-                };
-                if segments.try_reserve(1).is_err() {
                     fault = Some(ProducerMetadataFailure::Allocation);
                     break;
                 }
-                change.earned = earned;
-                segments.push((index, owner, row.output.len()));
-                unknown = rest;
+                physical.extend_from_slice(&key.physical);
+                let balance = output.field_copy_balances.get(key).copied().unwrap_or(0);
+                changes.push(CopyBalanceChange {
+                    key: OriginalFieldKey {
+                        physical,
+                        marker: key.marker,
+                    },
+                    before: balance,
+                    earned: 0,
+                    remaining: 0,
+                });
+                let index = changes.len() - 1;
+                owners.insert(key, index);
+                index
+            };
+            let change = &mut changes[owner];
+            let earned = change.earned.checked_add(grant);
+            let Some(earned) = earned.filter(|earned| change.before.checked_add(*earned).is_some())
+            else {
+                fault = Some(ProducerMetadataFailure::Size);
+                break;
+            };
+            if segments.try_reserve(1).is_err() {
+                fault = Some(ProducerMetadataFailure::Allocation);
+                break;
             }
+            change.earned = earned;
+            segments.push((index, owner, demand));
+            unknown = rest;
         }
         drop(owners);
         if fault.is_none() {
@@ -7225,6 +7219,7 @@ impl WordOperationWork {
                 Err(failure.into_error().into())
             }
             SourceCopyReservation::OldAlreadyReserved(None) => {
+                evidence.rows.retain(|row| row.installed);
                 fill();
                 Ok(())
             }

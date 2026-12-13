@@ -4119,10 +4119,14 @@ read, its completed immutable output can carry proof for the copied ranges.
 A later scoped copy uses that output's actual selected intervals. A move or
 sharing the buffer preserves the proof for those bytes and earns no work.
 An edit emitted from a Field model needs its own current writer relation.
+A temporary read of the same note source refreshes ordinary read facts
+while preserving the installed producer's identity. A later producer
+read renews that identity on success and retires it on metadata failure.
 
-A completed qualifying copy adds work for its original Field key. The
-reservation pays unknown demand from the ordinary budget first. It can
-then spend credit from each byte's original key under the active story.
+A completed qualifying copy adds work for its original Field key, even
+before story activation. The reservation pays unknown demand and demand
+outside the active original story from the ordinary budget first. It can
+then spend credit for each byte's original key within the active story.
 Credit spent in a reservation becomes allowance and demand in the same
 transaction. The actual destination is reserved before the transaction and
 filled under the work lock. The shared bookmark recipe can also derive a
