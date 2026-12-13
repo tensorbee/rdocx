@@ -7182,3 +7182,45 @@ changing other parser paths. Rows, cells, nested or moved sources,
 malformed and later-error precedence, form-name edits and final
 qualification remain due. The exact lower and Native interface for this
 proposal still requires independent design review before production.
+
+### Measured Body funding through actual publication
+
+The bounded FORMTEXT prototype reuses the admitted original paragraph
+read and the exact Field within its real returned publication. It
+retains the original selected geometry through the old preliminary
+copies. At the first real paid import repeat, ordinary work pays for
+the exact Field copy before its new row can be spent. Subsequent
+copies use the Field slice from that first immutable paid output and
+are charged again. The selection and publication windows admit only
+the exact selected facts. The final publisher validates the actual
+reacquired Body parent and scanned range after its old internal flush.
+
+The exact V16 successor passed build, strict Clippy and four lower
+controls and matched all 95 pinned Native observations. All 18
+repeated FORMTEXT successes at one, two and three items save and
+reopen. All 27 reached refusals leave the source package unchanged.
+The lower controls distinguish an ordinary headroom shortfall of one
+byte, the same-byte independent original while the receipt is live,
+one mint plus subsequent paid copies, and an unrelated installed form
+in the same Body. The guarded post-flush equal-byte substitution
+refuses before callbacks. Disabling only that guard restores the six
+otherwise successful observations and their original callback order.
+The independent V16 audit reported zero defects, smells and nitpicks
+for this bounded funding prototype.
+
+The Native bank SHA-256 is
+`04bfcfc91a5e99632e53bfe70fe0ce4f23ef50e51b7d6ac32f7d617bf365b9cc`.
+The lower bank SHA-256 is
+`f8010b88e607416898a704355313a5ea7d49cf94aaef3d9cc20383b8d4fdd223`.
+The guarded and relaxed diagnostic logs are
+`5bd526089e9aeeb164934e31d57fd89ba3e03ab7920bf194ea12723b28c2695f`
+and
+`a39745be01f6e7a733a7dffac6ce1bcc016e4362fc5d2f08bb790004eb74f680`.
+
+This covers the admitted direct singleton FORMTEXT route. Multiple
+Fields, cells, nested and other form kinds still need their actual
+control bank. Name ownership remains a separate qualification on
+the real accepted pre-edit fragment read, splice and post-edit read.
+Do not install complete paid-image proof because a renamed form
+reopens successfully. The name-only experiment keeps the original
+charged producers and the full design remains draft.

@@ -4693,3 +4693,36 @@ requires eliminating repeated marked-property search and qualifying
 the actual comparison and movement extents independently of the
 namespace classification. No deciding timing or threshold selection
 follows from the installed artifacts above.
+
+### Plain Cell and positional insert writers
+
+The first public Taylor save after each original edit uses the
+existing plain writer. Both retain the real opening lexical rows.
+The observed pre-fix writer offered no lexical assembly. Its actual
+namespace replay had zero targets and zero shells.
+
+The same-slot Cell.text prototype keeps the old plain writer and
+requires the exact opening package Arc. Its actual wrapped-child
+namespace pass confirms the completed opaque partition. The existing
+zero-target copy preserves the selected untouched values. One and
+three original Cell calls produce the same verified package with no
+untouched subtree differences, correct held and reopened owners and
+an exact re-save. All other 84 member images match the first failed
+package. The three-call receipt SHA-256 is
+`5d5b9084cac37ecb28d27b307bfd044e3f51909115ad51ab027eaf46b38df57f`.
+
+The separate positional prototype records the actual changed slot at
+each insert while keeping the admitted opening owner and coordinates.
+Its final writer checks the current position, exact receiver and
+actual unchanged namespace frame. Both one and three original Taylor
+inserts pass the saved subtree, section order, held handle and
+reopened owner checks. The reached plain writer confirms 489 and 491
+child copies respectively. The focused real controls decline a
+duplicate owner allocation, unwitnessed swap and late frame change.
+The first-call package differs from its prior failed package only in
+the 35 restored value ranges, with all other members exact.
+
+The four staged paths still need their first-publication and reopen
+proofs. Keep actual comment reconciliation, checked replacements,
+note allocation and first-error order. The profiles above provide
+scope and preservation evidence only. Deciding timing remains due.
