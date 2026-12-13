@@ -1650,3 +1650,21 @@ Python equivalence. The rich-removal receipt SHA-256 is
 `58219b9aa3951073cef5f35142a06da7b6640087bd018adc49ec42789865b0f2`.
 Final source equivalence and all deciding memory measurements
 remain due.
+
+### Real Taylor removal on the earlier composed source
+
+Nine Native policy processes now exercise the actual removal
+of direct slot 226 from the original Taylor document. Each
+success saves and reopens the exact historical 85-member ZIP.
+Each forced late reopen returns the original entry-count error
+and preserves the caller's package and adjacent owners. Normal,
+RecordPartBytes, NamespaceFacts and ChildRead each reuse 391
+children. The omitted writer paths perform their real fallback
+with zero cached child appends. When a mode creates the temporary
+backing and roster, both expire after success and failure. The
+earlier diagnostic's unconditional reuse assertion remains in
+the failed receipt. The selected results across both diagnostic
+builds have receipt SHA-256
+`4e00a4bdc51e9b533570abab97eb52a5f4dbd2add9679eb5f1d5114b56324a21`.
+The PythonAll policy here executes from Native. Installed
+Python and final-source memory qualification remain open.
