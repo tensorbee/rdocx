@@ -8092,6 +8092,24 @@ reports match the preceding cumulative results byte for byte.
 The paired wrapper receipt SHA-256 is
 `eb81b2ccb53c870689074e7c3593ebaa7cef825dae178d49898cc0cc4a607e89`.
 
+The exact paired candidate next completes both literal and dynamic
+renders with two and three copies across the three public APIs.
+All 12 outputs save and reopen with distinct Form Names in exact
+bookmark order, expected titles and caches, and the original
+formatter calls. Two independent clients produce identical results.
+The original 27-case and five-case public outputs also match.
+The paired strict receipt SHA-256 is
+`af331b103ed5bc3eb7fbb872091e9ff4835413abc37c91b25d7aeed9212c177c`.
+
+A separate new mixed control replaces the optional second Form
+Name with an admitted empty value while retaining both bookmarks.
+All 12 renders save and reopen with the empty peer Names preserved
+and the first Form synchronized with its own bookmark. The receipt
+SHA-256 is `72635b8601f2b04e9779514bd4ad09a84e3ce4c472b2ed4c7808a58507ee57b2`.
+The same-paragraph, duplicate unpaired, form-only occupancy and
+same-paragraph scalar inputs still refuse on the separate 24-case
+bank. The three internal-marker refusals remain unchanged.
+
 ### Historical all-kind representative scope
 
 The unchanged historical public probes were relinked against a
