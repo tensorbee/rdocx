@@ -7508,3 +7508,37 @@ Its old packet widths are [392,1570,13], and the current
 program and installed Source share the same active scoped parent.
 Ordinary allowance and emitted work are both 11,574. The original
 document remains exact, with zero formatter callbacks.
+
+### Installed scalar replay and the next Body splice
+
+The final structural composition now pays through all three
+Native entry points. The real declaration helper keeps the same
+buffer and the existing reader installs its exact Source and OPC
+part. The formatter executes one title callback before the real
+scalar replay. Its explicit refusal occurs before any scalar
+selection, gap copy or aggregate. The installed childless copy
+qualifies the actual renamed Field after that independent accepted
+read and pays 341. Its ordinary rebind changes only the publication.
+
+The scalar aggregate now pays all 682 from prior balance through
+the original eight ordered operands. The four zero-width operands
+use distinct actual publications and distinct original cuts. The
+old first full Field grants 14,849. The actual prior 274,587
+becomes 288,754. The longer formatter still pays exactly 682.
+Adequate ordinary headroom uses the original reservation without
+an optional offer, even with high prior credit. One through nine
+ordinary units keep the original refusal. The Lower bank passes
+both tests and all 23 new aggregate controls. Its log SHA-256 is
+`bb5aae438348431ecc09009f4e92ea3400462f0f9b6a0f343aafa93ae97600bd`.
+The final Native original and longer logs SHA-256 are
+`6509d3ceec83de7bdcff259f8f3b395a330a06cb28c864fae02002918b47241e`
+and `1b3acb73eeb56c56cabc114937ef34a4ada4163906c976172a87c1fe881d1110`.
+
+The next ordinary Body splice sees [8,1881,9], or [8,1895,9]
+with the longer formatter. Both old tag slices use the actual
+installed post-structural parent. Both are generated and carry
+zero namespace extents and zero physical original pieces.
+The complete aggregate is a separate immutable publication.
+The first untouched refusal still sees 682 Field bytes of demand,
+ten unknown Name bytes, and ordinary allowance and emission
+both at 13,620. The public document remains byte-identical.
