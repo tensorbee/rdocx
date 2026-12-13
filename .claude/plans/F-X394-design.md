@@ -5318,7 +5318,36 @@ changed input and the optional receipt declines. The prior positive,
 inner range, namespace insertion and receiving-alias controls pass.
 The focused GREEN receipt SHA-256 is
 `d68b52ef9505179143ad120313bae11e08f9a2221f0e6a97acbabc222f81961d`.
-The real Taylor path is still under qualification on that repair.
+The three actual Taylor edits with that repair each match their
+prior writer range before one optional correction. They retain
+875, 1,495 and 1,159 bytes respectively for the one changed
+paragraph. The final package saves and reopens with all 35
+authored Boolean values, section order and note content. The full
+ZIP matches the prior reference byte for byte. The native trace
+receipt SHA-256 is
+`e57a2962d00628c0cde13b4fe6be2b4bc0089b402ec0bfb63ea9f5914415b77b`.
+The installed 44-row result applies to the preceding sealed build.
+
+### Current comparison and work-count entry points
+
+The production comparison uses the `saves_as` staging closure and
+`staged_current_output`. The named `saved_package` helper is now
+test-only. Each comparison side keeps its own `RootGroupCopyCarry`.
+The authored-model reparse still occurs only in the existing full
+drawing-ID fallback, after the original parse-byte charge. The
+direct Body paragraph reads captured properties through
+`parse_scoped_ppr_with_property_sources` and then
+`from_xml_with_property_sources`. The numeric input and handback
+must follow that path to the existing Started and Empty tab reads.
+The draft's earlier Styles-only entry points do not reach it.
+
+The ordinary debug Lower writer, parse and clone windows remain
+available. The existing Native window is test-only. B4 still needs
+its specified ordinary debug access, the actual two successful ZIP
+cursor completions, the new work counters, and the separately
+seeded ten-row binding reference. The current preservation probes
+do not supply those observations. The latency rule remains undecided
+and performance work remains open.
 
 The typed Native run also passes all three actual Taylor
 paragraph replacements and the real late failure. Every saved
