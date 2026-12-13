@@ -4507,3 +4507,40 @@ namespace observation, forced optional failure and the existing
 mandatory error controls. Record actual added work and both complete
 output comparisons. The installed ordinary release qualification of
 the full original subject and the later acceptance timing remain due.
+
+### Checked ordinary row and retained splice paths
+
+The debug correctness candidate on product source `96040737c` ran the
+actual Native Taylor row-add and XML replacement. Both the first save and
+the reopened save matched all 85 independently qualified corrected package
+parts for each operation. The canonical section writer retained its grouped
+references. Each correction moved 168,038 existing bytes and rotated 98.
+The row path handled zero retained namespace records. The replacement
+relocated 239 records from its actual retained read. The checked candidate
+patch is `dd109d2bf54bfbdde1711e55940429caa113349bd2fcd912e983e9ced2fe942b`.
+The existing progress record identifies both package receipts and subjects.
+
+The row takes the existing unobserved canonical item writer and the real
+plain namespace replay with zero targets and zero shell targets. The
+replacement takes the existing retained setter fallback with the actual
+copied prefix and suffix. The first row run reached an earlier pass with
+no correction and the known incorrect main part. The corrected row carried
+the writer output through the separate plain replay branch.
+
+For the next correctness candidate, bind each lower emitted item receipt
+to the same opaque immutable item bytes. The Native block cache checks its
+current weak child owner, live slot and exact block allocation before the
+existing assembler copies that item. The actual owned part keeps the copied
+item facts through the existing zero-target copy or the retained splice.
+The actual root-declaration producers may forward checked insertion
+positions inside the assembled root. A substituted writer image or
+unqualified position ends the optional evidence. The final retained cut
+uses its own successful existing read and namespace result. Observe the
+paragraph delimiter positions at the existing parser events and stage
+all required range checks before changing the output.
+
+The production transport still requires exact interface selection and
+independent contract review. The debug candidate's editable coordinate
+interface and extra paragraph opening reads are prototype artifacts.
+Finish the original installed release operations and record bounded work
+before the quiet timing reference and latency policy.
