@@ -7949,6 +7949,24 @@ opening comes from the existing capture writer. The untouched
 next-writer trace SHA-256 is
 `eead2cb0d9200476949f85edb2b490c1e9c000ad3ad5246e164aac7ef1f7ad68`.
 
+The generated wrapper now completes its 682-unit reservation
+on all six Native routes. It binds the exact emitted opening
+to the live Body in one sealed input. The two keys pay from
+prior balances before the existing peer grant. All 13 direct
+Lower cases pass. The controls reject an earlier equal opening
+from the same operation, a foreign capture, a modified opening,
+and detached or wrong Body geometry. The ample case follows
+the old ordinary reservation. The exact receipt SHA-256 is
+`5636c120cf6517ff3c9bbfdae0f7a7819533194837ea4c7dc5ef97dc1c6fd0e1`.
+
+The next old copy selects the first direct paragraph at
+`91..840` from the fresh 1,611-byte wrapper. After the actual
+zero selection, its copy refuses 341 units with 10 unclassified.
+The earlier inventory has already typed the 341-byte Field.
+The next writer has no Name coordinate from that read. The
+separate trace SHA-256 is
+`596308b172c80cd454322613d6ab9751fa437409c142e5c3c77b6a8b3ef706e3`.
+
 ### Historical all-kind representative scope
 
 The unchanged historical public probes were relinked against a
