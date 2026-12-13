@@ -8039,6 +8039,24 @@ after reopen. The dynamic formatter route calls the formatter once.
 The literal routes call it zero times. Successful rendered save and
 reopen remain due.
 
+The next candidate completes all 18 renamed childless copies in the
+same 12-case matrix. It uses the installed Main read and exact parsed
+Form at each physical paragraph. Its functional receipt SHA-256 is
+`ffa438584f8b87d00852d2ceddc054a733853d85261021745a827147e8e0806f`.
+The following candidate completes the late aggregate and Body splice
+on all 12 routes. Six literal cases now save and reopen, retaining the
+expected four or six cache values and copied bookmark names. The
+second Form Name still repeats its original value in later copies.
+The six dynamic cases still refuse at the final Main publication and
+restore the exact original ZIP. The public result receipt SHA-256 is
+`e3e259a550e3d38740f37f91240e7222b07d2713634013586f1a91e3ad5ce727`.
+
+The real copied Form reader reports both accepted physical Name
+ranges. The existing Native edit loop returns after the first Name
+even though the bookmark edits already include both correct values.
+The copy writer must carry both exact edits and preserve the
+matching Names and bookmarks through save and reopen.
+
 ### Historical all-kind representative scope
 
 The unchanged historical public probes were relinked against a

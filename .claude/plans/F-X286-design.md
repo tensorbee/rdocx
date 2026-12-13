@@ -1695,3 +1695,13 @@ The 38-file functional receipt SHA-256 is
 `668736e5e5952b8ed673ccace27846e7343cd170312e2478e7669d9e6e0e4331`.
 The existing late refusal remains covered by the separate Native
 test. Final-source equivalence and memory qualification remain due.
+
+The same installed wheel then exercises the other 31 selectors in
+62 new processes. Every selector passes the exact Taylor archive
+and ordinary rollback checks. All 85 ZIP members and reopened Note
+IDs match the two prior results and Native reference. Startup masks
+agree for all selectors, including 29 endpoints for NativeAll and
+30 for PythonAll. The 179-file receipt SHA-256 is
+`bc0ba18292370b6fc7b18b19960e6d01ce90dcaaf20dd3f0f4ce8e0ec0fdd40e`.
+These results qualify the 33 configured selectors on this fixture.
+Final-source memory runs and mechanism-specific checks remain due.
