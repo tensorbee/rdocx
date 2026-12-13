@@ -4998,3 +4998,29 @@ remains. The exact focused log SHA-256 is
 `ac043cdb0366d7ff298d99c75e8765474995cba7172cb4be8bf8c60a44d00812`.
 A second standard release is being checked with both changes.
 Deciding work and timing measurements have yet to run.
+
+The row-fixed standard release with the borrowed property index
+passes the complete original matrix. Both installed processes
+exit zero. Taylor and Creative report hashes exactly match the
+previously complete diagnostic reports. The standard wheel
+SHA-256 is
+`81d5fe32328c41230b94a8489f6623f5746df904884ef7d649e380ce326c4fe0`.
+
+The indexed artifact reduces property lookup work. A timing
+reference still needs a separate preservation source with the
+linear observer, legacy saved-output owner classification and
+the original eligible partition work. Keep the required authored
+Boolean correction and run the same complete untimed suite. The
+historical local dispatch receipt pins an earlier source. Compare
+exact matched local dispatches on the eventual reference before
+using either pair for timing. No timing threshold is adopted.
+
+The separate grouped writer diagnostic finds the same original
+immutable raw run operand at output interval 194 through
+3,585,974 of the complete 3,585,986-byte Taylor paragraph.
+Both real phases use the same raw source and exact extent.
+Any future use must prove complete image equality through the
+successful enclosing writer and compare the remaining 206
+bytes. Keep the original full check for other sources and
+namespace-active or lexical cases. No implementation or timing
+follows from the diagnostic result alone.

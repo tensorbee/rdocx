@@ -7486,3 +7486,25 @@ generated Name bytes, three eligible rows and no new original
 extent. The proof ends with the aggregate. All three public calls
 retain byte-identical packages and invoke zero formatter callbacks.
 Final publication remains unreached.
+
+### Refreshed Body owner and final publication
+
+The root splice now pays through all three Native entry points.
+The existing canonical refresh supplies a new live scoped owner.
+It retains the original OPC allocation while the scoped parent
+and its publication change. The two actual checked side copies
+come from that same refreshed parent. The separately paid middle
+retains its exact allocation. The operand widths are [8,1553,9].
+The original grant is 14,849. The prior balance is 232,086 and
+one 682-byte copy leaves 246,253. The temporary generated Name
+contributes zero and no receipt reaches the next publisher.
+
+Both focused Lower tests pass including 17 added splice controls.
+The Native run and Lower log SHA-256 values are
+`47cb00c29dc93c5f1d1d9b9c151f849a2b6fe7d9b907a674bed3a9052d9e56fc`
+and `b459c59bbef5cfaba25582521df40f9d5113874bca64d6ad43e31239a0ace1bf`.
+The next actual refusal occurs in the final OPC Body publication.
+Its old packet widths are [392,1570,13], and the current
+program and installed Source share the same active scoped parent.
+Ordinary allowance and emitted work are both 11,574. The original
+document remains exact, with zero formatter callbacks.
