@@ -5115,3 +5115,20 @@ existing writers emit identical canonical images, while the
 installed raw part can be different. This evidence permits
 an untimed local borrow experiment using the actual emitted
 record. Candidate timing still awaits the acceptance decision.
+
+The separate tail-borrow control passes its seven exact pairs.
+The four original staged edits and the moved note each save
+identical bytes and remove one primary assembly, one writer
+record copy and 96 child serializers. The existing reopen work
+and both debug references agree. The malformed Run.text still
+returns the same first error after entering its candidate path
+and keeps the original package and hold. The exact paired
+receipt SHA-256 is
+`4623a89015316649fdd9f0c9d51797caf595e60806b87a2a357983d980088f9d`.
+
+The current combined untimed candidate uses the raw and two
+initial reader changes. The tail needs separate qualification
+under external and nested namespace scopes, using the existing
+same-call guard and the actual early writer selection. This
+preserves the approved public API scope and the old cached
+writer path before the fresh-assembly candidate.

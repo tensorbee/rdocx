@@ -441,3 +441,24 @@ In that pinned epoch the earliest selected owner-range publication copy is progr
 Ordinary producer=None adds no installed-note association and does not imply all independently proven original map facts are Unknown. An uncopied header/footer cannot use the installed-note Some payload merely because both are related parts. This static census is not a blanket impossibility finding against the approved provider. Actual F362 inventory borrowing may remove avoidable copies, so re-census the earliest surviving producer on the real integrated provider prefix.
 
 Keep Q-F336-1 and Q-F336-2 open for that exact handback and source-backed composition. Preserve every mandatory positive, all original A1-A9, actual provider LOCAL/completion/ancestry, source and representative qualification before approval, true uncopied F4c, callbacks, reference/custody/own-Field/transaction and final gates. This acceptance closes only citation Q1802 and narrows the factual unresolved relation.
+
+## Current source preflight after inventory borrowing
+
+The original 6,174-byte fixture still matches its recorded hash.
+The minimum header and footer fixtures separately match their
+recorded 6,112-byte and 6,108-byte identities. The original
+contains two Body items as well as the original header's local
+range. Two header items yield four scalar occurrences. The two
+minimum fixtures each yield two and retain two PAGE fields.
+These are the existing expected outcomes for qualification.
+
+The current qualified inventory borrows the actual related
+Source and range. The first nonempty selected grammar copy is
+at `crates/rdocx/src/template.rs:1273`. The parser can establish
+live Field data after that copy. When F-X333 lands, check when
+its actual related reader proves the original header or footer
+before choosing the next provider mechanism. Its late copied
+destination has separate custody and supplies no earlier event
+for the uncopied original. A same-part observation, original
+callback locations, exact reopened PAGE content and the genuine
+copied-footer control remain required.

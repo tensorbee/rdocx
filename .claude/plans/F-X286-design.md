@@ -1548,3 +1548,30 @@ last-owner, absence and six fallback checks. The Native calibration
 keeps its independently approved callable sequence and evidence.
 Use the approved final-source reconstruction and retain the historical
 reports under their existing identities.
+
+### Current-prefix private rehearsal
+
+One authenticated private optimized wheel ran 33 fresh installed
+processes. The actual ordered startup closure, private lifecycle
+calls, held and edited clones, font and cell changes, reopened
+values and every saved byte agree across the individual and
+combined policies. The exact lifecycle receipt SHA-256 is
+`97d3902b139707542a9f8026432b955f6b79a80ae9588861e97e917db7d463e4`.
+The six historical fallback exposures also have passing untimed
+rehearsals. Both signed Native cases verify before editing and
+report an exact changed reference while keeping their signature
+XML. The Native and installed fallback receipts begin `513388d6`
+and `da3b6bf3`.
+
+The typed survey reports 47 mutable binding call sites and zero
+unrelated diagnostics. The genuine related Cell property, Body
+picture resize and Cell hyperlink mutations change the live Native
+context while retaining the earlier binding publication. Normal
+and BindingPieces choose the same checked operation for the
+separate plain cell. The test-only early context write changes the
+actual route, even though final saved bytes still agree. Ordinary
+Body formatting leaves the live context unchanged on this fixture.
+
+The recorded results are on a current prefix. Final-source
+complete equivalence, retained-owner checks, calibration and
+deciding RSS remain due.

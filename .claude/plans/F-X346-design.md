@@ -7605,3 +7605,27 @@ zero ordinary headroom, with ten generated Name bytes. Its
 refusal precedes formatter calls and public bytes stay exact.
 The owned form proof does not substitute for this unpaired
 physical source or close multi-occurrence naming.
+
+The next disposable selected-item copy pays its 341 units on
+the actual three public routes. Both maps keep the ten Name
+bytes generated and retain two original Field slices. The
+ordinary namespace close then inserts 153 bytes at its actual
+cut 176 and pays a separate 341-unit debit. No original grant
+is added. The public operation still refuses at the next
+package copy before any callback. The isolated selected and
+namespace control banks record 16 and 17 passing schedules,
+including stale read and detached Source controls, insufficient
+credit, preexisting failures and the real no-insertion move.
+Their exact logs start `7a76bd5b` and `991c1d08`.
+
+The next ordinary package assembles a closed paragraph between
+two actual zero-width selections. The two gap publications
+are distinct and use the same live parent. The genuine content
+end supplies the second cut. Bare and mismatched packages use
+middle widths 677 and 749. The exact trace begins `7c08508f`.
+The next disposable packet pays the actual 341 units with the
+two original Field slices and generated Name unchanged. The
+separate external repeat then reaches the original refusal
+before formatter callbacks or any public document change.
+The new Native trace begins `3190e8d0`. Lower package controls
+are still being qualified.
