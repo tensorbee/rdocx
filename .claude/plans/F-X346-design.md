@@ -7789,6 +7789,28 @@ input takes its separate existing ordinary second repeat and then
 refuses in the namespace close. The second-repeat manifest SHA-256 is
 `ef80037ccf8ebef8f481d91eb0da440c70838a8f8165ea676f052b2ca471e006`.
 
+The next selected item takes its Name geometry from the real
+post-edit read of the first splice's immutable bytes. The retained
+repeat still pays its existing copy. The selected item pays all
+341 units on its own key, with the sibling on its existing ordinary
+path. The Lower controls distinguish a same-byte generated edit
+inside the protected envelope from one in the disjoint sibling.
+They also distinguish prior balances of 341 and 340, replacement of
+the accepted read and equal detached storage. The selected-copy
+manifest SHA-256 is
+`cc8963fb114de2b8aa216ad169a77f618964490f754d1bd862bd889f27d9eb9c`.
+
+The separate Native namespace close then passes all six distinct
+root routes. Its actual cut at byte 98 inserts 231 declaration bytes
+and preserves both rows for the selected Field in the fresh
+749-byte result. The selected key pays another 341 units with zero
+grant.
+The peer item and close retain their exact own charges and grants.
+The following five-piece aggregate still refuses 682 units, with
+10 unclassified and the ordinary allowance exhausted. The Native
+close receipt SHA-256 is
+`f88fd6f0227e047068de29772987855e20697578f74e6aff07fe0bc89521a7c8`.
+
 ### Historical all-kind representative scope
 
 The unchanged historical public probes were relinked against a

@@ -5274,3 +5274,11 @@ saved result. The installed receipt SHA-256 is
 `0f9394f9f2e6706e7081a2f9acb35db412d67ded37d78566f40c2f7205958cd3`.
 The retained production interface and numerical acceptance remain
 open.
+
+A later disposable build invocation overwrote the original Cargo
+log for this rehearsal. The original receipt was preserved and
+14 of its 15 entries still authenticate. Those include the exact
+source, installed wheel and extension, both harness exits, and
+all 44 results. The original Cargo log is unavailable. The
+successor build now checks its source and evidence destinations
+before writing any output.
