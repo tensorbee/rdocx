@@ -8004,6 +8004,24 @@ original rows in both cases. The Native and exact vector
 receipts are pinned together under SHA-256
 `322e614efb5873b3a1122c2a4a8829c32218cb917d54397de0e6669f7143c57a`.
 
+The original Main replay now completes both reservations across
+all three Native APIs. The actual accepted original reads bind
+the Main publication and physical item ranges. The replay binds
+each package to its own ordinal. The writer stages generated Name
+rows together only after checking both keys against their summed
+prior costs. All 22 direct cases and 17 adjacent package cases
+pass. The exact Native and Lower receipts have SHA-256 values
+`54ba5e115d49f48c84c6a34d41a56ceb8b3af6556d171a66250f57e3c7be61c4`
+and `13212dd34b9c56d56e0420c54e4052fe1d46e022dd8e6e8f8d60d7a5a832ead1`.
+
+The next Body rejoin uses cuts `392..400` and `1414..1423` from
+the same refreshed Main publication. Its complete middle is
+3,051 bytes for two copies and 4,549 bytes for three. The old
+reservations still refuse 1,364 units with one unclassified Name
+or 2,046 units with two. Both cases roll back before the setter
+and callbacks. The separate observation SHA-256 is
+`2eb70cc453570ac5e174fff57346d2ff45146e8151711e3bea2458b0ad935cb6`.
+
 ### Historical all-kind representative scope
 
 The unchanged historical public probes were relinked against a
