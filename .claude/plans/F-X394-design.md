@@ -4851,3 +4851,27 @@ against the actual rebuilt model, exact physical partition and
 unchanged frame. Preserve its real lookup, selected reader,
 namespace and first-error order. The note route and any corrected
 replacement are still unqualified.
+
+The observation-only note trace confirms the winning canonical
+rebuilder carries 22 ordinary writer views with exact current
+pre-edit owners. That actual writer supplies all 35 typed Boolean
+emissions and the mixed section reference receipt. It reemits two
+of those views after the earlier story lookup. The old reader then
+carries 487 exact unchanged partitions and independently reads
+the changed note child. Both the note and replacement traces close
+all 488 children. Their arriving package allocation has two strong
+references and zero weak references. One strong reference is the
+rebuilt record's exact part. No child view points into that
+allocation before correction, and no installed namespace-root
+row claims it.
+
+The selected note writer proof SHA-256 is
+`254a80cba60bedfed0228bee2d8af995c325708cd30511e208b00e81b8558ac1`.
+The observed note and replacement reader traces SHA-256 are
+`0fc56b08d5ea4f9a7ba25af64861b05d0b4854a29569bd19e9c7939f3fc0beca`
+and `9c1e96e94d7e76e22395d448049fe925ba2e3c1036abc44d839d09540c054dd5`.
+Carry only the winner's emitted evidence through the original
+reader's unchanged placement. Require exact direct extent and final
+frame before editing. Maintain the existing cold and warm reader
+error order. Confirm how the affected record views keep their bytes
+without retaining earlier complete packages across repeated edits.

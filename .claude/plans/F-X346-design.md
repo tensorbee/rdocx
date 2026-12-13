@@ -7282,3 +7282,30 @@ The paired Native continuation SHA-256 is
 `42e577fb5a6d129fa1a336753a9dfadc41f3bd4e701f981aa6706901923eba8d`.
 Prior copy payment gives no generic eligibility at the retain
 repeat or the later multi-item replay.
+
+### Retained repeat after fragment packaging
+
+The bounded package and retained repeat prototype completes both
+existing copies in all three public routes. The lower pair charges
+341 units in each copy under the active Field. The actual retained
+buffer is distinct from the original closed package. The existing
+finish moves that buffer without another allocation or debit.
+Both results carry the two original partial rows. The reached
+340-unit repeat control refuses and keeps its prior balance.
+
+The next actual refusal in all three routes is the generated Body
+wrapper. The companion and drawing work and the existing fragment
+namespace close have returned. The wrapper needs the same 341 Field
+bytes including ten generated Name bytes. The ordinary allowance
+and emitted work are both 7,823. The original package remains exact
+and no formatter callback occurs. The existing grammar reader and
+later replay are still ahead.
+
+The frozen result, lower bank and actual Native run SHA-256 are
+`a0ece9a460957ecceae77d6713e0b78c5c817d35897e46c4e647e40594885cc7`,
+`1a79cdc723f2d5e7911eea3504ed2497892b2a6738f4b878c67a73230f5a9bf1`
+and `2552c1fce8b4c4ee92f6cf15a1d617516109351c91102e69018abd30790c50b4`.
+The next probe must distinguish the real prior paid package from
+the separate retained buffer. The original namespace close and
+generated tag checks keep their positions. No temporary Name
+qualification crosses into grammar or multi-item replay.
