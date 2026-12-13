@@ -1705,3 +1705,13 @@ agree for all selectors, including 29 endpoints for NativeAll and
 `bc0ba18292370b6fc7b18b19960e6d01ce90dcaaf20dd3f0f4ce8e0ec0fdd40e`.
 These results qualify the 33 configured selectors on this fixture.
 Final-source memory runs and mechanism-specific checks remain due.
+
+The installed wheel also runs the Taylor removal through the actual
+public paragraph owner in the nine Native-tested selectors. Public
+ordinal 208 maps to direct slot 226. Each removal invalidates the
+held handle and reopens with the expected successor in that slot.
+All nine archives match the historical Native reference byte for
+byte, including all 85 members. Runner and comparison exits are zero.
+The 87-file receipt SHA-256 is
+`6b4d4e900bd7e27e6f93b018cf1082da10c98c17e748d057da695785a17ef30c`.
+The earlier Native late-reopen refusal remains separate evidence.
