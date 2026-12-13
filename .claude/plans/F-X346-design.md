@@ -297,6 +297,14 @@ differences. Source hashes matched before and after the build. The
 341-file baseline receipt SHA-256 is
 `06def35d48239ad77a2a2e07c45a8e4f4753a7772d5d81b75ac35a7461f8d143`.
 
+On that same sprint build, all nine separate short, absent and
+duplicate owned Name observations reproduce exact DOCX rollback.
+All 24 outside-related controls render, and their 32 input and saved
+archives match the earlier prototype run byte for byte. The final
+candidate must render all nine Name cases and preserve the related
+controls. The 80-file baseline receipt SHA-256 is
+`52ae2c1a6ff876ea318d72dbd106351e78fd301e5131bd9a4dc7f16aa921b937`.
+
 ## Test matrix
 
 | Case | Combined states | Expected discriminator | Wrong implementation rejected |

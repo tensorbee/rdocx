@@ -322,6 +322,15 @@ zero callbacks. Every successful route returns zero replacements.
 The 74-file receipt SHA-256 is
 `901dc93b22b588622ca5f65d3f328f962a43d9e1c477823027a32d6a555c9a1a`.
 
+Unchanged sprint commit `260001ec6` reproduces all 234 public output
+rows byte for byte and the complete 18-case scalar-free comparison,
+including all before and saved DOCX hashes. The related rows contain
+33 renders and 30 exact rollbacks. The Main rows contain 129 renders
+and 42 exact rollbacks. The scalar-free rows contain nine of each.
+This establishes the current baseline before the Form provider lands.
+The 68-file receipt SHA-256 is
+`2b796a9bd9320ee98200b4c25dd647bec47db3e32ec4adb834d63d45caf57910`.
+
 The exact current trace identifies distinct first reservations.
 Simple PAGE at three reaches the ordinary childless paragraph writer
 and refuses 68 unclassified units. Complex PAGE at one and three
