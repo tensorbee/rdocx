@@ -7914,6 +7914,24 @@ inherited alias, independent peer, and successful ordinary
 wraps with and without a stale origin. The Lower log SHA-256 is
 `67f18766af9b8ee8947b9e140128ab7508f8da9178169d1df0575680d59e69c6`.
 
+The four-piece aggregate now completes the original 682-unit
+reservation on all six Native routes. Its two zero selections
+bind the actual wrapped Body and their own publications. The
+peer witness comes from the real ordinary childless finish.
+The two keys each pay 341 from prior balance before the peer
+grant. Lower controls reject a byte-identical generic peer
+selection with its complete row, and both true cuts labeled
+with the whole parent as Body. The old refusal and both
+balances remain. All three selected Lower tests pass and all
+27 public result rows match. The authenticated receipt SHA-256 is
+`8e86a15821ea68264fbb1788b5f2c5459450c53ab29db01647e89ce7e038ae63`.
+
+The next Body splice uses two cuts from the same live wrapped
+source and the full fresh middle. Its widths are `8, 1498, 9`.
+The old splice refuses 682 units with 10 unclassified at an
+ordinary balance of 17,712. The separate trace SHA-256 is
+`6ba12908a06de3d3f962bbd293418c0ec6addec02dab553d97f4f96d228707d4`.
+
 ### Historical all-kind representative scope
 
 The unchanged historical public probes were relinked against a
