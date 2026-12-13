@@ -26,6 +26,17 @@ Primary facts and the naming recommendations below are distinct. No Microsoft co
 
 ## Dependency readiness
 
+F331 remains integrated with its existing first-copy and duplicate
+bookmark rules. F362's template inventory implementation and local
+checkpoint are `587844028` and `96012ddde`. F355's current namespace
+publication and local checkpoint are `96040737c` and `0f9688e3a`.
+The provider implementation uses the actual scoped inventory
+`prepare_template_source_programs_in` and the combined installed
+read `source_document_with_read_identity_and_paragraph_source_roots`.
+Bind Form observations to those actual borrowed selections and the
+same accepted read. The following prior provider and Base records
+describe their historical checkpoints.
+
 F331 is actually integrated71b2cb7d and locally completed891151da. Its first-copy and globally duplicate bookmark policies remain binding. F362 is in progress as a private provider. Its concrete representation/API and complete consumer closure are not settled or approved here. Actual provider completion with its approved genuine LOCAL gate must precede F346 claim. Draft approval also requires its approved contract and a precise acknowledgment of the actual borrow/selection interface. Do not guess that interface or start from an unintegrated private prototype.
 
 The retained current Base probe used F356's Native82c4a19da4cf8d33fc51a06ecc62c54794d50123a30d57d5161b2836d314114c read-only. Relevant canonical files were Native document075a539d, fieldb8a94c86, templatef8c1710f, lower text893dc32e and lower document27d5427f. Full hashes,390/391pre/post identities, sources and outputs are preserved beside FEASIBILITY.md and SOURCE-TRACE.json. That worker/target dependency was explicitly released. It is not available for new evidence by assumption.
@@ -37,6 +48,12 @@ The old instrumented trace has26successful positive-byte copies for dropdown/REF
 Original custody script6cbfe02d14fb34f7b081e3700c2c1eef8f5f72eeedbcc667bceb972cdef4f6d4 was never run. Historical F331r4 source is not current canonical fieldb8. No prototype GREEN, mutants, current provider composition, independent contract approval or scoped gate is claimed.
 
 ## Public API and compatibility contract
+
+The Native, Python and CLI entry points retain their current
+signatures. The earlier Lower API sketches are historical proposals.
+The final implementation record must enumerate any actual compiled
+cross-crate Lower call surface and its consumer before approval.
+The diagnostic prototype endpoints are outside the product contract.
 
 Existing operations remain unchanged:
 
@@ -239,6 +256,39 @@ Only the three intended saves change, each in `word/document.xml`
 alone. The independent 339-file receipt SHA-256 is
 `60a84f00eec806b7689711388077cf2218d3e12a125fa4b1afc79a55b5b6c0a3`.
 
+The common internal bookmark placement recovers nine more forms.
+The existing selected copy and Body writers preserve the actual
+typed Text and Checkbox roots. A subsequent candidate also renders
+the nine remaining surrounding-bookmark cases at three items. All
+152 rebuilt cases pass on the exact pinned prototype. The final nine
+saved outputs change only `word/document.xml`. All other saved
+archives and all inputs match the preceding candidate byte for byte.
+The independent 337-file receipt SHA-256 is
+`5b421720a58d97d319b5a20420ce121804731361f5e2bf6cbea944c2583221c0`.
+
+The separate short duplicate fixture also saves and reopens on all
+three routes. The original Names are Shared, and the four copied
+Names become MailMerge1 through MailMerge4. The original value and
+cached metadata remain, with no bookmarks added. Actual rewritten
+Field widths flow through the same existing copy. The eventual
+product run uses the diagnostic-free source and both exact controls.
+
+An independent rerun on the variable-width graph passes all 152.
+All inputs, saved DOCX files, results and callbacks match the prior
+surrounding run. The actual short-name fixture also produces the
+same successful saved ZIP as the long-name fixture on each API.
+The 362-file receipt SHA-256 is
+`283c16c0707dbf39e9c033a0b9950a2d05d17fdb7948e8e8df7b63ac4136c461`.
+
+Separate admitted Name probes distinguish absence and duplicate owned
+names. All three absent-Name routes save and reopen with the peer
+Name element still absent and its own bookmark handled separately.
+Two same-name owned bookmarks with distinct physical IDs survive
+the original read, but all three copy routes still refuse with exact
+ZIP rollback on this prototype. The existing F331 duplicate group
+rule remains due on the product path. The six-case receipt SHA-256
+is `cdac13597f7efc73e900a45d12160c11aeaa837173114fbfb85cd8da5048336a`.
+
 ## Test matrix
 
 | Case | Combined states | Expected discriminator | Wrong implementation rejected |
@@ -326,12 +376,12 @@ Standing user rulings let INT adopt recommendations without asking again. These 
 
 | ID | Affected criteria | Recommendation and acceptance consequence | State |
 |---|---|---|---|
-| Q-F346-1 | A1/A4/A10/A13 | Consume actual F362 qualified borrowing and retain every paid producer. No quota or authority relaxation | Pending actual approved provider contract and representative composition, B1 |
-| Q-F346-2 | A5/A6/A9/A10 | Use occurrence-bound direct ffData/name and exact owned bookmark topology, with both internal-start/surrounding forms | Recommended, physical anchor/read-only placement proof pending, B2 |
+| Q-F346-1 | A1/A4/A10/A13 | Consume actual F362 qualified borrowing and retain every paid producer. No quota or authority relaxation | Integrated F362 and F355 supply the current contract. Representative composition passes on the pinned prototype. Review the product handoff |
+| Q-F346-2 | A5/A6/A9/A10 | Use occurrence-bound direct ffData/name and exact owned bookmark topology, with both internal-start/surrounding forms | Both physical placements and their real writer paths are observed. Verify the product port with the same case-level oracle |
 | Q-F346-3 | A7/A8 | Preserve absent/empty names. Independently rename admitted nonempty unpaired forms with unique-first-copy eligibility and global occupancy, never invent a bookmark or force a mismatched name | INT adopts recommendation, representative prototype pending |
 | Q-F346-4 | A5/A8 | Preserve F331's existing duplicate bookmark-name grouping within one copy, synchronize owned form metadata and keep different copy groups distinct. Independently duplicated unpaired form names allocate per occurrence | INT adopts conservative direction. Blocking if inconsistent with registered distinct-copy acceptance, requires explicit resolution and tests before approval |
 | Q-F346-5 | A2/A6/A7/A11 | Preserve current untyped/malformed admission/refusal and raw metadata, no new singleton/schema/name restriction | Recommended, actual malformed/opaque/foreign controls pending |
-| Q-F346-6 | F350 scope | Route observed simple PAGE same-work refusal and explicit callback disclosure to existing F350 | Pending INT scope reconciliation, no new finding registration |
+| Q-F346-6 | F350 scope | Route observed simple PAGE same-work refusal and explicit callback disclosure to existing F350 | Existing F350 retains the simple and complex argument-free Field cases. Current exact related controls are separate and their acceptance stays with F350 |
 | Q-F346-7 | All | Keep registered S while provider owns inventory mechanism. Reassess if actual occurrence/anchor repair exceeds bounded existing-file scope | Recommendation only, no metadata change |
 
 ## Implementation checklist
