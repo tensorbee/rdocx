@@ -3,7 +3,7 @@
 **Status**: draft
 **Sprint**: S96.2
 **Size**: S
-**Depends on**: F-X346
+**Depends on**: F-X346, F-X336
 **Test gate**: regression
 
 Normal design by Codex agent /root/contract_337. The INT adopts this canonical draft after reading the full candidate and HANDOVER. The private phase wrote no product, Cargo, probe, target, canonical status or commit. B1/B2 remain hard approval blockers. A different actual agent must independently review this contract.
@@ -273,8 +273,18 @@ visits the expected Body locations on success. Outside ranges
 keep the exact related bytes and one complete PAGE field. The
 Native observation SHA-256 is
 `0d2fc0ec6fe469ebfa1cae97f578778c04afd12e129c6e76bf757c376226fb92`.
-Qualification on the integrated providers still needs the actual
-related range. The separate F-X336 provider question remains open.
+The integrated F-X346 source at 69cff0f51 reproduced all 63 related
+and 171 Main results from the earlier ordinary probe byte for byte.
+All 30 nonempty related refusals preserve the complete package and
+invoke no formatter callbacks. The other 33 related renders retain
+their previously observed output. The exact observation receipt
+SHA-256 is `b93135d8ec196afd20c74fce72192a15634471d999af572038707f23879e903b`.
+
+F-X336 is now an explicit dependency for the related local ranges
+in A4. Its checked related reader must land before F-X350 expands
+those ranges. The Main fixture work can continue in this same
+draft while the provider is pending. The complete story still
+includes the original simple and complex related cases.
 
 Independent inspection bounds this observation to a refusal before
 formatter execution on the nonempty uncopied Header or Footer ranges.

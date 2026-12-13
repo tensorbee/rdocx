@@ -30,7 +30,7 @@
 | F-X338 | Expand template ranges owned by a text box | S | in-progress | gemini |
 | F-X339 | Evaluate loop variables inside notes and comments of a template range | S | pending | - |
 | F-X352 | Render nested template ranges whose inner array is empty | S | pending | - |
-| F-X346 | Expand template ranges that hold legacy form fields | S | in-progress | codex |
+| F-X346 | Expand template ranges that hold legacy form fields | S | done | - |
 | F-X350 | Render templates that hold argument-free complex and simple fields | S | pending | - |
 | F-X358 | Place ruby under its actual run owner and retain its imported base text | L | done |  |
 | F-X345 | Write ruby text in Markdown conversion | S | done |  |
@@ -63,7 +63,7 @@
 
 Rows are listed in dependency order, not F-ID order.
 
-- **Template and namespace foundations first**: `F-X355` (retained-content namespace scope) and `F-X362` (borrowed template inventory ranges) precede `F-X346`, `F-X353` and `F-X405`. `F-X405` and `F-X339` precede `F-X352` (empty inner array in nested template ranges). `F-X353` precedes `F-X333`, which precedes `F-X336`. `F-X346` (legacy form fields in template ranges) precedes `F-X350` (argument-free fields).
+- **Template and namespace foundations first**: `F-X355` (retained-content namespace scope) and `F-X362` (borrowed template inventory ranges) precede `F-X346`, `F-X353` and `F-X405`. `F-X405` and `F-X339` precede `F-X352` (empty inner array in nested template ranges). `F-X353` precedes `F-X333`, which precedes `F-X336`. `F-X346` (legacy form fields in template ranges) and `F-X336` (related template field and scalar ownership) precede `F-X350` (argument-free fields).
 - **Ruby ownership before Markdown export**: `F-X358` establishes run-level ruby ownership and precedes `F-X345` (ruby text in Markdown conversion).
 - **Protected-owner comparison and performance chain**: `F-X387` (run formatting within protected owners) precedes `F-X384` (equivalent split text inside controls, fields and text boxes) and feeds `F-X394` (Issue #455 bounded saved-body edit work across unchanged blocks). `F-X286` (memory footprint and RSS qualification, owning the 26 carried memory/RSS rider checks from S96.1) qualifies the final integrated state after structural and allocation changes land.
 - **December 2026 GitHub intake**: `F-X411` (PR #458), `F-X412` (PR #459), `F-X413a` (Issue #456 baseline and 11 conversion failures) and `F-X416` (Issue #457 Word facade) are independent of one another and can run in parallel once designed. For the `neurotic_docx_bench` #1 leaderboard chain, `F-X413a` precedes `F-X413b` (hostile-input `bombs_2612`) and `F-X413c` (clean layout, font metrics and pagination, decoupled from `F-X322` pending Word 16.115 GUI `Carlito` capture), `F-X413c` precedes `F-X413d` (tracked-changes and comment-balloon PDF rendering), `F-X413a`, `F-X413b`, `F-X384` and `F-X387` precede `F-X413e` (`redline_1000` and `bombs_2612` redline qualification), and umbrella `F-X413` closes only after all five children complete. `F-X414` precedes `F-X415` because both extend `ChartData` and `oxml-chart` series serialization.

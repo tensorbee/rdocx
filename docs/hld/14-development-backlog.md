@@ -9795,7 +9795,7 @@ The field display projection in rdocx-oxml (`CT_R::content_text`) writes nothing
 
 **Sprint**: S96.2
 **Size**: S
-**Depends on**: F-X346
+**Depends on**: F-X346, F-X336
 **Test gate**: regression
 **Spec reference**: 10-bindings-spec.md template rendering.
 
