@@ -4619,3 +4619,37 @@ These occur on the previous release as well. Retain the audit separately
 from the existing parsed subtree and targeted literal preservation
 checks. The installed Taylor bold and order failures remain changes in
 the original suite even under its existing comparison.
+
+### Paired ordinary grouped writers
+
+One installed public Taylor Run.text call reached the first
+`saves_as` comparison and the actual final `to_bytes` save. Each ran
+both grouped writers. The per-write pairing records 473 direct child
+images with identical phase-1 and phase-2 bytes across 4,293,792 bytes.
+The writers recorded 791 paragraph envelopes per write. No paragraph
+or other node requested a declaration, neither writer reported a
+namespace transcript row, and the replay had no scoped, direct,
+refresh, remaining or shell plan. There were 473 final grouped plans.
+The original 35 bold attribute spelling changes still appeared in nine
+untouched children. Eight of those children are tables. The requested
+edit and all 85 package members passed the existing checks.
+
+The evidence is in the disposable `s962-f394-public-route.uyC71FSH`
+run. The summary SHA-256 is
+`6c8b8789c69699fbbd7ef9170cde1b164211712acc610e9d10b948fc91e4fb5a`.
+Physical child positions and paired image hashes are in
+`group-image-pairs.json`, SHA-256
+`1b3b4a22ea88efc674be092c46125c67e8e7de8d78777e707791e14a99aa1578`.
+
+Prototype the narrow case on the existing final grouped writer.
+Derive the direct-child closure from the existing phase-1 scan.
+Require the live group receiver and exact physical slot, unchanged
+namespace frame and exact bytes from both writers in the same
+operation. Observe only the offered modeled property on the real
+final writer. Its owned result can consume a correction after the
+assembler verifies the full child partition. Preserve actual namespace
+replay, unqualified output and error order on decline. Recheck original
+source spelling, wrong live owner, wrong frame, changed group bytes
+and active namespace replay before repeating all untimed installed
+subject cases. This diagnostic neither approves the design nor provides
+timing evidence.
