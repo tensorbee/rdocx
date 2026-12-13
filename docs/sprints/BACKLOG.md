@@ -40,8 +40,8 @@ regenerated, never hand-edited.
 | M22, Word depth | 12 | 12 | 0 | 0 |
 | M23, From-scratch business documents | 24 | 24 | 0 | 0 |
 | M24, Modern DOCX authoring completeness | 54 | 32 | 0 | 22 |
-| X, Cross-cutting | 451 | 424 | 8 | 15 |
-| **Total** | 782 | 706 | 8 | 64 |
+| X, Cross-cutting | 451 | 425 | 7 | 15 |
+| **Total** | 782 | 707 | 7 | 64 |
 <!-- AUTOGEN:backlog-summary END -->
 
 ## All F-IDs
@@ -932,7 +932,7 @@ HLD14 contract before adopting contributor changes.
 | F-X350 | Render templates that hold argument-free complex and simple fields | S96.2 | S | pending |
 | F-X351 | Import the line breaks Markdown conversion writes in headings and table cells | S96.1 | S | done |
 | F-X352 | Render nested template ranges whose inner array is empty | S96.2 | S | pending |
-| F-X353 | Align template copy field credits with XML spans and quoted switches | S96.2 | M | in-progress |
+| F-X353 | Align template copy field credits with XML spans and quoted switches | S96.2 | M | done |
 | F-X354 | Write generated note items with only destination-missing namespace bindings | S96.1 | S | done |
 | F-X355 | Give retained-content publication the final modeled-owner namespace scope | S96.2 | M | done |
 | F-X356 | Make closed-stdout CLI checks wait for a pipe with no reader | S96.1 | S | done |

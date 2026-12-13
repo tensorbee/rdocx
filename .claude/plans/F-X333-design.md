@@ -750,8 +750,8 @@ The plain typed note reader supplies the old work outcome.
 
 Use the combined reader at the two selected note binding installations.
 The fragment factory in `from_package_reusing` keeps its old
-ordinary-error fallback and checked zero-text reservation. The reached
-R2 branch in `refresh_related_story_caches_in` keeps its old direct
+ordinary-error fallback and checked zero-text reservation. The scoped
+branch in `refresh_related_story_caches_in` keeps its old direct
 propagation of ordinary read failure and returns normalized-work
 refusal through the selected typed channel. On success, it installs the
 actual returned notes Arc, preserves the Source and records the
@@ -774,3 +774,10 @@ Exercise genuine refresh, stale and temporary Field offers, the existing
 no-refresh path, ordinary refresh error, normalized refusal and the
 installed model with pending metadata. Use the same single real read
 at each site.
+
+The original R1 and R2 header cases are in
+`template_range_first_copy_keeps_its_bookmark_names` in the existing
+`crates/rdocx/tests/integration_test.rs` bank. Retain their literal
+first-copy bookmark names, simple REF, hyperlink, cached content,
+and section attachment. C6 note custody uses its own actual refresh,
+temporary read and selected-note copy cases.
