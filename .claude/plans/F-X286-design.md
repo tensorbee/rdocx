@@ -1549,6 +1549,26 @@ keeps its independently approved callable sequence and evidence.
 Use the approved final-source reconstruction and retain the historical
 reports under their existing identities.
 
+### Private route observation roles
+
+The approved omission roster has 30 Native and 32 installed
+Python deciding comparisons. Each runs three fresh alternating
+Normal and omission pairs through open, first and warm edits,
+held clone, actual prepared reopen and the designated drops.
+The prepared route includes the real ZIP fallback for policies
+that omit the opening record.
+
+Every policy also exercises the explicit forced ZIP and saved
+buffer routes in separate fresh Normal and omission control
+processes. Preserve their raw current and high-water samples,
+buffer lifetimes and final drops. The private deciding series
+supplies the median and signed current difference. The route
+controls retain their individual observations. Python ordinary
+calibration keeps three fresh pairs on its matched public
+saved ZIP control as selected above. The synthetic runner
+receipt SHA-256 is
+`4e3c1f51ea9955da8085ebdb2ab4b36aa326259f76cd6125545c00e1abe0ddb5`.
+
 ### Current-prefix private rehearsal
 
 One authenticated private optimized wheel ran 33 fresh installed
