@@ -7985,6 +7985,25 @@ The old package still refuses 682 units with 10 unclassified
 at an ordinary balance of 19,758. Its trace SHA-256 is
 `c901edda5a1d961087e641e1fc13d796cb890e6ff0edc6a345ca5af0bb145d13`.
 
+The five-piece generated package now completes its own 682-unit
+copy on the actual repeat routes. It binds both closed paragraphs
+and all three exact zero publications. The first real peer copy
+consumes the chance to seal, including when its namespace frame
+takes the ordinary path. A fresh equal retry cannot qualify.
+All 17 Lower controls pass, including ordinary headroom and the
+original pending errors. The Lower receipt SHA-256 is
+`cfb316006abccb0bd46ffa83999a35c9fe0b8b731ae5b3202cf0bc15e1a12e45`.
+
+The next original Main Body vector borrows the real title,
+ordered repeat packages and preserved terminal section. Its
+two actual zero publications are at `114..114` and `1107..1107`
+on the same Body. The two-copy vector refuses 1,364 units with
+one generated Name gap. The three-copy vector refuses 2,046
+units with two generated Name gaps. Ordinal zero has complete
+original rows in both cases. The Native and exact vector
+receipts are pinned together under SHA-256
+`322e614efb5873b3a1122c2a4a8829c32218cb917d54397de0e6669f7143c57a`.
+
 ### Historical all-kind representative scope
 
 The unchanged historical public probes were relinked against a
