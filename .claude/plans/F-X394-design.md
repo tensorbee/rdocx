@@ -5211,3 +5211,23 @@ comparisons without applying a correction. No earlier existing
 writer fact proves that the later correction is unnecessary. Keep
 that cost in qualification. The grouped full-roster handoff, combined
 installed preservation and the pending timing decision remain open.
+
+### Grouped Native writer with exact child closure
+
+Lower returns the existing bytes with validated Boolean value
+ranges and answers whether the exact child read closed. Native
+uses its existing enclosing replay and checks all prior child
+closures before editing the current owned group buffers in place.
+The actual Taylor `Run.text` edit saves and reopens successfully.
+The archive matches the earlier installed reference byte for
+byte, with all 35 authored zero values and the physical section
+order preserved. Each of the three reached writer calls qualifies
+473 grouped results in 488 slots and corrects 35 values across
+nine groups. The Native, Lower and archive receipt SHA-256 is
+`15460af1838674007177c56188578d507cb96b86984b5ad992a42bc5d3236f1d`.
+
+The independent review requires a check that an expected group
+cannot enter the unchanged-child branch. The focused control
+uses the actual phase-one groups and final replay, with one
+marked sibling presented only as its prior exact owner. Its
+result and the combined installed suite remain pending.

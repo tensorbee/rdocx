@@ -7716,3 +7716,27 @@ the output unchanged and ShareMain preserves its backing. Any
 different current Source or missing live Field correspondence keeps
 the old path. The dynamic formatter callback precedes this later
 copy. The literal route reaches the same refusal without a callback.
+
+### Public literal output and the separate dynamic publisher
+
+The later reserved packet and borrowed Body splice each consume
+their actual prior debit of 682 units. The splice uses the exact
+current installed Source and both physical cuts from that same
+parent. Its independently earned grant is 23,529 units. All 12
+literal public cases finish with zero callbacks and changed saved
+archives. Native reopening on all three routes verifies both old
+Field caches, `FieldOwner` and the expected `MailMerge1`,
+`MailMerge2` or `MailMerge4`, the independent bookmark roles and
+paired IDs, and the unchanged related occupants. The public
+reopen log SHA-256 is
+`889be6e3711aa4a999a9fb320a63b34880e29ceea40781dee2218c99df020493`.
+
+Each of the 12 dynamic and 12 longer cases reaches a distinct
+final main publication. That original reserve still refuses
+682 units with the ordinary allowance exhausted. The real
+formatter runs once and the caller archive remains exact. The
+next trace compares the literal early return with the dynamic
+publisher's actual flush and installed read. The dynamic and
+longer log digests are
+`57d6f3f16162a40ce9a85f087dd9f6b2cdc593d5fd8f4ee65a9ba3349ed040a0`
+and `7b98c0b866178c926f1eaa000f245962c9383088abe59762d042f06a94df8350`.

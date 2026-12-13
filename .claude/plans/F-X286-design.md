@@ -1628,4 +1628,13 @@ occurrences at the actual child reader. Eight affected F-X394
 tests and five adjacent namespace and transport tests pass.
 The exact composition receipt is
 `ff10ac0a20843f76821adc7b69697aafcbd577f331d6a997acc3d3ff59a3813b`.
-The final Native overlap and composed build remain due.
+The three-way census against the later F-X394 Native writer
+probe isolates 21 Native and two Lower overlapping regions.
+The provisional resolution keeps fresh ChildRead closure local,
+returns an owned NamespaceFacts proof during that omission and
+uses the current local writer record before the retained writer
+record. Both provisional files parse through rustfmt. The static
+census SHA-256 is
+`da7e26ca20afc5197dfaccf35197437d7a264b91f1e481fef004f94670ab49ab`.
+Type checking and equivalence on the final composed source
+remain due.
