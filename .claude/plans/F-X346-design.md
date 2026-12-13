@@ -7091,3 +7091,48 @@ qualify unseen fields, or grant more base work. Reuse the full form,
 drawing and formatter controls. The observed name collision remains a
 separate obligation. No production mechanism or plan approval follows
 from this diagnostic.
+
+### Exact Body activation and legacy Begin evidence
+
+Actual Body activation produced the same saved bytes, form results, refusals
+and callback counts as inactive replay. This comparison used one, two and
+three items across all three public routes, the five representative rows
+and the drawing cases. The diagnostic activated the actual frozen Body on
+all 27 original inputs at each count. Selecting an actual second frozen
+header produced identical outcomes in the related controls.
+
+The singleton guard in Native `adopt_joint_template_main_read` skips the
+original loop. The existing actual grammar parser
+`template_replaceable_texts` reads its form before structural replay.
+Its selected paragraph has already been materialized and namespace-closed.
+The generic read has derived Source semantics and returns scalar text.
+There is no live form available to the first structural copy. Later
+checked outputs cannot earn for the earlier selection.
+
+The lower mapped-note copy isolates a separate ownership gap. A same-shaped
+five-run REF reached 512 real repeated copies when offered to the matching
+active owner. The original form and the admitted form with an opaque
+child stopped after the first copy. None had a repeat available with
+the owner inactive, with another frozen owner active or without the Field
+offer. Every successful copy preserved exact bytes. The general complex
+scanner's Begin exclusivity excludes an element containing nested XML.
+The legacy `ffData` lies within that Begin and leaves its image incomplete.
+
+Prototype the legacy geometry first using that existing mapped-note
+read and copy. In the actual `parse_legacy_form_data` walk, keep an
+optional exact complete Begin extent after the already accepted direct
+contents, attributes, positions and matching kind are established.
+Require the successful Begin end and preserve the existing parser
+decisions. An unrecognized element, attribute, declaration or unproved
+nested material stays in the ordinary result and withholds optional
+evidence. Join the observed extent to the actual complex transcript
+and isolated Begin run. All other Field bytes still need their existing
+exclusive proof. Keep the general exclusive test intact.
+
+Compare the canonical form and the admitted opaque form, all three form
+kinds, strict owner binding, sticky failure and marker/name edits. Keep
+the geometry result separate from Body custody. The Body handback would
+reuse the existing grammar read with the live Field through a later
+physical selection, validate the actual frozen Body operand and its
+scoped transformation, and leave the preceding copy fully incurred.
+The exact Native design and independent review remain due.
