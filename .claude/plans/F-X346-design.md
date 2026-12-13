@@ -7309,3 +7309,30 @@ The next probe must distinguish the real prior paid package from
 the separate retained buffer. The original namespace close and
 generated tag checks keep their positions. No temporary Name
 qualification crosses into grammar or multi-item replay.
+
+### Generated Body wrapper and inventory
+
+The exact original package moves through the existing namespace
+close with no declarations inserted. Its buffer stays the same and
+the existing publication identity changes. The actual new wrapper
+pays 341 units against the one selected Field balance. The lower
+control with 340 units refuses. The generated tag pieces and the
+name remain generated, with only the original two physical rows
+on output.
+
+The old grammar inventory succeeds on all three Native routes.
+The next old refusal occurs in its selected direct paragraph replay.
+It again requests 341 bytes including the ten generated Name bytes,
+with allowance and emitted work both at 8,164. Each call preserves
+the original archive and invokes no formatter. The inventory is a
+physical and lexical observation of the wrapped source. It does not
+issue new modeled Field ownership.
+
+The frozen result, exact Native run and final lower bank SHA-256 are
+`d07850221b95e83f7cf935e6edd02323d00e88f543e402964a6bd177d77d311c`,
+`076e624ca3e29562a4726ebbd57baae4e90df74ab1bd265185b3b9e95eb8488f`
+and `74ddc248ba614cb44c3b457437d3b1bcf253c5fccb20975ecd16c46a4326cc43`.
+The next probe must use only the exact accepted direct owner. Its
+existing second reassembly validates the selected backing and owes
+no additional destination copy. Keep later replay and aggregation
+separate.
