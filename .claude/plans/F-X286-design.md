@@ -1668,3 +1668,21 @@ builds have receipt SHA-256
 `4e00a4bdc51e9b533570abab97eb52a5f4dbd2add9679eb5f1d5114b56324a21`.
 The PythonAll policy here executes from Native. Installed
 Python and final-source memory qualification remain open.
+
+### Latest Note preservation compatibility
+
+The private overlay reconciles onto the latest untimed F394
+Note beforeimage source. Native and Python binding all-target
+checking succeeds. Its compiler receipt SHA-256 is
+`052186a1712f8cd8e9b0999417898b5cffbc2561d4c8911a90d80737e2d394ea`.
+
+The separate runtime uses the original Taylor document and
+three actual Native footnote edits at direct slots 215, 216 and
+217. Both Normal and WriterRecords save and reopen the exact
+expected archive with the new note IDs. The Note setter uses
+its operation-local canonical writer under the omission. The
+two modes' saved DOCX files are byte-identical. The runtime
+receipt SHA-256 is
+`d1611ae5887cd00dfab1e6ada97a39d255597944ddd6b6d1ba33822b4872b1ef`.
+Installed Python, endpoint absence at the Note boundary,
+final-source equivalence and memory acceptance remain open.
