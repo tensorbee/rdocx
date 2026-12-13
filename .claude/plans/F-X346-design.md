@@ -7578,3 +7578,30 @@ repeated paragraph. Per-occurrence naming, all form kinds, the
 admitted owner matrix and clean independent verification remain
 open. This is one original public reproduction and does not close
 the design blockers.
+
+### Independent unpaired and mismatched names
+
+The accepted singleton form already carries its real original
+Field credit when neither bookmark marker owns its Name. The
+disposable independent edit uses that same original key. It
+preserves the separate physical bookmark allocation. Bare
+unpaired uses MailMerge1 in its second copy. A mismatched
+bookmark uses its independent MailMerge1 first and the second
+form then reserves MailMerge2. Existing readers accept both
+new Name values after the old splice. The first unique name,
+absent and empty controls, and earlier malformed outcomes remain
+equal to their respective originals.
+
+The separate occupied-name comparison uses the same reopened
+original with real header forms named MailMerge1 and MailMerge2.
+The completed actual grammar reads supply those accepted form
+names to the existing allocator. Under that input the later
+independent form reserves MailMerge4 after its unrelated bookmark
+consumes MailMerge3. The paired logs start `f5ed8baa` and
+`9b38c149`. Both qualify the actual edited reader.
+
+The next original per-item copy still needs 341 Field bytes at
+zero ordinary headroom, with ten generated Name bytes. Its
+refusal precedes formatter calls and public bytes stay exact.
+The owned form proof does not substitute for this unpaired
+physical source or close multi-occurrence naming.

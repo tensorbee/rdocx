@@ -266,6 +266,12 @@ retain the related part byte for byte. Legacy and grammar 1
 agree on all 21 pairs. The fixture manifest and observation log
 digests start `c8b63444` and `9d8adb7c`.
 
-The same related inputs still need actual Native formatter and
-post-provider qualification. These baseline observations keep
-the separate F-X336 provider question open.
+The same seven inputs also ran across 63 Native calls on the
+disposable F-X346 prototype. The formatter returns the same
+counts, reaches zero callbacks on the related refusals and
+visits the expected Body locations on success. Outside ranges
+keep the exact related bytes and one complete PAGE field. The
+Native observation SHA-256 is
+`0d2fc0ec6fe469ebfa1cae97f578778c04afd12e129c6e76bf757c376226fb92`.
+Qualification on the integrated providers still needs the actual
+related range. The separate F-X336 provider question remains open.

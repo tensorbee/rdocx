@@ -5092,3 +5092,26 @@ writer observes the canonical placement. Drawing and relationship
 queries after the reference splice have distinct protection and
 mutation boundaries. The next untimed controls target the two
 initial pairs and preserve the existing owner and error checks.
+
+The two narrow paired controls each remove one primary whole
+writer on the actual Taylor route. The footnote control also
+passes after insertion moves its receiver from slot 215 to 216.
+Each paired save has identical bytes across all 85 members. The
+foreign note receiver and malformed run keep the same first
+error, held receiver and original archive. The paired receipt
+SHA-256 is
+`cd134f87158f0cc0bac58571c0962dd8eb6ed06ecfbd5b614a650f10d3fa1f25`.
+The environment-free raw-copy release passes the original
+44-case preservation suite under wheel SHA-256
+`5ed664a554fe3a14a358ec9d6daf2c6a0a182ad795ebc27be57edf8703f99a0d`.
+
+The four original Taylor staged edits reach two distinct
+drawing and image writer seats after the old related work.
+The trace observes the same live receiver and model roster,
+installed main allocation, relationship graph and actual
+namespace guard at those two seats within each operation.
+The protection source varies across operations. The two
+existing writers emit identical canonical images, while the
+installed raw part can be different. This evidence permits
+an untimed local borrow experiment using the actual emitted
+record. Candidate timing still awaits the acceptance decision.
