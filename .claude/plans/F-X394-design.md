@@ -5189,3 +5189,25 @@ outside that actual path retain their original reader. The checked
 reader proposal SHA-256 is
 `94a0f0e2190bf4c0a0b254f0953aa0352bdd170d7d692427550c622a7ce49ab2`.
 The production crossing and numerical acceptance remain open.
+
+### Corrected actual Taylor save and reopen
+
+The later operation-local probe admits the real copied-slot reads
+and compares two distinct live equal frames once each during the
+existing final partition walk. Its focused wrong-slot and changed
+frame controls preserve the ordinary result. The actual Taylor
+three-replacement Native test retains all 35 authored values and
+the physical section order. Its final archive is byte-identical to
+the earlier reference. The real package reopen and all three
+selected paragraph XML comparisons pass. The genuine late error
+still keeps the original package and held Body owner. The full
+Native package receipt SHA-256 is
+`1f5880526fabbb5b9f5faa3a801475154b6b696fe1d5ba27afb0b95776cc3f67`.
+
+The copied-reader controls keep the warm receipt at 32 bytes and
+hold the larger observation only for the operation. Taylor's first
+canonical audition still performs its optional frame and child-byte
+comparisons without applying a correction. No earlier existing
+writer fact proves that the later correction is unnecessary. Keep
+that cost in qualification. The grouped full-roster handoff, combined
+installed preservation and the pending timing decision remain open.
