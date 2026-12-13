@@ -7255,3 +7255,30 @@ All three refuse before callbacks and keep the source package exact.
 The next qualifying read must bound that existing single-fragment
 assembly separately from the later aggregate. The design remains
 draft and the name acceptance is still open.
+
+### Single imported fragment package
+
+The real second import packages its closed 749-byte item between
+two empty gap Sources. Both gaps come from the original selected
+parent at the physical item's start and end. The prototype binds
+both successful old gap copies and the successful paid namespace
+copy to that exact operation. It charges the full 341 bytes at
+the existing package reservation. Its ordinary result keeps only
+the two previously installed partial rows. The temporary Name
+offer leaves no retained copy-map claim.
+
+All three Native APIs reach the paid package copy, then refuse at
+the next unchanged repeat operation. That repeat needs 341 bytes
+including the ten generated Name bytes and has allowance and
+emitted work both at 7,482 bytes. The calls keep the original
+package exact and invoke no formatter. The independent disabled
+control reopens both forms and invokes the original one formatter.
+
+Swapping the two real empty gaps declines even though the packet
+bytes are identical. An empty gap from an equal-byte foreign parent
+also declines. The lower controls cover the actual 341 and 340
+prior balances and the existing first pending producer error.
+The paired Native continuation SHA-256 is
+`42e577fb5a6d129fa1a336753a9dfadc41f3bd4e701f981aa6706901923eba8d`.
+Prior copy payment gives no generic eligibility at the retain
+repeat or the later multi-item replay.

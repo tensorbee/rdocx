@@ -4812,3 +4812,42 @@ confirmation interface itself must also protect against reused
 addresses. Bind the actual append to the live immutable source
 through confirmation. Add warm omitted, failed omitted, changed
 frame and foreign source controls to the exact existing bank.
+
+### Repeated removal and the rebuilt setter
+
+The exact three-call removal also retains a reached negative. The
+first call confirmed both changed publications at 487 children each.
+The second confirmed 486 on its first changed write and kept the
+existing later unchanged flush. The third enters the changed
+reconciliation writer with actual inverse placement active. It
+reaches neither the opaque replay nor the corrected successor.
+The final raw preservation gate rejects the saved file before its
+reopen checks. The traced output and the saved archive SHA-256 are
+`29a844416f57c8f6e0fd5e50b97fcc5f62b49501878cef04598fc5b5f5d8ef78`
+and `fe2202a803c79e74f10b76ef92073dd8cc10d23af74446e048a56910234c7baf`.
+The first-call Weak result remains independently qualified.
+
+The separate three-call XML replacement runs the exact original
+replacement. The second writer reaches complete ordinary custody
+with the current raw bookmarks and eight fresh typed writers. The
+actual namespace frame matches. The setter's existing piece reader
+returns the rebuilt record, after which the old plain conversion
+commits the normalized input on the same allocation. It loses the
+35 original value spellings and original section reference order.
+The third call then starts without authored rows. The actual image
+trace SHA-256 is
+`52f6750032348f14ada6310597df98e317d1d7c389ceb7cd972d3caf2de49fc8`.
+The installed output and the complete negative log SHA-256 are
+`e3afe6bb4f5851941304804c8c990c380ea6724caf146c826c072a671019a519`
+and `bca82acc7f57925d70c42e58e56d7bf925125bb4e2ec93485754dbf102be9962`.
+
+The note independently reaches the existing rebuilt plain setter.
+Its exact original target paragraph is present before the real
+splice, despite the unrelated saved body changes already introduced
+by canonical source construction. The actual source and setter
+images all keep the same 29 root bindings, no Body declarations
+and the same effective Body bindings. Check any final correction
+against the actual rebuilt model, exact physical partition and
+unchanged frame. Preserve its real lookup, selected reader,
+namespace and first-error order. The note route and any corrected
+replacement are still unqualified.
