@@ -4765,3 +4765,50 @@ lower append. The cross-operation row path must establish its own
 complete reader closure. The removal result is one installed
 correctness diagnostic. The combined preservation and work gates
 remain due.
+
+### Row addition after a staged reopen
+
+The third public Taylor row addition uses the current opening's raw
+bookmark owner and refreshes eight stale typed claims from the actual
+current reader. The earlier cached direct-child bit admits namespace
+span checks even when that reader has no complete closure proof.
+The prototype adds the reader's complete closure result to the
+existing optional namespace memo. The actual append still verifies
+the immutable block identity, extent and current slot. Its Native
+caller verifies the exact partition and namespace frame.
+
+Both installed modes completed all three original calls and passed
+the held and reopened owner comparisons. The third retained writer
+confirmed all 488 copies using 384 warm namespace bindings and 104
+current reads. With retention disabled, the same writer confirmed
+all 488 using the live read results of 488 current reads. The two
+saved packages and complete semantic reports match byte for byte.
+All 84 other member images match the original failed package. The
+corrected main retains the 35 original value spellings and the
+original section reference order.
+
+The exact source manifest SHA-256 is
+`653064cf580cc366b036af95f53998ba8c7442bdc5c0339f04570a7bd191f8f6`.
+The installed wheel SHA-256 is
+`1d16746bb5c5bf930e8f060c59f3fd1fd246e4e88c4f8d5f3f14d85f4feceda6`.
+The paired reopened comparison and writer census SHA-256 are
+`fb205e4468ff394c6e9fdb9eabca7f4d6bfd7b2b7d285a72b61e8705c0fd50eb`
+and `5859ad98540360e19484dbd28f8ca5395c309d8b357fdc5c145bbc133ba1793c`.
+The focused lower result SHA-256 is
+`c91b3b6fe81bfecfe3f06de0fff1a9af0d8c2d626b17f8dfb0c0f6583c15eb8d`.
+It rejects an otherwise closed child when the reader stops before EOF,
+a moved extent or slot, and an equal-byte foreign source.
+
+Quantify the retained metadata and actual work across the combined
+candidate. The independent authority audit, XML replacement,
+note publication and complete untimed release gate remain due.
+
+The initial independent audit found two gaps in this diagnostic.
+The omit switch runs after existing cache reads and failed-read
+writes, so the final omission must guard both from entry. The
+lower append currently records a raw address and extent. Its exact
+source owner stays live in the observed Native path, but the
+confirmation interface itself must also protect against reused
+addresses. Bind the actual append to the live immutable source
+through confirmation. Add warm omitted, failed omitted, changed
+frame and foreign source controls to the exact existing bank.
