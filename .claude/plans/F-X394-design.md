@@ -5326,7 +5326,18 @@ authored Boolean values, section order and note content. The full
 ZIP matches the prior reference byte for byte. The native trace
 receipt SHA-256 is
 `e57a2962d00628c0cde13b4fe6be2b4bc0089b402ec0bfb63ea9f5914415b77b`.
-The installed 44-row result applies to the preceding sealed build.
+The preceding sealed build retains its separate installed receipt.
+The standard installed release build from the exact beforeimage
+source then passed all 44 preservation cases. Both unreduced inputs
+each passed 11 original rows and 11 semantic rows. Both result files
+match the preceding sealed references byte for byte. The two child
+exits and the independent strict comparison all recorded zero.
+The 50-file receipt SHA-256 is
+`59d2a76a59d0cc11c1e3cd6e3f16f5337d07674fcad44f39778871b60515a4f2`.
+The outer shell status capture stopped after both children completed.
+The child receipts and separate comparison retain their exact exits.
+This run supplies installed preservation evidence for the current
+beforeimage source. The latency decision and full qualification are due.
 
 ### Current comparison and work-count entry points
 
