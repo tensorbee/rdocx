@@ -7892,6 +7892,28 @@ image. Their accepted physical Names are `MailMerge1` and
 the Name's physical coordinate. The next isolated test concerns
 the existing first item's typed admission and reservation.
 
+The typed reader first located the Name within the Field but
+lost its weak owner at the existing source rewrite. The
+corrected reader checks the same occurrence on both sides of
+that rewrite and keeps the exact raw range. It constructs the
+typed input from the actual wrapped paragraph. The old Word
+alias and inherited scope select one bounded or ordinary read.
+
+Each of the six Native first-item copies now spends 341 units
+from its own earlier balance with zero grant. Its peer runs the
+original ordinary reservation. The next four-piece aggregate
+sees widths `0, 749, 0, 749` and refuses 682 units with 10
+unclassified at an ordinary balance of 17,030. The first-item
+observation supplies no authority to that writer. The Native
+receipt SHA-256 is
+`86d0cb6470d749e93628914f1a6e0e8ce67e2e878a583be5832376f4d400e068`.
+
+The three selected Lower tests pass. Their controls cover
+short prior, stale publication, wrong root, cut or scope,
+inherited alias, independent peer, and successful ordinary
+wraps with and without a stale origin. The Lower log SHA-256 is
+`67f18766af9b8ee8947b9e140128ab7508f8da9178169d1df0575680d59e69c6`.
+
 ### Historical all-kind representative scope
 
 The unchanged historical public probes were relinked against a
