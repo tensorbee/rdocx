@@ -4906,3 +4906,23 @@ Repeat removal still needs the first changed reconciliation writer
 qualified on its third call. Merge the candidate paths only after
 the remaining selected boundaries and controls hold. Measure the
 copy cost and whole-package retention on the combined code.
+
+The exact third-removal trace identifies the first stale receipt
+at slot 4 before the original W14 decision. Its current opening
+owns the unchanged 55-byte raw bookmarkEnd and the cached block
+has the same bytes. The cached typed receipt still names the
+earlier owner. The disposable raw and typed refresh accepts all
+12 real raw placements and rejects eight separate stale typed
+entries before the existing writer. It keeps assembly custody
+through the original W14 decision. The later old reader still
+confirms only 104 of the 485 actual copies. Both installed
+three-call preservation comparisons still reach the same failed
+archive. The first two positive removal calls survive.
+
+The earliest owner trace SHA-256 is
+`2806f391cc3e9dce5d99b66018ed2eda39a28a25f066f5595a74fca77caf1c01`.
+The focused current raw-owner and reader control SHA-256 is
+`b343c8dc79d76f4bc1f262ab1a040f028655e3d49e0c4a92420cf6881142b26c`.
+The next trial lends the existing reader's completion only from the
+live unchanged block. It must keep the original result if optional
+typed refresh fails.

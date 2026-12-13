@@ -7359,3 +7359,31 @@ The frozen result, lower bank and exact Native log SHA-256 are
 and `a779b5dd12e1d077aa114aa6ee9710d58c9c755dacc3df0f91a160d879ecaf55`.
 The reviewed next probe confines any offer to that actual two-piece
 packet after the existing replay selection and guards.
+
+### Inner packet and the existing Body splice
+
+The original inner packet pays under the exact current Field
+balance on all three routes. It uses the genuine empty gap and
+the complete 749-byte paragraph. The locked reservation measures
+219,624 prior units and consumes 341. The separate Body splice
+then uses the actual 8-byte opening slice, whole 749-byte
+middle and 9-byte closing slice. It pays 341 of 219,283
+prior units and produces a distinct Body allocation. The name
+remains generated in both maps and the two original partial rows
+survive in each result.
+
+The next ordinary failure is the separate enclosing document
+wrapper. Its real namespace capture and opening writer complete
+first. The wrapper requests 341 Field bytes including ten
+generated Name bytes with allowance and emitted work both at
+9,187. The three calls leave the original package exact and
+invoke no formatter. The original package selector and enclosing
+repeat output collection remain beyond that refusal.
+
+The inner and Body Native receipts SHA-256 are
+`dd8a60f6fa107480797ffc48aaad8dcfc435958502afcef6279b90df5a7379ff`
+and `7097eb017d3999c717c048e958c216bbba06a2a797e63da4bd9647db15d5d407`.
+Each exact Lower bank passes its 19 new focused controls.
+The next probe must preserve the actual capture and the original
+checked coordinate shifts before qualifying the wrapper. It does
+not carry temporary Name evidence into the later package selector.
