@@ -7775,3 +7775,52 @@ The Native first-copy diagnostic stops after the real successful
 commit, with 14,849 units earned per key and the public archive
 intact. The uncut route reaches a later ordinary refusal. The
 same-paragraph input remains on its separate earlier reader path.
+
+The later distinct-paragraph repeat uses the actual immutable
+first backing and charges 341 prior units from each original
+Field. The second repeat succeeds on all three public entry paths.
+Lower controls with 340 and 342 prior units in either order keep
+their original sticky refusal. Exact 341 and 341 qualifies, and
+each earned grant follows the successful copy. The actual three-item
+Native case reaches a separate selected-item refusal before any
+third repeat. That producer refuses 341 units with 10 unclassified,
+both partial rows present and no ordinary headroom. The equal-name
+input takes its separate existing ordinary second repeat and then
+refuses in the namespace close. The second-repeat manifest SHA-256 is
+`ef80037ccf8ebef8f481d91eb0da440c70838a8f8165ea676f052b2ca471e006`.
+
+### Historical all-kind representative scope
+
+The unchanged historical public probes were relinked against a
+fresh build of the frozen A7 source. The source hashes match and
+the direct Native library hashes identify the new build. With
+name selection and occupancy enabled, 18 of the 27 two-item cases
+render. The nine refusals include all six copied Checkbox cases
+and three unpaired Text cases with a separate outside title. Of
+the five additional representatives, the zero Text case renders
+correctly and the two surrounding Dropdown case renders with
+duplicate `FieldOwner` names. The latter's physical bookmarks are
+`FieldOwner` and `MailMerge2`, with the outside `MailMerge1` held.
+The exact selected runtime receipt is
+`3a38dd08dd5e6f139b591fd764e3c116570cb08ede988817096dc1e8fba94402`.
+
+The single internal Checkbox refuses 421 units at the existing
+generated Body item composition with 152 ordinary units available.
+It has no installed Field rows and runs no callback. Both
+three-item internal Dropdown cases run the formatter once, then
+refuse 428 units at the later ordinary childless item selection.
+The exact caller stacks are in the receipt with SHA-256
+`80c14efdc341c880899bf193c6e6358ca3f77c17ec32d1340b4aab56e9b78d10`.
+The exact experimental reader currently selects FORMTEXT for its
+direct Body and Name captures and late installed Field check.
+Separate checked observations for Checkbox and Dropdown are still
+required. The existing TextInput-only nested bookmark child rule
+has its own scope.
+
+In the three outside-title Text cases, the existing outer vector
+completes a real 682-unit copy with prior 203,070. The following
+ordinary Body namespace splice still refuses 682 units, of which
+10 are unclassified, with the ordinary allowance exhausted. It
+occurs before the public formatter can run. The separate traced
+stdout matches the selected run byte for byte. The trace SHA-256 is
+`506321c022b1aa26d86dabf7dcb5d9e0bb25164d9a574d19e1a1f77de3857254`.

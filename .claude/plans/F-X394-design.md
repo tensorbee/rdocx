@@ -5251,3 +5251,17 @@ current canonical writer's exact append, and the actual accepted
 final partition together through its own setter. Its local route
 uses the existing Note read and preserves the replacement route's
 separate copied-reader authority. Numerical acceptance remains open.
+
+The separate Note probe now qualifies each actual Taylor note
+edit at physical slots 215, 216 and 217. Each publication accepts
+487 unchanged child closures. Its final ordinary save and reopen
+preserve all 35 authored zero values, the physical section order,
+all three references and their note bodies. The saved archive
+matches the earlier reference byte for byte. A distinct equal-byte
+OPC opening declines the optional receipt, then succeeds through
+the original Note writer. The original late entry-count failure
+still rolls back after successful local qualification. The exact
+Native receipt SHA-256 is
+`8934bc51eff8168565a4b55d154856d309e8abefbc177a4f24c460de9f92c05e`.
+The new clean installed rehearsal and the retained production
+interface remain open.
