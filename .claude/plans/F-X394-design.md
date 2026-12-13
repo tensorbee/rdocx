@@ -5024,3 +5024,47 @@ successful enclosing writer and compare the remaining 206
 bytes. Keep the original full check for other sources and
 namespace-active or lexical cases. No implementation or timing
 follows from the diagnostic result alone.
+
+### Exact pre-repair control and reference run
+
+The uninstrumented standard build at `4426a7e52` passes the
+22 Creative checks and 12 of 22 Taylor checks. All ten Taylor
+edits execute successfully. All ten preservation checks fail,
+with 35 changed Boolean values and section order differences
+in the four staged edits. The original no-edit save and all
+reopened owner checks pass. The exact comparison SHA-256 is
+`33430a60d31ddd5945b077d408b1b9b1142ee3e3c60e10283ed07c9022027eac`.
+
+The conservative successor passes all 44 original checks. It
+keeps the linear property observer and runs the legacy output
+classifier. It restores the old complete-part prerequisite
+before the existing physical join. The matched debug pair
+reports the same local route and physical slot at every one of
+the 12 original control calls. Each prepares and consumes one
+local packet with no general publication visits. Every recorded
+classification, index, native transaction, staging, reopen
+and named output work counter matches. The matched counter
+comparison SHA-256 is
+`ce7e2a11ce07695c816b2824f740459836a1df313010f1b02d7db2ebff74f7ac`.
+
+The one conservative reference run retains all 68 intervals.
+Creative insert and append medians are 0.380 and 0.200 ms.
+Taylor insert and append medians are 0.969 and 0.458 ms.
+The first append costs 158.018 ms on Creative and 612.173 ms
+on Taylor. The next two append samples are 0.200 and 0.184 ms
+on Creative and 0.458 and 0.423 ms on Taylor. Taylor Cell.text
+has a 0.621 ms median. Creative's other eight edits range from
+6.884 to 293.029 ms and Taylor's other seven edits from
+156.141 to 2,240.911 ms. Open takes 150.565 and 3,197.442 ms.
+The separate save medians are 53.278 and 77.466 ms.
+
+The exact Creative and Taylor timing reports SHA-256 are
+`451b44265a210f35b7fdf584fc40733dba38c16aff381671a5128bfbe6c523ba`
+and `f189dcc3f2c0e8876463b14c0df092b23bd837c973ca5c02202e52d1aa522186`.
+The passive host observation SHA-256 is
+`b23a4021fbce5ba4f6dacc3806e1dc4f9e7a72641cf36d956f495d35db724308`.
+It records 89.76 percent mean host idle before the children and
+79.10 percent after them, with no active project compiler during
+the reference. The timing report retains that host load for
+interpretation. Candidate timing and the formal absolute and
+relative acceptance decision remain pending.
