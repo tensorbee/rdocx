@@ -7756,3 +7756,22 @@ The dynamic, literal and longer public reopen log digests are
 and `dd87a0958fa9315928c30cb0b39011d609cae52118fc0a8146f3e91bf72d4f3e`.
 This disposable scope ends at the existing writer. Other form
 rosters and the formal story review remain open.
+
+### First ordinary copy of two separate Fields
+
+The real first repeat sees two original direct paragraphs. Each
+physical Field covers 341 bytes. The first repeat pays all 682
+ordinary units before both rows install on the same new allocation.
+The two receipts have distinct original physical keys, including
+the equal-spelling case. At 681 ordinary units the first repeat
+keeps its sticky refusal even with prior credit on its exact key.
+An invalid pair at 682 follows the existing ordinary copy path
+without installing either row. Mixed and already paid offers keep
+their earlier balances on the ordinary path. The exact focused
+and Native first-copy manifest SHA-256 is
+`27092b7557679384532fdba2c61c960b7a5b971da23dd0a72d1b90e62e079c01`.
+
+The Native first-copy diagnostic stops after the real successful
+commit, with 14,849 units earned per key and the public archive
+intact. The uncut route reaches a later ordinary refusal. The
+same-paragraph input remains on its separate earlier reader path.

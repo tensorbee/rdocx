@@ -5231,3 +5231,23 @@ cannot enter the unchanged-child branch. The focused control
 uses the actual phase-one groups and final replay, with one
 marked sibling presented only as its prior exact owner. Its
 result and the combined installed suite remain pending.
+
+The omitted expected group, moved emitter slot and nonunique
+buffer now decline the complete optional correction. On original
+Taylor all three reached writers have 473 issued and 473 planned
+groups. The existing Native save and reopen result still matches
+the reference archive exactly.
+
+The first clean installed combined rehearsal passes 43 of 44
+original rows. Creative passes all 22. Taylor's one failing row
+is `Document.add_footnote`. Each of the three note edits and
+reopens succeeds, while ten unchanged subtrees lose authored
+Boolean spelling or the original section reference order. The
+combined rehearsal receipt is
+`b636dac6e865d837edeb5d35c186cbdef0ed0b42ff158ee5aa216fb9c5f474a6`.
+The actual Note writer takes a separate accepted direct Body
+splice. Its next probe keeps the original installed opening, the
+current canonical writer's exact append, and the actual accepted
+final partition together through its own setter. Its local route
+uses the existing Note read and preserves the replacement route's
+separate copied-reader authority. Numerical acceptance remains open.
