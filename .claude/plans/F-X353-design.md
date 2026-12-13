@@ -8059,3 +8059,25 @@ Python consumer matrix. Those affected consumer legs follow F-X333
 implementation and retain the original final acceptance. The provider
 checkpoint supplies no result for the unfinished consumer routing.
 The workspace-wide verification and sprint review remain pending.
+
+### Structural earning and temporary note reads
+
+Apply the approved earning and debit rules at the same prepared
+materialization. A complete, disjoint and authenticated Field copy
+can stage its contribution and immutable receipt before activation,
+including while another original part is active. Its actual demand
+uses ordinary base in that case. Only the matching active original
+and exact Field key can draw credit. A failed ordinary reservation
+completes none of the new balance or receipt. Preserve the existing
+metadata and old-only disposition and the checked output transaction.
+
+The scoped note allocator reads the same Source between two real
+selected note copies without replacing the installed note model.
+Preserve the existing successful producer generation through a plain
+same-Source read. The plain result carries its actual ordinary
+read facts and receives no producer stamps on its Field occurrences.
+A combined read replaces the producer generation on success and
+clears the old generation on metadata failure. At the Native entry,
+an actual model, package or Source change retains its binding
+invalidation. Use actual two-note, same-owner and stale/temporary
+offer controls, preserving older copied Source proof.

@@ -741,3 +741,36 @@ deferred I/O and ordinary errors. The note loader retains its distinct
 model and metadata outcome and its existing checked fallback for
 ordinary errors. Verify these two observers separately, on actual
 errors and successful current installations.
+
+### Current scoped note refresh owner
+
+F-X353's combined note reader creates lower Field read receipts on
+the actual returned Fields and installs their generation on the Source.
+The plain typed note reader supplies the old work outcome.
+
+Use the combined reader at the two selected note binding installations.
+The fragment factory in `from_package_reusing` keeps its old
+ordinary-error fallback and checked zero-text reservation. The reached
+R2 branch in `refresh_related_story_caches_in` keeps its old direct
+propagation of ordinary read failure and returns normalized-work
+refusal through the selected typed channel. On success, it installs the
+actual returned notes Arc, preserves the Source and records the
+separate metadata outcome. Only successful metadata allows the checked
+model, package and Source binding. A metadata failure remains pending
+with the returned model installed and the binding unavailable. Keep the
+existing actual read and count updates, then continue the existing
+related-story work. The scoped story setter keeps its model replacement
+and binding invalidation behavior.
+
+The other note readers follow their own existing result and fallback
+policies. The temporary identity and allocator readers continue as
+typed reads that create no note binding. A temporary read of the same
+unchanged installed Source keeps the current producer generation and
+the existing Native model, package and Source binding. The real note
+allocator ID read between two selected notes in one part must preserve
+both earning copies. A fresh combined read establishes a new generation
+on metadata success and clears the old generation on metadata failure.
+Exercise genuine refresh, stale and temporary Field offers, the existing
+no-refresh path, ordinary refresh error, normalized refusal and the
+installed model with pending metadata. Use the same single real read
+at each site.
