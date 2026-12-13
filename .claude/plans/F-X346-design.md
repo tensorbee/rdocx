@@ -7060,3 +7060,34 @@ paired and unpaired text and checkbox shapes under one, two and three
 items. The current successful dropdown and exact current owned
 bookmark pairing remain separate controls. Rebind the changed Native
 identity interfaces after F-X333's implementation is available.
+
+### Body import borrowing outcome
+
+The disposable runtime comparison switched the initial import borrow,
+the post-edit readback borrow and the drawing scan borrow independently.
+The 27 public form rows and the five representative rows were identical
+under all eight settings. The 12 original text and checkbox failures
+still refused. Two separate three-copy drawing cases reached the formatter
+once in five of the eight settings and later refused with the original
+package intact. Both cases refused before the formatter on the baseline.
+Do not use these changes for implementation. They changed the failure
+boundary without resolving form publication.
+
+With all three changes enabled, the first refusal for each original text
+or checkbox range occurred in a real retained copy. The selected sites
+were the generated Body wrapper, two owner namespace closures and the
+checked edit assembly. Each attempted copy had full unknown Field demand,
+zero added original allowance and no active original part. The trace
+records the exact operation and bytes at each refusal.
+
+The next diagnostic keeps the original copy sequence and exercises the
+existing original-part activation only on the actual relationship-selected
+Body program and scoped Source in structural replay. It must restore the
+previous inactive state before proceeding to another producer, including on
+failure. Check the original Body allocation and exact physical part key,
+with inactive and wrong-owner controls. This tests whether an existing
+earned receipt reaches this producer. Activation cannot create evidence,
+qualify unseen fields, or grant more base work. Reuse the full form,
+drawing and formatter controls. The observed name collision remains a
+separate obligation. No production mechanism or plan approval follows
+from this diagnostic.
