@@ -238,3 +238,16 @@ The updated original scope is preserved: four names, both complex/simple wrapper
 ## INT draft adoption
 
 The INT adopts the no-evaluation, real-work and provider-causality recommendations under the standing user ruling. Q86 already owns the simple counterpart. Provider-GREEN cases need honest acceptance tests rather than invented product edits. Actual related local-range F336 composition, approved providers, baseline classes and representative proof remain blockers. This adoption changes documentation only and grants no source lease or approval.
+
+### F-X353 prefix preflight
+
+A disposable Native preflight used the corrected integrated F-X353
+prefix with the F-X346 diagnostic switches inactive. It revisited all
+four bare built-ins in both wrappers and all three public render routes,
+using the same short cached value. The 33 outside-range observations
+per item count rendered. All 24 range rows rendered on zero items and
+removed the in-range Fields. With one item, six rows rendered, which
+were simple NUMPAGES and SECTION on all three routes. The remaining 18
+refused. On three items all 24 range rows refused. The preflight exercised the existing copy sequence. The F-X346 provider
+dependency, the related-owner and paired wrapper matrix, and the F-X350
+approval and implementation gates remain due.

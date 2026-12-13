@@ -4577,3 +4577,45 @@ and slot. The root correction uses the actual fixed declaration
 producer and its checked insertion. The retained splice consumes the
 assembled state into the setter-only path. Qualify both full Taylor
 outputs and foreign-envelope controls through the stronger interface.
+
+### Installed ordinary rehearsal and reached save route
+
+The reconciled preservation source built in the ordinary release profile
+on `660122469` plus the authenticated 18-file rehearsal patch. All
+ten original edit calls and the no-edit save ran three times on both
+complete pinned files. The established causal handle checks and parsed
+subtree preservation passed on Creative. On Taylor the no-edit save
+passed and all ten edits still changed nine untouched bold-bearing
+subtrees. Four also changed the mixed section-reference order. The
+installed artifact cannot serve as the preservation-correct timing
+reference.
+
+These are distinct from the earlier one-edit Native row and replacement
+proofs. In the installed Run.text route the actual binding checks the
+candidate through public `saves_as` and eventually calls public
+`to_bytes`. The ordinary DOCX writer selects the generic owned-buffer
+path in `flush_document_to_package_in` and supplies no pending lexical
+ownership to `main_part_xml_in` or namespace replay. The earlier Native
+row and checked XML-splice routes can enter different internal
+publication boundaries. The first writer that rewrites each Taylor row after repeated public
+calls remains unobserved. Trace the exact first unaffected
+writer and current owner before widening the preservation path.
+
+The next probe uses the actual installed Run.text subject and records
+the selected ordinary writer, active section-order route, carried
+child evidence and resulting namespace replay variant. Enable no new
+policy by setting a diagnostic option. Keep proof comparisons confined
+to canonical records. The ordinary-order section may already have its
+authored ordering, but it must still present current copied-child
+evidence when a sibling's correction depends on whole-body coverage.
+Reuse actual reached scans and keep unqualified fallback and first-error
+behavior. Deciding timing, threshold selection and production approval
+remain pending.
+
+A separate byte-level audit also observed presentational XML spelling
+changes, such as a paired empty paragraph in place of a self-closing
+paragraph or reordered attributes on known font and border properties.
+These occur on the previous release as well. Retain the audit separately
+from the existing parsed subtree and targeted literal preservation
+checks. The installed Taylor bold and order failures remain changes in
+the original suite even under its existing comparison.
