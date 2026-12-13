@@ -1633,3 +1633,20 @@ planned late-header control and the rest of A1 through A9, including
 the complete note/endnote/comment acceptance. An earlier Body-only
 result supplies no proof of the F-X339 context or allocation.
 Keep the current provider split and the existing final checks.
+
+### Cumulative Native provider controls
+
+The unchanged F405 control functions pass on the cumulative Native
+prototype. Both group orders return one replacement and reopen with
+only `b1` across legacy, grammar 1 and formatter. The section, owner,
+cardinality, callback rollback, retry and required empty-cell body
+assertions also pass. The 22-file receipt SHA-256 is
+`7942c428136ce221d5368fd23e4bdcebdc153980485deff19ecc44573a06ffb0`.
+
+The adjacent F338 text-box control saves one empty box followed by
+one with `b1`. Both crossed-owner errors retain the original ZIP and
+invoke no callback. This fixture inspects the saved OPC part. Its
+13-file receipt SHA-256 is
+`0f87988e8dfc605f1b0d24ea86be560b812aa123ada007947f5f6f71e410c5f7`.
+The full note, endnote and late related-owner composition awaits
+the actual F339 provider.

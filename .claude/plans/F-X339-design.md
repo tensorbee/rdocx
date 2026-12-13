@@ -749,3 +749,17 @@ and comment runs against the existing graph and the actual providers.
 This draft does not add another publication API. The separate branch
 context and physical-copy proof, the 22 acceptance rows and the
 existing final gates remain due.
+
+### Cumulative Native note context preflight
+
+The retained nine-call Main note representative reproduces both
+earlier public reports byte for byte. All three loop-only routes
+without a root `item` refuse and preserve the original DOCX. With
+a root `item`, all three routes return five substitutions and the
+three reopened notes each contain `ROOT`. The unshadowed routes
+instead preserve all three `TITLE` values. The formatter visits the
+two Main values before the three note values. The 16-file receipt
+SHA-256 is
+`8420cf273b8d0c8978b9a4efc4406b435abdf1fd326379de3b6fe30a9712a840`.
+The original 49-case custody file and post-F333 qualification are
+still outstanding.
