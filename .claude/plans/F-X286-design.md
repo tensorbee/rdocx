@@ -1520,3 +1520,31 @@ stale-output control. Apply the existing omission, fallback, equivalence,
 calibration, retained-history and RSS checks on the actual final source.
 This reconstruction selects neither a new RSS ceiling nor a different
 timing protocol.
+
+### Approved Python calibration phase alignment
+
+On 2026-12-13 the user selected shared public calibration and every
+private lifecycle phase. The ordinary installed wheel can open a
+document and reopen a saved ZIP. Its internal staging clones do not
+return a second live Python document. The private diagnostic build's
+held clone and eligible in-memory reopen use the selected private
+bridges. The ordinary calibration pairs use the callable operations
+provided by both builds.
+
+Run three fresh alternating pairs of ordinary release and private
+Normal for installed Python. Use the same authenticated fixture and
+phase, input and handle lifetimes for baseline, open, first changed
+font setter, the exact 100 distinct warm edits and final drop.
+Run saved ZIP serialization and reopen as a matched public control
+with its own identical Python byte-buffer lifetime in both builds.
+Preserve every raw current and peak sample. Apply ordinary-to-private
+calibration only to those matched phases.
+
+Keep the complete three-pair private Normal versus each applicable
+omission and All comparisons. Execute actual held clone and drop,
+eligible in-memory reopen and drop, forced ZIP fallback and saved-byte
+controls on their designated paths. Keep the semantic, active history,
+last-owner, absence and six fallback checks. The Native calibration
+keeps its independently approved callable sequence and evidence.
+Use the approved final-source reconstruction and retain the historical
+reports under their existing identities.
