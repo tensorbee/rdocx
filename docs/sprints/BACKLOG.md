@@ -40,8 +40,8 @@ regenerated, never hand-edited.
 | M22, Word depth | 12 | 12 | 0 | 0 |
 | M23, From-scratch business documents | 24 | 24 | 0 | 0 |
 | M24, Modern DOCX authoring completeness | 54 | 32 | 0 | 22 |
-| X, Cross-cutting | 451 | 430 | 8 | 9 |
-| **Total** | 782 | 712 | 8 | 58 |
+| X, Cross-cutting | 451 | 430 | 9 | 8 |
+| **Total** | 782 | 712 | 9 | 57 |
 <!-- AUTOGEN:backlog-summary END -->
 
 ## All F-IDs
@@ -931,7 +931,7 @@ HLD14 contract before adopting contributor changes.
 | F-X349 | Keep no-break and soft hyphens in field result text | S96.1 | M | done |
 | F-X350 | Render templates that hold argument-free complex and simple fields | S96.2 | S | in-progress |
 | F-X351 | Import the line breaks Markdown conversion writes in headings and table cells | S96.1 | S | done |
-| F-X352 | Render nested template ranges whose inner array is empty | S96.2 | S | pending |
+| F-X352 | Render nested template ranges whose inner array is empty | S96.2 | S | in-progress |
 | F-X353 | Align template copy field credits with XML spans and quoted switches | S96.2 | M | done |
 | F-X354 | Write generated note items with only destination-missing namespace bindings | S96.1 | S | done |
 | F-X355 | Give retained-content publication the final modeled-owner namespace scope | S96.2 | M | done |
