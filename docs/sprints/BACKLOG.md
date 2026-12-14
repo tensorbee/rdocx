@@ -40,8 +40,8 @@ regenerated, never hand-edited.
 | M22, Word depth | 12 | 12 | 0 | 0 |
 | M23, From-scratch business documents | 24 | 24 | 0 | 0 |
 | M24, Modern DOCX authoring completeness | 54 | 32 | 0 | 22 |
-| X, Cross-cutting | 451 | 428 | 7 | 12 |
-| **Total** | 782 | 710 | 7 | 61 |
+| X, Cross-cutting | 451 | 428 | 8 | 11 |
+| **Total** | 782 | 710 | 8 | 60 |
 <!-- AUTOGEN:backlog-summary END -->
 
 ## All F-IDs
@@ -929,7 +929,7 @@ HLD14 contract before adopting contributor changes.
 | F-X347 | Keep settings children in the Word namespace under a group that rebinds w | S96.1 | S | done |
 | F-X348 | Leave external hyperlink anchors unrenamed in template ranges and rich merge | S96.1 | S | done |
 | F-X349 | Keep no-break and soft hyphens in field result text | S96.1 | M | done |
-| F-X350 | Render templates that hold argument-free complex and simple fields | S96.2 | S | pending |
+| F-X350 | Render templates that hold argument-free complex and simple fields | S96.2 | S | in-progress |
 | F-X351 | Import the line breaks Markdown conversion writes in headings and table cells | S96.1 | S | done |
 | F-X352 | Render nested template ranges whose inner array is empty | S96.2 | S | pending |
 | F-X353 | Align template copy field credits with XML spans and quoted switches | S96.2 | M | done |
