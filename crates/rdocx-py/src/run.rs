@@ -190,6 +190,30 @@ impl PyRun {
     }
 }
 
+#[cfg(all(test, debug_assertions))]
+impl PyRun {
+    pub(crate) fn fx394_set_text_reference(&self, py: Python<'_>, text: &str) -> PyResult<()> {
+        let (location, _) = self.validate(py)?;
+        let mut document = self.document.try_borrow_mut(py)?;
+        let publication = match &self.owner {
+            Some(owner) => {
+                let (location, path) = document.current_run_owner(owner)?;
+                crate::document::WordPublication::RunText(crate::document::WordOwnerLocation::Run(
+                    location, path,
+                ))
+            }
+            None => crate::document::WordPublication::Conservative,
+        };
+        let mut candidate = document.inner.clone_for_staging();
+        location
+            .edit(&mut candidate, |paragraph| {
+                paragraph.edit_run(&self.run_path, |run| run.set_text(text))
+            })
+            .map_err(|error| crate::rdocx_to_pyerr(py, error))?;
+        document.fx394_publish_owner_reference(py, candidate, "Run.text", publication)
+    }
+}
+
 #[pymethods]
 impl PyRun {
     #[getter]

@@ -389,6 +389,142 @@ pub struct PyParagraph {
 }
 
 impl PyParagraph {
+    #[cfg(all(test, debug_assertions))]
+    pub(crate) fn fx394_replace_xml_reference(&self, py: Python<'_>, xml: &str) -> PyResult<()> {
+        self.replace_xml_in(py, xml, PyDocument::fx394_publish_owner_reference)
+    }
+
+    fn replace_xml_in(
+        &self,
+        py: Python<'_>,
+        xml: &str,
+        publish: fn(
+            &mut PyDocument,
+            Python<'_>,
+            rdocx::Document,
+            &'static str,
+            crate::document::WordPublication,
+        ) -> PyResult<()>,
+    ) -> PyResult<()> {
+        {
+            let mut document = self.document.try_borrow_mut(py)?;
+            self.path
+                .validate_scopes(
+                    &document.revisions,
+                    "paragraph",
+                    "Re-fetch the current paragraph.",
+                )
+                .map_err(|error| stale_to_pyerr(py, error))?;
+            let owner = self
+                .owner
+                .as_ref()
+                .ok_or_else(|| PyValueError::new_err("paragraph XML owner route is unsupported"))?;
+            if let Some((selected, slot)) = document.plain_paragraph_owner(owner)
+                && document.inner.plain_direct_paragraph(slot)
+                && let Ok(parsed) = rdocx_oxml::CT_P::from_xml_fragment(xml.as_bytes())
+            {
+                let text = parsed.accepted_text();
+                let prepared = document.prepare_plain_paragraph_xml(selected, &parsed)?;
+                match document
+                    .inner
+                    .try_replace_plain_body_paragraph(slot, xml)
+                    .map_err(|error| crate::rdocx_to_pyerr(py, error))?
+                {
+                    Some(false) => return Ok(()),
+                    Some(true) => {
+                        document.commit_plain_paragraph_xml(selected, prepared, text)?;
+                        return Ok(());
+                    }
+                    None => {}
+                }
+            }
+        }
+        self.validate(py)?;
+        let mut document = self.document.try_borrow_mut(py)?;
+        let owner = self
+            .owner
+            .as_ref()
+            .ok_or_else(|| PyValueError::new_err("paragraph XML owner route is unsupported"))?;
+        let location = document.current_paragraph_owner(owner)?;
+        let mut candidate = document.inner.clone_for_staging();
+        candidate
+            .replace_paragraph_xml(&location, xml)
+            .map_err(|error| crate::rdocx_to_pyerr(py, error))?;
+        publish(
+            &mut document,
+            py,
+            candidate,
+            "Paragraph.replace_xml",
+            crate::document::WordPublication::ElementXml(
+                crate::document::WordOwnerLocation::Paragraph(location),
+            ),
+        )
+    }
+
+    pub(crate) fn insert_paragraph_before_in(
+        &self,
+        py: Python<'_>,
+        text: &str,
+        style: Option<&str>,
+        prepare: crate::document::WordRevisionPreparation,
+    ) -> PyResult<Py<PyParagraph>> {
+        let ParagraphLocation::Body(index) = self.validate(py)? else {
+            return Err(pyo3::exceptions::PyNotImplementedError::new_err(
+                "insert_paragraph_before supports direct body owners; use document.insert_paragraph(index, text) for body content or the related story authoring API",
+            ));
+        };
+        let content = self
+            .document
+            .try_borrow(py)?
+            .inner
+            .content_index_of_paragraph(index)
+            .ok_or_else(|| {
+                pyo3::exceptions::PyNotImplementedError::new_err(
+                    "use document.insert_paragraph with a direct body content index",
+                )
+            })?;
+        PyDocument::insert_paragraph_in(
+            self.document.clone_ref(py),
+            py,
+            content,
+            text,
+            style,
+            prepare,
+        )
+    }
+
+    pub(crate) fn set_text_in(
+        &self,
+        py: Python<'_>,
+        text: Option<&str>,
+        prepare: crate::document::WordRevisionPreparation,
+    ) -> PyResult<()> {
+        let location = self.validate(py)?;
+        let text = text.unwrap_or_default();
+        let mut document = self.document.try_borrow_mut(py)?;
+        let native = document
+            .paragraph_route(&location, None)
+            .map_err(|error| crate::rdocx_to_pyerr(py, error))?;
+        if matches!(&location, ParagraphLocation::Body(_)) {
+            oxml_core::xml::reject_non_xml_characters("paragraph text", text)
+                .map_err(|error| crate::rdocx_to_pyerr(py, rdocx::Error::from(error)))?;
+        }
+        if !matches!(&location, ParagraphLocation::Related(_))
+            && document.try_local_cell_paragraph_text(py, &native, text)?
+        {
+            return Ok(());
+        }
+        let mut candidate = document.inner.clone_for_staging();
+        location
+            .edit(&mut candidate, |paragraph| paragraph.set_text(text))
+            .map_err(|error| crate::rdocx_to_pyerr(py, error))?;
+        let publication = crate::document::WordPublication::ParagraphText(native);
+        let prepared = prepare(&mut document, py, &candidate, "Paragraph.text", publication)?;
+        document.commit_word_revision(prepared)?;
+        document.install_inner(candidate);
+        Ok(())
+    }
+
     pub(crate) fn new(document: Py<PyDocument>, path: ContentPath) -> Self {
         Self {
             document,
@@ -585,12 +721,13 @@ impl PyParagraph {
 
     /// Append one run, or one external hyperlink run when `url` is given, and
     /// return its handle.
-    fn append_run(
+    pub(crate) fn append_run_in(
         &self,
         py: Python<'_>,
         text: &str,
         url: Option<&str>,
         tooltip: Option<&str>,
+        prepare: crate::document::WordRevisionPreparation,
     ) -> PyResult<Py<PyRun>> {
         let location = self.validate(py)?;
         let result = {
@@ -684,8 +821,7 @@ impl PyParagraph {
                         .map_err(|error| crate::rdocx_to_pyerr(py, rdocx::Error::from(error)))?;
                 }
             }
-            let prepared =
-                document.prepare_word_revision(py, &candidate, operation, publication)?;
+            let prepared = prepare(&mut document, py, &candidate, operation, publication)?;
             let mut segments = self.path.segs.clone();
             segments.push(PathSeg::Run(run_index));
             let path = document
@@ -782,77 +918,11 @@ impl PyParagraph {
         text: &str,
         style: Option<&str>,
     ) -> PyResult<Py<PyParagraph>> {
-        let ParagraphLocation::Body(index) = self.validate(py)? else {
-            return Err(pyo3::exceptions::PyNotImplementedError::new_err(
-                "insert_paragraph_before supports direct body owners; use document.insert_paragraph(index, text) for body content or the related story authoring API",
-            ));
-        };
-        let content = self
-            .document
-            .try_borrow(py)?
-            .inner
-            .content_index_of_paragraph(index)
-            .ok_or_else(|| {
-                pyo3::exceptions::PyNotImplementedError::new_err(
-                    "use document.insert_paragraph with a direct body content index",
-                )
-            })?;
-        PyDocument::insert_paragraph(self.document.clone_ref(py), py, content, text, style)
+        self.insert_paragraph_before_in(py, text, style, PyDocument::prepare_word_revision)
     }
 
     pub(crate) fn replace_xml(&self, py: Python<'_>, xml: &str) -> PyResult<()> {
-        {
-            let mut document = self.document.try_borrow_mut(py)?;
-            self.path
-                .validate_scopes(
-                    &document.revisions,
-                    "paragraph",
-                    "Re-fetch the current paragraph.",
-                )
-                .map_err(|error| stale_to_pyerr(py, error))?;
-            let owner = self
-                .owner
-                .as_ref()
-                .ok_or_else(|| PyValueError::new_err("paragraph XML owner route is unsupported"))?;
-            if let Some((selected, slot)) = document.plain_paragraph_owner(owner)
-                && document.inner.plain_direct_paragraph(slot)
-                && let Ok(parsed) = rdocx_oxml::CT_P::from_xml_fragment(xml.as_bytes())
-            {
-                let text = parsed.accepted_text();
-                let prepared = document.prepare_plain_paragraph_xml(selected, &parsed)?;
-                match document
-                    .inner
-                    .try_replace_plain_body_paragraph(slot, xml)
-                    .map_err(|error| crate::rdocx_to_pyerr(py, error))?
-                {
-                    Some(false) => return Ok(()),
-                    Some(true) => {
-                        document.commit_plain_paragraph_xml(selected, prepared, text)?;
-                        return Ok(());
-                    }
-                    None => {}
-                }
-            }
-        }
-        self.validate(py)?;
-        let mut document = self.document.try_borrow_mut(py)?;
-        let owner = self
-            .owner
-            .as_ref()
-            .ok_or_else(|| PyValueError::new_err("paragraph XML owner route is unsupported"))?;
-        let location = document.current_paragraph_owner(owner)?;
-        let mut candidate = document.inner.clone_for_staging();
-        candidate
-            .replace_paragraph_xml(&location, xml)
-            .map_err(|error| crate::rdocx_to_pyerr(py, error))?;
-        document.publish_owner_candidate(
-            py,
-            candidate,
-            "Paragraph.replace_xml",
-            crate::document::WordPublication::ElementXml(
-                crate::document::WordOwnerLocation::Paragraph(location),
-            ),
-        )
+        self.replace_xml_in(py, xml, PyDocument::publish_owner_candidate)
     }
 
     fn equations<'py>(&self, py: Python<'py>) -> PyResult<Bound<'py, PyTuple>> {
@@ -1017,31 +1087,7 @@ impl PyParagraph {
     // publication.
     #[setter]
     fn set_text(&self, py: Python<'_>, text: Option<&str>) -> PyResult<()> {
-        let location = self.validate(py)?;
-        let text = text.unwrap_or_default();
-        let mut document = self.document.try_borrow_mut(py)?;
-        let native = document
-            .paragraph_route(&location, None)
-            .map_err(|error| crate::rdocx_to_pyerr(py, error))?;
-        if matches!(&location, ParagraphLocation::Body(_)) {
-            oxml_core::xml::reject_non_xml_characters("paragraph text", text)
-                .map_err(|error| crate::rdocx_to_pyerr(py, rdocx::Error::from(error)))?;
-        }
-        if !matches!(&location, ParagraphLocation::Related(_))
-            && document.try_local_cell_paragraph_text(py, &native, text)?
-        {
-            return Ok(());
-        }
-        let mut candidate = document.inner.clone_for_staging();
-        location
-            .edit(&mut candidate, |paragraph| paragraph.set_text(text))
-            .map_err(|error| crate::rdocx_to_pyerr(py, error))?;
-        let publication = crate::document::WordPublication::ParagraphText(native);
-        let prepared =
-            document.prepare_word_revision(py, &candidate, "Paragraph.text", publication)?;
-        document.commit_word_revision(prepared)?;
-        document.install_inner(candidate);
-        Ok(())
+        self.set_text_in(py, text, PyDocument::prepare_word_revision)
     }
 
     #[getter]
@@ -1106,7 +1152,7 @@ impl PyParagraph {
     }
 
     fn add_run(&self, py: Python<'_>, text: &str) -> PyResult<Py<PyRun>> {
-        self.append_run(py, text, None, None)
+        self.append_run_in(py, text, None, None, PyDocument::prepare_word_revision)
     }
 
     #[pyo3(signature = (text, url=None, *, tooltip=None, anchor=None))]
@@ -1132,7 +1178,13 @@ impl PyParagraph {
         if let Some(bookmark) = url.strip_prefix('#') {
             self.append_internal_run(py, text, bookmark, tooltip)
         } else {
-            self.append_run(py, text, Some(url), tooltip)
+            self.append_run_in(
+                py,
+                text,
+                Some(url),
+                tooltip,
+                PyDocument::prepare_word_revision,
+            )
         }
     }
 

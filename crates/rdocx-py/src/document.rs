@@ -4,6 +4,8 @@ use std::collections::{BTreeMap, HashMap};
 use std::hash::{DefaultHasher, Hash, Hasher};
 use std::path::PathBuf;
 
+use rdocx_oxml::document::BodyItemCalculationFacts;
+
 #[cfg(test)]
 thread_local! {
     static FX283_REFUSE_LOCAL_COMMIT: Cell<bool> = const { Cell::new(false) };
@@ -5157,6 +5159,14 @@ pub(crate) struct PreparedPlainParagraphXml {
     route_buckets: HashMap<u64, Vec<usize>>,
 }
 
+pub(crate) type WordRevisionPreparation = fn(
+    &mut PyDocument,
+    Python<'_>,
+    &rdocx::Document,
+    &'static str,
+    WordPublication,
+) -> PyResult<PreparedWordRevision>;
+
 pub(crate) struct PreparedWordRevision {
     pub(crate) revision: PreparedRevision,
     owners: Vec<WordOwner>,
@@ -5802,6 +5812,7 @@ struct WordBlockOwners {
 fn word_block_owners(
     document: &rdocx::Document,
     block: &rdocx_oxml::BodyContent,
+    calculations: Option<&mut BodyItemCalculationFacts>,
 ) -> rdocx::Result<Option<WordBlockOwners>> {
     if let rdocx_oxml::BodyContent::Paragraph(paragraph) = block
         && let Ok(Some((text, runs))) = document.direct_body_paragraph_facts(paragraph)
@@ -5849,7 +5860,7 @@ fn word_block_owners(
         tables,
         cell_paragraphs,
         holds_field,
-    } = document.body_item_owners(block)?;
+    } = document.body_item_owners_in(block, calculations)?;
     let body = |snapshot: &&rdocx::StoryItemSnapshot| {
         snapshot.location().story().kind() == rdocx::StoryKind::Body
     };
@@ -6139,6 +6150,14 @@ impl WordPieces {
         &self,
         document: &rdocx::Document,
     ) -> (Self, Option<(Vec<WordOwnerAddress>, WordIndexProjections)>) {
+        self.assemble_in(document, Some(BodyItemCalculationFacts::default))
+    }
+
+    fn assemble_in(
+        &self,
+        document: &rdocx::Document,
+        make_calculations: Option<fn() -> BodyItemCalculationFacts>,
+    ) -> (Self, Option<(Vec<WordOwnerAddress>, WordIndexProjections)>) {
         let context = document.body_item_context();
         let blocks = document.body_children();
         let Ok(sources) = document.story_part_sources() else {
@@ -6153,6 +6172,7 @@ impl WordPieces {
         {
             return (self.clone(), None);
         }
+        let mut calculations = make_calculations.map(|make| make());
         let opened_paragraphs = if self.blocks.is_empty() {
             #[cfg(test)]
             WORD_OPENED_BATCH_CALLS.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
@@ -6195,7 +6215,9 @@ impl WordPieces {
                 pieces.blocks.push(std::sync::Arc::clone(piece));
             } else {
                 note_word_piece_read();
-                let owners = word_block_owners(document, block).ok().flatten();
+                let owners = word_block_owners(document, block, calculations.as_mut())
+                    .ok()
+                    .flatten();
                 pieces.blocks.push(std::sync::Arc::new(WordBlockPiece {
                     block: std::sync::Arc::clone(block),
                     owners,
@@ -6219,7 +6241,11 @@ impl WordPieces {
                     );
                     plain_paragraph_owners(&story, text, runs)
                 })
-                .or_else(|| word_block_owners(document, block).ok().flatten());
+                .or_else(|| {
+                    word_block_owners(document, block, calculations.as_mut())
+                        .ok()
+                        .flatten()
+                });
             // A new piece holds the current slot itself. Opened facts supply
             // owner facts only.
             pieces.blocks.push(std::sync::Arc::new(WordBlockPiece {
@@ -6235,7 +6261,9 @@ impl WordPieces {
                 pieces.blocks.push(std::sync::Arc::clone(piece));
             } else {
                 note_word_piece_read();
-                let owners = word_block_owners(document, block).ok().flatten();
+                let owners = word_block_owners(document, block, calculations.as_mut())
+                    .ok()
+                    .flatten();
                 pieces.blocks.push(std::sync::Arc::new(WordBlockPiece {
                     block: std::sync::Arc::clone(block),
                     owners,
@@ -6999,7 +7027,16 @@ impl PyDocument {
         py: Python<'_>,
         splice: BodySplice,
     ) -> PyResult<Option<BodySplicePlan>> {
-        self.ensure_word_authority(py)?;
+        self.plan_body_splice_in(py, splice, WordPieces::assemble)
+    }
+
+    fn plan_body_splice_in(
+        &mut self,
+        py: Python<'_>,
+        splice: BodySplice,
+        assemble: WordAssembly,
+    ) -> PyResult<Option<BodySplicePlan>> {
+        self.ensure_word_authority_in(py, assemble)?;
         let Some(body_paragraphs) = &self.indexes.body_paragraphs else {
             return Ok(None);
         };
@@ -8932,11 +8969,32 @@ fn word_owner_records_with_states(
     })
 }
 
+#[cfg(test)]
 fn validate_word_facts(
     inner: &rdocx::Document,
     py: Python<'_>,
 ) -> PyResult<(Vec<WordOwnerAddress>, WordIndexProjections, WordPieces)> {
-    let (pieces, inventory) = WordPieces::default().assemble(inner);
+    validate_word_facts_in(inner, py, WordPieces::assemble)
+}
+
+type WordAssembly = fn(
+    &WordPieces,
+    &rdocx::Document,
+) -> (
+    WordPieces,
+    Option<(Vec<WordOwnerAddress>, WordIndexProjections)>,
+);
+
+#[cfg(all(test, debug_assertions))]
+const FX394_REFERENCE_ASSEMBLY: WordAssembly =
+    |pieces, document| pieces.assemble_in(document, None);
+
+fn validate_word_facts_in(
+    inner: &rdocx::Document,
+    py: Python<'_>,
+    assemble: WordAssembly,
+) -> PyResult<(Vec<WordOwnerAddress>, WordIndexProjections, WordPieces)> {
+    let (pieces, inventory) = assemble(&WordPieces::default(), inner);
     let (locations, projections) = match inventory {
         Some((locations, projections)) => {
             #[cfg(debug_assertions)]
@@ -11799,7 +11857,18 @@ impl PyDocument {
         operation: &'static str,
         publication: WordPublication,
     ) -> PyResult<PreparedWordRevision> {
-        self.ensure_word_authority(py)?;
+        self.prepare_word_revision_in(py, candidate, operation, publication, WordPieces::assemble)
+    }
+
+    fn prepare_word_revision_in(
+        &mut self,
+        py: Python<'_>,
+        candidate: &rdocx::Document,
+        operation: &'static str,
+        publication: WordPublication,
+        assemble: WordAssembly,
+    ) -> PyResult<PreparedWordRevision> {
+        self.ensure_word_authority_in(py, assemble)?;
         let forms = matches!(
             publication,
             WordPublication::FormValues
@@ -11812,11 +11881,8 @@ impl PyDocument {
         let (piece_cache, inventory) = if forms {
             (None, None)
         } else {
-            let (pieces, inventory) = self
-                .pieces
-                .as_ref()
-                .expect("active pieces")
-                .assemble(candidate);
+            let (pieces, inventory) =
+                assemble(self.pieces.as_ref().expect("active pieces"), candidate);
             (Some(pieces), inventory)
         };
         let (locations, projections) = match inventory {
@@ -13450,6 +13516,7 @@ impl PyDocument {
             let Some(after) = word_block_owners(
                 &self.inner,
                 pending_block.as_ref().expect("unpublished table block"),
+                None,
             )
             .map_err(|error| rdocx_to_pyerr(py, error))?
             else {
@@ -14064,6 +14131,10 @@ impl PyDocument {
         inner
             .validate_open_document_stories()
             .map_err(|error| rdocx_to_pyerr(py, error))?;
+        Self::from_validated_document(inner)
+    }
+
+    fn from_validated_document(inner: rdocx::Document) -> PyResult<Self> {
         Ok(Self {
             inner,
             revisions: RevisionCounter::new(),
@@ -14084,10 +14155,14 @@ impl PyDocument {
     }
 
     fn ensure_word_authority(&mut self, py: Python<'_>) -> PyResult<()> {
+        self.ensure_word_authority_in(py, WordPieces::assemble)
+    }
+
+    fn ensure_word_authority_in(&mut self, py: Python<'_>, assemble: WordAssembly) -> PyResult<()> {
         if self.snapshot_scope.is_some() {
             return Ok(());
         }
-        let (locations, projections, pieces) = validate_word_facts(&self.inner, py)?;
+        let (locations, projections, pieces) = validate_word_facts_in(&self.inner, py, assemble)?;
         let mut scopes = Vec::new();
         scopes
             .try_reserve(
@@ -19295,7 +19370,15 @@ impl PyDocument {
         text: &str,
         style: Option<&str>,
     ) -> PyResult<Py<PyParagraph>> {
-        Self::append_paragraph_candidate(slf, py, text, style, false)
+        Self::append_paragraph_candidate(
+            slf,
+            py,
+            text,
+            style,
+            false,
+            Self::prepare_word_revision,
+            WordPieces::assemble,
+        )
     }
 
     #[pyo3(signature = (text = "", level = 1))]
@@ -19315,11 +19398,27 @@ impl PyDocument {
         } else {
             format!("Heading{level}")
         };
-        Self::append_paragraph_candidate(slf, py, text, Some(&style), false)
+        Self::append_paragraph_candidate(
+            slf,
+            py,
+            text,
+            Some(&style),
+            false,
+            Self::prepare_word_revision,
+            WordPieces::assemble,
+        )
     }
 
     fn add_page_break(slf: Py<Self>, py: Python<'_>) -> PyResult<Py<PyParagraph>> {
-        Self::append_paragraph_candidate(slf, py, "", None, true)
+        Self::append_paragraph_candidate(
+            slf,
+            py,
+            "",
+            None,
+            true,
+            Self::prepare_word_revision,
+            WordPieces::assemble,
+        )
     }
 
     #[pyo3(signature = (start_type = None))]
@@ -19529,91 +19628,7 @@ impl PyDocument {
         text: &str,
         style: Option<&str>,
     ) -> PyResult<Py<PyParagraph>> {
-        let result = {
-            let mut document = slf.try_borrow_mut(py)?;
-            if index > document.inner.content_count() {
-                return Err(PyIndexError::new_err("content index out of range"));
-            }
-            let style = style
-                .map(|value| style_id_of_type(&document.inner, value, rdocx::StyleType::Paragraph))
-                .transpose()?;
-            document.refuse_non_xml_paragraph_text(py, text)?;
-            document.refuse_unsavable_body_edit(py)?;
-            // The same edit builds the paragraph read for the inventory and
-            // the paragraph placed.
-            let edit = |paragraph: &mut rdocx::Paragraph<'_>| {
-                if let Some(style) = &style {
-                    paragraph.set_style(style);
-                }
-            };
-            let mut inserted = rdocx::Document::detached_text_paragraph(text);
-            edit(&mut rdocx::Paragraph::detached(&mut inserted));
-            let splice = document.inner.direct_body_paragraph_facts(&inserted);
-            if let Ok(Some(facts)) = splice
-                && let Some(plan) = document.plan_body_splice(
-                    py,
-                    BodySplice {
-                        slot: index,
-                        removed: 0,
-                        inserted: Some(SplicedBodyItem::Paragraph(facts.0, facts.1)),
-                    },
-                )?
-            {
-                // Every fallible step precedes the in-place native insertion.
-                let publication = crate::document::WordPublication::Conservative;
-                let prepared = document.prepare_body_splice(
-                    plan,
-                    "Document.insert_paragraph",
-                    &publication,
-                )?;
-                let path = document
-                    .revisions
-                    .capture_prepared(
-                        &prepared.revision,
-                        smallvec![PathSeg::Body(0), PathSeg::Para(prepared.plan.paragraph)],
-                    )
-                    .map_err(revision_to_pyerr)?;
-                let result = Py::new(
-                    py,
-                    PyParagraph::new(slf.clone_ref(py), path)
-                        .bind_prepared_splice(&document, &prepared)?,
-                )?;
-                edit(&mut document.inner.insert_paragraph(index, text));
-                debug_assert_eq!(
-                    document.inner.paragraph_index_of_content(index),
-                    Some(prepared.plan.paragraph)
-                );
-                document.commit_body_splice(prepared, &publication)?;
-                return Ok(result);
-            }
-            let mut candidate = document.inner.clone_for_staging();
-            edit(&mut candidate.insert_paragraph(index, text));
-            let paragraph = candidate
-                .paragraph_index_of_content(index)
-                .expect("an inserted body paragraph has a paragraph index");
-            let prepared = document.prepare_word_revision(
-                py,
-                &candidate,
-                "Document.insert_paragraph",
-                crate::document::WordPublication::Conservative,
-            )?;
-            let path = document
-                .revisions
-                .capture_prepared(
-                    &prepared.revision,
-                    smallvec![PathSeg::Body(0), PathSeg::Para(paragraph)],
-                )
-                .map_err(revision_to_pyerr)?;
-            let result = Py::new(
-                py,
-                PyParagraph::new(slf.clone_ref(py), path)
-                    .bind_prepared(py, &document, &prepared, &candidate, None)?,
-            )?;
-            document.commit_word_revision(prepared)?;
-            document.install_inner(candidate);
-            result
-        };
-        Ok(result)
+        Self::insert_paragraph_in(slf, py, index, text, style, Self::prepare_word_revision)
     }
 
     #[pyo3(signature = (index, rows, cols))]
@@ -21710,6 +21725,102 @@ fn fx289_related_owner_needs_unique_part_and_eligible_source() {
 }
 
 impl PyDocument {
+    pub(crate) fn insert_paragraph_in(
+        slf: Py<Self>,
+        py: Python<'_>,
+        index: usize,
+        text: &str,
+        style: Option<&str>,
+        prepare: WordRevisionPreparation,
+    ) -> PyResult<Py<PyParagraph>> {
+        let result = {
+            let mut document = slf.try_borrow_mut(py)?;
+            if index > document.inner.content_count() {
+                return Err(PyIndexError::new_err("content index out of range"));
+            }
+            let style = style
+                .map(|value| style_id_of_type(&document.inner, value, rdocx::StyleType::Paragraph))
+                .transpose()?;
+            document.refuse_non_xml_paragraph_text(py, text)?;
+            document.refuse_unsavable_body_edit(py)?;
+            // The same edit builds the paragraph read for the inventory and
+            // the paragraph placed.
+            let edit = |paragraph: &mut rdocx::Paragraph<'_>| {
+                if let Some(style) = &style {
+                    paragraph.set_style(style);
+                }
+            };
+            let mut inserted = rdocx::Document::detached_text_paragraph(text);
+            edit(&mut rdocx::Paragraph::detached(&mut inserted));
+            let splice = document.inner.direct_body_paragraph_facts(&inserted);
+            if let Ok(Some(facts)) = splice
+                && let Some(plan) = document.plan_body_splice(
+                    py,
+                    BodySplice {
+                        slot: index,
+                        removed: 0,
+                        inserted: Some(SplicedBodyItem::Paragraph(facts.0, facts.1)),
+                    },
+                )?
+            {
+                // Every fallible step precedes the in-place native insertion.
+                let publication = crate::document::WordPublication::Conservative;
+                let prepared = document.prepare_body_splice(
+                    plan,
+                    "Document.insert_paragraph",
+                    &publication,
+                )?;
+                let path = document
+                    .revisions
+                    .capture_prepared(
+                        &prepared.revision,
+                        smallvec![PathSeg::Body(0), PathSeg::Para(prepared.plan.paragraph)],
+                    )
+                    .map_err(revision_to_pyerr)?;
+                let result = Py::new(
+                    py,
+                    PyParagraph::new(slf.clone_ref(py), path)
+                        .bind_prepared_splice(&document, &prepared)?,
+                )?;
+                edit(&mut document.inner.insert_paragraph(index, text));
+                debug_assert_eq!(
+                    document.inner.paragraph_index_of_content(index),
+                    Some(prepared.plan.paragraph)
+                );
+                document.commit_body_splice(prepared, &publication)?;
+                return Ok(result);
+            }
+            let mut candidate = document.inner.clone_for_staging();
+            edit(&mut candidate.insert_paragraph(index, text));
+            let paragraph = candidate
+                .paragraph_index_of_content(index)
+                .expect("an inserted body paragraph has a paragraph index");
+            let prepared = prepare(
+                &mut document,
+                py,
+                &candidate,
+                "Document.insert_paragraph",
+                crate::document::WordPublication::Conservative,
+            )?;
+            let path = document
+                .revisions
+                .capture_prepared(
+                    &prepared.revision,
+                    smallvec![PathSeg::Body(0), PathSeg::Para(paragraph)],
+                )
+                .map_err(revision_to_pyerr)?;
+            let result = Py::new(
+                py,
+                PyParagraph::new(slf.clone_ref(py), path)
+                    .bind_prepared(py, &document, &prepared, &candidate, None)?,
+            )?;
+            document.commit_word_revision(prepared)?;
+            document.install_inner(candidate);
+            result
+        };
+        Ok(result)
+    }
+
     fn refuse_unsavable_body_edit(&self, py: Python<'_>) -> PyResult<()> {
         match self.inner.unsavable_body_edit() {
             Some(error) => Err(rdocx_to_pyerr(py, rdocx::Error::Other(error.to_owned()))),
@@ -21735,6 +21846,8 @@ impl PyDocument {
         text: &str,
         style: Option<&str>,
         page_break: bool,
+        prepare: WordRevisionPreparation,
+        assemble: WordAssembly,
     ) -> PyResult<Py<PyParagraph>> {
         let mut document = slf.try_borrow_mut(py)?;
         let index = document.inner.paragraph_count();
@@ -21758,13 +21871,14 @@ impl PyDocument {
         let slot = document.inner.content_count();
         let splice = document.inner.direct_body_paragraph_facts(&appended);
         if let Ok(Some(facts)) = splice
-            && let Some(plan) = document.plan_body_splice(
+            && let Some(plan) = document.plan_body_splice_in(
                 py,
                 BodySplice {
                     slot,
                     removed: 0,
                     inserted: Some(SplicedBodyItem::Paragraph(facts.0, facts.1)),
                 },
+                assemble,
             )?
         {
             // Every fallible step precedes the in-place native append.
@@ -21790,7 +21904,8 @@ impl PyDocument {
         }
         let mut candidate = document.inner.clone_for_staging();
         edit(&mut candidate.add_paragraph(text));
-        let prepared = document.prepare_word_revision(
+        let prepared = prepare(
+            &mut document,
             py,
             &candidate,
             "Document.add_paragraph",
@@ -24253,7 +24368,7 @@ fn fx283_plain_piece_facts_match_full_owner_source() {
                     (original.snapshots, original.cells, original.paragraphs, original.links),
                     |snapshot| word_table_facts(snapshot.xml()),
                 ).unwrap().unwrap();
-                let actual = word_block_owners(&document, block).unwrap().unwrap();
+                let actual = word_block_owners(&document, block, None).unwrap().unwrap();
                 assert_eq!(actual.relationships, relationships);
                 assert_eq!(actual.cell_stories, original.cell_stories);
                 assert_eq!(actual.text_boxes, original.text_boxes);
@@ -24268,7 +24383,7 @@ fn fx283_plain_piece_facts_match_full_owner_source() {
         }
         let document = fx283_native_xml(py, "<w:p><w:r><w:t>selected</w:t></w:r></w:p>");
         rdocx::take_direct_fragment_bytes();
-        assert!(word_block_owners(&document, &document.body_children()[0]).unwrap().is_some());
+        assert!(word_block_owners(&document, &document.body_children()[0], None).unwrap().is_some());
         assert!(rdocx::take_direct_fragment_bytes() > 0, "existing checked direct-fragment producer was selected");
         // Caller-assembled invalid text is compared with the full actual source
         // route, rather than using model shape as a successful writer proof.
@@ -24276,7 +24391,7 @@ fn fx283_plain_piece_facts_match_full_owner_source() {
         paragraph.add_run("invalid\0text");
         let block = rdocx_oxml::BodyContent::Paragraph(Box::new(paragraph));
         let original = document.body_item_owners(&block).map(|_| ());
-        let actual = word_block_owners(&document, &block).map(|_| ());
+        let actual = word_block_owners(&document, &block, None).map(|_| ());
         assert_eq!(actual.err().map(|error| error.to_string()), original.err().map(|error| error.to_string()));
         Ok(())
     }).unwrap();
@@ -24565,9 +24680,13 @@ fn fx283_complete_table_membership_compares_native_inventory_and_projected_cells
     let document = rdocx::Document::new();
     let facts = |xml: &str| {
         let table = rdocx_oxml::table::CT_Tbl::from_xml_fragment_checked(xml.as_bytes()).unwrap();
-        word_block_owners(&document, &rdocx_oxml::BodyContent::Table(Box::new(table)))
-            .unwrap()
-            .unwrap()
+        word_block_owners(
+            &document,
+            &rdocx_oxml::BodyContent::Table(Box::new(table)),
+            None,
+        )
+        .unwrap()
+        .unwrap()
     };
     let namespace = rdocx_oxml::namespace::W_NS;
     let flat = facts(&format!(
@@ -25321,6 +25440,1085 @@ fn fx304_word_native_stream_save() {
         assert_eq!(held.getattr("text")?.extract::<String>()?, held_text);
         fx304_assert_progress(final_state, &record);
         assert_eq!(record.3, "RuntimeError:Already mutably borrowed");
+        Ok(())
+    })
+    .unwrap();
+}
+#[cfg(all(test, debug_assertions))]
+impl PyDocument {
+    pub(crate) fn fx394_prepare_reference(
+        &mut self,
+        py: Python<'_>,
+        candidate: &rdocx::Document,
+        operation: &'static str,
+        publication: WordPublication,
+    ) -> PyResult<PreparedWordRevision> {
+        self.prepare_word_revision_in(
+            py,
+            candidate,
+            operation,
+            publication,
+            FX394_REFERENCE_ASSEMBLY,
+        )
+    }
+
+    fn fx394_open_reference(py: Python<'_>, bytes: &[u8]) -> PyResult<Self> {
+        let inner = py
+            .detach(|| rdocx::Document::from_bytes(bytes))
+            .map_err(|error| rdocx_to_pyerr(py, error))?;
+        let outcome = rdocx::Document::body_reference_composition(
+            rdocx::BodyReferenceOperation::ValidateOpening { document: &inner },
+            None,
+        )
+        .map_err(|error| rdocx_to_pyerr(py, error))?;
+        assert_eq!(outcome, rdocx::BodyReferenceOutcome::Completed);
+        Self::from_validated_document(inner)
+    }
+
+    pub(crate) fn fx394_publish_owner_reference(
+        &mut self,
+        py: Python<'_>,
+        candidate: rdocx::Document,
+        operation: &'static str,
+        publication: WordPublication,
+    ) -> PyResult<()> {
+        let compared = rdocx::Document::body_reference_composition(
+            rdocx::BodyReferenceOperation::Compare {
+                left: &self.inner,
+                right: &candidate,
+            },
+            None,
+        )
+        .map_err(|error| rdocx_to_pyerr(py, error))?;
+        if compared == rdocx::BodyReferenceOutcome::Compared(true) {
+            return Ok(());
+        }
+        assert_eq!(compared, rdocx::BodyReferenceOutcome::Compared(false));
+        let prepared = self.prepare_word_revision_in(
+            py,
+            &candidate,
+            operation,
+            publication,
+            FX394_REFERENCE_ASSEMBLY,
+        )?;
+        self.commit_word_revision(prepared)?;
+        self.install_inner(candidate);
+        Ok(())
+    }
+
+    fn fx394_remove_content_reference(&mut self, py: Python<'_>, index: usize) -> PyResult<bool> {
+        let remove = |document: &mut rdocx::Document| {
+            let outcome = rdocx::Document::body_reference_composition(
+                rdocx::BodyReferenceOperation::RemoveContent { document, index },
+                None,
+            )?;
+            let rdocx::BodyReferenceOutcome::ContentRemoved(removed) = outcome else {
+                unreachable!("remove content returns its actual boolean");
+            };
+            Ok(removed)
+        };
+        if self.inner.plain_direct_paragraph(index)
+            && let Some((range, revision)) = self.prepare_tail_body_removal(index)?
+        {
+            let removed = py
+                .detach(|| remove(&mut self.inner))
+                .map_err(|error| rdocx_to_pyerr(py, error))?;
+            if removed {
+                self.commit_tail_body_removal(index, range, revision)?;
+            }
+            return Ok(removed);
+        }
+        if let Some(plan) = self.plan_body_splice_in(
+            py,
+            BodySplice {
+                slot: index,
+                removed: 1,
+                inserted: None,
+            },
+            FX394_REFERENCE_ASSEMBLY,
+        )? {
+            let publication = WordPublication::Conservative;
+            let prepared =
+                self.prepare_body_splice(plan, "Document.remove_content", &publication)?;
+            let removed = py
+                .detach(|| remove(&mut self.inner))
+                .map_err(|error| rdocx_to_pyerr(py, error))?;
+            if removed {
+                self.commit_body_splice(prepared, &publication)?;
+            }
+            return Ok(removed);
+        }
+        let mut candidate = self.inner.clone_for_staging();
+        let removed = py
+            .detach(|| remove(&mut candidate))
+            .map_err(|error| rdocx_to_pyerr(py, error))?;
+        if removed {
+            let prepared = self.prepare_word_revision_in(
+                py,
+                &candidate,
+                "Document.remove_content",
+                WordPublication::Conservative,
+                |pieces, document| pieces.assemble_in(document, None),
+            )?;
+            self.commit_word_revision(prepared)?;
+            self.install_inner(candidate);
+        }
+        Ok(removed)
+    }
+
+    fn fx394_add_footnote_reference(
+        slf: &Bound<'_, Self>,
+        py: Python<'_>,
+        paragraph: &Bound<'_, PyParagraph>,
+        text: &str,
+    ) -> PyResult<Py<PyNote>> {
+        let owner = slf.clone().unbind();
+        let (location, run_index) = {
+            let paragraph = paragraph.borrow();
+            if !paragraph.belongs_to(py, &owner) {
+                return Err(PyValueError::new_err(
+                    "note reference belongs to a different document",
+                ));
+            }
+            let location = paragraph.validate(py)?;
+            let document = slf.try_borrow()?;
+            let run_index = location
+                .read(&document.inner, |paragraph| paragraph.run_count())
+                .map_err(|error| rdocx_to_pyerr(py, error))?;
+            (
+                location
+                    .native(&document.inner)
+                    .map_err(|error| rdocx_to_pyerr(py, error))?,
+                run_index,
+            )
+        };
+        let mut document = slf.try_borrow_mut()?;
+        let mut candidate = document.inner.clone_for_staging();
+        let position = rdocx::StoryRunPosition {
+            location,
+            run_index,
+        };
+        let outcome = rdocx::Document::body_reference_composition(
+            rdocx::BodyReferenceOperation::CreateFootnote {
+                document: &mut candidate,
+                position: &position,
+                text,
+            },
+            None,
+        )
+        .map_err(|error| rdocx_to_pyerr(py, error))?;
+        let rdocx::BodyReferenceOutcome::NoteCreated(id) = outcome else {
+            unreachable!("create footnote returns its actual id");
+        };
+        let prepared = document.prepare_word_revision_in(
+            py,
+            &candidate,
+            "Document.add_note",
+            WordPublication::ParagraphAppend(position.location),
+            |pieces, document| pieces.assemble_in(document, None),
+        )?;
+        let path = document
+            .revisions
+            .capture_prepared(&prepared.revision, smallvec![])
+            .map_err(revision_to_pyerr)?;
+        let result = Py::new(
+            py,
+            PyNote {
+                document: owner,
+                id,
+                endnote: false,
+                path,
+            },
+        )?;
+        document.commit_word_revision(prepared)?;
+        document.install_inner(candidate);
+        Ok(result)
+    }
+}
+
+#[cfg(all(test, debug_assertions))]
+#[test]
+fn fx394_binding_assembly_reuses_only_hyperlink_calculations() {
+    use rdocx_oxml::document as lower;
+
+    Python::initialize();
+    Python::attach(|py| {
+        let document = fx283_native_xml(
+            py,
+            concat!(
+                "<w:p><w:hyperlink w:anchor='first'><w:r><w:t>one</w:t></w:r></w:hyperlink></w:p>",
+                "<w:p><w:hyperlink w:anchor='second'><w:r><w:t>two</w:t></w:r></w:hyperlink></w:p>",
+            ),
+        );
+        let pieces = WordPieces::default();
+        assert!(lower::begin_body_kernel_work_observation());
+        let (_, active) = pieces.assemble(&document);
+        let (active_rows, active_units, active_invalid) =
+            lower::end_body_kernel_work_observation().unwrap();
+
+        assert!(lower::begin_body_kernel_work_observation());
+        let (_, inactive) = pieces.assemble_in(&document, None);
+        let (inactive_rows, inactive_units, inactive_invalid) =
+            lower::end_body_kernel_work_observation().unwrap();
+
+        let (active_addresses, active_projection) = active.unwrap();
+        let (inactive_addresses, inactive_projection) = inactive.unwrap();
+        assert_word_pieces_rebuild(&document, &active_addresses, &active_projection);
+        assert_word_pieces_rebuild(&document, &inactive_addresses, &inactive_projection);
+        assert_eq!(active_addresses, inactive_addresses);
+        assert!(!active_invalid && !inactive_invalid);
+        assert_eq!(active_rows[16], [1, 1, 0, 0]);
+        assert_eq!(inactive_rows[16], [2, 2, 0, 0]);
+        assert_eq!(active_units[21], 1);
+        assert_eq!(inactive_units[21], 2);
+        assert_eq!(active_units[20], inactive_units[20]);
+        assert_eq!(inactive_units[23..27], [0; 4]);
+    });
+}
+
+#[cfg(all(test, debug_assertions))]
+#[derive(Debug)]
+struct Fx394BindingWork {
+    staging: [usize; 6],
+    native: [[u64; 4]; 7],
+    native_units: [u64; 4],
+    comparisons: Vec<[Option<usize>; 2]>,
+    kernel_units: [u64; 4],
+    lower: [[u64; 4]; 18],
+    lower_units: [u64; 40],
+    writer: [[u64; 4]; 8],
+    parse: [[u64; 4]; 3],
+    parse_units: [u64; 3],
+    clones: [[u64; 2]; 8],
+    clone_units: [u64; 2],
+    valid: bool,
+}
+
+#[cfg(all(test, debug_assertions))]
+impl Fx394BindingWork {
+    fn disclose(&self) -> String {
+        format!(
+            "staging={:?} native=({:?}, {:?}) kernel=({:?}, {:?}) lower_kernel=({:?}, {:?}) writer={:?} parse=({:?}, {:?}) clones=({:?}, {:?}) valid={}",
+            self.staging,
+            self.native,
+            self.native_units,
+            self.kernel_units,
+            self.comparisons,
+            self.lower,
+            self.lower_units,
+            self.writer,
+            self.parse,
+            self.parse_units,
+            self.clones,
+            self.clone_units,
+            self.valid,
+        )
+    }
+}
+
+#[cfg(all(test, debug_assertions))]
+fn fx394_binding_observe<'py>(
+    operation: impl FnOnce() -> PyResult<Bound<'py, PyAny>>,
+) -> (PyResult<Bound<'py, PyAny>>, Fx394BindingWork) {
+    use rdocx::Document;
+    use rdocx_oxml::document as lower;
+
+    let _ = rdocx::take_staging_work();
+    assert!(Document::begin_native_work_observation());
+    assert!(Document::begin_body_kernel_work_observation());
+    assert!(lower::begin_body_kernel_work_observation());
+    assert!(lower::begin_document_writer_observation());
+    assert!(lower::begin_word_part_parse_observation());
+    assert!(lower::begin_model_clone_observation());
+
+    let result = operation();
+
+    let clones = lower::end_model_clone_observation().unwrap();
+    let parse = lower::end_word_part_parse_observation().unwrap();
+    let writer = lower::end_document_writer_observation().unwrap();
+    let lower_kernel = lower::end_body_kernel_work_observation().unwrap();
+    let native = Document::end_native_work_observation().unwrap();
+    let kernel = Document::end_body_kernel_work_observation().unwrap();
+    let staging = rdocx::take_staging_work();
+    (
+        result,
+        Fx394BindingWork {
+            staging,
+            native: native.0,
+            native_units: native.1,
+            comparisons: kernel.1,
+            kernel_units: kernel.0,
+            lower: lower_kernel.0,
+            lower_units: lower_kernel.1,
+            writer: writer.0,
+            parse: parse.0,
+            parse_units: parse.1,
+            clones: clones.0,
+            clone_units: clones.1,
+            valid: !(clones.2 || parse.2 || writer.1 || native.2 || kernel.2 || lower_kernel.2),
+        },
+    )
+}
+
+#[cfg(all(test, debug_assertions))]
+fn fx394_binding_result(
+    py: Python<'_>,
+    row: &str,
+    result: PyResult<Bound<'_, PyAny>>,
+) -> PyResult<Result<String, (String, String)>> {
+    let selected = match result {
+        Ok(value) => value,
+        Err(error) => {
+            return Ok(Err((
+                error.get_type(py).name()?.to_string(),
+                error.value(py).str()?.to_string(),
+            )));
+        }
+    };
+    let value = match row {
+        "Paragraph.add_run" | "Paragraph.insert_paragraph_before" | "Document.add_paragraph" => {
+            selected.getattr("text")?.extract::<String>()?
+        }
+        "Table.add_row" => selected.getattr("cells")?.len()?.to_string(),
+        "Document.remove_content" => selected.extract::<bool>()?.to_string(),
+        "Document.add_footnote" => {
+            let id = selected.getattr("id")?.extract::<i32>()?;
+            let text = selected
+                .getattr("paragraphs")?
+                .get_item(0)?
+                .getattr("text")?
+                .extract::<String>()?;
+            format!("{id} {text}")
+        }
+        _ => {
+            assert!(selected.is_none(), "{row}");
+            String::new()
+        }
+    };
+    Ok(Ok(value))
+}
+
+#[cfg(all(test, debug_assertions))]
+fn fx394_binding_edit<'py>(
+    py: Python<'py>,
+    document: &Bound<'py, PyDocument>,
+    row: &str,
+    target: &Bound<'py, PyAny>,
+    argument: Option<&str>,
+    slot: usize,
+    reference: bool,
+) -> PyResult<Bound<'py, PyAny>> {
+    match row {
+        "Run.text" => {
+            if reference {
+                target
+                    .cast::<crate::run::PyRun>()?
+                    .borrow()
+                    .fx394_set_text_reference(py, "changed text")?;
+            } else {
+                target.setattr("text", "changed text")?;
+            }
+        }
+        "Paragraph.text" => {
+            if reference {
+                target.cast::<PyParagraph>()?.borrow().set_text_in(
+                    py,
+                    Some("changed paragraph"),
+                    PyDocument::fx394_prepare_reference,
+                )?;
+            } else {
+                target.setattr("text", "changed paragraph")?;
+            }
+        }
+        "Paragraph.add_run" => {
+            if reference {
+                let run = target.cast::<PyParagraph>()?.borrow().append_run_in(
+                    py,
+                    " more",
+                    None,
+                    None,
+                    PyDocument::fx394_prepare_reference,
+                )?;
+                return Ok(run.into_bound(py).into_any());
+            }
+            return target.call_method1("add_run", (" more",));
+        }
+        "Paragraph.insert_paragraph_before" => {
+            if reference {
+                let paragraph = target
+                    .cast::<PyParagraph>()?
+                    .borrow()
+                    .insert_paragraph_before_in(
+                        py,
+                        "inserted",
+                        None,
+                        PyDocument::fx394_prepare_reference,
+                    )?;
+                return Ok(paragraph.into_bound(py).into_any());
+            }
+            return target.call_method1("insert_paragraph_before", ("inserted",));
+        }
+        "Document.add_paragraph" => {
+            if reference {
+                let paragraph = PyDocument::append_paragraph_candidate(
+                    document.clone().unbind(),
+                    py,
+                    "appended",
+                    None,
+                    false,
+                    PyDocument::fx394_prepare_reference,
+                    FX394_REFERENCE_ASSEMBLY,
+                )?;
+                return Ok(paragraph.into_bound(py).into_any());
+            }
+            return document.call_method1("add_paragraph", ("appended",));
+        }
+        "Cell.text" => {
+            if reference {
+                target
+                    .cast::<crate::table::PyCell>()?
+                    .borrow()
+                    .set_text_in(py, "changed", PyDocument::fx394_prepare_reference)?;
+            } else {
+                target.setattr("text", "changed")?;
+            }
+        }
+        "Table.add_row" => {
+            if reference {
+                let row = target
+                    .cast::<crate::table::PyTable>()?
+                    .borrow()
+                    .add_row_in(py, PyDocument::fx394_prepare_reference)?;
+                return Ok(row.into_bound(py).into_any());
+            }
+            return target.call_method0("add_row");
+        }
+        "Paragraph.replace_xml" => {
+            let xml = argument.expect("replacement captured before observation");
+            if reference {
+                target
+                    .cast::<PyParagraph>()?
+                    .borrow()
+                    .fx394_replace_xml_reference(py, xml)?;
+            } else {
+                target.call_method1("replace_xml", (xml,))?;
+            }
+        }
+        "Document.remove_content" => {
+            if reference {
+                let removed = document
+                    .try_borrow_mut()?
+                    .fx394_remove_content_reference(py, slot)?;
+                return Ok(pyo3::types::PyBool::new(py, removed).to_owned().into_any());
+            }
+            return document.call_method1("remove_content", (slot,));
+        }
+        "Document.add_footnote" => {
+            if reference {
+                return Ok(PyDocument::fx394_add_footnote_reference(
+                    document,
+                    py,
+                    target.cast::<PyParagraph>()?,
+                    "note",
+                )?
+                .into_bound(py)
+                .into_any());
+            }
+            return document.call_method1("add_footnote", (target, "note"));
+        }
+        _ => unreachable!("seed manifest must contain the ten original rows"),
+    }
+    Ok(py.None().into_bound(py))
+}
+
+#[cfg(all(test, debug_assertions))]
+fn fx394_binding_target<'py>(
+    py: Python<'py>,
+    re: &Bound<'py, pyo3::types::PyModule>,
+    document: &Bound<'py, PyDocument>,
+    row: &str,
+    ordinal: usize,
+    reference: bool,
+) -> PyResult<(Bound<'py, PyAny>, Option<String>)> {
+    if reference && !matches!(row, "Document.add_paragraph" | "Document.remove_content") {
+        document
+            .try_borrow_mut()?
+            .ensure_word_authority_in(py, FX394_REFERENCE_ASSEMBLY)?;
+    }
+    let selection = match row {
+        "Document.add_paragraph" | "Document.remove_content" => py.None().into_bound(py),
+        "Run.text" => document
+            .getattr("paragraphs")?
+            .get_item(ordinal)?
+            .getattr("runs")?
+            .get_item(0)?,
+        "Table.add_row" => document.getattr("tables")?.get_item(0)?,
+        "Cell.text" => document
+            .getattr("tables")?
+            .get_item(0)?
+            .call_method1("cell", (0, 0))?,
+        _ => document.getattr("paragraphs")?.get_item(ordinal)?,
+    };
+    let xml = if row == "Paragraph.replace_xml" {
+        Some(
+            re.call_method1(
+                "sub",
+                (r"(<w:t[^>]*>)[^<]", r"\1Z", selection.getattr("xml")?, 1),
+            )?
+            .extract::<String>()?,
+        )
+    } else {
+        None
+    };
+    Ok((selection, xml))
+}
+
+#[cfg(all(test, debug_assertions))]
+fn fx394_assert_work(
+    row: &str,
+    primary: &Fx394BindingWork,
+    reference: &Fx394BindingWork,
+    case: &str,
+) {
+    assert!(
+        primary.valid && reference.valid,
+        "{case}: unfinished observation"
+    );
+    let comparisons = usize::from(matches!(row, "Run.text" | "Paragraph.replace_xml"));
+    assert_eq!(
+        primary.comparisons.len(),
+        comparisons,
+        "{case}: primary comparison count"
+    );
+    assert_eq!(
+        reference.comparisons.len(),
+        comparisons,
+        "{case}: reference comparison count"
+    );
+    assert_eq!(
+        primary.comparisons, reference.comparisons,
+        "{case}: initial compare route"
+    );
+    assert_eq!(
+        primary.staging, reference.staging,
+        "{case}: binding stage schedule"
+    );
+    for work in [primary, reference] {
+        for &[entered, completed, failed, ongoing] in work
+            .native
+            .iter()
+            .chain(&work.lower)
+            .chain(&work.writer)
+            .chain(&work.parse)
+        {
+            assert_eq!(ongoing, 0, "{case}: lifecycle in flight");
+            assert_eq!(
+                entered,
+                completed.checked_add(failed).unwrap(),
+                "{case}: lifecycle prefix"
+            );
+        }
+        for [entered, completed] in work.clones {
+            assert_eq!(entered, completed, "{case}: clone lifecycle");
+        }
+        assert!(
+            work.lower_units[9] <= work.lower_units[8],
+            "{case}: decoded values"
+        );
+        assert!(
+            work.lower_units[19] <= work.lower_units[18],
+            "{case}: map inserts"
+        );
+        assert!(
+            work.lower_units[28] <= work.lower_units[27],
+            "{case}: optional reserve attempts"
+        );
+    }
+    assert_eq!(
+        reference.lower_units[23..30],
+        [0; 7],
+        "{case}: inactive reference memo"
+    );
+}
+
+#[cfg(all(test, debug_assertions))]
+fn fx394_assert_owner_publication(primary: &PyDocument, reference: &PyDocument, case: &str) {
+    let revision = |state: &RevisionState| {
+        (
+            state.generation(),
+            state.scope(),
+            state.first_cause().copied(),
+        )
+    };
+    assert_eq!(
+        primary.revisions.current(),
+        reference.revisions.current(),
+        "{case}"
+    );
+    assert_eq!(
+        primary.inner.content_count(),
+        reference.inner.content_count(),
+        "{case}"
+    );
+    assert_eq!(primary.owners.len(), reference.owners.len(), "{case}");
+    for (ours, expected) in primary.owners.iter().zip(&reference.owners) {
+        assert_eq!(
+            owner_location_without_body(&ours.location),
+            owner_location_without_body(&expected.location),
+            "{case}"
+        );
+        assert_eq!(ours.parent, expected.parent, "{case}");
+        assert_eq!(ours.body_slot, expected.body_slot, "{case}");
+        assert_eq!(
+            ours.projection_ordinal, expected.projection_ordinal,
+            "{case}"
+        );
+        assert_eq!(ours.read_facts, expected.read_facts, "{case}");
+        assert_eq!(revision(&ours.owner), revision(&expected.owner), "{case}");
+        assert_eq!(
+            ours.content.as_ref().map(revision),
+            expected.content.as_ref().map(revision),
+            "{case}"
+        );
+        assert_eq!(
+            ours.properties.as_ref().map(revision),
+            expected.properties.as_ref().map(revision),
+            "{case}"
+        );
+        assert_eq!(
+            ours.grid.as_ref().map(revision),
+            expected.grid.as_ref().map(revision),
+            "{case}"
+        );
+    }
+    assert_eq!(
+        primary.snapshot_scope.as_ref().map(revision),
+        reference.snapshot_scope.as_ref().map(revision),
+        "{case}"
+    );
+    assert_eq!(
+        primary.removal_scope.as_ref().map(revision),
+        reference.removal_scope.as_ref().map(revision),
+        "{case}"
+    );
+    assert_eq!(
+        primary.indexes.by_generation, reference.indexes.by_generation,
+        "{case}"
+    );
+    assert_eq!(
+        primary.indexes.direct_body_paragraphs, reference.indexes.direct_body_paragraphs,
+        "{case}"
+    );
+    assert_eq!(
+        primary.indexes.paragraphs_by_parent, reference.indexes.paragraphs_by_parent,
+        "{case}"
+    );
+    assert_eq!(
+        primary.indexes.tables_by_parent, reference.indexes.tables_by_parent,
+        "{case}"
+    );
+    assert_eq!(
+        primary.indexes.cells_by_parent, reference.indexes.cells_by_parent,
+        "{case}"
+    );
+    assert_eq!(
+        primary.indexes.runs_by_parent, reference.indexes.runs_by_parent,
+        "{case}"
+    );
+}
+
+#[cfg(all(test, debug_assertions))]
+fn fx394_saved_pair(
+    primary: &Bound<'_, PyDocument>,
+    reference: &Bound<'_, PyDocument>,
+    case: &str,
+) -> PyResult<(Vec<u8>, Vec<u8>)> {
+    let saved = primary.call_method0("to_bytes")?.extract::<Vec<u8>>()?;
+    let expected = reference.call_method0("to_bytes")?.extract::<Vec<u8>>()?;
+    assert!(saved == expected, "{case}: saved package");
+    Ok((saved, expected))
+}
+
+#[cfg(all(test, debug_assertions))]
+fn fx394_handle_result(
+    py: Python<'_>,
+    handle: &Bound<'_, PyAny>,
+    attribute: &str,
+) -> PyResult<Result<String, (String, String)>> {
+    let value = match handle.getattr(attribute) {
+        Ok(value) => value,
+        Err(error) => {
+            return Ok(Err((
+                error.get_type(py).name()?.to_string(),
+                error.value(py).str()?.to_string(),
+            )));
+        }
+    };
+    if attribute == "rows" {
+        return Ok(Ok(value.len()?.to_string()));
+    }
+    Ok(Ok(value.extract()?))
+}
+
+#[cfg(all(test, debug_assertions))]
+fn fx394_verify_binding_trajectory<'py>(
+    py: Python<'py>,
+    re: &Bound<'py, pyo3::types::PyModule>,
+    bytes: &[u8],
+    case: &str,
+    row: &str,
+    subjects: [(usize, usize); 3],
+    final_package: &[u8],
+) -> PyResult<()> {
+    let class = py.get_type::<PyDocument>();
+    let primary = class
+        .call_method1("from_bytes", (PyBytes::new(py, bytes),))?
+        .cast_into::<PyDocument>()?;
+    let reference = Bound::new(py, PyDocument::fx394_open_reference(py, bytes)?)?;
+    for (step, (ordinal, slot)) in subjects.into_iter().enumerate() {
+        let (primary_target, primary_xml) =
+            fx394_binding_target(py, re, &primary, row, ordinal, false)?;
+        let (reference_target, reference_xml) =
+            fx394_binding_target(py, re, &reference, row, ordinal, true)?;
+        let case = format!("{case} companion {}", step + 1);
+        assert_eq!(primary_xml, reference_xml, "{case}");
+
+        // Real held neighbors are independent of the untouched work sequence.
+        reference
+            .try_borrow_mut()?
+            .ensure_word_authority_in(py, FX394_REFERENCE_ASSEMBLY)?;
+        let primary_neighbor = primary.getattr("paragraphs")?.get_item(ordinal)?;
+        let reference_neighbor = reference.getattr("paragraphs")?.get_item(ordinal)?;
+        let (ours, theirs, attribute) = match row {
+            "Document.add_paragraph" | "Document.remove_content" => {
+                (primary_neighbor.clone(), reference_neighbor.clone(), "text")
+            }
+            "Table.add_row" => (primary_target.clone(), reference_target.clone(), "rows"),
+            _ => (primary_target.clone(), reference_target.clone(), "text"),
+        };
+        let before = fx394_handle_result(py, &ours, attribute)?;
+        assert_eq!(
+            before,
+            fx394_handle_result(py, &theirs, attribute)?,
+            "{case}: held before"
+        );
+        assert!(before.is_ok(), "{case}: initial handle");
+        let append = if row == "Document.add_paragraph" {
+            Some((
+                primary.getattr("tables")?.get_item(0)?,
+                reference.getattr("tables")?.get_item(0)?,
+                primary_neighbor.getattr("runs")?.get_item(0)?,
+                reference_neighbor.getattr("runs")?.get_item(0)?,
+            ))
+        } else {
+            None
+        };
+        eprintln!("F394_B4_CHECKPOINT {case} ready");
+        let primary_result = fx394_binding_edit(
+            py,
+            &primary,
+            row,
+            &primary_target,
+            primary_xml.as_deref(),
+            slot,
+            false,
+        );
+        let reference_result = fx394_binding_edit(
+            py,
+            &reference,
+            row,
+            &reference_target,
+            reference_xml.as_deref(),
+            slot,
+            true,
+        );
+        let outcome = fx394_binding_result(py, row, primary_result)?;
+        assert_eq!(
+            outcome,
+            fx394_binding_result(py, row, reference_result)?,
+            "{case}: result"
+        );
+        assert!(outcome.is_ok(), "{case}: {outcome:?}");
+        fx394_assert_owner_publication(&primary.borrow(), &reference.borrow(), &case);
+        let after = fx394_handle_result(py, &ours, attribute)?;
+        assert_eq!(
+            after,
+            fx394_handle_result(py, &theirs, attribute)?,
+            "{case}: held after"
+        );
+        if matches!(
+            row,
+            "Paragraph.insert_paragraph_before" | "Document.remove_content"
+        ) {
+            let (kind, cause) = after.expect_err("conservative publication retires held owners");
+            assert_eq!(kind, "StaleElementError", "{case}");
+            let expected_cause = if row == "Document.remove_content" {
+                "Document.remove_content"
+            } else {
+                "Document.insert_paragraph"
+            };
+            assert!(cause.contains(expected_cause), "{case}: {cause}");
+        } else if row == "Document.add_paragraph" {
+            assert_eq!(before, after, "{case}: append keeps eligible paragraph");
+        }
+
+        // Obtain new handles from the edited document, starting with the actual
+        // original ordinal or the current end after an append.
+        let fresh = |doc: &Bound<'py, PyDocument>| {
+            let paragraphs = doc.getattr("paragraphs")?;
+            Ok::<_, PyErr>(match row {
+                "Document.add_paragraph" => paragraphs.get_item(paragraphs.len()? - 1)?,
+                "Document.remove_content" => paragraphs.get_item(0)?,
+                "Run.text" => paragraphs.get_item(ordinal)?.getattr("runs")?.get_item(0)?,
+                "Table.add_row" => doc.getattr("tables")?.get_item(0)?,
+                "Cell.text" => doc
+                    .getattr("tables")?
+                    .get_item(0)?
+                    .call_method1("cell", (0, 0))?,
+                _ => paragraphs.get_item(ordinal)?,
+            })
+        };
+        let fresh_primary = fx394_handle_result(py, &fresh(&primary)?, attribute)?;
+        let fresh_reference = fx394_handle_result(py, &fresh(&reference)?, attribute)?;
+        assert_eq!(fresh_primary, fresh_reference, "{case}: fresh handle");
+        assert!(fresh_primary.is_ok(), "{case}: current handle");
+        if let Some((primary_table, reference_table, primary_run, reference_run)) = append {
+            let held_table = fx394_handle_result(py, &primary_table, "rows")?;
+            assert_eq!(
+                held_table,
+                fx394_handle_result(py, &reference_table, "rows")?,
+                "{case}: held table"
+            );
+            assert!(held_table.is_ok(), "{case}: held table remains live");
+            let held_run = fx394_handle_result(py, &primary_run, "xml")?;
+            assert_eq!(
+                held_run,
+                fx394_handle_result(py, &reference_run, "xml")?,
+                "{case}: held run"
+            );
+            let (kind, cause) = held_run.expect_err("retired run across append");
+            assert_eq!(kind, "StaleElementError", "{case}");
+            assert!(cause.contains("Document.add_paragraph"), "{case}: {cause}");
+            let fresh_run = primary_neighbor.getattr("runs")?.get_item(0)?;
+            let reference_run = reference_neighbor.getattr("runs")?.get_item(0)?;
+            assert_eq!(
+                fresh_run.getattr("xml")?.extract::<String>()?,
+                reference_run.getattr("xml")?.extract::<String>()?,
+                "{case}: run reacquired from held paragraph"
+            );
+        }
+        eprintln!("F394_B4_CHECKPOINT {case} saves start");
+        let (saved, _) = fx394_saved_pair(&primary, &reference, &case)?;
+        if step == 2 {
+            assert!(
+                saved == final_package,
+                "{case}: original three-edit package"
+            );
+        }
+        eprintln!("F394_B4_CHECKPOINT {case} saves complete");
+    }
+    Ok(())
+}
+
+#[cfg(all(test, debug_assertions))]
+#[test]
+#[ignore = "requires the authenticated Issue 455 inputs"]
+fn fx394_b4_independent_binding() {
+    let manifest = std::env::var_os("FX394_B4_SEEDS").expect("run B4 fixture preflight first");
+    let cases: serde_json::Value =
+        serde_json::from_slice(&std::fs::read(manifest).unwrap()).unwrap();
+    let documents = cases["cases"].as_array().unwrap();
+    assert_eq!(documents.len(), 2);
+    let selected = std::env::var("FX394_B4_SELECTED_FIXTURE").ok();
+    let selected_row = std::env::var("FX394_B4_SELECTED_ROW").ok();
+    if let Some(label) = &selected {
+        assert!(
+            documents
+                .iter()
+                .any(|fixture| fixture["label"].as_str() == Some(label.as_str())),
+            "fixture label must come from the authenticated two-document manifest"
+        );
+    }
+
+    Python::initialize();
+    Python::attach(|py| -> PyResult<()> {
+        // Load the exact public wrapper with this compiled Native module.
+        // Otherwise stale_to_pyerr falls back to RuntimeError in an embedded interpreter.
+        let sys = py.import("sys")?;
+        sys.setattr("dont_write_bytecode", true)?;
+        sys.getattr("path")?.call_method1(
+            "insert",
+            (0, concat!(env!("CARGO_MANIFEST_DIR"), "/python")),
+        )?;
+        let native = pyo3::wrap_pymodule!(crate::_rdocx)(py);
+        sys.getattr("modules")?.set_item("rdocx._rdocx", native)?;
+        let public = py.import("rdocx")?;
+        let class = public.getattr("Document")?;
+        assert!(class.is(py.get_type::<PyDocument>()));
+        let re = py.import("re")?;
+        for fixture in documents {
+            let label = fixture["label"].as_str().unwrap();
+            if selected
+                .as_deref()
+                .is_some_and(|selected| selected != label)
+            {
+                continue;
+            }
+            let bytes = std::fs::read(fixture["input"].as_str().unwrap()).unwrap();
+            let raw = PyBytes::new(py, &bytes);
+            let rows = fixture["edit_rows"].as_array().unwrap();
+            let ordinals: [usize; 3] =
+                serde_json::from_value(fixture["paragraph_ordinals"].clone()).unwrap();
+            let removal: [usize; 3] =
+                serde_json::from_value(fixture["removal_order"].clone()).unwrap();
+            assert_eq!(rows.len(), 10);
+            if let Some(row) = selected_row.as_deref() {
+                assert!(rows.iter().any(|candidate| candidate.as_str() == Some(row)));
+            }
+            for row in rows {
+                let row = row.as_str().unwrap();
+                if selected_row.as_deref().is_some_and(|name| name != row) {
+                    continue;
+                }
+                let primary = class
+                    .call_method1("from_bytes", (raw.clone(),))?
+                    .cast_into::<PyDocument>()?;
+                let reference = Bound::new(py, PyDocument::fx394_open_reference(py, &bytes)?)?;
+                let subjects = std::array::from_fn(|step| {
+                    let ordinal = ordinals[if row == "Document.remove_content" {
+                        2 - step
+                    } else {
+                        step
+                    }];
+                    (ordinal, removal[step])
+                });
+                let mut observations = Vec::with_capacity(3);
+                for (step, (ordinal, slot)) in subjects.into_iter().enumerate() {
+                    eprintln!("F394_B4_CHECKPOINT {label} {row} {step} selecting");
+                    let (primary_target, primary_xml) =
+                        fx394_binding_target(py, &re, &primary, row, ordinal, false)?;
+                    let (reference_target, reference_xml) =
+                        fx394_binding_target(py, &re, &reference, row, ordinal, true)?;
+                    assert_eq!(primary_xml, reference_xml, "{label} {row} {step}");
+                    eprintln!("F394_B4_CHECKPOINT {label} {row} {step} primary");
+                    let (primary_result, primary_work) = fx394_binding_observe(|| {
+                        fx394_binding_edit(
+                            py,
+                            &primary,
+                            row,
+                            &primary_target,
+                            primary_xml.as_deref(),
+                            slot,
+                            false,
+                        )
+                    });
+                    eprintln!("F394_B4_CHECKPOINT {label} {row} {step} reference");
+                    let (reference_result, reference_work) = fx394_binding_observe(|| {
+                        fx394_binding_edit(
+                            py,
+                            &reference,
+                            row,
+                            &reference_target,
+                            reference_xml.as_deref(),
+                            slot,
+                            true,
+                        )
+                    });
+                    let primary_result = fx394_binding_result(py, row, primary_result)?;
+                    let reference_result = fx394_binding_result(py, row, reference_result)?;
+                    assert_eq!(primary_result, reference_result, "{label} {row} {step}");
+                    assert!(
+                        primary_result.is_ok(),
+                        "{label} {row} {step}: {primary_result:?}"
+                    );
+                    let case = format!("{label} {row} {step}");
+                    fx394_assert_owner_publication(&primary.borrow(), &reference.borrow(), &case);
+                    eprintln!("F394_B4_CHECKPOINT {case} edits complete");
+                    observations.push((case, primary_result, primary_work, reference_work));
+                }
+                let case = format!("{label} {row}");
+                eprintln!("F394_B4_CHECKPOINT {case} original saves start");
+                let (saved, reference_saved) = fx394_saved_pair(&primary, &reference, &case)?;
+                eprintln!("F394_B4_CHECKPOINT {case} original saves complete, reopen start");
+                let reopened = class
+                    .call_method1("from_bytes", (PyBytes::new(py, &saved),))?
+                    .cast_into::<PyDocument>()?;
+                let reopened_reference =
+                    Bound::new(py, PyDocument::fx394_open_reference(py, &reference_saved)?)?;
+                let before =
+                    fx394_saved_pair(&reopened, &reopened_reference, &format!("{case} reopened"))?;
+                let slot = reopened.borrow().inner.content_count();
+                let invalid = slot.checked_add(1).unwrap();
+                let primary_rejected = reopened
+                    .call_method1("remove_content", (invalid,))?
+                    .extract::<bool>()?;
+                let reference_rejected = reopened_reference
+                    .try_borrow_mut()?
+                    .fx394_remove_content_reference(py, invalid)?;
+                assert!(
+                    !primary_rejected && !reference_rejected,
+                    "{case}: out-of-range rollback"
+                );
+                assert_eq!(reopened.borrow().revisions.current(), 0, "{case}: rollback");
+                assert_eq!(
+                    reopened_reference.borrow().revisions.current(),
+                    0,
+                    "{case}: reference rollback"
+                );
+                assert!(
+                    before
+                        == fx394_saved_pair(
+                            &reopened,
+                            &reopened_reference,
+                            &format!("{case} rollback")
+                        )?,
+                    "{case}: rollback package"
+                );
+
+                let primary_next = reopened.call_method1("add_paragraph", ("next mutation",))?;
+                let reference_next = PyDocument::append_paragraph_candidate(
+                    reopened_reference.clone().unbind(),
+                    py,
+                    "next mutation",
+                    None,
+                    false,
+                    PyDocument::fx394_prepare_reference,
+                    FX394_REFERENCE_ASSEMBLY,
+                )?
+                .into_bound(py);
+                assert_eq!(
+                    primary_next.getattr("text")?.extract::<String>()?,
+                    "next mutation",
+                    "{case}"
+                );
+                assert_eq!(
+                    reference_next.getattr("text")?.extract::<String>()?,
+                    "next mutation",
+                    "{case}"
+                );
+                fx394_assert_owner_publication(
+                    &reopened.borrow(),
+                    &reopened_reference.borrow(),
+                    &format!("{case} next mutation"),
+                );
+                fx394_saved_pair(
+                    &reopened,
+                    &reopened_reference,
+                    &format!("{case} next mutation"),
+                )?;
+
+                eprintln!("F394_B4_CHECKPOINT {case} reopened next mutation complete");
+                fx394_verify_binding_trajectory(py, &re, &bytes, &case, row, subjects, &saved)?;
+                for (case, result, primary, reference) in observations {
+                    eprintln!(
+                        "F394_B4_BINDING {case} {result:?} primary {}; reference {}",
+                        primary.disclose(),
+                        reference.disclose()
+                    );
+                    fx394_assert_work(row, &primary, &reference, &case);
+                }
+            }
+        }
         Ok(())
     })
     .unwrap();

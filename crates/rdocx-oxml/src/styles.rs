@@ -1557,6 +1557,10 @@ pub(crate) struct StylesLayerFrame {
     index: Option<usize>,
     previous_parent: Option<(usize, usize)>,
     previous_displacement: usize,
+    #[cfg(debug_assertions)]
+    kernel_observation: Option<u64>,
+    #[cfg(debug_assertions)]
+    kernel_start: usize,
 }
 
 impl StylesLayerObservation {
@@ -1598,6 +1602,8 @@ impl StylesLayerObservation {
         // The wrapper itself is still pending until its real merge body writes it.
         self.parent = frames.0.previous_parent;
         self.displacement = frames.0.previous_displacement;
+        #[cfg(debug_assertions)]
+        crate::document::leave_body_kernel_work(14, frames.0.kernel_observation, success);
     }
 
     fn emitted_property_owner(
@@ -1638,7 +1644,11 @@ impl StylesLayerObservation {
         row.copied = Some(output);
     }
 
-    fn finish_style_property_copy(&mut self, frame: StylesLayerFrame) {
+    fn finish_style_property_copy(&mut self, frame: StylesLayerFrame, _length: usize) {
+        #[cfg(debug_assertions)]
+        if frame.kernel_observation.is_some() {
+            crate::document::note_body_kernel_unit(39, _length);
+        }
         if let Some(index) = frame.index
             && self.rows[index].emitted.is_none()
         {
@@ -1647,6 +1657,8 @@ impl StylesLayerObservation {
         }
         self.parent = frame.previous_parent;
         self.displacement = frame.previous_displacement;
+        #[cfg(debug_assertions)]
+        crate::document::leave_body_kernel_work(14, frame.kernel_observation, true);
     }
 
     // A local generated/read/merge operation owns these zero-based rows.
@@ -1796,7 +1808,13 @@ impl StylesLayerObservation {
         }
         // A placeholder in the SAME row Vec is not an emitted owner. Only the
         // actual required reader may complete it, followed by the selected copy.
-        let frame = self.enter_layer(family, 0, Some(0));
+        let frame = self.enter_layer_in(
+            family,
+            0,
+            Some(0),
+            #[cfg(debug_assertions)]
+            None,
+        );
         self.parent = frame.previous_parent;
         self.displacement = frame.previous_displacement;
         frame
@@ -1863,6 +1881,10 @@ impl StylesLayerObservation {
             index: Some(owner.0),
             previous_parent: self.parent,
             previous_displacement: self.displacement,
+            #[cfg(debug_assertions)]
+            kernel_observation: None,
+            #[cfg(debug_assertions)]
+            kernel_start: 0,
         };
         if self.reader_geometry.is_some()
             || self
@@ -1993,10 +2015,30 @@ impl StylesLayerObservation {
         start: usize,
         origin: Option<usize>,
     ) -> StylesLayerFrame {
+        self.enter_layer_in(
+            family,
+            start,
+            origin,
+            #[cfg(debug_assertions)]
+            crate::document::enter_body_kernel_work(13),
+        )
+    }
+
+    fn enter_layer_in(
+        &mut self,
+        family: StylesLayerFamily,
+        start: usize,
+        origin: Option<usize>,
+        #[cfg(debug_assertions)] kernel_observation: Option<u64>,
+    ) -> StylesLayerFrame {
         let mut frame = StylesLayerFrame {
             index: None,
             previous_parent: self.parent,
             previous_displacement: self.displacement,
+            #[cfg(debug_assertions)]
+            kernel_observation,
+            #[cfg(debug_assertions)]
+            kernel_start: start,
         };
         let Some(origin) = origin else {
             self.invalid_coordinates();
@@ -2081,6 +2123,12 @@ impl StylesLayerObservation {
     }
 
     pub(crate) fn finish_layer(&mut self, frame: StylesLayerFrame, end: usize, success: bool) {
+        #[cfg(debug_assertions)]
+        if frame.kernel_observation.is_some()
+            && let Some(extent) = end.checked_sub(frame.kernel_start)
+        {
+            crate::document::note_body_kernel_unit(38, extent);
+        }
         if self.reader_geometry.is_some() {
             if let Some(index) = frame.index {
                 if self.rows[index].emitted.is_none() {
@@ -2106,6 +2154,8 @@ impl StylesLayerObservation {
             }
             self.parent = frame.previous_parent;
             self.displacement = frame.previous_displacement;
+            #[cfg(debug_assertions)]
+            crate::document::leave_body_kernel_work(13, frame.kernel_observation, success);
             return;
         }
         if let Some(index) = frame.index {
@@ -2133,6 +2183,8 @@ impl StylesLayerObservation {
         if !success {
             self.decline();
         }
+        #[cfg(debug_assertions)]
+        crate::document::leave_body_kernel_work(13, frame.kernel_observation, success);
     }
 
     pub(crate) fn assigned(
@@ -2394,6 +2446,10 @@ impl StylesLayerObservation {
             index: None,
             previous_parent: self.parent,
             previous_displacement: self.displacement,
+            #[cfg(debug_assertions)]
+            kernel_observation: None,
+            #[cfg(debug_assertions)]
+            kernel_start: 0,
         };
         if let Some((index, generation)) = owner {
             if self.rows.get(index).is_some_and(|row| {
@@ -2837,6 +2893,10 @@ impl StylesLayerObservation {
         span: std::ops::Range<usize>,
         captured: bool,
     ) -> StylesLayerFrame {
+        #[cfg(debug_assertions)]
+        let kernel_observation = crate::document::enter_body_kernel_work(14);
+        #[cfg(debug_assertions)]
+        let kernel_start = span.start;
         let (occurrence, item) = assignment;
         let previous_parent = self.parent;
         let previous_displacement = self.displacement;
@@ -2872,6 +2932,10 @@ impl StylesLayerObservation {
             index,
             previous_parent,
             previous_displacement,
+            #[cfg(debug_assertions)]
+            kernel_observation,
+            #[cfg(debug_assertions)]
+            kernel_start,
         }
     }
 
@@ -2882,6 +2946,12 @@ impl StylesLayerObservation {
         success: bool,
         written: bool,
     ) {
+        #[cfg(debug_assertions)]
+        if frame.kernel_observation.is_some()
+            && let Some(extent) = end.and_then(|end| end.checked_sub(frame.kernel_start))
+        {
+            crate::document::note_body_kernel_unit(39, extent);
+        }
         if self.reader_geometry.is_some() {
             if let Some(index) = frame.index {
                 if self.rows[index].emitted.is_none() {
@@ -2907,6 +2977,8 @@ impl StylesLayerObservation {
             }
             self.parent = frame.previous_parent;
             self.displacement = frame.previous_displacement;
+            #[cfg(debug_assertions)]
+            crate::document::leave_body_kernel_work(14, frame.kernel_observation, success);
             return;
         }
         if let Some(index) = frame.index {
@@ -2937,6 +3009,8 @@ impl StylesLayerObservation {
         if !success {
             self.decline();
         }
+        #[cfg(debug_assertions)]
+        crate::document::leave_body_kernel_work(14, frame.kernel_observation, success);
     }
 
     pub(crate) fn finish_captured_property(
@@ -2946,6 +3020,10 @@ impl StylesLayerObservation {
         original_body: &[u8],
         success: bool,
     ) {
+        #[cfg(debug_assertions)]
+        if frame.kernel_observation.is_some() {
+            crate::document::note_body_kernel_unit(39, captured.len());
+        }
         if !success {
             if let Some(index) = frame.index {
                 let owner = (index, self.rows[index].generation);
@@ -2965,6 +3043,8 @@ impl StylesLayerObservation {
             self.parent = frame.previous_parent;
             self.displacement = frame.previous_displacement;
             self.decline();
+            #[cfg(debug_assertions)]
+            crate::document::leave_body_kernel_work(14, frame.kernel_observation, success);
             return;
         }
         if let Some(index) = frame.index {
@@ -3043,6 +3123,8 @@ impl StylesLayerObservation {
         }
         self.parent = frame.previous_parent;
         self.displacement = frame.previous_displacement;
+        #[cfg(debug_assertions)]
+        crate::document::leave_body_kernel_work(14, frame.kernel_observation, success);
     }
 
     fn retire_descendants(&mut self, parent: usize, generation: usize) {
@@ -5016,6 +5098,7 @@ impl CT_Style {
                             },
                             crate::run_properties::RPrWriteMode::Run,
                             Some(&mut local),
+                            None,
                         )?;
                     }
                     Ok(generated.into_inner().bytes)
@@ -5156,6 +5239,10 @@ impl CT_Style {
         let (property, start) = match property_result {
             Ok(prepared) => prepared,
             Err(error) => {
+                #[cfg(debug_assertions)]
+                if let Some(frame) = &frame {
+                    crate::document::leave_body_kernel_work(14, frame.kernel_observation, false);
+                }
                 if let (Some(observer), Some(layer)) = (styles.as_deref_mut(), local_layer.take()) {
                     observer.layer.finish_local_style_property(layer, None);
                 }
@@ -5163,6 +5250,11 @@ impl CT_Style {
             }
         };
         if let Err(error) = writer.get_mut().write_all(&property) {
+            #[cfg(debug_assertions)]
+            if let Some(frame) = &frame {
+                crate::document::note_body_kernel_unit(39, property.len());
+                crate::document::leave_body_kernel_work(14, frame.kernel_observation, false);
+            }
             if let (Some(observer), Some(layer)) = (styles.as_deref_mut(), local_layer.take()) {
                 observer.layer.finish_local_style_property(layer, None);
             }
@@ -5173,7 +5265,7 @@ impl CT_Style {
         {
             layer.complete_copied_bytes(0, property.len(), property.len());
             if let Some(frame) = frame {
-                layer.finish_style_property_copy(frame);
+                layer.finish_style_property_copy(frame, property.len());
             }
             observer.layer.finish_local_style_property(
                 layer,
@@ -5581,6 +5673,7 @@ impl CT_DocDefaults {
                     },
                     crate::run_properties::RPrWriteMode::Run,
                     Some(&mut local),
+                    None,
                 );
                 observer
                     .layer
@@ -5700,6 +5793,7 @@ impl CT_DocDefaults {
                     },
                     crate::run_properties::RPrWriteMode::Run,
                     Some(observer),
+                    None,
                 )?;
             } else {
                 rpr.to_xml(writer)?;
@@ -5887,6 +5981,7 @@ fn parse_style_rpr_with_styles(
             None,
             None,
             styles.as_deref_mut(),
+            None,
         )
     };
     if let (Some(observation), Some(mut scratch), Some(owner)) = (styles, scratch, owner) {
@@ -8481,6 +8576,10 @@ fn serialize_conditional_table_style_observed(
                 index: frame.index,
                 previous_parent: frame.previous_parent,
                 previous_displacement: frame.previous_displacement,
+                #[cfg(debug_assertions)]
+                kernel_observation: frame.kernel_observation,
+                #[cfg(debug_assertions)]
+                kernel_start: frame.kernel_start,
             },
             Some(conditional.raw_xml.len()),
             parsed.is_ok(),
@@ -8525,6 +8624,10 @@ fn serialize_conditional_table_style_observed(
             index,
             previous_parent,
             previous_displacement,
+            #[cfg(debug_assertions)]
+            kernel_observation: None,
+            #[cfg(debug_assertions)]
+            kernel_start: 0,
         };
         let position = std::cell::Cell::new(0);
         let mut writer = Writer::new(StylesWriteOutput {
@@ -8588,6 +8691,7 @@ fn write_conditional_table_style<W: std::io::Write>(
             },
             crate::run_properties::RPrWriteMode::Run,
             styles.as_deref_mut(),
+            None,
         )?;
     }
     write_style_extras(writer, &extra_refs, &mut extra_index, 2)?;
@@ -8950,6 +9054,40 @@ fn write_style_priority<W: std::io::Write>(
 
 #[cfg(test)]
 mod tests {
+    #[cfg(debug_assertions)]
+    #[test]
+    fn fx394_lower_styles_lifecycles() {
+        use super::*;
+        use crate::document::{
+            begin_body_kernel_work_observation, end_body_kernel_work_observation,
+        };
+
+        let mut styles = StylesLayerObservation::new();
+        assert!(begin_body_kernel_work_observation());
+        let placeholder = styles.source_reader_owner(StylesLayerFamily::Paragraph);
+        let layer = styles.enter_layer(StylesLayerFamily::Run, 0, Some(0));
+        let written = styles.begin_property(StylesLayerFamily::StyleProperty, 0, 0, 1..3, false);
+        styles.finish_property(written, Some(3), true, true);
+        styles.finish_layer(layer, 5, true);
+
+        let frames = styles.begin_default_generation(1, 1);
+        styles.finish_default_generation(frames, 2, true);
+        let bad = styles.begin_property(StylesLayerFamily::StyleProperty, 5, 0, 1..3, true);
+        let malformed = b"<w:styles><w:style></w:styles>";
+        let parsed = CT_Styles::from_xml(malformed);
+        styles.finish_captured_property(bad, malformed, b"", parsed.is_ok());
+        let (rows, _, invalid) = end_body_kernel_work_observation().unwrap();
+
+        assert!(placeholder.is_some());
+        assert!(parsed.is_err());
+        assert!(!invalid);
+        assert_eq!(rows[13], [1, 1, 0, 0]);
+        assert_eq!(rows[14], [4, 3, 1, 0]);
+        eprintln!(
+            "F394_B4_LOWER_STYLES_LIFECYCLES {:?} {:?}",
+            rows[13], rows[14]
+        );
+    }
 
     #[test]
     fn q3355_selected_border_clear_is_full_publication_fixed_point_only() {
@@ -9424,6 +9562,7 @@ mod tests {
                     position: &position,
                     layer: &mut layer,
                 }),
+                None,
             )
             .unwrap();
         let generated = generated.into_inner().bytes;
@@ -9445,7 +9584,7 @@ mod tests {
         let mut output = vec![b' '; 100];
         std::io::Write::write_all(&mut output, raw).unwrap();
         layer.complete_copied_bytes(0, raw.len(), raw.len());
-        layer.finish_style_property_copy(property);
+        layer.finish_style_property_copy(property, raw.len());
         let mut outer = StylesLayerObservation::new();
         outer.finish_local_style_property(layer, Some((100, raw.len(), output.len())));
         assert!(outer.pending.is_none());
@@ -11453,6 +11592,7 @@ mod tests {
             None,
             None,
             Some(&mut observation),
+            None,
         )
         .unwrap();
         let mut plain_reader = Reader::from_reader(source.as_bytes());
@@ -13748,6 +13888,7 @@ mod tests {
                             position: &position,
                             layer: &mut layer,
                         }),
+                        None,
                     )
                     .unwrap();
             }
@@ -18654,6 +18795,7 @@ mod tests {
                             None,
                             None,
                             Some(&mut observation),
+                            None,
                         )
                         .unwrap();
                 }
@@ -18807,6 +18949,7 @@ mod tests {
                         None,
                         None,
                         Some(&mut observation),
+                        None,
                     )
                     .unwrap();
             }
@@ -18924,6 +19067,7 @@ mod tests {
                     position: &position,
                     layer: &mut layer,
                 }),
+                None,
             )
             .unwrap();
         let output = writer.into_inner().bytes;
@@ -18976,6 +19120,7 @@ mod tests {
                     } else {
                         None
                     },
+                    None,
                 )
                 .unwrap_err();
             assert!(matches!(error, OxmlError::Io(ref error)

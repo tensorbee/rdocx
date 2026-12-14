@@ -1824,9 +1824,16 @@ pub(crate) fn parse_scoped_ppr_with_reference_order(
         styles,
         reference_order,
         None,
+        None,
+        None,
+        None,
     )
 }
 
+#[expect(
+    clippy::too_many_arguments,
+    reason = "The scoped reader forwards distinct property observations and the exact numeric offer and output"
+)]
 pub(crate) fn parse_scoped_ppr_with_property_sources(
     raw: &[u8],
     word_prefixes: &[String],
@@ -1834,6 +1841,9 @@ pub(crate) fn parse_scoped_ppr_with_property_sources(
     mut styles: Option<&mut crate::styles::StylesLayerObservation>,
     mut reference_order: Option<&mut Option<crate::document::SectionReferenceOrder>>,
     sources: Option<&mut crate::paragraph_properties::PropertyChildSources>,
+    lexical: Option<&crate::document::OrdinaryCapturedProperty<'_>>,
+    tab_positions: Option<&crate::borders::TabPositionFacts>,
+    tab_position_output: Option<&mut crate::borders::TabPositionFacts>,
 ) -> Result<CT_PPr> {
     if let Some(output) = reference_order.as_deref_mut() {
         *output = None;
@@ -1870,6 +1880,9 @@ pub(crate) fn parse_scoped_ppr_with_property_sources(
                     styles.as_deref_mut(),
                     reference_order.as_deref_mut(),
                     sources,
+                    lexical,
+                    tab_positions,
+                    tab_position_output,
                 );
                 if let (Some(observation), Some(layer)) = (styles.as_deref_mut(), layer) {
                     observation.finish_layer(
@@ -1953,6 +1966,7 @@ pub(crate) fn parse_scoped_rpr_with_observation(
         consumer_bindings,
         ordinary,
         None,
+        None,
     )
 }
 
@@ -1963,6 +1977,7 @@ pub(crate) fn parse_scoped_rpr_with_styles_observation(
     consumer_bindings: Option<&[(String, String)]>,
     mut ordinary: Option<&mut Option<std::ops::Range<usize>>>,
     mut styles: Option<&mut crate::styles::StylesLayerObservation>,
+    lexical: Option<&crate::document::OrdinaryCapturedProperty<'_>>,
 ) -> Result<CT_RPr> {
     if let Some(output) = &mut ordinary {
         **output = None;
@@ -1998,6 +2013,7 @@ pub(crate) fn parse_scoped_rpr_with_styles_observation(
                     consumer_bindings,
                     ordinary.as_ref().map(|_| &mut selected),
                     styles.as_deref_mut(),
+                    lexical,
                 );
                 if let (Some(observation), Some(layer)) = (styles.as_deref_mut(), layer) {
                     observation.finish_layer(
@@ -2786,6 +2802,8 @@ pub(crate) fn merge_tabs_source_observed_with_copy(
     let original_typed = crate::borders::CT_Tabs::from_source_xml_with_styles_observation(
         original,
         styles.as_deref_mut().map(|observer| &mut *observer.layer),
+        None,
+        None,
     )?;
     let empty = crate::borders::CT_Tabs::default();
     let current = current.unwrap_or(&empty);

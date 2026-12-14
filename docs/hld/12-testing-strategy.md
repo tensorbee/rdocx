@@ -5321,6 +5321,46 @@ required before the scoped gate. These local work units do not replace the
 original numerical, public, memory, native, SDK, schema, archive, typing, WASM,
 hash or pixel qualification.
 
+### Saved-body edit work and installed comparison
+
+Use the same authenticated complete Issue 455 originals for the primary
+and independent reference. The ten public edit rows keep the original
+target selection and three successive calls. Each side writes its own
+archive, the test compares exact package bytes, and each reopening
+receives its own emitted archive. The separate companion checks held
+and fresh handles and saves after every edit, then checks that its final
+package equals the original uninterrupted primary sequence. The tests
+also observe rollback and the next edit after reopen.
+
+Ordinary debug work checks retain actual staging and Lower lifecycle,
+writer extent, parser, clone, Field, input and Source quantities. The
+two numeric producers expose attempts, successes, retained metadata and
+declines with their own units. The actual fresh ZIP path records each
+successful cursor completion separately, including the first completion
+when the second operand fails. Reread or unreached completions stay
+absent. The original public debug archive agreement runs in its own
+observation scope. An independent reference retains earlier providers
+and ordinary live work while its optional numeric offers are inactive.
+Opening checks cover the existing related and Main branches and their
+first-error order. Growing multi-cell inputs count actual lexical role
+observations across physical paragraphs. The retained setter control
+compares the live model with a separate read of the corrected part
+through two edits, including a Boolean with a retained foreign attribute.
+Rebuilt controls exercise swapped read items, mismatched Body size,
+independent equal models, and reused retained children in an unrelated
+shell. They check both receipt formation and unchanged bytes and model on
+decline. The confirmation-only copied-reader case proves its existing
+physical confirmation while the returned item carries no model stamp.
+
+The separate ordinary installed release campaign measures both complete
+public files and all ten rows with the original three-call median. Each
+edit must meet the 5.0 ms cap and the approved same-file limit derived
+from the two reference controls. Authenticate and report the matching
+same-edit reference medians for all twenty fixture rows. Measure and
+report open and save separately. Keep the independent saved 100 and 400
+scaling rule and its original controls. Debug work counts and installed
+latency have separate evidence.
+
 ### Checked Word scoped literal replacement
 
 `scoped_text_replacement_preserves_unselected_content` proves the duplicate-clause

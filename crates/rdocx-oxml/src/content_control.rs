@@ -2680,6 +2680,7 @@ impl CT_Sdt {
             OxmlError::InvalidValue("Body raw namespace accounting state unavailable".into())
         })?;
         let mut context = crate::document::WordParseContext {
+            body_lexicals: None,
             namespace_read: None,
             cursor: Some(admitted.controls()),
             capture: Some(&capture),
@@ -2712,6 +2713,7 @@ impl CT_Sdt {
             return false;
         };
         let mut context = crate::document::WordParseContext {
+            body_lexicals: None,
             namespace_read: None,
             cursor: Some(admitted.controls()),
             capture: Some(&capture),
@@ -2824,6 +2826,7 @@ impl CT_Sdt {
         }
 
         let mut child_context = Some(crate::document::WordParseContext {
+            body_lexicals: None,
             namespace_read: namespace,
             cursor: child_facts,
             capture,
@@ -3592,6 +3595,7 @@ fn parse_inline_run_with_property(
                             cursor.as_ref(),
                             ordinary,
                             capture,
+                            None,
                         )
                     };
                 }
@@ -3664,6 +3668,9 @@ fn append_modeled_content_child(
                 .as_ref()
                 .is_some_and(|order| order.is_none());
             let mut reference_order = None;
+            let mut delimiters = None;
+            let observe_delimiters = namespace
+                .is_some_and(crate::document::NamespaceReadCapture::wants_ordinary_delimiters);
             let paragraph = CT_P::from_xml_with_read_output(
                 reader,
                 &prefixes,
@@ -3672,6 +3679,7 @@ fn append_modeled_content_child(
                     .as_deref_mut()
                     .map(crate::document::WordParseContext::paragraph_inputs),
                 crate::text::WordParagraphReadOutput {
+                    delimiters: observe_delimiters.then_some(&mut delimiters),
                     extra_maps: maps.as_mut(),
                     text_facts: collect_word.then_some(&mut word_texts),
                     ordinary: collect_properties.then_some(&mut ordinary),
@@ -3709,6 +3717,8 @@ fn append_modeled_content_child(
                 seen.paragraph(
                     reader,
                     event_start,
+                    false,
+                    delimiters,
                     &paragraph,
                     Some(crate::text::WordBlockComponent::SdtContent(content.len())),
                 );
@@ -3732,6 +3742,8 @@ fn append_modeled_content_child(
                 seen.paragraph(
                     reader,
                     event_start,
+                    true,
+                    None,
                     &paragraph,
                     Some(crate::text::WordBlockComponent::SdtContent(content.len())),
                 );

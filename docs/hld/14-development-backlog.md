@@ -11715,6 +11715,18 @@ F387 Source7 reviewc0f269e3 found Q279 and Q280, both adopted into a separate no
 Issue455 and Q-S961-INT-282 own the saved complex-body performance gap beyond existing finite F-X297/F-X298 envelopes. Use the complete intake acceptance table below as the design work list. Registration selects design of safe block-local work reuse with explicit context dependencies, not an implementation or blanket identity shortcut. Bound and review the five phases before claims, splitting into explicit child stories if the actual contract requires it. Q-S961-INT-525 requires the whole-operation oracle to follow actual main-document publication inside the numbering flush, before subsequent styles, settings and property bundle work. Source-derived order is separate from observed runtime outcomes. Q-S961-INT-526 keeps the UV writer applicability oracle consistent with its actual no-w14 model, requiring the conservative None result and direct full memo byte and model custody checks without changing the fixture. Q-S961-INT-527 requires fresh private exports to match immutable Git permission bits before source qualification. Q-S961-INT-528 requires complete xmlns attribute names in the UV declaration, local-cell and effective Body-binding oracle, with complete full-state qualification required. Q-S961-INT-529 requires first-failure attribution to the exact executed source line without crediting unvisited assertions. Q-S961-INT-530 distinguishes parsed metadata provenance from constructed metadata in the complete UV state oracle. Q-S961-INT-532 uses the existing semantic application-property equality together with exact serialized content. Q-S961-INT-533 pins the metadata baseline setup to its actual pre-observation source interval. Q-S961-INT-534 keeps the UA/UE restoration contract consistent with the actual existing frontier equality API, retaining complete restoration checks. Q-S961-INT-536 restricts preparation verification to explicitly permitted typed source and evidence, excluding helper scripts. Never silently reopen completed providers. Preserve all original F-X285/F-X286, Issue437/445, Source, resource, error, output and ownership contracts.
 
 
+The ordinary saved-body mechanism uses exact-key invocation-local numeric
+reuse under the existing package comparison and binding publication.
+Whole writer, current Source, Field, owner and rollback checks govern
+publication. The ten complete public edit rows, synthetic scaling controls,
+same-file limits and same-edit references remain the delivery obligations.
+The independent fixture reopens each side's own emitted package.
+The earlier sealed preservation cases record the beforeimage behavior.
+Current qualification uses the approved opening route and the actual
+shipping and debug Rust interfaces. It compares the returned model and
+the retained raw property carrier with an independent read of the
+corrected part.
+
 ## Saved-body performance intake, Q-S961-INT-282
 
 The user folds new GitHub work into S96.1. Read-only refresh8b71da/session50897/final9dff06 at2026-11-18T21:52:14UTC found new [Issue455](https://github.com/tensorbee/rdocx/issues/455), by hadim, with body SHA25647d8271fac77e1bf744d2404fac14e2eddcac379a601cf17ec9cf0661b2b2768 and comment6992008027. The inventory now has12true open issues,6open PRs and237all-state PRs. All six open PR heads are unchanged. The complete body, comment, inventory and comparison are preserved in .claude/scratch/S96.1-github-intake-20261118-2, manifest6b60717667babc6ac6e702a112bab49f401120fbdd4ea0e7cc2b16f534f200c4. No remote write occurred.

@@ -3532,6 +3532,39 @@ A consuming checked Word transaction keeps an actual source package-map clone fo
 
 `CT_Document::body_frame_xml` and `body_item_xml` share the complete writer's admission and binding context. Current child serialization is separate from the authoritative retained part. A source edit reconstructs only from actual parsed child facts, with checked physical boundaries and resource validation before publication. A normalizing source child retains its parsed fact but gets no writer-reuse value. Non-round-tripping private field, tab-stop, bookmark or entity source keeps the whole fallback. Retained read facts carry across reopen only while exact part bytes match and their normalized model output matches the reopened model. Body-leading ASCII whitespace can use a separately parsed empty-frame proof under the exact canonical root and body start. Root aliases and other unproved frame changes keep the whole read. A dirty live model may still compare against the exact retained opening's cached parse. A changed package part invalidates that opening identity. Scoped replacement proves physical child selection with collision-free sentinels and the same double parse and write normalization as the whole proof. Fields and non-round-tripping children are read anew. Decoder facts cover unchanged children under their exact frame. Invalid entities in unaffected children, the head or the tail retain whole-path refusal before publication. Relationship edits and drawing-ID edits validate bounds, order and child boundaries before applying replacements. A changed frame clears child facts. Canonical retained source keeps identifier count and first-occurrence order checks, with the old whole canonicalizer as fallback. Rebased namespace spans share immutable scope vectors and admitted owner names, with current offsets and unchanged context checks. Source-model comparison reads every child and compares all root/body frame fields, rather than materializing a second document for equality alone. A late unavailable child remains a refusal. Opening writer proofs can use existing writer-qualified pieces with the same resource admission and complete fallback. Carry by model equality is limited to reusable values with a successful current opening writer proof. Field and other private-fact paths retain the normalization comparison. An ordered physical cell map keeps source ordinals and the same modeled pointer correspondence. An unqualified map leaves the legacy route and first error authoritative.
 
+Ordinary saved-body publication can keep unchanged raw child spellings
+through the active Body writer. The writer must prove the actual owner,
+complete current value, physical child order and exact frame, including
+namespace closure. A changed or unavailable proof follows the full current
+writer and its original error order. The finished producer owns any
+writer-proved partition. Final scoped replay checks the actual emitted
+ranges and keeps the original publication resource and Source rules.
+For a marked Boolean that retains foreign attributes, the actual writer
+carries the selected role and the exact emitted tag and value ranges.
+The retained setter checks its current model's raw carrier against that
+tag before changing the same value in the carrier and the output part.
+It prepares the affected namespace ranges and owner references before
+publication. A failed carrier proof retains the original operation
+result. The checked rebuilt setter pairs each covered retained child
+read with the actual installation at its physical slot. The two
+completed rebuilt read handbacks mint their numeric identities after
+the existing accepted read. A copy read used for confirmation alone
+keeps its existing confirmation result. The rebuilt partition
+checks those retained owners and the complete child count before pinning
+the supplied live model and selected output. Native supplies its exact
+assembled model after the existing checked replacement read. The setter
+requires exclusive access to both allocations and to the affected raw
+carrier owners before making the correction and installing changed scans.
+
+The ordinary package comparison uses paired preparations and one receipt
+bag for read facts. It compares reread packages when both operands have
+their required opening provenance. Otherwise it writes each operand to
+its own fresh ZIP cursor in order and compares the bytes. A first error
+terminates the reached sequence. Optional hyperlink and tab calculations
+follow only their admitted ordinary reader and writer seats. Scoped
+template producers retain the typed outcome from the actual lower
+operation, including a reached refusal, through checked publication.
+
 The picture reader shares one prepared current main-part output and its writer record. Already populated successful source reads certify ordinary picture-free direct paragraphs or completely plain table blocks under the exact output partition, root and body declarations and bindings. Direct paragraph spans match exactly. A table hit requires an actual TableCell owner and its complete paragraph strictly inside that same certified table. All actual cell content is plain paragraphs, with no nested table, control, raw/revision container or opaque grid/property/border/shading carrier. The source argument follows the same typed cell paragraph reader and unchanged discovery grammar, without claiming complete property-byte reconstruction. Sorted local ranges fill no missing memo. Namespace scope and fragment closure still execute before a qualified paragraph is omitted from drawing parsing. A missing, changed, private or unsupported proof retains the original paragraph parser and first error. No new retained cache or source authority is added.
 
 Picture insertion shares the exact immutable raw story projection only after an independent field-token guard on that source. Direct-content filtering, body section-property classification, closing-owner fallback and placement error order remain separate. The reopened projection supplies the final physical-to-projected lookup only after the inserted direct slot exists. Field-bearing inputs keep the original scanner calls. Namespace context is scanner-local immutable shared storage, with every attribute syntax check and the original declaration decoding and ordered updates. Default bindings, aliases, shadowing and owned replacement contexts retain their values.

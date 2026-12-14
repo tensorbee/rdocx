@@ -90,6 +90,8 @@ pub use document::{
     WordCreationProfile, WordPackageClass, derive_font_key, take_direct_fragment_bytes,
     validate_document_bytes, validate_document_file,
 };
+#[cfg(debug_assertions)]
+pub use document::{BodyReferenceOperation, BodyReferenceOutcome};
 pub use embedded::{
     EmbeddedContentInfo, EmbeddedContentKind, EmbeddedMutationPolicy, EmbeddedSignatureState,
 };

@@ -3684,6 +3684,31 @@ clone occurs on the qualified path.
 
 ## Shared Word document operations
 
+Ordinary saved-body comparison prepares the receiver first and the other
+document second. Both preparations can consume the current comparison's
+optional numerical facts about hyperlink membership and successfully
+decoded tab positions. Each candidate has its own root-group write carry.
+The writer rechecks the complete ordered hyperlink range key at the actual
+run consumer. The reader selects a tab value at its existing property read
+under the exact numeric source key. Both run the full live admission,
+source, owner and private-property checks. Allocation decline keeps the
+current pass and its ordinary calculation. The numerical facts end with
+the comparison.
+
+Current binding inventory assembly can offer the same qualified hyperlink
+calculation to its standalone Body owner reads. Exact current item and
+context are still required for shared block facts. Equal numeric keys
+confer only the numeric result. The current owning document, Body
+occurrence, namespace frame and actual source remain authoritative for
+physical owner reads and publication.
+
+Ordinary Python opening and its independent reference use the existing
+Native story validator. Related story snapshots and ordered paragraph
+reads complete before Main validation. The clean Main path validates
+resource limits and hyperlink targets on the existing model. Other Main
+inputs use the existing snapshot and paragraph reader. The same errors
+reach the binding before owner and index initialization.
+
 Python comment reply prepares one detached Native document. The shared Native
 preparation validates inputs, authors the reply and flushes related story
 models. The binding finishes against the borrowed original package with cold

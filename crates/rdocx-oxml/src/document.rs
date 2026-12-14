@@ -68,6 +68,9 @@ pub fn end_model_clone_observation() -> Option<([[u64; 2]; 8], [u64; 2], bool)> 
 
 #[cfg(debug_assertions)]
 pub(crate) fn note_model_clone(row: usize, completed: bool, text: usize, raw: usize) {
+    if body_agreement_observation_paused() {
+        return;
+    }
     MODEL_CLONE_OBSERVATION.with(|state| {
         let mut state = state.borrow_mut();
         if !state.0 {
@@ -95,22 +98,53 @@ pub(crate) fn note_model_clone(row: usize, completed: bool, text: usize, raw: us
 }
 
 #[cfg(debug_assertions)]
-#[derive(Default)]
 struct DocumentWriterObservation {
     active: bool,
     generation: u64,
     rows: [[u64; 4]; 8],
     invalid: bool,
+    kernel_active: bool,
+    kernel_generation: u64,
+    kernel_rows: [[u64; 4]; 18],
+    kernel_units: [u64; 40],
+    kernel_invalid: bool,
+    agreement_paused: bool,
 }
 #[cfg(debug_assertions)]
 std::thread_local! {
-    static DOCUMENT_WRITER_OBSERVATION: std::cell::RefCell<DocumentWriterObservation> = std::cell::RefCell::new(DocumentWriterObservation::default());
+    static DOCUMENT_WRITER_OBSERVATION: std::cell::RefCell<DocumentWriterObservation> = const {
+        std::cell::RefCell::new(DocumentWriterObservation {
+            active: false,
+            generation: 0,
+            rows: [[0; 4]; 8],
+            invalid: false,
+            kernel_active: false,
+            kernel_generation: 0,
+            kernel_rows: [[0; 4]; 18],
+            kernel_units: [0; 40],
+            kernel_invalid: false,
+            agreement_paused: false,
+        })
+    };
 }
+/// Restore the production observation window after the public debug agreement check.
+#[cfg(debug_assertions)]
+#[doc(hidden)]
+pub fn replace_body_agreement_observation_paused(paused: bool) -> bool {
+    DOCUMENT_WRITER_OBSERVATION
+        .with(|state| std::mem::replace(&mut state.borrow_mut().agreement_paused, paused))
+}
+
+#[cfg(debug_assertions)]
+fn body_agreement_observation_paused() -> bool {
+    DOCUMENT_WRITER_OBSERVATION.with(|state| state.borrow().agreement_paused)
+}
+
 #[cfg(debug_assertions)]
 pub(crate) fn enter_document_writer(row: usize, extent: usize) -> Option<u64> {
     DOCUMENT_WRITER_OBSERVATION.with(|state| {
         let mut state = state.borrow_mut();
-        if !state.active {
+        if !state.active || state.agreement_paused {
             return None;
         }
         for column in [0, 3] {
@@ -160,11 +194,10 @@ pub fn begin_document_writer_observation() -> bool {
         let Some(generation) = state.generation.checked_add(1) else {
             return false;
         };
-        *state = DocumentWriterObservation {
-            active: true,
-            generation,
-            ..Default::default()
-        };
+        state.active = true;
+        state.generation = generation;
+        state.rows = [[0; 4]; 8];
+        state.invalid = false;
         true
     })
 }
@@ -185,6 +218,140 @@ pub fn end_document_writer_observation() -> Option<([[u64; 4]; 8], bool)> {
     })
 }
 
+/// Start an inactive body kernel observation independently of the existing writer window.
+#[cfg(debug_assertions)]
+#[doc(hidden)]
+pub fn begin_body_kernel_work_observation() -> bool {
+    DOCUMENT_WRITER_OBSERVATION.with(|state| {
+        let mut state = state.borrow_mut();
+        if state.kernel_active {
+            return false;
+        }
+        let Some(generation) = state.kernel_generation.checked_add(1) else {
+            return false;
+        };
+        state.kernel_active = true;
+        state.kernel_generation = generation;
+        state.kernel_rows = [[0; 4]; 18];
+        state.kernel_units = [0; 40];
+        state.kernel_invalid = false;
+        true
+    })
+}
+
+/// End before inspecting an operation. Unfinished entries invalidate the window.
+#[cfg(debug_assertions)]
+#[doc(hidden)]
+pub fn end_body_kernel_work_observation() -> Option<([[u64; 4]; 18], [u64; 40], bool)> {
+    DOCUMENT_WRITER_OBSERVATION.with(|state| {
+        let mut state = state.borrow_mut();
+        if !state.kernel_active {
+            return None;
+        }
+        state.kernel_active = false;
+        Some((
+            state.kernel_rows,
+            state.kernel_units,
+            state.kernel_invalid || state.kernel_rows.iter().any(|row| row[3] != 0),
+        ))
+    })
+}
+
+#[cfg(debug_assertions)]
+pub(crate) fn enter_body_kernel_work(row: usize) -> Option<u64> {
+    DOCUMENT_WRITER_OBSERVATION.with(|state| {
+        let mut state = state.borrow_mut();
+        if !state.kernel_active || state.agreement_paused {
+            return None;
+        }
+        for column in [0, 3] {
+            if let Some(count) = state.kernel_rows[row][column].checked_add(1) {
+                state.kernel_rows[row][column] = count;
+            } else {
+                state.kernel_invalid = true;
+            }
+        }
+        Some(state.kernel_generation)
+    })
+}
+
+#[cfg(debug_assertions)]
+pub(crate) fn leave_body_kernel_work(row: usize, generation: Option<u64>, ok: bool) {
+    let Some(generation) = generation else {
+        return;
+    };
+    DOCUMENT_WRITER_OBSERVATION.with(|state| {
+        let mut state = state.borrow_mut();
+        if !state.kernel_active || generation != state.kernel_generation {
+            return;
+        }
+        let column = if ok { 1 } else { 2 };
+        if let Some(count) = state.kernel_rows[row][column].checked_add(1) {
+            state.kernel_rows[row][column] = count;
+        } else {
+            state.kernel_invalid = true;
+        }
+        if let Some(in_flight) = state.kernel_rows[row][3].checked_sub(1) {
+            state.kernel_rows[row][3] = in_flight;
+        } else {
+            state.kernel_invalid = true;
+        }
+    });
+}
+
+#[cfg(debug_assertions)]
+pub(crate) fn observing_body_kernel_work(row: usize) -> bool {
+    DOCUMENT_WRITER_OBSERVATION.with(|state| {
+        let state = state.borrow();
+        state.kernel_active && !state.agreement_paused && state.kernel_rows[row][3] != 0
+    })
+}
+
+#[cfg(debug_assertions)]
+pub(crate) fn clone_field_source_fragments(raw: &[Vec<u8>]) -> Vec<Vec<u8>> {
+    if !observing_body_kernel_work(6) {
+        return raw.to_vec();
+    }
+    raw.iter()
+        .map(|fragment| {
+            note_body_kernel_unit(33, fragment.len());
+            fragment.clone()
+        })
+        .collect()
+}
+
+#[cfg(debug_assertions)]
+pub(crate) fn note_body_kernel_unit(slot: usize, extent: usize) {
+    DOCUMENT_WRITER_OBSERVATION.with(|state| {
+        let mut state = state.borrow_mut();
+        if !state.kernel_active || state.agreement_paused {
+            return;
+        }
+        if let Some(count) = u64::try_from(extent)
+            .ok()
+            .and_then(|extent| state.kernel_units[slot].checked_add(extent))
+        {
+            state.kernel_units[slot] = count;
+        } else {
+            state.kernel_invalid = true;
+        }
+    });
+}
+
+#[cfg(debug_assertions)]
+pub(crate) fn note_body_kernel_capacity(slot: usize, added: usize, item_bytes: usize) {
+    if let Some(bytes) = added.checked_mul(item_bytes) {
+        note_body_kernel_unit(slot, bytes);
+    } else {
+        DOCUMENT_WRITER_OBSERVATION.with(|state| {
+            let mut state = state.borrow_mut();
+            if state.kernel_active && !state.agreement_paused {
+                state.kernel_invalid = true;
+            }
+        });
+    }
+}
+
 #[cfg(debug_assertions)]
 #[derive(Default)]
 struct WordPartParseObservation {
@@ -200,6 +367,9 @@ std::thread_local! {
 }
 #[cfg(debug_assertions)]
 pub(crate) fn enter_word_part_parse(row: usize, extent: usize) -> Option<u64> {
+    if body_agreement_observation_paused() {
+        return None;
+    }
     WORD_PART_PARSE_OBSERVATION.with(|state| {
         let mut state = state.borrow_mut();
         if !state.active {
@@ -294,6 +464,159 @@ std::thread_local! {
 #[doc(hidden)]
 pub fn replace_document_writer_observation_paused(paused: bool) -> bool {
     DOCUMENT_WRITER_PAUSED.with(|state| state.replace(paused))
+}
+
+type HyperlinkMembership = std::collections::HashMap<usize, usize>;
+type HyperlinkCalculation = (Vec<(usize, usize)>, std::sync::Arc<HyperlinkMembership>);
+
+/// Successful numeric work from earlier writes by the same caller.
+#[doc(hidden)]
+#[derive(Default)]
+pub struct BodyItemCalculationFacts {
+    hyperlinks: Vec<HyperlinkCalculation>,
+}
+
+impl BodyItemCalculationFacts {
+    pub(crate) fn hyperlink_membership(
+        &self,
+        ranges: &[crate::text::HyperlinkSpan],
+    ) -> Option<std::sync::Arc<HyperlinkMembership>> {
+        let index = self
+            .hyperlinks
+            .binary_search_by(|(key, _)| compare_hyperlink_ranges(key, ranges))
+            .ok()?;
+        #[cfg(debug_assertions)]
+        note_body_kernel_unit(24, 1);
+        Some(std::sync::Arc::clone(&self.hyperlinks[index].1))
+    }
+
+    pub(crate) fn retain_hyperlink_membership(
+        &mut self,
+        ranges: &[crate::text::HyperlinkSpan],
+        membership: HyperlinkMembership,
+    ) -> std::result::Result<std::sync::Arc<HyperlinkMembership>, HyperlinkMembership> {
+        let index = match self
+            .hyperlinks
+            .binary_search_by(|(key, _)| compare_hyperlink_ranges(key, ranges))
+        {
+            Ok(index) => {
+                #[cfg(debug_assertions)]
+                note_body_kernel_unit(24, 1);
+                return Ok(std::sync::Arc::clone(&self.hyperlinks[index].1));
+            }
+            Err(index) => index,
+        };
+        let mut key = Vec::new();
+        #[cfg(debug_assertions)]
+        note_body_kernel_unit(27, 1);
+        if key.try_reserve_exact(ranges.len()).is_err() {
+            #[cfg(debug_assertions)]
+            note_body_kernel_unit(28, 1);
+            return Err(membership);
+        }
+        #[cfg(debug_assertions)]
+        note_body_kernel_capacity(29, key.capacity(), std::mem::size_of::<(usize, usize)>());
+        if !self.reserve_hyperlinks(1) {
+            return Err(membership);
+        }
+        key.extend(ranges.iter().map(|span| (span.run_start, span.run_end)));
+        let shared = std::sync::Arc::new(membership);
+        #[cfg(debug_assertions)]
+        {
+            note_body_kernel_unit(17, key.len());
+            note_body_kernel_unit(23, 1);
+            note_body_kernel_unit(24, 1);
+            note_body_kernel_unit(26, self.hyperlinks.len() - index);
+        }
+        self.hyperlinks
+            .insert(index, (key, std::sync::Arc::clone(&shared)));
+        Ok(shared)
+    }
+
+    fn reserve_hyperlinks(&mut self, count: usize) -> bool {
+        #[cfg(debug_assertions)]
+        let old_capacity = self.hyperlinks.capacity();
+        #[cfg(debug_assertions)]
+        note_body_kernel_unit(27, 1);
+        if self.hyperlinks.try_reserve(count).is_err() {
+            #[cfg(debug_assertions)]
+            note_body_kernel_unit(28, 1);
+            return false;
+        }
+        #[cfg(debug_assertions)]
+        note_body_kernel_capacity(
+            29,
+            self.hyperlinks.capacity() - old_capacity,
+            std::mem::size_of::<HyperlinkCalculation>(),
+        );
+        true
+    }
+
+    fn merge(&mut self, mut pending: Self) {
+        if pending.hyperlinks.is_empty() || !self.reserve_hyperlinks(pending.hyperlinks.len()) {
+            return;
+        }
+        for (key, membership) in std::mem::take(&mut pending.hyperlinks) {
+            match self.hyperlinks.binary_search_by(|(old, _)| {
+                for (old, incoming) in old.iter().zip(&key) {
+                    #[cfg(debug_assertions)]
+                    note_body_kernel_unit(16, 1);
+                    let order = old.cmp(incoming);
+                    if !order.is_eq() {
+                        return order;
+                    }
+                }
+                old.len().cmp(&key.len())
+            }) {
+                Ok(_) => {
+                    #[cfg(debug_assertions)]
+                    note_body_kernel_unit(25, 1);
+                    drop(membership);
+                }
+                Err(index) => {
+                    #[cfg(debug_assertions)]
+                    note_body_kernel_unit(26, self.hyperlinks.len() - index);
+                    self.hyperlinks.insert(index, (key, membership));
+                }
+            }
+        }
+    }
+}
+
+#[cfg(debug_assertions)]
+impl Drop for BodyItemCalculationFacts {
+    fn drop(&mut self) {
+        if !self.hyperlinks.is_empty() {
+            note_body_kernel_unit(25, self.hyperlinks.len());
+        }
+    }
+}
+
+fn compare_hyperlink_ranges(
+    stored: &[(usize, usize)],
+    current: &[crate::text::HyperlinkSpan],
+) -> std::cmp::Ordering {
+    for (stored, actual) in stored.iter().zip(current) {
+        #[cfg(debug_assertions)]
+        note_body_kernel_unit(16, 1);
+        let order = stored.cmp(&(actual.run_start, actual.run_end));
+        if !order.is_eq() {
+            return order;
+        }
+    }
+    stored.len().cmp(&current.len())
+}
+
+pub(crate) type BodyCalculationSession =
+    std::sync::Arc<std::sync::Mutex<(BodyItemCalculationFacts, BodyItemCalculationFacts)>>;
+
+/// The actual writer operation selected by the native caller.
+#[doc(hidden)]
+pub enum BodyCalculationWrite {
+    CanonicalSource,
+    StandalonePublication,
+    WholeDocument,
+    WholeDocumentWithBodySpans,
 }
 
 /// Admission keeps resource refusals distinct from ordinary raw-input failure.
@@ -2078,7 +2401,12 @@ fn checked_model_table_depth(depth: usize, increment: usize) -> Result<usize> {
 }
 
 pub(crate) fn admit_word_model(root: WordOwner<'_>) -> Result<()> {
-    word_model_maxima(root).map(|_| ())
+    #[cfg(debug_assertions)]
+    let observation = enter_body_kernel_work(5);
+    let result = word_model_maxima(root).map(|_| ());
+    #[cfg(debug_assertions)]
+    leave_body_kernel_work(5, observation, result.is_ok());
+    result
 }
 
 pub(crate) fn word_model_maxima(root: WordOwner<'_>) -> Result<(usize, usize)> {
@@ -2141,6 +2469,10 @@ pub(crate) fn word_model_children_maxima(
     while let Some(step) = pending.pop() {
         match step {
             ModelAdmissionStep::Enter(owner, cost, tables) => {
+                #[cfg(debug_assertions)]
+                if matches!(owner, WordOwner::Field(_)) {
+                    note_body_kernel_unit(30, 1);
+                }
                 #[cfg(test)]
                 MODEL_GUARD_OWNER_VISITS.set(MODEL_GUARD_OWNER_VISITS.get() + 1);
                 let key = owner.key();
@@ -3984,6 +4316,7 @@ impl WordFieldInput {
 
 // Numeric accounting is independent of constructor/source cursor availability.
 pub(crate) struct WordParseContext<'account, 'src> {
+    pub(crate) body_lexicals: Option<&'src OrdinaryBodyRead<'src>>,
     pub(crate) namespace_read: Option<&'src NamespaceReadCapture<'src>>,
     pub(crate) cursor: Option<ControlSourceCursor<'src>>,
     pub(crate) capture: Option<&'account ParseCaptureWork<'account>>,
@@ -4016,6 +4349,28 @@ impl<R: std::io::BufRead> ParagraphSourceObservation<'_, '_, R> {
     }
 }
 
+// This capability is constructed by the contiguous paragraph entry only.
+pub(crate) struct ParagraphLexicalInput<'source, R> {
+    observer: &'source OrdinaryBodyRead<'source>,
+    remaining: for<'view> fn(&'view R) -> &'view [u8],
+}
+
+impl<'source, R: std::io::BufRead> ParagraphLexicalInput<'source, R> {
+    pub(crate) fn position<'view>(&self, reader: &'view Reader<R>) -> CursorReadPosition<'view> {
+        CursorReadPosition {
+            remaining: (self.remaining)(reader.get_ref()),
+            logical: reader.buffer_position(),
+        }
+    }
+
+    pub(crate) fn start(
+        &self,
+        reader: &Reader<R>,
+    ) -> Option<OrdinaryParagraphRead<'source, 'source>> {
+        self.observer.paragraph(self.position(reader))
+    }
+}
+
 pub(crate) type ParagraphReadInputs<'cursor, 'source, 'account, R> = (
     Option<ParagraphSourceObservation<'cursor, 'source, R>>,
     Option<(
@@ -4023,6 +4378,7 @@ pub(crate) type ParagraphReadInputs<'cursor, 'source, 'account, R> = (
         for<'view> fn(&'view R) -> &'view [u8],
     )>,
     Option<&'account ParseCaptureWork<'account>>,
+    Option<ParagraphLexicalInput<'source, R>>,
 );
 
 impl<'account, 'source> WordParseContext<'account, 'source> {
@@ -4040,6 +4396,10 @@ impl<'account, 'source> WordParseContext<'account, 'source> {
                 }),
             self.namespace_read.map(|observer| (observer, remaining)),
             self.capture,
+            self.body_lexicals.map(|observer| ParagraphLexicalInput {
+                observer,
+                remaining,
+            }),
         )
     }
 }
@@ -7129,6 +7489,7 @@ pub(crate) struct NamespaceReadCapture<'a> {
     original: Option<Vec<(std::ops::Range<usize>, std::ops::Range<usize>)>>,
     needed: std::cell::Cell<bool>,
     bind_parser_arc: bool,
+    ordinary_delimiters: bool,
     parsed: std::cell::RefCell<Vec<NamespaceParsedHyperlink>>,
     parsed_properties: std::cell::RefCell<Vec<crate::paragraph_properties::PropertyChildNamespace>>,
     roots: std::cell::RefCell<Vec<ParagraphSourceRoot>>,
@@ -7338,12 +7699,24 @@ type NodeDeclarationRequest<'p> = (
 );
 
 type PartWriteMark<'a, W> = (PartWrite, &'a mut dyn FnMut(&Writer<W>));
+type PartWriteRootMark<'a, W> = &'a mut dyn FnMut(&Writer<W>, bool);
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+struct OrdinaryRawRunCopy {
+    run: usize,
+    raw: usize,
+    start: usize,
+    end: usize,
+}
 
 pub(crate) struct ParagraphRootDelivery<'p> {
     properties: Option<(
         &'p CT_P,
         &'p [crate::paragraph_properties::PropertyChildNamespace],
     )>,
+    ordinary_lexicals: Option<&'p OrdinaryBodyWrite<'p>>,
+    ordinary_raw_paragraph: Option<&'p CT_P>,
+    ordinary_raw_copy: std::cell::Cell<Option<OrdinaryRawRunCopy>>,
     visits: Vec<ParagraphRootVisit<'p>>,
     hyperlinks: Vec<HyperlinkDeclarationRequest<'p>>,
     record_nodes: bool,
@@ -7356,12 +7729,62 @@ impl<'p> ParagraphRootDelivery<'p> {
     fn new() -> Self {
         Self {
             properties: None,
+            ordinary_lexicals: None,
+            ordinary_raw_paragraph: None,
+            ordinary_raw_copy: Default::default(),
             visits: Vec::new(),
             hyperlinks: Vec::new(),
             record_nodes: false,
             path: Default::default(),
             nodes: Vec::new(),
             pending: Default::default(),
+        }
+    }
+
+    pub(crate) fn ordinary_lexicals(&self) -> Option<&OrdinaryBodyWrite<'_>> {
+        self.ordinary_lexicals
+    }
+
+    pub(crate) fn owns_ordinary_raw_run(
+        &self,
+        run_slot: usize,
+        run: &crate::text::CT_R,
+        raw_slot: usize,
+        raw: &[u8],
+    ) -> bool {
+        self.ordinary_raw_paragraph
+            .and_then(|paragraph| paragraph.runs.get(run_slot))
+            .is_some_and(|owner| {
+                std::ptr::eq(owner, run)
+                    && owner
+                        .extra_xml
+                        .get(raw_slot)
+                        .is_some_and(|original| std::ptr::eq(original.as_slice(), raw))
+            })
+    }
+
+    pub(crate) fn ordinary_raw_written(
+        &self,
+        run: usize,
+        raw: usize,
+        output: std::ops::Range<usize>,
+        input_len: usize,
+    ) {
+        if input_len != 0
+            && output.start.checked_add(input_len) == Some(output.end)
+            && self
+                .ordinary_raw_copy
+                .get()
+                .is_none_or(|prior| input_len > prior.end - prior.start)
+        {
+            #[cfg(test)]
+            FX394_RAW_COPIES.set(FX394_RAW_COPIES.get() + 1);
+            self.ordinary_raw_copy.set(Some(OrdinaryRawRunCopy {
+                run,
+                raw,
+                start: output.start,
+                end: output.end,
+            }));
         }
     }
 
@@ -7707,9 +8130,24 @@ pub struct ParagraphRootPublication<'p> {
     frame: &'p CT_Document,
     ancestors: &'p [&'p [(String, String)]],
     work: crate::text::WordOperationWork,
-    conservative: Vec<u8>,
+    conservative: ConservativeParagraphBytes,
     mode: ParagraphSessionMode<'p>,
     direct_properties: Option<&'p [crate::paragraph_properties::PropertyChildNamespace]>,
+}
+
+#[cfg(test)]
+thread_local! {
+    static FX394_RAW_COPIES: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+
+struct ConservativeParagraphBytes {
+    bytes: Vec<u8>,
+    raw_copy: Option<OrdinaryRawRunCopy>,
+}
+
+struct FinalParagraphBytes {
+    bytes: WordNamespacePublicationBytes,
+    raw_copy: Option<OrdinaryRawRunCopy>,
 }
 
 enum ParagraphSessionMode<'p> {
@@ -7719,6 +8157,7 @@ enum ParagraphSessionMode<'p> {
         rows: &'p [ParagraphSourceRoot],
         capture: &'p ParseCaptureWork<'p>,
         attempt: std::sync::Arc<()>,
+        conservative_namespace_clear: bool,
     },
 }
 
@@ -7765,7 +8204,7 @@ struct ScopedNamespacePublication {
 
 impl<'p> ParagraphRootPublication<'p> {
     pub fn conservative_xml(&self) -> &[u8] {
-        &self.conservative
+        &self.conservative.bytes
     }
 
     pub fn finish(mut self, own_declarations: &[(String, String)]) -> Result<Vec<u8>> {
@@ -7775,7 +8214,7 @@ impl<'p> ParagraphRootPublication<'p> {
             ));
         };
         if own_declarations.is_empty() {
-            return Ok(self.conservative);
+            return Ok(self.conservative.bytes);
         }
         let mut delivery = ParagraphRootDelivery::new();
         let item = target.whole_item();
@@ -7791,21 +8230,56 @@ impl<'p> ParagraphRootPublication<'p> {
             false,
             None,
             Some(&delivery),
+            None,
         )?;
         delivery.finish(bytes.as_bytes().len())?;
         Ok(bytes.into_bytes())
     }
 
     pub fn finish_with_namespace_declarations(
-        mut self,
+        self,
         paragraph_requests: &[(&'p ParagraphSourceRoot, &[(String, String)])],
         namespace_requests: &[(&WordNamespacePublicationTarget<'p, 'p>, &[(String, String)])],
     ) -> Result<WordNamespacePublicationBytes> {
+        self.finish_namespace_group(paragraph_requests, namespace_requests, None)
+            .map(|(bytes, _)| bytes)
+    }
+
+    /// The final writer's actual allocation. Echo authority is earned only by
+    /// this same live grouped session after the original writer has succeeded.
+    #[doc(hidden)]
+    pub fn finish_with_ordinary_echo(
+        self,
+        paragraph_requests: &[(&'p ParagraphSourceRoot, &[(String, String)])],
+        namespace_requests: &[(&WordNamespacePublicationTarget<'p, 'p>, &[(String, String)])],
+        current: &std::sync::Arc<BodyContent>,
+        slot: usize,
+        opened: Option<&OpenedBodyLexicals>,
+    ) -> Result<FinalOrdinaryEchoChild> {
+        let (output, echo) = self.finish_namespace_group(
+            paragraph_requests,
+            namespace_requests,
+            Some((current, slot, opened)),
+        )?;
+        Ok(FinalOrdinaryEchoChild { output, echo })
+    }
+
+    fn finish_namespace_group(
+        mut self,
+        paragraph_requests: &[(&'p ParagraphSourceRoot, &[(String, String)])],
+        namespace_requests: &[(&WordNamespacePublicationTarget<'p, 'p>, &[(String, String)])],
+        ordinary: Option<(
+            &std::sync::Arc<BodyContent>,
+            usize,
+            Option<&OpenedBodyLexicals>,
+        )>,
+    ) -> Result<(WordNamespacePublicationBytes, Option<OrdinaryBodyEdits>)> {
         let ParagraphSessionMode::Grouped {
             item,
             rows,
             capture,
             attempt,
+            conservative_namespace_clear,
         } = self.mode
         else {
             return Err(OxmlError::InvalidValue(
@@ -7880,6 +8354,40 @@ impl<'p> ParagraphRootPublication<'p> {
                 valid = false;
             }
         }
+        let ordinary = ordinary.filter(|(current, slot, opened)| {
+            conservative_namespace_clear
+                && std::ptr::eq(item, current.as_ref())
+                && self
+                    .frame
+                    .body
+                    .content
+                    .get(*slot)
+                    .is_some_and(|held| std::sync::Arc::ptr_eq(held, current))
+                && opened.is_none_or(|opened| {
+                    opened.slot == *slot && opened.owns(current) && opened.section.is_none()
+                })
+                && namespace_requests.is_empty()
+                && paragraph_requests
+                    .iter()
+                    .all(|(_, declarations)| declarations.is_empty())
+        });
+        if self.conservative.raw_copy.is_some()
+            && ordinary.is_some_and(|(_, _, opened)| opened.is_none())
+            && let BodyContent::Paragraph(paragraph) = item
+        {
+            delivery.ordinary_raw_paragraph = Some(paragraph);
+        }
+        let position = ordinary
+            .and_then(|(_, _, opened)| opened)
+            .map(|_| std::sync::Arc::new(std::sync::atomic::AtomicUsize::new(0)));
+        let lexical = ordinary.and_then(|(current, _, opened)| {
+            OrdinaryBodyWrite::begin(
+                OrdinaryWritePosition::Namespace(position.as_deref()?),
+                current,
+                opened?,
+            )
+        });
+        delivery.ordinary_lexicals = lexical.as_ref();
         let (bytes, _) = self.frame.write_root_session(
             item.into(),
             self.ancestors,
@@ -7888,15 +8396,93 @@ impl<'p> ParagraphRootPublication<'p> {
             false,
             Some(capture),
             Some(&delivery),
+            position.clone(),
         )?;
         capture.check_refusal()?;
+        let final_raw = delivery.ordinary_raw_copy.get();
         delivery.finish(bytes.as_bytes().len())?;
         if !valid {
             return Err(OxmlError::InvalidValue(
                 "namespace publication target does not belong to this attempt".into(),
             ));
         }
-        Ok(bytes)
+        let final_output = FinalParagraphBytes {
+            bytes,
+            raw_copy: final_raw,
+        };
+        let echo = ordinary.and_then(|(_, _, opened)| {
+            if final_output.bytes.namespace.pending.is_some()
+                || !final_output.bytes.namespace.occurrences.is_empty()
+                || !same_group_image(&self.conservative, &final_output)
+            {
+                return None;
+            }
+            let mut edits = match opened {
+                None => OrdinaryBodyEdits::default(),
+                Some(_) => {
+                    let receipt = lexical?.finish(final_output.bytes.as_bytes())?;
+                    if receipt.section.is_some() {
+                        return None;
+                    }
+                    OrdinaryBodyEdits {
+                        values: receipt.values,
+                        ..OrdinaryBodyEdits::default()
+                    }
+                }
+            };
+            edits.values.sort_unstable_by_key(|range| range.start);
+            edits.validate(final_output.bytes.as_bytes())?;
+            Some(edits)
+        });
+        Ok((final_output.bytes, echo))
+    }
+}
+
+fn same_group_image(
+    conservative: &ConservativeParagraphBytes,
+    final_output: &FinalParagraphBytes,
+) -> bool {
+    let first = conservative.bytes.as_slice();
+    let final_bytes = final_output.bytes.as_bytes();
+    if first.len() != final_bytes.len() {
+        return false;
+    }
+    if let Some(copy) = conservative.raw_copy
+        && final_output.raw_copy == Some(copy)
+        && copy.start < copy.end
+        && copy.end <= first.len()
+    {
+        // The actual same immutable source supplies the middle. The whole
+        // image still needs identical geometry and both exact outer intervals.
+        return first[..copy.start] == final_bytes[..copy.start]
+            && first[copy.end..] == final_bytes[copy.end..];
+    }
+    first == final_bytes
+}
+
+/// An exact final conservative echo, before optional authored boolean bytes.
+#[doc(hidden)]
+pub struct FinalOrdinaryEchoChild {
+    output: WordNamespacePublicationBytes,
+    echo: Option<OrdinaryBodyEdits>,
+}
+
+impl std::fmt::Debug for FinalOrdinaryEchoChild {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter
+            .debug_struct("FinalOrdinaryEchoChild")
+            .field("bytes", &self.output.as_bytes().len())
+            .field("qualified", &self.echo.is_some())
+            .finish()
+    }
+}
+
+impl FinalOrdinaryEchoChild {
+    /// Keep the genuine unchanged final bytes with the observed sorted
+    /// Boolean ranges. The selected whole writer owns any later edit.
+    #[doc(hidden)]
+    pub fn into_value_observations(self) -> (Vec<u8>, Option<Vec<LexicalRange>>) {
+        (self.output.into_bytes(), self.echo.map(|echo| echo.values))
     }
 }
 
@@ -7905,11 +8491,249 @@ type ParagraphSourceRoots = (
     Vec<(usize, std::ops::Range<usize>)>,
 );
 
+#[derive(Default)]
+struct OrdinaryBodyEdits {
+    values: Vec<LexicalRange>,
+    carriers: Vec<OrdinaryBodyCarrier>,
+    section: Option<(LexicalRange, usize)>,
+}
+
+struct OrdinaryBodyCarrier {
+    slot: usize,
+    role: OrdinaryLexicalRole,
+    tag: LexicalRange,
+    value: usize,
+}
+
+struct PreparedOrdinaryBodyCarrier<'a> {
+    target: &'a OrdinaryBodyCarrier,
+    raw: usize,
+}
+
+impl OrdinaryBodyEdits {
+    fn validate(&self, bytes: &[u8]) -> Option<()> {
+        if self
+            .values
+            .windows(2)
+            .any(|pair| pair[0].end > pair[1].start)
+            || self
+                .values
+                .iter()
+                .any(|range| bytes.get(range.clone()) != Some(b"false"))
+        {
+            return None;
+        }
+        if let Some((span, rotation)) = &self.section
+            && (span.end > bytes.len()
+                || *rotation == 0
+                || *rotation >= span.len()
+                || self
+                    .values
+                    .iter()
+                    .any(|value| value.start < span.end && span.start < value.end))
+        {
+            return None;
+        }
+        Some(())
+    }
+
+    fn point(&self, position: usize) -> Option<usize> {
+        if self
+            .section
+            .as_ref()
+            .is_some_and(|(span, _)| span.start < position && position < span.end)
+        {
+            return None;
+        }
+        let preceding = self.values.partition_point(|value| value.end <= position);
+        if self
+            .values
+            .get(preceding)
+            .is_some_and(|value| value.start < position)
+        {
+            return None;
+        }
+        position.checked_sub(preceding.checked_mul(4)?)
+    }
+
+    fn envelope(&self, range: &std::ops::Range<usize>) -> Option<std::ops::Range<usize>> {
+        Some(self.point(range.start)?..self.point(range.end)?)
+    }
+
+    fn unchanged(&self, range: &std::ops::Range<usize>) -> Option<std::ops::Range<usize>> {
+        if self
+            .section
+            .as_ref()
+            .is_some_and(|(span, _)| range.start < span.end && span.start < range.end)
+            || self
+                .values
+                .iter()
+                .any(|value| value.start < range.end && range.start < value.end)
+        {
+            return None;
+        }
+        let image = self.envelope(range)?;
+        (image.len() == range.len()).then_some(image)
+    }
+
+    fn affects(&self, range: &std::ops::Range<usize>) -> bool {
+        self.section
+            .as_ref()
+            .is_some_and(|(span, _)| range.start < span.end && span.start < range.end)
+            || self
+                .values
+                .first()
+                .is_some_and(|value| range.end > value.start)
+    }
+
+    // The preflight owns only validated coordinates in the same Vec. Copy and
+    // truncation do not allocate or call a second writer.
+    fn apply(&self, bytes: &mut Vec<u8>) {
+        if let Some((span, rotation)) = &self.section {
+            bytes[span.clone()].rotate_left(*rotation);
+        }
+        if let Some(first) = self.values.first() {
+            let mut read = first.start;
+            let mut write = read;
+            for range in &self.values {
+                let unchanged = range.start - read;
+                if read != write {
+                    bytes.copy_within(read..range.start, write);
+                }
+                write += unchanged;
+                bytes[write] = b'0';
+                write += 1;
+                read = range.end;
+            }
+            let suffix = bytes.len() - read;
+            bytes.copy_within(read.., write);
+            bytes.truncate(write + suffix);
+        }
+    }
+
+    fn prepare_model<'a>(
+        &'a self,
+        output: &[u8],
+        model: &CT_Document,
+    ) -> Option<Vec<PreparedOrdinaryBodyCarrier<'a>>> {
+        let mut changes = Vec::new();
+        changes.try_reserve_exact(self.carriers.len()).ok()?;
+        for target in &self.carriers {
+            let item = model.body.content.get(target.slot)?;
+            if std::sync::Arc::strong_count(item) != 1 {
+                return None;
+            }
+            let property = ordinary_lexical_property(item, &target.role)?;
+            let raw = property
+                .ordinary_raw_bold_carrier(output.get(target.tag.clone())?, target.value)?;
+            changes.push(PreparedOrdinaryBodyCarrier { target, raw });
+        }
+        Some(changes)
+    }
+
+    fn apply_model(model: &mut CT_Document, changes: &[PreparedOrdinaryBodyCarrier<'_>]) {
+        for change in changes {
+            let target = change.target;
+            let item = std::sync::Arc::make_mut(&mut model.body.content[target.slot]);
+            let property = ordinary_lexical_property_mut(item, &target.role)
+                .expect("physical property checked before applying the retained correction");
+            let end = target.value + b"false".len();
+            property.revision_xml[change.raw].splice(target.value..end, *b"0");
+        }
+    }
+
+    // An operation-local read result is borrowed through this complete cut.
+    // There is no independently callable install step accepting unrelated
+    // rows, owners or bytes.
+    fn apply_to_retained_read(
+        &self,
+        output: &mut Vec<u8>,
+        model: &mut CT_Document,
+        roots: &mut ParagraphSourceRoots,
+    ) -> Option<()> {
+        self.validate(output)?;
+        let carriers = self.prepare_model(output, model)?;
+        // The exact carrier owners are single-strong. A move across Weak
+        // observers keeps the allocations inside their boxed children.
+        let mut pending = Vec::new();
+        let mut rebound = Vec::new();
+        let mut next = 0;
+        for (slot, group) in &roots.1 {
+            let owner = model.body.content.get(*slot)?;
+            if self
+                .carriers
+                .binary_search_by_key(slot, |carrier| carrier.slot)
+                .is_ok()
+            {
+                rebound.try_reserve(1).ok()?;
+                rebound.push((*slot, group.clone()));
+            }
+            if group.start != next || group.is_empty() {
+                return None;
+            }
+            for (ordinal, row) in roots.0.get(group.clone())?.iter().enumerate() {
+                if row.batch != (ordinal, group.len())
+                    || !row.owner.ptr_eq(&std::sync::Arc::downgrade(owner))
+                {
+                    return None;
+                }
+                if !self.affects(&row.range) {
+                    continue;
+                }
+                output.get(row.range.clone())?;
+                let (opening_len, closing_len) = row.delimiters?;
+                let end_open = row.range.start.checked_add(opening_len.get())?;
+                let start_close = row.range.end.checked_sub(closing_len)?;
+                if end_open > start_close {
+                    return None;
+                }
+                self.unchanged(&(row.range.start..end_open))?;
+                if closing_len != 0 {
+                    self.unchanged(&(start_close..row.range.end))?;
+                }
+                let mut hyperlinks = Vec::new();
+                hyperlinks.try_reserve(row.hyperlinks.len()).ok()?;
+                for hyperlink in &row.hyperlinks {
+                    output.get(hyperlink.opening.clone())?;
+                    hyperlinks.push(self.unchanged(&hyperlink.opening)?);
+                }
+                pending.try_reserve(1).ok()?;
+                pending.push((
+                    group.start + ordinal,
+                    self.envelope(&row.range)?,
+                    hyperlinks,
+                ));
+            }
+            next = group.end;
+        }
+        if next != roots.0.len() {
+            return None;
+        }
+        Self::apply_model(model, &carriers);
+        for (slot, group) in rebound {
+            let owner = std::sync::Arc::downgrade(&model.body.content[slot]);
+            for row in &mut roots.0[group] {
+                row.owner = owner.clone();
+            }
+        }
+        self.apply(output);
+        for (index, range, hyperlinks) in pending {
+            let row = &mut roots.0[index];
+            row.range = range;
+            for (hyperlink, range) in row.hyperlinks.iter_mut().zip(hyperlinks) {
+                hyperlink.opening = range;
+            }
+        }
+        Some(())
+    }
+}
+
 #[doc(hidden)]
 pub struct ParagraphSourceRoot {
     batch: (usize, usize),
     owner: std::sync::Weak<BodyContent>,
     range: std::ops::Range<usize>,
+    delimiters: Option<(std::num::NonZeroUsize, usize)>,
     path: Vec<crate::text::WordBlockComponent>,
     hyperlinks: Vec<NamespaceParsedHyperlink>,
     properties: Vec<crate::paragraph_properties::PropertyChildNamespace>,
@@ -8343,6 +9167,7 @@ impl<'a> NamespaceReadCapture<'a> {
             original: None,
             needed: std::cell::Cell::new(false),
             bind_parser_arc: true,
+            ordinary_delimiters: false,
             parsed: Default::default(),
             parsed_properties: Default::default(),
             roots: Default::default(),
@@ -8418,6 +9243,7 @@ impl<'a> NamespaceReadCapture<'a> {
         suffix: (usize, usize),
     ) -> NamespaceReadCapture<'raw> {
         let mut child = NamespaceReadCapture::new(raw, self.namespace);
+        child.ordinary_delimiters = self.ordinary_delimiters;
         if let Some(kind) = self.pending.get() {
             child.pending.set(Some(kind));
             child.original = Some(Vec::new());
@@ -8514,10 +9340,16 @@ impl<'a> NamespaceReadCapture<'a> {
         self.roots.borrow().len()
     }
 
+    pub(crate) fn wants_ordinary_delimiters(&self) -> bool {
+        self.ordinary_delimiters && self.is_recording()
+    }
+
     pub(crate) fn paragraph(
         &self,
         reader: &Reader<&[u8]>,
         event_start: u64,
+        empty: bool,
+        accepted: Option<(u64, u64)>,
         paragraph: &CT_P,
         component: Option<crate::text::WordBlockComponent>,
     ) {
@@ -8546,6 +9378,37 @@ impl<'a> NamespaceReadCapture<'a> {
         let Some(range) = self.original_envelope(start..end) else {
             return;
         };
+        let delimiters = if self.ordinary_delimiters {
+            (|| {
+                let (open_end, close_start) = if empty {
+                    (end, None)
+                } else {
+                    let (open_end, close_start) = accepted?;
+                    let open_end = origin.checked_add(usize::try_from(open_end).ok()?)?;
+                    let close_start = origin.checked_add(usize::try_from(close_start).ok()?)?;
+                    if start >= open_end || open_end > close_start || close_start >= end {
+                        return None;
+                    }
+                    (open_end, Some(close_start))
+                };
+                let opening = self.original_copy(start..open_end)?;
+                if opening.start != range.start || opening.end > range.end {
+                    return None;
+                }
+                let closing_len = if let Some(close_start) = close_start {
+                    let closing = self.original_copy(close_start..end)?;
+                    if closing.end != range.end || closing.start < opening.end {
+                        return None;
+                    }
+                    closing.len()
+                } else {
+                    0
+                };
+                Some((std::num::NonZeroUsize::new(opening.len())?, closing_len))
+            })()
+        } else {
+            None
+        };
         let mut hyperlinks = std::mem::take(&mut *self.parsed.borrow_mut());
         hyperlinks.retain(|row| row.member(paragraph).is_some());
         let mut properties = std::mem::take(&mut *self.parsed_properties.borrow_mut());
@@ -8563,6 +9426,7 @@ impl<'a> NamespaceReadCapture<'a> {
             batch: (0, 0),
             owner: std::sync::Weak::new(),
             range,
+            delimiters,
             path,
             hyperlinks,
             properties,
@@ -9287,8 +10151,15 @@ impl NamespaceDocumentRead {
     ) -> Result<Self> {
         let mut capture = NamespaceReadCapture::new(bytes, namespace);
         capture.bind_parser_arc = false;
-        let document =
-            CT_Document::read_with_paragraph_roots(bytes, None, Some(&capture), Some(body))?;
+        let document = CT_Document::read_with_paragraph_roots(
+            bytes,
+            None,
+            Some(&capture),
+            Some(body),
+            None,
+            None,
+            None,
+        )?;
         Ok(Self {
             document,
             roots: capture.roots.into_inner(),
@@ -9339,6 +10210,7 @@ impl NamespaceDocumentRead {
             item,
             roots,
             pending,
+            ordinary_read: None,
         })
     }
 
@@ -9419,6 +10291,7 @@ impl ParagraphSourceRoot {
             batch: self.batch,
             owner: std::sync::Weak::new(),
             range: self.range.clone(),
+            delimiters: None,
             path,
             hyperlinks,
             properties,
@@ -9531,7 +10404,7 @@ impl NamespaceEditedParagraph {
         let mut delivery = ParagraphRootDelivery::new();
         delivery.properties = Some((paragraph.as_ref(), &self.properties));
         let bytes = document
-            .write_part_with_delivery(PartWrite::Whole, None, None, Some(&delivery))?
+            .write_part_with_delivery(PartWrite::Whole, None, None, Some(&delivery), None, None)?
             .0;
         Ok((
             bytes,
@@ -9548,6 +10421,7 @@ pub struct NamespaceReadBodyItem {
     item: BodyContent,
     roots: Vec<ParagraphSourceRoot>,
     pending: Option<std::io::ErrorKind>,
+    ordinary_read: Option<std::num::NonZeroU64>,
 }
 
 impl NamespaceReadBodyItem {
@@ -9556,11 +10430,18 @@ impl NamespaceReadBodyItem {
             item,
             roots: Vec::new(),
             pending: None,
+            ordinary_read: None,
         }
     }
 
     pub fn as_item(&self) -> &BodyContent {
         &self.item
+    }
+
+    fn stamp_ordinary_read(&mut self) -> Option<std::num::NonZeroU64> {
+        let stamp = next_ordinary_body_read()?;
+        self.ordinary_read = Some(stamp);
+        Some(stamp)
     }
 
     pub fn into_installed(
@@ -9571,6 +10452,7 @@ impl NamespaceReadBodyItem {
             item,
             mut roots,
             pending,
+            ..
         } = self;
         let owner = std::sync::Arc::new(item);
         let mut groups = Vec::new();
@@ -9618,6 +10500,7 @@ impl Clone for NamespaceReadBodyItem {
             item,
             roots,
             pending,
+            ordinary_read: self.ordinary_read,
         }
     }
 }
@@ -13069,6 +13952,7 @@ impl<'a> ScopedWordOperation<'a> {
             WordBodyItemWork::Inherited(lease.work),
             Some(&capture),
             delivery,
+            None,
         );
         let (namespace, _) = lease.work.finish_namespace_emission();
         result.map_err(SourceCopyFailure::from_captured_write)?;
@@ -14033,6 +14917,7 @@ impl<'a> ScopedWordOperation<'a> {
             WordBodyItemWork::Inherited(lease.work),
             Some(&capture),
             delivery,
+            None,
         );
         let (namespace, links) = lease.work.finish_namespace_emission();
         result.map_err(SourceCopyFailure::from_captured_write)?;
@@ -14300,6 +15185,7 @@ impl<'a> ScopedWordOperation<'a> {
             source.initial_delivery,
         );
         let mut context = WordParseContext {
+            body_lexicals: None,
             namespace_read: None,
             cursor: Some(controls),
             capture: Some(&capture),
@@ -16947,6 +17833,9 @@ impl<'a> ScopedWordOperation<'a> {
             None,
             namespace.as_ref(),
             Some(&body_capture),
+            None,
+            None,
+            None,
         )?;
         let scalar_field_class = self
             .field_origins
@@ -17175,6 +18064,7 @@ impl<'a> ScopedWordOperation<'a> {
             source.initial_delivery,
         );
         let mut context = WordParseContext {
+            body_lexicals: None,
             namespace_read: None,
             cursor: Some(controls),
             capture: Some(&capture),
@@ -18122,6 +19012,7 @@ impl<'a> ScopedWordOperation<'a> {
             source.initial_delivery,
         );
         let mut context = WordParseContext {
+            body_lexicals: None,
             namespace_read: None,
             cursor: Some(controls),
             capture: Some(&capture),
@@ -18707,6 +19598,7 @@ impl<'a> ScopedWordOperation<'a> {
         );
         cursor.legacy_body = legacy_body;
         let mut context = WordParseContext {
+            body_lexicals: None,
             namespace_read: None,
             cursor: Some(cursor),
             capture: Some(&capture),
@@ -22346,6 +23238,2748 @@ struct SectionLeafReplay<'a, 'frame> {
     root_declarations_before: &'a [(String, String)],
     work: &'a mut SectionLeafWork,
     failure: &'a mut SectionLeafFailure,
+}
+
+type LexicalRange = std::ops::Range<usize>;
+type LexicalOwner = std::sync::Weak<BodyContent>;
+
+enum OrdinaryBodyReadMode<'a> {
+    Open,
+    ConfirmCopied(&'a [(usize, LexicalRange)]),
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+struct OrdinaryLexicalRole {
+    cell_paragraph: Option<[usize; 3]>,
+    run: Option<usize>,
+}
+
+#[doc(hidden)]
+pub struct OpenedBodyLexicals {
+    slot: usize,
+    input: LexicalRange,
+    values: Vec<(OrdinaryLexicalRole, usize)>,
+    section: Option<(usize, SectionReferenceOrder)>,
+    owner: LexicalOwner,
+    original_empty_bookmark: bool,
+}
+
+impl OpenedBodyLexicals {
+    #[doc(hidden)]
+    pub fn slot(&self) -> usize {
+        self.slot
+    }
+
+    #[doc(hidden)]
+    pub fn owns(&self, item: &std::sync::Arc<BodyContent>) -> bool {
+        self.owner.ptr_eq(&std::sync::Arc::downgrade(item))
+    }
+
+    #[doc(hidden)]
+    pub fn owner(&self) -> &LexicalOwner {
+        &self.owner
+    }
+
+    #[doc(hidden)]
+    pub fn has_typed_writer_roles(&self) -> bool {
+        !self.values.is_empty() || self.section.is_some()
+    }
+}
+
+struct OrdinaryBodyPlacedOwner {
+    birth: usize,
+    current: usize,
+    owner: LexicalOwner,
+}
+
+/// A live placement minted by the actual Body insertion. Source birth and
+/// property positions are kept on the independent immutable opening receipt.
+#[doc(hidden)]
+pub struct OrdinaryBodyPlacements(Vec<OrdinaryBodyPlacedOwner>);
+
+impl OrdinaryBodyPlacements {
+    #[doc(hidden)]
+    pub fn lexical_at<'a>(
+        &self,
+        rows: &'a [OpenedBodyLexicals],
+        current: usize,
+        item: &std::sync::Arc<BodyContent>,
+    ) -> Option<&'a OpenedBodyLexicals> {
+        let at = self
+            .0
+            .binary_search_by_key(&current, |entry| entry.current)
+            .ok()?;
+        let placed = self.0.get(at)?;
+        let at = rows
+            .binary_search_by_key(&placed.birth, |row| row.slot)
+            .ok()?;
+        let row = rows.get(at)?;
+        (row.owner.ptr_eq(&placed.owner) && row.owns(item)).then_some(row)
+    }
+
+    fn permits_copy(
+        &self,
+        birth: usize,
+        current: usize,
+        owner: &LexicalOwner,
+        item: &std::sync::Arc<BodyContent>,
+    ) -> bool {
+        self.0
+            .binary_search_by_key(&current, |entry| entry.current)
+            .ok()
+            .and_then(|at| self.0.get(at))
+            .is_some_and(|entry| {
+                entry.birth == birth
+                    && entry.owner.ptr_eq(owner)
+                    && entry.owner.as_ptr() == std::sync::Arc::as_ptr(item)
+            })
+    }
+}
+
+struct ConfirmedBodyCopy {
+    slot: usize,
+    input: LexicalRange,
+    owner: LexicalOwner,
+}
+
+impl ConfirmedBodyCopy {
+    fn matches(
+        &self,
+        slot: usize,
+        input: &LexicalRange,
+        owner: &std::sync::Arc<BodyContent>,
+    ) -> bool {
+        self.slot == slot
+            && &self.input == input
+            && self.owner.ptr_eq(&std::sync::Arc::downgrade(owner))
+    }
+}
+
+enum OrdinaryBodyReadReceipt {
+    Opened(Vec<OpenedBodyLexicals>),
+    Confirmed(Vec<ConfirmedBodyCopy>),
+}
+
+pub(crate) struct OrdinaryBodyRead<'a> {
+    input: &'a [u8],
+    mode: OrdinaryBodyReadMode<'a>,
+    observed: std::cell::RefCell<OrdinaryBodyReadState>,
+}
+
+#[derive(Default)]
+struct OrdinaryBodyReadState {
+    opened: Vec<OpenedBodyLexicals>,
+    confirmed: Vec<ConfirmedBodyCopy>,
+    child: Vec<(OrdinaryLexicalRole, usize)>,
+    path: Option<OrdinaryReadPath>,
+    failed: bool,
+}
+
+#[derive(Clone, Copy, Default)]
+struct OrdinaryReadPath {
+    slots: [usize; 3],
+    depth: u8,
+}
+
+pub(crate) struct OrdinaryReadStep<'scope, 'input> {
+    observer: &'scope OrdinaryBodyRead<'input>,
+    previous: Option<OrdinaryReadPath>,
+}
+
+impl Drop for OrdinaryReadStep<'_, '_> {
+    fn drop(&mut self) {
+        self.observer.observed.borrow_mut().path = self.previous;
+    }
+}
+
+fn unavailable_ordinary_body_observation() -> OxmlError {
+    OxmlError::InvalidValue("ordinary Body observation unavailable".into())
+}
+
+impl<'a> OrdinaryBodyRead<'a> {
+    fn new(input: &'a [u8], mode: OrdinaryBodyReadMode<'a>) -> Self {
+        let failed = match mode {
+            OrdinaryBodyReadMode::Open => false,
+            OrdinaryBodyReadMode::ConfirmCopied(ranges) => {
+                ranges.windows(2).any(|row| row[0].0 >= row[1].0)
+            }
+        };
+        Self {
+            input,
+            mode,
+            observed: std::cell::RefCell::new(OrdinaryBodyReadState {
+                failed,
+                ..Default::default()
+            }),
+        }
+    }
+
+    fn begin_child(&self) {
+        let mut state = self.observed.borrow_mut();
+        state.child.clear();
+        state.path = None;
+    }
+
+    fn finish_child(
+        &self,
+        reader: &Reader<&[u8]>,
+        start: u64,
+        slot: usize,
+        next: usize,
+        section: Option<(usize, usize, SectionReferenceOrder)>,
+        original_empty_bookmark: bool,
+    ) {
+        let mut state = self.observed.borrow_mut();
+        if state.failed || next != slot + 1 {
+            return;
+        }
+        let Some(origin) = reader_input_origin(self.input, CursorReadPosition::from_slice(reader))
+        else {
+            state.failed = true;
+            return;
+        };
+        let input = start as usize + origin..reader.buffer_position() as usize + origin;
+        match self.mode {
+            OrdinaryBodyReadMode::Open => {
+                let section = section
+                    .filter(|(body, _, _)| *body == slot)
+                    .map(|(_, paragraph, order)| (paragraph, order));
+                if state.child.is_empty() && section.is_none() && !original_empty_bookmark {
+                    return;
+                }
+                if state.opened.try_reserve(1).is_err() {
+                    state.failed = true;
+                    return;
+                }
+                let values = std::mem::take(&mut state.child);
+                state.opened.push(OpenedBodyLexicals {
+                    slot,
+                    input,
+                    values,
+                    section,
+                    owner: LexicalOwner::new(),
+                    original_empty_bookmark,
+                });
+            }
+            OrdinaryBodyReadMode::ConfirmCopied(expected) => {
+                if let Ok(index) = expected.binary_search_by_key(&slot, |row| row.0) {
+                    if expected[index].1 != input || state.confirmed.try_reserve(1).is_err() {
+                        state.failed = true;
+                        return;
+                    }
+                    state.confirmed.push(ConfirmedBodyCopy {
+                        slot,
+                        input,
+                        owner: LexicalOwner::new(),
+                    });
+                }
+            }
+        }
+    }
+
+    fn finish(self, model: &CT_Document) -> Result<OrdinaryBodyReadReceipt> {
+        let mut state = self.observed.into_inner();
+        if state.failed {
+            return Err(unavailable_ordinary_body_observation());
+        }
+        let bind = |slot| {
+            model
+                .body
+                .content
+                .get(slot)
+                .map(std::sync::Arc::downgrade)
+                .ok_or_else(unavailable_ordinary_body_observation)
+        };
+        match self.mode {
+            OrdinaryBodyReadMode::Open => {
+                for child in &mut state.opened {
+                    child.owner = bind(child.slot)?;
+                }
+                Ok(OrdinaryBodyReadReceipt::Opened(state.opened))
+            }
+            OrdinaryBodyReadMode::ConfirmCopied(expected) => {
+                if expected.len() != state.confirmed.len() {
+                    return Err(unavailable_ordinary_body_observation());
+                }
+                for copied in &mut state.confirmed {
+                    copied.owner = bind(copied.slot)?;
+                }
+                Ok(OrdinaryBodyReadReceipt::Confirmed(state.confirmed))
+            }
+        }
+    }
+
+    pub(crate) fn body(&self, reader: &Reader<&[u8]>) -> Option<OrdinaryReadStep<'_, 'a>> {
+        if !matches!(self.mode, OrdinaryBodyReadMode::Open)
+            || reader_input_origin(self.input, CursorReadPosition::from_slice(reader)).is_none()
+        {
+            return None;
+        }
+        let mut state = self.observed.borrow_mut();
+        if state.failed {
+            return None;
+        }
+        let previous = state.path.replace(OrdinaryReadPath::default());
+        Some(OrdinaryReadStep {
+            observer: self,
+            previous,
+        })
+    }
+
+    pub(crate) fn descend(
+        &self,
+        reader: &Reader<&[u8]>,
+        slot: usize,
+    ) -> Option<OrdinaryReadStep<'_, 'a>> {
+        reader_input_origin(self.input, CursorReadPosition::from_slice(reader))?;
+        let mut state = self.observed.borrow_mut();
+        if state.failed {
+            return None;
+        }
+        let parent = state.path.as_mut()?;
+        let previous = *parent;
+        if let Some(index) = parent.slots.get_mut(usize::from(parent.depth)) {
+            *index = slot;
+        }
+        parent.depth = parent.depth.saturating_add(1);
+        Some(OrdinaryReadStep {
+            observer: self,
+            previous: Some(previous),
+        })
+    }
+
+    pub(crate) fn paragraph(
+        &self,
+        position: CursorReadPosition<'_>,
+    ) -> Option<OrdinaryParagraphRead<'_, 'a>> {
+        reader_input_origin(self.input, position)?;
+        let state = self.observed.borrow();
+        let path = state.path.filter(|path| matches!(path.depth, 0 | 3))?;
+        if state.failed {
+            return None;
+        }
+        Some(OrdinaryParagraphRead {
+            observer: self,
+            cell_paragraph: (path.depth == 3).then_some(path.slots),
+            run_start: state.child.len(),
+            property: std::cell::Cell::new(None),
+        })
+    }
+}
+
+pub(crate) struct OrdinaryParagraphRead<'p, 'input> {
+    observer: &'p OrdinaryBodyRead<'input>,
+    cell_paragraph: Option<[usize; 3]>,
+    run_start: usize,
+    property: std::cell::Cell<Option<usize>>,
+}
+
+impl Drop for OrdinaryParagraphRead<'_, '_> {
+    fn drop(&mut self) {
+        if let Some(position) = self.property.get() {
+            self.record(None, position);
+        }
+    }
+}
+
+#[cfg(test)]
+thread_local! {
+    static FX394_LEXICAL_ROLE_VISITS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+
+impl<'input> OrdinaryParagraphRead<'_, 'input> {
+    pub(crate) fn before(&self, position: CursorReadPosition<'_>) -> Option<&'input [u8]> {
+        let origin = reader_input_origin(self.observer.input, position)?;
+        let start = origin.checked_add(usize::try_from(position.logical).ok()?)?;
+        self.observer.input.get(start..)
+    }
+
+    pub(crate) fn capture<'p>(
+        &self,
+        position: CursorReadPosition<'_>,
+        before: &[u8],
+        raw: &'p [u8],
+    ) -> Option<OrdinaryCapturedProperty<'p>> {
+        let premise = OrdinaryCapturedProperty {
+            input: self.observer.input,
+            base: 0,
+            accepted: std::cell::Cell::new(None),
+        };
+        premise.capture(position, before, raw)
+    }
+
+    pub(crate) fn accept(&self, run: Option<usize>, position: Option<usize>) {
+        #[cfg(test)]
+        FX394_LEXICAL_ROLE_VISITS.set(FX394_LEXICAL_ROLE_VISITS.get() + 1);
+        if run.is_none() {
+            // Started paragraph properties can replace an earlier property.
+            self.property.set(position);
+        } else if let Some(position) = position {
+            // The paragraph reader offers each Started run before appending
+            // that run. Its physical index increases even for unmarked runs.
+            self.record(run, position);
+        }
+    }
+
+    fn record(&self, run: Option<usize>, position: usize) {
+        let mut state = self.observer.observed.borrow_mut();
+        if state.failed {
+            return;
+        }
+        if state.child.try_reserve(1).is_err() {
+            state.failed = true;
+            return;
+        }
+        state.child.push((
+            OrdinaryLexicalRole {
+                cell_paragraph: self.cell_paragraph,
+                run,
+            },
+            position,
+        ));
+    }
+
+    pub(crate) fn decline_projected_runs(&self) {
+        // Only this contiguous paragraph's runs have been appended in this
+        // scope. Its property is handed back separately when the scope ends.
+        self.observer
+            .observed
+            .borrow_mut()
+            .child
+            .truncate(self.run_start);
+    }
+}
+
+pub(crate) struct OrdinaryCapturedProperty<'a> {
+    input: &'a [u8],
+    base: usize,
+    pub(crate) accepted: std::cell::Cell<Option<usize>>,
+}
+
+impl<'a> OrdinaryCapturedProperty<'a> {
+    pub(crate) fn capture<'p>(
+        &self,
+        position: CursorReadPosition<'_>,
+        before: &[u8],
+        raw: &'p [u8],
+    ) -> Option<OrdinaryCapturedProperty<'p>> {
+        reader_input_origin(self.input, position)?;
+        let after = position.remaining;
+        let start = before
+            .as_ptr()
+            .addr()
+            .checked_sub(self.input.as_ptr().addr())?;
+        let length = before.len().checked_sub(after.len())?;
+        if start.checked_add(before.len())? != self.input.len()
+            || before.as_ptr().addr().checked_add(length)? != after.as_ptr().addr()
+            || length != raw.len()
+        {
+            return None;
+        }
+        Some(OrdinaryCapturedProperty {
+            input: raw,
+            base: self.base.checked_add(start)?,
+            accepted: std::cell::Cell::new(None),
+        })
+    }
+
+    pub(crate) fn physical_position(
+        &self,
+        reader: &Reader<&[u8]>,
+        logical: usize,
+    ) -> Option<usize> {
+        let origin = reader_input_origin(self.input, CursorReadPosition::from_slice(reader))?;
+        self.base.checked_add(origin)?.checked_add(logical)
+    }
+
+    // The existing capture was known before opening its real constructor.
+    // Only a selected property causes comparison with that actual consumed
+    // interval. Equal text in an unrelated allocation grants no evidence.
+    pub(crate) fn finish(&self, parent_before: &[u8]) -> Option<usize> {
+        let accepted = self.accepted.get()?;
+        (parent_before.get(..self.input.len()) == Some(self.input)).then_some(accepted)
+    }
+}
+
+#[derive(Debug, Default)]
+struct OrdinaryBodyWriteReceipt {
+    values: Vec<LexicalRange>,
+    carriers: Vec<OrdinaryWrittenCarrier>,
+    section: Option<(LexicalRange, usize)>,
+}
+
+#[derive(Debug)]
+struct OrdinaryWrittenCarrier {
+    role: OrdinaryLexicalRole,
+    tag: LexicalRange,
+    value: usize,
+}
+
+#[doc(hidden)]
+#[derive(Debug)]
+pub struct OrdinaryBodyItem {
+    bytes: Vec<u8>,
+    source_slot: usize,
+    owner: LexicalOwner,
+    evidence: Option<std::sync::Arc<OrdinaryBodyWriteReceipt>>,
+}
+
+impl OrdinaryBodyItem {
+    #[doc(hidden)]
+    pub fn birth_slot(&self) -> usize {
+        self.source_slot
+    }
+
+    #[doc(hidden)]
+    pub fn as_bytes(&self) -> &[u8] {
+        &self.bytes
+    }
+
+    #[doc(hidden)]
+    pub fn has_evidence(&self) -> bool {
+        self.evidence.is_some()
+    }
+}
+
+struct OrdinaryChildImage {
+    slot: usize,
+    written: LexicalRange,
+    receipt: std::sync::Arc<OrdinaryBodyWriteReceipt>,
+}
+
+#[doc(hidden)]
+pub struct OrdinaryBodyFrame {
+    head: Vec<u8>,
+    tail: Vec<u8>,
+    root_open: Option<LexicalRange>,
+}
+
+impl OrdinaryBodyFrame {
+    #[doc(hidden)]
+    pub fn bytes(&self) -> (&[u8], &[u8]) {
+        (&self.head, &self.tail)
+    }
+}
+
+struct OrdinaryCopiedChild {
+    range: LexicalRange,
+    confirmed: bool,
+    namespace_source: Option<std::num::NonZeroUsize>,
+}
+
+#[doc(hidden)]
+pub struct NamespaceCopyEvents<'a> {
+    reader: quick_xml::reader::NsReader<&'a [u8]>,
+    source_displacement: usize,
+    copy: Option<(LexicalRange, &'a mut bool)>,
+    depth: usize,
+    body_depth: Option<usize>,
+    started_child: bool,
+    closed_child: bool,
+    eof: bool,
+}
+
+impl<'a> NamespaceCopyEvents<'a> {
+    #[doc(hidden)]
+    pub fn plain(xml: &'a [u8]) -> Self {
+        let mut reader = quick_xml::reader::NsReader::from_reader(xml);
+        reader.config_mut().trim_text(false);
+        Self {
+            reader,
+            source_displacement: if xml.starts_with(b"\xef\xbb\xbf") {
+                3
+            } else {
+                0
+            },
+            copy: None,
+            depth: 0,
+            body_depth: None,
+            started_child: false,
+            closed_child: false,
+            eof: false,
+        }
+    }
+
+    #[doc(hidden)]
+    pub fn read<'buf>(
+        &mut self,
+        buffer: &'buf mut Vec<u8>,
+    ) -> quick_xml::Result<(bool, Event<'buf>, usize, usize)> {
+        let start = self.source_displacement + self.reader.buffer_position() as usize;
+        let (namespace, event) = self.reader.read_resolved_event_into(buffer)?;
+        let is_word = matches!(namespace, quick_xml::name::ResolveResult::Bound(quick_xml::name::Namespace(uri)) if uri == W_NS.as_bytes());
+        let end = self.source_displacement + self.reader.buffer_position() as usize;
+        if let Some((child, _)) = &self.copy {
+            if child.contains(&start) {
+                match &event {
+                    Event::Start(_) if self.body_depth == Some(self.depth) => {
+                        self.started_child = start == child.start && !self.closed_child;
+                        self.closed_child = false;
+                    }
+                    Event::Empty(_) if self.body_depth == Some(self.depth) => {
+                        self.closed_child = start == child.start && end == child.end;
+                    }
+                    Event::End(_) if self.depth.checked_sub(1) == self.body_depth => {
+                        self.closed_child = self.started_child && end == child.end;
+                        self.started_child = false;
+                    }
+                    _ if self.body_depth == Some(self.depth) => {
+                        self.started_child = false;
+                        self.closed_child = false;
+                    }
+                    _ => {}
+                }
+            }
+            match &event {
+                Event::Start(element) => {
+                    self.depth += 1;
+                    if is_word && element.local_name().as_ref() == b"body" {
+                        self.body_depth = Some(self.depth);
+                    }
+                }
+                Event::End(element) => {
+                    self.depth = self.depth.saturating_sub(1);
+                    if is_word && element.local_name().as_ref() == b"body" {
+                        self.body_depth = None;
+                    }
+                }
+                Event::Eof => self.eof = true,
+                _ => {}
+            }
+        }
+        Ok((is_word, event, start, end))
+    }
+
+    /// May be called after the containing namespace observer has accepted its
+    /// full old result. Partial, foreign, or discarded reads cannot confirm a slot.
+    #[doc(hidden)]
+    pub fn finish(self) {
+        if self.eof
+            && self.depth == 0
+            && self.body_depth.is_none()
+            && self.closed_child
+            && let Some((_, confirmed)) = self.copy
+        {
+            *confirmed = true;
+        }
+    }
+}
+
+/// Immutable child bytes of the actual native namespace partition.
+#[doc(hidden)]
+pub trait NamespacePartitionChild {
+    fn xml_bytes(&self) -> &[u8];
+}
+
+/// The original frame and optional complete read on its exact shared child.
+#[doc(hidden)]
+pub struct NamespaceSpanFrame<S> {
+    head: std::sync::Arc<Vec<u8>>,
+    tail: std::sync::Arc<Vec<u8>>,
+    closed: Option<NamespaceSpanClosure<S>>,
+}
+
+struct NamespaceSpanClosure<S> {
+    owner: std::sync::Weak<S>,
+    source: (usize, usize),
+}
+
+impl<S> NamespaceSpanFrame<S> {
+    #[doc(hidden)]
+    pub fn head(&self) -> &[u8] {
+        &self.head
+    }
+
+    #[doc(hidden)]
+    pub fn tail(&self) -> &[u8] {
+        &self.tail
+    }
+
+    #[doc(hidden)]
+    pub fn without_closure(&self) -> Self {
+        Self {
+            head: std::sync::Arc::clone(&self.head),
+            tail: std::sync::Arc::clone(&self.tail),
+            closed: None,
+        }
+    }
+
+    #[doc(hidden)]
+    pub fn clear_closure(&mut self) {
+        self.closed = None;
+    }
+}
+
+impl<S: NamespacePartitionChild> NamespaceSpanFrame<S> {
+    /// Verify the complete older EOF outcome for this exact accepted source.
+    /// The enclosing reader still checks its own scope and frame bytes.
+    #[doc(hidden)]
+    pub fn confirms_closed_child(&self, owner: &std::sync::Arc<S>) -> bool {
+        self.closed.as_ref().is_some_and(|closed| {
+            let bytes = owner.xml_bytes();
+            closed.owner.as_ptr() == std::sync::Arc::as_ptr(owner)
+                && closed.source == (bytes.as_ptr().addr(), bytes.len())
+        })
+    }
+}
+
+/// The existing wrapper from one current child. No closure can be supplied
+/// separately from completion of this wrapper's actual namespace reader.
+#[doc(hidden)]
+pub struct NamespaceSpanRead<'a, S> {
+    bytes: Vec<u8>,
+    child: LexicalRange,
+    owner: &'a std::sync::Arc<S>,
+    source: (usize, usize),
+    closed: bool,
+    copied: Option<&'a mut bool>,
+}
+
+impl<'a, S: NamespacePartitionChild> NamespaceSpanRead<'a, S> {
+    fn new(
+        head: &[u8],
+        child: &[u8],
+        tail: &[u8],
+        owner: &'a std::sync::Arc<S>,
+        source: (usize, usize),
+        copied: Option<&'a mut bool>,
+    ) -> Option<Self> {
+        let end = head.len().checked_add(child.len())?;
+        let size = end.checked_add(tail.len())?;
+        let mut bytes = Vec::with_capacity(size);
+        bytes.extend_from_slice(head);
+        bytes.extend_from_slice(child);
+        bytes.extend_from_slice(tail);
+        Some(Self {
+            bytes,
+            child: head.len()..end,
+            owner,
+            source,
+            closed: false,
+            copied,
+        })
+    }
+
+    #[doc(hidden)]
+    pub fn plain(head: &[u8], owner: &'a std::sync::Arc<S>, tail: &[u8]) -> Option<Self> {
+        let child = owner.xml_bytes();
+        Self::new(
+            head,
+            child,
+            tail,
+            owner,
+            (child.as_ptr().addr(), child.len()),
+            None,
+        )
+    }
+
+    #[doc(hidden)]
+    pub fn bytes(&self) -> &[u8] {
+        &self.bytes
+    }
+
+    #[doc(hidden)]
+    pub fn events(&mut self) -> NamespaceCopyEvents<'_> {
+        let mut events = NamespaceCopyEvents::plain(&self.bytes);
+        self.closed = false;
+        events.copy = Some((self.child.clone(), &mut self.closed));
+        events
+    }
+
+    #[doc(hidden)]
+    pub fn finish(self) -> NamespaceSpanFrame<S> {
+        if self.closed
+            && let Some(copied) = self.copied
+        {
+            *copied = true;
+        }
+        NamespaceSpanFrame {
+            head: std::sync::Arc::new(self.bytes[..self.child.start].to_vec()),
+            tail: std::sync::Arc::new(self.bytes[self.child.end..].to_vec()),
+            closed: self.closed.then(|| NamespaceSpanClosure {
+                owner: std::sync::Arc::downgrade(self.owner),
+                source: self.source,
+            }),
+        }
+    }
+}
+
+/// The original physical partition after comparison against the actual output.
+#[doc(hidden)]
+pub struct VerifiedNamespacePartition<'a, S> {
+    part: &'a mut OrdinaryBodyPart<S>,
+    sources: &'a [std::sync::Arc<S>],
+    has_rows: bool,
+    head: usize,
+    tail: usize,
+}
+
+impl<S: NamespacePartitionChild> VerifiedNamespacePartition<'_, S> {
+    #[doc(hidden)]
+    pub fn wrapped_child(&mut self, slot: usize) -> Option<NamespaceSpanRead<'_, S>> {
+        if !self.has_rows {
+            return None;
+        }
+        let owner = self.sources.get(slot)?;
+        let row = self.part.copied.as_mut()?.get_mut(slot)?;
+        let source = (row.namespace_source?.get(), row.range.len());
+        NamespaceSpanRead::new(
+            self.part.bytes.get(..self.head)?,
+            self.part.bytes.get(row.range.clone())?,
+            self.part.bytes.get(self.tail..)?,
+            owner,
+            source,
+            Some(&mut row.confirmed),
+        )
+    }
+
+    #[doc(hidden)]
+    pub fn matches_frame_and_carry(&mut self, slot: usize, frame: &NamespaceSpanFrame<S>) -> bool {
+        if self.part.bytes.get(..self.head) != Some(frame.head())
+            || self.part.bytes.get(self.tail..) != Some(frame.tail())
+        {
+            return false;
+        }
+        if self.has_rows
+            && let Some(closed) = frame.closed.as_ref()
+            && let Some(owner) = self.sources.get(slot)
+            && let Some(row) = self
+                .part
+                .copied
+                .as_mut()
+                .and_then(|rows| rows.get_mut(slot))
+            && closed.owner.as_ptr() == std::sync::Arc::as_ptr(owner)
+            && row.namespace_source.map(std::num::NonZeroUsize::get) == Some(closed.source.0)
+            && row.range.len() == closed.source.1
+        {
+            let current = owner.xml_bytes();
+            if (current.as_ptr().addr(), current.len()) == closed.source {
+                row.confirmed = true;
+            }
+        }
+        true
+    }
+}
+
+#[doc(hidden)]
+pub struct OrdinaryBodyReplay {
+    bytes: Vec<u8>,
+    corrected: bool,
+    closed_copy: Option<OrdinaryClosedBodyCopy>,
+}
+
+/// A complete real canonical copy whose actual child readers reached closure.
+#[doc(hidden)]
+pub struct OrdinaryClosedBodyCopy {
+    canonical: std::sync::Weak<Vec<u8>>,
+    copied: Vec<OrdinaryCopiedChild>,
+    images: Vec<OrdinaryChildImage>,
+}
+
+struct OrdinaryBodyPredecessor {
+    closure: std::sync::Arc<OrdinaryClosedBodyCopy>,
+    canonical: std::sync::Arc<Vec<u8>>,
+    next_image: usize,
+}
+
+impl OrdinaryBodyReplay {
+    #[doc(hidden)]
+    pub fn as_bytes(&self) -> &[u8] {
+        &self.bytes
+    }
+
+    #[doc(hidden)]
+    pub fn into_plain(self) -> Vec<u8> {
+        self.bytes
+    }
+
+    #[doc(hidden)]
+    pub fn corrected(&self) -> bool {
+        self.corrected
+    }
+
+    #[doc(hidden)]
+    pub fn take_closed_copy(&mut self) -> Option<OrdinaryClosedBodyCopy> {
+        self.closed_copy.take()
+    }
+}
+
+struct RetainedAppendOwner<S> {
+    owner: std::sync::Weak<S>,
+    bytes: (usize, usize),
+}
+
+struct RetainedWriterAppends<S> {
+    head_len: usize,
+    tail_len: usize,
+    owners: Vec<RetainedAppendOwner<S>>,
+    active_slots: std::collections::HashSet<usize>,
+}
+
+#[doc(hidden)]
+pub struct OrdinaryBodyPart<S> {
+    bytes: Vec<u8>,
+    root_open: LexicalRange,
+    writer_tail: Option<Vec<u8>>,
+    next_slot: usize,
+    current_opened_bookmarks: bool,
+    copied: Option<Vec<OrdinaryCopiedChild>>,
+    evidence: Option<Vec<OrdinaryChildImage>>,
+    canonical_copy: Option<std::sync::Weak<Vec<u8>>>,
+    predecessor: Option<OrdinaryBodyPredecessor>,
+    retained_appends: Option<RetainedWriterAppends<S>>,
+}
+
+impl<S: NamespacePartitionChild> OrdinaryBodyPart<S> {
+    #[doc(hidden)]
+    pub fn from_frame(frame: OrdinaryBodyFrame, children_len: usize) -> Self {
+        let capacity = frame.head.len() + children_len + frame.tail.len();
+        if let Some(root) = frame.root_open {
+            let mut part = Self::from_writer_head(&frame.head, root, capacity);
+            part.writer_tail = Some(frame.tail);
+            part
+        } else {
+            let mut part = Self::from_writer_head(&frame.head, 0..0, capacity);
+            part.writer_tail = Some(frame.tail);
+            part
+        }
+    }
+
+    #[doc(hidden)]
+    fn from_writer_head(head: &[u8], root_open: LexicalRange, capacity: usize) -> Self {
+        let mut bytes = Vec::with_capacity(capacity);
+        bytes.extend_from_slice(head);
+        let evidence = head
+            .get(root_open.clone())
+            .filter(|root| root.starts_with(b"<") && root.ends_with(b">"))
+            .map(|_| Vec::new());
+        let copied = evidence.as_ref().map(|_| Vec::new());
+        Self {
+            bytes,
+            root_open,
+            writer_tail: None,
+            next_slot: 0,
+            current_opened_bookmarks: false,
+            copied,
+            evidence,
+            canonical_copy: None,
+            predecessor: None,
+            retained_appends: None,
+        }
+    }
+
+    /// This is the ordinary writer's existing canonical comparison copy.
+    /// The closed replay receipt has no strong ownership of these bytes.
+    #[doc(hidden)]
+    pub fn copy_canonical_comparison(&mut self) -> std::sync::Arc<Vec<u8>> {
+        let canonical = std::sync::Arc::new(self.bytes.to_vec());
+        self.canonical_copy = Some(std::sync::Arc::downgrade(&canonical));
+        canonical
+    }
+
+    /// Borrow the earlier actual copy only for this writer's assembly.
+    #[doc(hidden)]
+    pub fn begin_confirmed_predecessor(
+        &mut self,
+        closure: &std::sync::Arc<OrdinaryClosedBodyCopy>,
+    ) -> bool {
+        if self.next_slot != 0 || self.copied.is_none() || self.evidence.is_none() {
+            return false;
+        }
+        let Some(canonical) = closure.canonical.upgrade() else {
+            return false;
+        };
+        let (Some(first), Some(last), Some(tail)) = (
+            closure.copied.first(),
+            closure.copied.last(),
+            self.writer_tail.as_ref(),
+        ) else {
+            return false;
+        };
+        if canonical.get(..first.range.start) != Some(self.bytes.as_slice())
+            || canonical.get(last.range.end..) != Some(tail.as_slice())
+        {
+            return false;
+        }
+        self.predecessor = Some(OrdinaryBodyPredecessor {
+            closure: std::sync::Arc::clone(closure),
+            canonical,
+            next_image: 0,
+        });
+        true
+    }
+
+    /// Copy the previous reader's exact closed range. Its typed producer must
+    /// be the same opaque receipt if the child originally supplied one.
+    #[doc(hidden)]
+    pub fn append_confirmed_predecessor(
+        &mut self,
+        item: Option<&OrdinaryBodyItem>,
+        retained_owner: Option<&std::sync::Arc<S>>,
+    ) -> bool {
+        let Some(predecessor) = self.predecessor.as_mut() else {
+            return false;
+        };
+        let slot = self.next_slot;
+        let Some(range) = predecessor.closure.copied.get(slot) else {
+            return false;
+        };
+        let Some(bytes) = predecessor.canonical.get(range.range.clone()) else {
+            return false;
+        };
+        while predecessor
+            .closure
+            .images
+            .get(predecessor.next_image)
+            .is_some_and(|image| image.slot < slot)
+        {
+            predecessor.next_image += 1;
+        }
+        let image = predecessor
+            .closure
+            .images
+            .get(predecessor.next_image)
+            .filter(|image| image.slot == slot);
+        let current = item.and_then(|item| item.evidence.as_ref());
+        let receipt = match (image, current) {
+            (Some(image), Some(current)) if std::sync::Arc::ptr_eq(&image.receipt, current) => {
+                Some(std::sync::Arc::clone(current))
+            }
+            (None, None) => None,
+            _ => return false,
+        };
+        if !range.confirmed {
+            return false;
+        }
+        let start = self.bytes.len();
+        self.bytes.extend_from_slice(bytes);
+        let source = (bytes.as_ptr().addr(), bytes.len());
+        if let Some(receipt) = receipt {
+            if let Some(images) = self.evidence.as_mut()
+                && images.try_reserve(1).is_ok()
+            {
+                images.push(OrdinaryChildImage {
+                    slot,
+                    written: start..self.bytes.len(),
+                    receipt,
+                });
+            } else {
+                self.retire_evidence();
+            }
+        }
+        self.record_copy(start, source, retained_owner);
+        if let Some(copied) = self
+            .copied
+            .as_mut()
+            .and_then(|children| children.get_mut(slot))
+        {
+            copied.confirmed = true;
+        }
+        true
+    }
+
+    #[doc(hidden)]
+    pub fn append_plain_child(&mut self, bytes: &[u8], retained_owner: Option<&std::sync::Arc<S>>) {
+        let start = self.bytes.len();
+        self.bytes.extend_from_slice(bytes);
+        self.record_copy(start, (bytes.as_ptr().addr(), bytes.len()), retained_owner);
+    }
+
+    /// Verify the existing exact physical partition before collecting scope.
+    #[doc(hidden)]
+    pub fn verified_namespace_partition<'a>(
+        &'a mut self,
+        head: &[u8],
+        sources: &'a [std::sync::Arc<S>],
+        tail: &[u8],
+    ) -> Option<VerifiedNamespacePartition<'a, S>>
+    where
+        S: NamespacePartitionChild,
+    {
+        if self.bytes.get(..head.len()) != Some(head) {
+            return None;
+        }
+        let mut rows = self
+            .copied
+            .as_mut()
+            .filter(|rows| rows.len() == sources.len());
+        let has_rows = rows.is_some();
+        let mut at = head.len();
+        for (slot, source) in sources.iter().enumerate() {
+            let child = source.xml_bytes();
+            let end = at.checked_add(child.len())?;
+            if self.bytes.get(at..end) != Some(child) {
+                return None;
+            }
+            if let Some(row) = rows.as_deref_mut().and_then(|rows| rows.get_mut(slot)) {
+                row.namespace_source = (row.range == (at..end) && !row.range.is_empty())
+                    .then(|| std::num::NonZeroUsize::new(child.as_ptr().addr()))
+                    .flatten();
+            }
+            at = end;
+        }
+        if self.bytes.get(at..) != Some(tail) {
+            return None;
+        }
+        Some(VerifiedNamespacePartition {
+            part: self,
+            sources,
+            has_rows,
+            head: head.len(),
+            tail: at,
+        })
+    }
+
+    #[doc(hidden)]
+    pub fn append_item(
+        &mut self,
+        item: &OrdinaryBodyItem,
+        retained_owner: Option<&std::sync::Arc<S>>,
+    ) {
+        self.append_item_in_current_slot(item, item.source_slot == self.next_slot, retained_owner);
+    }
+
+    /// Carry the exact existing writer item through an actual Body insertion.
+    /// A declined placement appends nothing, so the old plain copy can win.
+    #[doc(hidden)]
+    pub fn append_placed_item(
+        &mut self,
+        item: &OrdinaryBodyItem,
+        placements: &OrdinaryBodyPlacements,
+        current: &std::sync::Arc<BodyContent>,
+        retained_owner: Option<&std::sync::Arc<S>>,
+    ) -> bool {
+        if !placements.permits_copy(item.source_slot, self.next_slot, &item.owner, current) {
+            return false;
+        }
+        self.append_item_in_current_slot(item, true, retained_owner);
+        true
+    }
+
+    /// Append the current opening's exact raw bookmark at its witnessed
+    /// destination. The old namespace reader still has to close this copy.
+    #[doc(hidden)]
+    pub fn append_current_opened_bookmark(
+        &mut self,
+        opened: &OpenedBodyLexicals,
+        placements: Option<&OrdinaryBodyPlacements>,
+        current: &std::sync::Arc<BodyContent>,
+        bytes: &[u8],
+        retained_owner: Option<&std::sync::Arc<S>>,
+    ) -> bool {
+        if self.writer_tail.is_none()
+            || self.copied.is_none()
+            || self.evidence.is_none()
+            || !opened.original_empty_bookmark
+            || opened.has_typed_writer_roles()
+            || !placements.map_or_else(
+                || opened.slot == self.next_slot && opened.owns(current),
+                |placed| placed.permits_copy(opened.slot, self.next_slot, &opened.owner, current),
+            )
+            || !matches!(current.as_ref(), BodyContent::RawXml(raw) if raw.as_slice() == bytes)
+        {
+            return false;
+        }
+        self.append_plain_child(bytes, retained_owner);
+        self.current_opened_bookmarks = true;
+        true
+    }
+
+    #[doc(hidden)]
+    pub fn append_placed_predecessor(
+        &mut self,
+        item: &OrdinaryBodyItem,
+        placements: &OrdinaryBodyPlacements,
+        current: &std::sync::Arc<BodyContent>,
+        retained_owner: Option<&std::sync::Arc<S>>,
+    ) -> bool {
+        placements.permits_copy(item.source_slot, self.next_slot, &item.owner, current)
+            && self.append_confirmed_predecessor(Some(item), retained_owner)
+    }
+
+    fn append_item_in_current_slot(
+        &mut self,
+        item: &OrdinaryBodyItem,
+        current: bool,
+        retained_owner: Option<&std::sync::Arc<S>>,
+    ) {
+        if self.writer_tail.is_none() {
+            self.evidence = None;
+        }
+        let start = self.bytes.len();
+        self.bytes.extend_from_slice(item.as_bytes());
+        let received = item.evidence.as_ref().and_then(|receipt| {
+            let images = self.evidence.as_mut()?;
+            if !current {
+                return None;
+            }
+            images.try_reserve(1).ok()?;
+            images.push(OrdinaryChildImage {
+                slot: self.next_slot,
+                written: start..self.bytes.len(),
+                receipt: std::sync::Arc::clone(receipt),
+            });
+            Some(())
+        });
+        if received.is_none() {
+            self.evidence = None;
+        }
+        let bytes = item.as_bytes();
+        self.record_copy(start, (bytes.as_ptr().addr(), bytes.len()), retained_owner);
+    }
+
+    fn record_copy(
+        &mut self,
+        start: usize,
+        source: (usize, usize),
+        retained_owner: Option<&std::sync::Arc<S>>,
+    ) {
+        if self.next_slot == 0
+            && retained_owner.is_some()
+            && let Some(tail) = self.writer_tail.as_ref()
+            && self.copied.is_some()
+        {
+            self.retained_appends = Some(RetainedWriterAppends {
+                head_len: start,
+                tail_len: tail.len(),
+                owners: Vec::new(),
+                active_slots: std::collections::HashSet::new(),
+            });
+        }
+        if let Some(writer) = &mut self.retained_appends {
+            let retained = retained_owner.filter(|owner| {
+                let bytes = owner.xml_bytes();
+                source == (bytes.as_ptr().addr(), bytes.len())
+                    && writer.owners.len() == self.next_slot
+                    && writer.owners.try_reserve(1).is_ok()
+                    && writer.active_slots.try_reserve(1).is_ok()
+                    && writer
+                        .active_slots
+                        .insert(std::sync::Arc::as_ptr(owner).addr())
+            });
+            if let Some(owner) = retained {
+                writer.owners.push(RetainedAppendOwner {
+                    owner: std::sync::Arc::downgrade(owner),
+                    bytes: source,
+                });
+            } else {
+                self.retained_appends = None;
+            }
+        }
+
+        if let Some(copied) = &mut self.copied {
+            if self.writer_tail.is_some() && copied.try_reserve(1).is_ok() {
+                copied.push(OrdinaryCopiedChild {
+                    range: start..self.bytes.len(),
+                    confirmed: false,
+                    namespace_source: None,
+                });
+            } else {
+                self.retire_evidence();
+            }
+        }
+        if let Some(slot) = self.next_slot.checked_add(1) {
+            self.next_slot = slot;
+        } else {
+            self.retire_evidence();
+        }
+    }
+
+    #[doc(hidden)]
+    pub fn retire_evidence(&mut self) {
+        self.evidence = None;
+        self.copied = None;
+        self.retained_appends = None;
+    }
+
+    #[doc(hidden)]
+    pub fn has_custody(&self) -> bool {
+        self.copied.is_some()
+            && self.evidence.as_ref().is_some_and(|images| {
+                images.iter().any(|image| {
+                    !image.receipt.values.is_empty() || image.receipt.section.is_some()
+                })
+            })
+    }
+
+    #[doc(hidden)]
+    pub fn finish_frame(&mut self) {
+        self.predecessor = None;
+        if let Some(writer) = &mut self.retained_appends {
+            writer.active_slots = std::collections::HashSet::new();
+        }
+        if let Some(tail) = self.writer_tail.take() {
+            self.bytes.extend_from_slice(&tail);
+        }
+    }
+
+    #[doc(hidden)]
+    pub fn as_bytes(&self) -> &[u8] {
+        &self.bytes
+    }
+
+    #[doc(hidden)]
+    pub fn into_plain(self) -> Vec<u8> {
+        self.bytes
+    }
+
+    fn insert_writer_root(
+        &mut self,
+        at: usize,
+        declaration: std::borrow::Cow<'_, [u8]>,
+    ) -> Result<()> {
+        if at > self.bytes.len() {
+            return Err(OxmlError::InvalidValue(
+                "writer root insertion outside ordinary output".into(),
+            ));
+        }
+        let len = declaration.len();
+        match declaration {
+            std::borrow::Cow::Borrowed(value) => {
+                self.bytes.splice(at..at, value.iter().copied());
+            }
+            std::borrow::Cow::Owned(value) => {
+                self.bytes.splice(at..at, value);
+            }
+        }
+        self.record_root_insertion(at, len);
+        Ok(())
+    }
+
+    #[doc(hidden)]
+    pub fn declare_w14(&mut self, capture: Option<&ParseCaptureWork<'_>>) -> Result<()> {
+        if let Some((at, len)) =
+            crate::text::declare_w14_on_part_root_with_insertion_in(&mut self.bytes, capture)?
+        {
+            self.record_root_insertion(at, len);
+        }
+        Ok(())
+    }
+
+    fn record_root_insertion(&mut self, at: usize, len: usize) {
+        if at <= self.root_open.start || at >= self.root_open.end {
+            self.retire_evidence();
+            return;
+        }
+        let old_end = self.root_open.end;
+        let Some(end) = old_end.checked_add(len) else {
+            self.retire_evidence();
+            return;
+        };
+        self.root_open.end = end;
+        let shift = |range: &mut LexicalRange| {
+            if range.start < old_end {
+                return None;
+            }
+            *range = range.start.checked_add(len)?..range.end.checked_add(len)?;
+            Some(())
+        };
+        let shifted = (|| {
+            for child in self.copied.as_mut()? {
+                if !child.range.is_empty() {
+                    shift(&mut child.range)?;
+                }
+                child.confirmed = false;
+            }
+            for child in self.evidence.as_mut()? {
+                shift(&mut child.written)?;
+            }
+            Some(())
+        })();
+        if shifted.is_none() {
+            self.retire_evidence();
+        } else if let Some(writer) = &mut self.retained_appends {
+            if at >= writer.head_len {
+                self.retained_appends = None;
+            } else if let Some(head_len) = writer.head_len.checked_add(len) {
+                writer.head_len = head_len;
+            } else {
+                self.retained_appends = None;
+            }
+        }
+    }
+
+    /// Run the existing wrapped one-child read for this exact assembled slot.
+    /// Only the reader and the existing round trip can witness its closure.
+    /// Unavailable observation is distinct from an actual old read refusal.
+    #[doc(hidden)]
+    pub fn read_copied_child(
+        &mut self,
+        slot: usize,
+        current_head: &[u8],
+        current_child: &[u8],
+        current_tail: &[u8],
+        capture: Option<&ParseCaptureWork<'_>>,
+    ) -> Option<Option<NamespaceReadBodyItem>> {
+        if self.writer_tail.is_some() {
+            return None;
+        }
+        let copied = self.copied.as_mut()?;
+        let child = copied.get(slot)?.range.clone();
+        let head = copied.first()?.range.start;
+        let tail = copied.last()?.range.end;
+        let prefix = self.bytes.get(..head)?;
+        let content = self.bytes.get(child)?;
+        let suffix = self.bytes.get(tail..)?;
+        if prefix != current_head || content != current_child || suffix != current_tail {
+            return None;
+        }
+        let input = head..head.checked_add(content.len())?;
+        let (item, confirmed) =
+            read_closed_body_child(prefix, content, suffix, capture, Some(input));
+        copied[slot].confirmed = confirmed;
+        Some(item)
+    }
+
+    #[doc(hidden)]
+    pub fn splice_checked_story(
+        mut self,
+        range: LexicalRange,
+        replacement: Vec<u8>,
+    ) -> RetainedOrdinaryBodyPart<S> {
+        self.splice_plain_story(range, replacement);
+        RetainedOrdinaryBodyPart { part: self }
+    }
+
+    fn splice_plain_story(&mut self, range: LexicalRange, replacement: Vec<u8>) {
+        if self.retained_appends.as_ref().is_some_and(|writer| {
+            range.start < writer.head_len
+                || self
+                    .bytes
+                    .len()
+                    .checked_sub(writer.tail_len)
+                    .is_none_or(|end| range.end > end)
+        }) {
+            self.retained_appends = None;
+        }
+        let replacement_len = replacement.len();
+        self.bytes.splice(range.clone(), replacement);
+        self.relocate_story_receipts(range, replacement_len);
+    }
+
+    fn relocate_story_receipts(&mut self, range: LexicalRange, replacement_len: usize) {
+        if self.writer_tail.is_some() || range.start < self.root_open.end {
+            self.retire_evidence();
+            return;
+        }
+        let relocated = (|| {
+            let delta = isize::try_from(replacement_len)
+                .ok()?
+                .checked_sub(isize::try_from(range.len()).ok()?)?;
+            let shift = |span: &mut LexicalRange| {
+                if span.start >= range.end {
+                    *span = span.start.checked_add_signed(delta)?
+                        ..span.end.checked_add_signed(delta)?;
+                }
+                Some(())
+            };
+            let images = self.evidence.as_mut()?;
+            images.retain(|image| {
+                image.written.end <= range.start || image.written.start >= range.end
+            });
+            for image in images {
+                shift(&mut image.written)?;
+            }
+            for child in self.copied.as_mut()? {
+                child.confirmed = false;
+                if child.range.end <= range.start || child.range.start >= range.end {
+                    shift(&mut child.range)?;
+                } else {
+                    child.range = 0..0;
+                }
+            }
+            Some(())
+        })();
+        if relocated.is_none() {
+            self.retire_evidence();
+        }
+    }
+
+    /// Join the actual earlier authored writer to the winning single-child
+    /// note rebuild, without moving a fresh-source read into another image.
+    #[doc(hidden)]
+    pub fn verified_rebuilt_note_partition(
+        &self,
+        edited: &FrozenOrdinaryNoteSplice,
+        head: &[u8],
+        tail: &[u8],
+        children: &[std::sync::Arc<S>],
+        observed: &[Option<RebuiltOrdinaryChildRead<'_, S>>],
+        model: &std::sync::Arc<CT_Document>,
+    ) -> Option<Option<OrdinaryRebuiltReceipts>> {
+        let selected = &edited.bytes;
+        let edit = &edited.splice;
+        if head.is_empty() || selected.get(..head.len()) != Some(head) {
+            return None;
+        }
+        let prior = self
+            .copied
+            .as_ref()
+            .filter(|rows| rows.len() == children.len());
+        let writer = self.retained_appends.as_ref().filter(|writer| {
+            writer.owners.len() == children.len()
+                && writer.head_len == head.len()
+                && writer.tail_len == tail.len()
+                && self.bytes.get(..head.len()) == Some(head)
+                && self.bytes.ends_with(tail)
+        });
+        let mut installed = Vec::new();
+        let mut modified = None;
+        let mut complete = prior.is_some()
+            && writer.is_some()
+            && observed.len() == children.len()
+            && model.body.content.len() == children.len()
+            && self
+                .evidence
+                .as_ref()
+                .is_some_and(|images| !images.is_empty())
+            && installed.try_reserve_exact(children.len()).is_ok();
+        let mut frames = RebuiltOrdinaryReadFrames::default();
+        let mut at = head.len();
+        for (slot, owner) in children.iter().enumerate() {
+            let bytes = owner.xml_bytes();
+            let end = at.checked_add(bytes.len())?;
+            if selected.get(at..end) != Some(bytes) {
+                return None;
+            }
+            if complete {
+                let prior = &prior.expect("eligible note writer rows")[slot];
+                let appended = &writer.expect("eligible note writer owner").owners[slot];
+                let range = if prior.range == edit.original && (at..end) == edit.replacement {
+                    complete = modified.is_none()
+                        && observed[slot].is_none()
+                        && self.bytes.get(prior.range.clone()) == Some(edit.removed.as_slice());
+                    modified = Some(slot);
+                    0..0
+                } else {
+                    complete = prior.range.len() == bytes.len()
+                        && appended.owner.as_ptr() == std::sync::Arc::as_ptr(owner)
+                        && appended.bytes == (bytes.as_ptr().addr(), bytes.len())
+                        && observed[slot].as_ref().is_some_and(|read| {
+                            read.copied.is_none()
+                                && read.direct.confirms(owner, bytes)
+                                && read.confirms_model(model, slot)
+                                && frames.matches(&read.direct.frame, head, tail)
+                        });
+                    at..end
+                };
+                if complete {
+                    installed.push(OrdinaryCopiedChild {
+                        range,
+                        confirmed: false,
+                        namespace_source: None,
+                    });
+                }
+            }
+            at = end;
+        }
+        if selected.get(at..) != Some(tail) {
+            return None;
+        }
+        Some(
+            complete
+                .then(|| {
+                    let modified_slot = modified?;
+                    let prior = prior.expect("eligible note writer rows");
+                    let mut images = Vec::new();
+                    let authored = self.evidence.as_ref().expect("eligible note writer marks");
+                    images.try_reserve_exact(authored.len()).ok()?;
+                    for image in authored {
+                        if image.slot == modified_slot {
+                            continue;
+                        }
+                        if prior.get(image.slot)?.range != image.written {
+                            return None;
+                        }
+                        images.push(OrdinaryChildImage {
+                            slot: image.slot,
+                            written: installed.get(image.slot)?.range.clone(),
+                            receipt: std::sync::Arc::clone(&image.receipt),
+                        });
+                    }
+                    Some(OrdinaryRebuiltReceipts {
+                        selected: std::sync::Arc::downgrade(selected),
+                        model: std::sync::Arc::downgrade(model),
+                        copied: installed,
+                        images,
+                    })
+                })
+                .flatten(),
+        )
+    }
+
+    #[doc(hidden)]
+    pub fn replay_for_publication(self) -> OrdinaryBodyReplay {
+        // The existing zero-target replay copies the exact assembled bytes.
+        // This consuming method is that copy, never a later equivalent Vec.
+        let mut copied = self.bytes.to_vec();
+        let children = self.copied.as_deref().filter(|children| {
+            self.writer_tail.is_none() && children.iter().all(|child| child.confirmed)
+        });
+        let corrections = self
+            .evidence
+            .as_deref()
+            .zip(children)
+            .and_then(|(images, children)| ordinary_part_edits(images, children, &copied));
+        let corrected = corrections.is_some();
+        if let Some(edits) = corrections {
+            edits.apply(&mut copied);
+        }
+        let closed_copy = if corrected
+            && let (Some(canonical), Some(copied), Some(images)) =
+                (self.canonical_copy, self.copied, self.evidence)
+        {
+            Some(OrdinaryClosedBodyCopy {
+                canonical,
+                copied,
+                images,
+            })
+        } else {
+            None
+        };
+        OrdinaryBodyReplay {
+            bytes: copied,
+            corrected,
+            closed_copy,
+        }
+    }
+}
+
+/// Each namespace declaration on a start tag, in order, as its prefix (empty
+/// for `xmlns`), the offset of the whitespace before it and the offset just
+/// past its closing quote.
+#[doc(hidden)]
+pub fn writer_root_declarations(tag: &[u8]) -> Vec<(String, usize, usize)> {
+    let mut declarations = Vec::new();
+    let mut at = tag
+        .iter()
+        .position(|byte| byte.is_ascii_whitespace() || matches!(byte, b'>' | b'/'))
+        .unwrap_or(tag.len());
+    loop {
+        let start = at;
+        while tag.get(at).is_some_and(u8::is_ascii_whitespace) {
+            at += 1;
+        }
+        if at == start || tag.get(at).is_none_or(|byte| matches!(byte, b'>' | b'/')) {
+            return declarations;
+        }
+        let name_start = at;
+        while tag
+            .get(at)
+            .is_some_and(|byte| !byte.is_ascii_whitespace() && *byte != b'=')
+        {
+            at += 1;
+        }
+        let name = &tag[name_start..at];
+        while tag.get(at).is_some_and(u8::is_ascii_whitespace) {
+            at += 1;
+        }
+        if tag.get(at) != Some(&b'=') {
+            return declarations;
+        }
+        at += 1;
+        while tag.get(at).is_some_and(u8::is_ascii_whitespace) {
+            at += 1;
+        }
+        let Some(&quote) = tag.get(at).filter(|byte| matches!(byte, b'"' | b'\'')) else {
+            return declarations;
+        };
+        let Some(close) = tag[at + 1..].iter().position(|byte| *byte == quote) else {
+            return declarations;
+        };
+        at += close + 2;
+        if name == b"xmlns" {
+            declarations.push((String::new(), start, at));
+        } else if let Some(prefix) = name.strip_prefix(b"xmlns:") {
+            declarations.push((String::from_utf8_lossy(prefix).into_owned(), start, at));
+        }
+    }
+}
+
+#[doc(hidden)]
+pub fn writer_root_binding_insertion(tag: &[u8], prefix: &str) -> usize {
+    let rank = |prefix: &str| {
+        ["w", "r", "mc", "wp"]
+            .iter()
+            .position(|name| *name == prefix)
+            .unwrap_or(4)
+    };
+    let element_end = tag
+        .iter()
+        .position(|byte| byte.is_ascii_whitespace() || matches!(byte, b'>' | b'/'))
+        .unwrap_or(tag.len() - 1);
+    let declarations = writer_root_declarations(tag);
+    declarations
+        .iter()
+        .find(|(name, _, _)| rank(name) > rank(prefix))
+        .map(|(_, start, _)| *start)
+        .or_else(|| declarations.last().map(|(_, _, end)| *end))
+        .unwrap_or(element_end)
+}
+
+#[doc(hidden)]
+pub enum OrdinaryRootBinding {
+    Relationship,
+    Compatibility,
+    Drawing,
+}
+
+#[doc(hidden)]
+pub struct RetainedOrdinaryBodyPart<S> {
+    part: OrdinaryBodyPart<S>,
+}
+
+impl<S: NamespacePartitionChild> RetainedOrdinaryBodyPart<S> {
+    #[doc(hidden)]
+    pub fn as_bytes(&self) -> &[u8] {
+        self.part.as_bytes()
+    }
+
+    #[doc(hidden)]
+    pub fn into_plain(self) -> Vec<u8> {
+        self.part.into_plain()
+    }
+
+    #[doc(hidden)]
+    pub fn insert_writer_binding(&mut self, binding: OrdinaryRootBinding) -> Result<usize> {
+        let (prefix, namespace) = match binding {
+            OrdinaryRootBinding::Relationship => ("r", crate::namespace::R_NS),
+            OrdinaryRootBinding::Compatibility => (
+                "mc",
+                "http://schemas.openxmlformats.org/markup-compatibility/2006",
+            ),
+            OrdinaryRootBinding::Drawing => (
+                "wp",
+                "http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing",
+            ),
+        };
+        let root = &self.part.root_open;
+        let tag = self
+            .part
+            .bytes
+            .get(root.clone())
+            .filter(|tag| tag.starts_with(b"<w:document") && tag.ends_with(b">"))
+            .ok_or_else(|| OxmlError::InvalidValue("ordinary writer root is unavailable".into()))?;
+        let at = root.start + writer_root_binding_insertion(tag, prefix);
+        let declaration = format!(r#" xmlns:{prefix}="{namespace}""#).into_bytes();
+        let len = declaration.len();
+        self.part
+            .insert_writer_root(at, std::borrow::Cow::Owned(declaration))?;
+        self.part.retained_appends = None;
+        Ok(len)
+    }
+
+    #[doc(hidden)]
+    pub fn declare_w14(&mut self, capture: Option<&ParseCaptureWork<'_>>) -> Result<()> {
+        let before = self.part.as_bytes().len();
+        self.part.declare_w14(capture)?;
+        if self.part.as_bytes().len() != before {
+            self.part.retained_appends = None;
+        }
+        Ok(())
+    }
+
+    #[doc(hidden)]
+    pub fn freeze_for_setter(self) -> FrozenOrdinaryBodyPart<S> {
+        FrozenOrdinaryBodyPart {
+            bytes: std::sync::Arc::new(self.part.bytes),
+            copied: self.part.copied,
+            evidence: self.part.evidence,
+            current_opened_bookmarks: self.part.current_opened_bookmarks,
+            retained_appends: self.part.retained_appends,
+        }
+    }
+}
+
+/// The actual direct-story Note splice, with its original and emitted
+/// extents captured by the operation that owns the plain source.
+#[doc(hidden)]
+pub struct OrdinaryNoteSplice {
+    bytes: Vec<u8>,
+    splice: Option<OrdinaryNoteEdit>,
+}
+
+struct OrdinaryNoteEdit {
+    original: LexicalRange,
+    replacement: LexicalRange,
+    removed: Vec<u8>,
+}
+
+impl OrdinaryNoteSplice {
+    #[doc(hidden)]
+    pub fn splice_paragraph(
+        mut story: Vec<u8>,
+        original: LexicalRange,
+        replacement: Vec<u8>,
+    ) -> Self {
+        let mut removed = Vec::new();
+        let replacement_end = original
+            .start
+            .checked_add(replacement.len())
+            .filter(|_| removed.try_reserve_exact(original.len()).is_ok());
+        let actual_splice = story.splice(original.clone(), replacement);
+        let splice = if let Some(end) = replacement_end {
+            removed.extend(actual_splice);
+            Some(OrdinaryNoteEdit {
+                replacement: original.start..end,
+                original,
+                removed,
+            })
+        } else {
+            drop(actual_splice);
+            None
+        };
+        Self {
+            bytes: story,
+            splice,
+        }
+    }
+
+    #[doc(hidden)]
+    pub fn bytes(&self) -> &[u8] {
+        &self.bytes
+    }
+
+    /// An actual prior root write keeps the legacy bytes and retires the
+    /// original physical single-splice geometry before mutation.
+    #[doc(hidden)]
+    pub fn insert_legacy_root_declaration(
+        &mut self,
+        at: usize,
+        declaration: std::borrow::Cow<'_, [u8]>,
+    ) {
+        self.splice = None;
+        match declaration {
+            std::borrow::Cow::Borrowed(value) => {
+                self.bytes.splice(at..at, value.iter().copied());
+            }
+            std::borrow::Cow::Owned(value) => {
+                self.bytes.splice(at..at, value);
+            }
+        }
+    }
+
+    #[doc(hidden)]
+    pub fn into_plain(self) -> Vec<u8> {
+        self.bytes
+    }
+
+    #[doc(hidden)]
+    pub fn freeze_after_w14(
+        mut self,
+        capture: Option<&ParseCaptureWork<'_>>,
+    ) -> Result<std::result::Result<FrozenOrdinaryNoteSplice, std::sync::Arc<Vec<u8>>>> {
+        if crate::text::declare_w14_on_part_root_with_insertion_in(&mut self.bytes, capture)?
+            .is_some()
+        {
+            self.splice = None;
+        }
+        let bytes = std::sync::Arc::new(self.bytes);
+        Ok(match self.splice {
+            Some(splice) => Ok(FrozenOrdinaryNoteSplice { bytes, splice }),
+            None => Err(bytes),
+        })
+    }
+}
+
+#[doc(hidden)]
+pub struct FrozenOrdinaryNoteSplice {
+    bytes: std::sync::Arc<Vec<u8>>,
+    splice: OrdinaryNoteEdit,
+}
+
+impl FrozenOrdinaryNoteSplice {
+    #[doc(hidden)]
+    pub fn shared_bytes(&self) -> &std::sync::Arc<Vec<u8>> {
+        &self.bytes
+    }
+
+    #[doc(hidden)]
+    pub fn into_plain(self) -> std::sync::Arc<Vec<u8>> {
+        self.bytes
+    }
+}
+
+/// The original wrapped fragment parse and its existing writer check.
+#[doc(hidden)]
+pub fn read_plain_body_child(
+    head: &[u8],
+    child: &[u8],
+    tail: &[u8],
+    capture: Option<&ParseCaptureWork<'_>>,
+) -> Option<NamespaceReadBodyItem> {
+    read_closed_body_child(head, child, tail, capture, None).0
+}
+
+/// A direct extent accepted by the actual reader on this immutable owner.
+#[doc(hidden)]
+pub struct CompletedOrdinaryChildRead<S> {
+    owner: std::sync::Weak<S>,
+    exact_bytes: (usize, usize),
+    frame: std::sync::Arc<(Vec<u8>, Vec<u8>)>,
+    model_read: std::num::NonZeroU64,
+}
+
+/// Accepted direct read evidence used only during the current rebuilt partition.
+#[doc(hidden)]
+pub struct RebuiltOrdinaryChildRead<'reader, S> {
+    direct: CompletedOrdinaryChildRead<S>,
+    copied: Option<CompletedCopiedChildRead<'reader, S>>,
+    installed: Option<(usize, LexicalOwner)>,
+}
+
+impl<S> RebuiltOrdinaryChildRead<'_, S> {
+    /// Install the actual parsed item and bind its current slot to this read.
+    /// An unrelated item keeps its ordinary installation without a receipt.
+    #[doc(hidden)]
+    pub fn into_rebuilt_installed(
+        mut self,
+        item: NamespaceReadBodyItem,
+        slot: usize,
+    ) -> (
+        std::sync::Arc<BodyContent>,
+        Result<ParagraphSourceRoots>,
+        Option<Self>,
+    ) {
+        let own_read = item.ordinary_read == Some(self.direct.model_read);
+        let (owner, rows) = item.into_installed(slot);
+        let qualified = own_read.then(|| {
+            self.installed = Some((slot, std::sync::Arc::downgrade(&owner)));
+            self
+        });
+        (owner, rows, qualified)
+    }
+
+    fn confirms_model(&self, model: &CT_Document, slot: usize) -> bool {
+        self.installed.as_ref().is_some_and(|(at, owner)| {
+            *at == slot
+                && model
+                    .body
+                    .content
+                    .get(slot)
+                    .is_some_and(|item| owner.as_ptr() == std::sync::Arc::as_ptr(item))
+        })
+    }
+}
+
+impl<S> From<CompletedOrdinaryChildRead<S>> for RebuiltOrdinaryChildRead<'_, S> {
+    fn from(direct: CompletedOrdinaryChildRead<S>) -> Self {
+        Self {
+            direct,
+            copied: None,
+            installed: None,
+        }
+    }
+}
+
+#[cfg(test)]
+impl<S> Clone for RebuiltOrdinaryChildRead<'_, S> {
+    fn clone(&self) -> Self {
+        Self {
+            direct: self.direct.clone(),
+            copied: self.copied.as_ref().map(|read| CompletedCopiedChildRead {
+                reader: read.reader,
+                slot: read.slot,
+                physical: read.physical.clone(),
+            }),
+            installed: self.installed.clone(),
+        }
+    }
+}
+
+struct CompletedCopiedChildRead<'reader, S> {
+    reader: &'reader RetainedCopiedReader<'reader, S>,
+    slot: usize,
+    physical: LexicalRange,
+}
+
+impl<S> Clone for CompletedOrdinaryChildRead<S> {
+    fn clone(&self) -> Self {
+        Self {
+            owner: self.owner.clone(),
+            exact_bytes: self.exact_bytes,
+            frame: self.frame.clone(),
+            model_read: self.model_read,
+        }
+    }
+}
+
+impl<S> CompletedOrdinaryChildRead<S> {
+    fn confirms(&self, owner: &std::sync::Arc<S>, bytes: &[u8]) -> bool {
+        self.owner.as_ptr() == std::sync::Arc::as_ptr(owner)
+            && self.exact_bytes == (bytes.as_ptr().addr(), bytes.len())
+    }
+}
+
+#[doc(hidden)]
+pub fn read_plain_body_child_observed<S: NamespacePartitionChild>(
+    frame: &std::sync::Arc<(Vec<u8>, Vec<u8>)>,
+    owner: &std::sync::Arc<S>,
+) -> (
+    Option<NamespaceReadBodyItem>,
+    Option<CompletedOrdinaryChildRead<S>>,
+) {
+    let head = frame.0.as_slice();
+    let tail = frame.1.as_slice();
+    let child = owner.xml_bytes();
+    let (mut item, confirmed) = read_closed_body_child(
+        head,
+        child,
+        tail,
+        None,
+        head.len()
+            .checked_add(child.len())
+            .map(|end| head.len()..end),
+    );
+    let stamp = confirmed
+        .then(|| item.as_mut()?.stamp_ordinary_read())
+        .flatten();
+    let proof = stamp.map(|model_read| CompletedOrdinaryChildRead {
+        owner: std::sync::Arc::downgrade(owner),
+        exact_bytes: (child.as_ptr().addr(), child.len()),
+        frame: frame.clone(),
+        model_read,
+    });
+    (item, proof)
+}
+
+static NEXT_ORDINARY_BODY_READ: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(1);
+
+fn next_ordinary_body_read() -> Option<std::num::NonZeroU64> {
+    use std::sync::atomic::Ordering::Relaxed;
+    let mut next = NEXT_ORDINARY_BODY_READ.load(Relaxed);
+    loop {
+        let successor = next.checked_add(1)?;
+        match NEXT_ORDINARY_BODY_READ.compare_exchange_weak(next, successor, Relaxed, Relaxed) {
+            Ok(_) => return std::num::NonZeroU64::new(next),
+            Err(current) => next = current,
+        }
+    }
+}
+
+fn read_closed_body_child(
+    head: &[u8],
+    child: &[u8],
+    tail: &[u8],
+    capture: Option<&ParseCaptureWork<'_>>,
+    expected: Option<LexicalRange>,
+) -> (Option<NamespaceReadBodyItem>, bool) {
+    let result = (|| {
+        if child.is_empty() {
+            return None;
+        }
+        let mut xml = Vec::with_capacity(head.len() + child.len() + tail.len());
+        xml.extend_from_slice(head);
+        xml.extend_from_slice(child);
+        xml.extend_from_slice(tail);
+
+        let (mut parsed, accepted) = if let Some(range) = expected {
+            let expected = [(0, range)];
+            let (parsed, _, observed) = CT_Document::read_with_ordinary_body_observation(
+                &xml,
+                None,
+                capture,
+                false,
+                OrdinaryBodyReadMode::ConfirmCopied(&expected),
+            )
+            .ok()?;
+            let accepted = parsed.body.content.first().is_some_and(|owner| {
+                matches!(observed, Ok(OrdinaryBodyReadReceipt::Confirmed(rows))
+                    if rows.first().is_some_and(|row| row.matches(0, &expected[0].1, owner)))
+            });
+            (parsed, accepted)
+        } else {
+            let parsed = match capture {
+                Some(capture) => CT_Document::from_xml_with_body_work(&xml, capture),
+                None => CT_Document::from_xml(&xml),
+            }
+            .ok()?;
+            (parsed, false)
+        };
+        if parsed.body.content.len() != 1 {
+            return None;
+        }
+        let again = match capture {
+            Some(capture) => parsed.body_item_xml_with_body_work(&parsed.body.content[0], capture),
+            None => parsed.body_item_xml(&parsed.body.content[0]),
+        }
+        .ok()?;
+        if again.as_slice() != child {
+            return None;
+        }
+        let owner = parsed.body.content.pop()?;
+        let item = NamespaceReadBodyItem::untracked(std::sync::Arc::unwrap_or_clone(owner));
+        Some((item, accepted))
+    })();
+    match result {
+        Some((item, accepted)) => (Some(item), accepted),
+        None => (None, false),
+    }
+}
+
+fn ordinary_part_edits(
+    images: &[OrdinaryChildImage],
+    copied: &[OrdinaryCopiedChild],
+    output: &[u8],
+) -> Option<OrdinaryBodyEdits> {
+    let mut edits = OrdinaryBodyEdits::default();
+    for child in images {
+        if copied.get(child.slot)?.range != child.written || child.written.end > output.len() {
+            return None;
+        }
+        let image = |range: &LexicalRange| {
+            let start = child.written.start.checked_add(range.start)?;
+            let end = child.written.start.checked_add(range.end)?;
+            (start <= end && end <= child.written.end).then_some(start..end)
+        };
+        edits.values.try_reserve(child.receipt.values.len()).ok()?;
+        for range in &child.receipt.values {
+            edits.values.push(image(range)?);
+        }
+        edits
+            .carriers
+            .try_reserve(child.receipt.carriers.len())
+            .ok()?;
+        for carrier in &child.receipt.carriers {
+            edits.carriers.push(OrdinaryBodyCarrier {
+                slot: child.slot,
+                role: carrier.role.clone(),
+                tag: image(&carrier.tag)?,
+                value: carrier.value,
+            });
+        }
+        if let Some((rotation, width)) = &child.receipt.section {
+            if edits.section.is_some() {
+                return None;
+            }
+            edits.section = Some((image(rotation)?, *width));
+        }
+    }
+    edits.values.sort_unstable_by_key(|range| range.start);
+    edits.carriers.sort_unstable_by_key(|carrier| carrier.slot);
+    if edits.values.is_empty() && edits.section.is_none() {
+        return None;
+    }
+    edits.validate(output)?;
+    Some(edits)
+}
+
+#[doc(hidden)]
+pub struct FrozenOrdinaryBodyPart<S> {
+    bytes: std::sync::Arc<Vec<u8>>,
+    copied: Option<Vec<OrdinaryCopiedChild>>,
+    evidence: Option<Vec<OrdinaryChildImage>>,
+    current_opened_bookmarks: bool,
+    retained_appends: Option<RetainedWriterAppends<S>>,
+}
+
+/// The actual old reader may select this frozen writer's copied child.
+#[doc(hidden)]
+pub struct RetainedCopiedReader<'a, S> {
+    part: &'a FrozenOrdinaryBodyPart<S>,
+    frame: &'a std::sync::Arc<(Vec<u8>, Vec<u8>)>,
+}
+
+impl<S: NamespacePartitionChild> RetainedCopiedReader<'_, S> {
+    /// The old live reader reads the same bytes from the selected writer
+    /// image. A missing offer leaves the old reader input unchanged.
+    #[doc(hidden)]
+    pub fn read_live_child<'reader>(
+        &'reader self,
+        slot: usize,
+        current: &std::sync::Arc<S>,
+    ) -> Option<(
+        Option<NamespaceReadBodyItem>,
+        Option<RebuiltOrdinaryChildRead<'reader, S>>,
+    )> {
+        let current_bytes = current.xml_bytes();
+        let copied = self.part.copied.as_ref()?.get(slot)?;
+        let writer = self.part.retained_appends.as_ref()?.owners.get(slot)?;
+        if copied.range.is_empty()
+            || (writer.owner.as_ptr() == std::sync::Arc::as_ptr(current)
+                && writer.bytes == (current_bytes.as_ptr().addr(), current_bytes.len()))
+        {
+            return None;
+        }
+        let input = self.part.bytes.get(copied.range.clone())?;
+        if input != current_bytes {
+            return None;
+        }
+        let head = self.frame.0.as_slice();
+        let tail = self.frame.1.as_slice();
+        let direct = head.len()..head.len().checked_add(input.len())?;
+        let (mut item, confirmed) = read_closed_body_child(head, input, tail, None, Some(direct));
+        let stamp = confirmed
+            .then(|| item.as_mut()?.stamp_ordinary_read())
+            .flatten();
+        let accepted = stamp.map(|model_read| RebuiltOrdinaryChildRead {
+            direct: CompletedOrdinaryChildRead {
+                owner: std::sync::Arc::downgrade(current),
+                exact_bytes: (current_bytes.as_ptr().addr(), current_bytes.len()),
+                frame: std::sync::Arc::clone(self.frame),
+                model_read,
+            },
+            copied: Some(CompletedCopiedChildRead {
+                reader: self,
+                slot,
+                physical: copied.range.clone(),
+            }),
+            installed: None,
+        });
+        Some((item, accepted))
+    }
+}
+
+impl<S> FrozenOrdinaryBodyPart<S> {
+    /// Admit the actual writer frame once before any copied read is offered.
+    #[doc(hidden)]
+    pub fn copied_reader<'a>(
+        &'a self,
+        frame: &'a std::sync::Arc<(Vec<u8>, Vec<u8>)>,
+    ) -> Option<RetainedCopiedReader<'a, S>> {
+        let writer = self.retained_appends.as_ref()?;
+        let head = frame.0.as_slice();
+        let tail = frame.1.as_slice();
+        if writer.owners.len() != self.copied.as_ref()?.len()
+            || writer.head_len != head.len()
+            || writer.tail_len != tail.len()
+            || self.bytes.get(..head.len()) != Some(head)
+            || self.bytes.get(self.bytes.len().checked_sub(tail.len())?..) != Some(tail)
+        {
+            return None;
+        }
+        Some(RetainedCopiedReader { part: self, frame })
+    }
+
+    #[doc(hidden)]
+    pub fn shared_bytes(&self) -> &std::sync::Arc<Vec<u8>> {
+        &self.bytes
+    }
+
+    /// Use the actual existing whole-part partition pass. An incomplete
+    /// optional custody result preserves that mandatory partition result.
+    #[doc(hidden)]
+    pub fn verified_rebuilt_partition(
+        &self,
+        head: &[u8],
+        tail: &[u8],
+        children: &[std::sync::Arc<S>],
+        observed: &[Option<RebuiltOrdinaryChildRead<'_, S>>],
+        reader: Option<&RetainedCopiedReader<'_, S>>,
+        model: &std::sync::Arc<CT_Document>,
+    ) -> Option<Option<RetainedRebuiltPartition>>
+    where
+        S: NamespacePartitionChild,
+    {
+        if head.is_empty() || self.bytes.get(..head.len()) != Some(head) {
+            return None;
+        }
+        let rows = self
+            .copied
+            .as_ref()
+            .filter(|rows| rows.len() == children.len());
+        let writer = self.retained_appends.as_ref().filter(|writer| {
+            writer.owners.len() == children.len()
+                && writer.head_len == head.len()
+                && writer.tail_len == tail.len()
+        });
+        let mut complete = rows.is_some()
+            && writer.is_some()
+            && observed.len() == children.len()
+            && model.body.content.len() == children.len();
+        // A genuine copied read may bind a new receiving owner, but it
+        // cannot let one live owner claim more than one physical child.
+        let mut receiving = std::collections::HashSet::new();
+        if complete && reader.is_some() {
+            complete = receiving.try_reserve(children.len()).is_ok();
+        }
+        let mut frames = RebuiltOrdinaryReadFrames::default();
+        let mut at = head.len();
+        for (slot, owner) in children.iter().enumerate() {
+            let bytes = owner.xml_bytes();
+            let end = at.checked_add(bytes.len())?;
+            if self.bytes.get(at..end) != Some(bytes) {
+                return None;
+            }
+            if complete {
+                let copied = &rows.expect("eligible copied roster")[slot];
+                let appended = &writer.expect("eligible append owners").owners[slot];
+                complete = (reader.is_none() || receiving.insert(std::sync::Arc::as_ptr(owner)))
+                    && if copied.range.is_empty() {
+                        observed[slot].is_none()
+                    } else {
+                        let exact_writer = appended.owner.as_ptr() == std::sync::Arc::as_ptr(owner)
+                            && appended.bytes == (bytes.as_ptr().addr(), bytes.len());
+                        copied.range == (at..end)
+                            && observed[slot].as_ref().is_some_and(|read| {
+                                let exact_input = if let Some(copied_read) = &read.copied {
+                                    reader.is_some_and(|reader| {
+                                        std::ptr::eq(reader, copied_read.reader)
+                                            && std::ptr::eq(reader.part, self)
+                                    }) && copied_read.slot == slot
+                                        && copied_read.physical == copied.range
+                                } else {
+                                    exact_writer
+                                };
+                                if !exact_input
+                                    || !read.direct.confirms(owner, bytes)
+                                    || !read.confirms_model(model, slot)
+                                {
+                                    return false;
+                                }
+                                frames.matches(&read.direct.frame, head, tail)
+                            })
+                    };
+            }
+            at = end;
+        }
+        if self.bytes.get(at..) != Some(tail) {
+            return None;
+        }
+        Some(complete.then(|| RetainedRebuiltPartition {
+            selected: std::sync::Arc::downgrade(&self.bytes),
+            model: std::sync::Arc::downgrade(model),
+        }))
+    }
+
+    #[doc(hidden)]
+    pub fn take_rebuilt_receipts(
+        &mut self,
+        proof: RetainedRebuiltPartition,
+    ) -> Option<OrdinaryRebuiltReceipts> {
+        if proof.selected.as_ptr() != std::sync::Arc::as_ptr(&self.bytes) {
+            return None;
+        }
+        Some(OrdinaryRebuiltReceipts {
+            selected: proof.selected,
+            model: proof.model,
+            copied: self.copied.take()?,
+            images: self.evidence.take()?,
+        })
+    }
+
+    #[doc(hidden)]
+    pub fn has_current_opened_bookmarks(&self) -> bool {
+        self.current_opened_bookmarks
+    }
+
+    #[doc(hidden)]
+    pub fn retire_frame_evidence(&mut self) {
+        self.evidence = None;
+        self.copied = None;
+        self.retained_appends = None;
+    }
+
+    #[doc(hidden)]
+    pub fn into_plain(self) -> std::sync::Arc<Vec<u8>> {
+        self.bytes
+    }
+}
+
+#[derive(Default)]
+struct RebuiltOrdinaryReadFrames {
+    inline: [Option<*const (Vec<u8>, Vec<u8>)>; 2],
+    overflow: std::collections::HashSet<*const (Vec<u8>, Vec<u8>)>,
+}
+
+impl RebuiltOrdinaryReadFrames {
+    fn matches(
+        &mut self,
+        frame: &std::sync::Arc<(Vec<u8>, Vec<u8>)>,
+        head: &[u8],
+        tail: &[u8],
+    ) -> bool {
+        // The actual observation roster owns every saved frame during this join.
+        let identity = std::sync::Arc::as_ptr(frame);
+        if self.inline.contains(&Some(identity)) || self.overflow.contains(&identity) {
+            return true;
+        }
+        if frame.0 != head || frame.1 != tail {
+            return false;
+        }
+        if let Some(empty) = self.inline.iter_mut().find(|slot| slot.is_none()) {
+            *empty = Some(identity);
+        } else if self.overflow.try_reserve(1).is_ok() {
+            self.overflow.insert(identity);
+        } else {
+            return false;
+        }
+        true
+    }
+}
+
+/// The exact selected output and live model after retained child qualification.
+#[doc(hidden)]
+pub struct RetainedRebuiltPartition {
+    selected: std::sync::Weak<Vec<u8>>,
+    model: std::sync::Weak<CT_Document>,
+}
+
+/// An actual emitted range roster after the real retained copy.
+#[doc(hidden)]
+pub struct OrdinaryRebuiltReceipts {
+    selected: std::sync::Weak<Vec<u8>>,
+    model: std::sync::Weak<CT_Document>,
+    copied: Vec<OrdinaryCopiedChild>,
+    images: Vec<OrdinaryChildImage>,
+}
+
+impl OrdinaryRebuiltReceipts {
+    #[doc(hidden)]
+    pub fn prepare(
+        self,
+        selected: &std::sync::Arc<Vec<u8>>,
+    ) -> Option<PreparedOrdinaryRebuiltEdits> {
+        if self.selected.as_ptr() != std::sync::Arc::as_ptr(selected)
+            || std::sync::Arc::weak_count(selected) != 1
+        {
+            return None;
+        }
+        drop(self.selected);
+        let edits = ordinary_part_edits(&self.images, &self.copied, selected)?;
+        let mut changed = Vec::new();
+        changed.try_reserve(self.images.len()).ok()?;
+        for image in self
+            .images
+            .iter()
+            .filter(|image| !image.receipt.values.is_empty() || image.receipt.section.is_some())
+        {
+            let range = edits.envelope(&image.written)?;
+            changed.push((image.slot, range));
+        }
+        Some(PreparedOrdinaryRebuiltEdits {
+            selected: std::sync::Arc::downgrade(selected),
+            model: self.model,
+            changed,
+            edits,
+        })
+    }
+}
+
+#[doc(hidden)]
+pub struct PreparedOrdinaryRebuiltEdits {
+    selected: std::sync::Weak<Vec<u8>>,
+    model: std::sync::Weak<CT_Document>,
+    changed: Vec<(usize, LexicalRange)>,
+    edits: OrdinaryBodyEdits,
+}
+
+impl PreparedOrdinaryRebuiltEdits {
+    #[doc(hidden)]
+    pub fn changed_children(&self) -> &[(usize, LexicalRange)] {
+        &self.changed
+    }
+
+    /// Correct only the paired allocations accepted at the rebuilt partition.
+    #[doc(hidden)]
+    pub fn apply(
+        self,
+        selected: &mut std::sync::Arc<Vec<u8>>,
+        model: &mut std::sync::Arc<CT_Document>,
+    ) -> bool {
+        if self.selected.as_ptr() != std::sync::Arc::as_ptr(selected)
+            || self.model.as_ptr() != std::sync::Arc::as_ptr(model)
+        {
+            return false;
+        }
+        drop(self.selected);
+        drop(self.model);
+        let (Some(selected), Some(model)) = (
+            std::sync::Arc::get_mut(selected),
+            std::sync::Arc::get_mut(model),
+        ) else {
+            return false;
+        };
+        let Some(carriers) = self.edits.prepare_model(selected, model) else {
+            return false;
+        };
+        OrdinaryBodyEdits::apply_model(model, &carriers);
+        self.edits.apply(selected);
+        true
+    }
+}
+
+enum OrdinaryWritePosition<'a> {
+    Plain(&'a std::cell::Cell<usize>),
+    Namespace(&'a std::sync::atomic::AtomicUsize),
+}
+
+impl OrdinaryWritePosition<'_> {
+    fn get(&self) -> usize {
+        match self {
+            Self::Plain(position) => position.get(),
+            Self::Namespace(position) => position.load(std::sync::atomic::Ordering::Relaxed),
+        }
+    }
+}
+
+pub(crate) struct OrdinaryBodyWrite<'a> {
+    position: OrdinaryWritePosition<'a>,
+    properties: Vec<(&'a crate::run_properties::CT_RPr, usize)>,
+    roles: &'a [(OrdinaryLexicalRole, usize)],
+    requested_section: Option<(&'a CT_SectPr, SectionReferenceOrder)>,
+    observed: std::cell::RefCell<OrdinaryBodyWriteState>,
+}
+
+#[derive(Default)]
+struct OrdinaryBodyWriteState {
+    values: Vec<Option<LexicalRange>>,
+    references: Vec<(bool, usize, LexicalRange)>,
+    failed: bool,
+}
+
+struct OrdinaryBodyOutput<'a> {
+    bytes: Vec<u8>,
+    position: &'a std::cell::Cell<usize>,
+}
+
+impl std::io::Write for OrdinaryBodyOutput<'_> {
+    fn write(&mut self, bytes: &[u8]) -> std::io::Result<usize> {
+        self.bytes.extend_from_slice(bytes);
+        self.position.set(self.bytes.len());
+        Ok(bytes.len())
+    }
+
+    fn flush(&mut self) -> std::io::Result<()> {
+        Ok(())
+    }
+}
+
+fn ordinary_lexical_property<'a>(
+    item: &'a BodyContent,
+    role: &OrdinaryLexicalRole,
+) -> Option<&'a crate::run_properties::CT_RPr> {
+    let paragraph = match (item, role.cell_paragraph) {
+        (BodyContent::Paragraph(paragraph), None) => paragraph.as_ref(),
+        (BodyContent::Table(table), Some([row, cell, child])) => {
+            let crate::table::CellContent::Paragraph(paragraph) =
+                table.rows.get(row)?.cells.get(cell)?.content.get(child)?
+            else {
+                return None;
+            };
+            paragraph
+        }
+        _ => return None,
+    };
+    match role.run {
+        Some(index) => paragraph.runs.get(index)?.properties.as_ref(),
+        None => paragraph.properties.as_ref()?.rpr.as_ref(),
+    }
+}
+
+fn ordinary_lexical_property_mut<'a>(
+    item: &'a mut BodyContent,
+    role: &OrdinaryLexicalRole,
+) -> Option<&'a mut crate::run_properties::CT_RPr> {
+    let paragraph = match (item, role.cell_paragraph) {
+        (BodyContent::Paragraph(paragraph), None) => paragraph.as_mut(),
+        (BodyContent::Table(table), Some([row, cell, child])) => {
+            let crate::table::CellContent::Paragraph(paragraph) = table
+                .rows
+                .get_mut(row)?
+                .cells
+                .get_mut(cell)?
+                .content
+                .get_mut(child)?
+            else {
+                return None;
+            };
+            paragraph
+        }
+        _ => return None,
+    };
+    match role.run {
+        Some(index) => paragraph.runs.get_mut(index)?.properties.as_mut(),
+        None => paragraph.properties.as_mut()?.rpr.as_mut(),
+    }
+}
+
+impl<'a> OrdinaryBodyWrite<'a> {
+    fn begin(
+        position: OrdinaryWritePosition<'a>,
+        item: &'a std::sync::Arc<BodyContent>,
+        opened: &'a OpenedBodyLexicals,
+    ) -> Option<Self> {
+        if !opened.owns(item) {
+            return None;
+        }
+        let mut properties = Vec::new();
+        properties.try_reserve(opened.values.len()).ok()?;
+        for (index, (role, authored)) in opened.values.iter().enumerate() {
+            let property = ordinary_lexical_property(item, role)?;
+            if !opened.input.contains(authored) || property.bold != Some(false) {
+                return None;
+            }
+            properties.push((property, index));
+        }
+        properties.sort_unstable_by_key(|&(property, _)| std::ptr::from_ref(property).addr());
+        if properties
+            .windows(2)
+            .any(|pair| std::ptr::eq(pair[0].0, pair[1].0))
+        {
+            return None;
+        }
+        let mut values = Vec::new();
+        values.try_reserve_exact(properties.len()).ok()?;
+        values.resize_with(properties.len(), || None);
+        let requested_section = if let Some((paragraph, order)) = opened.section {
+            let section = CT_Document::ordinary_sdt_paragraph_section(item, paragraph)?;
+            if !order.admits(section) {
+                return None;
+            }
+            Some((section, order))
+        } else {
+            None
+        };
+        Some(Self {
+            position,
+            properties,
+            roles: &opened.values,
+            requested_section,
+            observed: std::cell::RefCell::new(OrdinaryBodyWriteState {
+                values,
+                ..Default::default()
+            }),
+        })
+    }
+
+    pub(crate) fn value_begin(
+        &self,
+        property: &crate::run_properties::CT_RPr,
+    ) -> Option<(usize, usize)> {
+        if self.properties.is_empty() || self.observed.borrow().failed {
+            return None;
+        }
+        let address = std::ptr::from_ref(property).addr();
+        let index = self
+            .properties
+            .binary_search_by_key(&address, |&(target, _)| std::ptr::from_ref(target).addr())
+            .ok()?;
+        Some((self.properties[index].1, self.position.get()))
+    }
+
+    pub(crate) fn value_end(&self, start: Option<(usize, usize)>) {
+        if let Some((index, before)) = start {
+            let mut state = self.observed.borrow_mut();
+            if !state.failed {
+                let end = self.position.get();
+                if let Some(event @ None) = state.values.get_mut(index).filter(|_| before < end) {
+                    *event = Some(before..end);
+                    return;
+                }
+                state.failed = true;
+            }
+        }
+    }
+
+    fn section_begin(&self, section: &CT_SectPr) -> Option<usize> {
+        let (target, _) = self.requested_section?;
+        (!self.observed.borrow().failed && std::ptr::eq(target, section))
+            .then_some(self.position.get())
+    }
+
+    fn section_end(&self, start: Option<usize>, footer: bool, index: usize) {
+        if let Some(before) = start {
+            let mut state = self.observed.borrow_mut();
+            if !state.failed {
+                if before >= self.position.get() || state.references.try_reserve(1).is_err() {
+                    state.failed = true;
+                } else {
+                    state
+                        .references
+                        .push((footer, index, before..self.position.get()));
+                }
+            }
+        }
+    }
+
+    fn finish(self, bytes: &[u8]) -> Option<OrdinaryBodyWriteReceipt> {
+        let state = self.observed.into_inner();
+        if state.failed || state.values.len() != self.properties.len() {
+            return None;
+        }
+        let mut output = OrdinaryBodyWriteReceipt::default();
+        output.values.try_reserve(state.values.len()).ok()?;
+        for (index, event) in state.values.into_iter().enumerate() {
+            let event = event?;
+            let token = bytes.get(event.clone())?;
+            let mut reader = Reader::from_reader(token);
+            let Event::Empty(element) = reader.read_event().ok()? else {
+                return None;
+            };
+            if element.name().as_ref() != b"w:b" || reader.buffer_position() as usize != token.len()
+            {
+                return None;
+            }
+            // The ordinary writer emitted the canonical Word QName here.
+            // Unexpected output names stay in that writer's original bytes.
+            let mut val = None;
+            let mut carries_attributes = false;
+            for attribute in element.attributes() {
+                let attribute = attribute.ok()?;
+                if attribute.key.as_ref() == b"w:val" && attribute.value.as_ref() == b"false" {
+                    val = Some(attribute.value);
+                } else {
+                    carries_attributes = true;
+                }
+            }
+            let value = val?;
+            let offset = value.as_ptr().addr().checked_sub(token.as_ptr().addr())?;
+            let start = event.start.checked_add(offset)?;
+            output.values.push(start..start.checked_add(value.len())?);
+            if carries_attributes {
+                output.carriers.try_reserve(1).ok()?;
+                output.carriers.push(OrdinaryWrittenCarrier {
+                    role: self.roles.get(index)?.0.clone(),
+                    tag: event,
+                    value: offset,
+                });
+            }
+        }
+        if let Some((_, order)) = self.requested_section {
+            let mut desired = Vec::new();
+            desired.try_reserve(state.references.len()).ok()?;
+            let mut indices = [0, 0];
+            for footer in order.families() {
+                let index = &mut indices[usize::from(footer)];
+                let mut matches = state
+                    .references
+                    .iter()
+                    .filter(|(found, slot, _)| *found == footer && *slot == *index);
+                let (_, _, range) = matches.next()?;
+                if matches.next().is_some() {
+                    return None;
+                }
+                desired.push(range.clone());
+                *index += 1;
+            }
+            if desired.len() != state.references.len() {
+                return None;
+            }
+            let mut inversion = desired
+                .windows(2)
+                .enumerate()
+                .filter(|(_, group)| group[0].start > group[1].start);
+            if let Some((slot, pair)) = inversion.next() {
+                // The proved initial shape permits one adjacent rotation of
+                // reference events. Counts and coordinates are producer data.
+                if inversion.next().is_some() || pair[1].end != pair[0].start {
+                    return None;
+                }
+                let span = pair[1].start..pair[0].end;
+                let rotate = pair[1].len();
+                desired.swap(slot, slot + 1);
+                if desired
+                    .windows(2)
+                    .any(|group| group[0].end > group[1].start)
+                {
+                    return None;
+                }
+                output.section = Some((span, rotate));
+            }
+        }
+        Some(output)
+    }
 }
 
 /// Fixed, bounded observation of the accepted leading Empty references.
@@ -27363,7 +30997,7 @@ impl CT_SectPr {
         source_context: Option<&[(&str, &str)]>,
         emission: Option<&crate::text::FieldXmlEmission>,
     ) -> Result<()> {
-        self.write_xml_role_observed(writer, role, source_context, emission, None)
+        self.write_xml_role_observed(writer, role, source_context, emission, None, None)
     }
 
     pub(crate) fn write_xml_role_observed<W: std::io::Write>(
@@ -27373,6 +31007,7 @@ impl CT_SectPr {
         source_context: Option<&[(&str, &str)]>,
         emission: Option<&crate::text::FieldXmlEmission>,
         mut styles: Option<&mut crate::styles::StylesWriterObservation<'_>>,
+        lexical: Option<&OrdinaryBodyWrite<'_>>,
     ) -> Result<()> {
         let mut leaf_work = (Vec::new(), 0usize, 0usize, false);
         let mut leaf_failure = None;
@@ -27964,6 +31599,7 @@ impl CT_SectPr {
                                        index: usize,
                                        reference: &HdrFtrRef|
              -> Result<()> {
+                let lexical_start = lexical.and_then(|observer| observer.section_begin(self));
                 let name = if footer {
                     "footerReference"
                 } else {
@@ -27977,6 +31613,9 @@ impl CT_SectPr {
                 }
                 element.push_word(relationship_prefix, "id", reference.rel_id.as_str())?;
                 element.write(writer, true)?;
+                if let Some(observer) = lexical {
+                    observer.section_end(lexical_start, footer, index);
+                }
                 if let (Some(observer), Some(start)) = (styles.as_deref_mut(), styles_start) {
                     observer.layer.emitted(
                         crate::styles::StylesLayerFamily::Section,
@@ -30414,6 +34053,99 @@ impl CT_Body {
         );
     }
 
+    /// Place one real paragraph and move only live eligible opening receipts.
+    /// No edit history or changed-child proof survives this operation.
+    #[doc(hidden)]
+    pub fn insert_paragraph_with_ordinary_placements(
+        &mut self,
+        index: usize,
+        p: CT_P,
+        opened: &[OpenedBodyLexicals],
+        previous: Option<&OrdinaryBodyPlacements>,
+    ) -> Option<OrdinaryBodyPlacements> {
+        let placed = self.placements_after_edit(index, false, opened, previous);
+        self.insert_paragraph(index, p);
+        self.confirm_placements(placed)
+    }
+
+    /// Remove the real slot and retain only surviving opening receivers.
+    #[doc(hidden)]
+    pub fn remove_with_ordinary_placements(
+        &mut self,
+        index: usize,
+        opened: &[OpenedBodyLexicals],
+        previous: Option<&OrdinaryBodyPlacements>,
+    ) -> Option<OrdinaryBodyPlacements> {
+        if index >= self.content.len() {
+            return None;
+        }
+        let placed = self.placements_after_edit(index, true, opened, previous);
+        self.remove(index);
+        self.confirm_placements(placed)
+    }
+
+    fn placements_after_edit(
+        &self,
+        index: usize,
+        remove: bool,
+        opened: &[OpenedBodyLexicals],
+        previous: Option<&OrdinaryBodyPlacements>,
+    ) -> Option<Vec<OrdinaryBodyPlacedOwner>> {
+        let mut entries = Vec::new();
+        entries.try_reserve_exact(opened.len()).ok()?;
+        for opening in opened {
+            let current = if let Some(previous) = previous {
+                let Ok(at) = previous
+                    .0
+                    .binary_search_by_key(&opening.slot, |entry| entry.birth)
+                else {
+                    continue;
+                };
+                let entry = &previous.0[at];
+                if !entry.owner.ptr_eq(&opening.owner) {
+                    continue;
+                }
+                entry.current
+            } else {
+                opening.slot
+            };
+            if !self
+                .content
+                .get(current)
+                .is_some_and(|item| opening.owns(item))
+            {
+                continue;
+            }
+            let next = if remove {
+                if current == index {
+                    continue;
+                }
+                current.checked_sub(usize::from(current > index))?
+            } else {
+                current.checked_add(usize::from(current >= index))?
+            };
+            entries.push(OrdinaryBodyPlacedOwner {
+                birth: opening.slot,
+                current: next,
+                owner: opening.owner.clone(),
+            });
+        }
+        Some(entries)
+    }
+
+    fn confirm_placements(
+        &self,
+        placed: Option<Vec<OrdinaryBodyPlacedOwner>>,
+    ) -> Option<OrdinaryBodyPlacements> {
+        let mut entries = placed?;
+        entries.retain(|entry| {
+            self.content
+                .get(entry.current)
+                .is_some_and(|item| entry.owner.as_ptr() == std::sync::Arc::as_ptr(item))
+        });
+        (!entries.is_empty()).then_some(OrdinaryBodyPlacements(entries))
+    }
+
     /// Insert a table at the given index.
     ///
     /// Panics if `index > content_count()`.
@@ -30499,6 +34231,7 @@ impl CT_Body {
             .body_capture()
             .ok_or_else(|| OxmlError::InvalidValue(BODY_WORK_UNAVAILABLE.into()))?;
         let mut context = WordParseContext {
+            body_lexicals: None,
             namespace_read: None,
             cursor: Some(admitted.controls()),
             capture: Some(&capture),
@@ -30548,6 +34281,8 @@ impl CT_Body {
             ordinary,
             None,
             None,
+            None,
+            None,
         )
     }
 
@@ -30561,6 +34296,8 @@ impl CT_Body {
         mut ordinary: Option<&mut Vec<WordOrdinaryFact>>,
         mut read_output: Option<&mut ReturnedWordRead>,
         mut reference_order: Option<&mut Option<(usize, usize, SectionReferenceOrder)>>,
+        tab_positions: Option<&crate::borders::TabPositionFacts>,
+        mut tab_position_output: Option<&mut crate::borders::TabPositionFacts>,
     ) -> Result<Self> {
         let capture = context.as_ref().and_then(|context| context.capture);
         let mut pending_reads = Vec::new();
@@ -30586,6 +34323,18 @@ impl CT_Body {
 
         loop {
             let event_start = reader.buffer_position();
+            let lexical = context
+                .as_ref()
+                .and_then(|context| context.body_lexicals)
+                .filter(|lexical| {
+                    reader_input_origin(lexical.input, CursorReadPosition::from_slice(reader))
+                        .is_some()
+                });
+            if let Some(lexical) = lexical {
+                lexical.begin_child();
+            }
+            let original_slot = content.len();
+            let mut original_empty_bookmark = false;
             let namespace = context.as_ref().and_then(|context| context.namespace_read);
             let root_start = namespace.map(NamespaceReadCapture::root_count);
             match reader.read_event_into(&mut buf) {
@@ -30603,6 +34352,8 @@ impl CT_Body {
                                 .as_ref()
                                 .map(|_| crate::text::LegacyFormParagraphNames::default())
                         });
+                        let _lexical_role = lexical.and_then(|lexical| lexical.body(reader));
+                        let mut delimiters = None;
                         let paragraph = CT_P::from_xml_with_read_output(
                             reader,
                             &prefixes,
@@ -30612,6 +34363,11 @@ impl CT_Body {
                                 .map(crate::document::WordParseContext::paragraph_inputs),
                             crate::text::WordParagraphReadOutput {
                                 form_names: names.as_mut(),
+                                tab_positions,
+                                tab_position_output: tab_position_output.as_deref_mut(),
+                                delimiters: namespace
+                                    .is_some_and(NamespaceReadCapture::wants_ordinary_delimiters)
+                                    .then_some(&mut delimiters),
                                 ordinary: ordinary.as_ref().map(|_| &mut properties),
                                 extra_maps: read_output.as_ref().map(|_| &mut extras),
                                 text_facts: read_output.as_ref().map(|_| &mut texts),
@@ -30656,7 +34412,14 @@ impl CT_Body {
                             pending_reads.push((content.len(), maps));
                         }
                         if let (Some(capture), Some(first)) = (namespace, root_start) {
-                            capture.paragraph(reader, event_start, &paragraph, None);
+                            capture.paragraph(
+                                reader,
+                                event_start,
+                                false,
+                                delimiters,
+                                &paragraph,
+                                None,
+                            );
                             capture.complete_item(first, content.len());
                         }
                         content.push(BodyContent::Paragraph(Box::new(paragraph)));
@@ -30671,6 +34434,7 @@ impl CT_Body {
                                 ..Default::default()
                             }
                         });
+                        let _lexical_role = lexical.and_then(|lexical| lexical.body(reader));
                         let mut table =
                             CT_Tbl::from_xml_with_prefixes_and_owner_bindings_at_depth_and_maps(
                                 reader,
@@ -30809,7 +34573,7 @@ impl CT_Body {
                     if is_word_element(name.as_ref(), b"p", &prefixes) {
                         let paragraph = CT_P::from_empty_root(e, &prefixes)?;
                         if let (Some(capture), Some(first)) = (namespace, root_start) {
-                            capture.paragraph(reader, event_start, &paragraph, None);
+                            capture.paragraph(reader, event_start, true, None, &paragraph, None);
                             capture.complete_item(first, content.len());
                         }
                         content.push(BodyContent::Paragraph(Box::new(paragraph)));
@@ -30822,12 +34586,14 @@ impl CT_Body {
                             content.push(raw_section(capture_empty_element(e)?)?);
                         }
                     } else {
-                        content.push(BodyContent::RawXml(Box::new(
-                            crate::text::raw_with_external_bindings(
-                                &capture_empty_element(e)?,
-                                owner_bindings,
-                            )?,
-                        )));
+                        let raw = crate::text::raw_with_external_bindings(
+                            &capture_empty_element(e)?,
+                            owner_bindings,
+                        )?;
+                        original_empty_bookmark =
+                            is_word_element(name.as_ref(), b"bookmarkStart", &prefixes)
+                                || is_word_element(name.as_ref(), b"bookmarkEnd", &prefixes);
+                        content.push(BodyContent::RawXml(Box::new(raw)));
                     }
                 }
                 Ok(Event::End(ref e))
@@ -30841,6 +34607,16 @@ impl CT_Body {
                 }
                 Err(e) => return Err(e.into()),
                 _ => {}
+            }
+            if let Some(lexical) = lexical {
+                lexical.finish_child(
+                    reader,
+                    event_start,
+                    original_slot,
+                    content.len(),
+                    reference_order.as_deref().and_then(|order| *order),
+                    original_empty_bookmark,
+                );
             }
             buf.clear();
         }
@@ -30922,7 +34698,7 @@ impl CT_Body {
             None
         };
         let capture = capture.or(owned.as_ref());
-        self.write_marked_admitted(writer, (mode, mark), work, parent, capture, None)?;
+        self.write_marked_admitted(writer, (mode, mark), work, parent, capture, None, None)?;
         if let Some(owned) = owned {
             owned.finish()?;
         }
@@ -30931,6 +34707,10 @@ impl CT_Body {
 
     /// [`Self::write_marked`] for a caller that admitted this same unchanged
     /// body earlier in its own call, before any fallible step.
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "The admitted writer separately borrows placement, resource accounting, delivery and calculation state"
+    )]
     fn write_marked_admitted<W: std::io::Write>(
         &self,
         writer: &mut Writer<W>,
@@ -30939,6 +34719,7 @@ impl CT_Body {
         parent: Option<&crate::text::EmittedBindingSnapshot>,
         capture: Option<&ParseCaptureWork<'_>>,
         delivery: Option<&ParagraphRootDelivery<'_>>,
+        body_calculations: Option<&BodyCalculationSession>,
     ) -> Result<()> {
         let (mode, mark) = placement;
         let prepared = self
@@ -30967,6 +34748,7 @@ impl CT_Body {
                 .map(|(_, declarations)| declarations.as_slice()),
             destination: &destination,
             capture,
+            body_calculations,
         };
         self.write_contents_marked_admitted(writer, mode, mark, work, &context, delivery)?;
         writer.write_event(Event::End(BytesEnd::new("w:body")))?;
@@ -31121,6 +34903,7 @@ fn write_body_content<W: std::io::Write>(
         (WordBodyItemRef::Paragraph(p), None) => {
             let mut child_work =
                 crate::text::WordOperationWork::model_fields(p.writer_field_roots())?;
+            child_work.body_calculations = context.body_calculations.cloned();
             p.write_xml_core_in(
                 writer,
                 None,
@@ -31138,6 +34921,7 @@ fn write_body_content<W: std::io::Write>(
         (WordBodyItemRef::Table(t), None) => {
             let mut child_work =
                 crate::text::WordOperationWork::model_fields(t.writer_field_roots())?;
+            child_work.body_calculations = context.body_calculations.cloned();
             t.write_xml_role_in(
                 writer,
                 &crate::text::PropertyReplayContext {
@@ -31154,6 +34938,7 @@ fn write_body_content<W: std::io::Write>(
         (WordBodyItemRef::ContentControl(sdt), None) => {
             let mut child_work =
                 crate::text::WordOperationWork::model_fields(sdt.writer_field_roots())?;
+            child_work.body_calculations = context.body_calculations.cloned();
             sdt.write_xml_role_in(
                 writer,
                 &crate::text::PropertyReplayContext {
@@ -31354,9 +35139,156 @@ impl CT_Document {
     ) -> Result<(Self, Result<ParagraphSourceRoots>)> {
         let namespace = NamespaceTranscript::default();
         let observed = NamespaceReadCapture::new(xml, &namespace);
-        let document =
-            Self::read_with_paragraph_roots(xml, reference_order, Some(&observed), capture)?;
+        let document = Self::read_with_paragraph_roots(
+            xml,
+            reference_order,
+            Some(&observed),
+            capture,
+            None,
+            None,
+            None,
+        )?;
         Ok((document, observed.finish_roots()))
+    }
+
+    /// Complete the plain setter's optional correction inside its exact
+    /// original full read and independently returned namespace result.
+    #[doc(hidden)]
+    pub fn read_ordinary_retained_body<S>(
+        mut part: FrozenOrdinaryBodyPart<S>,
+        capture: Option<&ParseCaptureWork<'_>>,
+    ) -> Result<(Self, Result<ParagraphSourceRoots>, std::sync::Arc<Vec<u8>>)> {
+        let evidence = if capture.is_none() {
+            part.evidence
+                .as_deref()
+                .zip(part.copied.as_deref())
+                .and_then(|(images, copied)| {
+                    let edits = ordinary_part_edits(images, copied, &part.bytes)?;
+                    let mut surviving = Vec::new();
+                    surviving.try_reserve(copied.len()).ok()?;
+                    surviving.extend(
+                        copied
+                            .iter()
+                            .enumerate()
+                            .filter(|(_, child)| !child.range.is_empty())
+                            .map(|(slot, child)| (slot, child.range.clone())),
+                    );
+                    Some((surviving, edits))
+                })
+        } else {
+            None
+        };
+        if let Some((copied, edits)) = evidence
+            && let Some(bytes) = std::sync::Arc::get_mut(&mut part.bytes)
+        {
+            let (model, roots) =
+                Self::read_confirmed_ordinary_body(bytes, &copied, &edits, capture)?;
+            return Ok((model, roots, part.bytes));
+        }
+        let (model, roots) =
+            Self::from_xml_with_paragraph_source_roots(&part.bytes, None, capture)?;
+        Ok((model, roots, part.bytes))
+    }
+
+    fn read_confirmed_ordinary_body(
+        xml: &mut Vec<u8>,
+        copied: &[(usize, LexicalRange)],
+        edits: &OrdinaryBodyEdits,
+        capture: Option<&ParseCaptureWork<'_>>,
+    ) -> Result<(Self, Result<ParagraphSourceRoots>)> {
+        let (mut model, roots, observed) = Self::read_with_ordinary_body_observation(
+            xml,
+            None,
+            capture,
+            true,
+            OrdinaryBodyReadMode::ConfirmCopied(copied),
+        )?;
+        let mut roots = roots.expect("requested original namespace result");
+        if let Ok(OrdinaryBodyReadReceipt::Confirmed(rows)) = observed
+            && let Ok(roots) = &mut roots
+            && rows.len() == copied.len()
+            && rows.iter().zip(copied).all(|(actual, (slot, range))| {
+                model
+                    .body
+                    .content
+                    .get(*slot)
+                    .is_some_and(|owner| actual.matches(*slot, range, owner))
+            })
+            && edits
+                .values
+                .iter()
+                .chain(edits.section.iter().map(|(span, _)| span))
+                .all(|edit| {
+                    let candidate = copied.partition_point(|(_, child)| child.end <= edit.start);
+                    copied.get(candidate).is_some_and(|(_, child)| {
+                        child.start <= edit.start && edit.end <= child.end
+                    })
+                })
+        {
+            let _ = edits.apply_to_retained_read(xml, &mut model, roots);
+        }
+        Ok((model, roots))
+    }
+
+    #[doc(hidden)]
+    #[expect(
+        clippy::type_complexity,
+        reason = "The ordinary model, namespace roots and optional lexical facts have independent outcomes"
+    )]
+    pub fn read_ordinary_open(
+        xml: &[u8],
+        reference_order: Option<&mut Option<(usize, usize, SectionReferenceOrder)>>,
+        capture: Option<&ParseCaptureWork<'_>>,
+        want_namespace_roots: bool,
+    ) -> Result<(
+        Self,
+        Option<Result<ParagraphSourceRoots>>,
+        Result<Vec<OpenedBodyLexicals>>,
+    )> {
+        let (model, roots, observed) = Self::read_with_ordinary_body_observation(
+            xml,
+            reference_order,
+            capture,
+            want_namespace_roots,
+            OrdinaryBodyReadMode::Open,
+        )?;
+        let opened = observed.and_then(|receipt| match receipt {
+            OrdinaryBodyReadReceipt::Opened(children) => Ok(children),
+            OrdinaryBodyReadReceipt::Confirmed(_) => Err(unavailable_ordinary_body_observation()),
+        });
+        Ok((model, roots, opened))
+    }
+
+    fn read_with_ordinary_body_observation(
+        xml: &[u8],
+        reference_order: Option<&mut Option<(usize, usize, SectionReferenceOrder)>>,
+        capture: Option<&ParseCaptureWork<'_>>,
+        want_namespace_roots: bool,
+        mode: OrdinaryBodyReadMode<'_>,
+    ) -> Result<(
+        Self,
+        Option<Result<ParagraphSourceRoots>>,
+        Result<OrdinaryBodyReadReceipt>,
+    )> {
+        let binding = NamespaceTranscript::default();
+        let namespace = want_namespace_roots.then(|| {
+            let mut observer = NamespaceReadCapture::new(xml, &binding);
+            observer.ordinary_delimiters = matches!(mode, OrdinaryBodyReadMode::ConfirmCopied(_));
+            observer
+        });
+        let lexical = OrdinaryBodyRead::new(xml, mode);
+        let model = Self::read_with_paragraph_roots(
+            xml,
+            reference_order,
+            namespace.as_ref(),
+            capture,
+            Some(&lexical),
+            None,
+            None,
+        )?;
+        let namespace = namespace.map(NamespaceReadCapture::finish_roots);
+        let receipt = lexical.finish(&model);
+        Ok((model, namespace, receipt))
     }
 
     /// Ordinary package opening only. The path coordinates identify an accepted
@@ -31381,7 +35313,26 @@ impl CT_Document {
         reference_order: Option<&mut Option<(usize, usize, SectionReferenceOrder)>>,
         capture: Option<&ParseCaptureWork<'_>>,
     ) -> Result<Self> {
-        Self::read_with_paragraph_roots(xml, reference_order, None, capture)
+        Self::read_with_paragraph_roots(xml, reference_order, None, capture, None, None, None)
+    }
+
+    /// Read the document and retain reached successful direct Body tab positions.
+    #[doc(hidden)]
+    pub fn from_xml_with_tab_position_facts(
+        xml: &[u8],
+        offered: Option<&crate::borders::TabPositionFacts>,
+    ) -> Result<(Self, crate::borders::TabPositionFacts)> {
+        let mut pending = crate::borders::TabPositionFacts::empty();
+        let document = Self::read_with_paragraph_roots(
+            xml,
+            None,
+            None,
+            None,
+            None,
+            offered,
+            Some(&mut pending),
+        )?;
+        Ok((document, pending))
     }
 
     fn read_with_paragraph_roots(
@@ -31389,6 +35340,9 @@ impl CT_Document {
         reference_order: Option<&mut Option<(usize, usize, SectionReferenceOrder)>>,
         namespace: Option<&NamespaceReadCapture<'_>>,
         capture: Option<&ParseCaptureWork<'_>>,
+        lexical: Option<&OrdinaryBodyRead<'_>>,
+        tab_positions: Option<&crate::borders::TabPositionFacts>,
+        tab_position_output: Option<&mut crate::borders::TabPositionFacts>,
     ) -> Result<Self> {
         #[cfg(debug_assertions)]
         let observation_row = 0;
@@ -31404,6 +35358,9 @@ impl CT_Document {
                 reference_order,
                 namespace,
                 capture,
+                lexical,
+                tab_positions,
+                tab_position_output,
             )
         })();
         #[cfg(debug_assertions)]
@@ -31417,9 +35374,15 @@ impl CT_Document {
         origins: Option<ScopedDocumentInput>,
         capture: Option<&ParseCaptureWork<'_>>,
     ) -> Result<Self> {
-        Self::from_xml_admitted_with_properties(xml, admitted, origins, None, None, None, capture)
+        Self::from_xml_admitted_with_properties(
+            xml, admitted, origins, None, None, None, capture, None, None, None,
+        )
     }
 
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "Optional source and numeric facts have independent input and output ownership"
+    )]
     fn from_xml_admitted_with_properties(
         xml: &[u8],
         admitted: AdmittedWordSource,
@@ -31428,6 +35391,9 @@ impl CT_Document {
         mut reference_order: Option<&mut Option<(usize, usize, SectionReferenceOrder)>>,
         namespace: Option<&NamespaceReadCapture<'_>>,
         inherited_capture: Option<&ParseCaptureWork<'_>>,
+        lexical: Option<&OrdinaryBodyRead<'_>>,
+        tab_positions: Option<&crate::borders::TabPositionFacts>,
+        mut tab_position_output: Option<&mut crate::borders::TabPositionFacts>,
     ) -> Result<Self> {
         #[cfg(debug_assertions)]
         let observation_row = 1;
@@ -31455,6 +35421,7 @@ impl CT_Document {
                 );
             }
             let mut parse_context = WordParseContext {
+                body_lexicals: lexical,
                 namespace_read: namespace,
                 cursor: Some(control_facts),
                 capture: Some(capture),
@@ -31551,6 +35518,8 @@ impl CT_Document {
                                 property_output.as_ref().map(|_| &mut pending_properties),
                                 reads.as_deref_mut(),
                                 reference_order.as_ref().map(|_| &mut selected_order),
+                                tab_positions,
+                                tab_position_output.as_deref_mut(),
                             )?;
                             parsed_body.root_attributes = pending_root_attributes;
                             body = Some(parsed_body);
@@ -31693,7 +35662,7 @@ impl CT_Document {
     pub fn to_xml_with_body_spans(
         &self,
     ) -> Result<(Vec<u8>, std::ops::Range<usize>, Vec<std::ops::Range<usize>>)> {
-        self.to_xml_with_body_spans_in(None)
+        self.to_xml_with_body_spans_in(None, None)
     }
 
     #[doc(hidden)]
@@ -31702,17 +35671,25 @@ impl CT_Document {
         &self,
         capture: &ParseCaptureWork<'_>,
     ) -> Result<(Vec<u8>, std::ops::Range<usize>, Vec<std::ops::Range<usize>>)> {
-        self.to_xml_with_body_spans_in(Some(capture))
+        self.to_xml_with_body_spans_in(Some(capture), None)
     }
 
     #[allow(clippy::type_complexity)] // Existing bytes and physical span tuple.
     fn to_xml_with_body_spans_in(
         &self,
         capture: Option<&ParseCaptureWork<'_>>,
+        body_calculations: Option<&BodyCalculationSession>,
     ) -> Result<(Vec<u8>, std::ops::Range<usize>, Vec<std::ops::Range<usize>>)> {
         let mut marks = Vec::with_capacity(self.body.content.len() + 2);
         let xml = self
-            .write_part(PartWrite::Whole, Some(&mut marks), capture)?
+            .write_part_with_delivery(
+                PartWrite::Whole,
+                Some(&mut marks),
+                capture,
+                None,
+                None,
+                body_calculations,
+            )?
             .0;
         // A `w14` declaration added to the root moves everything after it.
         let shift = xml.len() - marks.pop().unwrap_or(xml.len());
@@ -31734,7 +35711,7 @@ impl CT_Document {
         marks: Option<&mut Vec<usize>>,
         capture: Option<&ParseCaptureWork<'_>>,
     ) -> Result<(Vec<u8>, Option<Vec<u8>>)> {
-        self.write_part_with_delivery(mode, marks, capture, None)
+        self.write_part_with_delivery(mode, marks, capture, None, None, None)
     }
 
     fn write_part_with_delivery(
@@ -31743,21 +35720,44 @@ impl CT_Document {
         mut marks: Option<&mut Vec<usize>>,
         capture: Option<&ParseCaptureWork<'_>>,
         delivery: Option<&ParagraphRootDelivery<'_>>,
+        mut root_open: Option<&mut Option<LexicalRange>>,
+        body_calculations: Option<&BodyCalculationSession>,
     ) -> Result<(Vec<u8>, Option<Vec<u8>>)> {
         #[cfg(debug_assertions)]
         let observation_row = usize::from(mode == PartWrite::Frame) * 2
             + usize::from(DOCUMENT_WRITER_PAUSED.with(std::cell::Cell::get));
         #[cfg(debug_assertions)]
         let observation = enter_document_writer(observation_row, 0);
+        #[cfg(debug_assertions)]
+        let kernel_unit = (mode == PartWrite::Whole && delivery.is_none())
+            .then_some(2 + usize::from(marks.is_some()));
         let result = (|| {
             let mut writer = Writer::new(Vec::new());
             let mut frame_at = None;
-            let owned_capture = self.write_part_contents_with_delivery(
+            let observe_root = root_open.is_some();
+            let mut word_body = false;
+            let mut open_start = 0;
+            let mut root_mark = |writer: &Writer<Vec<u8>>, opening_finished: bool| {
+                let at = writer.get_ref().len();
+                if opening_finished {
+                    if let Some(output) = root_open.as_deref_mut() {
+                        *output = Some(open_start..at);
+                    }
+                } else {
+                    open_start = at;
+                }
+            };
+            let written = self.write_part_contents_with_delivery(
                 &mut writer,
                 mode,
                 &mut |writer| {
                     if mode == PartWrite::Frame {
                         frame_at = Some(writer.get_ref().len());
+                        if observe_root {
+                            word_body = crate::text::emitted_bindings()
+                                .namespace_for_parts("w", "")
+                                == Some(W_NS);
+                        }
                     } else if let Some(marks) = marks.as_deref_mut() {
                         marks.push(writer.get_ref().len());
                     }
@@ -31765,9 +35765,21 @@ impl CT_Document {
                 None,
                 capture,
                 delivery,
-            )?;
+                observe_root.then_some(&mut root_mark as &mut dyn FnMut(&Writer<Vec<u8>>, bool)),
+                body_calculations,
+            );
+            #[cfg(debug_assertions)]
+            if let Some(unit) = kernel_unit
+                && written.is_err()
+            {
+                note_body_kernel_unit(unit + 4, writer.get_ref().len());
+            }
+            let owned_capture = written?;
             if let Some(marks) = marks {
                 marks.push(writer.get_ref().len());
+            }
+            if !word_body && let Some(output) = root_open {
+                *output = None;
             }
             let mut xml = writer.into_inner();
             if mode == PartWrite::Frame {
@@ -31782,16 +35794,24 @@ impl CT_Document {
                 }
                 return Ok((xml, Some(tail)));
             }
-            if let Some(parent) = capture.or(owned_capture.as_ref()) {
-                crate::text::declare_w14_on_part_root_with_body_work(&mut xml, parent)?;
-            } else {
-                declare_w14_on_part_root(&mut xml)?;
+            let finalized: Result<()> = (|| {
+                if let Some(parent) = capture.or(owned_capture.as_ref()) {
+                    crate::text::declare_w14_on_part_root_with_body_work(&mut xml, parent)?;
+                } else {
+                    declare_w14_on_part_root(&mut xml)?;
+                }
+                if let Some(owned) = owned_capture {
+                    owned.finish()?;
+                } else if let Some(parent) = capture {
+                    parent.admit_namespace(0)?;
+                }
+                Ok(())
+            })();
+            #[cfg(debug_assertions)]
+            if let Some(unit) = kernel_unit {
+                note_body_kernel_unit(unit + 4 * usize::from(finalized.is_err()), xml.len());
             }
-            if let Some(owned) = owned_capture {
-                owned.finish()?;
-            } else if let Some(parent) = capture {
-                parent.admit_namespace(0)?;
-            }
+            finalized?;
             Ok((xml, None))
         })();
         #[cfg(debug_assertions)]
@@ -31807,9 +35827,13 @@ impl CT_Document {
         work: Option<&mut crate::text::WordOperationWork>,
         capture: Option<&ParseCaptureWork<'_>>,
     ) -> Result<Option<ParseCaptureWork<'static>>> {
-        self.write_part_contents_with_delivery(writer, mode, mark, work, capture, None)
+        self.write_part_contents_with_delivery(writer, mode, mark, work, capture, None, None, None)
     }
 
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "The real writer keeps its child mark, root mark and independent delivery state explicit"
+    )]
     fn write_part_contents_with_delivery<W: std::io::Write>(
         &self,
         writer: &mut Writer<W>,
@@ -31818,6 +35842,8 @@ impl CT_Document {
         work: Option<&mut crate::text::WordOperationWork>,
         capture: Option<&ParseCaptureWork<'_>>,
         delivery: Option<&ParagraphRootDelivery<'_>>,
+        mut root_mark: Option<PartWriteRootMark<'_, W>>,
+        body_calculations: Option<&BodyCalculationSession>,
     ) -> Result<Option<ParseCaptureWork<'static>>> {
         #[cfg(debug_assertions)]
         let observation_row = 4
@@ -31839,7 +35865,13 @@ impl CT_Document {
                 Some("UTF-8"),
                 Some("yes"),
             )))?;
+            if let Some(mark) = root_mark.as_mut() {
+                mark(writer, false);
+            }
             writer.write_event(Event::Start(self.root_start()))?;
+            if let Some(mark) = root_mark {
+                mark(writer, true);
+            }
             if let Some(bg) = &self.background_xml {
                 writer.get_mut().write_all(bg)?;
             }
@@ -31855,6 +35887,7 @@ impl CT_Document {
                 Some(&parent),
                 capture,
                 delivery,
+                body_calculations,
             )?;
             writer.write_event(Event::End(BytesEnd::new("w:document")))?;
             Ok(owned_capture)
@@ -31888,6 +35921,33 @@ impl CT_Document {
         let (head, tail) = self.write_part(PartWrite::Frame, None, capture)?;
         tail.map(|tail| (head, tail))
             .ok_or_else(|| OxmlError::InvalidValue("frame tail was not written".to_owned()))
+    }
+
+    /// The actual ordinary frame output and its exact document opening.
+    #[doc(hidden)]
+    pub fn write_ordinary_frame(
+        &self,
+        capture: Option<&ParseCaptureWork<'_>>,
+    ) -> Result<OrdinaryBodyFrame> {
+        let mut root_open = None;
+        let (head, tail) = self.write_part_with_delivery(
+            PartWrite::Frame,
+            None,
+            capture,
+            None,
+            Some(&mut root_open),
+            None,
+        )?;
+        let tail =
+            tail.ok_or_else(|| OxmlError::InvalidValue("frame tail was not written".into()))?;
+        if self.background_xml.is_some() || !self.background_extra_xml.is_empty() {
+            root_open = None;
+        }
+        Ok(OrdinaryBodyFrame {
+            head,
+            tail,
+            root_open,
+        })
     }
 
     /// The exact immediate section of the accepted ordinary body control.
@@ -31936,8 +35996,35 @@ impl CT_Document {
             WordBodyItemWork::Ordinary,
             capture,
             None,
+            None,
         )?;
         Ok(writer.into_inner())
+    }
+
+    /// Observe the existing selected ordered section writer. The final bytes
+    /// already use the authored order, so its receipt must request no rotation.
+    #[doc(hidden)]
+    pub fn ordinary_sdt_body_item_with_lexicals(
+        &self,
+        item: &std::sync::Arc<BodyContent>,
+        paragraph: usize,
+        order: SectionReferenceOrder,
+        opened: &OpenedBodyLexicals,
+    ) -> Result<OrdinaryBodyItem> {
+        let scope = Self::ordinary_sdt_paragraph_section(item, paragraph)
+            .filter(|section| order.admits(section))
+            .map(|section| OrdinarySectionReferenceWrite::enter(section, order));
+        let mut output = self.body_item_with_ordinary_lexicals(item, opened, None)?;
+        if scope.is_none()
+            || opened.section != Some((paragraph, order))
+            || output
+                .evidence
+                .as_ref()
+                .is_some_and(|receipt| receipt.section.is_some())
+        {
+            output.evidence = None;
+        }
+        Ok(output)
     }
 
     /// Serialize the complete ordinary part with the same selected section.
@@ -31996,8 +36083,54 @@ impl CT_Document {
             WordBodyItemWork::Ordinary,
             Some(capture),
             None,
+            None,
         )?;
         Ok(writer.into_inner())
+    }
+
+    #[doc(hidden)]
+    pub fn body_item_with_ordinary_lexicals(
+        &self,
+        item: &std::sync::Arc<BodyContent>,
+        opened: &OpenedBodyLexicals,
+        capture: Option<&ParseCaptureWork<'_>>,
+    ) -> Result<OrdinaryBodyItem> {
+        let position = std::cell::Cell::new(0);
+        let lexical = capture
+            .is_none()
+            .then(|| {
+                OrdinaryBodyWrite::begin(OrdinaryWritePosition::Plain(&position), item, opened)
+            })
+            .flatten();
+        let mut delivery = ParagraphRootDelivery::new();
+        delivery.ordinary_lexicals = lexical.as_ref();
+        let mut writer = Writer::new(OrdinaryBodyOutput {
+            bytes: Vec::new(),
+            position: &position,
+        });
+        self.write_body_item_in(
+            item.as_ref().into(),
+            &[],
+            &mut writer,
+            WordBodyItemWork::Ordinary,
+            capture,
+            lexical.as_ref().map(|_| &delivery),
+            None,
+        )?;
+        let bytes = writer.into_inner().bytes;
+        let evidence = lexical
+            .and_then(|lexical| lexical.finish(&bytes))
+            .filter(|_| {
+                !opened.original_empty_bookmark
+                    || matches!(item.as_ref(), BodyContent::RawXml(raw) if raw.as_slice() == bytes)
+            })
+            .map(std::sync::Arc::new);
+        Ok(OrdinaryBodyItem {
+            bytes,
+            source_slot: opened.slot,
+            owner: opened.owner.clone(),
+            evidence,
+        })
     }
 
     /// Serialize an item under this writer's original part root and actual
@@ -32009,15 +36142,28 @@ impl CT_Document {
         item: &BodyContent,
         ancestors: &[&[(String, String)]],
     ) -> Result<Vec<u8>> {
+        self.write_canonical_body_item(item, ancestors, None)
+    }
+
+    fn write_canonical_body_item(
+        &self,
+        item: &BodyContent,
+        ancestors: &[&[(String, String)]],
+        calculations: Option<&BodyCalculationSession>,
+    ) -> Result<Vec<u8>> {
         let mut writer = Writer::new(Vec::new());
-        self.write_body_item_in(
+        let result = self.write_body_item_in(
             item.into(),
             ancestors,
             &mut writer,
             WordBodyItemWork::Ordinary,
             None,
             None,
-        )?;
+            calculations,
+        );
+        #[cfg(debug_assertions)]
+        note_body_kernel_unit(4 * usize::from(result.is_err()), writer.get_ref().len());
+        result?;
         Ok(writer.into_inner())
     }
 
@@ -32037,6 +36183,7 @@ impl CT_Document {
             &mut writer,
             WordBodyItemWork::Ordinary,
             Some(capture),
+            None,
             None,
         )?;
         Ok(writer.into_inner())
@@ -32062,6 +36209,7 @@ impl CT_Document {
             work,
             begin,
             Some(capture),
+            None,
             None,
         )
         .map(|(bytes, _)| bytes)
@@ -32094,13 +36242,17 @@ impl CT_Document {
             true,
             None,
             Some(&delivery),
+            None,
         )?;
         delivery.finish(bytes.as_bytes().len())?;
         Ok(ParagraphRootPublication {
             frame: self,
             ancestors,
             work,
-            conservative: bytes.into_bytes(),
+            conservative: ConservativeParagraphBytes {
+                bytes: bytes.into_bytes(),
+                raw_copy: None,
+            },
             mode: ParagraphSessionMode::Singular(target),
             direct_properties: properties,
         })
@@ -32171,6 +36323,9 @@ impl CT_Document {
                 valid = false;
             }
         }
+        if valid && let BodyContent::Paragraph(paragraph) = item {
+            delivery.ordinary_raw_paragraph = Some(paragraph);
+        }
         let (bytes, links) = self.write_root_session(
             item.into(),
             ancestors,
@@ -32179,8 +36334,10 @@ impl CT_Document {
             true,
             Some(capture),
             Some(&delivery),
+            None,
         )?;
         capture.check_refusal()?;
+        let conservative_raw = delivery.ordinary_raw_copy.get();
         let ranges = delivery.finish(bytes.as_bytes().len())?;
         if !valid {
             return Err(OxmlError::InvalidValue(
@@ -32258,18 +36415,24 @@ impl CT_Document {
                 recorded.range,
             ));
         }
+        let conservative_namespace_clear =
+            bytes.namespace.pending.is_none() && bytes.namespace.occurrences.is_empty();
         Ok((
             ParagraphRootPublication {
                 frame: self,
                 ancestors,
                 work,
-                conservative: bytes.into_bytes(),
+                conservative: ConservativeParagraphBytes {
+                    bytes: bytes.into_bytes(),
+                    raw_copy: conservative_raw,
+                },
                 direct_properties: None,
                 mode: ParagraphSessionMode::Grouped {
                     item,
                     rows,
                     capture,
                     attempt,
+                    conservative_namespace_clear,
                 },
             },
             paragraphs,
@@ -32287,12 +36450,13 @@ impl CT_Document {
         begin: bool,
         capture: Option<&ParseCaptureWork<'_>>,
         delivery: Option<&ParagraphRootDelivery<'_>>,
+        lexical_position: Option<std::sync::Arc<std::sync::atomic::AtomicUsize>>,
     ) -> Result<(
         WordNamespacePublicationBytes,
         crate::text::WrittenNamespaceOwners,
     )> {
         let mut writer = Writer::new(work.model_source_output());
-        work.begin_namespace_item_output(&mut writer, !begin);
+        work.begin_namespace_item_output_at(&mut writer, !begin, lexical_position);
         if let Some((current, rows)) = roots {
             for row in rows {
                 if let Some(target) = row.target(current) {
@@ -32306,14 +36470,25 @@ impl CT_Document {
         } else {
             WordBodyItemWork::Inherited(work)
         };
-        let result =
-            self.write_body_item_in(item, ancestors, &mut writer, source, capture, delivery);
+        let result = self.write_body_item_in(
+            item,
+            ancestors,
+            &mut writer,
+            source,
+            capture,
+            delivery,
+            None,
+        );
         let (namespace, links) = work.finish_namespace_emission();
         result?;
         let (bytes, _, _) = writer.into_inner().into_word_parts();
         Ok((namespace.with_bytes(bytes), links))
     }
 
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "The substantive writer borrows the actual item, ancestors, resource work and optional fact owner"
+    )]
     fn write_body_item_in<W: std::io::Write>(
         &self,
         item: WordBodyItemRef<'_>,
@@ -32322,223 +36497,239 @@ impl CT_Document {
         work: WordBodyItemWork<'_>,
         capture: Option<&ParseCaptureWork<'_>>,
         delivery: Option<&crate::document::ParagraphRootDelivery<'_>>,
+        body_calculations: Option<&BodyCalculationSession>,
     ) -> Result<()> {
-        // Census all borrowed input before the first owned frame copy. Ancestor
-        // frames, the reconstructed writer-time root and the item's own source
-        // bytes share one envelope, so a frame never receives a fresh
-        // allowance after its guard copy.
-        let mut ancestor_work = 0usize;
-        let mut scope_bytes = 0usize;
-        for frame in ancestors {
-            ancestor_work = ancestor_work
-                .checked_add(crate::text::retained_binding_work(0, frame, 0)?)
+        #[cfg(debug_assertions)]
+        let observation = enter_body_kernel_work(0);
+        let written = (|| {
+            // Census all borrowed input before the first owned frame copy. Ancestor
+            // frames, the reconstructed writer-time root and the item's own source
+            // bytes share one envelope, so a frame never receives a fresh
+            // allowance after its guard copy.
+            let mut ancestor_work = 0usize;
+            let mut scope_bytes = 0usize;
+            for frame in ancestors {
+                ancestor_work = ancestor_work
+                    .checked_add(crate::text::retained_binding_work(0, frame, 0)?)
+                    .ok_or_else(|| {
+                        OxmlError::InvalidValue("ancestor declaration work overflow".into())
+                    })?;
+                for (prefix, namespace) in frame.iter() {
+                    scope_bytes = scope_bytes
+                        .checked_add(prefix.len())
+                        .and_then(|bytes| bytes.checked_add(namespace.len()))
+                        .ok_or_else(|| {
+                            OxmlError::InvalidValue("ancestor declaration scope overflow".into())
+                        })?;
+                }
+            }
+            let root_declarations =
+                crate::text::raw_namespace_declarations(&self.root_start(), None)?;
+            let root_work = crate::text::retained_binding_work(0, &root_declarations, 0)?;
+            for (prefix, namespace) in &root_declarations {
+                scope_bytes = scope_bytes
+                    .checked_add(prefix.len())
+                    .and_then(|bytes| bytes.checked_add(namespace.len()))
+                    .ok_or_else(|| {
+                        OxmlError::InvalidValue("ancestor declaration scope overflow".into())
+                    })?;
+            }
+            let prepared = self
+                .body
+                .root_attributes
+                .as_deref()
+                .map(crate::text::RootAttributePlan::read_body_record)
+                .transpose()?;
+            let body_opening = if self.body.root_attributes.is_some() {
+                let parent = crate::text::EmittedBindingSnapshot::from_root_declarations(
+                    root_declarations.clone(),
+                    ROOT_R_BINDING | ROOT_MC_BINDING | ROOT_WP_BINDING,
+                    true,
+                );
+                let body_start = self.body.root_start(
+                    prepared.as_ref().map(|(plan, _)| plan),
+                    crate::text::XmlWriteRole::Publication,
+                    Some(&parent),
+                    None,
+                    capture,
+                )?;
+                let declarations =
+                    crate::text::raw_namespace_declarations(body_start.element(), None)?;
+                Some((body_start, declarations))
+            } else {
+                None
+            };
+            let mut body_work = 0usize;
+            if let Some((_, declarations)) = &body_opening {
+                body_work = crate::text::retained_binding_work(0, declarations, 0)?;
+                for (prefix, namespace) in declarations {
+                    scope_bytes = scope_bytes
+                        .checked_add(prefix.len())
+                        .and_then(|bytes| bytes.checked_add(namespace.len()))
+                        .ok_or_else(|| {
+                            OxmlError::InvalidValue("ancestor declaration scope overflow".into())
+                        })?;
+                }
+            }
+            let item_bytes = match item {
+                WordBodyItemRef::Paragraph(paragraph) => {
+                    paragraph.retained_paragraph_source_bytes()?
+                }
+                WordBodyItemRef::Table(_)
+                | WordBodyItemRef::ContentControl(_)
+                | WordBodyItemRef::RawXml(_) => 0,
+            };
+            let allowance = crate::text::retained_source_envelope(scope_bytes, item_bytes)?;
+            let needed = ancestor_work
+                .checked_add(root_work)
+                .and_then(|work| work.checked_add(body_work))
+                .and_then(|work| work.checked_add(item_bytes))
                 .ok_or_else(|| {
                     OxmlError::InvalidValue("ancestor declaration work overflow".into())
                 })?;
-            for (prefix, namespace) in frame.iter() {
-                scope_bytes = scope_bytes
-                    .checked_add(prefix.len())
-                    .and_then(|bytes| bytes.checked_add(namespace.len()))
-                    .ok_or_else(|| {
-                        OxmlError::InvalidValue("ancestor declaration scope overflow".into())
-                    })?;
+            if needed > allowance {
+                return Err(OxmlError::InvalidValue(
+                    "ancestor source frame work exceeds admitted source work".into(),
+                ));
             }
-        }
-        let root_declarations = crate::text::raw_namespace_declarations(&self.root_start(), None)?;
-        let root_work = crate::text::retained_binding_work(0, &root_declarations, 0)?;
-        for (prefix, namespace) in &root_declarations {
-            scope_bytes = scope_bytes
-                .checked_add(prefix.len())
-                .and_then(|bytes| bytes.checked_add(namespace.len()))
-                .ok_or_else(|| {
-                    OxmlError::InvalidValue("ancestor declaration scope overflow".into())
-                })?;
-        }
-        let prepared = self
-            .body
-            .root_attributes
-            .as_deref()
-            .map(crate::text::RootAttributePlan::read_body_record)
-            .transpose()?;
-        let body_opening = if self.body.root_attributes.is_some() {
-            let parent = crate::text::EmittedBindingSnapshot::from_root_declarations(
-                root_declarations.clone(),
-                ROOT_R_BINDING | ROOT_MC_BINDING | ROOT_WP_BINDING,
-                true,
-            );
-            let body_start = self.body.root_start(
-                prepared.as_ref().map(|(plan, _)| plan),
-                crate::text::XmlWriteRole::Publication,
-                Some(&parent),
-                None,
-                capture,
-            )?;
-            let declarations = crate::text::raw_namespace_declarations(body_start.element(), None)?;
-            Some((body_start, declarations))
-        } else {
-            None
-        };
-        let mut body_work = 0usize;
-        if let Some((_, declarations)) = &body_opening {
-            body_work = crate::text::retained_binding_work(0, declarations, 0)?;
-            for (prefix, namespace) in declarations {
-                scope_bytes = scope_bytes
-                    .checked_add(prefix.len())
-                    .and_then(|bytes| bytes.checked_add(namespace.len()))
-                    .ok_or_else(|| {
-                        OxmlError::InvalidValue("ancestor declaration scope overflow".into())
-                    })?;
+            match item {
+                WordBodyItemRef::Paragraph(paragraph) => {
+                    admit_word_model(WordOwner::Paragraph(paragraph))?;
+                }
+                WordBodyItemRef::Table(table) => admit_word_model(WordOwner::Table(table))?,
+                WordBodyItemRef::ContentControl(control) => {
+                    admit_word_model(WordOwner::Control(control))?;
+                }
+                WordBodyItemRef::RawXml(_) => {}
             }
-        }
-        let item_bytes = match item {
-            WordBodyItemRef::Paragraph(paragraph) => paragraph.retained_paragraph_source_bytes()?,
-            WordBodyItemRef::Table(_)
-            | WordBodyItemRef::ContentControl(_)
-            | WordBodyItemRef::RawXml(_) => 0,
-        };
-        let allowance = crate::text::retained_source_envelope(scope_bytes, item_bytes)?;
-        let needed = ancestor_work
-            .checked_add(root_work)
-            .and_then(|work| work.checked_add(body_work))
-            .and_then(|work| work.checked_add(item_bytes))
-            .ok_or_else(|| OxmlError::InvalidValue("ancestor declaration work overflow".into()))?;
-        if needed > allowance {
-            return Err(OxmlError::InvalidValue(
-                "ancestor source frame work exceeds admitted source work".into(),
-            ));
-        }
-        match item {
-            WordBodyItemRef::Paragraph(paragraph) => {
-                admit_word_model(WordOwner::Paragraph(paragraph))?;
-            }
-            WordBodyItemRef::Table(table) => admit_word_model(WordOwner::Table(table))?,
-            WordBodyItemRef::ContentControl(control) => {
-                admit_word_model(WordOwner::Control(control))?;
-            }
-            WordBodyItemRef::RawXml(_) => {}
-        }
-        let mut work = match work {
-            WordBodyItemWork::Ordinary => None,
-            WordBodyItemWork::Inherited(work) => Some(work),
-            WordBodyItemWork::BeginPublication(work) => {
-                let roots = match item {
-                    WordBodyItemRef::Paragraph(paragraph) => paragraph.writer_field_roots(),
-                    WordBodyItemRef::Table(table) => table.writer_field_roots(),
-                    WordBodyItemRef::ContentControl(control) => control.writer_field_roots(),
-                    WordBodyItemRef::RawXml(_) => Vec::new(),
-                };
-                work.register_model_fields(roots)?;
-                Some(work)
-            }
-        };
-        let _binding_scope = self.root_binding_scope()?;
-        let _body_scope = body_opening
-            .as_ref()
-            .map(|(body_start, _)| {
-                crate::text::emitted_binding_scope(body_start.element(), false, false)
-            })
-            .transpose()?;
-        let mut ancestor_scopes = Vec::with_capacity(ancestors.len());
-        for frame in ancestors {
-            ancestor_scopes.push(crate::text::emitted_ancestor_scope(frame)?);
-        }
-        let destination = crate::text::emitted_bindings();
-        let context = crate::text::BodyPublicationContext {
-            original: prepared
+            let mut work = match work {
+                WordBodyItemWork::Ordinary => None,
+                WordBodyItemWork::Inherited(work) => Some(work),
+                WordBodyItemWork::BeginPublication(work) => {
+                    let roots = match item {
+                        WordBodyItemRef::Paragraph(paragraph) => paragraph.writer_field_roots(),
+                        WordBodyItemRef::Table(table) => table.writer_field_roots(),
+                        WordBodyItemRef::ContentControl(control) => control.writer_field_roots(),
+                        WordBodyItemRef::RawXml(_) => Vec::new(),
+                    };
+                    work.register_model_fields(roots)?;
+                    Some(work)
+                }
+            };
+            let _binding_scope = self.root_binding_scope()?;
+            let _body_scope = body_opening
                 .as_ref()
-                .map(|(_, declarations)| declarations.as_slice()),
-            destination: &destination,
-            capture,
-        };
-        let result = match item {
-            WordBodyItemRef::Paragraph(paragraph)
-                if paragraph_root_has_foreign_word(paragraph)? =>
-            {
-                // A fresh authored paragraph may keep a root-local foreign `w`
-                // binding while its own Word content uses an existing alias.
-                // Publication's canonical `w` would rebind that opaque root
-                // fact. Emit the paragraph in its actual consumer frame instead,
-                // so the foreign binding and QName-valued root attributes stay
-                // authoritative. The paragraph's own retained declarations are
-                // staged by `write_xml_core` after this ancestor frame.
-                //
-                // Decode the part root once, then borrow every inherited
-                // prefix and URI from its owner. Do not clone full URI strings
-                // per item; the approved D7 contract keeps these as borrowed
-                // source facts and bounded overlays.
-                let body_len = body_opening
-                    .as_ref()
-                    .map_or(0, |(_, declarations)| declarations.len());
-                let mut borrowed = Vec::with_capacity(
-                    root_declarations.len()
-                        + body_len
-                        + ancestors.iter().map(|frame| frame.len()).sum::<usize>(),
-                );
-                borrowed.extend(
-                    root_declarations
-                        .iter()
-                        .map(|(prefix, namespace)| (prefix.as_str(), namespace.as_str())),
-                );
-                if let Some((_, declarations)) = &prepared {
-                    borrowed.extend(
-                        declarations
-                            .iter()
-                            .map(|(prefix, namespace)| (prefix.as_str(), namespace.as_str())),
-                    );
-                }
-                for frame in ancestors {
-                    borrowed.extend(
-                        frame
-                            .iter()
-                            .map(|(prefix, namespace)| (prefix.as_str(), namespace.as_str())),
-                    );
-                }
-                if let Some(work) = work.as_deref_mut() {
-                    paragraph.write_xml_core_in(
-                        writer,
-                        None,
-                        &crate::text::PropertyReplayContext {
-                            role: crate::text::XmlWriteRole::Source,
-                            original: Some(&borrowed),
-                            foreign_word_namespace: None,
-                            emission: None,
-                            capture,
-                        },
-                        work,
-                        delivery,
-                    )
-                } else if let Some(capture) = capture {
-                    let mut word = crate::text::WordOperationWork::model_fields(
-                        paragraph.writer_field_roots(),
-                    )?;
-                    paragraph.write_xml_core_in(
-                        writer,
-                        None,
-                        &crate::text::PropertyReplayContext {
-                            role: crate::text::XmlWriteRole::Source,
-                            original: Some(&borrowed),
-                            foreign_word_namespace: None,
-                            emission: None,
-                            capture: Some(capture),
-                        },
-                        &mut word,
-                        delivery,
-                    )
-                } else {
-                    paragraph.write_xml_core(
-                        writer,
-                        None,
-                        crate::text::XmlWriteRole::Source,
-                        Some(&borrowed),
-                    )
-                }
+                .map(|(body_start, _)| {
+                    crate::text::emitted_binding_scope(body_start.element(), false, false)
+                })
+                .transpose()?;
+            let mut ancestor_scopes = Vec::with_capacity(ancestors.len());
+            for frame in ancestors {
+                ancestor_scopes.push(crate::text::emitted_ancestor_scope(frame)?);
             }
-            _ => write_body_content(item, writer, work, &context, delivery),
-        };
-        // Scoped overlays must restore in reverse installation order.
-        while ancestor_scopes.pop().is_some() {}
-        result?;
-        Ok(())
+            let destination = crate::text::emitted_bindings();
+            let context = crate::text::BodyPublicationContext {
+                original: prepared
+                    .as_ref()
+                    .map(|(_, declarations)| declarations.as_slice()),
+                destination: &destination,
+                capture,
+                body_calculations,
+            };
+            let result = match item {
+                WordBodyItemRef::Paragraph(paragraph)
+                    if paragraph_root_has_foreign_word(paragraph)? =>
+                {
+                    // A fresh authored paragraph may keep a root-local foreign `w`
+                    // binding while its own Word content uses an existing alias.
+                    // Publication's canonical `w` would rebind that opaque root
+                    // fact. Emit the paragraph in its actual consumer frame instead,
+                    // so the foreign binding and QName-valued root attributes stay
+                    // authoritative. The paragraph's own retained declarations are
+                    // staged by `write_xml_core` after this ancestor frame.
+                    //
+                    // Decode the part root once, then borrow every inherited
+                    // prefix and URI from its owner. Do not clone full URI strings
+                    // per item; the approved D7 contract keeps these as borrowed
+                    // source facts and bounded overlays.
+                    let body_len = body_opening
+                        .as_ref()
+                        .map_or(0, |(_, declarations)| declarations.len());
+                    let mut borrowed = Vec::with_capacity(
+                        root_declarations.len()
+                            + body_len
+                            + ancestors.iter().map(|frame| frame.len()).sum::<usize>(),
+                    );
+                    borrowed.extend(
+                        root_declarations
+                            .iter()
+                            .map(|(prefix, namespace)| (prefix.as_str(), namespace.as_str())),
+                    );
+                    if let Some((_, declarations)) = &prepared {
+                        borrowed.extend(
+                            declarations
+                                .iter()
+                                .map(|(prefix, namespace)| (prefix.as_str(), namespace.as_str())),
+                        );
+                    }
+                    for frame in ancestors {
+                        borrowed.extend(
+                            frame
+                                .iter()
+                                .map(|(prefix, namespace)| (prefix.as_str(), namespace.as_str())),
+                        );
+                    }
+                    if let Some(work) = work.as_deref_mut() {
+                        paragraph.write_xml_core_in(
+                            writer,
+                            None,
+                            &crate::text::PropertyReplayContext {
+                                role: crate::text::XmlWriteRole::Source,
+                                original: Some(&borrowed),
+                                foreign_word_namespace: None,
+                                emission: None,
+                                capture,
+                            },
+                            work,
+                            delivery,
+                        )
+                    } else if let Some(capture) = capture {
+                        let mut word = crate::text::WordOperationWork::model_fields(
+                            paragraph.writer_field_roots(),
+                        )?;
+                        paragraph.write_xml_core_in(
+                            writer,
+                            None,
+                            &crate::text::PropertyReplayContext {
+                                role: crate::text::XmlWriteRole::Source,
+                                original: Some(&borrowed),
+                                foreign_word_namespace: None,
+                                emission: None,
+                                capture: Some(capture),
+                            },
+                            &mut word,
+                            delivery,
+                        )
+                    } else {
+                        paragraph.write_xml_core_with_calculations(
+                            writer,
+                            None,
+                            crate::text::XmlWriteRole::Source,
+                            Some(&borrowed),
+                            body_calculations,
+                        )
+                    }
+                }
+                _ => write_body_content(item, writer, work, &context, delivery),
+            };
+            // Scoped overlays must restore in reverse installation order.
+            while ancestor_scopes.pop().is_some() {}
+            result?;
+            Ok(())
+        })();
+        #[cfg(debug_assertions)]
+        leave_body_kernel_work(0, observation, written.is_ok());
+        written
     }
 
     /// Serialize `item` as the only child of this document's body, under the
@@ -32549,6 +36740,14 @@ impl CT_Document {
     /// so a root without `w14` here does not say whether the whole part has it.
     #[doc(hidden)]
     pub fn standalone_body_item_xml(&self, item: &BodyContent) -> Result<Vec<u8>> {
+        self.write_standalone_body_item(item, None)
+    }
+
+    fn write_standalone_body_item(
+        &self,
+        item: &BodyContent,
+        body_calculations: Option<&BodyCalculationSession>,
+    ) -> Result<Vec<u8>> {
         let _binding_scope = self.root_binding_scope()?;
         let parent = crate::text::emitted_bindings();
         let prepared = self
@@ -32566,27 +36765,113 @@ impl CT_Document {
         )?;
         let _body_scope = crate::text::emitted_binding_scope(body_start.element(), false, false)?;
         let mut writer = Writer::new(Vec::new());
-        writer.write_event(Event::Start(self.root_start()))?;
-        body_start.write(&mut writer, false)?;
-        let destination = crate::text::emitted_bindings();
-        write_body_content(
-            item.into(),
-            &mut writer,
-            None,
-            &crate::text::BodyPublicationContext {
-                original: prepared
-                    .as_ref()
-                    .map(|(_, declarations)| declarations.as_slice()),
-                destination: &destination,
-                capture: None,
-            },
-            None,
-        )?;
-        writer.write_event(Event::End(BytesEnd::new("w:body")))?;
-        writer.write_event(Event::End(BytesEnd::new("w:document")))?;
+        let written: Result<()> = (|| {
+            writer.write_event(Event::Start(self.root_start()))?;
+            body_start.write(&mut writer, false)?;
+            let destination = crate::text::emitted_bindings();
+            write_body_content(
+                item.into(),
+                &mut writer,
+                None,
+                &crate::text::BodyPublicationContext {
+                    original: prepared
+                        .as_ref()
+                        .map(|(_, declarations)| declarations.as_slice()),
+                    destination: &destination,
+                    capture: None,
+                    body_calculations,
+                },
+                None,
+            )?;
+            writer.write_event(Event::End(BytesEnd::new("w:body")))?;
+            writer.write_event(Event::End(BytesEnd::new("w:document")))?;
+            Ok(())
+        })();
+        #[cfg(debug_assertions)]
+        if written.is_err() {
+            note_body_kernel_unit(5, writer.get_ref().len());
+        }
+        written?;
         let mut xml = writer.into_inner();
-        declare_w14_on_part_root(&mut xml)?;
+        let finalized = declare_w14_on_part_root(&mut xml);
+        #[cfg(debug_assertions)]
+        note_body_kernel_unit(1 + 4 * usize::from(finalized.is_err()), xml.len());
+        finalized?;
         Ok(xml)
+    }
+
+    /// Emit one of the original body writer forms with optional numeric reuse.
+    #[doc(hidden)]
+    #[allow(clippy::type_complexity)] // The full-span form retains the original paired ranges.
+    pub fn write_xml_with_body_calculations(
+        &self,
+        mode: BodyCalculationWrite,
+        item: Option<&BodyContent>,
+        ancestors: &[&[(String, String)]],
+        mut calculations: Option<&mut BodyItemCalculationFacts>,
+    ) -> Result<(
+        Vec<u8>,
+        Option<(std::ops::Range<usize>, Vec<std::ops::Range<usize>>)>,
+    )> {
+        use BodyCalculationWrite::*;
+        let valid = match (&mode, item) {
+            (CanonicalSource, Some(_)) => true,
+            (StandalonePublication, Some(_))
+            | (WholeDocument | WholeDocumentWithBodySpans, None) => ancestors.is_empty(),
+            _ => false,
+        };
+        if !valid {
+            return Err(OxmlError::InvalidValue(
+                "body writer item or ancestor arguments do not match the selected mode".into(),
+            ));
+        }
+        let session = calculations.as_deref_mut().map(|facts| {
+            let calculation_session = std::sync::Arc::new(std::sync::Mutex::new((
+                std::mem::take(facts),
+                BodyItemCalculationFacts::default(),
+            )));
+            #[cfg(debug_assertions)]
+            note_body_kernel_capacity(
+                29,
+                1,
+                std::mem::size_of::<(BodyItemCalculationFacts, BodyItemCalculationFacts)>(),
+            );
+            calculation_session
+        });
+        let result = match (mode, item) {
+            (CanonicalSource, Some(item)) => self
+                .write_canonical_body_item(item, ancestors, session.as_ref())
+                .map(|xml| (xml, None)),
+            (StandalonePublication, Some(item)) => self
+                .write_standalone_body_item(item, session.as_ref())
+                .map(|xml| (xml, None)),
+            (WholeDocument, None) => self
+                .write_part_with_delivery(
+                    PartWrite::Whole,
+                    None,
+                    None,
+                    None,
+                    None,
+                    session.as_ref(),
+                )
+                .map(|(xml, _)| (xml, None)),
+            (WholeDocumentWithBodySpans, None) => self
+                .to_xml_with_body_spans_in(None, session.as_ref())
+                .map(|(xml, content, children)| (xml, Some((content, children)))),
+            _ => unreachable!("body writer inputs validated before constructing a session"),
+        };
+        if let (Some(facts), Some(session)) = (calculations, session) {
+            let (mut offered, pending) = std::mem::take(
+                &mut *session
+                    .lock()
+                    .unwrap_or_else(std::sync::PoisonError::into_inner),
+            );
+            if result.is_ok() {
+                offered.merge(pending);
+            }
+            *facts = offered;
+        }
+        result
     }
 
     /// The part-root guarantees the body is serialized under.
@@ -32716,6 +37001,1379 @@ pub(crate) fn source_value_is_modeled(
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn fx394_raw_echo_requires_live_scope_and_compares_both_outer_ranges() {
+        use super::*;
+
+        let source = format!(
+            r#"<w:document xmlns:w="{W_NS}" xmlns:x="urn:raw"><w:body><w:p><w:r><x:foreign/></w:r></w:p></w:body></w:document>"#
+        );
+        let model = CT_Document::from_xml(source.as_bytes()).unwrap();
+        let BodyContent::Paragraph(paragraph) = model.body.content[0].as_ref() else {
+            panic!("actual paragraph");
+        };
+        let run = &paragraph.runs[0];
+        let raw = &run.extra_xml[0];
+        let mut delivery = ParagraphRootDelivery::new();
+        delivery.ordinary_raw_paragraph = Some(paragraph);
+        assert!(delivery.owns_ordinary_raw_run(0, run, 0, raw));
+        assert!(!delivery.owns_ordinary_raw_run(0, run, 0, &raw.to_vec()));
+        assert!(!delivery.owns_ordinary_raw_run(0, &run.clone(), 0, raw));
+        assert!(!delivery.owns_ordinary_raw_run(0, run, 1, raw));
+
+        let prefix = b"<w:p>";
+        let suffix = b"</w:p>";
+        let source_bytes = [prefix.as_slice(), raw, suffix.as_slice()].concat();
+        let start = prefix.len();
+        let end = start + raw.len();
+        delivery.ordinary_raw_written(0, 0, start..end, raw.len());
+        let first = ConservativeParagraphBytes {
+            bytes: source_bytes.clone(),
+            raw_copy: delivery.ordinary_raw_copy.get(),
+        };
+        let make_final = |bytes, raw_copy| FinalParagraphBytes {
+            bytes: NamespaceTranscript::default().with_bytes(bytes),
+            raw_copy,
+        };
+        assert!(same_group_image(
+            &first,
+            &make_final(source_bytes.clone(), first.raw_copy)
+        ));
+        for index in [0, end] {
+            let mut changed = source_bytes.clone();
+            changed[index] = b'!';
+            assert!(!same_group_image(
+                &first,
+                &make_final(changed, first.raw_copy)
+            ));
+        }
+        let mut different = source_bytes.clone();
+        different[start] = b'!';
+        assert!(!same_group_image(&first, &make_final(different, None)));
+        let out_of_image = OrdinaryRawRunCopy {
+            end: source_bytes.len() + 1,
+            ..first.raw_copy.unwrap()
+        };
+        let mut changed = source_bytes;
+        changed[start] = b'!';
+        let first = ConservativeParagraphBytes {
+            raw_copy: Some(out_of_image),
+            ..first
+        };
+        assert!(!same_group_image(
+            &first,
+            &make_final(changed, Some(out_of_image))
+        ));
+    }
+
+    #[test]
+    fn fx394_raw_echo_declines_marked_and_active_namespace_but_reaches_late_refusal() {
+        use super::*;
+        use std::sync::Arc;
+
+        let source = Arc::new(format!(
+            r#"<w:document xmlns:w="{W_NS}" xmlns:x="urn:raw"><w:body><w:p><w:r><w:rPr><w:b w:val="0"/></w:rPr><x:foreign/><w:t>kept</w:t></w:r></w:p></w:body></w:document>"#
+        ).into_bytes());
+        let (model, roots, opened) =
+            CT_Document::read_ordinary_open(&source, None, None, true).unwrap();
+        let (roots, _) = roots.unwrap().unwrap();
+        let opened = opened
+            .unwrap()
+            .pop()
+            .expect("current accepted authored role");
+        let current = &model.body.content[0];
+        assert!(opened.owns(current));
+
+        let work = || ParseCaptureWork::for_document(&model, None, None, None, &[&source]).unwrap();
+        let marked_work = work();
+        let (marked, _, _) = model
+            .begin_body_item_namespace_publication(current, &roots, &[], &marked_work)
+            .unwrap();
+        assert!(marked.conservative.raw_copy.is_some());
+        let _ = FX394_RAW_COPIES.replace(0);
+        let FinalOrdinaryEchoChild {
+            output: result,
+            echo: edits,
+        } = marked
+            .finish_with_ordinary_echo(&[], &[], current, 0, Some(&opened))
+            .unwrap();
+        assert!(!result.as_bytes().is_empty());
+        assert_eq!(
+            edits.expect("normal marked full comparison").values.len(),
+            1
+        );
+        assert_eq!(
+            FX394_RAW_COPIES.replace(0),
+            0,
+            "marked final writer must keep full comparison"
+        );
+
+        let declared_work = work();
+        let (declared, _, _) = model
+            .begin_body_item_namespace_publication(current, &roots, &[], &declared_work)
+            .unwrap();
+        assert!(declared.conservative.raw_copy.is_some());
+        let _ = FX394_RAW_COPIES.replace(0);
+        let declarations = [("xmlns:m".to_string(), "urn:actual-declaration".to_string())];
+        let FinalOrdinaryEchoChild {
+            output: published,
+            echo,
+        } = declared
+            .finish_with_ordinary_echo(&[(&roots[0], &declarations)], &[], current, 0, None)
+            .unwrap();
+        assert!(echo.is_none());
+        assert!(
+            std::str::from_utf8(published.as_bytes())
+                .unwrap()
+                .contains(r#"xmlns:m="urn:actual-declaration""#)
+        );
+        assert_eq!(
+            FX394_RAW_COPIES.replace(0),
+            0,
+            "namespace-active final writer must decline"
+        );
+
+        let (_, foreign_roots) =
+            CT_Document::from_xml_with_paragraph_source_roots(&source, None, None).unwrap();
+        let (foreign_roots, _) = foreign_roots.unwrap();
+        let refused_work = work();
+        let (refused, _, _) = model
+            .begin_body_item_namespace_publication(current, &roots, &[], &refused_work)
+            .unwrap();
+        assert!(refused.conservative.raw_copy.is_some());
+        let _ = FX394_RAW_COPIES.replace(0);
+        let failure = refused
+            .finish_with_ordinary_echo(&[(&foreign_roots[0], &[])], &[], current, 0, None)
+            .map(drop)
+            .expect_err("actual late foreign paragraph token rejection");
+        assert_eq!(
+            FX394_RAW_COPIES.replace(0),
+            1,
+            "one exact raw copy was tentatively observed before the late rejection"
+        );
+        let old_work = work();
+        let (legacy, _, _) = model
+            .begin_body_item_namespace_publication(current, &roots, &[], &old_work)
+            .unwrap();
+        let old = legacy
+            .finish_with_namespace_declarations(&[(&foreign_roots[0], &[])], &[])
+            .err()
+            .expect("old writer rejects the same foreign paragraph token");
+        assert_eq!(failure.to_string(), old.to_string());
+    }
+
+    #[test]
+    fn fx394_opening_lexical_roles_scale_across_cells_and_keep_current_properties() {
+        let exercise = |runs: usize| {
+            let one_cell = format!(
+                r#"<w:tc><w:p><w:pPr><w:rPr><w:b w:val="0"/></w:rPr></w:pPr><w:pPr><w:rPr><w:b w:val="false"/></w:rPr></w:pPr>{}</w:p></w:tc>"#,
+                r#"<w:r><w:rPr><w:b w:val="0"/></w:rPr><w:t>marked</w:t></w:r><w:r><w:t>plain</w:t></w:r>"#.repeat(runs),
+            );
+            let xml = format!(
+                r#"<w:document xmlns:w="{W_NS}"><w:body><w:tbl><w:tr>{one_cell}{one_cell}</w:tr></w:tbl></w:body></w:document>"#,
+            );
+            FX394_LEXICAL_ROLE_VISITS.set(0);
+            let (model, _, opened) =
+                CT_Document::read_ordinary_open(xml.as_bytes(), None, None, false).unwrap();
+            let visits = FX394_LEXICAL_ROLE_VISITS.replace(0);
+            let opened = opened.unwrap();
+            assert_eq!(opened.len(), 1);
+            assert!(opened[0].owns(&model.body.content[0]));
+            assert_eq!(opened[0].values.len(), 2 * runs);
+            for (i, (role, position)) in opened[0].values.iter().enumerate() {
+                assert_eq!(role.cell_paragraph, Some([0, i / runs, 0]));
+                assert_eq!(role.run, Some(2 * (i % runs)));
+                assert_eq!(xml.as_bytes()[*position], b'0');
+            }
+            assert_eq!(visits, 4 * runs + 4);
+            visits
+        };
+        let small = exercise(32);
+        let large = exercise(128);
+        assert_eq!(large - 4, 4 * (small - 4));
+    }
+
+    #[test]
+    fn fx394_retained_marked_boolean_keeps_model_and_published_part_equal() {
+        let source = format!(
+            r#"<w:document xmlns:w="{W_NS}" xmlns:x="urn:kept"><w:body><w:p><w:r><w:rPr><w:b w:val="0"/></w:rPr><w:t>plain</w:t></w:r><w:r><w:rPr><w:b x:flag="kept" w:val="0"/></w:rPr><w:t>marked</w:t></w:r></w:p><w:p><w:r><w:t>old</w:t></w:r></w:p></w:body></w:document>"#
+        );
+        let edit = |bytes: &[u8], text: &str| {
+            let (model, _, opened) =
+                CT_Document::read_ordinary_open(bytes, None, None, false).unwrap();
+            let opened = opened.unwrap();
+            let frame = model.write_ordinary_frame(None).unwrap();
+            let mut part: OrdinaryBodyPart<Vec<u8>> = OrdinaryBodyPart::from_frame(frame, 2);
+            let marked = model
+                .body_item_with_ordinary_lexicals(&model.body.content[0], &opened[0], None)
+                .unwrap();
+            assert!(String::from_utf8_lossy(marked.as_bytes()).contains(r#"w:val="false""#));
+            part.append_item(&marked, None);
+            let original = model.body_item_xml(&model.body.content[1]).unwrap();
+            part.append_plain_child(&original, None);
+            part.finish_frame();
+            part.declare_w14(None).unwrap();
+            let replaced = part.copied.as_ref().unwrap()[1].range.clone();
+            let replacement = format!("<w:p><w:r><w:t>{text}</w:t></w:r></w:p>");
+            let frozen = part
+                .splice_checked_story(replaced, replacement.into_bytes())
+                .freeze_for_setter();
+            let (returned, roots, stored) =
+                CT_Document::read_ordinary_retained_body(frozen, None).unwrap();
+            let roots = roots.unwrap();
+            let stored_text = std::str::from_utf8(&stored).unwrap();
+            assert_eq!(stored_text.matches(r#"w:val="0""#).count(), 2);
+            assert!(stored_text.contains(r#"x:flag="kept""#));
+            assert!(stored_text.contains(text));
+            let independent = CT_Document::from_xml(&stored).unwrap();
+            assert_eq!(returned, independent);
+            assert!(
+                roots
+                    .0
+                    .iter()
+                    .all(|row| stored.get(row.range.clone()).is_some())
+            );
+            stored
+        };
+
+        let first = edit(source.as_bytes(), "first edit");
+        edit(&first, "second edit");
+    }
+
+    #[test]
+    fn fx394_retained_rebuild_binds_accepted_child_and_frozen_package() {
+        use std::sync::Arc;
+
+        let source = format!(
+            r#"<w:document xmlns:w="{W_NS}"><w:body><w:p><w:r><w:rPr><w:b w:val="0"/></w:rPr><w:t>left</w:t></w:r></w:p><w:p><w:r><w:t>old</w:t></w:r></w:p><w:p><w:r><w:rPr><w:b w:val="false"/></w:rPr><w:t>left</w:t></w:r></w:p><w:p><w:r><w:t>tail</w:t></w:r></w:p></w:body></w:document>"#
+        );
+        let (model, _, opening) =
+            CT_Document::read_ordinary_open(source.as_bytes(), None, None, true).unwrap();
+        let opening = opening.unwrap();
+        enum Source {
+            Authored(OrdinaryBodyItem),
+            Plain(Vec<u8>),
+        }
+        impl NamespacePartitionChild for Source {
+            fn xml_bytes(&self) -> &[u8] {
+                match self {
+                    Self::Authored(item) => item.as_bytes(),
+                    Self::Plain(bytes) => bytes,
+                }
+            }
+        }
+
+        let make_canonical = || {
+            let frame = model.write_ordinary_frame(None).unwrap();
+            let mut part = OrdinaryBodyPart::from_frame(frame, 0);
+            let children = [
+                Arc::new(Source::Authored(
+                    model
+                        .body_item_with_ordinary_lexicals(&model.body.content[0], &opening[0], None)
+                        .unwrap(),
+                )),
+                Arc::new(Source::Plain(
+                    model.body_item_xml(&model.body.content[1]).unwrap(),
+                )),
+                Arc::new(Source::Plain(
+                    model.body_item_xml(&model.body.content[2]).unwrap(),
+                )),
+                Arc::new(Source::Plain(
+                    model.body_item_xml(&model.body.content[3]).unwrap(),
+                )),
+            ];
+            for child in &children {
+                match child.as_ref() {
+                    Source::Authored(item) => part.append_item(item, Some(child)),
+                    Source::Plain(bytes) => part.append_plain_child(bytes, Some(child)),
+                }
+            }
+            part.finish_frame();
+            part.declare_w14(None).unwrap();
+            (part, children)
+        };
+        let make_part = || {
+            let (part, mut children) = make_canonical();
+            let rows = part.copied.as_ref().unwrap();
+            let old_part = part.as_bytes();
+            let head = old_part[..rows[0].range.start].to_vec();
+            let tail = old_part[rows[3].range.end..].to_vec();
+            let replacement = br#"<w:p><w:r><w:t>new</w:t></w:r></w:p>"#.to_vec();
+            children[1] = Arc::new(Source::Plain(replacement.clone()));
+            let replaced = rows[1].range.clone();
+            let part = part
+                .splice_checked_story(replaced, replacement)
+                .freeze_for_setter();
+            (part, Arc::new((head, tail)), children)
+        };
+        let (mut frozen, frame, children) = make_part();
+        let base_model = CT_Document::from_xml(frozen.shared_bytes()).unwrap();
+        let mut duplicate =
+            OrdinaryBodyPart::from_frame(model.write_ordinary_frame(None).unwrap(), 0);
+        for slot in [0, 1, 0, 3] {
+            let child = &children[slot];
+            duplicate.append_plain_child(child.xml_bytes(), Some(child));
+        }
+        duplicate.finish_frame();
+        assert!(duplicate.retained_appends.is_none());
+        assert!(CT_Document::from_xml(duplicate.as_bytes()).is_ok());
+        let old_bytes = frozen.shared_bytes().as_ref().clone();
+        let installed = std::cell::RefCell::new(Vec::new());
+        fn bind<'a>(
+            item: Option<NamespaceReadBodyItem>,
+            read: Option<RebuiltOrdinaryChildRead<'a, Source>>,
+            slot: usize,
+            installed: &std::cell::RefCell<Vec<Arc<BodyContent>>>,
+        ) -> Option<RebuiltOrdinaryChildRead<'a, Source>> {
+            let (owner, roots, proof) = read?.into_rebuilt_installed(item?, slot);
+            assert!(roots.is_ok());
+            installed.borrow_mut().push(owner);
+            proof
+        }
+        let read = |owner: &Arc<Source>, slot| {
+            let (item, complete) = read_plain_body_child_observed(&frame, owner);
+            bind(item, complete.map(Into::into), slot, &installed).unwrap()
+        };
+        let model_for = |rows: &[Option<RebuiltOrdinaryChildRead<'_, Source>>],
+                         base: &CT_Document| {
+            let mut model = base.clone();
+            for (index, read) in rows.iter().enumerate() {
+                if let Some((slot, owner)) =
+                    read.as_ref().and_then(|proof| proof.installed.as_ref())
+                    && *slot == index
+                {
+                    model.body.content[index] = owner.upgrade().unwrap();
+                }
+            }
+            Arc::new(model)
+        };
+        struct OldCachedCompletion<S> {
+            _source: std::sync::Weak<S>,
+            _exact_bytes: (usize, usize),
+            _frame: Arc<(Vec<u8>, Vec<u8>)>,
+            _copied: Option<(std::sync::Weak<Vec<u8>>, usize, LexicalRange)>,
+        }
+        let old_cache = std::mem::size_of::<Option<OldCachedCompletion<Source>>>();
+        let current_cache = std::mem::size_of::<Option<CompletedOrdinaryChildRead<Source>>>();
+        let local = std::mem::size_of::<Option<RebuiltOrdinaryChildRead<Source>>>();
+        eprintln!(
+            "retained read layout: previous_cached={old_cache} current_cached={current_cache} operation_local={local}"
+        );
+        assert!(current_cache < old_cache);
+        assert!(local > old_cache);
+
+        let (mut confirmation_only, exact_children) = make_canonical();
+        let confirmed_item = confirmation_only
+            .read_copied_child(0, &frame.0, exact_children[0].xml_bytes(), &frame.1, None)
+            .expect("reached confirmation-only copy read")
+            .expect("accepted original copy");
+        assert!(confirmation_only.copied.as_ref().unwrap()[0].confirmed);
+        assert!(confirmed_item.ordinary_read.is_none());
+        assert_eq!(children[0].xml_bytes(), children[2].xml_bytes());
+        assert!(!Arc::ptr_eq(&children[0], &children[2]));
+
+        let left = read(&children[0], 0);
+        let right = read(&children[2], 2);
+        let last = read(&children[3], 3);
+        let valid = [
+            Some(left.clone()),
+            None,
+            Some(right.clone()),
+            Some(last.clone()),
+        ];
+        let (first_item, first_proof) = read_plain_body_child_observed(&frame, &children[0]);
+        let (other_item, _) = read_plain_body_child_observed(&frame, &children[0]);
+        let first_item = first_item.unwrap();
+        let other_item = other_item.unwrap();
+        assert_eq!(first_item.as_item(), other_item.as_item());
+        let (_, metadata, mismatched) = RebuiltOrdinaryChildRead::from(first_proof.unwrap())
+            .into_rebuilt_installed(other_item, 0);
+        assert!(metadata.is_ok());
+        assert!(mismatched.is_none());
+
+        let mut extra_child = model_for(&valid, &base_model);
+        Arc::get_mut(&mut extra_child)
+            .unwrap()
+            .body
+            .content
+            .push(Arc::clone(&base_model.body.content[0]));
+        assert!(
+            frozen
+                .verified_rebuilt_partition(
+                    &frame.0,
+                    &frame.1,
+                    &children,
+                    &valid,
+                    None,
+                    &extra_child
+                )
+                .expect("the exact byte partition still succeeds")
+                .is_none(),
+        );
+        let detached = [
+            Arc::new(Source::Plain(children[0].xml_bytes().to_vec())),
+            children[1].clone(),
+            children[2].clone(),
+            children[3].clone(),
+        ];
+        assert!(
+            frozen
+                .verified_rebuilt_partition(
+                    &frame.0,
+                    &frame.1,
+                    &detached,
+                    &valid,
+                    None,
+                    &model_for(&valid, &base_model)
+                )
+                .unwrap()
+                .is_none()
+        );
+        let misplaced = [
+            Some(right.clone()),
+            None,
+            Some(left.clone()),
+            Some(last.clone()),
+        ];
+        assert!(
+            frozen
+                .verified_rebuilt_partition(
+                    &frame.0,
+                    &frame.1,
+                    &children,
+                    &misplaced,
+                    None,
+                    &model_for(&misplaced, &base_model)
+                )
+                .unwrap()
+                .is_none()
+        );
+        assert!(
+            frozen
+                .verified_rebuilt_partition(
+                    &frame.0,
+                    b"wrong tail",
+                    &children,
+                    &valid,
+                    None,
+                    &model_for(&valid, &base_model)
+                )
+                .is_none()
+        );
+
+        let proof = || {
+            // The mandatory old whole-part check also vouches for these
+            // exact source owners and receiving slots.
+            frozen
+                .verified_rebuilt_partition(
+                    &frame.0,
+                    &frame.1,
+                    &children,
+                    &valid,
+                    None,
+                    &model_for(&valid, &base_model),
+                )
+                .unwrap()
+                .unwrap()
+        };
+        let fresh_detached = [
+            Some(read(&detached[0], 0)),
+            None,
+            Some(right.clone()),
+            Some(last.clone()),
+        ];
+        assert!(
+            frozen
+                .verified_rebuilt_partition(
+                    &frame.0,
+                    &frame.1,
+                    &detached,
+                    &fresh_detached,
+                    None,
+                    &model_for(&fresh_detached, &base_model)
+                )
+                .unwrap()
+                .is_none()
+        );
+        let frame_copy = Arc::new((frame.0.clone(), frame.1.clone()));
+        assert!(!Arc::ptr_eq(&frame, &frame_copy));
+        let (item, different_frame_read) =
+            read_plain_body_child_observed(&frame_copy, &children[2]);
+        assert!(item.is_some());
+        let distinct_equal_frames = [
+            Some(left.clone()),
+            None,
+            bind(item, different_frame_read.map(Into::into), 2, &installed),
+            Some(last.clone()),
+        ];
+        assert!(
+            frozen
+                .verified_rebuilt_partition(
+                    &frame.0,
+                    &frame.1,
+                    &children,
+                    &distinct_equal_frames,
+                    None,
+                    &model_for(&distinct_equal_frames, &base_model),
+                )
+                .unwrap()
+                .is_some()
+        );
+
+        let (canonical, original_children) = make_canonical();
+        let start = canonical
+            .as_bytes()
+            .windows(b"<w:body>".len())
+            .position(|word| word == b"<w:body>")
+            .expect("actual Body opening");
+        let recast = canonical
+            .splice_checked_story(
+                start..start + b"<w:body>".len(),
+                br#"<w:body xmlns:q="urn:changed-body-frame">"#.to_vec(),
+            )
+            .freeze_for_setter();
+        let ranges = recast.copied.as_ref().unwrap();
+        let xml = recast.shared_bytes();
+        let changed_frame = Arc::new((
+            xml[..ranges[0].range.start].to_vec(),
+            xml[ranges[3].range.end..].to_vec(),
+        ));
+        assert!(recast.copied_reader(&changed_frame).is_none());
+        assert!(frozen.copied_reader(&changed_frame).is_none());
+        let (old_item, changed_read) = read_plain_body_child_observed(&changed_frame, &children[2]);
+        assert!(old_item.is_some());
+        assert!(changed_read.is_some());
+        let changed_in_current = [
+            Some(left.clone()),
+            None,
+            bind(old_item, changed_read.map(Into::into), 2, &installed),
+            Some(last.clone()),
+        ];
+        assert!(
+            frozen
+                .verified_rebuilt_partition(
+                    &frame.0,
+                    &frame.1,
+                    &children,
+                    &changed_in_current,
+                    None,
+                    &model_for(&changed_in_current, &base_model),
+                )
+                .expect("the mandatory partition still succeeds")
+                .is_none()
+        );
+        let changed_observations = original_children
+            .iter()
+            .enumerate()
+            .map(|(slot, owner)| {
+                let (item, read) = read_plain_body_child_observed(&changed_frame, owner);
+                bind(item, read.map(Into::into), slot, &installed)
+            })
+            .collect::<Vec<_>>();
+        assert!(
+            recast
+                .verified_rebuilt_partition(
+                    &changed_frame.0,
+                    &changed_frame.1,
+                    &original_children,
+                    &changed_observations,
+                    None,
+                    &model_for(&changed_observations, &base_model),
+                )
+                .unwrap()
+                .is_none()
+        );
+
+        assert_eq!(frozen.shared_bytes().as_slice(), old_bytes);
+        let old_plain = recast.shared_bytes().as_ref().clone();
+        let old_result = CT_Document::from_xml(&old_plain).unwrap();
+        let fallback = recast.into_plain();
+        assert_eq!(fallback.as_slice(), old_plain);
+        assert_eq!(CT_Document::from_xml(&fallback).unwrap(), old_result);
+
+        let (note_writer, note_children) = make_canonical();
+        let old_note = note_writer.as_bytes();
+        let original = note_writer.copied.as_ref().unwrap()[1].range.clone();
+        let replacement = children[1].xml_bytes().to_vec();
+        let note =
+            OrdinaryNoteSplice::splice_paragraph(old_note.to_vec(), original.clone(), replacement)
+                .freeze_after_w14(None)
+                .unwrap()
+                .expect("actual complete Note splice passed the unchanged root writer");
+        let edited_children = [
+            note_children[0].clone(),
+            children[1].clone(),
+            note_children[2].clone(),
+            note_children[3].clone(),
+        ];
+        let edited_observed = [
+            Some(read(&edited_children[0], 0)),
+            None,
+            Some(read(&edited_children[2], 2)),
+            Some(read(&edited_children[3], 3)),
+        ];
+        let note_model = Arc::new(CT_Document::from_xml(note.shared_bytes()).unwrap());
+        assert!(
+            note_writer
+                .verified_rebuilt_note_partition(
+                    &note,
+                    &frame.0,
+                    &frame.1,
+                    &edited_children,
+                    &edited_observed,
+                    &note_model,
+                )
+                .expect("the Note still has the correct physical partition")
+                .is_none(),
+        );
+        assert!(
+            note_writer
+                .verified_rebuilt_note_partition(
+                    &note,
+                    &frame.0,
+                    &frame.1,
+                    &edited_children,
+                    &edited_observed,
+                    &model_for(&edited_observed, &note_model),
+                )
+                .expect("the mandatory partition accepts the actual complete splice")
+                .is_some()
+        );
+        let old_word = old_note[original.clone()]
+            .windows(b"old".len())
+            .position(|word| word == b"old")
+            .unwrap()
+            + original.start;
+        let mut wrong_beforeimage = old_note.to_vec();
+        wrong_beforeimage[old_word..old_word + b"old".len()].copy_from_slice(b"bad");
+        assert_ne!(
+            &old_note[original.clone()],
+            &wrong_beforeimage[original.clone()]
+        );
+        let disguised = OrdinaryNoteSplice::splice_paragraph(
+            wrong_beforeimage,
+            original.clone(),
+            children[1].xml_bytes().to_vec(),
+        )
+        .freeze_after_w14(None)
+        .unwrap()
+        .ok()
+        .unwrap();
+        assert_eq!(note.shared_bytes(), disguised.shared_bytes());
+        let disposition = note_writer
+            .verified_rebuilt_note_partition(
+                &disguised,
+                &frame.0,
+                &frame.1,
+                &edited_children,
+                &edited_observed,
+                &model_for(&edited_observed, &note_model),
+            )
+            .expect("the old mandatory partition accepts the actual final image");
+        assert!(
+            disposition.is_none(),
+            "equal old child extent cannot substitute a foreign beforeimage"
+        );
+
+        let wrong_extent = OrdinaryNoteSplice::splice_paragraph(
+            old_note.to_vec(),
+            old_word..old_word + b"old".len(),
+            b"new".to_vec(),
+        )
+        .freeze_after_w14(None)
+        .unwrap()
+        .ok()
+        .unwrap();
+        assert_eq!(note.shared_bytes(), wrong_extent.shared_bytes());
+        assert!(
+            note_writer
+                .verified_rebuilt_note_partition(
+                    &wrong_extent,
+                    &frame.0,
+                    &frame.1,
+                    &edited_children,
+                    &edited_observed,
+                    &model_for(&edited_observed, &note_model),
+                )
+                .expect("the old partition still accepts the exact same bytes")
+                .is_none()
+        );
+        assert!(
+            !old_note
+                .windows(b"xmlns:w14".len())
+                .any(|window| window == b"xmlns:w14")
+        );
+        let root_changed = OrdinaryNoteSplice::splice_paragraph(
+            old_note.to_vec(),
+            original,
+            br#"<w:p w14:paraId="00000001"><w:r><w:t>new</w:t></w:r></w:p>"#.to_vec(),
+        )
+        .freeze_after_w14(None)
+        .unwrap()
+        .err()
+        .expect("actual W14 insertion retired optional Note geometry");
+        assert!(
+            root_changed
+                .windows(b"xmlns:w14".len())
+                .any(|window| window == b"xmlns:w14")
+        );
+        assert!(CT_Document::from_xml(&root_changed).is_ok());
+
+        let copied = frozen.copied_reader(&frame).unwrap();
+        assert!(copied.read_live_child(0, &children[0]).is_none());
+        assert!(copied.read_live_child(1, &children[1]).is_none());
+        let different = Arc::new(Source::Plain(
+            br#"<w:p><w:r><w:t>elsewhere</w:t></w:r></w:p>"#.to_vec(),
+        ));
+        assert!(copied.read_live_child(0, &different).is_none());
+        let (parsed, observed) = copied.read_live_child(0, &detached[0]).unwrap();
+        assert!(parsed.is_some());
+        let rebound = [
+            bind(parsed, observed, 0, &installed),
+            None,
+            Some(right),
+            Some(last.clone()),
+        ];
+        assert!(
+            frozen
+                .verified_rebuilt_partition(
+                    &frame.0,
+                    &frame.1,
+                    &detached,
+                    &rebound,
+                    Some(&copied),
+                    &model_for(&rebound, &base_model)
+                )
+                .unwrap()
+                .is_some()
+        );
+
+        let aliased_receivers = [
+            Arc::clone(&detached[0]),
+            Arc::clone(&children[1]),
+            Arc::clone(&detached[0]),
+            Arc::clone(&children[3]),
+        ];
+        assert!(Arc::ptr_eq(&aliased_receivers[0], &aliased_receivers[2]));
+        assert!(!Arc::ptr_eq(&children[0], &children[2]));
+        let (left_copy, left_read) = copied.read_live_child(0, &aliased_receivers[0]).unwrap();
+        let (right_copy, right_read) = copied.read_live_child(2, &aliased_receivers[2]).unwrap();
+        assert!(left_copy.is_some() && right_copy.is_some());
+        assert!(left_read.is_some() && right_read.is_some());
+        let aliased_reads = [
+            bind(left_copy, left_read, 0, &installed),
+            None,
+            bind(right_copy, right_read, 2, &installed),
+            Some(last.clone()),
+        ];
+        let aliased_proof = frozen
+            .verified_rebuilt_partition(
+                &frame.0,
+                &frame.1,
+                &aliased_receivers,
+                &aliased_reads,
+                Some(&copied),
+                &model_for(&aliased_reads, &base_model),
+            )
+            .expect("the old mandatory partition accepts these exact bytes");
+        assert_eq!(frozen.shared_bytes().as_slice(), old_bytes);
+        assert!(
+            aliased_proof.is_none(),
+            "two real reads cannot grant two slots to one current owner"
+        );
+
+        let distinct_receivers = [
+            Arc::clone(&aliased_receivers[0]),
+            Arc::clone(&aliased_receivers[1]),
+            Arc::new(Source::Plain(aliased_receivers[2].xml_bytes().to_vec())),
+            Arc::clone(&aliased_receivers[3]),
+        ];
+        assert!(!Arc::ptr_eq(&distinct_receivers[0], &distinct_receivers[2]));
+        assert_eq!(
+            distinct_receivers[0].xml_bytes(),
+            distinct_receivers[2].xml_bytes()
+        );
+        let (left_copy, left_read) = copied.read_live_child(0, &distinct_receivers[0]).unwrap();
+        let (right_copy, right_read) = copied.read_live_child(2, &distinct_receivers[2]).unwrap();
+        assert!(left_copy.is_some() && right_copy.is_some());
+        let distinct_reads = [
+            bind(left_copy, left_read, 0, &installed),
+            None,
+            bind(right_copy, right_read, 2, &installed),
+            Some(last.clone()),
+        ];
+        assert!(
+            frozen
+                .verified_rebuilt_partition(
+                    &frame.0,
+                    &frame.1,
+                    &distinct_receivers,
+                    &distinct_reads,
+                    Some(&copied),
+                    &model_for(&distinct_reads, &base_model),
+                )
+                .expect("the old mandatory partition accepts these exact bytes")
+                .is_some()
+        );
+
+        let other_reader = frozen.copied_reader(&frame).unwrap();
+        assert!(
+            frozen
+                .verified_rebuilt_partition(
+                    &frame.0,
+                    &frame.1,
+                    &detached,
+                    &rebound,
+                    Some(&other_reader),
+                    &model_for(&rebound, &base_model),
+                )
+                .expect("the mandatory partition still accepts the exact image")
+                .is_none()
+        );
+
+        // The current owner and payload match in both cases. Only the
+        // exact physical slot of the actual selected reader differs.
+        let sibling = [
+            children[0].clone(),
+            children[1].clone(),
+            detached[0].clone(),
+            children[3].clone(),
+        ];
+        let current = frozen.copied_reader(&frame_copy).unwrap();
+        for (read_slot, expected) in [(2, true), (0, false)] {
+            let (item, read) = current.read_live_child(read_slot, &sibling[2]).unwrap();
+            assert!(item.is_some());
+            assert!(read.is_some());
+            // The old frame is used both before and after the current copied child.
+            let observed = [
+                Some(left.clone()),
+                None,
+                bind(item, read, read_slot, &installed),
+                Some(last.clone()),
+            ];
+            let accepted = frozen
+                .verified_rebuilt_partition(
+                    &frame.0,
+                    &frame.1,
+                    &sibling,
+                    &observed,
+                    Some(&current),
+                    &model_for(&observed, &base_model),
+                )
+                .expect("the mandatory partition accepts equal bytes");
+            assert_eq!(accepted.is_some(), expected);
+            assert_eq!(frozen.shared_bytes().as_slice(), old_bytes);
+        }
+
+        let (mut foreign, _, _) = make_part();
+        assert_eq!(foreign.shared_bytes().as_slice(), old_bytes);
+        assert!(
+            foreign
+                .verified_rebuilt_partition(
+                    &frame.0,
+                    &frame.1,
+                    &detached,
+                    &rebound,
+                    Some(&copied),
+                    &model_for(&rebound, &base_model)
+                )
+                .unwrap()
+                .is_none()
+        );
+        assert!(foreign.take_rebuilt_receipts(proof()).is_none());
+        let mut rebuilt_model = model_for(&rebound, &base_model);
+        let confirmed = frozen
+            .verified_rebuilt_partition(
+                &frame.0,
+                &frame.1,
+                &detached,
+                &rebound,
+                Some(&copied),
+                &rebuilt_model,
+            )
+            .unwrap()
+            .unwrap();
+        // The real rebuild drops its per-child observations after sealing
+        // the partition, before the one in-place effect.
+        drop(rebound);
+        let receipts = frozen.take_rebuilt_receipts(confirmed).unwrap();
+        let mut selected = frozen.into_plain();
+        let prepared = receipts.prepare(&selected).unwrap();
+        assert_eq!(prepared.changed_children().len(), 1);
+        assert!(prepared.apply(&mut selected, &mut rebuilt_model));
+        assert_eq!(*rebuilt_model, CT_Document::from_xml(&selected).unwrap());
+        let output = std::str::from_utf8(&selected).unwrap();
+        assert!(output.contains(r#"<w:b w:val="0"/>"#));
+        assert!(output.contains("<w:t>new</w:t>"));
+
+        for different in [false, true] {
+            let (mut frozen, frame, children) = make_part();
+            let model_bytes = frozen.shared_bytes().as_slice();
+            let exact_base = CT_Document::from_xml(model_bytes).unwrap();
+            let before = std::str::from_utf8(model_bytes).unwrap().to_owned();
+            let observed = children
+                .iter()
+                .enumerate()
+                .map(|(slot, child)| {
+                    if slot == 1 {
+                        None
+                    } else {
+                        let (item, read) = read_plain_body_child_observed(&frame, child);
+                        bind(item, read.map(Into::into), slot, &installed)
+                    }
+                })
+                .collect::<Vec<_>>();
+            let exact = model_for(&observed, &exact_base);
+            let altered = if different {
+                before.replace("<w:t>tail</w:t>", "<w:t>unrelated tail</w:t>")
+            } else {
+                before.clone()
+            };
+            let expected = CT_Document::from_xml(altered.as_bytes()).unwrap();
+            let mut other = Arc::new(CT_Document::from_xml(altered.as_bytes()).unwrap());
+            assert_eq!(*exact == *other, !different);
+            assert!(
+                frozen
+                    .verified_rebuilt_partition(
+                        &frame.0, &frame.1, &children, &observed, None, &other,
+                    )
+                    .expect("the selected physical byte partition still succeeds")
+                    .is_none(),
+            );
+            let proof = frozen
+                .verified_rebuilt_partition(&frame.0, &frame.1, &children, &observed, None, &exact)
+                .unwrap()
+                .unwrap();
+            let receipts = frozen.take_rebuilt_receipts(proof).unwrap();
+            let mut selected = frozen.into_plain();
+            assert!(
+                receipts
+                    .prepare(&selected)
+                    .is_some_and(|prepared| { !prepared.apply(&mut selected, &mut other) })
+            );
+            assert_eq!(*other, expected);
+            assert_eq!(selected.as_slice(), before.as_bytes());
+        }
+
+        let marked_xml = format!(
+            r#"<w:document xmlns:w="{W_NS}" xmlns:x="urn:kept"><w:body><w:p><w:r><w:rPr><w:b x:flag="kept" w:val="0"/></w:rPr><w:t>marked</w:t></w:r></w:p><w:p><w:r><w:t>replace</w:t></w:r></w:p></w:body></w:document>"#
+        );
+        let (marked_model, _, opened) =
+            CT_Document::read_ordinary_open(marked_xml.as_bytes(), None, None, false).unwrap();
+        let first = marked_model
+            .body_item_with_ordinary_lexicals(
+                &marked_model.body.content[0],
+                &opened.unwrap()[0],
+                None,
+            )
+            .unwrap();
+        let marked_source = Arc::new(Source::Authored(first));
+        let Source::Authored(first) = marked_source.as_ref() else {
+            unreachable!("actual marked writer");
+        };
+        let second = Arc::new(Source::Plain(
+            marked_model
+                .body_item_xml(&marked_model.body.content[1])
+                .unwrap(),
+        ));
+        let frame = marked_model.write_ordinary_frame(None).unwrap();
+        let frame_bytes = Arc::new((frame.bytes().0.to_vec(), frame.bytes().1.to_vec()));
+        let mut part = OrdinaryBodyPart::from_frame(frame, 2);
+        part.append_item(first, Some(&marked_source));
+        part.append_plain_child(second.xml_bytes(), Some(&second));
+        part.finish_frame();
+        part.declare_w14(None).unwrap();
+        let replacement = br#"<w:p><w:r><w:t>actual edit</w:t></w:r></w:p>"#.to_vec();
+        let replaced = part.copied.as_ref().unwrap()[1].range.clone();
+        let mut frozen = part
+            .splice_checked_story(replaced, replacement.clone())
+            .freeze_for_setter();
+        let (item, complete) = read_plain_body_child_observed(&frame_bytes, &marked_source);
+        let (owner, roots, observed) = RebuiltOrdinaryChildRead::from(complete.unwrap())
+            .into_rebuilt_installed(item.unwrap(), 0);
+        assert!(roots.is_ok());
+        let observed = [observed, None];
+        let mut actual_model = CT_Document::from_xml(frozen.shared_bytes()).unwrap();
+        actual_model.body.content[0] = owner;
+        let mut other_shell = actual_model.clone();
+        other_shell
+            .root_attributes
+            .push(("foreign".into(), "unrelated shell".into()));
+        let mut other_shell = Arc::new(other_shell);
+        let child_owners = [marked_source, Arc::new(Source::Plain(replacement))];
+        let proof = frozen
+            .verified_rebuilt_partition(
+                &frame_bytes.0,
+                &frame_bytes.1,
+                &child_owners,
+                &observed,
+                None,
+                &other_shell,
+            )
+            .unwrap()
+            .expect("the marked physical child is the same and the shell is not its proof");
+        let receipts = frozen.take_rebuilt_receipts(proof).unwrap();
+        let mut selected = frozen.into_plain();
+        let previous = selected.as_ref().clone();
+        let prepared = receipts.prepare(&selected).unwrap();
+        assert!(!prepared.apply(&mut selected, &mut other_shell));
+        assert_eq!(selected.as_slice(), previous);
+        assert_eq!(
+            other_shell.root_attributes.last().unwrap().1,
+            "unrelated shell"
+        );
+        assert!(Arc::ptr_eq(
+            &actual_model.body.content[0],
+            &other_shell.body.content[0]
+        ));
+        assert_eq!(actual_model, CT_Document::from_xml(&selected).unwrap());
+    }
+
+    #[test]
+    fn fx394_raw_echo_leaves_the_real_later_namespace_and_body_refusals() {
+        use super::*;
+        use std::sync::Arc;
+
+        let source = Arc::new(format!(
+            r#"<w:document xmlns:w="{W_NS}" xmlns:x="urn:raw"><w:body><w:p><w:r><x:foreign/></w:r><w:fldSimple w:instr="PAGE"><w:r><w:t>1</w:t></w:r></w:fldSimple></w:p></w:body></w:document>"#
+        ).into_bytes());
+        let (model, roots) =
+            CT_Document::from_xml_with_paragraph_source_roots(&source, None, None).unwrap();
+        let (roots, _) = roots.unwrap();
+        let make_work =
+            || ParseCaptureWork::for_document(&model, None, None, None, &[&source]).unwrap();
+        let work = make_work();
+        let body = &model.body.content[0];
+        let (current, _, _) = model
+            .begin_body_item_namespace_publication(body, &roots, &[], &work)
+            .unwrap();
+        let (_, _, foreign) = model
+            .begin_body_item_namespace_publication(body, &roots, &[], &work)
+            .unwrap();
+        let rival = &foreign[0].0;
+        let error = current
+            .finish_with_ordinary_echo(&[], &[(rival, &[])], body, 0, None)
+            .map(drop)
+            .expect_err("actual late foreign namespace rejection");
+        assert!(matches!(error, OxmlError::InvalidValue(ref reason)
+            if reason=="namespace publication target does not belong to this attempt"));
+
+        let late = |ordinary| {
+            let work = make_work();
+            let (candidate, _, _) = model
+                .begin_body_item_namespace_publication(body, &roots, &[], &work)
+                .unwrap();
+            assert!(work.admit_namespace(usize::MAX).is_err());
+            if ordinary {
+                candidate
+                    .finish_with_ordinary_echo(&[], &[], body, 0, None)
+                    .map(drop)
+                    .expect_err("ordinary retained earlier Body refusal")
+                    .to_string()
+            } else {
+                candidate
+                    .finish_with_namespace_declarations(&[], &[])
+                    .err()
+                    .expect("legacy retained earlier Body refusal")
+                    .to_string()
+            }
+        };
+        assert_eq!(late(false), late(true));
+    }
+
+    #[test]
+    fn fx394_marked_observer_zero_transcript_can_keep_an_authored_declaration() {
+        use super::*;
+        use std::sync::Arc;
+
+        let source = Arc::new(format!(
+            r#"<w:document xmlns:w="{W_NS}"><w:body><w:p xmlns:x="urn:kept" x:flag="kept"><w:r><w:t>declared</w:t></w:r></w:p></w:body></w:document>"#
+        ).into_bytes());
+        let (frame, roots) =
+            CT_Document::from_xml_with_paragraph_source_roots(&source, None, None).unwrap();
+        let (roots, groups) = roots.unwrap();
+        let body = ParseCaptureWork::for_document(&frame, None, None, None, &[&source]).unwrap();
+        assert_eq!(groups, [(0, 0..1)]);
+        let (session, _, _) = frame
+            .begin_body_item_namespace_publication(&frame.body.content[0], &roots, &[], &body)
+            .unwrap();
+        let emitted = session
+            .finish_with_namespace_declarations(&[], &[])
+            .unwrap();
+        assert!(emitted.namespace.pending.is_none());
+        assert!(emitted.namespace.occurrences.is_empty());
+        let mut actual = Reader::from_reader(emitted.as_bytes());
+        let Event::Start(paragraph) = actual.read_event().unwrap() else {
+            panic!("actual selected final paragraph");
+        };
+        let names = crate::text::raw_namespace_declarations(&paragraph, None).unwrap();
+        assert!(
+            names
+                .iter()
+                .any(|(name, namespace)| name == "x" && namespace == "urn:kept"),
+            "{names:?}"
+        );
+    }
+
+    #[test]
+    fn fx394_marked_observer_keeps_dense_roles_after_pointer_order_changes() {
+        use super::*;
+        use std::cmp::Reverse;
+
+        let xml = format!(
+            r#"<w:document xmlns:w="{W_NS}" xmlns:x="urn:kept"><w:body><w:p><w:r><w:rPr><w:b w:val="0"/></w:rPr><w:t>plain</w:t></w:r><w:r><w:rPr><w:b x:flag="kept" w:val="0"/></w:rPr><w:t>ordered</w:t></w:r></w:p></w:body></w:document>"#
+        );
+        let (model, _, opened) =
+            CT_Document::read_ordinary_open(xml.as_bytes(), None, None, false).unwrap();
+        let mut opened = opened.unwrap().pop().unwrap();
+        let item = &model.body.content[0];
+        assert_eq!(opened.values.len(), 2);
+        let property_address = |role: &OrdinaryLexicalRole| {
+            std::ptr::from_ref(ordinary_lexical_property(item, role).unwrap()).addr()
+        };
+        opened
+            .values
+            .sort_unstable_by_key(|(role, _)| Reverse(property_address(role)));
+        assert!(property_address(&opened.values[0].0) > property_address(&opened.values[1].0));
+        let first_run = opened.values[0].0.run.unwrap();
+        assert!(
+            !ordinary_lexical_property(
+                item,
+                &OrdinaryLexicalRole {
+                    cell_paragraph: None,
+                    run: Some(1),
+                }
+            )
+            .unwrap()
+            .revision_xml_positions
+            .is_empty()
+        );
+
+        let pos = std::cell::Cell::new(0);
+        let lexical =
+            OrdinaryBodyWrite::begin(OrdinaryWritePosition::Plain(&pos), item, &opened).unwrap();
+        assert!(
+            std::ptr::from_ref(lexical.properties[0].0).addr()
+                < std::ptr::from_ref(lexical.properties[1].0).addr()
+        );
+        assert_eq!(
+            lexical
+                .properties
+                .iter()
+                .map(|(_, authored)| *authored)
+                .collect::<Vec<_>>(),
+            [1, 0]
+        );
+        let item = model
+            .body_item_with_ordinary_lexicals(item, &opened, None)
+            .unwrap();
+        let result = item.evidence.as_ref().unwrap();
+        assert_eq!(result.values.len(), 2);
+        assert_eq!(
+            result.values[0].start > result.values[1].start,
+            first_run == 1
+        );
+        assert!(
+            result
+                .values
+                .iter()
+                .all(|span| &item.bytes[span.clone()] == b"false")
+        );
+        assert!(
+            std::str::from_utf8(&item.bytes)
+                .unwrap()
+                .contains("x:flag=\"kept\"")
+        );
+    }
+
+    #[test]
+    fn fx394_marked_observer_declines_duplicate_missing_and_foreign_word_events() {
+        use super::*;
+
+        let xml = format!(
+            r#"<w:document xmlns:w="{W_NS}"><w:body><w:p><w:r><w:rPr><w:b w:val="0"/></w:rPr><w:t>plain</w:t></w:r></w:p></w:body></w:document>"#
+        );
+        let (model, _, opened) =
+            CT_Document::read_ordinary_open(xml.as_bytes(), None, None, false).unwrap();
+        let mut opened = opened.unwrap().pop().unwrap();
+        let item = &model.body.content[0];
+        let property = ordinary_lexical_property(item, &opened.values[0].0).unwrap();
+        let pos = std::cell::Cell::new(0);
+        let prepare =
+            || OrdinaryBodyWrite::begin(OrdinaryWritePosition::Plain(&pos), item, &opened);
+        let token = b"<w:b w:val=\"false\"/>";
+        let emit = |observer: &OrdinaryBodyWrite<'_>, length| {
+            pos.set(0);
+            let marked = observer.value_begin(property);
+            pos.set(length);
+            observer.value_end(marked);
+        };
+        let observer = prepare().unwrap();
+        emit(&observer, token.len());
+        assert!(observer.finish(token).is_some());
+
+        let foreign = b"<z:b w:val=\"false\"/>";
+        let observer = prepare().unwrap();
+        emit(&observer, foreign.len());
+        assert!(observer.finish(foreign).is_none());
+        let observer = prepare().unwrap();
+        emit(&observer, token.len());
+        emit(&observer, token.len());
+        assert!(observer.finish(token).is_none());
+        assert!(prepare().unwrap().finish(token).is_none());
+
+        opened.values.push(opened.values[0].clone());
+        assert!(
+            OrdinaryBodyWrite::begin(OrdinaryWritePosition::Plain(&pos), item, &opened).is_none()
+        );
+    }
+
+    #[test]
+    fn fx394_marked_observer_section_needs_no_value_setup() {
+        use super::*;
+        use crate::namespace::R_NS;
+
+        let xml = format!(
+            r#"<w:document xmlns:w="{W_NS}" xmlns:r="{R_NS}"><w:body><w:p><w:r><w:rPr><w:b w:val="0"/></w:rPr><w:t>marked</w:t></w:r></w:p><w:sdt><w:sdtPr/><w:sdtContent><w:p><w:pPr><w:sectPr><w:footerReference w:type="default" r:id="rF"/><w:headerReference w:type="default" r:id="rH"/></w:sectPr></w:pPr><w:r><w:t>section</w:t></w:r></w:p></w:sdtContent></w:sdt></w:body></w:document>"#
+        );
+        let mut order = None;
+        let (model, _, opened) =
+            CT_Document::read_ordinary_open(xml.as_bytes(), Some(&mut order), None, false).unwrap();
+        let opened = opened.unwrap();
+        let (section_slot, paragraph, order) = order.unwrap();
+        assert_eq!(section_slot, 1);
+        let section_owner = &model.body.content[section_slot];
+        let pos = std::cell::Cell::new(0);
+        let observer = OrdinaryBodyWrite::begin(
+            OrdinaryWritePosition::Plain(&pos),
+            section_owner,
+            &opened[section_slot],
+        )
+        .unwrap();
+        assert_eq!(observer.properties.capacity(), 0);
+        assert_eq!(observer.observed.borrow().values.capacity(), 0);
+        let section = model
+            .ordinary_sdt_body_item_with_lexicals(
+                section_owner,
+                paragraph,
+                order,
+                &opened[section_slot],
+            )
+            .unwrap();
+        assert!(section.has_evidence());
+        let section_piece = std::str::from_utf8(section.as_bytes()).unwrap();
+        assert!(
+            section_piece.find("w:footerReference").unwrap()
+                < section_piece.find("w:headerReference").unwrap()
+        );
+
+        let marked = model
+            .body_item_with_ordinary_lexicals(&model.body.content[0], &opened[0], None)
+            .unwrap();
+        let mut part =
+            OrdinaryBodyPart::<Vec<u8>>::from_frame(model.write_ordinary_frame(None).unwrap(), 0);
+        part.append_item(&marked, None);
+        part.append_item(&section, None);
+        part.finish_frame();
+        let mut bytes = part.as_bytes().to_vec();
+        let edits = ordinary_part_edits(
+            part.evidence.as_deref().unwrap(),
+            part.copied.as_deref().unwrap(),
+            &bytes,
+        )
+        .unwrap();
+        edits.apply(&mut bytes);
+        let united = std::str::from_utf8(&bytes).unwrap();
+        assert!(united.contains("w:b w:val=\"0\""));
+        assert!(united.contains(section_piece));
+    }
+
+    impl super::NamespacePartitionChild for Vec<u8> {
+        fn xml_bytes(&self) -> &[u8] {
+            self
+        }
+    }
+
+    #[test]
+    fn fx394_namespace_partition_carries_only_the_same_live_copy_child() {
+        use super::*;
+        use std::sync::Arc;
+
+        let original = CT_Document::new();
+        let source_child = Arc::new(b"<w:p/>".to_vec());
+        let equal_child = Arc::new(source_child.as_ref().clone());
+        let source = [Arc::clone(&source_child)];
+        let equal = [equal_child];
+        let make_part = || {
+            let frame = original.write_ordinary_frame(None).unwrap();
+            let (head, tail) = frame.bytes();
+            let head = head.to_vec();
+            let tail = tail.to_vec();
+            let mut part = OrdinaryBodyPart::from_frame(frame, source_child.len());
+            part.append_plain_child(&source_child, None);
+            part.finish_frame();
+            (part, head, tail)
+        };
+        let (mut prior, head, tail) = make_part();
+        let mut verified = prior
+            .verified_namespace_partition(&head, &source, &tail)
+            .unwrap();
+        let mut wrapper = verified.wrapped_child(0).unwrap();
+        let mut events = wrapper.events();
+        let mut buffer = Vec::new();
+        loop {
+            let (_, event, _, _) = events.read(&mut buffer).unwrap();
+            if matches!(event, quick_xml::events::Event::Eof) {
+                break;
+            }
+        }
+        events.finish();
+        let closed = wrapper.finish();
+        assert!(closed.confirms_closed_child(&source[0]));
+        assert!(!closed.confirms_closed_child(&equal[0]));
+        assert!(!closed.without_closure().confirms_closed_child(&source[0]));
+        let mut unfinished = NamespaceSpanRead::plain(&head, &source[0], &tail).unwrap();
+        let mut events = unfinished.events();
+        let _ = events.read(&mut buffer).unwrap();
+        events.finish();
+        assert!(!unfinished.finish().confirms_closed_child(&source[0]));
+        assert!(prior.copied.as_ref().unwrap()[0].confirmed);
+
+        let (mut current, _, _) = make_part();
+        let mut verified = current
+            .verified_namespace_partition(&head, &source, &tail)
+            .unwrap();
+        assert!(verified.matches_frame_and_carry(0, &closed));
+        assert!(current.copied.as_ref().unwrap()[0].confirmed);
+
+        let (mut foreign, _, _) = make_part();
+        let mut bad_tail = tail.clone();
+        bad_tail.push(b' ');
+        assert!(
+            foreign
+                .verified_namespace_partition(&head, &source, &bad_tail)
+                .is_none()
+        );
+        assert!(!foreign.copied.as_ref().unwrap()[0].confirmed);
+        let mut verified = foreign
+            .verified_namespace_partition(&head, &equal, &tail)
+            .unwrap();
+        assert!(verified.matches_frame_and_carry(0, &closed));
+        assert!(!foreign.copied.as_ref().unwrap()[0].confirmed);
+
+        let at = current.root_open.end - 1;
+        current
+            .insert_writer_root(at, std::borrow::Cow::Borrowed(b" xmlns:fx='urn:fx'"))
+            .unwrap();
+        let extent = current.copied.as_ref().unwrap()[0].range.clone();
+        let rewritten_head = current.bytes[..extent.start].to_vec();
+        let mut verified = current
+            .verified_namespace_partition(&rewritten_head, &source, &tail)
+            .unwrap();
+        assert!(!verified.matches_frame_and_carry(0, &closed));
+        assert!(!current.copied.as_ref().unwrap()[0].confirmed);
+    }
+
     #[test]
     fn q3326_plain_orientation_contribution_tracks_only_its_actual_value_cut() {
         let section = |payload: &str| {
@@ -34066,6 +39724,7 @@ mod tests {
                 super::WordBodyItemWork::Ordinary,
                 None,
                 None,
+                None,
             )
             .unwrap_err()
             .to_string();
@@ -34079,7 +39738,8 @@ mod tests {
                     &mut inherited_writer,
                     super::WordBodyItemWork::Ordinary,
                     Some(&capture),
-                    None
+                    None,
+                    None,
                 )
                 .unwrap_err()
                 .to_string(),
@@ -34225,7 +39885,8 @@ mod tests {
                     &mut output,
                     super::WordBodyItemWork::Ordinary,
                     Some(&capture),
-                    None
+                    None,
+                    None,
                 )
                 .unwrap_err()
                 .to_string(),
@@ -34612,6 +40273,7 @@ mod tests {
         };
         let bindings = crate::numbering::namespace_bindings(&prefixes);
         let mut context = super::WordParseContext {
+            body_lexicals: None,
             namespace_read: None,
             cursor: None,
             capture: Some(capture),
@@ -36511,6 +42173,7 @@ mod tests {
         let mut maps = WordBlockSourceMaps::default();
         let capture = admitted.body_capture().unwrap();
         let mut parse_context = super::WordParseContext {
+            body_lexicals: None,
             namespace_read: None,
             cursor: Some(cursor),
             capture: Some(&capture),
@@ -37757,6 +43420,7 @@ mod tests {
         };
         let capture = operation.body_capture_work();
         let mut parse_context = super::WordParseContext {
+            body_lexicals: None,
             namespace_read: None,
             cursor: Some(cursor),
             capture: Some(&capture),
@@ -40183,6 +45847,7 @@ mod tests {
         assert!(!admitted.projected_aliases);
         let capture = admitted.body_capture().unwrap();
         let mut controls = super::WordParseContext {
+            body_lexicals: None,
             namespace_read: None,
             cursor: Some(admitted.controls()),
             capture: Some(&capture),
@@ -54240,6 +59905,7 @@ mod tests {
         };
         let capture = operation.body_capture_work();
         let mut parse_context = super::WordParseContext {
+            body_lexicals: None,
             namespace_read: None,
             cursor: Some(cursor),
             capture: Some(&capture),
@@ -55849,6 +61515,7 @@ mod tests {
             Some(&input),
             Some(&mut fact),
             None,
+            None,
         )
         .unwrap();
         assert_eq!(run.properties.unwrap().style_id.as_deref(), Some("new"));
@@ -55881,6 +61548,7 @@ mod tests {
                 None,
                 Some(&input),
                 Some(&mut fact),
+                None,
                 None,
             )
             .is_err()
@@ -62362,6 +68030,237 @@ mod tests {
         ] {
             f367_original_query(label, &BodyContent::RawXml(Box::new(raw.to_vec())), true);
         }
+    }
+
+    #[cfg(debug_assertions)]
+    #[test]
+    fn fx394_lower_body_kernel_buffer_extents() {
+        use super::{
+            begin_body_kernel_work_observation, begin_document_writer_observation,
+            end_body_kernel_work_observation, end_document_writer_observation,
+        };
+
+        let good = BodyContent::Paragraph(Box::new(f367_field_paragraph(crate::text::Field::new(
+            "DATE", "2026",
+        ))));
+        // Use the existing table admission limit and a separately parsed
+        // retained section with incompatible standalone geometry bindings.
+        let mut table = crate::table::CT_Tbl::new();
+        for _ in 1..33 {
+            let mut outer = crate::table::CT_Tbl::new();
+            let mut row = crate::table::CT_Row::new();
+            let mut cell = crate::table::CT_Tc::new();
+            cell.content = vec![crate::table::CellContent::Table(table)];
+            row.cells = vec![cell];
+            outer.rows = vec![row];
+            table = outer;
+        }
+        let bad = BodyContent::Table(Box::new(table));
+        let mut document = CT_Document::new();
+        document
+            .body
+            .content
+            .push(std::sync::Arc::new(good.clone()));
+        let geometry = format!(
+            r#"<document xmlns="{W_NS}" xmlns:w="{W_NS}"><body><p><r><t>retained paragraph</t></r></p><sectPr><pgNumType w:start='12'/><pgSz w:w='12240'/><cols/></sectPr></body></document>"#,
+        );
+        let failing = CT_Document::from_xml(geometry.as_bytes()).unwrap();
+
+        // The actual writer's still-owned Vec gives an independent failed
+        // prefix for the canonical and full writer paths.
+        let mut canonical = Writer::new(Vec::new());
+        let expected_canonical_error = document
+            .write_body_item_in(
+                (&bad).into(),
+                &[],
+                &mut canonical,
+                super::WordBodyItemWork::Ordinary,
+                None,
+                None,
+                None,
+            )
+            .unwrap_err();
+        let canonical_prefix = canonical.get_ref().len() as u64;
+        let mut whole = Writer::new(Vec::new());
+        let expected_whole_error = failing
+            .write_part_contents(&mut whole, super::PartWrite::Whole, &mut |_| {}, None, None)
+            .map(drop)
+            .unwrap_err();
+        let whole_prefix = whole.get_ref().len() as u64;
+        assert!(whole_prefix > 0);
+
+        assert!(begin_body_kernel_work_observation());
+        let canonical = document.body_item_xml(&good);
+        assert!(begin_document_writer_observation());
+        assert!(!begin_body_kernel_work_observation());
+        assert!(!begin_document_writer_observation());
+        let standalone = document.standalone_body_item_xml(&good);
+        let whole = document.to_xml();
+        let with_spans = document.to_xml_with_body_spans();
+        let canonical_error = document.body_item_xml(&bad);
+        let standalone_error = document.standalone_body_item_xml(&bad);
+        let whole_error = failing.to_xml();
+        let spans_error = failing.to_xml_with_body_spans();
+        let (writer, writer_invalid) = end_document_writer_observation().unwrap();
+        let (rows, extents, invalid) = end_body_kernel_work_observation().unwrap();
+
+        let canonical_len = canonical.unwrap().len() as u64;
+        let standalone = standalone.unwrap();
+        let standalone_prefix = standalone
+            .windows(b"<w:p>".len())
+            .position(|bytes| bytes == b"<w:p>")
+            .expect("plain paragraph starts after the part and Body opening")
+            as u64;
+        let whole = whole.unwrap();
+        let (spans_bytes, _, _) = with_spans.unwrap();
+        assert_eq!(whole, spans_bytes);
+        let table_limit = expected_canonical_error.to_string();
+        assert!(table_limit.contains("recognized model nesting exceeds table limit"));
+        assert_eq!(canonical_error.unwrap_err().to_string(), table_limit);
+        assert_eq!(standalone_error.unwrap_err().to_string(), table_limit);
+        let conflicting_geometry = expected_whole_error.to_string();
+        assert_eq!(
+            conflicting_geometry,
+            "invalid value: incompatible retained section leaf namespace requirements"
+        );
+        for error in [whole_error.unwrap_err(), spans_error.unwrap_err()] {
+            assert_eq!(error.to_string(), conflicting_geometry);
+        }
+
+        assert!(!invalid && !writer_invalid);
+        assert_eq!(rows[0], [2, 1, 1, 0]);
+        assert!(rows[5][1] > 0);
+        assert!(writer[0][0] > 0);
+        assert_eq!(
+            &extents[..8],
+            &[
+                canonical_len,
+                standalone.len() as u64,
+                whole.len() as u64,
+                spans_bytes.len() as u64,
+                canonical_prefix,
+                standalone_prefix,
+                whole_prefix,
+                whole_prefix,
+            ],
+        );
+        assert!(rows[5][2] > 0);
+        eprintln!(
+            "F394_B4_LOWER_BUFFER_EXTENTS {:?} row0 {:?} row5 {:?}",
+            &extents[..8],
+            rows[0],
+            rows[5]
+        );
+    }
+
+    #[cfg(debug_assertions)]
+    #[test]
+    fn fx394_lower_tab_positions_reuse_only_actual_decodes() {
+        use super::{begin_body_kernel_work_observation, end_body_kernel_work_observation};
+
+        let xml = format!(
+            r#"<w:document xmlns:w="{W_NS}"><w:body><w:p><w:pPr><w:tabs><w:tab w:val="left" w:pos="+2"/><w:tab w:val="right" w:pos="0002"></w:tab><w:tab w:val="center" w:pos="-6"/><w:tab w:val="bar" w:pos="+2"/></w:tabs></w:pPr></w:p><w:p><w:pPr><w:tabs/></w:pPr></w:p></w:body></w:document>"#,
+        );
+        let original = CT_Document::from_xml(xml.as_bytes()).unwrap();
+        assert!(begin_body_kernel_work_observation());
+        let cold = CT_Document::from_xml_with_tab_position_facts(xml.as_bytes(), None);
+        let (cold_rows, cold_units, cold_invalid) = end_body_kernel_work_observation().unwrap();
+        let (cold, facts) = cold.unwrap();
+
+        assert!(begin_body_kernel_work_observation());
+        let warm = CT_Document::from_xml_with_tab_position_facts(xml.as_bytes(), Some(&facts));
+        let (warm_rows, warm_units, warm_invalid) = end_body_kernel_work_observation().unwrap();
+        let (warm, pending) = warm.unwrap();
+
+        assert!(original == cold && cold == warm);
+        assert_eq!(original.to_xml().unwrap(), warm.to_xml().unwrap());
+        assert!(!cold_invalid && !warm_invalid);
+        assert_eq!(cold_rows[15], [3, 3, 0, 0]);
+        assert_eq!(warm_rows[15], [0; 4]);
+        assert_eq!(cold_units[8..10], [3, 3]);
+        assert_eq!(warm_units[8..10], [0, 0]);
+        assert_eq!(cold_units[12..14], [3, 8]);
+        assert_eq!(warm_units[12..14], [3, 8]);
+        assert!(warm_units[10] > 0 && warm_units[11] > 0);
+
+        let invalid_source = xml.replace("w:pos=\"-6\"", "w:pos=\"invalid\"");
+        let original_error = CT_Document::from_xml(invalid_source.as_bytes()).unwrap_err();
+        let warm_error = match CT_Document::from_xml_with_tab_position_facts(
+            invalid_source.as_bytes(),
+            Some(&pending),
+        ) {
+            Ok(_) => panic!("failed document must not return pending tab facts"),
+            Err(error) => error,
+        };
+        assert_eq!(original_error.to_string(), warm_error.to_string());
+        eprintln!(
+            "F394_B4_LOWER_TAB_DECODES cold {:?} warm {:?}",
+            &cold_units[8..16],
+            &warm_units[8..16]
+        );
+    }
+
+    #[cfg(debug_assertions)]
+    #[test]
+    fn fx394_lower_hyperlink_calculations_follow_actual_emission() {
+        use super::{
+            BodyCalculationWrite::*, BodyItemCalculationFacts, begin_body_kernel_work_observation,
+            end_body_kernel_work_observation,
+        };
+        let source = format!(
+            r#"<w:document xmlns:w="{W_NS}"><w:body><w:p><w:hyperlink w:anchor="first"><w:r><w:t>one</w:t></w:r></w:hyperlink></w:p><w:p><w:hyperlink w:anchor="second"><w:r><w:t>two</w:t></w:r></w:hyperlink></w:p></w:body></w:document>"#,
+        );
+        let document = CT_Document::from_xml(source.as_bytes()).unwrap();
+        let first = &document.body.content[0];
+        let second = &document.body.content[1];
+        let canonical = document.body_item_xml(first).unwrap();
+        let standalone = document.standalone_body_item_xml(second).unwrap();
+        let full = document.to_xml().unwrap();
+        let spans = document.to_xml_with_body_spans().unwrap();
+        let mut facts = BodyItemCalculationFacts::default();
+
+        assert!(begin_body_kernel_work_observation());
+        let selected = document.write_xml_with_body_calculations(
+            CanonicalSource,
+            Some(first),
+            &[],
+            Some(&mut facts),
+        );
+        let (cold_rows, cold, cold_invalid) = end_body_kernel_work_observation().unwrap();
+
+        assert!(begin_body_kernel_work_observation());
+        let other = document.write_xml_with_body_calculations(
+            StandalonePublication,
+            Some(second),
+            &[],
+            Some(&mut facts),
+        );
+        let whole =
+            document.write_xml_with_body_calculations(WholeDocument, None, &[], Some(&mut facts));
+        let whole_spans = document.write_xml_with_body_calculations(
+            WholeDocumentWithBodySpans,
+            None,
+            &[],
+            Some(&mut facts),
+        );
+        let (warm_rows, warm, warm_invalid) = end_body_kernel_work_observation().unwrap();
+
+        assert_eq!(selected.unwrap(), (canonical, None));
+        assert_eq!(other.unwrap(), (standalone, None));
+        assert_eq!(whole.unwrap(), (full, None));
+        assert_eq!(whole_spans.unwrap(), (spans.0, Some((spans.1, spans.2))));
+        assert!(!cold_invalid && !warm_invalid);
+        assert_eq!(cold_rows[16], [1, 1, 0, 0]);
+        assert_eq!(warm_rows[16], [0; 4]);
+        assert_eq!(cold[18..22], [1, 0, 1, 1]);
+        assert_eq!(warm[18..22], [0, 0, 5, 0]);
+        assert_eq!(cold[23..26], [1, 1, 1]);
+        assert_eq!(warm[23..26], [0, 5, 5]);
+        eprintln!(
+            "F394_A5_LOWER_HYPERLINKS cold {:?} warm {:?}",
+            &cold[16..30],
+            &warm[16..30]
+        );
     }
 
     fn f367_field_paragraph(field: crate::text::Field) -> crate::text::CT_P {

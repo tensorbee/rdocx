@@ -5415,6 +5415,15 @@ ordered report payload.
 
 ## Python Word document operations
 
+The checked binding text and body operations retain their existing direct,
+local and staged publication routes. A general run edit reaches one Native
+saved-package comparison before successful publication. Other routes keep
+their existing comparison schedule. Current owner facts are refreshed from
+the qualified Native source or the complete binding inventory before the
+actual edit is installed. Held owners follow their existing revision and
+first-invalidation rules. Fresh owners and reopened documents observe
+what the installed package publishes.
+
 The direct Body handle used by `Paragraph.replace_text` resolves the current
 physical occurrence under the binding's mutable document borrow. It may move
 the resulting main writer bytes into the detached candidate, whose independent
@@ -6625,6 +6634,46 @@ at the successful mutation. Content replacement moves the original paragraph
 properties with their records. These additions are hidden Rust APIs.
 
 ### Lower Rust bookmark and scoped publication calls
+
+The doc-hidden Native `body_item_owners_in` takes an optional
+`BodyItemCalculationFacts` and performs the ordinary standalone Body
+writer and owner checks. The Lower `write_xml_with_body_calculations`
+selects canonical Source, standalone publication, complete document or
+complete document with paired Body spans. It validates each mode's actual
+item and ancestor inputs. `from_xml_with_tab_position_facts` reads the
+actual document and returns the reached numeric facts only on a successful
+read. These are Rust composition interfaces. The public Python methods
+and stubs continue to use the existing checked operations.
+
+The ordinary Python constructor and independent Native reference use
+`validate_open_document_stories` before initializing binding owners
+and indexes. Related story snapshots and ordered paragraph reads precede
+the clean Main model checks or the original Main snapshot and reads.
+The existing Python error conversion governs both routes.
+
+The ordinary Lower Rust preservation interfaces connect the actual
+opening model and `OpenedBodyLexicals` to the current Body writer,
+placements, retained setter and Note splice. `NamespacePartitionChild`
+ties namespace frame reading and copied or rebuilt receipts to the
+actual child type. `RebuiltOrdinaryChildRead::into_rebuilt_installed`
+pairs the actual received item with its completed read and records the
+installed owner at the current slot. The checked rebuilt partition
+verifies those retained children before binding the live parsed model and
+selected output. `PreparedOrdinaryRebuiltEdits::apply` requires
+those same allocations and exclusive access before the retained Boolean
+correction. These Lower interfaces are available in ordinary release
+builds.
+
+The Native debug reference API exports `BodyReferenceOperation` and
+`BodyReferenceOutcome` with `body_reference_composition`, the old
+`begin_native_work_observation` and `end_native_work_observation`
+window, and the separate `begin_body_kernel_work_observation` and
+`end_body_kernel_work_observation` window. Lower debug exposes its
+independent kernel begin and end plus
+`replace_body_agreement_observation_paused`. The scoped Native guard
+restores the prior Lower agreement state on exit. The external Rust
+client exercises the five Native functions, two Native enums and three
+Lower debug functions. Release API verification checks their absence.
 
 The hidden Rust function `bookmark_reference_instruction_target` returns the
 original byte range and decoded bookmark name. `bookmark_reference_edits`

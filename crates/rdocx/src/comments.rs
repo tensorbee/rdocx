@@ -6527,7 +6527,7 @@ impl Document {
         });
         let result = (|| {
             let mut source = before.clone_for_staging();
-            source.flush_to_package_in(None, None, false, capture)?;
+            source.flush_to_package_in(None, None, false, capture, None)?;
             #[cfg(debug_assertions)]
             {
                 let original = source
@@ -6901,6 +6901,14 @@ impl Document {
 
     /// Compare one unpublished destructive edit with its frozen source inventory.
     pub(crate) fn reconcile_comment_removal(&mut self, before: &Document) -> Result<()> {
+        self.reconcile_comment_removal_in(before, None)
+    }
+
+    pub(crate) fn reconcile_comment_removal_in(
+        &mut self,
+        before: &Document,
+        mut body_calculations: Option<&mut rdocx_oxml::document::BodyItemCalculationFacts>,
+    ) -> Result<()> {
         let mut owners = vec![before.doc_part_name.clone()];
         let local = before.glossary_comment_owner()?;
         if local != self.glossary_comment_owner()? {
@@ -6910,15 +6918,22 @@ impl Document {
         }
         owners.extend(local);
         for owner in owners {
-            self.reconcile_comment_removal_at(before, &owner)?;
+            #[cfg(debug_assertions)]
+            crate::document::note_body_kernel_work(3);
+            self.reconcile_comment_removal_at(before, &owner, body_calculations.as_deref_mut())?;
         }
         Ok(())
     }
 
-    fn reconcile_comment_removal_at(&mut self, before: &Document, owner: &str) -> Result<()> {
+    fn reconcile_comment_removal_at(
+        &mut self,
+        before: &Document,
+        owner: &str,
+        mut body_calculations: Option<&mut rdocx_oxml::document::BodyItemCalculationFacts>,
+    ) -> Result<()> {
         let mut source = before.clone_for_staging();
-        source.flush_to_package(None)?;
-        self.flush_to_package(None)?;
+        source.flush_to_package_in(None, None, false, None, body_calculations.as_deref_mut())?;
+        self.flush_to_package_in(None, None, false, None, body_calculations)?;
         let before_counts =
             CommentOwnership::marker_counts(&source.comment_source_inventory_at(owner)?);
         let after_counts =

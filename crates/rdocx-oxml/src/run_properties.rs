@@ -228,6 +228,36 @@ pub(crate) fn empty_toggle_retention_preflight(
 }
 
 impl CT_RPr {
+    pub(crate) fn ordinary_raw_bold_carrier(
+        &self,
+        writer_tag: &[u8],
+        value: usize,
+    ) -> Option<usize> {
+        if self.bold != Some(false) || self.revision_xml.len() != self.revision_xml_positions.len()
+        {
+            return None;
+        }
+        let mut carriers =
+            self.revision_xml_positions
+                .iter()
+                .enumerate()
+                .filter(|(_, position)| {
+                    position.0 == RPR_BOLD_SLOT
+                        && crate::properties::raw_is_modeled_attribute_carrier(**position)
+                });
+        let ((index, _), None) = (carriers.next()?, carriers.next()) else {
+            return None;
+        };
+        let prefix = writer_tag.strip_suffix(b"/>")?;
+        let raw = &self.revision_xml[index];
+        // The successful reader materializes the exact selected tag followed
+        // only by its inherited namespace closure. Keep those bytes intact.
+        (prefix.get(value..value.checked_add(b"false".len())?) == Some(b"false")
+            && raw.starts_with(prefix)
+            && raw.ends_with(b"/>"))
+        .then_some(index)
+    }
+
     pub(crate) fn protected_bold_spelling_indices(
         &self,
         other: &Self,
@@ -879,7 +909,7 @@ impl Clone for CT_RPr {
             language_extra_attributes: self.language_extra_attributes.clone(),
             revision_markers: self.revision_markers.clone(),
             change: self.change.clone(),
-            revision_xml: self.revision_xml.clone(),
+            revision_xml: crate::document::clone_field_source_fragments(&self.revision_xml),
             revision_xml_positions: self.revision_xml_positions.clone(),
         };
         crate::document::note_model_clone(7, true, 0, 0);
@@ -1293,6 +1323,7 @@ impl CT_RPr {
             consumer_bindings,
             ordinary,
             None,
+            None,
         )
     }
 
@@ -1303,464 +1334,400 @@ impl CT_RPr {
         consumer_bindings: Option<&[(String, String)]>,
         mut ordinary: Option<&mut Option<std::ops::Range<usize>>>,
         mut styles: Option<&mut crate::styles::StylesLayerObservation>,
+        lexical: Option<&crate::document::OrdinaryCapturedProperty<'_>>,
     ) -> Result<Self> {
-        if let Some(output) = &mut ordinary {
-            **output = None;
-        }
-        let mut selected_style = None;
-        let mut rpr = CT_RPr::default();
-        let mut change_raw_index = 0usize;
-        let mut pending_raw = Vec::new();
-        let mut occurrences = [0usize; RPR_END_SLOT as usize + 1];
-        let mut toggle_carrier_required = [false; RPR_END_SLOT as usize + 1];
-        let retained_owner = owner_bindings
-            .iter()
-            .map(|(p, u)| (p.as_str(), u.as_str()))
-            .collect::<Vec<_>>();
-        let mut buf = Vec::new();
+        #[cfg(debug_assertions)]
+        let kernel_observation = crate::document::enter_body_kernel_work(10);
+        let observed_result = (|| {
+            if let Some(output) = &mut ordinary {
+                **output = None;
+            }
+            let mut selected_style = None;
+            let mut selected_lexical = None;
+            let mut rpr = CT_RPr::default();
+            let mut change_raw_index = 0usize;
+            let mut pending_raw = Vec::new();
+            let mut occurrences = [0usize; RPR_END_SLOT as usize + 1];
+            let mut toggle_carrier_required = [false; RPR_END_SLOT as usize + 1];
+            let retained_owner = owner_bindings
+                .iter()
+                .map(|(p, u)| (p.as_str(), u.as_str()))
+                .collect::<Vec<_>>();
+            let mut buf = Vec::new();
 
-        loop {
-            let event_start = (ordinary.is_some() || styles.is_some())
-                .then(|| usize::try_from(reader.buffer_position()).ok())
-                .flatten();
-            let mut styles_slot = None;
-            let mut styles_assigned = false;
-            match reader.read_event_into(&mut buf) {
-                Ok(Event::Empty(ref e)) => {
-                    let name = e.name();
-                    let prefixes = word_prefixes_at(e, word_prefixes)?;
-                    if let Some(measurement) = RunMeasurement::for_local(e.local_name().as_ref())
-                        .filter(|_| {
-                            is_word_element(name.as_ref(), e.local_name().as_ref(), &prefixes)
-                        })
-                    {
-                        let value = get_word_val_attr(e, &prefixes)?;
-                        let measurement = measurement.decode(name.as_ref(), value.as_deref())?;
-                        if let Some(slot) = measurement.slot() {
+            loop {
+                let event_start = (ordinary.is_some() || styles.is_some() || lexical.is_some())
+                    .then(|| usize::try_from(reader.buffer_position()).ok())
+                    .flatten();
+                let mut styles_slot = None;
+                let mut styles_assigned = false;
+                match reader.read_event_into(&mut buf) {
+                    Ok(Event::Empty(ref e)) => {
+                        let name = e.name();
+                        let prefixes = word_prefixes_at(e, word_prefixes)?;
+                        if let Some(measurement) =
+                            RunMeasurement::for_local(e.local_name().as_ref()).filter(|_| {
+                                is_word_element(name.as_ref(), e.local_name().as_ref(), &prefixes)
+                            })
+                        {
+                            let value = get_word_val_attr(e, &prefixes)?;
+                            let measurement =
+                                measurement.decode(name.as_ref(), value.as_deref())?;
+                            if let Some(slot) = measurement.slot() {
+                                record_rpr_modeled(
+                                    &mut rpr,
+                                    &mut pending_raw,
+                                    &mut occurrences,
+                                    slot,
+                                );
+                                styles_slot = Some(slot);
+                                styles_assigned = measurement.apply(&mut rpr);
+                            } else {
+                                let raw = crate::text::raw_with_external_bindings(
+                                    &capture_empty_element(e)?,
+                                    owner_bindings,
+                                )?;
+                                record_rpr_raw_at(&mut rpr, raw, RPR_KERN_SLOT, 0);
+                            }
+                        } else if is_word_element(name.as_ref(), b"rStyle", &prefixes) {
+                            record_rpr_modeled(
+                                &mut rpr,
+                                &mut pending_raw,
+                                &mut occurrences,
+                                RPR_STYLE_SLOT,
+                            );
+                            styles_slot = Some(RPR_STYLE_SLOT);
+                            rpr.style_id = get_word_val_attr(e, &prefixes)?;
+                            styles_assigned = true;
+                            // Only the last selected style assignment survives.
+                            // Decoder failure exits before any observation escapes.
+                            selected_style =
+                                event_start.map(|start| start..reader.buffer_position() as usize);
+                        } else if is_word_element(name.as_ref(), b"rFonts", &prefixes) {
+                            record_rpr_modeled(
+                                &mut rpr,
+                                &mut pending_raw,
+                                &mut occurrences,
+                                RPR_FONTS_SLOT,
+                            );
+                            styles_slot = Some(RPR_FONTS_SLOT);
+                            for attr in e.attributes() {
+                                let attr = attr?;
+                                let key = attr.key.as_ref();
+                                let val = attribute_text(&attr, e.decoder())?;
+                                if is_word_attribute(key, b"ascii", &prefixes) {
+                                    rpr.font_ascii = Some(val);
+                                    styles_assigned = true;
+                                } else if is_word_attribute(key, b"hAnsi", &prefixes) {
+                                    rpr.font_hansi = Some(val);
+                                    styles_assigned = true;
+                                } else if is_word_attribute(key, b"eastAsia", &prefixes) {
+                                    rpr.font_east_asia = Some(val);
+                                    styles_assigned = true;
+                                } else if is_word_attribute(key, b"cs", &prefixes) {
+                                    rpr.font_cs = Some(val);
+                                    styles_assigned = true;
+                                } else if is_word_attribute(key, b"asciiTheme", &prefixes) {
+                                    rpr.font_ascii_theme = Some(val);
+                                    styles_assigned = true;
+                                } else if is_word_attribute(key, b"hAnsiTheme", &prefixes) {
+                                    rpr.font_hansi_theme = Some(val);
+                                    styles_assigned = true;
+                                } else if is_word_attribute(key, b"eastAsiaTheme", &prefixes) {
+                                    rpr.font_east_asia_theme = Some(val);
+                                    styles_assigned = true;
+                                } else if is_word_attribute(key, b"cstheme", &prefixes) {
+                                    rpr.font_cs_theme = Some(val);
+                                    styles_assigned = true;
+                                } else if is_word_attribute(key, b"hint", &prefixes) {
+                                    rpr.font_hint = Some(val);
+                                    styles_assigned = true;
+                                } else {
+                                    // Replayed through `push_raw`, so the source
+                                    // spelling is kept.
+                                    rpr.font_extra_attributes.push((
+                                        std::str::from_utf8(key)?.to_owned(),
+                                        std::str::from_utf8(&attr.value)?.to_owned(),
+                                    ));
+                                    styles_assigned = true;
+                                }
+                            }
+                            if let Some(consumer) = consumer_bindings {
+                                crate::properties::close_property_attribute_scope(
+                                    e,
+                                    owner_bindings,
+                                    consumer,
+                                    &mut rpr.font_extra_attributes,
+                                )?;
+                            }
+                        } else if let Some((slot, field)) =
+                            rpr_toggle_slot(&mut rpr, name.as_ref(), &prefixes)
+                        {
+                            let retained =
+                                empty_toggle_retention_preflight(e, &prefixes, &retained_owner)?
+                                    .expect("actual selected Empty toggle");
+                            *field = Some(retained.value);
+                            if let Some(lexical) = lexical.filter(|_| slot == RPR_BOLD_SLOT) {
+                                // A later selected typed value retires the earlier
+                                // fact, including an unobserved or different value.
+                                selected_lexical = if retained.value {
+                                    None
+                                } else {
+                                    let ending = usize::try_from(reader.buffer_position()).ok();
+                                    event_start.zip(ending).and_then(|(start, end)| {
+                                        let tag = end.checked_sub(e.len().checked_add(3)?)?;
+                                        if start > tag {
+                                            return None;
+                                        }
+                                        let value = e.attributes().find_map(|attribute| {
+                                            let attribute = attribute.ok()?;
+                                            is_word_attribute(
+                                                attribute.key.as_ref(),
+                                                b"val",
+                                                &prefixes,
+                                            )
+                                            .then_some(attribute.value)
+                                        })?;
+                                        if value.as_ref() != b"0" {
+                                            return None;
+                                        }
+                                        let at =
+                                            value.as_ptr().addr().checked_sub(e.as_ptr().addr())?;
+                                        lexical.physical_position(reader, tag.checked_add(at + 1)?)
+                                    })
+                                };
+                            }
+                            styles_assigned = true;
                             record_rpr_modeled(&mut rpr, &mut pending_raw, &mut occurrences, slot);
                             styles_slot = Some(slot);
-                            styles_assigned = measurement.apply(&mut rpr);
-                        } else {
-                            let raw = crate::text::raw_with_external_bindings(
-                                &capture_empty_element(e)?,
-                                owner_bindings,
-                            )?;
-                            record_rpr_raw_at(&mut rpr, raw, RPR_KERN_SLOT, 0);
-                        }
-                    } else if is_word_element(name.as_ref(), b"rStyle", &prefixes) {
-                        record_rpr_modeled(
-                            &mut rpr,
-                            &mut pending_raw,
-                            &mut occurrences,
-                            RPR_STYLE_SLOT,
-                        );
-                        styles_slot = Some(RPR_STYLE_SLOT);
-                        rpr.style_id = get_word_val_attr(e, &prefixes)?;
-                        styles_assigned = true;
-                        // Only the last selected style assignment survives.
-                        // Decoder failure exits before any observation escapes.
-                        selected_style =
-                            event_start.map(|start| start..reader.buffer_position() as usize);
-                    } else if is_word_element(name.as_ref(), b"rFonts", &prefixes) {
-                        record_rpr_modeled(
-                            &mut rpr,
-                            &mut pending_raw,
-                            &mut occurrences,
-                            RPR_FONTS_SLOT,
-                        );
-                        styles_slot = Some(RPR_FONTS_SLOT);
-                        for attr in e.attributes() {
-                            let attr = attr?;
-                            let key = attr.key.as_ref();
-                            let val = attribute_text(&attr, e.decoder())?;
-                            if is_word_attribute(key, b"ascii", &prefixes) {
-                                rpr.font_ascii = Some(val);
-                                styles_assigned = true;
-                            } else if is_word_attribute(key, b"hAnsi", &prefixes) {
-                                rpr.font_hansi = Some(val);
-                                styles_assigned = true;
-                            } else if is_word_attribute(key, b"eastAsia", &prefixes) {
-                                rpr.font_east_asia = Some(val);
-                                styles_assigned = true;
-                            } else if is_word_attribute(key, b"cs", &prefixes) {
-                                rpr.font_cs = Some(val);
-                                styles_assigned = true;
-                            } else if is_word_attribute(key, b"asciiTheme", &prefixes) {
-                                rpr.font_ascii_theme = Some(val);
-                                styles_assigned = true;
-                            } else if is_word_attribute(key, b"hAnsiTheme", &prefixes) {
-                                rpr.font_hansi_theme = Some(val);
-                                styles_assigned = true;
-                            } else if is_word_attribute(key, b"eastAsiaTheme", &prefixes) {
-                                rpr.font_east_asia_theme = Some(val);
-                                styles_assigned = true;
-                            } else if is_word_attribute(key, b"cstheme", &prefixes) {
-                                rpr.font_cs_theme = Some(val);
-                                styles_assigned = true;
-                            } else if is_word_attribute(key, b"hint", &prefixes) {
-                                rpr.font_hint = Some(val);
-                                styles_assigned = true;
-                            } else {
-                                // Replayed through `push_raw`, so the source
-                                // spelling is kept.
-                                rpr.font_extra_attributes.push((
-                                    std::str::from_utf8(key)?.to_owned(),
-                                    std::str::from_utf8(&attr.value)?.to_owned(),
-                                ));
-                                styles_assigned = true;
-                            }
-                        }
-                        if let Some(consumer) = consumer_bindings {
-                            crate::properties::close_property_attribute_scope(
+                            toggle_carrier_required[slot as usize] = retained.carrier_required;
+                            let raw = crate::text::materialize_empty_property_retention(
                                 e,
-                                owner_bindings,
-                                consumer,
-                                &mut rpr.font_extra_attributes,
-                            )?;
-                        }
-                    } else if let Some((slot, field)) =
-                        rpr_toggle_slot(&mut rpr, name.as_ref(), &prefixes)
-                    {
-                        let retained =
-                            empty_toggle_retention_preflight(e, &prefixes, &retained_owner)?
-                                .expect("actual selected Empty toggle");
-                        *field = Some(retained.value);
-                        styles_assigned = true;
-                        record_rpr_modeled(&mut rpr, &mut pending_raw, &mut occurrences, slot);
-                        styles_slot = Some(slot);
-                        toggle_carrier_required[slot as usize] = retained.carrier_required;
-                        let raw = crate::text::materialize_empty_property_retention(
-                            e,
-                            &retained_owner,
-                            &retained.closure,
-                        );
-                        record_modeled_toggle_candidate(
-                            &mut rpr.revision_xml,
-                            &mut rpr.revision_xml_positions,
-                            raw,
-                            slot,
-                            occurrences[slot as usize] - 1,
-                        );
-                    } else if is_word_element(name.as_ref(), b"u", &prefixes) {
-                        record_rpr_modeled(
-                            &mut rpr,
-                            &mut pending_raw,
-                            &mut occurrences,
-                            RPR_UNDERLINE_SLOT,
-                        );
-                        styles_slot = Some(RPR_UNDERLINE_SLOT);
-                        if let Some(val) = get_word_val_attr(e, &prefixes)? {
-                            rpr.underline = ST_Underline::from_str(&val).ok();
-                            styles_assigned = true;
-                        } else {
-                            rpr.underline = Some(ST_Underline::Single);
-                            styles_assigned = true;
-                        }
-                    } else if is_word_element(name.as_ref(), b"color", &prefixes) {
-                        record_rpr_modeled(
-                            &mut rpr,
-                            &mut pending_raw,
-                            &mut occurrences,
-                            RPR_COLOR_SLOT,
-                        );
-                        styles_slot = Some(RPR_COLOR_SLOT);
-                        for attr in e.attributes() {
-                            let attr = attr?;
-                            let key = attr.key.as_ref();
-                            let v = std::str::from_utf8(&attr.value)?.to_string();
-                            if is_word_attribute(key, b"val", &prefixes) {
-                                rpr.color = Some(v);
-                                styles_assigned = true;
-                            } else if is_word_attribute(key, b"themeColor", &prefixes) {
-                                rpr.color_theme = Some(v);
-                                styles_assigned = true;
-                            } else if is_word_attribute(key, b"themeTint", &prefixes) {
-                                match parse_uchar_hex(&v) {
-                                    Some(tint) => {
-                                        rpr.color_theme_tint = Some(tint);
-                                        styles_assigned = true;
-                                    }
-                                    None => rpr
-                                        .color_extra_attributes
-                                        .push((std::str::from_utf8(key)?.to_owned(), v)),
-                                }
-                            } else if is_word_attribute(key, b"themeShade", &prefixes) {
-                                match parse_uchar_hex(&v) {
-                                    Some(shade) => {
-                                        rpr.color_theme_shade = Some(shade);
-                                        styles_assigned = true;
-                                    }
-                                    None => rpr
-                                        .color_extra_attributes
-                                        .push((std::str::from_utf8(key)?.to_owned(), v)),
-                                }
-                            } else {
-                                rpr.color_extra_attributes
-                                    .push((std::str::from_utf8(key)?.to_owned(), v));
-                                styles_assigned = true;
-                            }
-                        }
-                        if let Some(consumer) = consumer_bindings {
-                            crate::properties::close_property_attribute_scope(
-                                e,
-                                owner_bindings,
-                                consumer,
-                                &mut rpr.color_extra_attributes,
-                            )?;
-                        }
-                    } else if is_word_element(name.as_ref(), b"highlight", &prefixes) {
-                        record_rpr_modeled(
-                            &mut rpr,
-                            &mut pending_raw,
-                            &mut occurrences,
-                            RPR_HIGHLIGHT_SLOT,
-                        );
-                        styles_slot = Some(RPR_HIGHLIGHT_SLOT);
-                        if let Some(val) = get_word_val_attr(e, &prefixes)? {
-                            rpr.highlight = ST_HighlightColor::from_str(&val).ok();
-                            styles_assigned = true;
-                        }
-                    } else if is_word_element(name.as_ref(), b"vertAlign", &prefixes) {
-                        record_rpr_modeled(
-                            &mut rpr,
-                            &mut pending_raw,
-                            &mut occurrences,
-                            RPR_VERT_ALIGN_SLOT,
-                        );
-                        styles_slot = Some(RPR_VERT_ALIGN_SLOT);
-                        rpr.vert_align = get_word_val_attr(e, &prefixes)?;
-                        styles_assigned = true;
-                    } else if is_word_element(name.as_ref(), b"shd", &prefixes) {
-                        record_rpr_modeled(
-                            &mut rpr,
-                            &mut pending_raw,
-                            &mut occurrences,
-                            RPR_SHADING_SLOT,
-                        );
-                        styles_slot = Some(RPR_SHADING_SLOT);
-                        rpr.shading = Some(Box::new(CT_Shd::from_xml_attrs_with_prefixes(
-                            e, &prefixes,
-                        )?));
-                        styles_assigned = true;
-                        if let Some(consumer) = consumer_bindings {
-                            crate::properties::close_property_attribute_scope(
-                                e,
-                                owner_bindings,
-                                consumer,
-                                &mut rpr
-                                    .shading
-                                    .as_mut()
-                                    .expect("selected typed owner")
-                                    .extra_attributes,
-                            )?;
-                        }
-                    } else if is_word_element(name.as_ref(), b"effect", &prefixes) {
-                        record_rpr_modeled(
-                            &mut rpr,
-                            &mut pending_raw,
-                            &mut occurrences,
-                            RPR_EFFECT_SLOT,
-                        );
-                        styles_slot = Some(RPR_EFFECT_SLOT);
-                        rpr.effect = Some(
-                            get_word_val_attr(e, &prefixes)?
-                                .map_or(ST_TextEffect::None, |val| ST_TextEffect::from_str(&val)),
-                        );
-                        styles_assigned = true;
-                    } else if is_word_element(name.as_ref(), b"bdr", &prefixes) {
-                        record_rpr_modeled(
-                            &mut rpr,
-                            &mut pending_raw,
-                            &mut occurrences,
-                            RPR_BORDER_SLOT,
-                        );
-                        styles_slot = Some(RPR_BORDER_SLOT);
-                        rpr.border = Some(Box::new(CT_BorderEdge::from_xml_attrs_with_prefixes(
-                            e, &prefixes,
-                        )?));
-                        styles_assigned = true;
-                        if let Some(consumer) = consumer_bindings {
-                            crate::properties::close_property_attribute_scope(
-                                e,
-                                owner_bindings,
-                                consumer,
-                                &mut rpr
-                                    .border
-                                    .as_mut()
-                                    .expect("selected typed owner")
-                                    .extra_attributes,
-                            )?;
-                        }
-                    } else if is_word_element(name.as_ref(), b"fitText", &prefixes)
-                        && let Some(fit_text) = CT_FitText::from_xml_attrs(e, &prefixes)?
-                    {
-                        // As for `w:kern`, a `w:fitText` without its required
-                        // `w:val` stays raw.
-                        record_rpr_modeled(
-                            &mut rpr,
-                            &mut pending_raw,
-                            &mut occurrences,
-                            RPR_FIT_TEXT_SLOT,
-                        );
-                        styles_slot = Some(RPR_FIT_TEXT_SLOT);
-                        rpr.fit_text = Some(Box::new(fit_text));
-                        styles_assigned = true;
-                        if let Some(consumer) = consumer_bindings {
-                            crate::properties::close_property_attribute_scope(
-                                e,
-                                owner_bindings,
-                                consumer,
-                                &mut rpr
-                                    .fit_text
-                                    .as_mut()
-                                    .expect("selected typed owner")
-                                    .extra_attributes,
-                            )?;
-                        }
-                    } else if is_word_element(name.as_ref(), b"em", &prefixes) {
-                        record_rpr_modeled(
-                            &mut rpr,
-                            &mut pending_raw,
-                            &mut occurrences,
-                            RPR_EMPHASIS_MARK_SLOT,
-                        );
-                        styles_slot = Some(RPR_EMPHASIS_MARK_SLOT);
-                        rpr.emphasis_mark = Some(
-                            get_word_val_attr(e, &prefixes)?
-                                .map_or(ST_Em::None, |val| ST_Em::from_str(&val)),
-                        );
-                        styles_assigned = true;
-                    } else if is_word_element(name.as_ref(), b"eastAsianLayout", &prefixes) {
-                        record_rpr_modeled(
-                            &mut rpr,
-                            &mut pending_raw,
-                            &mut occurrences,
-                            RPR_EAST_ASIAN_LAYOUT_SLOT,
-                        );
-                        styles_slot = Some(RPR_EAST_ASIAN_LAYOUT_SLOT);
-                        rpr.east_asian_layout =
-                            Some(Box::new(CT_EastAsianLayout::from_xml_attrs(e, &prefixes)?));
-                        styles_assigned = true;
-                        if let Some(consumer) = consumer_bindings {
-                            crate::properties::close_property_attribute_scope(
-                                e,
-                                owner_bindings,
-                                consumer,
-                                &mut rpr
-                                    .east_asian_layout
-                                    .as_mut()
-                                    .expect("selected typed owner")
-                                    .extra_attributes,
-                            )?;
-                        }
-                    } else if is_word_element(name.as_ref(), b"lang", &prefixes) {
-                        record_rpr_modeled(
-                            &mut rpr,
-                            &mut pending_raw,
-                            &mut occurrences,
-                            RPR_LANG_SLOT,
-                        );
-                        styles_slot = Some(RPR_LANG_SLOT);
-                        styles_assigned = parse_language_attributes(&mut rpr, e, &prefixes)?;
-                        if let Some(consumer) = consumer_bindings {
-                            close_language_attribute_scope(
-                                e,
-                                owner_bindings,
-                                consumer,
-                                &mut rpr.language_extra_attributes,
-                            )?;
-                        }
-                    } else if is_word_element(name.as_ref(), b"ins", &prefixes)
-                        || is_word_element(name.as_ref(), b"del", &prefixes)
-                    {
-                        let raw = crate::text::raw_with_external_bindings(
-                            &capture_empty_element(e)?,
-                            owner_bindings,
-                        )?;
-                        if let Some(revision) = CT_Revision::from_raw(raw.clone(), &prefixes) {
-                            record_rpr_modeled(
-                                &mut rpr,
-                                &mut pending_raw,
-                                &mut occurrences,
-                                RPR_MARKER_SLOT,
+                                &retained_owner,
+                                &retained.closure,
                             );
-                            styles_slot = Some(RPR_MARKER_SLOT);
-                            rpr.revision_markers.push(revision);
-                        } else {
-                            pending_raw.push(raw);
-                        }
-                    } else if is_word_element(name.as_ref(), b"rPrChange", &prefixes) {
-                        let raw = crate::text::raw_with_external_bindings(
-                            &capture_empty_element(e)?,
-                            owner_bindings,
-                        )?;
-                        if let Some(revision) = CT_Revision::from_raw(raw.clone(), &prefixes) {
-                            if let Some(previous) = rpr.change.take() {
-                                rpr.revision_xml
-                                    .insert(change_raw_index, previous.into_raw_xml());
-                                rpr.revision_xml_positions
-                                    .insert(change_raw_index, (RPR_CHANGE_SLOT, 0));
-                            }
-                            record_rpr_modeled(
-                                &mut rpr,
-                                &mut pending_raw,
-                                &mut occurrences,
-                                RPR_CHANGE_SLOT,
-                            );
-                            styles_slot = Some(RPR_CHANGE_SLOT);
-                            rpr.change = Some(Box::new(revision));
-                            change_raw_index = rpr.revision_xml.len();
-                        } else {
-                            flush_rpr_raw(&mut rpr, &mut pending_raw, RPR_CHANGE_SLOT, 0);
-                            record_rpr_raw_at(&mut rpr, raw, RPR_CHANGE_SLOT, 0);
-                        }
-                    } else {
-                        let raw = crate::text::raw_with_external_bindings(
-                            &capture_empty_element(e)?,
-                            owner_bindings,
-                        )?;
-                        if let Some(slot) = rpr_schema_slot(name.as_ref(), &prefixes) {
-                            record_rpr_raw_at(&mut rpr, raw, slot, 0);
-                        } else {
-                            pending_raw.push(raw);
-                        }
-                    }
-                }
-                Ok(Event::Start(ref e)) => {
-                    let prefixes = word_prefixes_at(e, word_prefixes)?;
-                    if is_word_element(e.name().as_ref(), b"rtl", &prefixes) {
-                        let captured = capture_element(reader, e)?;
-                        let raw =
-                            crate::text::raw_with_external_bindings(&captured, owner_bindings)?;
-                        if toggle_element_is_explicitly_empty(&captured)? {
-                            record_rpr_modeled(
-                                &mut rpr,
-                                &mut pending_raw,
-                                &mut occurrences,
-                                RPR_RTL_SLOT,
-                            );
-                            styles_slot = Some(RPR_RTL_SLOT);
-                            rpr.rtl = Some(parse_word_toggle(e, &prefixes)?);
-                            styles_assigned = true;
-                            toggle_carrier_required[RPR_RTL_SLOT as usize] =
-                                toggle_has_unsupported_attributes(e, &prefixes)?;
                             record_modeled_toggle_candidate(
                                 &mut rpr.revision_xml,
                                 &mut rpr.revision_xml_positions,
                                 raw,
-                                RPR_RTL_SLOT,
-                                occurrences[RPR_RTL_SLOT as usize] - 1,
+                                slot,
+                                occurrences[slot as usize] - 1,
                             );
-                        } else {
-                            let occurrence = occurrences[RPR_RTL_SLOT as usize];
-                            occurrences[RPR_RTL_SLOT as usize] += 1;
-                            record_rpr_raw_at(&mut rpr, raw, RPR_RTL_SLOT, occurrence);
-                        }
-                    } else if is_word_element(e.name().as_ref(), b"lang", &prefixes) {
-                        let captured = capture_element(reader, e)?;
-                        let raw =
-                            crate::text::raw_with_external_bindings(&captured, owner_bindings)?;
-                        if language_element_is_explicitly_empty(&captured)? {
+                        } else if is_word_element(name.as_ref(), b"u", &prefixes) {
+                            record_rpr_modeled(
+                                &mut rpr,
+                                &mut pending_raw,
+                                &mut occurrences,
+                                RPR_UNDERLINE_SLOT,
+                            );
+                            styles_slot = Some(RPR_UNDERLINE_SLOT);
+                            if let Some(val) = get_word_val_attr(e, &prefixes)? {
+                                rpr.underline = ST_Underline::from_str(&val).ok();
+                                styles_assigned = true;
+                            } else {
+                                rpr.underline = Some(ST_Underline::Single);
+                                styles_assigned = true;
+                            }
+                        } else if is_word_element(name.as_ref(), b"color", &prefixes) {
+                            record_rpr_modeled(
+                                &mut rpr,
+                                &mut pending_raw,
+                                &mut occurrences,
+                                RPR_COLOR_SLOT,
+                            );
+                            styles_slot = Some(RPR_COLOR_SLOT);
+                            for attr in e.attributes() {
+                                let attr = attr?;
+                                let key = attr.key.as_ref();
+                                let v = std::str::from_utf8(&attr.value)?.to_string();
+                                if is_word_attribute(key, b"val", &prefixes) {
+                                    rpr.color = Some(v);
+                                    styles_assigned = true;
+                                } else if is_word_attribute(key, b"themeColor", &prefixes) {
+                                    rpr.color_theme = Some(v);
+                                    styles_assigned = true;
+                                } else if is_word_attribute(key, b"themeTint", &prefixes) {
+                                    match parse_uchar_hex(&v) {
+                                        Some(tint) => {
+                                            rpr.color_theme_tint = Some(tint);
+                                            styles_assigned = true;
+                                        }
+                                        None => rpr
+                                            .color_extra_attributes
+                                            .push((std::str::from_utf8(key)?.to_owned(), v)),
+                                    }
+                                } else if is_word_attribute(key, b"themeShade", &prefixes) {
+                                    match parse_uchar_hex(&v) {
+                                        Some(shade) => {
+                                            rpr.color_theme_shade = Some(shade);
+                                            styles_assigned = true;
+                                        }
+                                        None => rpr
+                                            .color_extra_attributes
+                                            .push((std::str::from_utf8(key)?.to_owned(), v)),
+                                    }
+                                } else {
+                                    rpr.color_extra_attributes
+                                        .push((std::str::from_utf8(key)?.to_owned(), v));
+                                    styles_assigned = true;
+                                }
+                            }
+                            if let Some(consumer) = consumer_bindings {
+                                crate::properties::close_property_attribute_scope(
+                                    e,
+                                    owner_bindings,
+                                    consumer,
+                                    &mut rpr.color_extra_attributes,
+                                )?;
+                            }
+                        } else if is_word_element(name.as_ref(), b"highlight", &prefixes) {
+                            record_rpr_modeled(
+                                &mut rpr,
+                                &mut pending_raw,
+                                &mut occurrences,
+                                RPR_HIGHLIGHT_SLOT,
+                            );
+                            styles_slot = Some(RPR_HIGHLIGHT_SLOT);
+                            if let Some(val) = get_word_val_attr(e, &prefixes)? {
+                                rpr.highlight = ST_HighlightColor::from_str(&val).ok();
+                                styles_assigned = true;
+                            }
+                        } else if is_word_element(name.as_ref(), b"vertAlign", &prefixes) {
+                            record_rpr_modeled(
+                                &mut rpr,
+                                &mut pending_raw,
+                                &mut occurrences,
+                                RPR_VERT_ALIGN_SLOT,
+                            );
+                            styles_slot = Some(RPR_VERT_ALIGN_SLOT);
+                            rpr.vert_align = get_word_val_attr(e, &prefixes)?;
+                            styles_assigned = true;
+                        } else if is_word_element(name.as_ref(), b"shd", &prefixes) {
+                            record_rpr_modeled(
+                                &mut rpr,
+                                &mut pending_raw,
+                                &mut occurrences,
+                                RPR_SHADING_SLOT,
+                            );
+                            styles_slot = Some(RPR_SHADING_SLOT);
+                            rpr.shading = Some(Box::new(CT_Shd::from_xml_attrs_with_prefixes(
+                                e, &prefixes,
+                            )?));
+                            styles_assigned = true;
+                            if let Some(consumer) = consumer_bindings {
+                                crate::properties::close_property_attribute_scope(
+                                    e,
+                                    owner_bindings,
+                                    consumer,
+                                    &mut rpr
+                                        .shading
+                                        .as_mut()
+                                        .expect("selected typed owner")
+                                        .extra_attributes,
+                                )?;
+                            }
+                        } else if is_word_element(name.as_ref(), b"effect", &prefixes) {
+                            record_rpr_modeled(
+                                &mut rpr,
+                                &mut pending_raw,
+                                &mut occurrences,
+                                RPR_EFFECT_SLOT,
+                            );
+                            styles_slot = Some(RPR_EFFECT_SLOT);
+                            rpr.effect = Some(
+                                get_word_val_attr(e, &prefixes)?
+                                    .map_or(ST_TextEffect::None, |val| {
+                                        ST_TextEffect::from_str(&val)
+                                    }),
+                            );
+                            styles_assigned = true;
+                        } else if is_word_element(name.as_ref(), b"bdr", &prefixes) {
+                            record_rpr_modeled(
+                                &mut rpr,
+                                &mut pending_raw,
+                                &mut occurrences,
+                                RPR_BORDER_SLOT,
+                            );
+                            styles_slot = Some(RPR_BORDER_SLOT);
+                            rpr.border = Some(Box::new(
+                                CT_BorderEdge::from_xml_attrs_with_prefixes(e, &prefixes)?,
+                            ));
+                            styles_assigned = true;
+                            if let Some(consumer) = consumer_bindings {
+                                crate::properties::close_property_attribute_scope(
+                                    e,
+                                    owner_bindings,
+                                    consumer,
+                                    &mut rpr
+                                        .border
+                                        .as_mut()
+                                        .expect("selected typed owner")
+                                        .extra_attributes,
+                                )?;
+                            }
+                        } else if is_word_element(name.as_ref(), b"fitText", &prefixes)
+                            && let Some(fit_text) = CT_FitText::from_xml_attrs(e, &prefixes)?
+                        {
+                            // As for `w:kern`, a `w:fitText` without its required
+                            // `w:val` stays raw.
+                            record_rpr_modeled(
+                                &mut rpr,
+                                &mut pending_raw,
+                                &mut occurrences,
+                                RPR_FIT_TEXT_SLOT,
+                            );
+                            styles_slot = Some(RPR_FIT_TEXT_SLOT);
+                            rpr.fit_text = Some(Box::new(fit_text));
+                            styles_assigned = true;
+                            if let Some(consumer) = consumer_bindings {
+                                crate::properties::close_property_attribute_scope(
+                                    e,
+                                    owner_bindings,
+                                    consumer,
+                                    &mut rpr
+                                        .fit_text
+                                        .as_mut()
+                                        .expect("selected typed owner")
+                                        .extra_attributes,
+                                )?;
+                            }
+                        } else if is_word_element(name.as_ref(), b"em", &prefixes) {
+                            record_rpr_modeled(
+                                &mut rpr,
+                                &mut pending_raw,
+                                &mut occurrences,
+                                RPR_EMPHASIS_MARK_SLOT,
+                            );
+                            styles_slot = Some(RPR_EMPHASIS_MARK_SLOT);
+                            rpr.emphasis_mark = Some(
+                                get_word_val_attr(e, &prefixes)?
+                                    .map_or(ST_Em::None, |val| ST_Em::from_str(&val)),
+                            );
+                            styles_assigned = true;
+                        } else if is_word_element(name.as_ref(), b"eastAsianLayout", &prefixes) {
+                            record_rpr_modeled(
+                                &mut rpr,
+                                &mut pending_raw,
+                                &mut occurrences,
+                                RPR_EAST_ASIAN_LAYOUT_SLOT,
+                            );
+                            styles_slot = Some(RPR_EAST_ASIAN_LAYOUT_SLOT);
+                            rpr.east_asian_layout =
+                                Some(Box::new(CT_EastAsianLayout::from_xml_attrs(e, &prefixes)?));
+                            styles_assigned = true;
+                            if let Some(consumer) = consumer_bindings {
+                                crate::properties::close_property_attribute_scope(
+                                    e,
+                                    owner_bindings,
+                                    consumer,
+                                    &mut rpr
+                                        .east_asian_layout
+                                        .as_mut()
+                                        .expect("selected typed owner")
+                                        .extra_attributes,
+                                )?;
+                            }
+                        } else if is_word_element(name.as_ref(), b"lang", &prefixes) {
                             record_rpr_modeled(
                                 &mut rpr,
                                 &mut pending_raw,
@@ -1777,121 +1744,236 @@ impl CT_RPr {
                                     &mut rpr.language_extra_attributes,
                                 )?;
                             }
-                        } else {
-                            record_rpr_raw_at(
-                                &mut rpr,
-                                raw,
-                                RPR_LANG_SLOT,
-                                occurrences[RPR_LANG_SLOT as usize],
-                            );
-                        }
-                    } else if is_word_element(e.name().as_ref(), b"ins", &prefixes)
-                        || is_word_element(e.name().as_ref(), b"del", &prefixes)
-                    {
-                        let raw = crate::text::raw_with_external_bindings(
-                            &capture_element(reader, e)?,
-                            owner_bindings,
-                        )?;
-                        if let Some(revision) = CT_Revision::from_raw(raw.clone(), &prefixes) {
-                            record_rpr_modeled(
-                                &mut rpr,
-                                &mut pending_raw,
-                                &mut occurrences,
-                                RPR_MARKER_SLOT,
-                            );
-                            styles_slot = Some(RPR_MARKER_SLOT);
-                            rpr.revision_markers.push(revision);
-                        } else {
-                            pending_raw.push(raw);
-                        }
-                    } else if is_word_element(e.name().as_ref(), b"rPrChange", &prefixes) {
-                        let raw = crate::text::raw_with_external_bindings(
-                            &capture_element(reader, e)?,
-                            owner_bindings,
-                        )?;
-                        if let Some(revision) = CT_Revision::from_raw(raw.clone(), &prefixes) {
-                            if let Some(previous) = rpr.change.take() {
-                                rpr.revision_xml
-                                    .insert(change_raw_index, previous.into_raw_xml());
-                                rpr.revision_xml_positions
-                                    .insert(change_raw_index, (RPR_CHANGE_SLOT, 0));
+                        } else if is_word_element(name.as_ref(), b"ins", &prefixes)
+                            || is_word_element(name.as_ref(), b"del", &prefixes)
+                        {
+                            let raw = crate::text::raw_with_external_bindings(
+                                &capture_empty_element(e)?,
+                                owner_bindings,
+                            )?;
+                            if let Some(revision) = CT_Revision::from_raw(raw.clone(), &prefixes) {
+                                record_rpr_modeled(
+                                    &mut rpr,
+                                    &mut pending_raw,
+                                    &mut occurrences,
+                                    RPR_MARKER_SLOT,
+                                );
+                                styles_slot = Some(RPR_MARKER_SLOT);
+                                rpr.revision_markers.push(revision);
+                            } else {
+                                pending_raw.push(raw);
                             }
-                            record_rpr_modeled(
-                                &mut rpr,
-                                &mut pending_raw,
-                                &mut occurrences,
-                                RPR_CHANGE_SLOT,
-                            );
-                            styles_slot = Some(RPR_CHANGE_SLOT);
-                            rpr.change = Some(Box::new(revision));
-                            change_raw_index = rpr.revision_xml.len();
+                        } else if is_word_element(name.as_ref(), b"rPrChange", &prefixes) {
+                            let raw = crate::text::raw_with_external_bindings(
+                                &capture_empty_element(e)?,
+                                owner_bindings,
+                            )?;
+                            if let Some(revision) = CT_Revision::from_raw(raw.clone(), &prefixes) {
+                                if let Some(previous) = rpr.change.take() {
+                                    rpr.revision_xml
+                                        .insert(change_raw_index, previous.into_raw_xml());
+                                    rpr.revision_xml_positions
+                                        .insert(change_raw_index, (RPR_CHANGE_SLOT, 0));
+                                }
+                                record_rpr_modeled(
+                                    &mut rpr,
+                                    &mut pending_raw,
+                                    &mut occurrences,
+                                    RPR_CHANGE_SLOT,
+                                );
+                                styles_slot = Some(RPR_CHANGE_SLOT);
+                                rpr.change = Some(Box::new(revision));
+                                change_raw_index = rpr.revision_xml.len();
+                            } else {
+                                flush_rpr_raw(&mut rpr, &mut pending_raw, RPR_CHANGE_SLOT, 0);
+                                record_rpr_raw_at(&mut rpr, raw, RPR_CHANGE_SLOT, 0);
+                            }
                         } else {
-                            flush_rpr_raw(&mut rpr, &mut pending_raw, RPR_CHANGE_SLOT, 0);
-                            record_rpr_raw_at(&mut rpr, raw, RPR_CHANGE_SLOT, 0);
-                        }
-                    } else {
-                        let raw = crate::text::raw_with_external_bindings(
-                            &capture_element(reader, e)?,
-                            owner_bindings,
-                        )?;
-                        if let Some(slot) = rpr_schema_slot(e.name().as_ref(), &prefixes) {
-                            record_rpr_raw_at(&mut rpr, raw, slot, 0);
-                        } else {
-                            pending_raw.push(raw);
+                            let raw = crate::text::raw_with_external_bindings(
+                                &capture_empty_element(e)?,
+                                owner_bindings,
+                            )?;
+                            if let Some(slot) = rpr_schema_slot(name.as_ref(), &prefixes) {
+                                record_rpr_raw_at(&mut rpr, raw, slot, 0);
+                            } else {
+                                pending_raw.push(raw);
+                            }
                         }
                     }
+                    Ok(Event::Start(ref e)) => {
+                        let prefixes = word_prefixes_at(e, word_prefixes)?;
+                        if is_word_element(e.name().as_ref(), b"rtl", &prefixes) {
+                            let captured = capture_element(reader, e)?;
+                            let raw =
+                                crate::text::raw_with_external_bindings(&captured, owner_bindings)?;
+                            if toggle_element_is_explicitly_empty(&captured)? {
+                                record_rpr_modeled(
+                                    &mut rpr,
+                                    &mut pending_raw,
+                                    &mut occurrences,
+                                    RPR_RTL_SLOT,
+                                );
+                                styles_slot = Some(RPR_RTL_SLOT);
+                                rpr.rtl = Some(parse_word_toggle(e, &prefixes)?);
+                                styles_assigned = true;
+                                toggle_carrier_required[RPR_RTL_SLOT as usize] =
+                                    toggle_has_unsupported_attributes(e, &prefixes)?;
+                                record_modeled_toggle_candidate(
+                                    &mut rpr.revision_xml,
+                                    &mut rpr.revision_xml_positions,
+                                    raw,
+                                    RPR_RTL_SLOT,
+                                    occurrences[RPR_RTL_SLOT as usize] - 1,
+                                );
+                            } else {
+                                let occurrence = occurrences[RPR_RTL_SLOT as usize];
+                                occurrences[RPR_RTL_SLOT as usize] += 1;
+                                record_rpr_raw_at(&mut rpr, raw, RPR_RTL_SLOT, occurrence);
+                            }
+                        } else if is_word_element(e.name().as_ref(), b"lang", &prefixes) {
+                            let captured = capture_element(reader, e)?;
+                            let raw =
+                                crate::text::raw_with_external_bindings(&captured, owner_bindings)?;
+                            if language_element_is_explicitly_empty(&captured)? {
+                                record_rpr_modeled(
+                                    &mut rpr,
+                                    &mut pending_raw,
+                                    &mut occurrences,
+                                    RPR_LANG_SLOT,
+                                );
+                                styles_slot = Some(RPR_LANG_SLOT);
+                                styles_assigned =
+                                    parse_language_attributes(&mut rpr, e, &prefixes)?;
+                                if let Some(consumer) = consumer_bindings {
+                                    close_language_attribute_scope(
+                                        e,
+                                        owner_bindings,
+                                        consumer,
+                                        &mut rpr.language_extra_attributes,
+                                    )?;
+                                }
+                            } else {
+                                record_rpr_raw_at(
+                                    &mut rpr,
+                                    raw,
+                                    RPR_LANG_SLOT,
+                                    occurrences[RPR_LANG_SLOT as usize],
+                                );
+                            }
+                        } else if is_word_element(e.name().as_ref(), b"ins", &prefixes)
+                            || is_word_element(e.name().as_ref(), b"del", &prefixes)
+                        {
+                            let raw = crate::text::raw_with_external_bindings(
+                                &capture_element(reader, e)?,
+                                owner_bindings,
+                            )?;
+                            if let Some(revision) = CT_Revision::from_raw(raw.clone(), &prefixes) {
+                                record_rpr_modeled(
+                                    &mut rpr,
+                                    &mut pending_raw,
+                                    &mut occurrences,
+                                    RPR_MARKER_SLOT,
+                                );
+                                styles_slot = Some(RPR_MARKER_SLOT);
+                                rpr.revision_markers.push(revision);
+                            } else {
+                                pending_raw.push(raw);
+                            }
+                        } else if is_word_element(e.name().as_ref(), b"rPrChange", &prefixes) {
+                            let raw = crate::text::raw_with_external_bindings(
+                                &capture_element(reader, e)?,
+                                owner_bindings,
+                            )?;
+                            if let Some(revision) = CT_Revision::from_raw(raw.clone(), &prefixes) {
+                                if let Some(previous) = rpr.change.take() {
+                                    rpr.revision_xml
+                                        .insert(change_raw_index, previous.into_raw_xml());
+                                    rpr.revision_xml_positions
+                                        .insert(change_raw_index, (RPR_CHANGE_SLOT, 0));
+                                }
+                                record_rpr_modeled(
+                                    &mut rpr,
+                                    &mut pending_raw,
+                                    &mut occurrences,
+                                    RPR_CHANGE_SLOT,
+                                );
+                                styles_slot = Some(RPR_CHANGE_SLOT);
+                                rpr.change = Some(Box::new(revision));
+                                change_raw_index = rpr.revision_xml.len();
+                            } else {
+                                flush_rpr_raw(&mut rpr, &mut pending_raw, RPR_CHANGE_SLOT, 0);
+                                record_rpr_raw_at(&mut rpr, raw, RPR_CHANGE_SLOT, 0);
+                            }
+                        } else {
+                            let raw = crate::text::raw_with_external_bindings(
+                                &capture_element(reader, e)?,
+                                owner_bindings,
+                            )?;
+                            if let Some(slot) = rpr_schema_slot(e.name().as_ref(), &prefixes) {
+                                record_rpr_raw_at(&mut rpr, raw, slot, 0);
+                            } else {
+                                pending_raw.push(raw);
+                            }
+                        }
+                    }
+                    Ok(Event::End(ref e)) if matches_local_name(e.name().as_ref(), b"rPr") => {
+                        break;
+                    }
+                    Ok(Event::Eof) => break,
+                    Err(e) => return Err(e.into()),
+                    _ => {}
                 }
-                Ok(Event::End(ref e)) if matches_local_name(e.name().as_ref(), b"rPr") => {
-                    break;
-                }
-                Ok(Event::Eof) => break,
-                Err(e) => return Err(e.into()),
-                _ => {}
-            }
-            if styles_assigned && let Some(observation) = styles.as_deref_mut() {
-                if let (Some(slot), Some(start), Ok(end)) = (
-                    styles_slot,
-                    event_start,
-                    usize::try_from(reader.buffer_position()),
-                ) {
-                    if let Some(occurrence) = occurrences[slot as usize].checked_sub(1) {
-                        observation.assigned(
-                            crate::styles::StylesLayerFamily::Run,
-                            slot,
-                            occurrence,
-                            None,
-                            start..end,
-                            crate::styles::StylesSelection::Selected,
-                        );
+                if styles_assigned && let Some(observation) = styles.as_deref_mut() {
+                    if let (Some(slot), Some(start), Ok(end)) = (
+                        styles_slot,
+                        event_start,
+                        usize::try_from(reader.buffer_position()),
+                    ) {
+                        if let Some(occurrence) = occurrences[slot as usize].checked_sub(1) {
+                            observation.assigned(
+                                crate::styles::StylesLayerFamily::Run,
+                                slot,
+                                occurrence,
+                                None,
+                                start..end,
+                                crate::styles::StylesSelection::Selected,
+                            );
+                        } else {
+                            observation.invalid_coordinates();
+                        }
                     } else {
                         observation.invalid_coordinates();
                     }
-                } else {
-                    observation.invalid_coordinates();
                 }
+                buf.clear();
             }
-            buf.clear();
-        }
 
-        let final_slot = if rpr.change.is_some() {
-            RPR_CHANGE_SLOT
-        } else {
-            RPR_END_SLOT
-        };
-        flush_rpr_raw(&mut rpr, &mut pending_raw, final_slot, 0);
-        for &slot in RPR_TOGGLE_SLOTS {
-            remove_redundant_modeled_toggle_candidate(
-                &mut rpr.revision_xml,
-                &mut rpr.revision_xml_positions,
-                slot,
-                toggle_carrier_required[slot as usize],
-            );
-        }
+            let final_slot = if rpr.change.is_some() {
+                RPR_CHANGE_SLOT
+            } else {
+                RPR_END_SLOT
+            };
+            flush_rpr_raw(&mut rpr, &mut pending_raw, final_slot, 0);
+            for &slot in RPR_TOGGLE_SLOTS {
+                remove_redundant_modeled_toggle_candidate(
+                    &mut rpr.revision_xml,
+                    &mut rpr.revision_xml_positions,
+                    slot,
+                    toggle_carrier_required[slot as usize],
+                );
+            }
 
-        if let Some(output) = ordinary {
-            *output = selected_style;
-        }
-        Ok(rpr)
+            if let Some(output) = ordinary {
+                *output = selected_style;
+            }
+            if let Some(lexical) = lexical {
+                lexical.accepted.set(selected_lexical);
+            }
+            Ok(rpr)
+        })();
+        #[cfg(debug_assertions)]
+        crate::document::leave_body_kernel_work(10, kernel_observation, observed_result.is_ok());
+        observed_result
     }
 
     pub fn to_xml<W: std::io::Write>(&self, writer: &mut Writer<W>) -> Result<()> {
@@ -1909,6 +1991,7 @@ impl CT_RPr {
             crate::text::XmlWriteRole::Publication,
             None,
             None,
+            None,
         )
     }
 
@@ -1919,6 +2002,7 @@ impl CT_RPr {
         role: crate::text::XmlWriteRole,
         source_context: Option<&[(&str, &str)]>,
         emission: Option<&crate::text::FieldXmlEmission>,
+        lexical: Option<&crate::document::OrdinaryBodyWrite<'_>>,
     ) -> Result<()> {
         self.write_xml_role_core(
             writer,
@@ -1931,6 +2015,7 @@ impl CT_RPr {
             },
             RPrWriteMode::Run,
             None,
+            lexical,
         )
     }
 
@@ -1942,6 +2027,7 @@ impl CT_RPr {
         role: crate::text::XmlWriteRole,
         source_context: Option<&[(&str, &str)]>,
         emission: Option<&crate::text::FieldXmlEmission>,
+        lexical: Option<&crate::document::OrdinaryBodyWrite<'_>>,
     ) -> Result<()> {
         self.write_xml_role_core(
             writer,
@@ -1954,6 +2040,7 @@ impl CT_RPr {
             },
             RPrWriteMode::ParagraphMark,
             None,
+            lexical,
         )
     }
 
@@ -1963,99 +2050,1137 @@ impl CT_RPr {
         context: &crate::text::PropertyReplayContext<'_>,
         mode: RPrWriteMode,
         mut styles: Option<&mut crate::styles::StylesWriterObservation<'_>>,
+        lexical: Option<&crate::document::OrdinaryBodyWrite<'_>>,
     ) -> Result<()> {
-        let foreign_word_namespace = context.foreign_word_namespace;
-        let role = context.role;
-        let source_context = context.original;
-        let emission = context.emission;
-        if if mode.positioned() {
-            self.is_empty()
-        } else {
-            self.is_empty_in(false)
-        } {
-            return Ok(());
-        }
-        if mode.positioned()
-            && !self.revision_xml.is_empty()
-            && self.revision_xml_positions.len() == self.revision_xml.len()
-        {
-            let generated = if let Some(emission) = emission {
-                let (output, _outer) = emission.new_source_record_output();
-                let mut generated = Writer::new(output);
-                self.write_modeled_record(&mut generated, context, mode.modeled(), None)?;
-                generated.into_inner().into_mapped_parts().0
-            } else if let Some(observer) = styles.as_deref_mut() {
-                let position = std::cell::Cell::new(0);
-                let mut generated = Writer::new(crate::styles::StylesWriteOutput {
-                    bytes: Vec::new(),
-                    position: &position,
-                });
-                let mut local = crate::styles::StylesWriterObservation {
-                    position: &position,
-                    layer: &mut *observer.layer,
-                };
-                self.write_modeled_record(
-                    &mut generated,
-                    context,
-                    mode.modeled(),
-                    Some(&mut local),
-                )?;
-                generated.into_inner().bytes
+        #[cfg(debug_assertions)]
+        let kernel_observation = crate::document::enter_body_kernel_work(12);
+        let observed_result = (|| {
+            let foreign_word_namespace = context.foreign_word_namespace;
+            let role = context.role;
+            let source_context = context.original;
+            let emission = context.emission;
+            if if mode.positioned() {
+                self.is_empty()
             } else {
-                let mut generated = Writer::new(Vec::new());
-                self.write_modeled_record(&mut generated, context, mode.modeled(), None)?;
-                generated.into_inner()
-            };
-            // Publication uses the existing modeled writer's binding guarantee.
-            // This is not a physical-parent proof or permission for opaque raw.
-            // Source starts only from the actual supplied source frame.
-            return write_rpr_with_positioned_raw(
-                writer,
-                &generated,
-                self,
-                mode,
-                context,
-                styles.as_deref_mut(),
-            );
-        }
+                self.is_empty_in(false)
+            } {
+                return Ok(());
+            }
+            if mode.positioned()
+                && !self.revision_xml.is_empty()
+                && self.revision_xml_positions.len() == self.revision_xml.len()
+            {
+                let generated = if let Some(emission) = emission {
+                    let (output, _outer) = emission.new_source_record_output();
+                    let mut generated = Writer::new(output);
+                    self.write_modeled_record(&mut generated, context, mode.modeled(), None)?;
+                    generated.into_inner().into_mapped_parts().0
+                } else if let Some(observer) = styles.as_deref_mut() {
+                    let position = std::cell::Cell::new(0);
+                    let mut generated = Writer::new(crate::styles::StylesWriteOutput {
+                        bytes: Vec::new(),
+                        position: &position,
+                    });
+                    let mut local = crate::styles::StylesWriterObservation {
+                        position: &position,
+                        layer: &mut *observer.layer,
+                    };
+                    self.write_modeled_record(
+                        &mut generated,
+                        context,
+                        mode.modeled(),
+                        Some(&mut local),
+                    )?;
+                    generated.into_inner().bytes
+                } else {
+                    let mut generated = Writer::new(Vec::new());
+                    self.write_modeled_record(&mut generated, context, mode.modeled(), None)?;
+                    generated.into_inner()
+                };
+                // Publication uses the existing modeled writer's binding guarantee.
+                // This is not a physical-parent proof or permission for opaque raw.
+                // Source starts only from the actual supplied source frame.
+                return write_rpr_with_positioned_raw(
+                    writer,
+                    &generated,
+                    self,
+                    mode,
+                    context,
+                    styles.as_deref_mut(),
+                    lexical,
+                );
+            }
 
-        let styles_root = styles.as_deref_mut().map(|observer| {
-            let start = observer.position.get();
-            observer.layer.begin_property(
-                crate::styles::StylesLayerFamily::Run,
-                u8::MAX,
-                0,
-                start..start.saturating_add(1),
-                false,
-            )
-        });
-        let mut buf = itoa::Buffer::new();
-        let scoped = crate::text::scoped_property_names(role);
-        let shadowed_word = role == crate::text::XmlWriteRole::Publication
-            && !scoped
-            && crate::text::emitted_bindings().has_foreign_word_binding();
-        let mut root = crate::text::FieldXmlStart::new("w:rPr", emission)?;
-        if shadowed_word {
-            root.restore_word_binding()?;
-        }
-        let word_prefix = if role == crate::text::XmlWriteRole::Source || scoped {
-            root.qualify(&[], role, source_context)?
-        } else {
-            "w".to_owned()
-        };
-        let _property_scope = (shadowed_word || scoped)
-            .then(|| crate::text::emitted_binding_scope(root.element(), false, false))
-            .transpose()?;
-        root.write(writer, false)?;
-        let naming = crate::text::emitted_bindings();
-
-        if mode.paragraph_mark() {
-            for revision in self.revision_markers.iter().filter(|revision| {
-                matches!(
-                    revision.kind(),
-                    crate::revision::RevisionKind::Insertion
-                        | crate::revision::RevisionKind::Deletion
+            let styles_root = styles.as_deref_mut().map(|observer| {
+                let start = observer.position.get();
+                observer.layer.begin_property(
+                    crate::styles::StylesLayerFamily::Run,
+                    u8::MAX,
+                    0,
+                    start..start.saturating_add(1),
+                    false,
                 )
+            });
+            let mut buf = itoa::Buffer::new();
+            let scoped = crate::text::scoped_property_names(role);
+            let shadowed_word = role == crate::text::XmlWriteRole::Publication
+                && !scoped
+                && crate::text::emitted_bindings().has_foreign_word_binding();
+            let mut root = crate::text::FieldXmlStart::new("w:rPr", emission)?;
+            if shadowed_word {
+                root.restore_word_binding()?;
+            }
+            let word_prefix = if role == crate::text::XmlWriteRole::Source || scoped {
+                root.qualify(&[], role, source_context)?
+            } else {
+                "w".to_owned()
+            };
+            let _property_scope = (shadowed_word || scoped)
+                .then(|| crate::text::emitted_binding_scope(root.element(), false, false))
+                .transpose()?;
+            root.write(writer, false)?;
+            let naming = crate::text::emitted_bindings();
+
+            if mode.paragraph_mark() {
+                for revision in self.revision_markers.iter().filter(|revision| {
+                    matches!(
+                        revision.kind(),
+                        crate::revision::RevisionKind::Insertion
+                            | crate::revision::RevisionKind::Deletion
+                    )
+                }) {
+                    revision.write_xml_with_role_override(
+                        writer,
+                        foreign_word_namespace,
+                        role,
+                        source_context,
+                        emission,
+                    )?;
+                }
+            }
+
+            let styles_start = styles.as_ref().map(|observer| observer.position.get());
+            if let Some(ref style_id) = self.style_id {
+                write_word_value(writer, &word_prefix, "rStyle", style_id.as_str(), emission)?;
+            }
+            if let (Some(observer), Some(start)) = (styles.as_deref_mut(), styles_start) {
+                observer.layer.emitted(
+                    crate::styles::StylesLayerFamily::Run,
+                    RPR_STYLE_SLOT,
+                    None,
+                    start,
+                    observer.position.get(),
+                );
+            }
+
+            // rFonts
+            let styles_start = styles.as_ref().map(|observer| observer.position.get());
+            if self.has_fonts() {
+                if let Some(emission) = emission.filter(|_| self.font_extra_attributes.is_empty()) {
+                    let attributes = [
+                        self.font_hint.as_deref().map(|v| ("hint", v)),
+                        self.font_ascii.as_deref().map(|v| ("ascii", v)),
+                        self.font_hansi.as_deref().map(|v| ("hAnsi", v)),
+                        self.font_east_asia.as_deref().map(|v| ("eastAsia", v)),
+                        self.font_cs.as_deref().map(|v| ("cs", v)),
+                        self.font_ascii_theme.as_deref().map(|v| ("asciiTheme", v)),
+                        self.font_hansi_theme.as_deref().map(|v| ("hAnsiTheme", v)),
+                        self.font_east_asia_theme
+                            .as_deref()
+                            .map(|v| ("eastAsiaTheme", v)),
+                        self.font_cs_theme.as_deref().map(|v| ("cstheme", v)),
+                    ];
+                    let plan = if role == crate::text::XmlWriteRole::Source {
+                        crate::text::generated_word_name(source_context.unwrap_or(&[]))?
+                    } else {
+                        crate::text::GeneratedWordName::fixed(&word_prefix)
+                    };
+                    emission.write_word_attributes(writer, plan, "rFonts", &attributes, true)?;
+                } else {
+                    let mut e = crate::text::FieldXmlStart::word(&word_prefix, "rFonts", emission)?;
+                    for (name, value) in &self.font_extra_attributes {
+                        e.push_raw(name, value)?;
+                    }
+                    let word_prefix = if role == crate::text::XmlWriteRole::Source || scoped {
+                        e.qualify(&[], role, source_context)?
+                    } else {
+                        word_prefix.clone()
+                    };
+                    if let Some(ref f) = self.font_hint {
+                        e.push_word(&word_prefix, "hint", f.as_str())?;
+                    }
+                    if let Some(ref f) = self.font_ascii {
+                        e.push_word(&word_prefix, "ascii", f.as_str())?;
+                    }
+                    if let Some(ref f) = self.font_hansi {
+                        e.push_word(&word_prefix, "hAnsi", f.as_str())?;
+                    }
+                    if let Some(ref f) = self.font_east_asia {
+                        e.push_word(&word_prefix, "eastAsia", f.as_str())?;
+                    }
+                    if let Some(ref f) = self.font_cs {
+                        e.push_word(&word_prefix, "cs", f.as_str())?;
+                    }
+                    if let Some(ref f) = self.font_ascii_theme {
+                        e.push_word(&word_prefix, "asciiTheme", f.as_str())?;
+                    }
+                    if let Some(ref f) = self.font_hansi_theme {
+                        e.push_word(&word_prefix, "hAnsiTheme", f.as_str())?;
+                    }
+                    if let Some(ref f) = self.font_east_asia_theme {
+                        e.push_word(&word_prefix, "eastAsiaTheme", f.as_str())?;
+                    }
+                    if let Some(ref f) = self.font_cs_theme {
+                        e.push_word(&word_prefix, "cstheme", f.as_str())?;
+                    }
+                    #[cfg(test)]
+                    crate::text::WORD_FONT_EVENT_MATERIALIZATIONS
+                        .set(crate::text::WORD_FONT_EVENT_MATERIALIZATIONS.get() + 1);
+                    if crate::text::scoped_property_names(role) {
+                        let destination = crate::text::emitted_bindings();
+                        crate::text::check_retained_property_attributes(
+                            e.element(),
+                            &self.font_extra_attributes,
+                            source_context.unwrap_or(&[]),
+                            &destination.genuine_bindings_for(&[]),
+                        )?;
+                    }
+                    e.write(writer, true)?;
+                }
+            }
+            if let (Some(observer), Some(start)) = (styles.as_deref_mut(), styles_start) {
+                observer.layer.emitted(
+                    crate::styles::StylesLayerFamily::Run,
+                    RPR_FONTS_SLOT,
+                    None,
+                    start,
+                    observer.position.get(),
+                );
+            }
+
+            let styles_start = styles.as_ref().map(|observer| observer.position.get());
+            if let Some(bold) = self.bold {
+                let observed = lexical.filter(|_| !bold);
+                let start = observed.and_then(|observer| observer.value_begin(self));
+                write_word_toggle(writer, "b", bold, role, source_context, emission, &[])?;
+                if let Some(observer) = observed {
+                    observer.value_end(start);
+                }
+            }
+            if let (Some(observer), Some(start)) = (styles.as_deref_mut(), styles_start) {
+                observer.layer.emitted(
+                    crate::styles::StylesLayerFamily::Run,
+                    RPR_BOLD_SLOT,
+                    None,
+                    start,
+                    observer.position.get(),
+                );
+            }
+            let styles_start = styles.as_ref().map(|observer| observer.position.get());
+            if let Some(bold_cs) = self.bold_cs {
+                write_word_toggle(writer, "bCs", bold_cs, role, source_context, emission, &[])?;
+            }
+            if let (Some(observer), Some(start)) = (styles.as_deref_mut(), styles_start) {
+                observer.layer.emitted(
+                    crate::styles::StylesLayerFamily::Run,
+                    RPR_BOLD_CS_SLOT,
+                    None,
+                    start,
+                    observer.position.get(),
+                );
+            }
+            let styles_start = styles.as_ref().map(|observer| observer.position.get());
+            if let Some(italic) = self.italic {
+                write_word_toggle(writer, "i", italic, role, source_context, emission, &[])?;
+            }
+            if let (Some(observer), Some(start)) = (styles.as_deref_mut(), styles_start) {
+                observer.layer.emitted(
+                    crate::styles::StylesLayerFamily::Run,
+                    RPR_ITALIC_SLOT,
+                    None,
+                    start,
+                    observer.position.get(),
+                );
+            }
+            let styles_start = styles.as_ref().map(|observer| observer.position.get());
+            if let Some(italic_cs) = self.italic_cs {
+                write_word_toggle(
+                    writer,
+                    "iCs",
+                    italic_cs,
+                    role,
+                    source_context,
+                    emission,
+                    &[],
+                )?;
+            }
+            if let (Some(observer), Some(start)) = (styles.as_deref_mut(), styles_start) {
+                observer.layer.emitted(
+                    crate::styles::StylesLayerFamily::Run,
+                    RPR_ITALIC_CS_SLOT,
+                    None,
+                    start,
+                    observer.position.get(),
+                );
+            }
+            let styles_start = styles.as_ref().map(|observer| observer.position.get());
+            if let Some(caps) = self.caps {
+                write_word_toggle(writer, "caps", caps, role, source_context, emission, &[])?;
+            }
+            if let (Some(observer), Some(start)) = (styles.as_deref_mut(), styles_start) {
+                observer.layer.emitted(
+                    crate::styles::StylesLayerFamily::Run,
+                    RPR_CAPS_SLOT,
+                    None,
+                    start,
+                    observer.position.get(),
+                );
+            }
+            let styles_start = styles.as_ref().map(|observer| observer.position.get());
+            if let Some(small_caps) = self.small_caps {
+                write_word_toggle(
+                    writer,
+                    "smallCaps",
+                    small_caps,
+                    role,
+                    source_context,
+                    emission,
+                    &[],
+                )?;
+            }
+            if let (Some(observer), Some(start)) = (styles.as_deref_mut(), styles_start) {
+                observer.layer.emitted(
+                    crate::styles::StylesLayerFamily::Run,
+                    RPR_SMALL_CAPS_SLOT,
+                    None,
+                    start,
+                    observer.position.get(),
+                );
+            }
+            let styles_start = styles.as_ref().map(|observer| observer.position.get());
+            if let Some(strike) = self.strike {
+                write_word_toggle(
+                    writer,
+                    "strike",
+                    strike,
+                    role,
+                    source_context,
+                    emission,
+                    &[],
+                )?;
+            }
+            if let (Some(observer), Some(start)) = (styles.as_deref_mut(), styles_start) {
+                observer.layer.emitted(
+                    crate::styles::StylesLayerFamily::Run,
+                    RPR_STRIKE_SLOT,
+                    None,
+                    start,
+                    observer.position.get(),
+                );
+            }
+            let styles_start = styles.as_ref().map(|observer| observer.position.get());
+            if let Some(dstrike) = self.dstrike {
+                write_word_toggle(
+                    writer,
+                    "dstrike",
+                    dstrike,
+                    role,
+                    source_context,
+                    emission,
+                    &[],
+                )?;
+            }
+            if let (Some(observer), Some(start)) = (styles.as_deref_mut(), styles_start) {
+                observer.layer.emitted(
+                    crate::styles::StylesLayerFamily::Run,
+                    RPR_DSTRIKE_SLOT,
+                    None,
+                    start,
+                    observer.position.get(),
+                );
+            }
+            let styles_start = styles.as_ref().map(|observer| observer.position.get());
+            if let Some(outline) = self.outline {
+                write_word_toggle(
+                    writer,
+                    "outline",
+                    outline,
+                    role,
+                    source_context,
+                    emission,
+                    &[],
+                )?;
+            }
+            if let (Some(observer), Some(start)) = (styles.as_deref_mut(), styles_start) {
+                observer.layer.emitted(
+                    crate::styles::StylesLayerFamily::Run,
+                    RPR_OUTLINE_SLOT,
+                    None,
+                    start,
+                    observer.position.get(),
+                );
+            }
+            let styles_start = styles.as_ref().map(|observer| observer.position.get());
+            if let Some(shadow) = self.shadow {
+                write_word_toggle(
+                    writer,
+                    "shadow",
+                    shadow,
+                    role,
+                    source_context,
+                    emission,
+                    &[],
+                )?;
+            }
+            if let (Some(observer), Some(start)) = (styles.as_deref_mut(), styles_start) {
+                observer.layer.emitted(
+                    crate::styles::StylesLayerFamily::Run,
+                    RPR_SHADOW_SLOT,
+                    None,
+                    start,
+                    observer.position.get(),
+                );
+            }
+            let styles_start = styles.as_ref().map(|observer| observer.position.get());
+            if let Some(emboss) = self.emboss {
+                write_word_toggle(
+                    writer,
+                    "emboss",
+                    emboss,
+                    role,
+                    source_context,
+                    emission,
+                    &[],
+                )?;
+            }
+            if let (Some(observer), Some(start)) = (styles.as_deref_mut(), styles_start) {
+                observer.layer.emitted(
+                    crate::styles::StylesLayerFamily::Run,
+                    RPR_EMBOSS_SLOT,
+                    None,
+                    start,
+                    observer.position.get(),
+                );
+            }
+            let styles_start = styles.as_ref().map(|observer| observer.position.get());
+            if let Some(imprint) = self.imprint {
+                write_word_toggle(
+                    writer,
+                    "imprint",
+                    imprint,
+                    role,
+                    source_context,
+                    emission,
+                    &[],
+                )?;
+            }
+            if let (Some(observer), Some(start)) = (styles.as_deref_mut(), styles_start) {
+                observer.layer.emitted(
+                    crate::styles::StylesLayerFamily::Run,
+                    RPR_IMPRINT_SLOT,
+                    None,
+                    start,
+                    observer.position.get(),
+                );
+            }
+            let styles_start = styles.as_ref().map(|observer| observer.position.get());
+            if let Some(no_proof) = self.no_proof {
+                write_word_toggle(
+                    writer,
+                    "noProof",
+                    no_proof,
+                    role,
+                    source_context,
+                    emission,
+                    &[],
+                )?;
+            }
+            if let (Some(observer), Some(start)) = (styles.as_deref_mut(), styles_start) {
+                observer.layer.emitted(
+                    crate::styles::StylesLayerFamily::Run,
+                    RPR_NO_PROOF_SLOT,
+                    None,
+                    start,
+                    observer.position.get(),
+                );
+            }
+            let styles_start = styles.as_ref().map(|observer| observer.position.get());
+            if let Some(snap_to_grid) = self.snap_to_grid {
+                write_word_toggle(
+                    writer,
+                    "snapToGrid",
+                    snap_to_grid,
+                    role,
+                    source_context,
+                    emission,
+                    &[],
+                )?;
+            }
+            if let (Some(observer), Some(start)) = (styles.as_deref_mut(), styles_start) {
+                observer.layer.emitted(
+                    crate::styles::StylesLayerFamily::Run,
+                    RPR_SNAP_TO_GRID_SLOT,
+                    None,
+                    start,
+                    observer.position.get(),
+                );
+            }
+            let styles_start = styles.as_ref().map(|observer| observer.position.get());
+            if let Some(vanish) = self.vanish {
+                write_word_toggle(
+                    writer,
+                    "vanish",
+                    vanish,
+                    role,
+                    source_context,
+                    emission,
+                    &[],
+                )?;
+            }
+            if let (Some(observer), Some(start)) = (styles.as_deref_mut(), styles_start) {
+                observer.layer.emitted(
+                    crate::styles::StylesLayerFamily::Run,
+                    RPR_VANISH_SLOT,
+                    None,
+                    start,
+                    observer.position.get(),
+                );
+            }
+            let styles_start = styles.as_ref().map(|observer| observer.position.get());
+            if let Some(web_hidden) = self.web_hidden {
+                write_word_toggle(
+                    writer,
+                    "webHidden",
+                    web_hidden,
+                    role,
+                    source_context,
+                    emission,
+                    &[],
+                )?;
+            }
+            if let (Some(observer), Some(start)) = (styles.as_deref_mut(), styles_start) {
+                observer.layer.emitted(
+                    crate::styles::StylesLayerFamily::Run,
+                    RPR_WEB_HIDDEN_SLOT,
+                    None,
+                    start,
+                    observer.position.get(),
+                );
+            }
+
+            let styles_start = styles.as_ref().map(|observer| observer.position.get());
+            if self.has_color() {
+                if let Some(emission) = emission.filter(|_| self.color_extra_attributes.is_empty())
+                {
+                    let tint = self
+                        .color_theme_tint
+                        .map(crate::properties::uchar_hex_bytes);
+                    let shade = self
+                        .color_theme_shade
+                        .map(crate::properties::uchar_hex_bytes);
+                    let tint = tint
+                        .as_ref()
+                        .map(|bytes| std::str::from_utf8(bytes))
+                        .transpose()?;
+                    let shade = shade
+                        .as_ref()
+                        .map(|bytes| std::str::from_utf8(bytes))
+                        .transpose()?;
+                    let attributes = [
+                        self.color.as_deref().map(|value| ("val", value)),
+                        self.color_theme
+                            .as_deref()
+                            .map(|value| ("themeColor", value)),
+                        tint.map(|value| ("themeTint", value)),
+                        shade.map(|value| ("themeShade", value)),
+                    ];
+                    let plan = if role == crate::text::XmlWriteRole::Source {
+                        crate::text::generated_word_name(source_context.unwrap_or(&[]))?
+                    } else {
+                        crate::text::GeneratedWordName::fixed(&word_prefix)
+                    };
+                    emission.write_word_attributes(writer, plan, "color", &attributes, true)?;
+                } else {
+                    let mut e = crate::text::FieldXmlStart::word(&word_prefix, "color", emission)?;
+                    for (name, value) in &self.color_extra_attributes {
+                        e.push_raw(name, value)?;
+                    }
+                    let word_prefix = if role == crate::text::XmlWriteRole::Source || scoped {
+                        e.qualify(&[], role, source_context)?
+                    } else {
+                        word_prefix.clone()
+                    };
+                    if let Some(ref color) = self.color {
+                        e.push_word(&word_prefix, "val", color.as_str())?;
+                    }
+                    if let Some(ref tc) = self.color_theme {
+                        e.push_word(&word_prefix, "themeColor", tc.as_str())?;
+                    }
+                    if let Some(tint) = self.color_theme_tint {
+                        const HEX: &[u8; 16] = b"0123456789ABCDEF";
+                        let value = [HEX[usize::from(tint >> 4)], HEX[usize::from(tint & 15)]];
+                        e.push_word(
+                            &word_prefix,
+                            "themeTint",
+                            std::str::from_utf8(&value).expect("ASCII hex"),
+                        )?;
+                    }
+                    if let Some(shade) = self.color_theme_shade {
+                        const HEX: &[u8; 16] = b"0123456789ABCDEF";
+                        let value = [HEX[usize::from(shade >> 4)], HEX[usize::from(shade & 15)]];
+                        e.push_word(
+                            &word_prefix,
+                            "themeShade",
+                            std::str::from_utf8(&value).expect("ASCII hex"),
+                        )?;
+                    }
+                    #[cfg(test)]
+                    crate::text::WORD_COLOR_EVENT_MATERIALIZATIONS
+                        .set(crate::text::WORD_COLOR_EVENT_MATERIALIZATIONS.get() + 1);
+                    if crate::text::scoped_property_names(role) {
+                        let destination = crate::text::emitted_bindings();
+                        crate::text::check_retained_property_attributes(
+                            e.element(),
+                            &self.color_extra_attributes,
+                            source_context.unwrap_or(&[]),
+                            &destination.genuine_bindings_for(&[]),
+                        )?;
+                    }
+                    e.write(writer, true)?;
+                }
+            }
+            if let (Some(observer), Some(start)) = (styles.as_deref_mut(), styles_start) {
+                observer.layer.emitted(
+                    crate::styles::StylesLayerFamily::Run,
+                    RPR_COLOR_SLOT,
+                    None,
+                    start,
+                    observer.position.get(),
+                );
+            }
+
+            let styles_start = styles.as_ref().map(|observer| observer.position.get());
+            if let Some(ref spacing) = self.spacing {
+                write_word_value(
+                    writer,
+                    &word_prefix,
+                    "spacing",
+                    buf.format(spacing.0),
+                    emission,
+                )?;
+            }
+            if let (Some(observer), Some(start)) = (styles.as_deref_mut(), styles_start) {
+                observer.layer.emitted(
+                    crate::styles::StylesLayerFamily::Run,
+                    RPR_SPACING_SLOT,
+                    None,
+                    start,
+                    observer.position.get(),
+                );
+            }
+            let styles_start = styles.as_ref().map(|observer| observer.position.get());
+            if let Some(ws) = self.width_scale {
+                write_word_value(writer, &word_prefix, "w", buf.format(ws), emission)?;
+            }
+            if let (Some(observer), Some(start)) = (styles.as_deref_mut(), styles_start) {
+                observer.layer.emitted(
+                    crate::styles::StylesLayerFamily::Run,
+                    RPR_WIDTH_SLOT,
+                    None,
+                    start,
+                    observer.position.get(),
+                );
+            }
+            let styles_start = styles.as_ref().map(|observer| observer.position.get());
+            if let Some(ref kern) = self.kern {
+                write_word_value(writer, &word_prefix, "kern", buf.format(kern.0), emission)?;
+            }
+            if let (Some(observer), Some(start)) = (styles.as_deref_mut(), styles_start) {
+                observer.layer.emitted(
+                    crate::styles::StylesLayerFamily::Run,
+                    RPR_KERN_SLOT,
+                    None,
+                    start,
+                    observer.position.get(),
+                );
+            }
+            let styles_start = styles.as_ref().map(|observer| observer.position.get());
+            if let Some(pos) = self.position {
+                write_word_value(writer, &word_prefix, "position", buf.format(pos), emission)?;
+            }
+            if let (Some(observer), Some(start)) = (styles.as_deref_mut(), styles_start) {
+                observer.layer.emitted(
+                    crate::styles::StylesLayerFamily::Run,
+                    RPR_POSITION_SLOT,
+                    None,
+                    start,
+                    observer.position.get(),
+                );
+            }
+
+            let styles_start = styles.as_ref().map(|observer| observer.position.get());
+            if let Some(ref sz) = self.sz {
+                write_word_value(writer, &word_prefix, "sz", buf.format(sz.0), emission)?;
+            }
+            if let (Some(observer), Some(start)) = (styles.as_deref_mut(), styles_start) {
+                observer.layer.emitted(
+                    crate::styles::StylesLayerFamily::Run,
+                    RPR_SIZE_SLOT,
+                    None,
+                    start,
+                    observer.position.get(),
+                );
+            }
+            let styles_start = styles.as_ref().map(|observer| observer.position.get());
+            if let Some(ref sz_cs) = self.sz_cs {
+                write_word_value(writer, &word_prefix, "szCs", buf.format(sz_cs.0), emission)?;
+            }
+            if let (Some(observer), Some(start)) = (styles.as_deref_mut(), styles_start) {
+                observer.layer.emitted(
+                    crate::styles::StylesLayerFamily::Run,
+                    RPR_SIZE_CS_SLOT,
+                    None,
+                    start,
+                    observer.position.get(),
+                );
+            }
+
+            let styles_start = styles.as_ref().map(|observer| observer.position.get());
+            if let Some(ref highlight) = self.highlight {
+                write_word_value(
+                    writer,
+                    &word_prefix,
+                    "highlight",
+                    highlight.to_str(),
+                    emission,
+                )?;
+            }
+            if let (Some(observer), Some(start)) = (styles.as_deref_mut(), styles_start) {
+                observer.layer.emitted(
+                    crate::styles::StylesLayerFamily::Run,
+                    RPR_HIGHLIGHT_SLOT,
+                    None,
+                    start,
+                    observer.position.get(),
+                );
+            }
+
+            let styles_start = styles.as_ref().map(|observer| observer.position.get());
+            if let Some(underline) = self.underline {
+                write_word_value(writer, &word_prefix, "u", underline.to_str(), emission)?;
+            }
+            if let (Some(observer), Some(start)) = (styles.as_deref_mut(), styles_start) {
+                observer.layer.emitted(
+                    crate::styles::StylesLayerFamily::Run,
+                    RPR_UNDERLINE_SLOT,
+                    None,
+                    start,
+                    observer.position.get(),
+                );
+            }
+
+            let styles_start = styles.as_ref().map(|observer| observer.position.get());
+            if let Some(ref effect) = self.effect {
+                write_word_value(writer, &word_prefix, "effect", effect.as_str(), emission)?;
+            }
+            if let (Some(observer), Some(start)) = (styles.as_deref_mut(), styles_start) {
+                observer.layer.emitted(
+                    crate::styles::StylesLayerFamily::Run,
+                    RPR_EFFECT_SLOT,
+                    None,
+                    start,
+                    observer.position.get(),
+                );
+            }
+            let styles_start = styles.as_ref().map(|observer| observer.position.get());
+            if let Some(ref border) = self.border {
+                if let Some(emission) = emission
+                    .filter(|_| border.extra_attributes.is_empty() && border.source_xml.is_none())
+                {
+                    let mut size_buffer = itoa::Buffer::new();
+                    let mut space_buffer = itoa::Buffer::new();
+                    let size = border.sz.map(|size| size_buffer.format(size));
+                    let space = border.space.map(|space| space_buffer.format(space));
+                    let attributes = [
+                        Some(("val", border.val.to_str())),
+                        size.map(|value| ("sz", value)),
+                        space.map(|value| ("space", value)),
+                        border.color.as_deref().map(|value| ("color", value)),
+                    ];
+                    let plan = if role == crate::text::XmlWriteRole::Source {
+                        crate::text::generated_word_name(source_context.unwrap_or(&[]))?
+                    } else {
+                        naming.publication_word_name()?
+                    };
+                    emission.write_word_attributes(writer, plan, "bdr", &attributes, true)?;
+                    if let (Some(observer), Some(start)) = (styles.as_deref_mut(), styles_start) {
+                        observer.layer.emitted(
+                            crate::styles::StylesLayerFamily::Run,
+                            RPR_BORDER_SLOT,
+                            None,
+                            start,
+                            observer.position.get(),
+                        );
+                    }
+                } else {
+                    if role == crate::text::XmlWriteRole::Source {
+                        border.write_xml_in_observed(
+                            writer,
+                            ("bdr", None),
+                            role,
+                            source_context,
+                            emission,
+                            styles.as_deref_mut().map(|observer| {
+                                (
+                                    observer,
+                                    crate::styles::StylesLayerFamily::Run,
+                                    RPR_BORDER_SLOT,
+                                )
+                            }),
+                        )?;
+                    } else {
+                        border.write_xml_in_observed(
+                            writer,
+                            ("w:bdr", None),
+                            role,
+                            source_context,
+                            emission,
+                            styles.as_deref_mut().map(|observer| {
+                                (
+                                    observer,
+                                    crate::styles::StylesLayerFamily::Run,
+                                    RPR_BORDER_SLOT,
+                                )
+                            }),
+                        )?;
+                    }
+                }
+            }
+
+            let styles_start = styles.as_ref().map(|observer| observer.position.get());
+            if let Some(ref shd) = self.shading {
+                if let Some(emission) = emission.filter(|_| shd.extra_attributes.is_empty()) {
+                    let tint = shd.theme_tint.map(crate::properties::uchar_hex_bytes);
+                    let shade = shd.theme_shade.map(crate::properties::uchar_hex_bytes);
+                    let fill_tint = shd.theme_fill_tint.map(crate::properties::uchar_hex_bytes);
+                    let fill_shade = shd.theme_fill_shade.map(crate::properties::uchar_hex_bytes);
+                    let tint = tint
+                        .as_ref()
+                        .map(|bytes| std::str::from_utf8(bytes))
+                        .transpose()?;
+                    let shade = shade
+                        .as_ref()
+                        .map(|bytes| std::str::from_utf8(bytes))
+                        .transpose()?;
+                    let fill_tint = fill_tint
+                        .as_ref()
+                        .map(|bytes| std::str::from_utf8(bytes))
+                        .transpose()?;
+                    let fill_shade = fill_shade
+                        .as_ref()
+                        .map(|bytes| std::str::from_utf8(bytes))
+                        .transpose()?;
+                    let attributes = [
+                        Some(("val", shd.val.as_str())),
+                        shd.color.as_deref().map(|value| ("color", value)),
+                        shd.theme_color
+                            .as_deref()
+                            .map(|value| ("themeColor", value)),
+                        tint.map(|value| ("themeTint", value)),
+                        shade.map(|value| ("themeShade", value)),
+                        shd.fill.as_deref().map(|value| ("fill", value)),
+                        shd.theme_fill.as_deref().map(|value| ("themeFill", value)),
+                        fill_tint.map(|value| ("themeFillTint", value)),
+                        fill_shade.map(|value| ("themeFillShade", value)),
+                    ];
+                    let plan = if role == crate::text::XmlWriteRole::Source {
+                        crate::text::generated_word_name(source_context.unwrap_or(&[]))?
+                    } else {
+                        naming.publication_word_name()?
+                    };
+                    emission.write_word_attributes(writer, plan, "shd", &attributes, true)?;
+                } else {
+                    if role == crate::text::XmlWriteRole::Source {
+                        shd.write_xml_in(writer, "shd", role, source_context, emission)?;
+                    } else {
+                        shd.write_xml_in(writer, "w:shd", role, source_context, emission)?;
+                    }
+                }
+            }
+            if let (Some(observer), Some(start)) = (styles.as_deref_mut(), styles_start) {
+                observer.layer.emitted(
+                    crate::styles::StylesLayerFamily::Run,
+                    RPR_SHADING_SLOT,
+                    None,
+                    start,
+                    observer.position.get(),
+                );
+            }
+
+            let styles_start = styles.as_ref().map(|observer| observer.position.get());
+            if let Some(ref fit_text) = self.fit_text {
+                if let Some(emission) = emission.filter(|_| fit_text.extra_attributes.is_empty()) {
+                    let mut value_buffer = itoa::Buffer::new();
+                    let mut id_buffer = itoa::Buffer::new();
+                    let id = fit_text.id.map(|id| id_buffer.format(id));
+                    let attributes = [
+                        Some(("val", value_buffer.format(fit_text.val.0))),
+                        id.map(|value| ("id", value)),
+                    ];
+                    let plan = if role == crate::text::XmlWriteRole::Source {
+                        crate::text::generated_word_name(source_context.unwrap_or(&[]))?
+                    } else {
+                        naming.publication_word_name()?
+                    };
+                    emission.write_word_attributes(writer, plan, "fitText", &attributes, true)?;
+                } else {
+                    fit_text.write_xml(writer, role, source_context, emission)?;
+                }
+            }
+            if let (Some(observer), Some(start)) = (styles.as_deref_mut(), styles_start) {
+                observer.layer.emitted(
+                    crate::styles::StylesLayerFamily::Run,
+                    RPR_FIT_TEXT_SLOT,
+                    None,
+                    start,
+                    observer.position.get(),
+                );
+            }
+
+            let styles_start = styles.as_ref().map(|observer| observer.position.get());
+            if let Some(ref vert_align) = self.vert_align {
+                write_word_value(
+                    writer,
+                    &word_prefix,
+                    "vertAlign",
+                    vert_align.as_str(),
+                    emission,
+                )?;
+            }
+            if let (Some(observer), Some(start)) = (styles.as_deref_mut(), styles_start) {
+                observer.layer.emitted(
+                    crate::styles::StylesLayerFamily::Run,
+                    RPR_VERT_ALIGN_SLOT,
+                    None,
+                    start,
+                    observer.position.get(),
+                );
+            }
+
+            let styles_start = styles.as_ref().map(|observer| observer.position.get());
+            if let Some(rtl) = self.rtl {
+                write_word_toggle(writer, "rtl", rtl, role, source_context, emission, &[])?;
+            }
+            if let (Some(observer), Some(start)) = (styles.as_deref_mut(), styles_start) {
+                observer.layer.emitted(
+                    crate::styles::StylesLayerFamily::Run,
+                    RPR_RTL_SLOT,
+                    None,
+                    start,
+                    observer.position.get(),
+                );
+            }
+            let styles_start = styles.as_ref().map(|observer| observer.position.get());
+            if let Some(complex_script) = self.complex_script {
+                write_word_toggle(
+                    writer,
+                    "cs",
+                    complex_script,
+                    role,
+                    source_context,
+                    emission,
+                    &[],
+                )?;
+            }
+            if let (Some(observer), Some(start)) = (styles.as_deref_mut(), styles_start) {
+                observer.layer.emitted(
+                    crate::styles::StylesLayerFamily::Run,
+                    RPR_COMPLEX_SCRIPT_SLOT,
+                    None,
+                    start,
+                    observer.position.get(),
+                );
+            }
+            let styles_start = styles.as_ref().map(|observer| observer.position.get());
+            if let Some(ref emphasis_mark) = self.emphasis_mark {
+                write_word_value(writer, &word_prefix, "em", emphasis_mark.as_str(), emission)?;
+            }
+            if let (Some(observer), Some(start)) = (styles.as_deref_mut(), styles_start) {
+                observer.layer.emitted(
+                    crate::styles::StylesLayerFamily::Run,
+                    RPR_EMPHASIS_MARK_SLOT,
+                    None,
+                    start,
+                    observer.position.get(),
+                );
+            }
+
+            let styles_start = styles.as_ref().map(|observer| observer.position.get());
+            if self.language.is_some()
+                || self.language_east_asia.is_some()
+                || self.language_bidi.is_some()
+                || !self.language_extra_attributes.is_empty()
+            {
+                if let Some(emission) =
+                    emission.filter(|_| self.language_extra_attributes.is_empty())
+                {
+                    let attributes = [
+                        self.language.as_deref().map(|v| ("val", v)),
+                        self.language_east_asia.as_deref().map(|v| ("eastAsia", v)),
+                        self.language_bidi.as_deref().map(|v| ("bidi", v)),
+                    ];
+                    let plan = if role == crate::text::XmlWriteRole::Source {
+                        crate::text::generated_word_name(source_context.unwrap_or(&[]))?
+                    } else {
+                        crate::text::GeneratedWordName::fixed(&word_prefix)
+                    };
+                    emission.write_word_attributes(writer, plan, "lang", &attributes, true)?;
+                } else {
+                    let mut e = crate::text::FieldXmlStart::word(&word_prefix, "lang", emission)?;
+                    if role == crate::text::XmlWriteRole::Source || scoped {
+                        for (name, value) in &self.language_extra_attributes {
+                            e.push(name, value)?;
+                        }
+                    }
+                    let word_prefix = if role == crate::text::XmlWriteRole::Source || scoped {
+                        e.qualify(&[], role, source_context)?
+                    } else {
+                        word_prefix.clone()
+                    };
+                    if let Some(language) = &self.language {
+                        e.push_word(&word_prefix, "val", language.as_str())?;
+                    }
+                    if let Some(language) = &self.language_east_asia {
+                        e.push_word(&word_prefix, "eastAsia", language.as_str())?;
+                    }
+                    if let Some(language) = &self.language_bidi {
+                        e.push_word(&word_prefix, "bidi", language.as_str())?;
+                    }
+                    if role != crate::text::XmlWriteRole::Source && !scoped {
+                        for (name, value) in &self.language_extra_attributes {
+                            e.push(name, value)?;
+                        }
+                    }
+                    if crate::text::scoped_property_names(role) {
+                        let destination = crate::text::emitted_bindings();
+                        let lexical_attributes =
+                            lexical_language_attributes(&self.language_extra_attributes)?;
+                        crate::text::check_retained_property_attributes(
+                            e.element(),
+                            &lexical_attributes,
+                            source_context.unwrap_or(&[]),
+                            &destination.genuine_bindings_for(&[]),
+                        )?;
+                    }
+                    e.write(writer, true)?;
+                }
+            }
+            if let (Some(observer), Some(start)) = (styles.as_deref_mut(), styles_start) {
+                observer.layer.emitted(
+                    crate::styles::StylesLayerFamily::Run,
+                    RPR_LANG_SLOT,
+                    None,
+                    start,
+                    observer.position.get(),
+                );
+            }
+
+            let styles_start = styles.as_ref().map(|observer| observer.position.get());
+            if let Some(ref layout) = self.east_asian_layout {
+                if let Some(emission) = emission.filter(|_| layout.extra_attributes.is_empty()) {
+                    let mut id_buffer = itoa::Buffer::new();
+                    let id = layout.id.map(|id| id_buffer.format(id));
+                    let attributes = [
+                        id.map(|value| ("id", value)),
+                        layout
+                            .combine
+                            .map(|value| ("combine", if value { "1" } else { "0" })),
+                        layout
+                            .combine_brackets
+                            .as_deref()
+                            .map(|value| ("combineBrackets", value)),
+                        layout
+                            .vert
+                            .map(|value| ("vert", if value { "1" } else { "0" })),
+                        layout
+                            .vert_compress
+                            .map(|value| ("vertCompress", if value { "1" } else { "0" })),
+                    ];
+                    let plan = if role == crate::text::XmlWriteRole::Source {
+                        crate::text::generated_word_name(source_context.unwrap_or(&[]))?
+                    } else {
+                        naming.publication_word_name()?
+                    };
+                    emission.write_word_attributes(
+                        writer,
+                        plan,
+                        "eastAsianLayout",
+                        &attributes,
+                        true,
+                    )?;
+                } else {
+                    layout.write_xml(writer, role, source_context, emission)?;
+                }
+            }
+            if let (Some(observer), Some(start)) = (styles.as_deref_mut(), styles_start) {
+                observer.layer.emitted(
+                    crate::styles::StylesLayerFamily::Run,
+                    RPR_EAST_ASIAN_LAYOUT_SLOT,
+                    None,
+                    start,
+                    observer.position.get(),
+                );
+            }
+            let styles_start = styles.as_ref().map(|observer| observer.position.get());
+            if let Some(spec_vanish) = self.spec_vanish {
+                write_word_toggle(
+                    writer,
+                    "specVanish",
+                    spec_vanish,
+                    role,
+                    source_context,
+                    emission,
+                    &[],
+                )?;
+            }
+            if let (Some(observer), Some(start)) = (styles.as_deref_mut(), styles_start) {
+                observer.layer.emitted(
+                    crate::styles::StylesLayerFamily::Run,
+                    RPR_SPEC_VANISH_SLOT,
+                    None,
+                    start,
+                    observer.position.get(),
+                );
+            }
+            let styles_start = styles.as_ref().map(|observer| observer.position.get());
+            if let Some(office_math) = self.office_math {
+                write_word_toggle(
+                    writer,
+                    "oMath",
+                    office_math,
+                    role,
+                    source_context,
+                    emission,
+                    &[],
+                )?;
+            }
+            if let (Some(observer), Some(start)) = (styles.as_deref_mut(), styles_start) {
+                observer.layer.emitted(
+                    crate::styles::StylesLayerFamily::Run,
+                    RPR_OFFICE_MATH_SLOT,
+                    None,
+                    start,
+                    observer.position.get(),
+                );
+            }
+
+            for revision in self.revision_markers.iter().filter(|revision| {
+                !mode.paragraph_mark()
+                    || !matches!(
+                        revision.kind(),
+                        crate::revision::RevisionKind::Insertion
+                            | crate::revision::RevisionKind::Deletion
+                    )
             }) {
                 revision.write_xml_with_role_override(
                     writer,
@@ -2065,1064 +3190,43 @@ impl CT_RPr {
                     emission,
                 )?;
             }
-        }
-
-        let styles_start = styles.as_ref().map(|observer| observer.position.get());
-        if let Some(ref style_id) = self.style_id {
-            write_word_value(writer, &word_prefix, "rStyle", style_id.as_str(), emission)?;
-        }
-        if let (Some(observer), Some(start)) = (styles.as_deref_mut(), styles_start) {
-            observer.layer.emitted(
-                crate::styles::StylesLayerFamily::Run,
-                RPR_STYLE_SLOT,
-                None,
-                start,
-                observer.position.get(),
-            );
-        }
-
-        // rFonts
-        let styles_start = styles.as_ref().map(|observer| observer.position.get());
-        if self.has_fonts() {
-            if let Some(emission) = emission.filter(|_| self.font_extra_attributes.is_empty()) {
-                let attributes = [
-                    self.font_hint.as_deref().map(|v| ("hint", v)),
-                    self.font_ascii.as_deref().map(|v| ("ascii", v)),
-                    self.font_hansi.as_deref().map(|v| ("hAnsi", v)),
-                    self.font_east_asia.as_deref().map(|v| ("eastAsia", v)),
-                    self.font_cs.as_deref().map(|v| ("cs", v)),
-                    self.font_ascii_theme.as_deref().map(|v| ("asciiTheme", v)),
-                    self.font_hansi_theme.as_deref().map(|v| ("hAnsiTheme", v)),
-                    self.font_east_asia_theme
-                        .as_deref()
-                        .map(|v| ("eastAsiaTheme", v)),
-                    self.font_cs_theme.as_deref().map(|v| ("cstheme", v)),
-                ];
-                let plan = if role == crate::text::XmlWriteRole::Source {
-                    crate::text::generated_word_name(source_context.unwrap_or(&[]))?
-                } else {
-                    crate::text::GeneratedWordName::fixed(&word_prefix)
+            if mode.positioned() {
+                let context = crate::text::PropertyReplayContext {
+                    role,
+                    original: source_context,
+                    foreign_word_namespace,
+                    emission,
+                    capture: None,
                 };
-                emission.write_word_attributes(writer, plan, "rFonts", &attributes, true)?;
-            } else {
-                let mut e = crate::text::FieldXmlStart::word(&word_prefix, "rFonts", emission)?;
-                for (name, value) in &self.font_extra_attributes {
-                    e.push_raw(name, value)?;
-                }
-                let word_prefix = if role == crate::text::XmlWriteRole::Source || scoped {
-                    e.qualify(&[], role, source_context)?
-                } else {
-                    word_prefix.clone()
-                };
-                if let Some(ref f) = self.font_hint {
-                    e.push_word(&word_prefix, "hint", f.as_str())?;
-                }
-                if let Some(ref f) = self.font_ascii {
-                    e.push_word(&word_prefix, "ascii", f.as_str())?;
-                }
-                if let Some(ref f) = self.font_hansi {
-                    e.push_word(&word_prefix, "hAnsi", f.as_str())?;
-                }
-                if let Some(ref f) = self.font_east_asia {
-                    e.push_word(&word_prefix, "eastAsia", f.as_str())?;
-                }
-                if let Some(ref f) = self.font_cs {
-                    e.push_word(&word_prefix, "cs", f.as_str())?;
-                }
-                if let Some(ref f) = self.font_ascii_theme {
-                    e.push_word(&word_prefix, "asciiTheme", f.as_str())?;
-                }
-                if let Some(ref f) = self.font_hansi_theme {
-                    e.push_word(&word_prefix, "hAnsiTheme", f.as_str())?;
-                }
-                if let Some(ref f) = self.font_east_asia_theme {
-                    e.push_word(&word_prefix, "eastAsiaTheme", f.as_str())?;
-                }
-                if let Some(ref f) = self.font_cs_theme {
-                    e.push_word(&word_prefix, "cstheme", f.as_str())?;
-                }
-                #[cfg(test)]
-                crate::text::WORD_FONT_EVENT_MATERIALIZATIONS
-                    .set(crate::text::WORD_FONT_EVENT_MATERIALIZATIONS.get() + 1);
-                if crate::text::scoped_property_names(role) {
-                    let destination = crate::text::emitted_bindings();
-                    crate::text::check_retained_property_attributes(
-                        e.element(),
-                        &self.font_extra_attributes,
-                        source_context.unwrap_or(&[]),
-                        &destination.genuine_bindings_for(&[]),
-                    )?;
-                }
-                e.write(writer, true)?;
-            }
-        }
-        if let (Some(observer), Some(start)) = (styles.as_deref_mut(), styles_start) {
-            observer.layer.emitted(
-                crate::styles::StylesLayerFamily::Run,
-                RPR_FONTS_SLOT,
-                None,
-                start,
-                observer.position.get(),
-            );
-        }
-
-        let styles_start = styles.as_ref().map(|observer| observer.position.get());
-        if let Some(bold) = self.bold {
-            write_word_toggle(writer, "b", bold, role, source_context, emission, &[])?;
-        }
-        if let (Some(observer), Some(start)) = (styles.as_deref_mut(), styles_start) {
-            observer.layer.emitted(
-                crate::styles::StylesLayerFamily::Run,
-                RPR_BOLD_SLOT,
-                None,
-                start,
-                observer.position.get(),
-            );
-        }
-        let styles_start = styles.as_ref().map(|observer| observer.position.get());
-        if let Some(bold_cs) = self.bold_cs {
-            write_word_toggle(writer, "bCs", bold_cs, role, source_context, emission, &[])?;
-        }
-        if let (Some(observer), Some(start)) = (styles.as_deref_mut(), styles_start) {
-            observer.layer.emitted(
-                crate::styles::StylesLayerFamily::Run,
-                RPR_BOLD_CS_SLOT,
-                None,
-                start,
-                observer.position.get(),
-            );
-        }
-        let styles_start = styles.as_ref().map(|observer| observer.position.get());
-        if let Some(italic) = self.italic {
-            write_word_toggle(writer, "i", italic, role, source_context, emission, &[])?;
-        }
-        if let (Some(observer), Some(start)) = (styles.as_deref_mut(), styles_start) {
-            observer.layer.emitted(
-                crate::styles::StylesLayerFamily::Run,
-                RPR_ITALIC_SLOT,
-                None,
-                start,
-                observer.position.get(),
-            );
-        }
-        let styles_start = styles.as_ref().map(|observer| observer.position.get());
-        if let Some(italic_cs) = self.italic_cs {
-            write_word_toggle(
-                writer,
-                "iCs",
-                italic_cs,
-                role,
-                source_context,
-                emission,
-                &[],
-            )?;
-        }
-        if let (Some(observer), Some(start)) = (styles.as_deref_mut(), styles_start) {
-            observer.layer.emitted(
-                crate::styles::StylesLayerFamily::Run,
-                RPR_ITALIC_CS_SLOT,
-                None,
-                start,
-                observer.position.get(),
-            );
-        }
-        let styles_start = styles.as_ref().map(|observer| observer.position.get());
-        if let Some(caps) = self.caps {
-            write_word_toggle(writer, "caps", caps, role, source_context, emission, &[])?;
-        }
-        if let (Some(observer), Some(start)) = (styles.as_deref_mut(), styles_start) {
-            observer.layer.emitted(
-                crate::styles::StylesLayerFamily::Run,
-                RPR_CAPS_SLOT,
-                None,
-                start,
-                observer.position.get(),
-            );
-        }
-        let styles_start = styles.as_ref().map(|observer| observer.position.get());
-        if let Some(small_caps) = self.small_caps {
-            write_word_toggle(
-                writer,
-                "smallCaps",
-                small_caps,
-                role,
-                source_context,
-                emission,
-                &[],
-            )?;
-        }
-        if let (Some(observer), Some(start)) = (styles.as_deref_mut(), styles_start) {
-            observer.layer.emitted(
-                crate::styles::StylesLayerFamily::Run,
-                RPR_SMALL_CAPS_SLOT,
-                None,
-                start,
-                observer.position.get(),
-            );
-        }
-        let styles_start = styles.as_ref().map(|observer| observer.position.get());
-        if let Some(strike) = self.strike {
-            write_word_toggle(
-                writer,
-                "strike",
-                strike,
-                role,
-                source_context,
-                emission,
-                &[],
-            )?;
-        }
-        if let (Some(observer), Some(start)) = (styles.as_deref_mut(), styles_start) {
-            observer.layer.emitted(
-                crate::styles::StylesLayerFamily::Run,
-                RPR_STRIKE_SLOT,
-                None,
-                start,
-                observer.position.get(),
-            );
-        }
-        let styles_start = styles.as_ref().map(|observer| observer.position.get());
-        if let Some(dstrike) = self.dstrike {
-            write_word_toggle(
-                writer,
-                "dstrike",
-                dstrike,
-                role,
-                source_context,
-                emission,
-                &[],
-            )?;
-        }
-        if let (Some(observer), Some(start)) = (styles.as_deref_mut(), styles_start) {
-            observer.layer.emitted(
-                crate::styles::StylesLayerFamily::Run,
-                RPR_DSTRIKE_SLOT,
-                None,
-                start,
-                observer.position.get(),
-            );
-        }
-        let styles_start = styles.as_ref().map(|observer| observer.position.get());
-        if let Some(outline) = self.outline {
-            write_word_toggle(
-                writer,
-                "outline",
-                outline,
-                role,
-                source_context,
-                emission,
-                &[],
-            )?;
-        }
-        if let (Some(observer), Some(start)) = (styles.as_deref_mut(), styles_start) {
-            observer.layer.emitted(
-                crate::styles::StylesLayerFamily::Run,
-                RPR_OUTLINE_SLOT,
-                None,
-                start,
-                observer.position.get(),
-            );
-        }
-        let styles_start = styles.as_ref().map(|observer| observer.position.get());
-        if let Some(shadow) = self.shadow {
-            write_word_toggle(
-                writer,
-                "shadow",
-                shadow,
-                role,
-                source_context,
-                emission,
-                &[],
-            )?;
-        }
-        if let (Some(observer), Some(start)) = (styles.as_deref_mut(), styles_start) {
-            observer.layer.emitted(
-                crate::styles::StylesLayerFamily::Run,
-                RPR_SHADOW_SLOT,
-                None,
-                start,
-                observer.position.get(),
-            );
-        }
-        let styles_start = styles.as_ref().map(|observer| observer.position.get());
-        if let Some(emboss) = self.emboss {
-            write_word_toggle(
-                writer,
-                "emboss",
-                emboss,
-                role,
-                source_context,
-                emission,
-                &[],
-            )?;
-        }
-        if let (Some(observer), Some(start)) = (styles.as_deref_mut(), styles_start) {
-            observer.layer.emitted(
-                crate::styles::StylesLayerFamily::Run,
-                RPR_EMBOSS_SLOT,
-                None,
-                start,
-                observer.position.get(),
-            );
-        }
-        let styles_start = styles.as_ref().map(|observer| observer.position.get());
-        if let Some(imprint) = self.imprint {
-            write_word_toggle(
-                writer,
-                "imprint",
-                imprint,
-                role,
-                source_context,
-                emission,
-                &[],
-            )?;
-        }
-        if let (Some(observer), Some(start)) = (styles.as_deref_mut(), styles_start) {
-            observer.layer.emitted(
-                crate::styles::StylesLayerFamily::Run,
-                RPR_IMPRINT_SLOT,
-                None,
-                start,
-                observer.position.get(),
-            );
-        }
-        let styles_start = styles.as_ref().map(|observer| observer.position.get());
-        if let Some(no_proof) = self.no_proof {
-            write_word_toggle(
-                writer,
-                "noProof",
-                no_proof,
-                role,
-                source_context,
-                emission,
-                &[],
-            )?;
-        }
-        if let (Some(observer), Some(start)) = (styles.as_deref_mut(), styles_start) {
-            observer.layer.emitted(
-                crate::styles::StylesLayerFamily::Run,
-                RPR_NO_PROOF_SLOT,
-                None,
-                start,
-                observer.position.get(),
-            );
-        }
-        let styles_start = styles.as_ref().map(|observer| observer.position.get());
-        if let Some(snap_to_grid) = self.snap_to_grid {
-            write_word_toggle(
-                writer,
-                "snapToGrid",
-                snap_to_grid,
-                role,
-                source_context,
-                emission,
-                &[],
-            )?;
-        }
-        if let (Some(observer), Some(start)) = (styles.as_deref_mut(), styles_start) {
-            observer.layer.emitted(
-                crate::styles::StylesLayerFamily::Run,
-                RPR_SNAP_TO_GRID_SLOT,
-                None,
-                start,
-                observer.position.get(),
-            );
-        }
-        let styles_start = styles.as_ref().map(|observer| observer.position.get());
-        if let Some(vanish) = self.vanish {
-            write_word_toggle(
-                writer,
-                "vanish",
-                vanish,
-                role,
-                source_context,
-                emission,
-                &[],
-            )?;
-        }
-        if let (Some(observer), Some(start)) = (styles.as_deref_mut(), styles_start) {
-            observer.layer.emitted(
-                crate::styles::StylesLayerFamily::Run,
-                RPR_VANISH_SLOT,
-                None,
-                start,
-                observer.position.get(),
-            );
-        }
-        let styles_start = styles.as_ref().map(|observer| observer.position.get());
-        if let Some(web_hidden) = self.web_hidden {
-            write_word_toggle(
-                writer,
-                "webHidden",
-                web_hidden,
-                role,
-                source_context,
-                emission,
-                &[],
-            )?;
-        }
-        if let (Some(observer), Some(start)) = (styles.as_deref_mut(), styles_start) {
-            observer.layer.emitted(
-                crate::styles::StylesLayerFamily::Run,
-                RPR_WEB_HIDDEN_SLOT,
-                None,
-                start,
-                observer.position.get(),
-            );
-        }
-
-        let styles_start = styles.as_ref().map(|observer| observer.position.get());
-        if self.has_color() {
-            if let Some(emission) = emission.filter(|_| self.color_extra_attributes.is_empty()) {
-                let tint = self
-                    .color_theme_tint
-                    .map(crate::properties::uchar_hex_bytes);
-                let shade = self
-                    .color_theme_shade
-                    .map(crate::properties::uchar_hex_bytes);
-                let tint = tint
-                    .as_ref()
-                    .map(|bytes| std::str::from_utf8(bytes))
-                    .transpose()?;
-                let shade = shade
-                    .as_ref()
-                    .map(|bytes| std::str::from_utf8(bytes))
-                    .transpose()?;
-                let attributes = [
-                    self.color.as_deref().map(|value| ("val", value)),
-                    self.color_theme
-                        .as_deref()
-                        .map(|value| ("themeColor", value)),
-                    tint.map(|value| ("themeTint", value)),
-                    shade.map(|value| ("themeShade", value)),
-                ];
-                let plan = if role == crate::text::XmlWriteRole::Source {
-                    crate::text::generated_word_name(source_context.unwrap_or(&[]))?
-                } else {
-                    crate::text::GeneratedWordName::fixed(&word_prefix)
-                };
-                emission.write_word_attributes(writer, plan, "color", &attributes, true)?;
-            } else {
-                let mut e = crate::text::FieldXmlStart::word(&word_prefix, "color", emission)?;
-                for (name, value) in &self.color_extra_attributes {
-                    e.push_raw(name, value)?;
-                }
-                let word_prefix = if role == crate::text::XmlWriteRole::Source || scoped {
-                    e.qualify(&[], role, source_context)?
-                } else {
-                    word_prefix.clone()
-                };
-                if let Some(ref color) = self.color {
-                    e.push_word(&word_prefix, "val", color.as_str())?;
-                }
-                if let Some(ref tc) = self.color_theme {
-                    e.push_word(&word_prefix, "themeColor", tc.as_str())?;
-                }
-                if let Some(tint) = self.color_theme_tint {
-                    const HEX: &[u8; 16] = b"0123456789ABCDEF";
-                    let value = [HEX[usize::from(tint >> 4)], HEX[usize::from(tint & 15)]];
-                    e.push_word(
-                        &word_prefix,
-                        "themeTint",
-                        std::str::from_utf8(&value).expect("ASCII hex"),
-                    )?;
-                }
-                if let Some(shade) = self.color_theme_shade {
-                    const HEX: &[u8; 16] = b"0123456789ABCDEF";
-                    let value = [HEX[usize::from(shade >> 4)], HEX[usize::from(shade & 15)]];
-                    e.push_word(
-                        &word_prefix,
-                        "themeShade",
-                        std::str::from_utf8(&value).expect("ASCII hex"),
-                    )?;
-                }
-                #[cfg(test)]
-                crate::text::WORD_COLOR_EVENT_MATERIALIZATIONS
-                    .set(crate::text::WORD_COLOR_EVENT_MATERIALIZATIONS.get() + 1);
-                if crate::text::scoped_property_names(role) {
-                    let destination = crate::text::emitted_bindings();
-                    crate::text::check_retained_property_attributes(
-                        e.element(),
-                        &self.color_extra_attributes,
-                        source_context.unwrap_or(&[]),
-                        &destination.genuine_bindings_for(&[]),
-                    )?;
-                }
-                e.write(writer, true)?;
-            }
-        }
-        if let (Some(observer), Some(start)) = (styles.as_deref_mut(), styles_start) {
-            observer.layer.emitted(
-                crate::styles::StylesLayerFamily::Run,
-                RPR_COLOR_SLOT,
-                None,
-                start,
-                observer.position.get(),
-            );
-        }
-
-        let styles_start = styles.as_ref().map(|observer| observer.position.get());
-        if let Some(ref spacing) = self.spacing {
-            write_word_value(
-                writer,
-                &word_prefix,
-                "spacing",
-                buf.format(spacing.0),
-                emission,
-            )?;
-        }
-        if let (Some(observer), Some(start)) = (styles.as_deref_mut(), styles_start) {
-            observer.layer.emitted(
-                crate::styles::StylesLayerFamily::Run,
-                RPR_SPACING_SLOT,
-                None,
-                start,
-                observer.position.get(),
-            );
-        }
-        let styles_start = styles.as_ref().map(|observer| observer.position.get());
-        if let Some(ws) = self.width_scale {
-            write_word_value(writer, &word_prefix, "w", buf.format(ws), emission)?;
-        }
-        if let (Some(observer), Some(start)) = (styles.as_deref_mut(), styles_start) {
-            observer.layer.emitted(
-                crate::styles::StylesLayerFamily::Run,
-                RPR_WIDTH_SLOT,
-                None,
-                start,
-                observer.position.get(),
-            );
-        }
-        let styles_start = styles.as_ref().map(|observer| observer.position.get());
-        if let Some(ref kern) = self.kern {
-            write_word_value(writer, &word_prefix, "kern", buf.format(kern.0), emission)?;
-        }
-        if let (Some(observer), Some(start)) = (styles.as_deref_mut(), styles_start) {
-            observer.layer.emitted(
-                crate::styles::StylesLayerFamily::Run,
-                RPR_KERN_SLOT,
-                None,
-                start,
-                observer.position.get(),
-            );
-        }
-        let styles_start = styles.as_ref().map(|observer| observer.position.get());
-        if let Some(pos) = self.position {
-            write_word_value(writer, &word_prefix, "position", buf.format(pos), emission)?;
-        }
-        if let (Some(observer), Some(start)) = (styles.as_deref_mut(), styles_start) {
-            observer.layer.emitted(
-                crate::styles::StylesLayerFamily::Run,
-                RPR_POSITION_SLOT,
-                None,
-                start,
-                observer.position.get(),
-            );
-        }
-
-        let styles_start = styles.as_ref().map(|observer| observer.position.get());
-        if let Some(ref sz) = self.sz {
-            write_word_value(writer, &word_prefix, "sz", buf.format(sz.0), emission)?;
-        }
-        if let (Some(observer), Some(start)) = (styles.as_deref_mut(), styles_start) {
-            observer.layer.emitted(
-                crate::styles::StylesLayerFamily::Run,
-                RPR_SIZE_SLOT,
-                None,
-                start,
-                observer.position.get(),
-            );
-        }
-        let styles_start = styles.as_ref().map(|observer| observer.position.get());
-        if let Some(ref sz_cs) = self.sz_cs {
-            write_word_value(writer, &word_prefix, "szCs", buf.format(sz_cs.0), emission)?;
-        }
-        if let (Some(observer), Some(start)) = (styles.as_deref_mut(), styles_start) {
-            observer.layer.emitted(
-                crate::styles::StylesLayerFamily::Run,
-                RPR_SIZE_CS_SLOT,
-                None,
-                start,
-                observer.position.get(),
-            );
-        }
-
-        let styles_start = styles.as_ref().map(|observer| observer.position.get());
-        if let Some(ref highlight) = self.highlight {
-            write_word_value(
-                writer,
-                &word_prefix,
-                "highlight",
-                highlight.to_str(),
-                emission,
-            )?;
-        }
-        if let (Some(observer), Some(start)) = (styles.as_deref_mut(), styles_start) {
-            observer.layer.emitted(
-                crate::styles::StylesLayerFamily::Run,
-                RPR_HIGHLIGHT_SLOT,
-                None,
-                start,
-                observer.position.get(),
-            );
-        }
-
-        let styles_start = styles.as_ref().map(|observer| observer.position.get());
-        if let Some(underline) = self.underline {
-            write_word_value(writer, &word_prefix, "u", underline.to_str(), emission)?;
-        }
-        if let (Some(observer), Some(start)) = (styles.as_deref_mut(), styles_start) {
-            observer.layer.emitted(
-                crate::styles::StylesLayerFamily::Run,
-                RPR_UNDERLINE_SLOT,
-                None,
-                start,
-                observer.position.get(),
-            );
-        }
-
-        let styles_start = styles.as_ref().map(|observer| observer.position.get());
-        if let Some(ref effect) = self.effect {
-            write_word_value(writer, &word_prefix, "effect", effect.as_str(), emission)?;
-        }
-        if let (Some(observer), Some(start)) = (styles.as_deref_mut(), styles_start) {
-            observer.layer.emitted(
-                crate::styles::StylesLayerFamily::Run,
-                RPR_EFFECT_SLOT,
-                None,
-                start,
-                observer.position.get(),
-            );
-        }
-        let styles_start = styles.as_ref().map(|observer| observer.position.get());
-        if let Some(ref border) = self.border {
-            if let Some(emission) = emission
-                .filter(|_| border.extra_attributes.is_empty() && border.source_xml.is_none())
-            {
-                let mut size_buffer = itoa::Buffer::new();
-                let mut space_buffer = itoa::Buffer::new();
-                let size = border.sz.map(|size| size_buffer.format(size));
-                let space = border.space.map(|space| space_buffer.format(space));
-                let attributes = [
-                    Some(("val", border.val.to_str())),
-                    size.map(|value| ("sz", value)),
-                    space.map(|value| ("space", value)),
-                    border.color.as_deref().map(|value| ("color", value)),
-                ];
-                let plan = if role == crate::text::XmlWriteRole::Source {
-                    crate::text::generated_word_name(source_context.unwrap_or(&[]))?
-                } else {
-                    naming.publication_word_name()?
-                };
-                emission.write_word_attributes(writer, plan, "bdr", &attributes, true)?;
-                if let (Some(observer), Some(start)) = (styles.as_deref_mut(), styles_start) {
-                    observer.layer.emitted(
-                        crate::styles::StylesLayerFamily::Run,
-                        RPR_BORDER_SLOT,
-                        None,
-                        start,
-                        observer.position.get(),
-                    );
-                }
-            } else {
-                if role == crate::text::XmlWriteRole::Source {
-                    border.write_xml_in_observed(
-                        writer,
-                        ("bdr", None),
-                        role,
-                        source_context,
-                        emission,
-                        styles.as_deref_mut().map(|observer| {
-                            (
-                                observer,
-                                crate::styles::StylesLayerFamily::Run,
-                                RPR_BORDER_SLOT,
-                            )
-                        }),
-                    )?;
-                } else {
-                    border.write_xml_in_observed(
-                        writer,
-                        ("w:bdr", None),
-                        role,
-                        source_context,
-                        emission,
-                        styles.as_deref_mut().map(|observer| {
-                            (
-                                observer,
-                                crate::styles::StylesLayerFamily::Run,
-                                RPR_BORDER_SLOT,
-                            )
-                        }),
-                    )?;
+                for raw in &self.revision_xml {
+                    context.write_raw(writer, raw, None)?;
                 }
             }
-        }
-
-        let styles_start = styles.as_ref().map(|observer| observer.position.get());
-        if let Some(ref shd) = self.shading {
-            if let Some(emission) = emission.filter(|_| shd.extra_attributes.is_empty()) {
-                let tint = shd.theme_tint.map(crate::properties::uchar_hex_bytes);
-                let shade = shd.theme_shade.map(crate::properties::uchar_hex_bytes);
-                let fill_tint = shd.theme_fill_tint.map(crate::properties::uchar_hex_bytes);
-                let fill_shade = shd.theme_fill_shade.map(crate::properties::uchar_hex_bytes);
-                let tint = tint
-                    .as_ref()
-                    .map(|bytes| std::str::from_utf8(bytes))
-                    .transpose()?;
-                let shade = shade
-                    .as_ref()
-                    .map(|bytes| std::str::from_utf8(bytes))
-                    .transpose()?;
-                let fill_tint = fill_tint
-                    .as_ref()
-                    .map(|bytes| std::str::from_utf8(bytes))
-                    .transpose()?;
-                let fill_shade = fill_shade
-                    .as_ref()
-                    .map(|bytes| std::str::from_utf8(bytes))
-                    .transpose()?;
-                let attributes = [
-                    Some(("val", shd.val.as_str())),
-                    shd.color.as_deref().map(|value| ("color", value)),
-                    shd.theme_color
-                        .as_deref()
-                        .map(|value| ("themeColor", value)),
-                    tint.map(|value| ("themeTint", value)),
-                    shade.map(|value| ("themeShade", value)),
-                    shd.fill.as_deref().map(|value| ("fill", value)),
-                    shd.theme_fill.as_deref().map(|value| ("themeFill", value)),
-                    fill_tint.map(|value| ("themeFillTint", value)),
-                    fill_shade.map(|value| ("themeFillShade", value)),
-                ];
-                let plan = if role == crate::text::XmlWriteRole::Source {
-                    crate::text::generated_word_name(source_context.unwrap_or(&[]))?
-                } else {
-                    naming.publication_word_name()?
-                };
-                emission.write_word_attributes(writer, plan, "shd", &attributes, true)?;
-            } else {
-                if role == crate::text::XmlWriteRole::Source {
-                    shd.write_xml_in(writer, "shd", role, source_context, emission)?;
-                } else {
-                    shd.write_xml_in(writer, "w:shd", role, source_context, emission)?;
-                }
-            }
-        }
-        if let (Some(observer), Some(start)) = (styles.as_deref_mut(), styles_start) {
-            observer.layer.emitted(
-                crate::styles::StylesLayerFamily::Run,
-                RPR_SHADING_SLOT,
-                None,
-                start,
-                observer.position.get(),
-            );
-        }
-
-        let styles_start = styles.as_ref().map(|observer| observer.position.get());
-        if let Some(ref fit_text) = self.fit_text {
-            if let Some(emission) = emission.filter(|_| fit_text.extra_attributes.is_empty()) {
-                let mut value_buffer = itoa::Buffer::new();
-                let mut id_buffer = itoa::Buffer::new();
-                let id = fit_text.id.map(|id| id_buffer.format(id));
-                let attributes = [
-                    Some(("val", value_buffer.format(fit_text.val.0))),
-                    id.map(|value| ("id", value)),
-                ];
-                let plan = if role == crate::text::XmlWriteRole::Source {
-                    crate::text::generated_word_name(source_context.unwrap_or(&[]))?
-                } else {
-                    naming.publication_word_name()?
-                };
-                emission.write_word_attributes(writer, plan, "fitText", &attributes, true)?;
-            } else {
-                fit_text.write_xml(writer, role, source_context, emission)?;
-            }
-        }
-        if let (Some(observer), Some(start)) = (styles.as_deref_mut(), styles_start) {
-            observer.layer.emitted(
-                crate::styles::StylesLayerFamily::Run,
-                RPR_FIT_TEXT_SLOT,
-                None,
-                start,
-                observer.position.get(),
-            );
-        }
-
-        let styles_start = styles.as_ref().map(|observer| observer.position.get());
-        if let Some(ref vert_align) = self.vert_align {
-            write_word_value(
-                writer,
-                &word_prefix,
-                "vertAlign",
-                vert_align.as_str(),
-                emission,
-            )?;
-        }
-        if let (Some(observer), Some(start)) = (styles.as_deref_mut(), styles_start) {
-            observer.layer.emitted(
-                crate::styles::StylesLayerFamily::Run,
-                RPR_VERT_ALIGN_SLOT,
-                None,
-                start,
-                observer.position.get(),
-            );
-        }
-
-        let styles_start = styles.as_ref().map(|observer| observer.position.get());
-        if let Some(rtl) = self.rtl {
-            write_word_toggle(writer, "rtl", rtl, role, source_context, emission, &[])?;
-        }
-        if let (Some(observer), Some(start)) = (styles.as_deref_mut(), styles_start) {
-            observer.layer.emitted(
-                crate::styles::StylesLayerFamily::Run,
-                RPR_RTL_SLOT,
-                None,
-                start,
-                observer.position.get(),
-            );
-        }
-        let styles_start = styles.as_ref().map(|observer| observer.position.get());
-        if let Some(complex_script) = self.complex_script {
-            write_word_toggle(
-                writer,
-                "cs",
-                complex_script,
-                role,
-                source_context,
-                emission,
-                &[],
-            )?;
-        }
-        if let (Some(observer), Some(start)) = (styles.as_deref_mut(), styles_start) {
-            observer.layer.emitted(
-                crate::styles::StylesLayerFamily::Run,
-                RPR_COMPLEX_SCRIPT_SLOT,
-                None,
-                start,
-                observer.position.get(),
-            );
-        }
-        let styles_start = styles.as_ref().map(|observer| observer.position.get());
-        if let Some(ref emphasis_mark) = self.emphasis_mark {
-            write_word_value(writer, &word_prefix, "em", emphasis_mark.as_str(), emission)?;
-        }
-        if let (Some(observer), Some(start)) = (styles.as_deref_mut(), styles_start) {
-            observer.layer.emitted(
-                crate::styles::StylesLayerFamily::Run,
-                RPR_EMPHASIS_MARK_SLOT,
-                None,
-                start,
-                observer.position.get(),
-            );
-        }
-
-        let styles_start = styles.as_ref().map(|observer| observer.position.get());
-        if self.language.is_some()
-            || self.language_east_asia.is_some()
-            || self.language_bidi.is_some()
-            || !self.language_extra_attributes.is_empty()
-        {
-            if let Some(emission) = emission.filter(|_| self.language_extra_attributes.is_empty()) {
-                let attributes = [
-                    self.language.as_deref().map(|v| ("val", v)),
-                    self.language_east_asia.as_deref().map(|v| ("eastAsia", v)),
-                    self.language_bidi.as_deref().map(|v| ("bidi", v)),
-                ];
-                let plan = if role == crate::text::XmlWriteRole::Source {
-                    crate::text::generated_word_name(source_context.unwrap_or(&[]))?
-                } else {
-                    crate::text::GeneratedWordName::fixed(&word_prefix)
-                };
-                emission.write_word_attributes(writer, plan, "lang", &attributes, true)?;
-            } else {
-                let mut e = crate::text::FieldXmlStart::word(&word_prefix, "lang", emission)?;
-                if role == crate::text::XmlWriteRole::Source || scoped {
-                    for (name, value) in &self.language_extra_attributes {
-                        e.push(name, value)?;
-                    }
-                }
-                let word_prefix = if role == crate::text::XmlWriteRole::Source || scoped {
-                    e.qualify(&[], role, source_context)?
-                } else {
-                    word_prefix.clone()
-                };
-                if let Some(language) = &self.language {
-                    e.push_word(&word_prefix, "val", language.as_str())?;
-                }
-                if let Some(language) = &self.language_east_asia {
-                    e.push_word(&word_prefix, "eastAsia", language.as_str())?;
-                }
-                if let Some(language) = &self.language_bidi {
-                    e.push_word(&word_prefix, "bidi", language.as_str())?;
-                }
-                if role != crate::text::XmlWriteRole::Source && !scoped {
-                    for (name, value) in &self.language_extra_attributes {
-                        e.push(name, value)?;
-                    }
-                }
-                if crate::text::scoped_property_names(role) {
-                    let destination = crate::text::emitted_bindings();
-                    let lexical_attributes =
-                        lexical_language_attributes(&self.language_extra_attributes)?;
-                    crate::text::check_retained_property_attributes(
-                        e.element(),
-                        &lexical_attributes,
-                        source_context.unwrap_or(&[]),
-                        &destination.genuine_bindings_for(&[]),
-                    )?;
-                }
-                e.write(writer, true)?;
-            }
-        }
-        if let (Some(observer), Some(start)) = (styles.as_deref_mut(), styles_start) {
-            observer.layer.emitted(
-                crate::styles::StylesLayerFamily::Run,
-                RPR_LANG_SLOT,
-                None,
-                start,
-                observer.position.get(),
-            );
-        }
-
-        let styles_start = styles.as_ref().map(|observer| observer.position.get());
-        if let Some(ref layout) = self.east_asian_layout {
-            if let Some(emission) = emission.filter(|_| layout.extra_attributes.is_empty()) {
-                let mut id_buffer = itoa::Buffer::new();
-                let id = layout.id.map(|id| id_buffer.format(id));
-                let attributes = [
-                    id.map(|value| ("id", value)),
-                    layout
-                        .combine
-                        .map(|value| ("combine", if value { "1" } else { "0" })),
-                    layout
-                        .combine_brackets
-                        .as_deref()
-                        .map(|value| ("combineBrackets", value)),
-                    layout
-                        .vert
-                        .map(|value| ("vert", if value { "1" } else { "0" })),
-                    layout
-                        .vert_compress
-                        .map(|value| ("vertCompress", if value { "1" } else { "0" })),
-                ];
-                let plan = if role == crate::text::XmlWriteRole::Source {
-                    crate::text::generated_word_name(source_context.unwrap_or(&[]))?
-                } else {
-                    naming.publication_word_name()?
-                };
-                emission.write_word_attributes(
+            if let Some(change) = &self.change {
+                change.write_xml_with_role_override(
                     writer,
-                    plan,
-                    "eastAsianLayout",
-                    &attributes,
-                    true,
+                    foreign_word_namespace,
+                    role,
+                    source_context,
+                    emission,
                 )?;
+            }
+
+            if let Some(emission) = emission {
+                emission.write_word_end(writer, &word_prefix, "rPr")?;
             } else {
-                layout.write_xml(writer, role, source_context, emission)?;
+                writer.write_event(Event::End(BytesEnd::new(format!("{word_prefix}:rPr"))))?;
             }
-        }
-        if let (Some(observer), Some(start)) = (styles.as_deref_mut(), styles_start) {
-            observer.layer.emitted(
-                crate::styles::StylesLayerFamily::Run,
-                RPR_EAST_ASIAN_LAYOUT_SLOT,
-                None,
-                start,
-                observer.position.get(),
-            );
-        }
-        let styles_start = styles.as_ref().map(|observer| observer.position.get());
-        if let Some(spec_vanish) = self.spec_vanish {
-            write_word_toggle(
-                writer,
-                "specVanish",
-                spec_vanish,
-                role,
-                source_context,
-                emission,
-                &[],
-            )?;
-        }
-        if let (Some(observer), Some(start)) = (styles.as_deref_mut(), styles_start) {
-            observer.layer.emitted(
-                crate::styles::StylesLayerFamily::Run,
-                RPR_SPEC_VANISH_SLOT,
-                None,
-                start,
-                observer.position.get(),
-            );
-        }
-        let styles_start = styles.as_ref().map(|observer| observer.position.get());
-        if let Some(office_math) = self.office_math {
-            write_word_toggle(
-                writer,
-                "oMath",
-                office_math,
-                role,
-                source_context,
-                emission,
-                &[],
-            )?;
-        }
-        if let (Some(observer), Some(start)) = (styles.as_deref_mut(), styles_start) {
-            observer.layer.emitted(
-                crate::styles::StylesLayerFamily::Run,
-                RPR_OFFICE_MATH_SLOT,
-                None,
-                start,
-                observer.position.get(),
-            );
-        }
-
-        for revision in self.revision_markers.iter().filter(|revision| {
-            !mode.paragraph_mark()
-                || !matches!(
-                    revision.kind(),
-                    crate::revision::RevisionKind::Insertion
-                        | crate::revision::RevisionKind::Deletion
-                )
-        }) {
-            revision.write_xml_with_role_override(
-                writer,
-                foreign_word_namespace,
-                role,
-                source_context,
-                emission,
-            )?;
-        }
-        if mode.positioned() {
-            let context = crate::text::PropertyReplayContext {
-                role,
-                original: source_context,
-                foreign_word_namespace,
-                emission,
-                capture: None,
-            };
-            for raw in &self.revision_xml {
-                context.write_raw(writer, raw, None)?;
+            if let (Some(observer), Some(root)) = (styles, styles_root) {
+                observer
+                    .layer
+                    .finish_property(root, Some(observer.position.get()), true, true);
             }
-        }
-        if let Some(change) = &self.change {
-            change.write_xml_with_role_override(
-                writer,
-                foreign_word_namespace,
-                role,
-                source_context,
-                emission,
-            )?;
-        }
-
-        if let Some(emission) = emission {
-            emission.write_word_end(writer, &word_prefix, "rPr")?;
-        } else {
-            writer.write_event(Event::End(BytesEnd::new(format!("{word_prefix}:rPr"))))?;
-        }
-        if let (Some(observer), Some(root)) = (styles, styles_root) {
-            observer
-                .layer
-                .finish_property(root, Some(observer.position.get()), true, true);
-        }
-        Ok(())
+            Ok(())
+        })();
+        #[cfg(debug_assertions)]
+        crate::document::leave_body_kernel_work(12, kernel_observation, observed_result.is_ok());
+        observed_result
     }
 
     fn write_modeled_record<W: std::io::Write>(
@@ -3165,7 +3269,7 @@ impl CT_RPr {
             }
             Ok(())
         } else {
-            self.write_xml_role_core(writer, context, mode, styles)
+            self.write_xml_role_core(writer, context, mode, styles, None)
         }
     }
 
@@ -3635,6 +3739,7 @@ fn write_rpr_with_positioned_raw<W: std::io::Write>(
     mode: RPrWriteMode,
     context: &crate::text::PropertyReplayContext<'_>,
     mut styles: Option<&mut crate::styles::StylesWriterObservation<'_>>,
+    lexical: Option<&crate::document::OrdinaryBodyWrite<'_>>,
 ) -> Result<()> {
     let owner = styles.as_deref_mut().and_then(|observer| {
         observer
@@ -3753,6 +3858,8 @@ fn write_rpr_with_positioned_raw<W: std::io::Write>(
                         context,
                     )?;
                 }
+                let observed = lexical.filter(|_| slot == RPR_BOLD_SLOT && rpr.bold == Some(false));
+                let start = observed.and_then(|observer| observer.value_begin(rpr));
                 let styles_start = styles.as_ref().map(|observer| observer.position.get());
                 let attributes = crate::properties::modeled_toggle_attributes(
                     &rpr.revision_xml,
@@ -3795,6 +3902,9 @@ fn write_rpr_with_positioned_raw<W: std::io::Write>(
                         element.push(&name, &value)?;
                     }
                     element.write(writer, true)?;
+                }
+                if let Some(observer) = observed {
+                    observer.value_end(start);
                 }
                 if let (Some(observer), Some(start)) = (styles.as_deref_mut(), styles_start) {
                     if let Ok(end) = usize::try_from(reader.buffer_position()) {
@@ -4792,7 +4902,7 @@ mod tests {
                 ];
                 for role in [XmlWriteRole::Publication, XmlWriteRole::Source] {
                     let mut writer = Writer::new(Vec::new());
-                    rpr.write_xml_role(&mut writer, None, role, Some(&context), None)
+                    rpr.write_xml_role(&mut writer, None, role, Some(&context), None, None)
                         .unwrap();
                     let output = String::from_utf8(writer.into_inner()).unwrap();
                     let mut rd = Reader::from_str(&output);
@@ -5010,6 +5120,7 @@ mod tests {
                 crate::text::XmlWriteRole::Source,
                 Some(&context),
                 None,
+                None,
             )
             .unwrap();
             for (role, output) in [
@@ -5104,7 +5215,7 @@ mod tests {
         ] {
             let mut writer = Writer::new(Vec::new());
             let context = [("w", W_NS)];
-            rpr.write_xml_role(&mut writer, None, role, Some(&context), None)
+            rpr.write_xml_role(&mut writer, None, role, Some(&context), None, None)
                 .unwrap();
             let fragment = writer.into_inner();
             // The exact original receiver opening supplies its real w binding.
@@ -5269,11 +5380,12 @@ mod tests {
                             role,
                             Some(&[("w", W_NS)]),
                             None,
+                            None,
                         )
                         .unwrap();
                 } else {
                     properties
-                        .write_xml_role(&mut writer, None, role, Some(&[("w", W_NS)]), None)
+                        .write_xml_role(&mut writer, None, role, Some(&[("w", W_NS)]), None, None)
                         .unwrap();
                 }
                 let output = String::from_utf8(bytes).unwrap();

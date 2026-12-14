@@ -2304,6 +2304,7 @@ fn parse_accepted_revision_content(
         .map(|input| input.cursor(&paragraph_xml))
         .transpose()?;
     let mut parse_context = Some(crate::document::WordParseContext {
+        body_lexicals: None,
         namespace_read: None,
         cursor,
         capture,
@@ -2341,6 +2342,7 @@ fn parse_revision_content_with_facts(
         .map(|input| input.cursor(&paragraph_xml))
         .transpose()?;
     let mut parse_context = Some(crate::document::WordParseContext {
+        body_lexicals: None,
         namespace_read: None,
         cursor: paragraph_controls,
         capture,

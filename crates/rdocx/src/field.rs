@@ -6604,7 +6604,7 @@ fn import_fragment_content_with_state(
         evaluation.sources.merge_producer_metadata(sources);
         prepared?;
     } else {
-        fragment.prepare_staged_package_in(None, None, false, capture)?;
+        fragment.prepare_staged_package_in(None, None, false, capture, None, None)?;
     }
     if policy.preserves_source_effective_defaults() {
         prepare_fragment_body_effective_defaults(&mut fragment)?;

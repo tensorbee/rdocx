@@ -160,19 +160,36 @@ impl TemplateProgram {
     }
 }
 
-#[derive(Clone)]
 pub(crate) enum TemplateInventoryBytes {
     Scoped {
         parent: Arc<rdocx_oxml::document::ScopedWordSource>,
         range: std::ops::Range<usize>,
     },
     Unscoped(Vec<u8>),
+    Ordinary(Box<rdocx_oxml::document::OrdinaryBodyPart<crate::document::BodyBlockScan>>),
+    EmptyNamespaceMain(crate::document::EmptyNamespaceMainOutput),
+}
+
+impl Clone for TemplateInventoryBytes {
+    fn clone(&self) -> Self {
+        match self {
+            Self::Scoped { parent, range } => Self::Scoped {
+                parent: Arc::clone(parent),
+                range: range.clone(),
+            },
+            Self::Unscoped(bytes) => Self::Unscoped(bytes.clone()),
+            Self::Ordinary(part) => Self::Unscoped(part.as_bytes().to_vec()),
+            Self::EmptyNamespaceMain(output) => Self::Unscoped(output.bytes().to_vec()),
+        }
+    }
 }
 
 impl TemplateInventoryBytes {
     pub(crate) fn into_owned_main(self) -> Result<Vec<u8>> {
         match self {
             Self::Unscoped(bytes) => Ok(bytes),
+            Self::Ordinary(part) => Ok(part.into_plain()),
+            Self::EmptyNamespaceMain(output) => Ok(output.into_plain()),
             Self::Scoped { .. } => Err(template_error(
                 "owned main writer returned a borrowed inventory",
             )),
@@ -186,6 +203,8 @@ impl TemplateInventoryBytes {
                 .get(range.clone())
                 .ok_or_else(|| template_error("template inventory source range is invalid")),
             Self::Unscoped(bytes) => Ok(bytes.as_slice()),
+            Self::Ordinary(part) => Ok(part.as_bytes()),
+            Self::EmptyNamespaceMain(output) => Ok(output.bytes()),
         }
     }
 

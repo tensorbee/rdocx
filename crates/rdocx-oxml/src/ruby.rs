@@ -1181,6 +1181,7 @@ fn parse_ruby_content(
                         mapped.as_ref(),
                         None,
                         capture,
+                        None,
                     )?);
                     if text_facts.is_some() {
                         facts.push(

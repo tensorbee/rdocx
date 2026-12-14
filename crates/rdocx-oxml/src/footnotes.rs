@@ -124,6 +124,7 @@ impl CT_Footnotes {
             crate::OxmlError::InvalidValue("Body raw namespace accounting state unavailable".into())
         })?;
         let mut context = crate::document::WordParseContext {
+            body_lexicals: None,
             namespace_read: None,
             cursor: Some(admitted.controls_for(xml)),
             capture: Some(capture),

@@ -2187,6 +2187,7 @@ fn parse_doc_part_body(
                 prefixes = word_prefixes_at(&element, &prefixes, None)?.into_owned();
                 if is_word_element(element.name().as_ref(), b"docPartBody", &prefixes) {
                     let mut context = Some(crate::document::WordParseContext {
+                        body_lexicals: None,
                         namespace_read: None,
                         cursor: None,
                         capture,
@@ -2241,6 +2242,7 @@ fn serialize_doc_part_body(
             .map(|(_, declarations)| declarations.as_slice()),
         destination: &destination,
         capture,
+        body_calculations: None,
     };
     let tracked = work.is_some();
     let (root_start, root_end) = expanded_root_wrapper(source)?;

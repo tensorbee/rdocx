@@ -1036,6 +1036,7 @@ fn validate_borrowed_prepared_properties(
                 },
                 crate::run_properties::RPrWriteMode::Run,
                 None,
+                None,
             )?;
         }
         // Character validation precedes this probe. Keep the actual text
@@ -3127,6 +3128,7 @@ fn edit_text_box_block(
         TextBoxEditor::Ordinary(_) => None,
     };
     let mut parse_context = Some(crate::document::WordParseContext {
+        body_lexicals: None,
         namespace_read: None,
         cursor: controls,
         capture,
@@ -3544,6 +3546,7 @@ pub(crate) fn try_replace_in_block_with_constructors_in(
         .map(|context| context.capture)
         .or(initial_capture.as_ref());
     let mut parse_context = Some(crate::document::WordParseContext {
+        body_lexicals: None,
         namespace_read: None,
         cursor: Some(control_facts),
         capture,

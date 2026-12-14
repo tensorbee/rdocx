@@ -3679,6 +3679,7 @@ impl CT_Tc {
             OxmlError::InvalidValue("Body raw namespace accounting state unavailable".into())
         })?;
         let mut controls = crate::document::WordParseContext {
+            body_lexicals: None,
             namespace_read: None,
             cursor: Some(admitted.controls()),
             capture: Some(&capture),
@@ -3772,6 +3773,7 @@ impl CT_Tc {
             OxmlError::InvalidValue("Body raw namespace accounting state unavailable".into())
         })?;
         let mut context = crate::document::WordParseContext {
+            body_lexicals: None,
             namespace_read: None,
             cursor: Some(admitted.controls()),
             capture: Some(&capture),
@@ -3860,6 +3862,17 @@ impl CT_Tc {
                             .is_some_and(|maps| maps.collect_properties);
                         let mut ordinary = Vec::new();
                         let mut nested = crate::text::WordBlockSourceMaps::default();
+                        let _lexical_role = context
+                            .as_ref()
+                            .and_then(|context| context.body_lexicals)
+                            .and_then(|lexical| lexical.descend(reader, content.len()));
+                        let mut delimiters = None;
+                        let observe_delimiters = context
+                            .as_ref()
+                            .and_then(|context| context.namespace_read)
+                            .is_some_and(
+                                crate::document::NamespaceReadCapture::wants_ordinary_delimiters,
+                            );
                         let paragraph = CT_P::from_xml_with_read_output(
                             reader,
                             &prefixes,
@@ -3868,6 +3881,7 @@ impl CT_Tc {
                                 .as_deref_mut()
                                 .map(crate::document::WordParseContext::paragraph_inputs),
                             crate::text::WordParagraphReadOutput {
+                                delimiters: observe_delimiters.then_some(&mut delimiters),
                                 extra_maps: maps.as_mut(),
                                 text_facts: collect_word.then_some(&mut word_texts),
                                 ordinary: collect_properties.then_some(&mut ordinary),
@@ -3903,6 +3917,8 @@ impl CT_Tc {
                             capture.paragraph(
                                 reader,
                                 event_start,
+                                false,
+                                delimiters,
                                 &paragraph,
                                 Some(crate::text::WordBlockComponent::CellContent(content.len())),
                             );
@@ -4044,6 +4060,8 @@ impl CT_Tc {
                             capture.paragraph(
                                 reader,
                                 event_start,
+                                true,
+                                None,
                                 &paragraph,
                                 Some(crate::text::WordBlockComponent::CellContent(content.len())),
                             );
@@ -4359,6 +4377,7 @@ impl CT_Row {
             OxmlError::InvalidValue("Body raw namespace accounting state unavailable".into())
         })?;
         let mut context = crate::document::WordParseContext {
+            body_lexicals: None,
             namespace_read: None,
             cursor: Some(admitted.controls()),
             capture: Some(&capture),
@@ -4457,6 +4476,10 @@ impl CT_Row {
                         let namespace = context.as_ref().and_then(|context| context.namespace_read);
                         let first_root =
                             namespace.map(crate::document::NamespaceReadCapture::root_count);
+                        let _lexical_role = context
+                            .as_ref()
+                            .and_then(|context| context.body_lexicals)
+                            .and_then(|lexical| lexical.descend(reader, cells.len()));
                         let mut cell =
                             CT_Tc::from_xml_with_prefixes_and_owner_bindings_at_depth_and_maps(
                                 reader,
@@ -4874,6 +4897,7 @@ impl CT_Tbl {
             OxmlError::InvalidValue("Body raw namespace accounting state unavailable".into())
         })?;
         let mut controls = crate::document::WordParseContext {
+            body_lexicals: None,
             namespace_read: None,
             cursor: Some(admitted.controls()),
             capture: Some(capture),
@@ -4983,6 +5007,7 @@ impl CT_Tbl {
             OxmlError::InvalidValue("Body raw namespace accounting state unavailable".into())
         })?;
         let mut context = crate::document::WordParseContext {
+            body_lexicals: None,
             namespace_read: None,
             cursor: Some(admitted.controls()),
             capture: Some(&capture),
@@ -5107,6 +5132,10 @@ impl CT_Tbl {
                         let namespace = context.as_ref().and_then(|context| context.namespace_read);
                         let first_root =
                             namespace.map(crate::document::NamespaceReadCapture::root_count);
+                        let _lexical_role = context
+                            .as_ref()
+                            .and_then(|context| context.body_lexicals)
+                            .and_then(|lexical| lexical.descend(reader, rows.len()));
                         let row =
                             CT_Row::from_xml_with_prefixes_and_owner_bindings_at_depth_and_maps(
                                 reader,

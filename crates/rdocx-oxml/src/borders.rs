@@ -878,6 +878,97 @@ impl CT_PBdr {
     }
 }
 
+/// Successfully decoded owned Word tab positions from an actual document read.
+#[doc(hidden)]
+pub struct TabPositionFacts {
+    entries: Vec<(String, i32)>,
+}
+
+impl TabPositionFacts {
+    pub(crate) fn empty() -> Self {
+        Self {
+            entries: Vec::new(),
+        }
+    }
+
+    fn search(&self, raw: &str) -> std::result::Result<usize, usize> {
+        self.entries.binary_search_by(|(stored, _)| {
+            #[cfg(debug_assertions)]
+            crate::document::note_body_kernel_unit(10, 1);
+            for (stored, input) in stored.bytes().zip(raw.bytes()) {
+                #[cfg(debug_assertions)]
+                crate::document::note_body_kernel_unit(11, 2);
+                let order = stored.cmp(&input);
+                if !order.is_eq() {
+                    return order;
+                }
+            }
+            stored.len().cmp(&raw.len())
+        })
+    }
+
+    fn retain(&mut self, index: usize, raw: &str, value: i32) {
+        #[cfg(debug_assertions)]
+        {
+            crate::document::note_body_kernel_unit(12, 1);
+            crate::document::note_body_kernel_unit(27, 1);
+        }
+        let mut copy = String::new();
+        if copy.try_reserve_exact(raw.len()).is_err() {
+            #[cfg(debug_assertions)]
+            crate::document::note_body_kernel_unit(28, 1);
+            return;
+        }
+        #[cfg(debug_assertions)]
+        {
+            crate::document::note_body_kernel_unit(29, copy.capacity());
+            crate::document::note_body_kernel_unit(27, 1);
+        }
+        #[cfg(debug_assertions)]
+        let old_capacity = self.entries.capacity();
+        if self.entries.try_reserve(1).is_err() {
+            #[cfg(debug_assertions)]
+            crate::document::note_body_kernel_unit(28, 1);
+            return;
+        }
+        copy.push_str(raw);
+        #[cfg(debug_assertions)]
+        {
+            crate::document::note_body_kernel_unit(13, copy.len());
+            crate::document::note_body_kernel_unit(14, copy.capacity());
+            crate::document::note_body_kernel_unit(15, self.entries.len() - index);
+            let added = self.entries.capacity() - old_capacity;
+            crate::document::note_body_kernel_capacity(
+                29,
+                added,
+                std::mem::size_of::<(String, i32)>(),
+            );
+        }
+        self.entries.insert(index, (copy, value));
+    }
+}
+
+fn decode_tab_position(
+    measurement: BorderMeasurement,
+    element: &[u8],
+    key: &[u8],
+    raw: &str,
+) -> Result<i32> {
+    #[cfg(debug_assertions)]
+    let observation = crate::document::enter_body_kernel_work(15);
+    #[cfg(debug_assertions)]
+    crate::document::note_body_kernel_unit(8, 1);
+    let result = measurement.decode(element, key, raw);
+    #[cfg(debug_assertions)]
+    crate::document::leave_body_kernel_work(15, observation, result.is_ok());
+    let BorderMeasurement::TabPosition(position) = result? else {
+        unreachable!("tab selector");
+    };
+    #[cfg(debug_assertions)]
+    crate::document::note_body_kernel_unit(9, 1);
+    Ok(position)
+}
+
 /// A single tab stop definition.
 #[derive(Debug, Clone)]
 pub struct CT_TabStop {
@@ -916,6 +1007,15 @@ impl CT_TabStop {
 
     /// Parse a tab stop using the in-scope WordprocessingML prefixes.
     pub fn from_xml_attrs_with_prefixes(e: &BytesStart, word_prefixes: &[String]) -> Result<Self> {
+        Self::from_xml_attrs_with_prefixes_in(e, word_prefixes, None, None)
+    }
+
+    fn from_xml_attrs_with_prefixes_in(
+        e: &BytesStart,
+        word_prefixes: &[String],
+        tab_positions: Option<&TabPositionFacts>,
+        mut tab_position_output: Option<&mut TabPositionFacts>,
+    ) -> Result<Self> {
         let prefixes = word_prefixes_at(e, word_prefixes, None)?;
         let mut val = ST_TabJc::Left;
         let mut pos = Twips(0);
@@ -931,10 +1031,25 @@ impl CT_TabStop {
                 BorderMeasurement::tab_attribute(attr.key.local_name().as_ref())
                     .filter(|_| is_word_attribute(key, attr.key.local_name().as_ref(), &prefixes))
             {
-                let BorderMeasurement::TabPosition(value) =
-                    measurement.decode(e.name().as_ref(), key, v)?
-                else {
-                    unreachable!("tab selector")
+                let decode = || decode_tab_position(measurement, e.name().as_ref(), key, v);
+                let value = if let Some(pending) = tab_position_output.as_deref_mut() {
+                    match pending.search(v) {
+                        Ok(index) => pending.entries[index].1,
+                        Err(insert_at) => {
+                            let offered = tab_positions.and_then(|facts| {
+                                let index = facts.search(v).ok()?;
+                                Some(facts.entries[index].1)
+                            });
+                            let value = match offered {
+                                Some(value) => value,
+                                None => decode()?,
+                            };
+                            pending.retain(insert_at, v, value);
+                            value
+                        }
+                    }
+                } else {
+                    decode()?
                 };
                 pos = Twips(value);
             } else if is_word_attribute(key, b"leader", &prefixes) {
@@ -990,13 +1105,15 @@ impl CT_Tabs {
         reader: &mut Reader<&[u8]>,
         word_prefixes: &[String],
     ) -> Result<Self> {
-        Self::from_xml_with_styles_observation(reader, word_prefixes, None)
+        Self::from_xml_with_styles_observation(reader, word_prefixes, None, None, None)
     }
 
     pub(crate) fn from_xml_with_styles_observation(
         reader: &mut Reader<&[u8]>,
         word_prefixes: &[String],
         mut styles: Option<&mut crate::styles::StylesLayerObservation>,
+        tab_positions: Option<&TabPositionFacts>,
+        mut tab_position_output: Option<&mut TabPositionFacts>,
     ) -> Result<Self> {
         let mut tabs = Vec::new();
         let mut buf = Vec::new();
@@ -1009,7 +1126,12 @@ impl CT_Tabs {
                 Ok(Event::Empty(ref e)) => {
                     let prefixes = word_prefixes_at(e, scopes.last().expect("outer scope"), None)?;
                     if scopes.len() == 1 && is_word_element(e.name().as_ref(), b"tab", &prefixes) {
-                        let mut tab = CT_TabStop::from_xml_attrs_with_prefixes(e, &prefixes)?;
+                        let mut tab = CT_TabStop::from_xml_attrs_with_prefixes_in(
+                            e,
+                            &prefixes,
+                            tab_positions,
+                            tab_position_output.as_deref_mut(),
+                        )?;
                         tab.source_occurrence = Some(tabs.len());
                         tabs.push(tab);
                         if let (Some(observation), Some(start), Ok(end)) = (
@@ -1037,7 +1159,12 @@ impl CT_Tabs {
                     }
                     let prefixes = word_prefixes_at(e, scopes.last().expect("outer scope"), None)?;
                     if scopes.len() == 1 && is_word_element(e.name().as_ref(), b"tab", &prefixes) {
-                        let mut tab = CT_TabStop::from_xml_attrs_with_prefixes(e, &prefixes)?;
+                        let mut tab = CT_TabStop::from_xml_attrs_with_prefixes_in(
+                            e,
+                            &prefixes,
+                            tab_positions,
+                            tab_position_output.as_deref_mut(),
+                        )?;
                         tab.source_occurrence = Some(tabs.len());
                         tabs.push(tab);
                         if styles.is_some() {
@@ -1083,12 +1210,14 @@ impl CT_Tabs {
 
     /// Parse a retained standalone tabs root with its actual namespace bindings.
     pub fn from_source_xml(raw: &[u8]) -> Result<Self> {
-        Self::from_source_xml_with_styles_observation(raw, None)
+        Self::from_source_xml_with_styles_observation(raw, None, None, None)
     }
 
     pub(crate) fn from_source_xml_with_styles_observation(
         raw: &[u8],
         mut styles: Option<&mut crate::styles::StylesLayerObservation>,
+        tab_positions: Option<&TabPositionFacts>,
+        tab_position_output: Option<&mut TabPositionFacts>,
     ) -> Result<Self> {
         let mut reader = Reader::from_reader(raw);
         reader.config_mut().trim_text(false);
@@ -1117,6 +1246,8 @@ impl CT_Tabs {
                         &mut reader,
                         &prefixes,
                         styles.as_deref_mut(),
+                        tab_positions,
+                        tab_position_output,
                     );
                     if let (Some(observation), Some(layer)) = (styles.as_deref_mut(), layer) {
                         observation.finish_layer(

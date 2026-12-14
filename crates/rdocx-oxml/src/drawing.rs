@@ -2081,6 +2081,7 @@ fn text_box_body(
     };
     let controls = input.as_ref().map(|input| input.cursor(&raw)).transpose()?;
     let mut parse_context = Some(crate::document::WordParseContext {
+        body_lexicals: None,
         namespace_read: None,
         cursor: controls,
         capture,
