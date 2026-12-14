@@ -62,6 +62,9 @@ Weak or strong current-model edge is selected. These are design decisions,
 not created APIs, completed semantic closure or SemVer gate results. B1,
 scalar transport/storage/current-host eligibility, full reference-observation
 qualification, B3 fan-out and ordinary baseline/threshold remain blocking.
+The later current contract retains the existing opening validator under
+its exact name and branch sequence.
+
 
 Revision9 identifies the existing pure tab-position signed-i32 calculation
 and its actual conditional saved-comparison consumer. Revision10 selects only
@@ -172,15 +175,14 @@ The requested live gh CLI refresh found12true openissues,6openPRs and237all-stat
 
 Use one current block-local fact mechanism with separate qualifications for
 binding read facts, writer bytes and operation-owned Source/private work.
-Extend the existing concrete records and publishers only after closing the
-fact table below. Revision8 selects only the bounded Native validation and
-debug interfaces and source-host metadata storage specified below. No new
-module, file, crate, trait, generic, feature flag, historical registry or
-alternate AST is selected. The plan file itself is explicitly authorized.
-Selected interfaces still require their actual compatibility gates before
-implementation acceptance. Revision10 additionally selects only its opaque tab-i32 facts and substantive
-conditional document-reader entry. Other proposed shipping constructs remain
-unselected. These selections create no API or implementation authority.
+Extend the existing concrete records and publishers after closing their
+facts. Revisions 8 and 10 describe the initial bounded debug, numeric and
+reader selections. The later ordinary custody section selects the
+specific child trait and concrete source-holding generic interfaces
+used by the actual publishers. Preserve the earlier exclusions for new
+modules, files, crates, feature flags, registries and alternative trees.
+The ordinary and debug interfaces require their actual compatibility
+gates before implementation acceptance.
 
 ### Phase 1, measure actual sites and close the source contract
 
@@ -3619,9 +3621,18 @@ impl Document {
 
 The two concrete caller families are Native's existing document test module at D62036 and binding's existing document test module in Y, using the ordinary debug rdocx dependency. Re-export both enums under cfg(debug_assertions) from existing Native lib.rs alongside its existing debug exports. Native cfg(test) is NOT required by the binding. Do not add Python methods, stubs or exports, a release reference API, a public populated memo constructor or a separately mutable model flag. The enum is a borrowed operation request with nine real variants, not stored in Document, a model or a TLS bank. The outcome preserves heterogeneous real return values without integer opcodes, erased data or new closure/generic machinery. Compare can borrow the same Document twice, preserving the actual self-comparison control at Y1937 without a conflicting mutable receiver borrow. No request or outcome is Clone, Default or serialized.
 
-The exact request-to-core mapping is Compare -> the complete reference body below, ValidateOpening -> the SAME selected public validate_opening_story_owners() with its complete original opening work and no collector operand, ReplaceStory -> replace_story_content_in at D40897, CreateFootnote -> create_footnote_at_in at D43879, CreateEndnote -> create_endnote_at_in at D43988, the two Remove variants -> remove_note_in with hardcoded existing Footnote/Endnote at D45032, RemoveContent -> try_remove_content_in at D46652, and RemoveContentRange -> remove_content_range_in at D46680. These six private transaction definitions contain the complete existing bodies, not a reconstructed test algorithm. Keep their guards, clone/admission, initial flush, style/boundary/id work, source install, comment reconciliation, common prepare/reopen and commit at their existing seats. The reference supplies calculations=None and tab_positions=None where the adopted substantive chain has those operands. Production wrappers supply their selected local owners only at the existing admitted seats. No invalid StoryKind is newly accepted: separate note variants select exactly the two existing public callers. The dispatcher immediately moves owned fragment data into the same original by-value core, retaining argument evaluation and first-error/drop order.
+The exact request-to-core mapping is Compare -> the complete reference body below, ValidateOpening -> the SAME selected public validate_open_document_stories() with its complete original opening work and no collector operand, ReplaceStory -> replace_story_content_in at D40897, CreateFootnote -> create_footnote_at_in at D43879, CreateEndnote -> create_endnote_at_in at D43988, the two Remove variants -> remove_note_in with hardcoded existing Footnote/Endnote at D45032, RemoveContent -> try_remove_content_in at D46652, and RemoveContentRange -> remove_content_range_in at D46680. These six private transaction definitions contain the complete existing bodies, not a reconstructed test algorithm. Keep their guards, clone/admission, initial flush, style/boundary/id work, source install, comment reconciliation, common prepare/reopen and commit at their existing seats. The reference supplies calculations=None and tab_positions=None where the adopted substantive chain has those operands. Production wrappers supply their selected local owners only at the existing admitted seats. No invalid StoryKind is newly accepted: separate note variants select exactly the two existing public callers. The dispatcher immediately moves owned fragment data into the same original by-value core, retaining argument evaluation and first-error/drop order.
 
-For ValidateOpening, call the selected public validate_opening_story_owners(&self) -> Result<()> directly. That substantive method preserves the complete original opening snapshot/destructure/ordered paragraph-read/drop sequence currently in Y12678-12685. It calls story_owner_snapshots once, drops unused families at the same destructuring boundary, reads each returned paragraph exactly once and converts its OxmlError through the same Native Error then binding conversion. No new collector, private opening core, None geometry parameter, paragraph zip, retention, extra read or installation is selected. It returns no parsed model. A failure remains the same Error with no fictitious completed outcome.
+For ValidateOpening, call the existing substantive
+`Document::validate_open_document_stories(&self) -> Result<()>` directly.
+The producer completes the related story snapshot and ordered paragraph
+reads before it checks Main. A clean Main checks resource limits and
+hyperlink targets against the parsed current model. A non-clean Main
+uses its spanned source path and reads the actual selected paragraphs
+in order. Successful temporary paragraph models drop on their existing
+iteration boundary. The primary binding and the reference use the same
+Native error and binding conversion. Existing public
+`story_owner_snapshots` retains its signature and callers.
 
 The mutation arms return Completed only for actual unit Ok, NoteCreated with the real returned id, ContentRemoved with the real bool and RangeRemoved with the real count. An original Err remains Err, not an outcome variant, ignored refusal or comparison false. A no-op/absent bool or count is preserved exactly. No comparison, assembly or publication is automatically appended to a mutation request: only the real binding/Native caller schedules those operations. This is essential for create_note and removal paths that have no saves_as. There is no hidden clone or new commit in the dispatcher.
 
@@ -3648,7 +3659,7 @@ INACTIVE-OFFER-INVENTORY.json lists every selected factory and its concrete inac
 3. Binding WordPieces: retain existing assemble signature as the production factory entry. Its SAME complete body at Y5815 moves to substantive private assemble_in. Select one exact private constructor operand, make_calculations: Option<fn() -> BodyItemCalculationFacts>. Production assemble supplies Some(BodyItemCalculationFacts::default), reference tests supply None. Invoke that existing Default factory ONLY after the original context/body/source acquisition and duplicate-name admission have succeeded, immediately before the old opened_paragraphs/context/block-loop work. The local Option<BodyItemCalculationFacts> supplies as_mut reborrows to the three real word_block_owners arms. None supplies no calculation owner and disables only A5 calculation reuse. Some never enables a geometry join. This explicit private, concrete zero-argument factory preserves the exact post-admission creation seat without an ambient flag or hoisted owner. It introduces no new generic or public callback. There are exactly two actual call-site choices: the existing Default and absence. The core owns all original source/name checks, opened-paragraph path, prefix/suffix handling, three block loops, related parts, final inventory and old clone/None fallback. It never repeats source admission or direct_body_paragraph_facts. No calculation owner enters returned WordPieces.
 4. Native selected structural/note transactions: factor the COMPLETE actual transaction bodies of replace_story_content D40897, create_footnote_at D43879, create_endnote_at D43988, remove_note D45032, try_remove_content D46652 and remove_content_range D46677 into private *_in entries with a final calculations: Option<&mut BodyItemCalculationFacts>. Existing public/private compatibility entries create the operation-local empty selected owner at their old admitted transaction boundary and call the substantive body. Reference tests call the SAME body with None. Move no error/admission/clone/write before its old seat. Old add_footnote D43790 does not acquire a new route merely to fit this list: retain its actual typed/flush path and only forward an owner if it truly reaches an adopted selected endpoint.
 5. Binding reference composition calls Document::body_reference_composition through its ordinary debug dependency for a selected Native transaction, and the same dispatcher Compare variant at each ACTUAL comparison seat. It calls private assemble_in(document, None) for the real publication inventory. Native cannot read binding WordPieces and binding never calls private Native helpers. The complete binding composition and Result/prepare/commit/install/returned-owner schedule below is mandatory, not a pair of isolated component tests. No Python API or public reference mode is added. All ten actual installed public calls remain separate empirical acceptance, and no private composition is relabelled their installed timing or full public-method execution.
-6. Opening validation: primary and reference both call the SAME selected substantive public validate_opening_story_owners() with no geometry operand. OpeningBlockFacts, OpeningParagraphSpans, their slot, collector transport, install/reset and all new B2 joins are UNSELECTED. Existing snapshot/read/private work and F298 eligibility still execute identically. No new geometry disable switch exists.
+6. Opening validation: primary and reference both call the SAME selected substantive public validate_open_document_stories() with no geometry operand. OpeningBlockFacts, OpeningParagraphSpans, their slot, collector transport, install/reset and all new B2 joins are UNSELECTED. Existing snapshot/read/private work and F298 eligibility still execute identically. No new geometry disable switch exists.
 
 body_item_owners_in retains its exact A5 signature with only item and optional numeric calculations. Both Some and None run the COMPLETE original D42159 owner producer, including clone/admission, substantive standalone emission, snapshots, owner/items/cells/paragraphs/links/routes and old first errors. Only the exact ordered numeric hyperlink-range calculation can reuse A5 DATA. No ptr census, serialized-host lookup, geometry/context/window join, extra host lock or B2 postlude is selected. The old public body_item_owners remains the no-calculations compatibility entry.
 
@@ -3669,7 +3680,7 @@ The existing entry supplies WordPieces::assemble, retaining its old signature. T
 
 The full binding reference helper executes the exact actual caller prefix and then the real preparation core with the inactive assembly operand. It may live under cfg(test) because only the binding's own tests call it. It owns this full composition, not a forwarding call or an inferred equality check:
 
-1. Independently construct the reference PyDocument from the SAME fixture/edits, with the real opening validation through ValidateOpening and the same ordinary owner/index initialization. Old opening snapshots/reads still execute once. Do not clone a seeded primary PyDocument or turn off F298 retained WordPieces providers. No new F394 opening collector exists on either side.
+1. Independently construct the reference PyDocument from the SAME fixture/edits, with the real opening validation through ValidateOpening and the same ordinary owner/index initialization. Each reached existing opening snapshot and reader executes once. Do not clone a seeded primary PyDocument or turn off F298 retained WordPieces providers. No new F394 opening collector exists on either side.
 2. Run the same real argument/owner/handle validation and original local/direct/general route choice. Resolve concrete native locations and create the actual staging candidate at the original seat, never before an old validation error. Selected six-core Native transactions use the typed dispatcher request. An old mutation that has no F394 factory remains the SAME old public Native call with its original arguments, not a new substitute. In particular legacy low-level add_footnote does not become selected merely to populate a test matrix. Actual PyDocument.add_footnote goes through create_note Y12599 and create_footnote_at Y12649, already supported by the real request.
 3. Preserve each route's actual comparison schedule. General Run.text reaches publish_owner_candidate Y11827: Compare uses left=&self.inner, right=&candidate exactly once and BEFORE preparation. True returns with no revision preparation/commit/install. False invokes the same preparation core, commit_word_revision and install_inner. publish_api_candidate Y12521 and publish_form_candidate Y12544 have their own same ordering/publication arguments and retain them. Y1937's actual candidate-self comparison remains left=right=&candidate in its separate page-border control, not reversed or converted to receiver/candidate. Do not invent a comparison for a route lacking one.
 4. Actual create_note Y12652 invokes preparation directly, captures the real prepared path, constructs its PyNote before commit, then commits/installs. It has NO comparison. Actual general remove_content Y17984 mutates candidate, prepares/commits/installs ONLY if the real removed bool is true. Its direct/tail/splice routes retain their original route and publication sequence. remove_content_range Y18033 preserves old prevalidation, empty return and splice/general schedules. add_run, add_row, paragraph insertion/text, Cell.text, replace_xml and add_paragraph similarly retain their real existing direct/local/general control flow, preparation/publication kind, captured/bound returned handles and original first errors. No common helper forces all ten edits through one invented save/publish sequence.
@@ -3816,11 +3827,31 @@ The original comparison Result is held before closing its real observation token
 
 Generation/index/count overflow or reserve decline marks this observation invalid without changing an old Result, retrying a writer or inventing a row/length. An inactive update returns immediately and allocates nothing. No RefCell borrow crosses read_package, admission, saved_package, ZIP, style/Field/current callbacks or the next operand. The final resource disclosure includes actual row Vec `capacity*size_of::<[Option<usize>;2]>` with checked arithmetic, debug request/outcome inline sizes and the existing state's added fields. These observation allocations are reported separately from slot29's selected memo allocations, not silently charged as absent. No RSS claim follows. Completed explicit output remains caller-owned numeric data across Err. No borrowed Cursor or source/model escapes.
 
-This adds exactly three Native debug associated functions and two Native debug enum exports, plus three Lower debug functions: kernel begin, kernel end, and the scoped agreement pause and restoration. They are genuine ordinary-debug API/HLD/SemVer/external-client obligations. Release APIs, production Document/model layout, Python runtime/stubs and old generic ZIP behavior remain unchanged. Debug state layout changes are explicit. Required existing files are Native document.rs and lib.rs, binding document.rs, and the lower producer files already enumerated for the18/40 units. The same selected HLD03/04/10/12/14, maintained ordinary-debug external Rust client and three-host SemVer union must name these symbols. The maintained client must compile calls to Compare and each existing-operand operation variant, verify typed outcomes and Some/None/Err-prefix completion output, and acquire/end both real Native windows. The maintained client exercises the three Lower functions, including pause and restoration of the existing scoped agreement state. Release API assessment separately verifies zero exposure for the debug functions, enums and state. No artifact/client success is claimed here.
+Ordinary debug exposes five Native associated functions and two Native
+enum exports. The body kernel begin and end functions and
+`body_reference_composition` are new. The existing
+`Document::begin_native_work_observation() -> bool` and
+`Document::end_native_work_observation() -> Option<([[u64; 4]; 7], [u64; 4], bool)>`
+now also compile for ordinary debug callers. Lower exposes its own
+kernel begin and end plus the scoped agreement pause and restore.
+The maintained external ordinary-debug client must acquire and close
+both Native windows, exercise all three Lower callables, and verify
+the nine operation variants, typed outcomes and Some, None and
+later-error completion receipts. The release client checks absence
+of all ten debug symbols. HLD03, HLD04, HLD10, HLD12 and HLD14
+carry the separated ordinary and debug contracts.
 
 ## Visibility proof for live work beyond aggregate rows
 
-Every final changed source function gets a finite change census: original body beforeimage, final body, actual caller routes and exact allowed substitution. Outside the two selected pure cuts, all old live expressions and call order must be identical modulo debug observation and the mechanically forwarded owner. In particular compare whole old Field writer/normalizer/clone bodies, source identity, current/full/private predicates, namespace scopes/raw handling, PPr/RPr writer/reader bodies and styles callbacks. No whole-model Eq plus an accounting traversal replaces them. Keep the exact existing first-error branches in that census.
+Every final changed source function gets a finite change census with its
+beforeimage, final body, actual callers and allowed substitution.
+Preserve the old semantic work and error order around the two pure
+calculation cuts. Count the ordinary lexical custody reader, writer,
+copy, coordinate and handback work at each newly reached producer.
+Compare underlying Field, source, namespace, paragraph, run, styles
+and private-policy operations with their actual beforeimages.
+A whole-model equality check or extra bookkeeping traversal does
+not replace the required work.
 
 Rows and unit31/34/35 prove actual visits, while frozen-body/caller preservation proves why current/private/source work remains required and actually reachable. For any changed inner private predicate not covered by this preservation proof, add a counter at its EXISTING real loop to the existing private Native extent family before qualification, or keep the bound explicitly unavailable and FAIL B4 work acceptance. Do not label unknown work0, infer its completion from one outer entry or add a new optional early return. This is a finite implementation acceptance condition, not permission to declare a hidden effect preserved by intention.
 
@@ -3837,7 +3868,7 @@ Let N be actual body slots, P actual opening paragraphs, H the sum of positive h
 |Ordinary saves_as|At most2 reached saved_package operations, at most2 rereads OR2 fresh-buffer ZIP writes in their exact old sequential order. At most1 selected original drawing fallback reader per ordinary drawing dispatch, hence at most2 for this comparison, not a cap on all document readers. Debug agreement is additional real work.|
 |B3 numeric lookup|Binary search pending then offered, each comparison scans only actual raw UTF-8. Numeric decode count is actual misses reached after original admission. Optional decline can cause later repeated misses and is counted, not called a qualified reduction. Insert shifts actual retained entries. No success/error cache for invalid numeric operands.|
 |A5 calculation|A miss performs exactly H original inserts once, with overwrites preserved. A hit avoids ONLY that loop. All original per-run map gets remain. Sorted full-key comparison costs actual pair visits in O(log(K+J)) searched entries. Final merge/insertion moves bounded by J*K+J*J tuple moves for this straightforward sorted representation, with checked implementation arithmetic. No second calculation after retention/merge decline.|
-|Opening validation after Q2372|The original complete snapshot and ordered paragraph reads remain mandatory. No new geometry collector, host storage, join sweep, context Arc or capacity is selected. Count old actual work at existing producers.|
+|Opening validation after Q2372|Complete the original related snapshot and ordered related paragraph reads first. Non-clean Main completes its spanned source read and ordered selected paragraphs. Clean Main uses its current model resource and hyperlink checks. Count the actual existing branch work. Geometry remains unselected.|
 |Cold owner request after Q2372|Complete original standalone owner producer and old warm-provider eligibility remain. No new N-slot ptr/partition census is selected. Actual existing owner/context/full-value/source/physical checks remain charged and preserved. No O(1) or zero-work claim follows.|
 |One MainPartBlocks::serialize_in|At most2 reached child-loop attempts and2 frame attempts due the single kept=None retry, plus at most1 explicit terminal whole fallback. Count the actual changed/reused prefix of each attempt and W for actual outputs. writer_bytes_match may add its own real frame write. Nested effects are additional.|
 |One opaque query|Retained-source empty shortcut only after all its old source/model checks. Otherwise current canonical source+inventory. Nonempty modeled set also creates/verifies the real masked model and runs masked canonical source+inventory. Each current/masked raw_writer closure can have one failed optional result plus one authoritative full writer. Current and masked authority stay distinct. There are3 actual production callers at D31067/31216/52066.|
@@ -3945,19 +3976,19 @@ Normal design remediation support for independent assessment. This is one bounde
 
 ## One exact selection
 
-Remove ALL new F394 opening geometry collection, storage, transport, installation/reset and current-slot/host join. Preserve the complete original opening snapshot and ordered paragraph reads, standalone owner producer, current context/full-value/physical-owner eligibility, Field/source/private operations and F298 providers. Keep B1's complete fresh producer, B3's styles-aware numeric tab memo and A5's ordered numeric hyperlink calculation transport. Select exactly FOUR narrow old-work Native kernel units below, plus the already selected real completed-Cursor rows. They replace the proposed sixteen-slot family completely. They are not geometry observers or dummy geometry consumers.
+Remove ALL new F394 opening geometry collection, storage, transport, installation/reset and current-slot/host join. Preserve the existing related-first opening validation and the reached clean or non-clean Main branch, standalone owner producer, current context/full-value/physical-owner eligibility, Field/source/private operations and F298 providers. Keep B1's complete fresh producer, B3's styles-aware numeric tab memo and A5's ordered numeric hyperlink calculation transport. Select exactly FOUR narrow old-work Native kernel units below, plus the already selected real completed-Cursor rows. They replace the proposed sixteen-slot family completely. They are not geometry observers or dummy geometry consumers.
 
-OpeningBlockFacts, OpeningParagraphSpans, opening_paragraph_spans: OnceLock<...>, Arc<BodyItemContext> added solely for geometry, all parallel opening joins, per-host local ranges, occupied-slot/conflict policy, host reset obligations, ptr unique-slot census, retained-record snapshot for that census, partition/rebase sweep, byte-window/role join and geometry-specific optional reserves are UNSELECTED. There is no opening metadata payload, populated certificate, history, global index, model Arc/Weak or replacement geometry instrumentation. Existing source/model/context/host fields and F298 resets are retained unchanged.
+OpeningBlockFacts, OpeningParagraphSpans, opening_paragraph_spans: OnceLock<...>, Arc<BodyItemContext> added solely for geometry, all parallel opening joins, per-host local ranges, occupied-slot/conflict policy, host reset obligations, ptr unique-slot census, retained-record snapshot for that census, partition/rebase sweep, byte-window/role join and geometry-specific optional reserves are UNSELECTED. B2 adds no geometry opening payload, slot, scan, history, global index or model Arc/Weak. It preserves existing F298 resets. The separate ordinary lexical evidence remains limited to its existing actual operation and current installed owner lifetime.
 
 This does not remove actual source spans used by existing snapshot/paragraph/owner producers, lower WholeDocumentWithBodySpans emission, or MainPartBlocks. Those are real old source operations and A5's actual fallback consumer, not the unused new geometry mechanism. D34148-34177 still produces canonical_source and, where necessary, its full-span fallback. D42159-42196 still performs complete standalone ownership production.
 
 ## Exact signatures and callers
 
-The following surviving public signatures are the already selected future interfaces. No geometry parameter is added to any of them:
+The signatures below show the existing opening method and the selected body-item endpoint. Their signatures carry no new geometry parameter.
 
 ```rust
 #[doc(hidden)]
-pub fn validate_opening_story_owners(&self) -> Result<()>;
+pub fn validate_open_document_stories(&self) -> Result<()>;
 #[doc(hidden)]
 pub fn body_item_owners_in(
     &self,
@@ -3966,7 +3997,13 @@ pub fn body_item_owners_in(
 ) -> Result<BodyItemOwners>;
 ```
 
-validate_opening_story_owners is the substantive relocation of the actual original Y12678-12685 sequence, not an effect-free forwarder. It calls story_owner_snapshots once, destructures (_,_,paragraphs,_) at the old point, reads CT_P::from_xml_fragment once per actual paragraph in order, drops each successful parsed value immediately and releases each XML at the original iteration boundary. Preserve Native Error conversion and the binding's rdocx_to_pyerr conversion/priority. There is NO optional collector argument, extracted *_in opening method, None geometry parameter, successful-read payload or post-read installation. Primary opening and BodyReferenceOperation::ValidateOpening both call this SAME public substantive method directly. Existing public story_owner_snapshots keeps its exact signature and returned four families.
+The existing substantive `validate_open_document_stories` follows the
+related-first, clean and non-clean Main branches above. The binding
+primary and `BodyReferenceOperation::ValidateOpening` call that
+same producer and then the common binding initializer where
+applicable. There is no added opening method or geometry operand.
+Ordered reads, resource checks, and error conversion retain their
+existing order.
 
 Do not add proposed opening operands to main_part_with_body_spans, spanned_story_sources, story_sources or owner_snapshots_of. Keep their original actual signatures and all original caller arguments, including comparison.rs, field.rs, old public wrappers and tests. The collector-specific caller migration and CALLERS rows are unselected. This leaves every old snapshot/source/paragraph/error operation intact, rather than returning early because no collector exists.
 
@@ -4025,9 +4062,58 @@ Remove all NEW geometry OnceLock/header/storage layout and collector temporary c
 
 Debug deterministic disclosure now uses four u64 units, actual added lifecycle/generation/in-flight fields, actual completed-row Vec `capacity*size_of::<[Option<usize>;2]>` with checked arithmetic and actual request/outcome inline layouts. No fabricated48/96-byte allocation saving is asserted for padded structures. A5 map/Arc/Mutex/session, keys, container capacity and lower slot29 cumulative metadata charges remain exact. No new numerical Source allowance, quota, retry, parser receipt or allocation-success assumption is selected. Debug observation allocations remain separate from memo allocations and release latency/RSS.
 
-API/SemVer/package/maintained-client union still includes substantive validate_opening_story_owners, body_item_owners_in and lower A5 endpoint/container/mode, B3 numeric interfaces, exactly three Native debug functions, two Native debug enum exports, and three Lower debug functions: begin, end and agreement pause/restore. Ordinary debug external client must use end's FOUR-element array, all nine operation variants/five outcome types and real Some/None/later-Err ZIP output, and acquire/end both actual Native windows. The external ordinary-debug client exercises all three Lower functions and the actual scoped pause/restore. HLD and SemVer review cover all eight debug symbols, with zero release exposure. Public Python methods/stubs, original Rust wrapper signatures and installed ten-row acceptance are unchanged. Do not add a client geometry method or a Native-public binding-private bridge. No client compile success is claimed.
+The maintained API, package, external client and SemVer union includes
+the existing opening validator, the selected body-item and numeric
+endpoints, and the ordinary Lower preservation interfaces described
+below. Keep the five Native functions, two Native enums and three
+Lower functions in the ordinary-debug client. Review all ten
+debug symbols for zero release exposure. Public Python methods and
+stubs, existing Rust wrapper signatures and the ten installed edit
+rows remain unchanged.
 
-The existing HLD03/04/10/12/14 list at canonical2200 remains. Its implementation content must describe numeric substitutions, full fresh/live work, geometry UNSELECTED, actual four-unit and completed-ZIP debug custody, the three Lower debug functions and their scoped agreement state, and original publisher/private/error/fallback boundaries. No HLD15, module, crate, trait, generic, feature or product file is newly selected. Native comments.rs is an EXISTING required producer file for the single slot3 update, alongside existing Native document.rs/lib.rs, binding document.rs and selected lower files. This is a concrete additional old-producer instrumentation seat, not a helper/module or comments algorithm change.
+The approved HLD file list remains HLD03, HLD04, HLD10, HLD12
+and HLD14. The ordinary Lower-to-Native preservation interface
+retains these concrete ownership boundaries.
+
+- `CT_Document::read_ordinary_open` returns the actual model read and
+  an independent optional observation. `OpenedBodyLexicals` rows belong
+  only to eligible observed owners with an authored mark, section order
+  or original empty bookmark of the required shape. The observation
+  may decline. `OrdinaryBodyPlacements` transfers admitted receipts
+  through actual insertion and removal.
+- `ParagraphRootPublication::finish_with_ordinary_echo`,
+  `FinalOrdinaryEchoChild`, `OrdinaryBodyItem`, `OrdinaryBodyFrame`,
+  `OrdinaryBodyPart<S>`, `OrdinaryBodyReplay` and `OrdinaryClosedBodyCopy`
+  carry the exact accepted model and canonical comparison through the
+  existing publication paths.
+- `NamespacePartitionChild::xml_bytes(&self) -> &[u8]` is used by the
+  Native `BodyBlockScan` and by the independently exercised Lower
+  `Source` and `Vec<u8>` implementations. The same physical child
+  type binds `NamespaceSpanFrame<S>`, `NamespaceSpanRead<'a, S>`
+  and `VerifiedNamespacePartition<'a, S>` to the current owner.
+  `NamespaceCopyEvents<'a>`, `read_plain_body_child` and
+  `read_plain_body_child_observed` use the actual ordered reader.
+- `CT_Document::read_ordinary_retained_body`,
+  `RetainedOrdinaryBodyPart<S>`, `FrozenOrdinaryBodyPart<S>` and
+  `RetainedCopiedReader<'a, S>` consume the actual retained setter owner.
+  `CompletedOrdinaryChildRead<S>`,
+  `RebuiltOrdinaryChildRead<'reader, S>`, `RetainedRebuiltPartition`,
+  `OrdinaryRebuiltReceipts` and `PreparedOrdinaryRebuiltEdits`
+  hold exact current, copied, rebuilt and applied source evidence.
+  `OrdinaryRootBinding`, `OrdinaryNoteSplice` and
+  `FrozenOrdinaryNoteSplice` carry the actual writer declaration
+  and Note splice. Existing Section API names retain their signatures
+  and are checked separately for changed behavior.
+
+The pass-one `official-lower-shipping-api.tsv`, SHA-256
+`7bb86047ace8cd90ae6cdbc9576351797a6b894210c6585e5c7f127784215d7c`,
+records the initial exact declaration census and distinguishes existing
+names. The final census rechecks actual signatures, source identities
+and reached consumers after remediation. The ordinary external client
+and SemVer checks include these shipping interfaces apart from the
+debug-only exports. Preserve the actual denied-owner fallbacks and
+known visibility for all existing callers. Native comments work
+continues at the existing slot-three instrumentation producer.
 
 Unselect ONLY tests specific to the removed geometry mechanism: collector partial-install/occupied-slot/reset, new unique ptr join and new geometry reserve/containment/rebase sensitivities. Preserve all ORIGINAL alias/equal-new/moved children, context/namespace/relationship/private/source mismatch, first/middle/last opening parse error, raw preservation, cold first-edit, held/fresh/native/reopen/next-mutation, no-extra-read and actual resource controls. They now exercise genuine old owners/providers and selected numeric data, never deleted metadata. Numeric equal-key sharing confers no source/current authority.
 
