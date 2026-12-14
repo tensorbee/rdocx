@@ -1,12 +1,12 @@
 # F-X339, Evaluate loop variables inside notes and comments of a template range
 
-**Status**: draft
+**Status**: approved
 **Sprint**: S96.2
 **Size**: S
 **Depends on**: F-X329, F-X331, F-X333, F-X341
 **Test gate**: regression
 
-Revision2 drafted by Codex agent `/root/contract_334` in a separate normal design phase after completed pass1. The INT adopts it as the canonical draft after reading its HANDOVER and full candidate. The private drafting phase wrote no prototype, product source, Cargo run, canonical plan, status or commit. This adoption changes documentation only. The additional dependency edges above are proposed for approval-time HLD14 alignment, not claims that those providers are approved or implemented. The registered size is retained, without retaining revision 1's unsupported line-count estimate.
+Revision2 drafted by Codex agent `/root/contract_334` in a separate normal design phase after completed pass1. The INT adopts it as the canonical draft after reading its HANDOVER and full candidate. The private drafting phase wrote no prototype, product source, Cargo run, canonical plan, status or commit. This adoption changes documentation only. The additional dependency edges above are proposed for approval-time HLD14 alignment. See the current dependency readiness below. The registered size is retained, without retaining revision 1's unsupported line-count estimate.
 
 Revision3 is the current normal design reconciliation by Codex under the INT's exclusive canonical write lease. The INT adopts the finite simple-route cycle/tie rule and selected current provider contracts under the standing user ruling. This changes the sole draft and its existing progress checkpoint only. Revision2 custody, prototype attribution and ended review evidence remain historical. No product code, prototype, runtime evidence, approval or status changes accompany revision3.
 
@@ -14,19 +14,19 @@ Revision3 is the current normal design reconciliation by Codex under the INT's e
 
 The revision2 custody root `R2/` is `~/rdocx-temp-custody-20261112/s961-f339-design-1/codex-revision2-draft/`. `R2/INPUT-PINS.json` records the historical drafting read identities. These retained provider snapshots are historical inputs, not current provider approvals. Current sole provider contracts remain `.claude/plans/F-X333-design.md`, `.claude/plans/F-X353-design.md` and `.claude/plans/F-X341-design.md`, with their stated qualification requirements. Custody revision 1 is `~/rdocx-temp-custody-20261112/s961-f339-design-1/F-X339-design.md`, SHA256 `95b872d065993be703973ed642d9511fbedd569b80fbd1c6b28ba331d35191f1`. That folder has no HANDOVER. Its original partial report remains unchanged. The completed independent pass 1 is canonical `.claude/reviews/F-X339-design-contract-pass-1.md`, SHA256 `fc076e10b9ff82a029000dfb1cac503dbe08ccf3dc234f30a021590851d7dea2`: 2 defects, 1 smell and 5 nitpicks remain until revised-source evidence and independent review close them. This draft addresses their contract, not their execution status.
 
-Current F-X341 revision 2 is pinned at `6053535ed977fd66d6a7cdf5b1833607aceae1e111d44cb252da4e8f02523040`, copied read-only to `R2/F341_current_revision2.pinned.md`. It supersedes the older `aec71446` research pin. F-X331 has actual integrated source `71b2cb7d` and LOCAL provider completion checkpoint `891151dac2a92dbace0c6641192fa4652d2ef3f8`. Current Native read pins for revision3 are template `c7f44c27849190f0c1eb5774b01c2fc246eed43030f09e8fbfb8ec370f532509`, document `b128429f7dfafbcf39b737f9dff8aa1fb1cc31527ae30928d07596bcf6efe136` and field `9535e0df39615c09f6d47f2e4c1e2fdc09021b3fa78ae0abfe51563ac6be9dc0`. They are read identities, not actual F339 prototype qualification, and preserve F-X320 and the independently reviewed F331 escaped/Unicode/positional-slot fixes. Do not apply old full document `5b8af2cb` or old defective F331 field `d661d72e` over them.
+The revision 3 draft pinned F-X341 revision 2 at `6053535ed977fd66d6a7cdf5b1833607aceae1e111d44cb252da4e8f02523040`, copied read-only to `R2/F341_current_revision2.pinned.md`. It supersedes the older `aec71446` research pin. F-X331 has actual integrated source `71b2cb7d` and LOCAL provider completion checkpoint `891151dac2a92dbace0c6641192fa4652d2ef3f8`. Historical Native read pins for revision 3 are template `c7f44c27849190f0c1eb5774b01c2fc246eed43030f09e8fbfb8ec370f532509`, document `b128429f7dfafbcf39b737f9dff8aa1fb1cc31527ae30928d07596bcf6efe136` and field `9535e0df39615c09f6d47f2e4c1e2fdc09021b3fa78ae0abfe51563ac6be9dc0`. They are read identities, not actual F339 prototype qualification, and preserve F-X320 and the independently reviewed F331 escaped/Unicode/positional-slot fixes. Do not apply old full document `5b8af2cb` or old defective F331 field `d661d72e` over them.
 
-F-X353 and F-X333 remain unapproved providers. Their current sole canonical plans supersede the historical allocation-event experiment retained in `R2/F353_current_working_progress.pinned.md`. Current provider read pins are F333 `f4a22bb990f3ad61e5f2f66dcd00f4a28d38614b1ee4383a37168404283e13de` and F353 `f26e5cc32713449f5f372f9a4d12346048759d89a450605897eef8f1f2662ff0`. F353 selects seven added public Rust callables: `bookmark_reference_instruction_target`, `bookmark_reference_edits`, `compose_sources_with_retained_note_fields`, `rewrite_reference_source`, `enter_template_story`, `source_notes_with_producer_metadata` and `repeat_source_with_work_outcome`. The separate existing `capture_element` generic signature change is not an eighth addition. These are selected design contracts, not available canonical APIs or executed provider qualification. F339 consumes actual provider Source and Field lineage through the selected Native paths. Its context trace grants no input, credit, producer authority or allowance. Historical R2 experiments remain evidence of their own snapshots only. F333 revision4 remains rejected historical evidence, not a provider.
+F-X353 and F-X333 were still unapproved when revision 3 recorded these read pins. Their canonical plans superseded the allocation-event experiment retained in `R2/F353_current_working_progress.pinned.md`. Historical provider read pins are F333 `f4a22bb990f3ad61e5f2f66dcd00f4a28d38614b1ee4383a37168404283e13de` and F353 `f26e5cc32713449f5f372f9a4d12346048759d89a450605897eef8f1f2662ff0`. That F353 draft selected seven added public Rust callables: `bookmark_reference_instruction_target`, `bookmark_reference_edits`, `compose_sources_with_retained_note_fields`, `rewrite_reference_source`, `enter_template_story`, `source_notes_with_producer_metadata` and `repeat_source_with_work_outcome`. The separate existing `capture_element` generic signature change is not an eighth addition. The pins describe the historical selection. The integrated revisions below determine the available APIs and executed qualification. F339 consumes actual provider Source and Field lineage through the selected Native paths. Its context trace grants no input, credit, producer authority or allowance. Historical R2 experiments remain evidence of their own snapshots only. F333 revision4 remains rejected historical evidence, not a provider.
 
-`R2/RETAINED-49-OBSERVATIONS.json` preserves complete paired values for the original 32 N observations and the later 17 reconstructed observations. Original custody logs have 32 records, with the first prefixed by libtest text. The later 49-record carrier is `e69b4551`, with Base producer `1889da30` and rejected revision 1 composition producer `07ec3fbd`. Both caught-and-reported processes exited 0 despite D1/D2 outcomes. They are not revision 2 GREEN. Original G16 and other deleted-carrier observations remain attributed to the original reviewer, not newly reconstructed or executed here.
+The historical record names `R2/RETAINED-49-OBSERVATIONS.json` for the original 32 N observations and the later 17 reconstructed observations. The file and its three recorded Git objects are absent from the available local custody and reachable history. Original custody logs have 32 records, with the first prefixed by libtest text. The later 49-record carrier is `e69b4551`, with Base producer `1889da30` and rejected revision 1 composition producer `07ec3fbd`. Both caught-and-reported processes exited 0 despite D1/D2 outcomes. They are not revision 2 GREEN. Original G16 and other deleted-carrier observations remain attributed to the original reviewer, not newly reconstructed or executed here.
 
 ## Problem
 
 Revision 1 assigns every newly allocated note the importing copy's bound scopes, then extends them from one global last-reference loop-name map for its origin note. The global map conflates different references and derives remaining names by slicing with `scopes.len()`. A physical copy can consequently inherit another reference's deferral, and an outside-loop reference can lose ordinary root missing-path refusal. G1/G1c, G2/G2r and historical G16 demonstrate D1. Existing successful G5/G5b renders change saved values, contradicting revision 1's compatibility claims, which is D2.
 
-Actual current owners are `TemplateProgram` and its checked child programs at `crates/rdocx/src/template.rs:40-72`. `ExecutedBlock::Repeat` at line 216 currently has only source range and copies. Replay imports at line2035, using the actual `NoteCopy` tuple alias at line30. The generic importer appends a normal-note tuple at `crates/rdocx/src/field.rs:6288`, deduplicates source notes per import at line6195, and discovers transitive references at line6299. It scans selected copied-comment dependencies at lines6179-6187. Header/footer allocation tuples use zero IDs at line6611 and are not normal notes. The original-note inventory uses actual kind, part, ID and owner at `crates/rdocx/src/document.rs:55587`, filtering `NoteType::Normal`.
+At the revision 3 read pin the owners were `TemplateProgram` and its checked child programs at `crates/rdocx/src/template.rs:40-72`. `ExecutedBlock::Repeat` at line 216 currently has only source range and copies. Replay imports at line2035, using the actual `NoteCopy` tuple alias at line30. The generic importer appends a normal-note tuple at `crates/rdocx/src/field.rs:6288`, deduplicates source notes per import at line6195, and discovers transitive references at line6299. It scans selected copied-comment dependencies at lines6179-6187. Header/footer allocation tuples use zero IDs at line6611 and are not normal notes. The original-note inventory uses actual kind, part, ID and owner at `crates/rdocx/src/document.rs:55587`, filtering `NoteType::Normal`.
 
-The canonical note allocation drain at template line2951 precedes copied-story collection at line3071 and formatter assignment at line3167. Header replay can append more allocations. Revision3 must drain every producer before final binding and callbacks. This is an unverified composition obligation, not a new reproduced finding. The existing generic seen-note set alone does not prove termination of template-driven recursive structural production.
+At that same read pin, the note allocation drain at template line2951 precedes copied-story collection at line3071 and formatter assignment at line3167. Header replay can append more allocations. Revision3 must drain every producer before final binding and callbacks. This is an unverified composition obligation, not a new reproduced finding. The existing generic seen-note set alone does not prove termination of template-driven recursive structural production.
 
 ## Spec reference
 
@@ -122,9 +122,74 @@ Existing actual Source owners determine lifetime and authority. A template obser
 
 Register the complete actual `NoteCopy` batch before resolving any destination context. Join the actual current `(kind, source_part, old_id)` to `(kind, destination_part, new_id)`. Preserve a separate AST-origin association for parsing. An outer import may already have renamed the current source ID. Header/footer zero-ID tuples enter the story queue only. Every actual normal-note destination requires one resolved context. Missing correspondence cannot authorize origin-root replay, a successful Unknown fallback or exclusion of a supported input.
 
-Comments remain opaque and add no For site or callback owner. An allocated comment dependency inherits the checked lexical context of its actual importing comment anchor, followed by its qualified dependency occurrence. Multiple physical anchors remain separate candidate routes until selection. Do not use comment-part ordering or comment identity deduplication to choose their winner. Original comment dependencies enter original-note preparation at ordinary root context. If an actual selected comment dependency has no supported anchor correspondence, qualify that existing input path before assigning a context. Do not invent one from text equality. The current importer collects selected comment dependency XML at `field.rs:6179-6187`, but that fact alone does not prove the proposed complete lexical association.
+Comments remain opaque and add no For site or callback owner. An allocated comment dependency inherits the checked lexical context of its actual importing comment anchor, followed by its qualified dependency occurrence. Multiple physical anchors remain separate candidate routes until selection. Do not use comment-part ordering or comment identity deduplication to choose their winner. Original comment dependencies enter original-note preparation at ordinary root context. If an actual selected comment dependency has no supported anchor correspondence, qualify that existing input path before assigning a context. Do not invent one from text equality. Use the following checked anchor and definition join in the actual importer.
+
+Capture each physical anchor when the actual selected owner is scanned,
+before `body_identity_values` reduces marker groups to its comment ID
+schedule. Classify the Word-qualified start, end and reference events
+and use the old accepted range or reference pairing. One admitted
+split anchor contributes one occurrence, not three. Distinct physical
+anchors, including admitted aliases, retain separate site identities.
+Keep the actual source part, owner, checked structural item path and
+remaining For sites from that selected occurrence. A note that owns
+an anchor joins to that actual normal-note vertex. A selected header
+root uses its own root scope.
+
+The early combined selection at `crates/rdocx/src/field.rs:6935`
+continues to supply the old parser, dependency schedule and error
+order. Do not attribute its flattened note list to an anchor. Bind
+template-only observations to the checked per-owner dependency
+traversal at `:14222`. This traversal reads actual selected sources
+at `:14320` and resolves selected Comment definition owners at
+`:14436` through the exact owning relationship, current storage,
+owner inventory and definition ID. At each reached comment or
+reply owner scan the qualified note-reference occurrences before
+`fragment_note_references` deduplicates them at `:14859` and before
+the selected-owner traversal deduplicates the note schedule.
+Retain occurrence coordinates as qualified node ordinals inside
+that checked owner. The later feature context is taken from the
+join, while the early and late import paths keep their old selected
+owners and allocation order.
+
+For each physical anchor seed, follow the actual selected reply
+links from `crates/rdocx/src/comments.rs:3049` using the existing
+paragraph-ID and parent-paragraph-ID rule. Preserve the seed's
+individual reachable definitions before the old included-ID set
+unions them. A reply can inherit more than one anchor candidate.
+Continue to process its owner once for the existing allocation
+schedule, and join each actual note occurrence on that owner to
+every proved seed that reaches it. Retain the anchor order,
+selected reply path and the qualified note occurrence in the
+route key. An unrelated definition, duplicate metadata event or
+foreign same-local-name node supplies no new edge. Run the normal
+note dependency resolver and join the actual returned Source
+part and eventual copy tuple. Defer newly found correspondence
+errors until the existing importer has succeeded. No extra
+comment serialization or Source materialization is needed to
+produce the observation.
 
 A concrete proposed comment-dependency fixture has two plain body range items, no body scalar, comment text `comment {{ item }}` and one qualified reference from that comment to normal note `{{ item }}`. With root item ROOT, the calculated expectation is three verbatim comments and three normal-note scalar callbacks: original ROOT, allocated one and two. With root item absent, the original opaque-comment reference requires ordinary root refusal and zero callbacks. Admission, dependency copying and these values remain unverified. First prove that the fixture enters the existing supported source path, and keep actual schema/native qualification distinct from parser acceptance. A nested note/endnote containing a copied comment preserves literal comment text without adding a Comment callback location.
+
+Add an A21 multiple-anchor discriminator after the single-anchor
+case reaches the actual dependency producer. In one outer import,
+put distinct admitted comment anchors in equal-depth left and right
+For sites. The left comment's actual selected reply and the right
+comment's own definition both reference the same normal note.
+Give the note two scalars, `left` and `right`, with root values
+`ROOT-L` and `ROOT-R` and child values `L1` and `R1`. The outer
+intermediate note sees empty and `ROOT-R` in left-first order, and
+`ROOT-L` and empty in right-first order. The visible child notes
+use `L1` and `ROOT-R`, and `ROOT-L` and `R1`, respectively.
+Reverse the physical anchors independently of comment definition
+order and keep both dependency edges for the one allocation per
+import. The proposed original retains `ROOT-L` and `ROOT-R`.
+If the actual importer reaches this four-note topology, eight note
+scalars are counted. Assert the real tuples, physical callback
+locations, exact scalar values, literal parent and reply text,
+actual owners on reopen and no comment callbacks. A plain direct
+reference control exposes the minimum-depth rule independently.
+These expectations remain unverified until the actual selected
+reply, reference and allocation paths are observed.
 
 An original checked header/footer runs its own program in root scope. A copied header/footer also starts at root, then its own For binds its own variables. Do not give its notes a body's `group` stack merely because the body caused that header part to be copied. Note allocations caused by the header's own repeat are a separate real import with that header's actual bound scopes.
 
@@ -159,7 +224,7 @@ The following are calculated expected results for fully specified extra fixtures
 | The same sibling fixture with right first | Original and orphan `RI/`, visible right `RI/R`, visible left `L/RN`. Still eight callbacks. Payloads: RI/empty, RI/empty, RI/R, L/RN. This intentional retained-orphan/tie effect is disclosed, not hidden by a union |
 | One loop with zero items and note `{{ itme }}` | Retained original has an emitted empty scalar, one callback/count. With an active copy and no deeper deferral, the typo refuses atomically with zero callbacks. Nondeferred root properties still resolve |
 
-Original N1 retains its calculated two body scalars plus original and two copied note scalars, count5. N5 retains its historical expected count15, including original and outer intermediate note callbacks. These original32 expectations remain proposed invariants for revision3 and still require execution. No alternative fixture substitutes for them.
+Original N1 retains its calculated two body scalars plus original and two copied note scalars, count5. N5 retains its historical expected count15, including original and outer intermediate note callbacks. The rebuilt N1 and N5 cases exercise these value and count invariants on the current candidate. The original 32-case report retains its historical attribution.
 
 ### 6. Common structural drain, late headers and checked publication
 
@@ -172,9 +237,112 @@ Replace the one-time note drain with a common operation-local drain used after e
 5. Publish staged normal-note structural edits using reacquired actual identity/owner mappings and authoritative Sources. Appended notes may move byte ranges, so saved offsets are not write authority. Build and validate the complete expanded owner/execution correspondence before assigning the user formatter. Check all contexts consumed, bindings complete and physical owner/item/child correspondence, without invoking callbacks or reserving the same work twice.
 6. Assign the formatter once and format in existing final physical owner/scalar order. The final formatter pass does not admit structural imports. Preserve original paragraph location and `TemplateFormatContext.path/occurrence`. Finish through the existing staged validation/reopen and document commit. Drop every operation-local context, graph and trace on failure or completion.
 
-F341 revision2's unnamed tagged header/footer removal and redundant relationship retirement remain its policy. Do not garbage-collect notes because a header disappears. A positive late-header fixture uses two body range copies with a Loop bookmark and a header REF that forces a copied header, the header's own `for item in header_items` holds only a note reference, `header_items:[H]`, and the note is `{{ item }}`. No body/header scalar exists. The proposed result is the original empty note plus one H note from each of two actual header programs, count3, with every late note bound before formatting. A zero-body variant that still structurally replays the original header before it disappears retains that actual orphan allocation: expected original-empty plus orphan-H, count2, while removed-header callbacks remain zero. These are unverified ordering discriminators. Any difference requires tracing actual allocations and preserving F341/Q2 policy, not silently dropping retained notes or re-pinning a count.
+For normal-note owner correspondence on all routes, bind the actual
+original normal-note `(kind, part, note ID)` and checked AST origin.
+Before replaying a copy, use the real source and destination allocation
+tuples and reacquire each current normal owner at
+`crates/rdocx/src/template.rs:4774` and `:4785`. Validate the
+unexpanded checked owner topology, including item/child kinds,
+physical alias correspondence and the original AST paragraph paths.
+The original and copied note indices can differ. The current
+`inherit_template_callback_locations` comparison at `:3887` stays
+the copied Header/Footer rule and is called only on that path at
+`:4974`.
 
-Static note-dependency cycles and recursive structural production are separate. The importer already deduplicates static dependencies per import. Context propagation must terminate on admitted static cycles without blanket cycle refusal. A note whose own repeat keeps producing fresh copies can exercise a different termination boundary. Actual Base and candidate observations and existing work enforcement are unverified. Do not assert that `seen_notes` proves renderer termination, invent a new budget, or claim a native result. Any actual new defect is reported to INT with proof.
+After all structural publication, reacquire each retained and copied
+normal-note destination by `(kind, part, note ID)`. Walk its bound
+execution and current physical owner in the existing format traversal
+order at `:1994`. Compare the actual executed item/child shape and
+original AST item path. Consume every bound item and preserve the
+existing completion rule `position == current.items.len()` or
+`position == 0 && current.required_paragraph` at `:2105` and `:5093`.
+The latter covers the structural paragraph inserted by the existing
+cell writer at `crates/rdocx/src/document.rs:66629` when execution
+emits no item in a required-paragraph cell. That placeholder has no
+original AST paragraph, scalar count or callback occurrence. Preserve
+the same required-paragraph behavior on legacy, versioned and
+formatter routes. Keep the distinction from an executed scalar whose
+formatted value happens to be empty. The normal mismatch checks
+still apply to a nonzero incomplete walk.
+
+Only a call with a user formatter captures the original public
+paragraph snapshot and builds or consults the public location map.
+Keep the existing gate at `template.rs:4321` and
+`document.rs:65776`. Ordinary legacy and versioned runs validate
+the same actual owner and execution topology without opening that
+view or requiring public locations. For a formatter call, resolve
+each actual executed paragraph that can invoke it to the checked
+original public location, using the original AST item index and
+checked child path. Key this correspondence by actual destination
+note and expanded item path. The required empty cell branch above
+needs no location entry. An append can change owner indices and
+offsets without changing either note identity. Retained originals
+and orphan intermediates use the same owner and execution checks.
+Complete the location and correspondence preflight before assigning
+the formatter. Reuse it for format preparation without a second
+Source reservation. Preserve path and occurrence behavior, and
+assert generated owners independently from reopened note IDs and
+rewritten refs.
+
+Include an admitted note with a nested cell and a required empty
+paragraph after zero inner items, with an active sibling scalar
+outside that cell. Use existing cell placement and note owner
+discovery before selecting a fixture. Reopen the actual note's
+cell and assert its required paragraph remains. All three routes
+preserve the active sibling scalar. The formatter supplies the
+sibling's original physical location and the existing occurrence
+order, with no occurrence for the structural cell paragraph.
+A paired present-empty-value scalar inside the same admitted cell
+still counts and reaches the formatter with its original location.
+
+F341 revision2's unnamed tagged header/footer removal and redundant relationship retirement remain its policy. Do not garbage-collect notes because a header disappears. A positive late-header fixture uses two body range copies with a Loop bookmark and a header REF that forces a copied header, the header's own `for item in header_items` holds only a note reference, `header_items:[H]`, and the note is `{{ item }}`. No body/header scalar exists. The original draft calculated count3 from the original empty note and two assumed H allocations, with every late note bound before formatting. A zero-body variant that still structurally replays the original header before it disappears retains that actual orphan allocation: expected original-empty plus orphan-H, count2, while removed-header callbacks remain zero. The later observed allocation trace governs this ordering case.
+
+
+### Observed late Header allocations on the integrated F-X394 base
+
+A private F-X339 prototype on source `bc20732335883cf6940aef2237ec3fbc36dad51c`
+reached the authored A19 positive and removed-Header fixtures through the
+legacy, versioned and formatter routes. These are current diagnostics
+independent of the missing historical 49 cases.
+
+The original positive count3 calculation and its three failing
+assertions remain historical. Reopened output and actual copy tuples
+establish count6 for this positive fixture under the existing rule
+that retains and counts every actual normal-note allocation. Note ID
+2 is the retained empty original. The two Body imports select physical
+original Header owner 0 and allocate note IDs 3 and 4. The verified
+original Header scope leaves `item` deferred for both intermediate
+notes. The original Header then runs its own loop and retains orphan
+note ID 5 with value H after its section relationship disappears.
+The two actual copied Header loops allocate IDs 6 and 7 with value H.
+The reopened parts `/word/header1-merge-1.xml` and
+`/word/header1-merge-2.xml` reference exactly IDs 6 and 7. The
+count2 result for the removed-Header control holds. That archive
+retains IDs 2 and 3, with values empty and H respectively, and no
+reachable Header reference.
+
+The reached original Header ownership matches its StoryId, exact
+physical range and the same handed-back scoped Source in both Body
+imports. The first pre-repair Body import replaced the already reused
+original Header's package Arc while its stored Source kept the old
+Arc. The second import refused before companion publication. The
+private reuse repair preserves the already admitted exact destination
+package Arc and its live scoped Source. The producer keeps the previously
+installed destination's exact ownership.
+
+The pre-repair identity trace SHA-256 is
+`89b8fae145e9471e2710bfaeb70e92aabbe51f155ed351e66ffe7e62a0af4f58`.
+The integrated-basis allocation and reopened positive trace SHA-256 is
+`c92b107245c1cf1ef61f9cf6ced8a24b65a54dc14fd7c379759941c78aae410d`.
+The three positive traces reach the provisional assertion after the
+actual save and reopen. The corrected fixture separately asserts the
+original note location for each of its six formatter payloads, the
+actual visible Header part links and the zero-copy expectations. The three corrected positive
+checks and the three removed-Header controls passed on the paired
+exact product. The full 63-case receipt SHA-256 is
+`16003c0a039a7007b41d08b2ff46d42fe5a0acf83ca14a434492819ccffaa3ec`.
+
+Static note-dependency cycles and recursive structural production are separate. The importer already deduplicates static dependencies per import. Context propagation must terminate on admitted static cycles without blanket cycle refusal. A note whose own repeat keeps producing fresh copies can exercise a different termination boundary. The current candidate has observed static cycles and measured graph work. Historical Base applicability and actual repeated structural creation require separate evidence under existing work enforcement. Any actual new defect is reported to INT with proof.
 
 ### 7. Preserve provider credit and Source lineage
 
@@ -182,7 +350,17 @@ Preserve actual `Arc<ScopedWordSource>`, physical Field owner lineage and curren
 
 Use the current selected F353 callable contracts through the real F333 Native callers. `compose_sources_with_retained_note_fields`, `rewrite_reference_source` and `repeat_source_with_work_outcome` return nested Results. Outer errors retain ordinary membership, registry, map, range, arithmetic, admission and selected new metadata errors. Only the actual producer-classified local/output normalized-work refusal uses the inner error. Preserve that typed channel through private helpers to its immediate known caller. Do not infer origin from text, error kind or later sticky state. Ordinary composition uses `producer=None` when retained-note producer eligibility is absent.
 
-`source_notes_with_producer_metadata` has a different nested shape: outer old loader errors retain the historical zero-text-check and Default path. Outer success installs the same actual returned `CT_Footnotes`. Its separate inner Result carries only new producer metadata. F333's actual scoped loader output borrow carries this call's completion, Source/package identity and metadata scalar to its immediate fragment caller. No second parse, cloned model, latest-read lookup or delayed attachable token is introduced. The governing receiver is F333's current Q433 contract, not an available canonical API inferred here.
+The actual scoped note receiver at `crates/rdocx/src/document.rs:38867`
+uses `source_notes_with_producer_metadata_and_work_outcome`. An ordinary
+outer loader error follows only the old checked zero-text reservation
+and then Default on successful reservation. An inner normalized-work
+refusal propagates immediately before a model or metadata is returned.
+Success records separate producer metadata against the actual returned
+model and Source/package pair, then delivers that same model to its
+immediate installer. The older metadata-only signature is historical
+compatibility material. Keep the actual F333 receiver and its reached
+error order, without a second read, clone, new proof or latest-read
+lookup.
 
 Preserve Q432's reached-old-lower-error priority, rather than promising priority over later unvisited Native work. New metadata is never converted into empty-note success, successful Unknown or normalized-work refusal. Actual checked original story identity controls `enter_template_story` and its clearing. No caller ordinal or guessed path grants authority. Preserve selected G3/G4 actual owner, reservation, one-buffer completion and transaction rules. F339 does not implement substitute provider credit machinery.
 
@@ -221,7 +399,20 @@ No numeric/unit/default/None policy is introduced. JSON truthiness, scalar leaf 
 
 ## Dependency readiness
 
-The proposed formal order is F329 -> F331 -> F353 -> F333 -> F341 -> F339. F329 and F331 actual LOCAL checkpoints are available. F353/F333 remain unapproved and F341 remains draft. Dependent draft research is allowed, but F339 is not approval-ready until required provider contracts are approved, and cannot be claimed until actual dependency completion/ancestry is proven. Approval must align HLD14's dependency field with this chosen order. Do not introduce an F353/F339 prerequisite cycle or substitute rejected F333r4 into an actual predecessor claim.
+F-X329, F-X331, F-X341, F-X353 and F-X333 are done in BACKLOG on integrated
+sprint checkpoint `3174bab4b`. F-X333's production change is `c0acbfb53`.
+The user approved its original physical paragraph formatter location in
+`e7a3c4c35`. The current source is the provider for this review. HLD14
+names F-X329. Reconcile it with this draft's proposed direct list at
+approval. F-X353 is already a transitive prerequisite through F-X333.
+Preserve that direction and the direct list proposed above.
+
+The F-X333 progress record identifies the passing exact 126-case Native
+bank, F-X329's 70-case bank, the six selected Native tests and the
+same-operation Lower refusal control. F329 retained 56 prior results and
+accepts the 14 reviewed A12 renders. F-X339's historical nine-call
+representative below predates this checkpoint. Its current-source run
+and F-X339 acceptance evidence remain due.
 
 F338 reference-only text boxes are covered here, but its scalar defect remains an explicit outside control. F352 remains after F339 for the empty-inner/no-outer-content defect. It must not become an F339 prerequisite, which would create a cycle. Actual final composition must requalify the affected interactions after those stories land.
 
@@ -245,11 +436,11 @@ F338 reference-only text boxes are covered here, but its scalar defect remains a
 | A14 | G1/G1c outside ref before/after | Missing root item refuses with unchanged document/zero callbacks, available ROOT original ROOT, copies one/two | v1/legacy/formatter/loop-only variants | New per-reference assertions | Python/final union |
 | A15 | G2/G2r, direct-plus-deeper and G16 | Each visible copy reads own reference scope, direct remaining0 beats nested1 regardless order, outer missing item refuses | Three routes plus bounded loop-only/row/cell | Calculated table and old G inputs | Final union |
 | A16 | Equal-depth siblings, order reversal, repeated variable names | Closest/earliest original/orphan payloads/counts exactly table, every visible inner value correct. Repeated For names not deduplicated | Three routes | New table assertions and Scope-length mutant | Python/final union |
-| A17 | Normal note A -> B, B own loops, duplicate direct/dependency reachability | Actual source IDs/parts mapped to actual new tuples, no root fallback. Retained intermediates count. No union | Three routes | Trace-backed graph fixtures, unverified | Final union |
+| A17 | Normal note A -> B, B own loops, duplicate direct/dependency reachability | Actual source IDs/parts mapped to actual new tuples, no root fallback. Retained intermediates count. No union | Three routes | Trace-backed graph fixtures pass in the 208-check Native receipt | Final union |
 | A18 | Custom parts, aliases, foreign same local name, same ID across kinds, separators/continuations | Qualified exact identity, non-normal notes untouched, every physical alias rewritten | Three routes | Namespace/identity discriminator | Schema/source preservation union |
-| A19 | Header/footer own loops, late copied-header note loop, zero/false section removal | Header root context independent of body, late notes all bound. Proposed count3 positive and count2 disappearing-header fixture, retained actual orphans | Three routes and first/even/footer variants | Concrete late fixture plus F34144 and A11/A12 controls | Actual provider/final union |
+| A19 | Header/footer own loops, late copied-header note loop, zero/false section removal | Header root context independent of body, late notes all bound. Count6 positive on the observed prototype and count2 disappearing-header fixture, including actual retained orphans | Three routes and first/even/footer variants | Concrete late fixture plus F34144 and A11/A12 controls | Actual provider/final union |
 | A20 | Actual Source and formatter staging | No manufactured authority, selected353 real producer/reservation/completion protocol and typed333 propagation, graph/binding errors before callbacks, all contexts consumed | Native/source operation | Source owner/trace counters, late allocation and malformed-path controls | Provider source/work union |
-| A21 | Comments nested in notes, endnote nested route, notes reachable through comments, static cycles | Opaque comment text, original comment dependency root policy, allocated dependency's actual import context, finite static-cycle handling and exact counts | Three routes | New concrete fixtures, all unverified | Admitted schema/native union |
+| A21 | Comments nested in notes, endnote nested route, notes reachable through comments, static cycles | Opaque comment text, original comment dependency root policy, allocated dependency's actual import context, finite static-cycle handling and exact counts | Three routes | Twelve current Footnote anchor and reply order routes and the single-anchor root and missing-root retry passed on their pinned candidates. Keep the exact remaining comment and structural coverage named below. | Admitted schema/native union |
 | A22 | Repeated independent render and refusal/retry | No leaked context, same fresh result/count/callback order, input unchanged on refusal | Native and Python final | Operation-local state probe | Installed Python final |
 
 All A rows are required. New calculated expectations are not observed passes. Numeric new IDs assume the explicitly defined minimal fixture, while custom-part/combined cases must pin the actual reviewed allocation vector before adoption. Do not weaken a source route because a prototype hits internal correspondence errors.
@@ -258,7 +449,7 @@ All A rows are required. New calculated expectations are not observed passes. Nu
 
 | Case | Modes or state combined | Expected difference or agreement | Wrong implementation rejected |
 |---|---|---|---|
-| Original32 plus retained reconstructed17 | Exact original inputs and route labels | Historical values retained for attribution, repaired D1 expected rows explicitly replaced | Dropping old acceptance or inventing recovered carrier |
+| Historical original 32 and reconstructed 17 | Keep the two reports and their route labels separately attributed. Rebuild each documented runnable shape as a named current-source fixture. | Assert fresh values for all A1 through A22, including repaired D1 and disclosed successful-output changes. | Dropping an acceptance case or claiming the historic carrier has been recovered |
 | G1/G1c plus root available | Reference before/after range, zero/one/many | Outside missing remains error, available ROOT versus per-copy values | Last reference or union driving every note |
 | G2/G2r and direct after deeper | Same origin, different deeper contexts | Independent visible copies, closest remaining candidate wins | Global scope slicing, blanket conflict guard |
 | G16 and repeated name | Outer direct plus inner reference, same name shadows | Exact table values/counts and ordinary outer missing refusal | Deferred inner name hiding an active error |
@@ -286,7 +477,7 @@ Test gate: regression. Add one top-level `#[test] fn template_range_notes_read_t
 
 | Timing | Category | Test | Asserts |
 |---|---|---|---|
-| Future design prototype, unverified | regression | Exact retained49 plus all D1/D2/S1 and new graph/late-header fixtures, Base and revised standalone/composition | Actual caught outcomes versus assertions kept distinct, complete source/config/artifact/log identity |
+| Future design prototype, unverified | regression | Named replacements for the documented historical cases plus all D1/D2/S1 and new graph and late Header fixtures on the actual Base and revised composition | Actual caught outcomes versus assertions kept distinct, complete source/config/artifact/log identity |
 | Claim/local scoped | regression | New asserting test on actual completed providers before source repair | Genuine old-source semantic RED, not missing API/compile failure |
 | Local scoped | regression | Fixed asserting matrix and F329/F331/provider controls | Exact values, IDs, retained counts, callback payload/order and atomic errors |
 | Local scoped | negative controls | Original K1..K7 refreshed by actual source applicability, K8 equivalent disposition retained, new controls below | Real named assertion or value mismatch and exact restore, no invented kill counts |
@@ -297,9 +488,15 @@ Test gate: regression. Add one top-level `#[test] fn template_range_notes_read_t
 
 Required negative edits retain original K1 origin replay, K2 root originals, K3 no remaining deferral, K4 last-copy scopes, K5 no endnotes, K6 skip child programs and K7 skip emitted deferred scalar. K8's dropped legacy arm remains equivalent unless a concrete new route proves otherwise. New precise edits are: restore last-reference origin map, union sibling names, slice by Scope length, ignore closest/direct candidate, reverse earliest tie, use one global predecessor, prune a zero-depth cycle edge without residual reachability, ignore part/kind, omit transitive trace, omit post-header drain, skip retained orphan callbacks, replay a context twice/leak it across operations, and discard actual Source authority. Each must have its specific A-row killer. Graph/cycle and provider mutants remain unperformed and cannot be assigned historic counts.
 
-Preserve all 49 old observations and the original32 provenance even if the revised matrix adds routes. Original G16 and G8/G10/G11b/G12/G12b remain separately attributed to the partial reviewer until the exact replacement fixtures are actually run. The unenumerated eighth extra shape in the old phrase "8 legs" is not invented. `R2/RETAINED-49-OBSERVATIONS.json` is an evidence index, not a second plan or tracker.
+Keep the historical original 32 and reconstructed 17 separately attributed. List the documented former cases covered by each new test, required route and actual outcomes. Run the rebuilt fixtures on the real Base and changed source. Entries for G16 and G8/G10/G11b/G12/G12b retain their original attributions even when the corresponding fresh fixture passes. Leave the unenumerated eighth extra shape in the old phrase "8 legs" without a new identity.
 
-No Cargo or prototype is executed for this draft. When a source slot is granted, use fresh own `/private/tmp/s961-*` exports, one exclusive target per physical tree, explicit manifest/cwd preflights, Rust1.97.1 first on PATH then pinned oracles/Python3.12, locked/offline/jobs2, stack8388608 and consistent semantic opt-level1 if authorized. Preserve each Base/candidate/configuration identity. Do not rerun the four already-stalled LibreOffice controls as a speculative local substitute. Existing broad observations require exact current input/profile/per-test applicability before reuse.
+Use the current sprint's shared Cargo target, active build limit,
+distinct artifact fingerprint and debug Native stack settings.
+Preserve each Base and candidate source, configuration, executable
+and exact matched selector identity. Keep complete workspaces and
+external oracles over the integrated result. The stored historical
+private target and platform settings describe their own sessions.
+
 
 ## HLD impact
 
@@ -385,7 +582,9 @@ Canonical normal design draft only. A different actual author must perform the f
 INT adopts current contract pass1 N1 and names the exact R2 custody root and retained filenames above. Historical provider read snapshots remain separate from current sole provider contracts. This corrects evidence location only. All actual graph, source, provider, prototype and final qualification remains pending. The49 semantic observations and49 hash entries remain distinct.
 
 
-## Current provider contract reconciliation adopted by INT
+## Historical provider contract reconciliation adopted by INT
+
+The integrated readiness and actual receiver sections above govern the present design. The rebind and interface index preserve the evidence and source epochs of their adoption.
 
 Root adopts this bounded rebind after genuine independent provider-rebind contract pass1 returned zero defects, smells and nitpicks. The complete64785-byte revision3 prefix167c5d96 and all22 acceptance rows remain byteexact. The following current-provider interpretation supersedes only the historical approval-state, seven-only surface and two-channel factory descriptions identified below.
 
@@ -395,7 +594,7 @@ F339 remains draft. The existing named revised-source graph, source/comment-anch
 
 NORMAL author material for different-agent assessment and Root adoption. This is an append-only amendment proposal to the existing sole draft, not another plan, a review verdict, an approval or a source grant. The complete64785-byte revision3 plan167c5d96 and clean current-contract-pass3 remain unchanged. Exact full identities are in READSET.json. Preserve all22 A rows and Q-F339-1 through4 verbatim. No acceptance, prototype requirement, historical failed observation or final rider is deleted.
 
-## Current facts and precise supersession
+## Facts and supersession at the historical read pin
 
 CURRENT-RUN-FEATURES.json binds the actual run-state read, not an interpretation of delivery-table wording. F329/F331 are completed. F333/F353/F362 are approved and unowned. F341 is reviewed with recorded integration bac288b96dca1f793d59a54e23a190671388f69f, not running and not completed. F339 remains draft/unowned. F405 is running. CURRENT/BACKLOG's pending/in-progress labels are retained in their own vocabulary. No status changes are proposed.
 
@@ -726,12 +925,9 @@ The following index is the captured prospective contract, not implemented availa
 
 ### S96.2 draft alignment with integrated namespace publication
 
-F-X329, F-X331 and F-X341 are done in BACKLOG. The remaining direct
-provider is F-X333. F-X362 and F-X355 completed their local prefix
-gates. The adopted F-X353 proposal contains 53 callables after its
-S96.2 producer reconciliation. The 39-row index above preserves
-the prior contract. Use the exact current provider appendices for
-the complete interface and wait for the actual F-X333 integration.
+The adopted F-X353 proposal contains 53 callables after its S96.2
+producer reconciliation. The 39-row index above preserves the earlier
+contract. Use the integrated provider appendices for the full interface.
 
 F-X333 owns translation of the real scoped Native body-item writer,
 three rich replay compositions, rich final transport and the three
@@ -744,11 +940,67 @@ errors. The notes loader keeps its own metadata result, and only its
 ordinary read error follows its existing checked fallback. Keep the
 actual note Source and owner through the separate import context.
 
-After F-X333 is in place, reconcile the representative note, endnote
-and comment runs against the existing graph and the actual providers.
-This draft does not add another publication API. The separate branch
-context and physical-copy proof, the 22 acceptance rows and the
-existing final gates remain due.
+#### Native joins at the integrated checkpoint
+
+1. The checked template program and deferred predicate are in
+   `crates/rdocx/src/template.rs:1382` and `:1653`. Capture each actual
+   selected structural reference and its lexical Scope while the
+   repeat item is live at `:1844`, before that frame is popped.
+   Preparation of originals at `:4534` computes each original's own
+   route winner. Root originals use their established root context.
+   Associate allocations with the immutable checked structural site
+   identity and its actual selected copy. Namespace closure can move
+   raw offsets, and identical XML bytes can name different owners.
+2. In `crates/rdocx/src/field.rs:6934` and `:14824`, observe the
+   qualified physical reference and its source identity before the
+   generic note-ID deduplication at `:6945` and `:14859`. Keep the
+   existing unique dependency discovery, traversal order and errors.
+   Follow selected copied-comment dependencies at `:6935` and the
+   real transitive note dependencies at `:7072`. The graph selects
+   context. Existing allocations continue to supply actual identity
+   and ownership, and the existing Source paths do the copies.
+3. At `crates/rdocx/src/template.rs:4774`, join the actual imported
+   source kind, part and ID to the actual destination tuple. Check its
+   physical owner at `:4785` before using the copied scope in place of
+   the current original-execution clone at `:4792`. Header and footer
+   replay starts its own root context. The late copied-story replay at
+   `:5017` can append real allocations. Drain them before formatter
+   staging. Apply the separate normal-note callback correspondence
+   above before `:1994`. The inherited-location call at `:4978`
+   remains the copied Header/Footer path. Prove generated note owners
+   independently in the reopened package.
+4. The Native notes loader at `crates/rdocx/src/document.rs:38867`
+   keeps the actual model and producer metadata. Actual Lower
+   refusal propagates immediately. The existing checked fallback
+   follows an ordinary notes read error. Preserve the current
+   Footnote model, retained Source and package join for Field work
+   at `:53504`. Normal Endnotes remain template owners with their
+   own context and physical identity. Do not assume a Footnote Field
+   balance for an Endnote. If an Endnote case requires Field work,
+   trace its actual producer before touching provider scope.
+5. F-X353's approved immutable-byte rule applies at the actual copy.
+   The first producer validates the live Field. Subsequent copies
+   may carry proof in the same operation for exact immutable output
+   already filled by that producer, with the actual ranges and
+   immutable demand partition. Each actual later copy still pays.
+   See the approved transfer section in
+   `.claude/plans/F-X353-design.md:8009`.
+
+The first current-source discriminator combines N1 with
+`scoped_template_original_related_note_reaches_actual_refresh_and_grammar`,
+`scoped_template_imported_note_keeps_actual_published_source_for_next_reader`,
+`replay_related_callbacks_keep_full_original_locations_and_literal_comments`
+and the Q3312 selected comment-pair test, all in
+`crates/rdocx/src/template.rs`. N1 must reopen body refs fn3 and fn4,
+the original empty item and copies one and two. Its five callbacks
+visit the original physical paragraphs with the existing staged order.
+Q3312 covers an actual split comment anchor. The rebuilt A21 case
+enters the actual selected comment dependency scan, allocates a normal
+note with a checked owner and preserves literal comment text. The
+nested Endnote and opaque-comment case and both nested same-anchor
+orders passed. The current Native receipt includes static and active
+graph cases. Additional mutation, predecessor and final checks remain
+scheduled in the test plan.
 
 ### Cumulative Native note context preflight
 
@@ -763,3 +1015,94 @@ SHA-256 is
 `8420cf273b8d0c8978b9a4efc4406b435abdf1fd326379de3b6fe30a9712a840`.
 The original 49-case custody file and post-F333 qualification are
 still outstanding.
+
+### Sealed current scope and remaining qualification
+
+The integrated-basis 82-selector run passed all cases. Its seal is
+`e9d27047f54023970078bb305ee76662fb2f57f9e3056cd234e64c47f35d657c`.
+It includes a real tight-cycle graph for the original and two
+copies, with nine route searches, 156 actual distance-slot reads
+and three visited-path blocks. Saved notes and exact copy IDs
+establish the selected routes. A separate late Footer test removes
+the actual later callback location only in its fault variant.
+It proves zero Body callbacks and byte-identical rollback. These
+tests qualify their specific ownership and graph paths. The actual
+F-X329 provider snapshot passed, seal `b5a04c21e78a3247d7edb157a747c6ab0bdcdb8c269ab21a24ee4a63c8956eed`.
+
+The unchanged product also passed 62 supplemental selectors, seal
+`84fc17c9b841e569fd9c46e06d1f10c3252cfccbbcf7949bad8a184d46ea800a`.
+Keep the actual case-by-case coverage record in the scratch proof.
+It covers the new section and checked row/cell controls, implicit
+items, same-instance comment retry, scope ordering and active
+duplicate graph paths. The exact original and revised G5/G5b
+public client ran both cases on the three routes at each source,
+seal `f10091141af1335f12853cdeb9f7ebe08ff4d0d774f47585f7ab424df01d3fa2`.
+G5 moves saved values from ROOT/ROOT/ROOT to empty/one/two.
+G5b moves TITLE/TITLE/TITLE to TITLE/A/B. Both preserve count five.
+The original paragraph location remains the callback contract.
+
+The current receipt includes the first/even Header and Footer positives,
+related removal, original and reached Source refusal and retry,
+independent rendering and the applicable F-X331/F-X333/F-X341 controls.
+Independent implementation review and final installed Python, schema
+and sprint checks retain their planned roles.
+
+## Current historical evidence choice
+
+The user approved qualifying F-X339 with rebuilt cases and keeping
+the historical counts on 2026-12-14. The original 32 and reconstructed
+17 observations retain their separate attributions and report identities.
+All 22 acceptance rows remain required. The rebuilt fixtures must
+preserve the documented inputs, owners and route distinctions that make
+each acceptance assertion meaningful. The claim-Base comparisons,
+current-source evidence, independent review and final sprint gates
+retain their existing requirements.
+
+## Current reconstructed Native cases and error order
+
+The historical 32 original and 17 reconstructed counts retain their
+separate attribution. Those exact historical inputs are unavailable. The current
+independently constructed fixtures
+use the documented physical parts, markup and callback observations
+to test A1 through A22.
+
+The final raw-read direction observes qualified reference names on
+existing retained namespace scope. It keeps source part, range and
+physical occurrence offsets. The graph scan uses the existing raw
+source instead of producing a namespace-closed copy against the
+Body budget. Early execution retains its previous error order. The
+existing paid note identity reader runs on its established later
+boundary and compares the exact admitted owner tuples before replay.
+The earlier active Body test has zero note scans and zero paid
+identity reads on refusal.
+
+For the original graph, only an actual qualified signed numeric ID
+establishes a reference edge. This preserves explicit signed IDs and
+namespace shadowing. Original graph discovery skips unusable lexical
+IDs, including an entity that does not resolve. Selected-slice
+correspondence and actual copied-note import retain their existing
+strict ID refusals. This distinction keeps a later original note's
+untaken branch from masking an earlier active note's missing path.
+The same saved source opens normally. The earlier refusal delivers
+zero callbacks and preserves exact archive bytes. A valid retry
+omits the unused branch and succeeds. A genuine reached import of
+that note preserves the original raw ID refusal and destination
+bytes.
+
+Current exact controls include the standalone qualified Header
+callback vector, a nested Endnote with physical opaque comment
+anchors, all three graph routes, actual custom Footnote and Endnote
+parts with the same numeric IDs, and both outside-reference orders
+with a real retained section. The Header, Footer and note formatter
+controls preserve their original physical callback locations. The
+saved document independently identifies generated companion parts and
+actual note IDs. Keep the final workspace, installed bindings,
+comparative and native qualification on the integrated sprint result.
+
+The exact final projection passed all 208 focused selectors, including
+the earlier-note priority cases, valid same-instance retry and strict
+reached import for missing, invalid and undecodable qualified IDs.
+Its executable and result manifest SHA-256 is
+`d3f91f677c1ffe28803e47e927345383526517b31a696b4065b10bf2da01b576`.
+The exact all-targets and all-features strict Clippy receipt SHA-256 is
+`fda22111fd6291e300f2b5ecb52e73a69b71aca3f6d4896a0ff60597f31e6af5`.

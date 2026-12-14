@@ -28,7 +28,7 @@
 | F-X333 | Credit template range header copies in the scoped Field work ledger | S | done | - |
 | F-X336 | Render a scalar beside a field in a header or footer template range | S | done | - |
 | F-X338 | Expand template ranges owned by a text box | S | in-progress | gemini |
-| F-X339 | Evaluate loop variables inside notes and comments of a template range | S | pending | - |
+| F-X339 | Evaluate loop variables inside notes and comments of a template range | S | in-progress | codex |
 | F-X352 | Render nested template ranges whose inner array is empty | S | pending | - |
 | F-X346 | Expand template ranges that hold legacy form fields | S | done | - |
 | F-X350 | Render templates that hold argument-free complex and simple fields | S | in-progress | codex |
