@@ -5567,3 +5567,81 @@ child allocations keep their identities. The rebuilt roster is unique
 at the subsequent in-place edit check. The Native replacement
 receipt SHA-256 is
 `a62f8ac1f933b8aebbfd6ae8a3ea5c6bc8aa79466693d893713657e01c1795e0`.
+
+## Current rebuilt model origin
+
+The existing tracked contract on a867ace77 uses physically checked retained
+children and an operation-local package/model handback. The prior candidate
+paired an exact incoming byte allocation with whichever model the caller
+supplied to the proof. The pass 2 follow-up requires proof of the model's
+origin at that initial seal as well as exact model identity at application.
+
+Preserve the existing actual accepted direct and copied child reads. Each
+creates a private nonzero numeric identity after the existing read and
+exact roundtrip checks succeed. A relaxed atomic checked increment assigns
+this identity without retaining the parsed allocation. Exhaustion declines
+the optional receipt. The existing parser's ordinary value handback moves
+or clones its value under the same rules. The numeric identity accompanies
+the privately returned item and its completed read proof. Their existing
+cached clones carry that same identity.
+The published unobserved installation interface retains its signature.
+
+The new substantive hidden ordinary Lower consumer is
+`RebuiltOrdinaryChildRead::into_rebuilt_installed(self, item: NamespaceReadBodyItem, slot: usize)
+-> (Arc<BodyContent>, Result<ParagraphSourceRoots>, Option<Self>)`.
+It performs the reached original child installation. It yields the optional
+proof only when that item was actually produced by the paired completed
+read. The proof records the returned child allocation and physical slot.
+An unrelated item follows its ordinary installation and receives no
+correction authority. The existing Native `proved_document_from_context`
+child assembly calls this method at the exact point it consumes each
+actual parsed item. The cached child value still uses its existing copy
+when the old caller reaches that route.
+
+Both `verified_rebuilt_partition` and `verified_rebuilt_note_partition`
+receive the actual scoped `&Arc<CT_Document>` from the reached Native
+partition. Their existing byte, frame, receiving owner, extents and
+first-error checks remain authoritative. The model Body child count must
+match the partition. Each covered retained slot also checks its exact
+installed model child allocation and physical index.
+A child-count or protected-slot mismatch preserves the successful
+mandatory byte partition and declines the optional correction. The
+Lower proof covers the retained physical correction owners. The exact
+Native assembled model also contains the changed physical slot from
+the original mandatory parse, source and resource checks.
+It carries no retained correction proof. The ordinary Note splice
+checks its actual removed original bytes and likewise excludes its
+changed slot.
+
+Only the model and byte allocations presented at the successful seal
+can consume the optional proof. The handback holds them with Weak
+references until application. The selected package writer
+requires exclusive access to both allocations before any edit.
+`PreparedOrdinaryRebuiltEdits::apply(self, selected: &mut Arc<Vec<u8>>,
+model: &mut Arc<CT_Document>) -> bool` checks both exact identities, then
+releases only its own weak references before taking unique access.
+The corrected retained carrier owners must be single-strong before any
+edit. A different shell sharing such an owner declines without modifying
+that shell, the shared model owner or the selected package bytes. The
+existing prepared model and byte changes complete together. Other
+Native paths continue through the existing inline model. The selected
+scoped model unwraps into the existing Native installation. The actual
+earlier parses and scope checks supply all proof.
+
+HLD04 records which installed owner and selected package are authoritative.
+HLD10 includes the hidden consumer and exact model/byte application
+interface. HLD12 covers equal and unrelated models at both seal and apply,
+mandatory old byte partition success on refusal, actual received child
+and model plus reopened output on success. The package and SemVer census
+records the one new consumed helper on the already selected Lower proof
+type. Review all actual incoming and Note producer seats as one shared
+ordinary behavior. Account for the larger read records and operation-local proof storage.
+Qualify current memory and latency on the final integrated artifact
+under the existing scheduled gates.
+
+The exact current source passed 18 Lower cases and 18 scoped Native
+cases. The separately sealed Taylor run performed the three authored
+edits and reopened with all 35 expected authored zeros. Its log digest
+is `34c2aebdf2724ada1095a564b34e454d09f08bcdcd4ded05ff332c15c88cc1eb`.
+This is untimed scoped evidence. Installed candidate timing and the
+new-source compatibility and qualification remain due.
