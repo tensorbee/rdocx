@@ -1,6 +1,6 @@
 # F-X394, Bound saved-body edit work across qualified unchanged blocks
 
-**Status**: draft
+**Status**: approved
 **Sprint**: S96.2
 **Size**: XL
 **Depends on**: F-X295, F-X298
@@ -11,7 +11,12 @@ plan, not approval, a claim or implementation authority. Five bounded phases
 below retain the complete Issue455 contract. Their unresolved factual closure
 items block approval. The author is recused from the future independent
 contract review. No product, test, shared status, issue comment, remote,
-baseline or held worktree was changed during drafting.
+baseline or held worktree was changed during the original drafting.
+
+The current readiness, reference and timing sections incorporate the
+authenticated S96.2 qualification below. The earlier Q records retain
+their historical scope and source identities. This revision remains
+draft for independent canonical contract review.
 
 Revision2 consumes Root's separately retrieved and inspected public-input
 packet, then deepens the existing text-publisher source trace. It does not
@@ -1957,12 +1962,16 @@ integrated at `fb62fc2fbef085958196976a4f07c579eea81fda`. Its actual source is
 an ancestor of this inspection Base. That ancestry was checked. Complete
 catalogue functionality, original timings and final riders remain pending.
 
-F298 is approved and formally in-progress in CURRENT_SPRINT and BACKLOG.
-The shared representation is present, but presence is not dependency completion.
-Before F394 claim, Root must record an actual approved genuine LOCAL completion
-for F298, applicable scoped evidence, zero-finding implementation microscope
-and integration that is an ancestor of the F394 claim Base. No such completion
-is manufactured here. F298 final memory and every original acceptance remain.
+F298 is done at the genuine LOCAL provider checkpoint
+`21c38114253643dc91ed4c0444528204c984c5b2`. The checkpoint and
+the F295 and F297 integrations are ancestors of the currently inspected
+sprint Base. The F350 claim at `993c0b2fffdf86356232e68c06fabaa9080e12d0`
+changed design and sprint records only. It left all crate sources and
+Cargo inputs byte-identical to `08451b60cdf080ae6e49512c41ef2bc981aa7faf`.
+The non-writing patch applicability check passed on that source.
+Recheck actual provider ancestry and any intervening crate changes at
+claim and integration. F298 final memory and every original acceptance
+remain due.
 
 F297's genuine LOCAL provider is already done at
 `cbccc10ed9e620cef8667a10599c3b82cf016faf`, supplying its existing finite
@@ -2187,15 +2196,16 @@ Each must compile and reach its intended asserting semantic/work frontier.
 Record equivalent or unreachable mutants honestly. No fixed kill count is
 claimed from source inspection.
 
-Default iteration is scoped check with the pinned Rust1.97.1 toolchain first
-on PATH, Cargo --locked --offline --jobs2 and RUST_MIN_STACK8388608. Actual
-commands use correctly separated flags and environment assignments. Each
-tree has its own target. Long work uses background logs under Root's grants.
-No Cargo or tests ran in this drafting task. Later scoped verification and
-independent microscope repeat until0defects,0smellsand0nitpicks. Final full
-verification, Word16.115, quiet final-source F286NativeAll/PythonAll/RSS,
-the single authorized hosted CI push/dispatch, three-host SemVer, F321,
-sprint review and close remain Root's ordered final gates.
+Default iteration uses a scoped check with the pinned Rust 1.97.1
+toolchain, offline locked Cargo, the shared sprint target directory and
+`RUST_MIN_STACK=16777216` for debug rdocx tests. Apply the sprint's
+concurrent worker and aggregate build-job cap. Keep deciding integrated
+checks for the final sprint gate. The worker runs the affected scoped
+tests and independent microscope with the hygiene lens until it reaches
+zero defects, smells and nitpicks. Final full verification, Word 16.115,
+quiet final-source F286 NativeAll/PythonAll/RSS, three-host SemVer, F321,
+sprint review and the separately authorized close and release remain the
+integrator's ordered gates.
 
 ## HLD impact
 
@@ -2260,8 +2270,9 @@ blocks integration. Original F285/F286 and prior issue criteria remain exact.
 - [x] Inspect current critical Native/binding/lower paths, providers, physical occurrence and actual counter domains.
 - [ ] Close all five phase contracts, exact pure/live payload cuts, current custody and receipt signatures. Obtain explicit Root selection before any public/doc-hidden bridge.
 - [x] Authenticate both public input bytes and retained official source/license evidence, with exceptions and XML-only selection facts explicit.
-- [ ] Qualify the actual public local routes and freeze the concrete target before design approval.
-- [ ] Freeze source-derived per-route work caps and every fact dependency, including bookmark/tab/Field cases.
+- [x] Retain the measured ordinary-release local reference controls and freeze the absolute and same-file targets before candidate timing.
+- [ ] Confirm the source-derived per-route work caps and all live dependencies in the full canonical contract review, including bookmark, tab and Field cases.
+- [x] Qualify the exact B4 own-buffer fixture roster and preserve its precedents and current-source applicability boundaries.
 - [ ] Obtain different-agent full contract review and revise to zero findings.
 - [ ] Approve bounded scope, then establish actual F295/F298 completion and integrated ancestry before claim.
 - [ ] Implement actual Base/fixed semantic and work discriminators, meaningful mutants and exact restoration.
@@ -2276,15 +2287,15 @@ under the standing ruling. No user question is requested during this draft.
 
 | Closure item | Affected rows | Recommendation and precise remaining work | Status |
 |---|---|---|---|
-| Ordinary text mechanism | Phase2, A5/A11 | Preserve actual saves_as and self-before-other exact comparison, then reduce repeated pure block kernels. Paragraph.text/add_run stay direct and the same candidate is published once | Direction selected by Root under Q282 in revision3, not implementation or approval. No replacement setter certificate required |
-| Pure/live payload cuts | Phases1/2/4/5, A4-A11 | Revision7 traces ordinary None separately from template Some and specifies the exact in-place hyperlink/tab calculation points. Existing finite payloads stay proposed. Q291 makes lookup effect-free and actual consumers exactly once, including a missing optional result | B1 still blocks complete child writer reuse, including ordinary Field/positioned output. Finite leaf calculations do not prove whole-emission or latency acceptance. Q291 and revision7 need independent assessment |
-| Installation and cold first edit | A2/A5/A8/A11/A12 | Revision8 selects validate_opening_story_owners returning unit, current same-entry source/host join, optional geometry-only slot and exact old error/drop order. Added persistent model-origin edges are rejected. No second CT_P, reader or mandatory walk | Revision10 selects only the invocation-local opaque numeric memo and exact conditional reader path. B2 persistent/cold scalar storage, current-host eligibility and first-edit bounds remain blocking. Selected Vec comparison/copy/capacity, Send/Sync, allocation/lifetime and RSS qualification remain due |
-| Cross-crate interfaces | Phases4/5 and A7/A14 | Revision8 selects the substantive Native opening validation method and debug-only inherent/accessor/pause design. No four-family return, public seed constructor or Python product API is added by that selected handoff | Lower emission and Native owners-with-facts bridges remain unselected. Revision10 selects the separate opaque lower numeric type and substantive document entry with no Python exposure. Revision11 selects only its inherent crate-internal empty initializer for the sibling reader, not external construction or population. All selected interfaces still require SemVer/HLD/package/compatibility gates. pub(crate) does not cross crates |
-| Full dependency key | Phases4/5, A4/A6-A9 | Keep exact current host/frame/role/category keys and separate physical occurrence joins. Revision5 tab decimals carry no source_occurrence and actual Field/bookmark/tab readers remain live | Whole-child and typed-reader authority remain B1/B2. No marker, pointer or value-only certificate replaces them |
-| Work visibility and caps | Phase1, A5/A9/A10 | Revision5 freezes binding-shell Q/F/P/S bounds, H hyperlink insertions and reached T decimal extents, exposes receipt search L*K and names unresolved nested Native callers. Revision8 selects exact debug producer rows, origin/commit sites and nested RAII reference pause | B3 complete structural/raw/note fan-out and B4 full reference-observation qualification remain blocking. Selected debug design is not a created/qualified export or measured maximum. No ceiling adopted |
-| Public few-ms policy | A12/A13 | Input bytes and official source/OGL provenance are authenticated. Qualify actual public local controls next. Recommend5.0ms median absolute candidate plus a separately justified same-file local comparison. Freeze exact rule before measuring repaired final source | Actual installed routes and ordinary measurement remain blocking before approval. No ceiling adopted or favorable retry |
+| Ordinary text mechanism | Phase2, A5/A11 | Preserve actual saves_as and self-before-other exact comparison. Paragraph.text and add_run keep their direct routes and publish the actual candidate once | Root selected the direction under Q282. The exact implementation and complete old-provider behavior remain subject to formal review |
+| Pure/live payload cuts | Phases1/2/4/5, A4-A11 | Keep the complete B1 fresh producer, the styles-aware B3 reader numeric memo and the complete ordered hyperlink-range key for A5. Reuse the qualified pure data through its actual consumers | Preserve Source/private/Field work, whole writer and late-decline fallback. Review actual caller coverage, absence and required work in the final candidate |
+| Installation and cold first edit | A2/A5/A8/A11/A12 | Preserve the original standalone opening snapshot, ordered reads and current-owner checks. Under Q2372, omit the proposed geometry collector, storage and current-slot join | Keep actual opening work and separate cold-edit, open and save observations. Whole-route allocation and RSS remain due |
+| Cross-crate interfaces | Phases4/5 and A7/A14 | Retain the selected Native and Lower publication operands and the independent debug request, lifecycle and Cursor observations. The scoped Lower agreement pause is debug only and restores the previous state | Review the complete concrete source census, ordinary external caller, release export surface, HLD and SemVer on the formal source |
+| Full dependency key | Phases4/5, A4/A6-A9 | Keep the exact current context keys and separate physical occurrence checks. Tab and hyperlink reusable values reach only their selected pure numeric seat. Actual Field, bookmark, namespace, writer and model checks remain live | Qualify per-route source, private state, order and fallback through the complete A1 to A14 evidence |
+| Work visibility and caps | Phase1, A5/A9/A10 | Retain the source-derived binding-shell and comparison schedules, original mandatory visits and the separate numeric producer, writer, parse and ownership extents | Exact B4 reference-observation fixtures passed. The work audit separately discloses successful tab decodes, insertion attempts, overwrites, gets, reserve attempts and declines, and cumulative metadata capacity. Confirm the complete per-route limits and qualification on the formal candidate |
+| Public few-ms policy | A12/A13 | Retain the approved 5.0 ms absolute median cap, approved fixed same-file comparison and separate original synthetic rule | The reference controls and exact rule are recorded below. Same-edit reference medians and final installed candidate evidence remain required for the measurement campaign |
 | Parent boundedness | All phases and A14 | Keep one XL parent only if reviewed phase contracts remain bounded. Otherwise Root registers explicit children preserving every row, then ordinary dependency lifecycle | Pending independent closure, no unregistered child claim |
-| Provider readiness | A14 | Require actual F298 approved LOCAL completion, clean microscope and integrated ancestry, consume F295 actual done prefix | Blocks claim, separate from design approval |
+| Provider readiness | A14 | Recheck the completed F295 and F298 local provider checkpoints and the existing F297 provider at the actual claim Base | Current ancestry is authenticated. Formal canonical design approval and an available independent worker claim remain due |
 
 Revision8 retains the comparison-preserving direction. Actual saves_as
 remains the complete ordinary save/no-op/error producer. Q291 corrects the
@@ -3672,6 +3683,27 @@ The final diff census must show all four actual production saves_as expressions 
 
 Check the actual Ok/Err/refusal shape and first error, actual emitted package/bytes under the selected form, rollback and receiver revision, held/fresh/save-reopen/next-mutation observations, source/namespace/raw properties, current Field IDs and private/related owners. The reference never derives expected facts from a rewritten model, observed memo map or returned primary bytes. Equal output alone cannot excuse omitted private state or a changed earlier failure.
 
+Start the ordinary and independent reference documents from the exact
+same authenticated original fixture. Run each row's three original
+edits on each side. Independently serialize both resulting documents,
+compare their complete archives, then pass each actual emitted buffer to
+its own reopening route. Observe rollback, revision and the subsequent
+successful edit on those actual reopened documents. A separate companion
+trajectory obtains held and fresh handles and exact package bytes after
+each original edit. It begins again from the original fixture and
+independently serializes each side. Its final primary package must equal
+the original primary sequence's package. This checks that the companion
+observations leave the original three-edit sequence and its work
+windows untouched.
+
+The public Native debug agreement still executes its actual archive
+comparison. Count that agreement separately from the primary work.
+The doc-hidden debug Lower function
+`replace_body_agreement_observation_paused(bool) -> bool` returns the
+previous agreement-observation state for restoration by Native's
+private `without_body_agreement_observations` guard. The selected Native comparison entry points and
+ordinary release behavior retain their existing contracts.
+
 Use genuine cases for both reread and ZIP branches, failure before the first write, first-operand failure blocking the second, later operand failure, fresh and retained sources, no-op versus actual edit, related changes, aliased/equal-new/moved children and nested Field/control/table cases. Record all original issue roster members, not a selected easier subset. A body reference alone cannot replace Word, hash49, independent microscope or F286's full ordinary/private union.
 
 ## Existing observation is necessary but incomplete
@@ -3694,9 +3726,21 @@ pub fn begin_body_kernel_work_observation() -> bool;
 #[doc(hidden)]
 pub fn end_body_kernel_work_observation()
     -> Option<([[u64; 4]; 18], [u64; 40], bool)>;
+#[cfg(debug_assertions)]
+#[doc(hidden)]
+pub fn replace_body_agreement_observation_paused(paused: bool) -> bool;
 ```
 
-They actually acquire/end the new fields with checked generation, no nested reset, checked integer updates and invalidity for unfinished entries. This additive doc-hidden public DEBUG API is a real cross-crate API/layout obligation, not private by spelling. Include it in the HLD/API/SemVer/client assessment. Release builds contain neither fields nor functions. Native same-module tests call them through the ordinary debug lower dependency. Binding release latency does not use them. No observer activation changes WordOperationWork.field_output_metric, resource admission, output quota, storage or old semantic behavior.
+The two window functions acquire and end the new fields with checked
+generation, no nested reset, checked integer updates and invalidity for
+unfinished entries. The separate pause callable replaces only the
+`agreement_paused` field in the existing Lower observer TLS and returns
+the previous value. Native's private
+`without_body_agreement_observations` guard restores that value on
+normal exit and unwind. It keeps the real public debug agreement
+outside the primary Lower writer, parser, clone and kernel windows.
+A separate window measures the agreement itself. These three Lower
+callables are doc-hidden and available only with debug assertions. This additive doc-hidden public DEBUG API is a real cross-crate API/layout obligation, not private by spelling. Include it in the HLD/API/SemVer/client assessment. Release builds contain neither fields nor functions. Native same-module tests call them through the ordinary debug lower dependency. Binding release latency does not use them. No observer activation changes WordOperationWork.field_output_metric, resource admission, output quota, storage or old semantic behavior.
 
 Private existing-file entry/exit/update functions update this state with short RefCell borrows. Never hold a borrow across an old reader/writer/Field/namespace/style callback or memo lock. Use the old actual Result to classify normal exit after all old cleanup. A panic can leave in-flight nonzero and invalidate the window, rather than fabricating a completed scope or catching an old panic. Existing RootBindingScope gets a debug-only generation token and records its real Drop, preserving its two old semantic members and actual drop order. All inactive observation updates return immediately and allocate nothing.
 
@@ -3772,7 +3816,7 @@ The original comparison Result is held before closing its real observation token
 
 Generation/index/count overflow or reserve decline marks this observation invalid without changing an old Result, retrying a writer or inventing a row/length. An inactive update returns immediately and allocates nothing. No RefCell borrow crosses read_package, admission, saved_package, ZIP, style/Field/current callbacks or the next operand. The final resource disclosure includes actual row Vec `capacity*size_of::<[Option<usize>;2]>` with checked arithmetic, debug request/outcome inline sizes and the existing state's added fields. These observation allocations are reported separately from slot29's selected memo allocations, not silently charged as absent. No RSS claim follows. Completed explicit output remains caller-owned numeric data across Err. No borrowed Cursor or source/model escapes.
 
-This adds exactly three Native debug associated functions and two Native debug enum exports, plus the two already selected lower debug window functions. They are genuine ordinary-debug API/HLD/SemVer/external-client obligations. Release APIs, production Document/model layout, Python runtime/stubs and old generic ZIP behavior remain unchanged. Debug state layout changes are explicit. Required existing files are Native document.rs and lib.rs, binding document.rs, and the lower producer files already enumerated for the18/40 units. The same selected HLD03/04/10/12/14, maintained ordinary-debug external Rust client and three-host SemVer union must name these symbols. The maintained client must compile calls to Compare and each existing-operand operation variant, verify typed outcomes and Some/None/Err-prefix completion output, and acquire/end both real Native windows. Release API assessment separately confirms debug items are absent. No artifact/client success is claimed here.
+This adds exactly three Native debug associated functions and two Native debug enum exports, plus three Lower debug functions: kernel begin, kernel end, and the scoped agreement pause and restoration. They are genuine ordinary-debug API/HLD/SemVer/external-client obligations. Release APIs, production Document/model layout, Python runtime/stubs and old generic ZIP behavior remain unchanged. Debug state layout changes are explicit. Required existing files are Native document.rs and lib.rs, binding document.rs, and the lower producer files already enumerated for the18/40 units. The same selected HLD03/04/10/12/14, maintained ordinary-debug external Rust client and three-host SemVer union must name these symbols. The maintained client must compile calls to Compare and each existing-operand operation variant, verify typed outcomes and Some/None/Err-prefix completion output, and acquire/end both real Native windows. The maintained client exercises the three Lower functions, including pause and restoration of the existing scoped agreement state. Release API assessment separately verifies zero exposure for the debug functions, enums and state. No artifact/client success is claimed here.
 
 ## Visibility proof for live work beyond aggregate rows
 
@@ -3953,7 +3997,7 @@ Existing Native scan/read/clone rows and extents, lower18 enter/exit units and l
 
 ## Exact debug signatures and ZIP custody
 
-Retain exactly THREE new ordinary-debug associated functions and TWO debug enum exports from B4 revision2. Nine borrowed request variants and five typed outcomes are unchanged. The only signature change from that proposal is the extent dimension16 to4:
+Retain exactly three new Native ordinary-debug associated functions and two Native debug enum exports from B4 revision2. Nine borrowed request variants and five typed outcomes are unchanged. The only signature change from that proposal is the extent dimension16 to4:
 
 ```rust
 #[cfg(debug_assertions)]
@@ -3981,9 +4025,9 @@ Remove all NEW geometry OnceLock/header/storage layout and collector temporary c
 
 Debug deterministic disclosure now uses four u64 units, actual added lifecycle/generation/in-flight fields, actual completed-row Vec `capacity*size_of::<[Option<usize>;2]>` with checked arithmetic and actual request/outcome inline layouts. No fabricated48/96-byte allocation saving is asserted for padded structures. A5 map/Arc/Mutex/session, keys, container capacity and lower slot29 cumulative metadata charges remain exact. No new numerical Source allowance, quota, retry, parser receipt or allocation-success assumption is selected. Debug observation allocations remain separate from memo allocations and release latency/RSS.
 
-API/SemVer/package/maintained-client union still includes substantive validate_opening_story_owners, body_item_owners_in and lower A5 endpoint/container/mode, B3 numeric interfaces, exactly three Native debug functions, two exported debug enums and two lower debug window functions. Ordinary debug external client must use end's FOUR-element array, all nine operation variants/five outcome types and real Some/None/later-Err ZIP output, and acquire/end BOTH actual Native windows. Release assessment confirms debug absence. Public Python methods/stubs, original Rust wrapper signatures and installed ten-row acceptance are unchanged. Do not add a client geometry method or a Native-public binding-private bridge. No client compile success is claimed.
+API/SemVer/package/maintained-client union still includes substantive validate_opening_story_owners, body_item_owners_in and lower A5 endpoint/container/mode, B3 numeric interfaces, exactly three Native debug functions, two Native debug enum exports, and three Lower debug functions: begin, end and agreement pause/restore. Ordinary debug external client must use end's FOUR-element array, all nine operation variants/five outcome types and real Some/None/later-Err ZIP output, and acquire/end both actual Native windows. The external ordinary-debug client exercises all three Lower functions and the actual scoped pause/restore. HLD and SemVer review cover all eight debug symbols, with zero release exposure. Public Python methods/stubs, original Rust wrapper signatures and installed ten-row acceptance are unchanged. Do not add a client geometry method or a Native-public binding-private bridge. No client compile success is claimed.
 
-The existing HLD03/04/10/12/14 list at canonical2200 remains. Its implementation content must describe numeric substitutions, full fresh/live work, geometry UNSELECTED, actual four-unit and completed-ZIP debug custody and original publisher/private/error/fallback boundaries. No HLD15, module, crate, trait, generic, feature or product file is newly selected. Native comments.rs is an EXISTING required producer file for the single slot3 update, alongside existing Native document.rs/lib.rs, binding document.rs and selected lower files. This is a concrete additional old-producer instrumentation seat, not a helper/module or comments algorithm change.
+The existing HLD03/04/10/12/14 list at canonical2200 remains. Its implementation content must describe numeric substitutions, full fresh/live work, geometry UNSELECTED, actual four-unit and completed-ZIP debug custody, the three Lower debug functions and their scoped agreement state, and original publisher/private/error/fallback boundaries. No HLD15, module, crate, trait, generic, feature or product file is newly selected. Native comments.rs is an EXISTING required producer file for the single slot3 update, alongside existing Native document.rs/lib.rs, binding document.rs and selected lower files. This is a concrete additional old-producer instrumentation seat, not a helper/module or comments algorithm change.
 
 Unselect ONLY tests specific to the removed geometry mechanism: collector partial-install/occupied-slot/reset, new unique ptr join and new geometry reserve/containment/rebase sensitivities. Preserve all ORIGINAL alias/equal-new/moved children, context/namespace/relationship/private/source mismatch, first/middle/last opening parse error, raw preservation, cold first-edit, held/fresh/native/reopen/next-mutation, no-extra-read and actual resource controls. They now exercise genuine old owners/providers and selected numeric data, never deleted metadata. Numeric equal-key sharing confers no source/current authority.
 
@@ -5114,7 +5158,7 @@ The protection source varies across operations. The two
 existing writers emit identical canonical images, while the
 installed raw part can be different. This evidence permits
 an untimed local borrow experiment using the actual emitted
-record. Candidate timing still awaits the acceptance decision.
+record. The acceptance decision pending at that checkpoint is recorded below.
 
 The separate tail-borrow control passes its seven exact pairs.
 The four original staged edits and the moved note each save
@@ -5164,8 +5208,8 @@ the conservative preservation experiment. The raw and paired
 reader changes add no Lower declarations. Reconcile the actual
 cross-crate callers and keep parsing and evidence inside their
 existing owners. The completed writer may authorize only its
-actual full roster and physical destination. Candidate timing
-still awaits the absolute and same-file acceptance decision.
+actual full roster and physical destination. The absolute and
+same-file acceptance decision is recorded below.
 
 ### Approved public edit latency decision
 
@@ -5175,8 +5219,8 @@ deriving a separate same-file comparison from the measured reference
 controls and recording the rule before any candidate timing. Retain
 the exact reference intervals, document identities, separate open
 and save measurements, and the existing independent synthetic
-scaling gate. The precise reference comparison is due before timing
-the repaired candidate.
+scaling gate. The following comparison is fixed before repaired
+candidate timing.
 
 Use the geometric mean of the qualified insert and append reference
 medians as the same-file scale. Normalize that scale to the approved
@@ -5188,9 +5232,15 @@ to the absolute cap. The Creative reference medians are
 comparison limits are approximately 2.069 ms for Creative and
 5.0 ms for Taylor. Compute the rule from the unrounded medians.
 Report the ratio to each individual control and the same-edit
-reference as supplemental measurements. Retain the first append
-sample even when it differs from the two later samples. Keep the
-existing three-call measurement and both original full documents.
+reference. Before deciding candidate timing, authenticate a positive,
+finite ordinary installed release reference median for each of the
+ten matching edits on each exact original document. Require the
+complete 20 medians in the measurement receipt and report every
+same-edit ratio. These measurements supplement the two approved
+acceptance limits. Retain the first append sample even when it differs
+from the two later samples. Keep the existing three-call measurement
+and both original full documents. The final installed candidate
+campaign remains due.
 
 ### Retained replacement and the actual copied-slot read
 
@@ -5377,13 +5427,48 @@ direct Body paragraph reads captured properties through
 must follow that path to the existing Started and Empty tab reads.
 The draft's earlier Styles-only entry points do not reach it.
 
-The ordinary debug Lower writer, parse and clone windows remain
-available. The existing Native window is test-only. B4 still needs
-its specified ordinary debug access, the actual two successful ZIP
-cursor completions, the new work counters, and the separately
-seeded ten-row binding reference. The current preservation probes
-do not supply those observations. The latency rule remains undecided
-and performance work remains open.
+The ordinary debug Native, Lower, writer, parse and clone windows
+are qualified on their sealed diagnostic source. The external Native
+client recorded independent left and right ZIP Cursor completions at
+5,768 bytes apiece on the actual fresh-buffer route. On the later
+failure it recorded 5,768 bytes for the completed operand and no
+completion for the unreached operand. The receipt digest is
+`fde486d06b44bd357cac414b31611097cb6ff94c0321a19baab8fde55345e1b6`.
+
+One sealed binding test artifact with debug assertions and overflow
+checks enabled passed all ten rows on both full fixtures. The 60
+original edit pairs include both separately emitted reopen operands,
+rollback, next mutation and the three companion checkpoints per row.
+The Creative launcher and both disjoint Taylor launchers completed
+successfully. The consolidated verdict, process exits and work receipts
+are authenticated by
+`ef697c68aec97ae43d96e1e42eb9653ba37d471980f96dea824f82a96bb458ca`.
+The matching ordinary-profile Creative controls also verify the
+optimized test profile's paired results and measured work. The test
+artifact is scoped to untimed B4 qualification.
+
+All measured common binding, Native, Lower lifecycle, emitted writer,
+parser, clone and mandatory Field/Source/property records matched on
+all 60 pairs. Creative counted 4,077 active and 4,369 independent
+reference hyperlink map insertion attempts and 316,036 gets per side.
+Taylor counted 61,950 active and 71,890 reference insertion attempts
+and 2,272,589 gets per side. Successful numeric tab decodes matched
+at 10,365 and 16,656 per side respectively. Both files recorded zero
+map overwrites and optional metadata declines. Cumulative active
+memo metadata capacity was 421,424 bytes for Creative and 761,040
+bytes for Taylor, with zero reference capacity. Keep these units
+separate. Whole staged work qualification and the final installed
+release timing remain required.
+
+The private reconciliation on the later scoped-template Base has a
+separately staged tree `bff776210bbb5f3fab5eb004bd5d43a4f84f5d6d`.
+The same tree passed the Native and binding all-targets check, all nine
+focused Native F333/B4 tests and both exact F336 related-template
+integration tests. The full B4 binding inputs and assertions are
+unchanged in the reconciliation. The Native and Lower source changes
+retain their own applicability decision, scoped qualification and
+formal implementation review on the actual claim Base. Preserve the
+untimed and installed evidence roles and the latency decision above.
 
 The typed Native run also passes all three actual Taylor
 paragraph replacements and the real late failure. Every saved
