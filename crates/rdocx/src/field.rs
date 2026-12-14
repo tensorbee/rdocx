@@ -46,8 +46,9 @@ pub use rdocx_oxml::text::{
 };
 
 use crate::document::{
-    DocumentIdentifiers, FragmentConflictPolicy, FragmentImportCaller, StoryKind,
-    prepare_physical_story_projection, uniquify_drawing_ids_in_xml,
+    DocumentIdentifiers, FragmentConflictPolicy, FragmentImportCaller, NativeProducerFailure,
+    NativeProducerResult, ScopedNoteReadCompletion, StoryKind, prepare_physical_story_projection,
+    uniquify_drawing_ids_in_xml,
 };
 use crate::{Document, Error, Result, style};
 
@@ -5825,6 +5826,7 @@ fn import_rich_fragment(
         None,
     )
     .map(|imported| imported.typed)
+    .map_err(NativeProducerFailure::into_ordinary)
 }
 
 pub(crate) fn import_document_fragment_content(
@@ -5842,7 +5844,7 @@ pub(crate) fn import_document_fragment_content(
     )>,
     template_decode: Option<(&[u8], crate::template::TemplateCommentSelection<'_>)>,
     capture: Option<&rdocx_oxml::document::ParseCaptureWork<'_>>,
-) -> Result<(
+) -> NativeProducerResult<(
     FragmentXml,
     Option<Arc<rdocx_oxml::document::ScopedWordSource>>,
 )> {
@@ -5879,7 +5881,7 @@ fn apply_fragment_xml_edits(
     operation: Option<&mut rdocx_oxml::document::ScopedWordOperation<'_>>,
     mut edits: Vec<FieldSourceEdit>,
     form_names: Option<&mut rdocx_oxml::document::ScopedLegacyFormNames>,
-) -> Result<()> {
+) -> NativeProducerResult<()> {
     if edits.is_empty() {
         return Ok(());
     }
@@ -5891,7 +5893,7 @@ fn apply_fragment_xml_edits(
         let mut at = 0;
         for edit in &edits {
             if edit.start < at || edit.start > edit.end || edit.end > parent.as_bytes().len() {
-                return Err(Error::Other("invalid fragment source edit ranges".into()));
+                return Err(Error::Other("invalid fragment source edit ranges".into()).into());
             }
             pieces.push((Some(parent.as_ref()), at..edit.start, &[][..]));
             pieces.push((None, 0..0, edit.replacement.as_slice()));
@@ -5910,7 +5912,9 @@ fn apply_fragment_xml_edits(
             Some(observed) => {
                 operation.compose_legacy_form_value_edits(parent, &pieces, observed)?
             }
-            None => operation.compose_sources(&pieces)?,
+            None => NativeProducerFailure::lower(
+                operation.compose_sources_with_retained_note_fields(&pieces, None),
+            )?,
         };
         #[cfg(test)]
         note_f380_suffix_work(|work| work.source_completed[0] += 1);
@@ -5919,7 +5923,8 @@ fn apply_fragment_xml_edits(
             work.source_attempts[1] += 1;
             work.source_input_bytes[1] += updated.as_bytes().len();
         });
-        let retained = operation.repeat_source(&updated)?;
+        let retained =
+            NativeProducerFailure::lower(operation.repeat_source_with_work_outcome(&updated))?;
         #[cfg(test)]
         note_f380_suffix_work(|work| work.source_completed[1] += 1);
         #[cfg(test)]
@@ -5927,7 +5932,7 @@ fn apply_fragment_xml_edits(
             work.source_attempts[2] += 1;
             work.source_input_bytes[2] += retained.as_bytes().len();
         });
-        *xml = operation.finish_source(retained)?;
+        *xml = NativeProducerFailure::lower(operation.finish_source_with_work_outcome(retained))?;
         #[cfg(test)]
         note_f380_suffix_work(|work| work.source_completed[2] += 1);
         *source = Some(Arc::new(updated));
@@ -5961,7 +5966,7 @@ fn edit_fragment_xml(
     operation: Option<&mut rdocx_oxml::document::ScopedWordOperation<'_>>,
     edits: Vec<FieldSourceEdit>,
     form_names: Option<&mut rdocx_oxml::document::ScopedLegacyFormNames>,
-) -> Result<()> {
+) -> NativeProducerResult<()> {
     if edits.is_empty() {
         return Ok(());
     }
@@ -6462,7 +6467,7 @@ fn import_fragment_content_with_state(
     )>,
     template_decode: Option<(&[u8], crate::template::TemplateCommentSelection<'_>)>,
     capture: Option<&rdocx_oxml::document::ParseCaptureWork<'_>>,
-) -> Result<ImportedFragmentContent> {
+) -> NativeProducerResult<ImportedFragmentContent> {
     let read_comments = |xml: &[u8]| match capture {
         Some(work) => CT_Comments::from_xml_with_body_work(xml, work),
         None => CT_Comments::from_xml(xml),
@@ -6474,18 +6479,23 @@ fn import_fragment_content_with_state(
     let mut fragment_sources = None;
     let mut modern_originals = BTreeMap::new();
     let mut main_read_identity = None;
+    let mut note_read = ScopedNoteReadCompletion::default();
     let mut fragment = if let Some((evaluation, input)) = template.as_mut() {
         let package = OpcPackage::from_reader(std::io::Cursor::new(bytes))?;
-        Document::from_opened_package(
+        let opened = Document::from_scoped_fragment(
             package,
-            true,
-            Some(crate::document::ScopedDocumentRead {
+            crate::document::ScopedDocumentRead {
                 operation: &mut evaluation.operation,
                 source: input.main.as_ref(),
                 related: Some(&input.related),
                 read_identity: Some(&mut main_read_identity),
-            }),
-        )
+                note_read_output: Some(&mut note_read),
+            },
+        );
+        evaluation
+            .sources
+            .observe_note_read_metadata(&mut note_read);
+        opened
     } else {
         match capture {
             Some(work) => Document::from_bytes_with_limits_in(
@@ -6495,8 +6505,14 @@ fn import_fragment_content_with_state(
             ),
             None => Document::from_bytes(bytes),
         }
+        .map_err(NativeProducerFailure::from)
     }
-    .map_err(|error| Error::Other(format!("invalid document fragment: {error}")))?;
+    .map_err(|failure| match failure {
+        NativeProducerFailure::Ordinary(error) => {
+            Error::Other(format!("invalid document fragment: {error}")).into()
+        }
+        NativeProducerFailure::NormalizedWork(_) => failure,
+    })?;
     let comment_selection = template_decode
         .filter(|(expected, _)| std::ptr::eq(*expected, bytes))
         .map(|(_, selection)| selection);
@@ -6504,20 +6520,24 @@ fn import_fragment_content_with_state(
         .as_ref()
         .and_then(|_| fragment.package.get_part_shared(&fragment.doc_part_name))
         .map(Arc::downgrade);
-    if let Some((_, input)) = template.as_mut() {
+    if let Some((evaluation, input)) = template.as_mut() {
         modern_originals = std::mem::take(&mut input.modern_originals);
         let input = crate::document::TemplateFragmentSources {
+            original_note_part: input.original_note_part.take(),
             modern_originals: BTreeMap::new(),
             main: Arc::clone(&input.main),
             main_read_identity: main_read_identity.take(),
             related: std::mem::take(&mut input.related),
         };
-        fragment_sources = Some(crate::document::TemplateMainSources::from_fragment_read(
+        let mut sources = crate::document::TemplateMainSources::from_fragment_read(
             &fragment.package,
             &fragment.doc_part_name,
             &fragment.footnotes,
             input,
-        ));
+            note_read,
+        );
+        evaluation.sources.merge_producer_metadata(&mut sources);
+        fragment_sources = Some(sources);
     }
     let mut fragment_xml_source = template.as_ref().map(|(_, input)| Arc::clone(&input.main));
     let mut fragment_xml = FragmentXml::Owned(if template.is_none() {
@@ -6530,13 +6550,16 @@ fn import_fragment_content_with_state(
         Vec::new()
     });
     if let Some((evaluation, _)) = template.as_mut() {
-        fragment.prepare_staged_template_package(
+        let sources = fragment_sources
+            .as_mut()
+            .expect("actual fragment reader companions");
+        let prepared = fragment.prepare_staged_template_package(
             &mut evaluation.operation,
             &mut evaluation.lineage,
-            fragment_sources
-                .as_mut()
-                .expect("actual fragment reader companions"),
-        )?;
+            sources,
+        );
+        evaluation.sources.merge_producer_metadata(sources);
+        prepared?;
     } else {
         fragment.prepare_staged_package_in(None, None, false, capture)?;
     }
@@ -6560,7 +6583,11 @@ fn import_fragment_content_with_state(
                 .expect("actual authoritative fragment input"),
         )? {
             LegacyBodyFragmentCopy::Ordinary(retained) => {
-                fragment_xml = FragmentXml::Owned(evaluation.operation.finish_source(retained)?);
+                fragment_xml = FragmentXml::Owned(NativeProducerFailure::lower(
+                    evaluation
+                        .operation
+                        .finish_source_with_work_outcome(retained),
+                )?);
             }
             LegacyBodyFragmentCopy::Paid { bytes, source } => {
                 fragment_xml = FragmentXml::Shared(bytes);
@@ -6621,7 +6648,7 @@ fn import_fragment_content_with_state(
             sources: fragment_sources.as_mut().expect("fragment reader writer"),
         };
         let source = writer.document_source(&fragment.document)?;
-        writer.operation.finish_source(source)?
+        NativeProducerFailure::lower(writer.operation.finish_source_with_work_outcome(source))?
     } else {
         (match capture {
             Some(work) => fragment.document.to_xml_with_body_work(work),
@@ -6794,7 +6821,8 @@ fn import_fragment_content_with_state(
             if !allow_external_relationships {
                 return Err(Error::Other(
                     "rich mail merge fragment has a non-internal relationship".to_owned(),
-                ));
+                )
+                .into());
             }
             external_imports.push((
                 true,
@@ -6878,7 +6906,8 @@ fn import_fragment_content_with_state(
                 if !allow_external_relationships {
                     return Err(Error::Other(
                         "rich mail merge fragment has a non-internal relationship".to_owned(),
-                    ));
+                    )
+                    .into());
                 }
                 external_imports.push((
                     false,
@@ -6923,19 +6952,25 @@ fn import_fragment_content_with_state(
         if !seen_notes.insert((kind, old_id)) {
             continue;
         }
-        let (source_part, note_xml, note_source) = fragment.fragment_note_dependency_in(
+        let selected = fragment.fragment_note_dependency_in(
             kind,
             old_id,
             template.as_mut().map(|(evaluation, _)| {
                 (
                     &mut evaluation.operation,
                     fragment_sources
-                        .as_ref()
+                        .as_mut()
                         .expect("actual fragment note sources"),
                 )
             }),
             capture,
-        )?;
+        );
+        if let (Some((evaluation, _)), Some(sources)) =
+            (template.as_mut(), fragment_sources.as_mut())
+        {
+            evaluation.sources.merge_producer_metadata(sources);
+        }
+        let (source_part, note_xml, note_source) = selected?;
         for store_item_id in fragment_store_item_ids(&note_xml)? {
             let source_item_part = crate::content_control::resolve_custom_xml_part(
                 &fragment.package,
@@ -6971,7 +7006,9 @@ fn import_fragment_content_with_state(
                     ))
                 })?;
             if let Some(source) = writer.take_related_source(&destination_note_part, bytes)? {
-                let notes = writer.operation.source_notes(&source)?;
+                let notes = NativeProducerFailure::lower(
+                    writer.operation.source_notes_with_work_outcome(&source),
+                )?;
                 writer
                     .sources
                     .put_related_source(&destination_note_part, bytes, source);
@@ -6995,7 +7032,9 @@ fn import_fragment_content_with_state(
                 .as_ref()
                 .and_then(|sources| sources.related_source(&source_part, source_bytes))
         {
-            evaluation.operation.source_notes(source)?
+            NativeProducerFailure::lower(
+                evaluation.operation.source_notes_with_work_outcome(source),
+            )?
         } else {
             read_notes(source_bytes)?
         };
@@ -7075,7 +7114,8 @@ fn import_fragment_content_with_state(
                 if !allow_external_relationships {
                     return Err(Error::Other(
                         "rich mail merge fragment has a non-internal relationship".to_owned(),
-                    ));
+                    )
+                    .into());
                 }
                 note_external_imports.push((
                     destination_note_part.clone(),
@@ -7194,7 +7234,7 @@ fn import_fragment_content_with_state(
             _ => {
                 return Err(Error::Other(format!(
                     "document fragment custom XML store {store_item_id} is ambiguous in the destination"
-                )));
+                )).into());
             }
         }
     }
@@ -7236,7 +7276,8 @@ fn import_fragment_content_with_state(
     {
         return Err(Error::Other(
             "rich mail merge fragment has a non-internal relationship".to_owned(),
-        ));
+        )
+        .into());
     }
 
     // Under template repeat, every bookmark name the selected content and the
@@ -7304,6 +7345,7 @@ fn import_fragment_content_with_state(
     let mut copied_stories = Vec::new();
     let mut story_producer_parts = HashMap::new();
     let mut imported_story_parents = Vec::new();
+    let mut first_related_field_copies = HashMap::new();
     for (selected_owner, destination_owner, relationship_id, relationship, source_part) in imports {
         // A header or footer copied under a fresh name, not an equivalent part
         // the destination already held, receives fresh identities below.
@@ -7312,13 +7354,34 @@ fn import_fragment_content_with_state(
             && part_map
                 .get(&source_part)
                 .is_some_and(|part| document.package.get_part(part).is_none());
+        let retained = if selected_owner
+            && fresh_story
+            && let Some((evaluation, _)) = template.as_mut()
+            && let Some(storage) = fragment.package.get_part_shared(&source_part)
+            && let Some(parent) = fragment_sources
+                .as_ref()
+                .and_then(|sources| sources.related_source(&source_part, storage))
+        {
+            copy_scoped_template_related_part(evaluation, &source_part, parent)?
+        } else {
+            None
+        };
         let destination_part = copy_fragment_part(
             &fragment.package,
             document,
             &source_part,
             &part_map,
             &mut copied,
+            retained.as_ref().map(|(bytes, _)| Arc::clone(bytes)),
         )?;
+        if let Some((bytes, source)) = retained
+            && let Some((evaluation, _)) = template.as_mut()
+        {
+            evaluation
+                .sources
+                .put_related_source(&destination_part, &bytes, Arc::clone(&source));
+            first_related_field_copies.insert(destination_part.clone(), source);
+        }
         if fresh_story {
             // Template repeat binds a copied header or footer to the program
             // of the part it was copied from. Other callers discard the list.
@@ -7381,6 +7444,7 @@ fn import_fragment_content_with_state(
             &source_part,
             &part_map,
             &mut copied,
+            None,
         )?;
         let new_id = document.add_relative_internal_relationship_checked(
             &destination_owner,
@@ -7507,7 +7571,7 @@ fn import_fragment_content_with_state(
             fragment_sources
                 .as_mut()
                 .expect("fragment read state")
-                .read_document(
+                .read_document_with_producer_outcome(
                     &mut evaluation.operation,
                     Arc::clone(source),
                     true,
@@ -7657,8 +7721,15 @@ fn import_fragment_content_with_state(
                     .expect("fragment canonical writer"),
             };
             let source = Arc::new(writer.document_source(&fragment.document)?);
-            let retained = writer.operation.repeat_source(&source)?;
-            (writer.operation.finish_source(retained)?, Some(source))
+            let retained = NativeProducerFailure::lower(
+                writer.operation.repeat_source_with_work_outcome(&source),
+            )?;
+            (
+                NativeProducerFailure::lower(
+                    writer.operation.finish_source_with_work_outcome(retained),
+                )?,
+                Some(source),
+            )
         } else {
             (
                 (match capture {
@@ -7684,7 +7755,12 @@ fn import_fragment_content_with_state(
                     fragment_sources
                         .as_mut()
                         .expect("fragment canonical read")
-                        .read_document(&mut evaluation.operation, source, true, None)?,
+                        .read_document_with_producer_outcome(
+                            &mut evaluation.operation,
+                            source,
+                            true,
+                            None,
+                        )?,
                 )?
             } else {
                 crate::document::DocumentModel::unproved(
@@ -7706,11 +7782,15 @@ fn import_fragment_content_with_state(
         }
         remap.comment_ids = comment_ids.clone();
         let mut identity_edits = Vec::new();
-        let patched = unwrap_fragment_companion(&patch_body_identity_attributes(
-            &wrapped,
-            &remap,
-            Some(&mut identity_edits),
-        )?);
+        let patched =
+            unwrap_fragment_companion(&if first_related_field_copies.contains_key(part.as_str()) {
+                let edits =
+                    body_identity_edit_plan(&wrapped, &remap, ReferenceIdentityEdits::Physical)?
+                        .into_merged();
+                apply_body_identity_edits_to_copy(&wrapped, edits, Some(&mut identity_edits))
+            } else {
+                patch_body_identity_attributes(&wrapped, &remap, Some(&mut identity_edits))?
+            });
         let input_len =
             wrapped.len() - FRAGMENT_COMPANION_OPEN.len() - FRAGMENT_COMPANION_CLOSE.len();
         let identity_edits = identity_edits
@@ -7724,7 +7804,12 @@ fn import_fragment_content_with_state(
             })
             .collect::<Option<Vec<_>>>();
         recipe = recipe.zip(identity_edits).map(|(mut recipe, edits)| {
-            recipe.push(FragmentStoryEditBatch { input_len, edits });
+            recipe.push(FragmentStoryEditBatch {
+                input_len,
+                edits,
+                reference_names: (!remap.bookmark_names.is_empty())
+                    .then(|| remap.bookmark_names.clone()),
+            });
             recipe
         });
         let mut note_edits = Vec::new();
@@ -7732,6 +7817,7 @@ fn import_fragment_content_with_state(
         let patched = patch_fragment_note_ids(&patched, &note_id_maps, Some(&mut note_edits))?;
         if let Some(recipe) = &mut recipe {
             recipe.push(FragmentStoryEditBatch {
+                reference_names: None,
                 input_len,
                 edits: note_edits,
             });
@@ -7740,6 +7826,7 @@ fn import_fragment_content_with_state(
             fragment_marker_id_edits_and_maps(document, &patched, None)?;
         if let Some(recipe) = &mut recipe {
             recipe.push(FragmentStoryEditBatch {
+                reference_names: None,
                 input_len: patched.len(),
                 edits: marker_edits.clone(),
             });
@@ -7838,7 +7925,7 @@ fn import_fragment_content_with_state(
             fragment_sources
                 .as_mut()
                 .expect("fragment read state")
-                .read_document(
+                .read_document_with_producer_outcome(
                     &mut evaluation.operation,
                     Arc::clone(source),
                     true,
@@ -8142,7 +8229,9 @@ fn import_fragment_content_with_state(
                 if let Some(source) =
                     writer.take_related_source(&destination_part, current_storage)?
                 {
-                    let notes = writer.operation.source_notes(&source)?;
+                    let notes = NativeProducerFailure::lower(
+                        writer.operation.source_notes_with_work_outcome(&source),
+                    )?;
                     writer
                         .sources
                         .put_related_source(&destination_part, current_storage, source);
@@ -8186,19 +8275,30 @@ fn import_fragment_content_with_state(
                     owner.part
                 ))
             })?;
-            let selected = evaluation.operation.compose_sources(&[(
-                Some(parent.as_ref()),
-                owner.range.clone(),
-                &[],
-            )])?;
-            let selected = Arc::new(
+            let selected = NativeProducerFailure::lower(
                 evaluation
                     .operation
-                    .close_source_namespaces(selected, &owner.scope)?,
-            );
-            let retained = evaluation.operation.repeat_source(&selected)?;
+                    .compose_sources_with_retained_note_fields(
+                        &[(Some(parent.as_ref()), owner.range.clone(), &[])],
+                        None,
+                    ),
+            )?;
+            let selected = Arc::new(NativeProducerFailure::lower(
+                evaluation
+                    .operation
+                    .close_source_namespaces_with_work_outcome(selected, &owner.scope),
+            )?);
+            let retained = NativeProducerFailure::lower(
+                evaluation
+                    .operation
+                    .repeat_source_with_work_outcome(&selected),
+            )?;
             (
-                evaluation.operation.finish_source(retained)?,
+                NativeProducerFailure::lower(
+                    evaluation
+                        .operation
+                        .finish_source_with_work_outcome(retained),
+                )?,
                 Some(selected),
             )
         } else {
@@ -8562,7 +8662,8 @@ fn import_fragment_content_with_state(
                 return Err(Error::Other(
                     "earlier note reference handoff lost its actual original owner correspondence"
                         .into(),
-                ));
+                )
+                .into());
             }
             let storage = document
                 .package
@@ -8608,7 +8709,8 @@ fn import_fragment_content_with_state(
                     if selected.is_some() {
                         return Err(Error::Other(
                             "earlier note reference destination identity is ambiguous".into(),
-                        ));
+                        )
+                        .into());
                     }
                     #[cfg(test)]
                     {
@@ -8636,14 +8738,16 @@ fn import_fragment_content_with_state(
             if closed[closed_open..] != raw[raw_open..] {
                 return Err(Error::Other(
                     "closed note reference frame changed outside its root declarations".into(),
-                ));
+                )
+                .into());
             }
             let mut full_edits = Vec::new();
             for edit in edits {
                 if edit.start < closed_open || edit.end > closed.len() {
                     return Err(Error::Other(
                         "note reference edit leaves its actual child frame".into(),
-                    ));
+                    )
+                    .into());
                 }
                 full_edits.push(FieldSourceEdit {
                     start: range.start + raw_open + edit.start - closed_open,
@@ -8665,7 +8769,11 @@ fn import_fragment_content_with_state(
                 let observed_source_frame_len = parent.as_bytes().len();
                 #[cfg(test)]
                 let observed_source_frame_matches = parent.as_bytes() == storage.as_slice();
-                let retained_source = evaluation.operation.repeat_source(&parent)?;
+                let retained_source = NativeProducerFailure::lower(
+                    evaluation
+                        .operation
+                        .repeat_source_with_work_outcome(&parent),
+                )?;
                 let updated = crate::document::apply_template_source_edits(
                     &mut evaluation.operation,
                     retained_source,
@@ -8799,13 +8907,18 @@ fn import_fragment_content_with_state(
                 .entry(old.clone())
                 .or_insert_with(|| new.clone());
         }
+        let mut references = if first_related_field_copies.contains_key(old_destination) {
+            ReferenceIdentityEdits::Physical
+        } else {
+            ReferenceIdentityEdits::WholeInstruction
+        };
         let mut edits = final_fragment_owner_edits(
             &owner.storage,
             &dependency_maps,
             &note_id_maps,
             &remap,
             &marker_maps,
-            None,
+            (None, references),
             capture,
         )?;
         // This unclosed original-Source branch keeps its exact old sequence.
@@ -8860,13 +8973,26 @@ fn import_fragment_content_with_state(
             let mut fresh_parts = part_map.clone();
             fresh_parts.insert(source_part.clone(), fresh.clone());
             validate_fragment_part_transport(&fragment.package, &fresh_parts)?;
+            let retained = if matches!(owner.story.kind(), StoryKind::Header | StoryKind::Footer)
+                && let Some((evaluation, _)) = template.as_mut()
+                && let Some(parent) = owner.source_parent.as_ref()
+            {
+                copy_scoped_template_related_part(evaluation, source_part, parent)?
+            } else {
+                None
+            };
             copy_fragment_part(
                 &fragment.package,
                 document,
                 source_part,
                 &fresh_parts,
                 &mut copied,
+                retained.as_ref().map(|(bytes, _)| Arc::clone(bytes)),
             )?;
+            if let Some((_, source)) = retained {
+                first_related_field_copies.insert(fresh.clone(), source);
+                references = ReferenceIdentityEdits::Physical;
+            }
             let mut occurrences = Vec::new();
             let (fresh_original, fresh_wrapped, mut fresh_identity, drawing_batches) =
                 allocate_copied_story(
@@ -8894,7 +9020,7 @@ fn import_fragment_content_with_state(
                 &note_id_maps,
                 &remap,
                 &BTreeMap::new(),
-                Some((&fresh_wrapped, drawing_batch)),
+                (Some((&fresh_wrapped, drawing_batch)), references),
                 capture,
             )?;
             let receipt = copied_drawing_receipt(
@@ -8925,7 +9051,7 @@ fn import_fragment_content_with_state(
                 &note_id_maps,
                 &remap,
                 &marker_maps,
-                None,
+                (None, references),
                 capture,
             )?;
             merge_copied_drawing_receipt(
@@ -8985,22 +9111,44 @@ fn import_fragment_content_with_state(
             if parent.as_bytes() != owner.storage.as_slice() {
                 return Err(Error::Other(
                     "retained companion Source differs from its original physical frame".into(),
-                ));
+                )
+                .into());
             }
-            let mut pieces = Vec::new();
-            let mut at = 0;
-            for edit in &edits {
-                if edit.start < at || edit.end > parent.as_bytes().len() || edit.start > edit.end {
-                    return Err(Error::Other(
-                        "invalid final companion original-source edit ranges".into(),
-                    ));
+            let paid = first_related_field_copies.remove(&destination);
+            let produced = if let Some(paid) = paid.as_ref() {
+                let planned = edits
+                    .iter()
+                    .map(|edit| (edit.start..edit.end, edit.replacement.clone()))
+                    .collect::<Vec<_>>();
+                NativeProducerFailure::lower(evaluation.operation.rewrite_template_related_copy(
+                    paid,
+                    &remap.bookmark_names,
+                    &planned,
+                ))?
+            } else {
+                let mut pieces = Vec::new();
+                let mut at = 0;
+                for edit in &edits {
+                    if edit.start < at
+                        || edit.end > parent.as_bytes().len()
+                        || edit.start > edit.end
+                    {
+                        return Err(Error::Other(
+                            "invalid final companion original-source edit ranges".into(),
+                        )
+                        .into());
+                    }
+                    pieces.push((Some(parent.as_ref()), at..edit.start, &[][..]));
+                    pieces.push((None, 0..0, edit.replacement.as_slice()));
+                    at = edit.end;
                 }
-                pieces.push((Some(parent.as_ref()), at..edit.start, &[][..]));
-                pieces.push((None, 0..0, edit.replacement.as_slice()));
-                at = edit.end;
-            }
-            pieces.push((Some(parent.as_ref()), at..parent.as_bytes().len(), &[]));
-            let produced = evaluation.operation.compose_sources(&pieces)?;
+                pieces.push((Some(parent.as_ref()), at..parent.as_bytes().len(), &[]));
+                NativeProducerFailure::lower(
+                    evaluation
+                        .operation
+                        .compose_sources_with_retained_note_fields(&pieces, None),
+                )?
+            };
             document.template_publish_scalar_source(
                 &destination,
                 (&actual_a, None),
@@ -9019,6 +9167,7 @@ fn import_fragment_content_with_state(
         completed_story_recipes.insert(
             destination.clone(),
             Some(vec![FragmentStoryEditBatch {
+                reference_names: None,
                 input_len: owner.storage.len(),
                 edits: edits.clone(),
             }]),
@@ -9043,7 +9192,12 @@ fn import_fragment_content_with_state(
             fragment_sources
                 .as_mut()
                 .expect("actual imported parent reader state")
-                .read_document(&mut evaluation.operation, Arc::clone(source), false, None)?
+                .read_document_with_producer_outcome(
+                    &mut evaluation.operation,
+                    Arc::clone(source),
+                    false,
+                    None,
+                )?
                 .0
         } else {
             CT_Document::from_xml_with_reference_order_in(&fragment_xml, None, capture)?
@@ -9146,6 +9300,7 @@ fn import_fragment_content_with_state(
             owned_by_import: completed_story_transports.contains_key(old_destination)
                 || renamed_story_destinations.contains_key(old_destination),
             suffix_edits: Vec::new(),
+            suffix_reference_names: BTreeMap::new(),
             suffix_own_names: None,
         });
     }
@@ -9163,7 +9318,8 @@ fn import_fragment_content_with_state(
                 if !Arc::ptr_eq(actual, &transport.current) {
                     return Err(Error::Other(
                         "template owning part lost its produced source".into(),
-                    ));
+                    )
+                    .into());
                 }
                 if let Some(source) = evaluation
                     .sources
@@ -9186,46 +9342,70 @@ fn import_fragment_content_with_state(
                 if original.as_bytes() != owner.storage.as_slice() {
                     return Err(Error::Other(
                         "retained companion Source differs from its original physical frame".into(),
-                    ));
+                    )
+                    .into());
                 }
-                let mut current = owner.storage.as_ref().clone();
-                let mut current_source = Some(Arc::clone(original));
+                let mut current = Vec::new();
+                let paid = first_related_field_copies.remove(&transport.destination);
+                let header = paid.is_some();
+                let mut current_source = Some(paid.unwrap_or_else(|| Arc::clone(original)));
                 for batch in recipe {
-                    if current.len() != batch.input_len {
+                    let input_len = current_source
+                        .as_ref()
+                        .expect("current companion Source")
+                        .as_bytes()
+                        .len();
+                    if input_len != batch.input_len {
                         return Err(Error::Other(
                             "selected companion Source receipt changed its input frame".into(),
-                        ));
+                        )
+                        .into());
                     }
                     let mut end = 0;
                     for edit in &batch.edits {
-                        if edit.start < end || edit.start > edit.end || edit.end > current.len() {
+                        if edit.start < end || edit.start > edit.end || edit.end > input_len {
                             return Err(Error::Other(
                                 "invalid completed companion dependency edit receipt".into(),
-                            ));
+                            )
+                            .into());
                         }
                         end = edit.end;
                     }
                     if !batch.edits.is_empty() {
                         #[cfg(test)]
                         note_f380_suffix_work(|work| work.producer_batches += 1);
-                        apply_fragment_xml_edits(
-                            &mut current,
-                            &mut current_source,
-                            Some(&mut evaluation.operation),
-                            batch.edits.clone(),
-                            None,
-                        )?;
+                        if header && let Some(names) = batch.reference_names.as_ref() {
+                            let planned = batch
+                                .edits
+                                .iter()
+                                .map(|edit| (edit.start..edit.end, edit.replacement.clone()))
+                                .collect::<Vec<_>>();
+                            let parent = current_source.as_ref().expect("current companion Source");
+                            let next = NativeProducerFailure::lower(
+                                evaluation
+                                    .operation
+                                    .rewrite_template_related_copy(parent, names, &planned),
+                            )?;
+                            current_source = Some(Arc::new(next));
+                        } else {
+                            apply_fragment_xml_edits(
+                                &mut current,
+                                &mut current_source,
+                                Some(&mut evaluation.operation),
+                                batch.edits.clone(),
+                                None,
+                            )?;
+                        }
                     }
                 }
                 let source = current_source.ok_or_else(|| {
                     Error::Other("template owning part lost its produced source".into())
                 })?;
-                if current.as_slice() != transport.current.as_slice()
-                    || source.as_bytes() != transport.current.as_slice()
-                {
+                if source.as_bytes() != transport.current.as_slice() {
                     return Err(Error::Other(
                         "selected companion Source receipt differs from its completed frame".into(),
-                    ));
+                    )
+                    .into());
                 }
                 evaluation.sources.put_related_source(
                     &transport.destination,
@@ -9473,14 +9653,16 @@ fn import_fragment_content_with_state(
                     if described.len() != batch.input_len {
                         return Err(Error::Other(
                             "selected companion dependency receipt changed its input frame".into(),
-                        ));
+                        )
+                        .into());
                     }
                     let mut end = 0;
                     for edit in &batch.edits {
                         if edit.start < end || edit.start > edit.end || edit.end > described.len() {
                             return Err(Error::Other(
                                 "invalid completed companion dependency edit receipt".into(),
-                            ));
+                            )
+                            .into());
                         }
                         end = edit.end;
                     }
@@ -9501,7 +9683,8 @@ fn import_fragment_content_with_state(
                     return Err(Error::Other(
                         "selected companion dependency receipt differs from its completed frame"
                             .into(),
-                    ));
+                    )
+                    .into());
                 }
                 let slots = translated_fragment_dependency_slots(slots, batches)?;
                 let mut current_styles = BTreeMap::new();
@@ -9581,7 +9764,8 @@ fn import_fragment_content_with_state(
                         return Err(Error::Other(
                             "selected companion dependency slot lost its completed transport"
                                 .into(),
-                        ));
+                        )
+                        .into());
                     }
                     transport.suffix_edits.push(FieldSourceEdit {
                         start: slot.original.start,
@@ -9723,6 +9907,26 @@ fn import_fragment_content_with_state(
                 if let Some(names) = &transport.suffix_own_names {
                     final_names.extend(names.clone());
                 }
+                if matches!(
+                    selected_owners[transport.owner_index].story.kind(),
+                    StoryKind::Header | StoryKind::Footer
+                ) {
+                    let mut ambiguous = HashSet::new();
+                    for (original, final_name) in &final_names {
+                        let completed = completed_names.get(original).unwrap_or(original);
+                        if completed != final_name
+                            && transport
+                                .suffix_reference_names
+                                .insert(completed.clone(), final_name.clone())
+                                .is_some_and(|prior| prior != *final_name)
+                        {
+                            ambiguous.insert(completed.clone());
+                        }
+                    }
+                    transport
+                        .suffix_reference_names
+                        .retain(|name, _| !ambiguous.contains(name));
+                }
                 transport
                     .suffix_edits
                     .extend(fragment_reference_census_edits(
@@ -9764,7 +9968,8 @@ fn import_fragment_content_with_state(
                     if wanted.insert(retained.destination_id, *retained).is_some() {
                         return Err(Error::Other(
                             "selected note suffix destination identity is ambiguous".into(),
-                        ));
+                        )
+                        .into());
                     }
                 }
                 let storage = document
@@ -9810,7 +10015,8 @@ fn import_fragment_content_with_state(
                     if !visited.insert(retained.destination_id) {
                         return Err(Error::Other(
                             "selected note suffix destination identity is ambiguous".into(),
-                        ));
+                        )
+                        .into());
                     }
                     if selected_note_counts.get(&(
                         retained.kind,
@@ -9821,7 +10027,8 @@ fn import_fragment_content_with_state(
                         return Err(Error::Other(
                             "selected note suffix lost its actual original owner correspondence"
                                 .into(),
-                        ));
+                        )
+                        .into());
                     }
                     let original = fragment_reference_occurrences(
                         &retained.input,
@@ -9855,13 +10062,15 @@ fn import_fragment_content_with_state(
                         return Err(Error::Other(
                             "closed note reference frame changed outside its root declarations"
                                 .into(),
-                        ));
+                        )
+                        .into());
                     }
                     for edit in edits {
                         if edit.start < closed_open || edit.end > closed.len() {
                             return Err(Error::Other(
                                 "note reference edit leaves its actual child frame".into(),
-                            ));
+                            )
+                            .into());
                         }
                         full_edits.push(FieldSourceEdit {
                             start: range.start + raw_open + edit.start - closed_open,
@@ -9873,7 +10082,8 @@ fn import_fragment_content_with_state(
                 if visited.len() != retained_owners.len() {
                     return Err(Error::Other(
                         "selected note suffix destination owner is absent".into(),
-                    ));
+                    )
+                    .into());
                 }
                 if full_edits.is_empty() {
                     continue;
@@ -9884,7 +10094,8 @@ fn import_fragment_content_with_state(
                     if edit.start < end || edit.start > edit.end || edit.end > storage.len() {
                         return Err(Error::Other(
                             "invalid selected note suffix part ranges".into(),
-                        ));
+                        )
+                        .into());
                     }
                     end = edit.end;
                 }
@@ -9901,7 +10112,11 @@ fn import_fragment_content_with_state(
                         work.source_attempts[1] += 1;
                         work.source_input_bytes[1] += parent.as_bytes().len();
                     });
-                    let retained = evaluation.operation.repeat_source(&parent)?;
+                    let retained = NativeProducerFailure::lower(
+                        evaluation
+                            .operation
+                            .repeat_source_with_work_outcome(&parent),
+                    )?;
                     #[cfg(test)]
                     note_f380_suffix_work(|work| work.source_completed[1] += 1);
                     let updated = crate::document::apply_template_source_edits(
@@ -10037,11 +10252,15 @@ fn import_fragment_content_with_state(
                         .unwrap_or_default();
                     #[cfg(test)]
                     note_f380_suffix_work(|work| work.comment_source_writer_attempts += 1);
-                    let source = evaluation.operation.source_model_comments(
-                        &current_model,
-                        &inputs.texts,
-                        &inputs.fields,
-                        &inputs.raw,
+                    let source = NativeProducerFailure::lower(
+                        evaluation
+                            .operation
+                            .source_model_comments_with_work_outcome(
+                                &current_model,
+                                &inputs.texts,
+                                &inputs.fields,
+                                &inputs.raw,
+                            ),
                     )?;
                     #[cfg(test)]
                     note_f380_suffix_work(|work| {
@@ -10074,7 +10293,11 @@ fn import_fragment_content_with_state(
                         work.source_attempts[4] += 1;
                         work.source_input_bytes[4] += source.as_bytes().len();
                     });
-                    let parsed = evaluation.operation.source_comments(&source)?;
+                    let parsed = NativeProducerFailure::lower(
+                        evaluation
+                            .operation
+                            .source_comments_with_work_outcome(&source),
+                    )?;
                     #[cfg(test)]
                     note_f380_suffix_work(|work| work.source_completed[4] += 1);
                     parsed
@@ -10096,7 +10319,8 @@ fn import_fragment_content_with_state(
                 if parsed.comments.len() != 1 || parsed.comments[0].id != destination_id {
                     return Err(Error::Other(
                         "selected comment reference edit changed its actual owner".into(),
-                    ));
+                    )
+                    .into());
                 }
                 let updated = parsed.comments.remove(0);
                 if updated != actual {
@@ -10130,11 +10354,15 @@ fn import_fragment_content_with_state(
                     .unwrap_or_default();
                 #[cfg(test)]
                 note_f380_suffix_work(|work| work.comment_source_writer_attempts += 1);
-                let source = evaluation.operation.source_model_comments(
-                    comments,
-                    &inputs.texts,
-                    &inputs.fields,
-                    &inputs.raw,
+                let source = NativeProducerFailure::lower(
+                    evaluation
+                        .operation
+                        .source_model_comments_with_work_outcome(
+                            comments,
+                            &inputs.texts,
+                            &inputs.fields,
+                            &inputs.raw,
+                        ),
                 )?;
                 #[cfg(test)]
                 note_f380_suffix_work(|work| {
@@ -10194,26 +10422,63 @@ fn import_fragment_content_with_state(
                 if edit.start < at || edit.start > edit.end || edit.end > transport.current.len() {
                     return Err(Error::Other(
                         "invalid final companion current-frame edit ranges".into(),
-                    ));
+                    )
+                    .into());
                 }
                 at = edit.end;
             }
             let mut current_source = transport.current_source.clone();
             if template.is_some() && current_source.is_none() {
-                return Err(Error::Other(
-                    "template owning part lost its produced source".into(),
-                ));
+                return Err(
+                    Error::Other("template owning part lost its produced source".into()).into(),
+                );
             }
             let mut desired = transport.current.as_ref().clone();
-            apply_fragment_xml_edits(
-                &mut desired,
-                &mut current_source,
-                template
-                    .as_mut()
-                    .map(|(evaluation, _)| &mut evaluation.operation),
-                std::mem::take(&mut transport.suffix_edits),
-                None,
-            )?;
+            if matches!(owner.story.kind(), StoryKind::Header | StoryKind::Footer)
+                && let Some((evaluation, _)) = template.as_mut()
+                && let Some(source) = current_source.as_ref()
+                && source.has_paid_template_related_fields()
+            {
+                let planned = std::mem::take(&mut transport.suffix_edits)
+                    .into_iter()
+                    .map(|edit| (edit.start..edit.end, edit.replacement))
+                    .collect::<Vec<_>>();
+                let updated = NativeProducerFailure::lower(
+                    evaluation.operation.rewrite_template_related_copy(
+                        source,
+                        &transport.suffix_reference_names,
+                        &planned,
+                    ),
+                )?;
+                let retained = match NativeProducerFailure::lower(
+                    evaluation
+                        .operation
+                        .repeat_paid_template_related_copy(&updated),
+                )? {
+                    Some(repeated) => repeated,
+                    None => NativeProducerFailure::lower(
+                        evaluation
+                            .operation
+                            .repeat_source_with_work_outcome(&updated),
+                    )?,
+                };
+                desired = NativeProducerFailure::lower(
+                    evaluation
+                        .operation
+                        .finish_source_with_work_outcome(retained),
+                )?;
+                current_source = Some(Arc::new(updated));
+            } else {
+                apply_fragment_xml_edits(
+                    &mut desired,
+                    &mut current_source,
+                    template
+                        .as_mut()
+                        .map(|(evaluation, _)| &mut evaluation.operation),
+                    std::mem::take(&mut transport.suffix_edits),
+                    None,
+                )?;
+            }
             if let Some((evaluation, _)) = template.as_mut() {
                 let source = current_source
                     .take()
@@ -10223,7 +10488,18 @@ fn import_fragment_content_with_state(
                     work.source_attempts[1] += 1;
                     work.source_input_bytes[1] += source.as_bytes().len();
                 });
-                let produced = evaluation.operation.repeat_source(&source)?;
+                let produced = match NativeProducerFailure::lower(
+                    evaluation
+                        .operation
+                        .repeat_paid_template_related_copy(&source),
+                )? {
+                    Some(repeated) => repeated,
+                    None => NativeProducerFailure::lower(
+                        evaluation
+                            .operation
+                            .repeat_source_with_work_outcome(&source),
+                    )?,
+                };
                 #[cfg(test)]
                 note_f380_suffix_work(|work| work.source_completed[1] += 1);
                 document.template_publish_scalar_source(
@@ -10290,7 +10566,12 @@ fn import_fragment_content_with_state(
                 fragment_sources
                     .as_mut()
                     .expect("actual imported parent reader state")
-                    .read_document(&mut evaluation.operation, Arc::clone(source), false, None)?
+                    .read_document_with_producer_outcome(
+                        &mut evaluation.operation,
+                        Arc::clone(source),
+                        false,
+                        None,
+                    )?
                     .0
             } else {
                 #[cfg(test)]
@@ -10365,7 +10646,8 @@ fn import_fragment_content_with_state(
             observations.push(selected_owners.clone());
         }
     });
-    if let (Some((evaluation, _)), Some(fragment)) = (template, fragment_sources) {
+    if let (Some((evaluation, _)), Some(mut fragment)) = (template, fragment_sources) {
+        evaluation.sources.merge_producer_metadata(&mut fragment);
         evaluation.sources.namespace_pending = evaluation
             .sources
             .namespace_pending
@@ -10973,6 +11255,7 @@ fn translate_copied_identity_edits(
     let slots = translated_fragment_dependency_slots(
         slots,
         &[FragmentStoryEditBatch {
+            reference_names: None,
             input_len,
             edits: inverse,
         }],
@@ -11214,13 +11497,15 @@ fn merge_copied_drawing_receipt(
     Ok(())
 }
 
+type FragmentIdentityFrame<'a> = (&'a [u8], Option<&'a FragmentStoryEditBatch>);
+
 fn final_fragment_owner_edits(
     original: &[u8],
     dependencies: &FragmentDependencyMaps,
     notes: &HashMap<StoryKind, BTreeMap<String, String>>,
     identities: &BodyIdentityRemap,
     markers: &BTreeMap<String, BTreeMap<String, String>>,
-    identity_frame: Option<(&[u8], Option<&FragmentStoryEditBatch>)>,
+    (identity_frame, references): (Option<FragmentIdentityFrame<'_>>, ReferenceIdentityEdits),
     capture: Option<&rdocx_oxml::document::ParseCaptureWork<'_>>,
 ) -> Result<Vec<FieldSourceEdit>> {
     let mut edits = word_value_edits(
@@ -11244,7 +11529,7 @@ fn final_fragment_owner_edits(
             wrapped.as_slice()
         }
     };
-    let identity = body_identity_edits(actual_identity, identities, true)?;
+    let identity = body_identity_edit_plan(actual_identity, identities, references)?.into_merged();
     // Defer new coordinate bookkeeping until the remaining old marker Result.
     let (identity, translated) = match identity_frame {
         Some((_, batch)) => (
@@ -11682,7 +11967,7 @@ fn compose_fragment_modern_container(
     append: bool,
     base_source: Option<&Arc<rdocx_oxml::document::ScopedWordSource>>,
     operation: Option<&mut rdocx_oxml::document::ScopedWordOperation<'_>>,
-) -> Result<(Vec<u8>, Option<Arc<rdocx_oxml::document::ScopedWordSource>>)> {
+) -> NativeProducerResult<(Vec<u8>, Option<Arc<rdocx_oxml::document::ScopedWordSource>>)> {
     let mut closing = b"</".to_vec();
     closing.extend(&layout.name);
     closing.push(b'>');
@@ -11757,7 +12042,8 @@ fn compose_fragment_modern_container(
             if span.start < at || span.start > span.end || span.end > base.len() {
                 return Err(Error::Other(
                     "modern comment container edits overlap or leave their frame".into(),
-                ));
+                )
+                .into());
             }
             bytes.extend_from_slice(&base[at..span.start]);
             if let Some(source) = base_source {
@@ -11780,9 +12066,12 @@ fn compose_fragment_modern_container(
     }
     let published_source = if base_source.is_some() {
         let operation = operation.expect("actual modern publication operation");
-        let source = Arc::new(operation.compose_sources(&pieces)?);
-        let retained = operation.repeat_source(&source)?;
-        bytes = operation.finish_source(retained)?;
+        let source = Arc::new(NativeProducerFailure::lower(
+            operation.compose_sources_with_retained_note_fields(&pieces, None),
+        )?);
+        let retained =
+            NativeProducerFailure::lower(operation.repeat_source_with_work_outcome(&source))?;
+        bytes = NativeProducerFailure::lower(operation.finish_source_with_work_outcome(retained))?;
         Some(source)
     } else {
         None
@@ -11803,7 +12092,7 @@ fn import_fragment_modern_comments(
     original_modern: &BTreeMap<String, Arc<Vec<u8>>>,
     mut evaluation: Option<&mut crate::template::TemplateEvaluation<'_, '_>>,
     capture: Option<&ParseCaptureWork<'_>>,
-) -> Result<()> {
+) -> NativeProducerResult<()> {
     let parts = document.fragment_modern_comment_parts(fragment, imported, capture)?;
     for part in parts {
         let original = fragment
@@ -11835,7 +12124,7 @@ fn import_fragment_modern_comments(
                 allow_external_relationships,
             )?
         {
-            return Err(Error::Other("document fragment modern comment root payload cannot be merged without changing ownership".into()));
+            return Err(Error::Other("document fragment modern comment root payload cannot be merged without changing ownership".into()).into());
         }
         let destination = if let Some(destination) = part.destination_part {
             destination
@@ -11893,7 +12182,8 @@ fn import_fragment_modern_comments(
         {
             return Err(Error::Other(
                 "modern comment original wire changed after provenance retention".into(),
-            ));
+            )
+            .into());
         }
         let owner = FragmentOriginalPart {
             relationship: oxml_opc::relationship::Relationship {
@@ -11921,7 +12211,8 @@ fn import_fragment_modern_comments(
                 {
                     return Err(Error::Other(format!(
                         "document fragment Comment relationship {id} is ambiguous"
-                    )));
+                    ))
+                    .into());
                 }
             }
             import_selected_owner_relationships(
@@ -11965,16 +12256,19 @@ fn import_fragment_modern_comments(
             let scope = crate::document::story_namespace_scope_at(original, span.start)?;
             let mut row_source = if let Some(parent) = &original_source {
                 let evaluation = evaluation.as_mut().expect("actual modern Source operation");
-                let selected = evaluation.operation.compose_sources(&[(
-                    Some(parent.as_ref()),
-                    span.clone(),
-                    &[][..],
-                )])?;
-                Some(Arc::new(
+                let selected = NativeProducerFailure::lower(
                     evaluation
                         .operation
-                        .close_source_namespaces(selected, &scope)?,
-                ))
+                        .compose_sources_with_retained_note_fields(
+                            &[(Some(parent.as_ref()), span.clone(), &[][..])],
+                            None,
+                        ),
+                )?;
+                Some(Arc::new(NativeProducerFailure::lower(
+                    evaluation
+                        .operation
+                        .close_source_namespaces_with_work_outcome(selected, &scope),
+                )?))
             } else {
                 None
             };
@@ -11998,7 +12292,8 @@ fn import_fragment_modern_comments(
                 if count > 1 {
                     return Err(Error::Other(format!(
                         "document fragment Comment relationship {id} is ambiguous"
-                    )));
+                    ))
+                    .into());
                 }
             }
             let maps = import_selected_owner_relationships(
@@ -12174,8 +12469,14 @@ fn import_selected_owner_relationships(
                 }
             }
             validate_fragment_part_transport(source_package, part_map)?;
-            let copied_part =
-                copy_fragment_part(source_package, document, &source_part, part_map, copied)?;
+            let copied_part = copy_fragment_part(
+                source_package,
+                document,
+                &source_part,
+                part_map,
+                copied,
+                None,
+            )?;
             document.add_relative_internal_relationship_checked(
                 destination_part,
                 &relation.rel_type,
@@ -12721,7 +13022,7 @@ fn remap_fragment_style_collisions(
         unreachable!("test supplied owned XML")
     };
     *fragment_xml = bytes;
-    result
+    result.map_err(NativeProducerFailure::into_ordinary)
 }
 
 fn remap_fragment_style_collisions_in(
@@ -12738,7 +13039,7 @@ fn remap_fragment_style_collisions_in(
     )>,
     maps: &mut FragmentDependencyMaps,
     capture: Option<&ParseCaptureWork<'_>>,
-) -> Result<bool> {
+) -> NativeProducerResult<bool> {
     let replacements = plan_fragment_style_collisions(
         destination,
         &fragment.styles,
@@ -12826,8 +13127,10 @@ fn remap_fragment_style_collisions_in(
             let mut xml = if let (Some((operation, _, _)), Some(parent)) =
                 (source.as_mut(), note_source.as_ref())
             {
-                let retained = operation.repeat_source(parent)?;
-                operation.finish_source(retained)?
+                let retained = NativeProducerFailure::lower(
+                    operation.repeat_source_with_work_outcome(parent),
+                )?;
+                NativeProducerFailure::lower(operation.finish_source_with_work_outcome(retained))?
             } else {
                 storage.as_ref().clone()
             };
@@ -13035,6 +13338,7 @@ fn allocate_copied_story(
         .collect::<Option<Vec<_>>>()
         .map(|edits| {
             vec![FragmentStoryEditBatch {
+                reference_names: None,
                 input_len: xml.len(),
                 edits,
             }]
@@ -13393,6 +13697,7 @@ fn word_value_text(
 
 #[derive(Clone)]
 struct FragmentStoryEditBatch {
+    reference_names: Option<BTreeMap<String, String>>,
     input_len: usize,
     edits: Vec<FieldSourceEdit>,
 }
@@ -13408,6 +13713,7 @@ struct FragmentStoryTransport {
     _drawing_receipt: Option<Vec<FieldSourceEdit>>,
     owned_by_import: bool,
     suffix_edits: Vec<FieldSourceEdit>,
+    suffix_reference_names: BTreeMap<String, String>,
     suffix_own_names: Option<BTreeMap<String, String>>,
 }
 
@@ -13431,7 +13737,7 @@ fn prepare_fragment_suffix_story(
     let mut fresh_parts = part_map.clone();
     fresh_parts.insert(owner.part.clone(), fresh.clone());
     validate_fragment_part_transport(source, &fresh_parts)?;
-    copy_fragment_part(source, document, &owner.part, &fresh_parts, copied)?;
+    copy_fragment_part(source, document, &owner.part, &fresh_parts, copied, None)?;
     // The source copy establishes the relationships/MIME transport. The owner
     // frame is the actual completed P publication retained by the importer.
     document
@@ -13487,6 +13793,7 @@ fn prepare_fragment_suffix_story(
     let original_slots = translated_fragment_dependency_slots(
         slots,
         &[FragmentStoryEditBatch {
+            reference_names: None,
             input_len: after_drawing_len,
             edits: inverse,
         }],
@@ -13763,29 +14070,42 @@ fn remap_fragment_companion(
     operation: Option<&mut rdocx_oxml::document::ScopedWordOperation<'_>>,
     remap: &BodyIdentityRemap,
     capture: Option<&rdocx_oxml::document::ParseCaptureWork<'_>>,
-) -> Result<()> {
+) -> NativeProducerResult<()> {
     if let (Some(parent), Some(operation)) = (source.as_ref(), operation) {
-        let wrapped = operation.wrap_fragment_identity_source(parent)?;
-        let edits = body_identity_edits(wrapped.as_bytes(), remap, true)?;
-        if edits.is_empty() {
+        let wrapped = NativeProducerFailure::lower(
+            operation.wrap_fragment_identity_source_with_work_outcome(parent),
+        )?;
+        let edits = body_identity_edit_plan(
+            wrapped.as_bytes(),
+            remap,
+            ReferenceIdentityEdits::WholeInstruction,
+        )?;
+        if edits.fields.is_empty() && edits.other.is_empty() {
             return Ok(());
         }
-        let updated = crate::document::apply_template_source_edits(
-            operation,
+        let other = edits
+            .other
+            .into_iter()
+            .map(|edit| (edit.start..edit.end, edit.replacement))
+            .collect::<Vec<_>>();
+        let updated = NativeProducerFailure::lower(operation.rewrite_reference_source(
             wrapped,
-            edits
-                .into_iter()
-                .map(|edit| (edit.start, edit.end, edit.replacement))
-                .collect(),
-        )?;
-        let selected = operation.compose_sources(&[(
-            Some(&updated),
-            FRAGMENT_COMPANION_OPEN.len()
-                ..updated.as_bytes().len() - FRAGMENT_COMPANION_CLOSE.len(),
-            &[],
-        )])?;
-        let retained = operation.repeat_source(&selected)?;
-        *xml = operation.finish_source(retained)?;
+            &remap.bookmark_names,
+            &other,
+        ))?;
+        let selected =
+            NativeProducerFailure::lower(operation.compose_sources_with_retained_note_fields(
+                &[(
+                    Some(&updated),
+                    FRAGMENT_COMPANION_OPEN.len()
+                        ..updated.as_bytes().len() - FRAGMENT_COMPANION_CLOSE.len(),
+                    &[],
+                )],
+                None,
+            ))?;
+        let retained =
+            NativeProducerFailure::lower(operation.repeat_source_with_work_outcome(&selected))?;
+        *xml = NativeProducerFailure::lower(operation.finish_source_with_work_outcome(retained))?;
         *source = Some(Arc::new(selected));
     } else {
         *xml = unwrap_fragment_companion(&patch_body_identity_attributes(
@@ -13907,7 +14227,7 @@ fn fragment_selected_dependency_owners(
     allow_imported_comment_atoms: bool,
     mut operation: Option<&mut rdocx_oxml::document::ScopedWordOperation<'_>>,
     capture: Option<&rdocx_oxml::document::ParseCaptureWork<'_>>,
-) -> Result<Vec<FragmentSelectedOwner>> {
+) -> NativeProducerResult<Vec<FragmentSelectedOwner>> {
     let mut owners = Vec::new();
     let mut seen = HashSet::new();
     let mut pending_notes = Vec::new();
@@ -14031,7 +14351,7 @@ fn fragment_selected_dependency_owners(
             if candidates.len() != 1 {
                 return Err(Error::Other(format!(
                     "document fragment {kind:?} reference {id} has no unique relationship-owned note part"
-                )));
+                )).into());
             }
             let part = candidates[0];
             let storage = part.storage.as_ref().ok_or_else(|| {
@@ -14051,7 +14371,7 @@ fn fragment_selected_dependency_owners(
                             part.part
                         ))
                     })?;
-                    operation.source_notes(source)?
+                    NativeProducerFailure::lower(operation.source_notes_with_work_outcome(source))?
                 } else {
                     match capture {
                         Some(work) => CT_Footnotes::from_xml_with_body_work(storage, work)?,
@@ -14076,13 +14396,15 @@ fn fragment_selected_dependency_owners(
             if matches.len() != 1 {
                 return Err(Error::Other(format!(
                     "document fragment {kind:?} reference {id} has no unique note owner"
-                )));
+                ))
+                .into());
             }
             let inventory = Document::fragment_original_part_owners(&part.part, storage, kind)?;
             if inventory.len() != normal.len() {
                 return Err(Error::Other(
                     "note story count differs from the original normal note stream".into(),
-                ));
+                )
+                .into());
             }
             let (story, range, scope) = inventory
                 .into_iter()
@@ -14149,7 +14471,8 @@ fn fragment_selected_dependency_owners(
             if inventory.len() != comments.comments.len() {
                 return Err(Error::Other(
                     "comment owner inventory differs from original definitions".into(),
-                ));
+                )
+                .into());
             }
             for (comment, (story, range, scope)) in comments.comments.iter().zip(inventory) {
                 if !selected.contains(&comment.id)
@@ -14198,7 +14521,9 @@ fn fragment_dependency_companions(
         index += 1;
         for (kind, id) in fragment_note_references(&xml)? {
             if seen_notes.insert((kind, id)) {
-                let (_, note, _) = fragment.fragment_note_dependency_in(kind, id, None, capture)?;
+                let (_, note, _) = fragment
+                    .fragment_note_dependency_in(kind, id, None, capture)
+                    .map_err(NativeProducerFailure::into_ordinary)?;
                 pending.push(note.clone());
                 companions.push(note);
             }
@@ -14785,7 +15110,7 @@ pub(crate) fn patch_relationship_source(
     operation: &mut rdocx_oxml::document::ScopedWordOperation<'_>,
     source: rdocx_oxml::document::ScopedWordSource,
     replacements: &BTreeMap<String, String>,
-) -> Result<rdocx_oxml::document::ScopedWordSource> {
+) -> NativeProducerResult<rdocx_oxml::document::ScopedWordSource> {
     let edits = relationship_value_edits(source.as_bytes(), replacements)?;
     crate::document::apply_template_source_edits(
         operation,
@@ -14857,12 +15182,54 @@ fn relationship_value_edits(
     Ok(edits)
 }
 
+type RelatedPartCopy = (Arc<Vec<u8>>, Arc<rdocx_oxml::document::ScopedWordSource>);
+
+fn copy_scoped_template_related_part(
+    evaluation: &mut crate::template::TemplateEvaluation<'_, '_>,
+    part: &str,
+    source: &rdocx_oxml::document::ScopedWordSource,
+) -> NativeProducerResult<Option<RelatedPartCopy>> {
+    let repeated = NativeProducerFailure::lower(
+        evaluation
+            .operation
+            .repeat_paid_template_related_copy(source),
+    )?;
+    let original = repeated.is_none();
+    let copied = match repeated {
+        Some(copied) => copied,
+        None => {
+            let Some(copied) = NativeProducerFailure::lower(
+                evaluation
+                    .operation
+                    .copy_original_template_related_part(source),
+            )?
+            else {
+                return Ok(None);
+            };
+            copied
+        }
+    };
+    let (bytes, copied) = NativeProducerFailure::lower(
+        evaluation
+            .operation
+            .share_template_publication_with_work_outcome(copied),
+    )?;
+    let copied = Arc::new(copied);
+    if original {
+        evaluation
+            .sources
+            .retain_first_related_copy_image(part, &copied);
+    }
+    Ok(Some((bytes, copied)))
+}
+
 pub(crate) fn copy_fragment_part(
     source: &OpcPackage,
     destination: &mut Document,
     source_part: &str,
     part_map: &BTreeMap<String, String>,
     copied: &mut HashSet<String>,
+    retained: Option<Arc<Vec<u8>>>,
 ) -> Result<String> {
     let destination_part = part_map
         .get(source_part)
@@ -14882,14 +15249,20 @@ pub(crate) fn copy_fragment_part(
     if !copied.insert(destination_part.to_ascii_lowercase()) {
         return Ok(destination_part);
     }
-    let bytes = source.get_part(source_part).ok_or_else(|| {
-        Error::Other(format!(
-            "rich mail merge fragment part {source_part} is missing"
-        ))
-    })?;
-    destination
-        .package
-        .set_part(&destination_part, bytes.to_vec());
+    let bytes = match retained {
+        Some(bytes) => bytes,
+        None => Arc::new(
+            source
+                .get_part(source_part)
+                .ok_or_else(|| {
+                    Error::Other(format!(
+                        "rich mail merge fragment part {source_part} is missing"
+                    ))
+                })?
+                .to_vec(),
+        ),
+    };
+    destination.package.set_part(&destination_part, bytes);
     Arc::make_mut(&mut destination.identifiers).preserve_fragment_part(&destination_part);
     if let Some(content_type) = source.content_types.content_type_for(source_part) {
         destination
@@ -14913,7 +15286,7 @@ pub(crate) fn copy_fragment_part(
             }
             let child_source = OpcPackage::resolve_rel_target(source_part, &relationship.target);
             let child_destination =
-                copy_fragment_part(source, destination, &child_source, part_map, copied)?;
+                copy_fragment_part(source, destination, &child_source, part_map, copied, None)?;
             let target = relative_fragment_target(&destination_part, &child_destination);
             let destination_id = Arc::make_mut(&mut destination
                 .identifiers)
@@ -23161,189 +23534,10 @@ fn collect_reference_field_name(instruction: &str, references: &mut Vec<String>)
     }
 }
 
-/// The field kinds whose instruction names a bookmark, and where: `None` for
-/// the first argument, or the switch whose argument it is.
-fn reference_field_slot(name: &str) -> Option<Option<&'static str>> {
-    match name {
-        "REF" | "PAGEREF" | "NOTEREF" | "GOTOBUTTON" => Some(None),
-        "HYPERLINK" => Some(Some("l")),
-        "TOC" | "INDEX" => Some(Some("b")),
-        "XE" => Some(Some("r")),
-        _ => None,
-    }
-}
+use rdocx_oxml::text::bookmark_reference_instruction_target as reference_instruction_target;
 
 fn reference_field_name(instruction: &str) -> Option<String> {
     reference_instruction_target(instruction).map(|(_, value)| value)
-}
-
-struct ReferenceWord {
-    span: std::ops::Range<usize>,
-    value: String,
-    quoted: bool,
-}
-
-/// Retain source coordinates while decoding the admitted field word grammar.
-/// Quoted words escape quotes and backslashes, and separators are Unicode.
-fn instruction_words(instruction: &str) -> Option<Vec<ReferenceWord>> {
-    let mut characters = instruction.char_indices().peekable();
-    let mut words = Vec::new();
-    while let Some((start, first)) = characters.next() {
-        if first.is_whitespace() {
-            continue;
-        }
-        let quoted = first == '"';
-        let mut value = String::new();
-        let mut end = start + first.len_utf8();
-        if quoted {
-            let mut closed = false;
-            while let Some((offset, character)) = characters.next() {
-                end = offset + character.len_utf8();
-                match character {
-                    '"' => {
-                        closed = true;
-                        break;
-                    }
-                    '\\' if characters
-                        .peek()
-                        .is_some_and(|(_, next)| matches!(next, '"' | '\\')) =>
-                    {
-                        let (offset, next) = characters.next()?;
-                        end = offset + next.len_utf8();
-                        value.push(next);
-                    }
-                    _ => value.push(character),
-                }
-            }
-            if !closed
-                || characters
-                    .peek()
-                    .is_some_and(|(_, next)| !next.is_whitespace())
-            {
-                return None;
-            }
-        } else {
-            value.push(first);
-            while let Some(&(offset, character)) = characters.peek() {
-                if character.is_whitespace() {
-                    break;
-                }
-                if character == '"' {
-                    return None;
-                }
-                characters.next();
-                value.push(character);
-                end = offset + character.len_utf8();
-            }
-        }
-        let span = if quoted {
-            start + 1..end - 1
-        } else {
-            start..end
-        };
-        words.push(ReferenceWord {
-            span,
-            value,
-            quoted,
-        });
-    }
-    Some(words)
-}
-
-/// Select the local HYPERLINK operand without mistaking a UNC filename
-/// for a switch, or an actual option operand for a filename.
-fn hyperlink_reference_slot(words: &[ReferenceWord]) -> Option<usize> {
-    let is_switch = |word: &ReferenceWord| {
-        !word.quoted
-            && word
-                .value
-                .strip_prefix('\\')
-                .is_some_and(|name| !name.is_empty() && !name.starts_with('\\'))
-    };
-    let mut selected = None;
-    let mut filename = false;
-    let mut at = 1;
-    while let Some(word) = words.get(at) {
-        if !is_switch(word) {
-            filename = true;
-            at += 1;
-            continue;
-        }
-        let switch = &word.value[1..];
-        let local = switch.eq_ignore_ascii_case("l");
-        let required = local
-            || ["o", "t", "*", "#", "@"]
-                .iter()
-                .any(|name| switch.eq_ignore_ascii_case(name));
-        let operand = words.get(at + 1).is_some_and(|next| !is_switch(next));
-        if required {
-            if !operand {
-                return None;
-            }
-            if local && selected.is_none() {
-                selected = Some(at + 1);
-            }
-            at += 2;
-        } else if ["r", "s", "d", "b", "f"]
-            .iter()
-            .any(|name| switch.eq_ignore_ascii_case(name))
-        {
-            // Preserve the general parser's inherited optional-operand roles.
-            at += 1 + usize::from(operand);
-        } else if switch.eq_ignore_ascii_case("m") || switch.eq_ignore_ascii_case("n") {
-            at += 1;
-        } else {
-            // Unknown switches own only an explicit quoted operand.
-            at += 1 + usize::from(words.get(at + 1).is_some_and(|next| next.quoted));
-        }
-    }
-    if filename { None } else { selected }
-}
-
-/// Use finite HYPERLINK roles or the other fields' parsed option arity,
-/// retaining the selected operand's physical source span.
-fn reference_instruction_target(instruction: &str) -> Option<(std::ops::Range<usize>, String)> {
-    let field = Field::new(instruction, "");
-    let slot = reference_field_slot(&field.instruction.name)?;
-    let words = instruction_words(instruction)?;
-    let index = if field.instruction.name == "HYPERLINK" {
-        hyperlink_reference_slot(&words)?
-    } else {
-        let mut switches = field.instruction.switches.iter();
-        let mut first_argument = None;
-        let mut selected = None;
-        let mut at = 1;
-        while let Some(word) = words.get(at) {
-            let switch = (!word.quoted)
-                .then(|| word.value.strip_prefix('\\'))
-                .flatten()
-                .filter(|name| !name.is_empty());
-            if let Some(switch) = switch {
-                let parsed = switches.next()?;
-                if !parsed.name.eq_ignore_ascii_case(switch) {
-                    return None;
-                }
-                let owned = slot.is_some_and(|name| name.eq_ignore_ascii_case(switch));
-                let has_argument = (parsed.argument.is_some() || owned)
-                    && words
-                        .get(at + 1)
-                        .is_some_and(|next| next.quoted || !next.value.starts_with('\\'));
-                if owned && has_argument && selected.is_none() {
-                    selected = Some(at + 1);
-                }
-                at += 1 + usize::from(has_argument);
-            } else {
-                first_argument.get_or_insert(at);
-                at += 1;
-            }
-        }
-        match slot {
-            None => first_argument,
-            Some(_) => selected,
-        }?
-    };
-    let word = words.into_iter().nth(index)?;
-    Some((word.span, word.value))
 }
 
 #[derive(Clone, Copy)]
@@ -23430,6 +23624,14 @@ fn patch_body_identity_attributes(
     receipt: Option<&mut Vec<FieldSourceEdit>>,
 ) -> Result<Vec<u8>> {
     let edits = body_identity_edits(xml, remap, true)?;
+    Ok(apply_body_identity_edits_to_copy(xml, edits, receipt))
+}
+
+fn apply_body_identity_edits_to_copy(
+    xml: &[u8],
+    edits: Vec<FieldSourceEdit>,
+    receipt: Option<&mut Vec<FieldSourceEdit>>,
+) -> Vec<u8> {
     if let Some(receipt) = receipt {
         *receipt = edits.clone();
     }
@@ -23437,7 +23639,29 @@ fn patch_body_identity_attributes(
     for edit in edits.into_iter().rev() {
         updated.splice(edit.start..edit.end, edit.replacement);
     }
-    Ok(updated)
+    updated
+}
+
+#[derive(Default)]
+struct BodyIdentityEditPlan {
+    other: Vec<FieldSourceEdit>,
+    fields: Vec<FieldSourceEdit>,
+}
+
+impl BodyIdentityEditPlan {
+    fn into_merged(self) -> Vec<FieldSourceEdit> {
+        let mut edits = self.other;
+        edits.extend(self.fields);
+        edits.sort_by_key(|edit| edit.start);
+        edits
+    }
+}
+
+#[derive(Clone, Copy)]
+enum ReferenceIdentityEdits {
+    None,
+    WholeInstruction,
+    Physical,
 }
 
 fn body_identity_edits(
@@ -23445,13 +23669,26 @@ fn body_identity_edits(
     remap: &BodyIdentityRemap,
     reference_targets: bool,
 ) -> Result<Vec<FieldSourceEdit>> {
+    let mode = if reference_targets {
+        ReferenceIdentityEdits::WholeInstruction
+    } else {
+        ReferenceIdentityEdits::None
+    };
+    Ok(body_identity_edit_plan(xml, remap, mode)?.into_merged())
+}
+
+fn body_identity_edit_plan(
+    xml: &[u8],
+    remap: &BodyIdentityRemap,
+    references: ReferenceIdentityEdits,
+) -> Result<BodyIdentityEditPlan> {
     let mut reader = NsReader::from_reader(xml);
     reader.config_mut().trim_text(false);
     let mut buffer = Vec::new();
     let mut depth = 0usize;
     let mut body_depth = None;
     let mut sdt_properties_depth = None;
-    let mut edits = Vec::new();
+    let mut edits = BodyIdentityEditPlan::default();
     let mut complex = Vec::<ComplexInstructionEdit>::new();
     let mut in_instruction_text = false;
     loop {
@@ -23488,9 +23725,9 @@ fn body_identity_edits(
                         identity_namespace,
                         sdt_properties_depth.is_some(),
                         remap,
-                        &mut edits,
+                        &mut edits.other,
                     )?;
-                    if reference_targets
+                    if !matches!(references, ReferenceIdentityEdits::None)
                         && collect_body_reference_edits(
                             xml,
                             before,
@@ -23498,6 +23735,7 @@ fn body_identity_edits(
                             &element,
                             reader.resolver(),
                             remap,
+                            references,
                             &mut complex,
                             &mut edits,
                         )?
@@ -23522,9 +23760,9 @@ fn body_identity_edits(
                     identity_namespace,
                     sdt_properties_depth.is_some(),
                     remap,
-                    &mut edits,
+                    &mut edits.other,
                 )?;
-                if reference_targets {
+                if !matches!(references, ReferenceIdentityEdits::None) {
                     collect_body_reference_edits(
                         xml,
                         before,
@@ -23532,6 +23770,7 @@ fn body_identity_edits(
                         &element,
                         reader.resolver(),
                         remap,
+                        references,
                         &mut complex,
                         &mut edits,
                     )?;
@@ -23547,13 +23786,16 @@ fn body_identity_edits(
                     let decoded = quick_xml::escape::unescape(&decoded).map_err(|error| {
                         Error::Other(format!("invalid field instruction entity: {error}"))
                     })?;
-                    instruction.text.push_str(&decoded);
-                    instruction.spans.push((before, after));
+                    if matches!(references, ReferenceIdentityEdits::WholeInstruction) {
+                        instruction.text.push_str(&decoded);
+                        instruction.spans.push((before, after));
+                    }
                 }
             }
             Event::GeneralRef(_)
                 if body_depth.is_some()
                     && in_instruction_text
+                    && matches!(references, ReferenceIdentityEdits::WholeInstruction)
                     && !remap.bookmark_names.is_empty() =>
             {
                 if let Some(instruction) = complex.last_mut()
@@ -23578,10 +23820,13 @@ fn body_identity_edits(
                 if let Some(instruction) = complex.last_mut()
                     && instruction.collecting
                 {
-                    instruction.text.push_str(&text.decode().map_err(|error| {
+                    let decoded = text.decode().map_err(|error| {
                         Error::Other(format!("invalid field instruction text: {error}"))
-                    })?);
-                    instruction.spans.push((before, after));
+                    })?;
+                    if matches!(references, ReferenceIdentityEdits::WholeInstruction) {
+                        instruction.text.push_str(&decoded);
+                        instruction.spans.push((before, after));
+                    }
                 }
             }
             Event::End(element) => {
@@ -23604,15 +23849,53 @@ fn body_identity_edits(
         buffer.clear();
     }
 
-    edits.sort_by_key(|edit: &FieldSourceEdit| edit.start);
+    if matches!(references, ReferenceIdentityEdits::Physical) && !remap.bookmark_names.is_empty() {
+        let (_, fields) = rdocx_oxml::text::bookmark_reference_edits(xml, &remap.bookmark_names)?;
+        edits.fields.extend(
+            fields
+                .into_iter()
+                .map(|(range, replacement)| FieldSourceEdit {
+                    start: range.start,
+                    end: range.end,
+                    replacement,
+                }),
+        );
+    }
     Ok(edits)
+}
+
+#[cfg(test)]
+#[test]
+fn fx333_physical_reference_recipe_keeps_native_error_order() {
+    const OPEN: &[u8] =
+        br#"<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body><w:p>"#;
+    const AFTER: &[u8] =
+        br#"<w:bookmarkStart w:id="1" w:name="&late;"/></w:p></w:body></w:document>"#;
+    let remap = BodyIdentityRemap {
+        bookmark_names: BTreeMap::from([("Loop".to_owned(), "MailMerge1".to_owned())]),
+        ..Default::default()
+    };
+    for (field, prefix) in [
+        (br#"<w:fldSimple w:instr="REF &early;"/>"#.as_slice(), "invalid XML attribute entity"),
+        (br#"<w:r><w:fldChar w:fldCharType="&early;"/></w:r>"#.as_slice(), "invalid XML attribute entity"),
+        (b"<w:r><w:fldChar w:fldCharType=\"begin\"/></w:r><w:r><w:instrText><![CDATA[\xFF]]></w:instrText></w:r>".as_slice(), "invalid field instruction text"),
+    ] {
+        let xml = [OPEN, field, AFTER].concat();
+        let error_for = |mode| match body_identity_edit_plan(&xml, &remap, mode) {
+            Err(Error::Other(message)) => message,
+            _ => panic!("the earlier field error must be preserved"),
+        };
+        let ordinary = error_for(ReferenceIdentityEdits::WholeInstruction);
+        assert!(ordinary.starts_with(prefix), "{ordinary}");
+        assert_eq!(error_for(ReferenceIdentityEdits::Physical), ordinary);
+    }
 }
 
 pub(crate) fn patch_bookmark_source(
     operation: &mut rdocx_oxml::document::ScopedWordOperation<'_>,
     source: rdocx_oxml::document::ScopedWordSource,
     bookmark_ids: &BTreeMap<String, String>,
-) -> Result<rdocx_oxml::document::ScopedWordSource> {
+) -> NativeProducerResult<rdocx_oxml::document::ScopedWordSource> {
     let edits = body_identity_edits(
         source.as_bytes(),
         &BodyIdentityRemap {
@@ -23628,14 +23911,14 @@ pub(crate) fn patch_bookmark_source(
     let mut at = 0;
     for edit in &edits {
         if at > edit.start {
-            return Err(Error::Other("overlapping document identity edits".into()));
+            return Err(Error::Other("overlapping document identity edits".into()).into());
         }
         chunks.push((Some(&source), at..edit.start, &[][..]));
         chunks.push((None, 0..0, edit.replacement.as_slice()));
         at = edit.end;
     }
     chunks.push((Some(&source), at..source.as_bytes().len(), &[][..]));
-    Ok(operation.compose_sources(&chunks)?)
+    NativeProducerFailure::lower(operation.compose_sources_with_retained_note_fields(&chunks, None))
 }
 
 pub(crate) fn patch_bookmark_ids(
@@ -24145,8 +24428,9 @@ fn collect_body_reference_edits(
     element: &BytesStart<'_>,
     resolver: &NamespaceResolver,
     remap: &BodyIdentityRemap,
+    references: ReferenceIdentityEdits,
     complex: &mut Vec<ComplexInstructionEdit>,
-    edits: &mut Vec<FieldSourceEdit>,
+    edits: &mut BodyIdentityEditPlan,
 ) -> Result<bool> {
     let (namespace, local) = resolver.resolve_element(element.name());
     if !namespace_is_word(&namespace) {
@@ -24156,14 +24440,20 @@ fn collect_body_reference_edits(
         if let Some((key, old)) = local_hyperlink_anchor(element, resolver)?
             && let Some(replacement) = remap.bookmark_names.get(&old)
         {
-            add_attribute_value_edit(xml, start, end, &key, replacement, false, edits)?;
+            add_attribute_value_edit(xml, start, end, &key, replacement, false, &mut edits.other)?;
         }
     } else if local.as_ref() == b"fldSimple" {
         if let Some((key, instruction)) =
             resolved_element_attribute(element, resolver, b"instr", AttributeNamespace::Word)?
             && let Some(updated) = remap_reference_instruction(&instruction, &remap.bookmark_names)
         {
-            add_attribute_value_edit(xml, start, end, &key, &updated, true, edits)?;
+            if matches!(references, ReferenceIdentityEdits::WholeInstruction) {
+                add_attribute_value_edit(xml, start, end, &key, &updated, true, &mut edits.fields)?;
+            } else if attribute_value_span(&xml[start..end], &key).is_none() {
+                return Err(Error::Other(
+                    "document identity attribute source was not found".to_owned(),
+                ));
+            }
         }
     } else if local.as_ref() == b"fldChar" {
         match resolved_element_attribute(
@@ -24188,23 +24478,26 @@ fn collect_body_reference_edits(
             }
             Some("end") => {
                 if let Some(instruction) = complex.pop()
+                    && matches!(references, ReferenceIdentityEdits::WholeInstruction)
                     && instruction.editable
                     && let Some(updated) =
                         remap_reference_instruction(&instruction.text, &remap.bookmark_names)
                     && let Some((first, remaining)) = instruction.spans.split_first()
                 {
-                    edits.push(FieldSourceEdit {
+                    edits.fields.push(FieldSourceEdit {
                         start: first.0,
                         end: first.1,
                         replacement: quick_xml::escape::escape(&updated)
                             .into_owned()
                             .into_bytes(),
                     });
-                    edits.extend(remaining.iter().map(|(start, end)| FieldSourceEdit {
-                        start: *start,
-                        end: *end,
-                        replacement: Vec::new(),
-                    }));
+                    edits
+                        .fields
+                        .extend(remaining.iter().map(|(start, end)| FieldSourceEdit {
+                            start: *start,
+                            end: *end,
+                            replacement: Vec::new(),
+                        }));
                 }
             }
             _ => {}
@@ -33354,6 +33647,7 @@ mod tests {
         .unwrap_err();
         assert!(
             error
+                .into_ordinary()
                 .to_string()
                 .contains("Body raw namespace output exceeds admitted source work")
         );
@@ -33507,7 +33801,10 @@ mod tests {
                 &HashMap::new(),
                 &remap,
                 &BTreeMap::new(),
-                Some((&wrapped, Some(drawing))),
+                (
+                    Some((&wrapped, Some(drawing))),
+                    ReferenceIdentityEdits::WholeInstruction,
+                ),
                 None,
             )
             .unwrap();
@@ -42876,6 +43173,7 @@ mod tests {
                 "/word/media/root.bin",
                 &part_map,
                 &mut HashSet::new(),
+                None,
             )
             .unwrap();
             let mut output = std::io::Cursor::new(Vec::new());
@@ -45126,6 +45424,7 @@ mod tests {
         let translated = translated_fragment_dependency_slots(
             slots,
             &[FragmentStoryEditBatch {
+                reference_names: None,
                 input_len: original.len(),
                 edits: prefix.clone(),
             }],
@@ -45153,6 +45452,7 @@ mod tests {
         );
         for batch in [
             FragmentStoryEditBatch {
+                reference_names: None,
                 input_len: original.len(),
                 edits: vec![FieldSourceEdit {
                     start: original_slot.start - 1,
@@ -45161,6 +45461,7 @@ mod tests {
                 }],
             },
             FragmentStoryEditBatch {
+                reference_names: None,
                 input_len: original_slot.end - 1,
                 edits: Vec::new(),
             },

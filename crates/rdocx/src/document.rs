@@ -73,6 +73,56 @@ use crate::run::{FieldDisplaySegmentRef, RunRef};
 use crate::style::{self, Style, StyleBuilder};
 use crate::table::{Table, TableRef, row_cell_ranges, validate_table_topology};
 
+// Transport the lower producer's classification through the staged Native edit.
+#[derive(Debug, thiserror::Error)]
+pub(crate) enum NativeProducerFailure {
+    #[error(transparent)]
+    Ordinary(Error),
+    #[error("OXML parsing error: {0}")]
+    NormalizedWork(rdocx_oxml::OxmlError),
+}
+
+pub(crate) type NativeProducerResult<T> = std::result::Result<T, NativeProducerFailure>;
+
+impl NativeProducerFailure {
+    pub(crate) fn lower<T>(
+        outcome: rdocx_oxml::Result<rdocx_oxml::Result<T>>,
+    ) -> NativeProducerResult<T> {
+        outcome?.map_err(Self::NormalizedWork)
+    }
+
+    pub(crate) fn into_ordinary(self) -> Error {
+        match self {
+            Self::Ordinary(error) => error,
+            Self::NormalizedWork(error) => error.into(),
+        }
+    }
+}
+
+impl From<Error> for NativeProducerFailure {
+    fn from(error: Error) -> Self {
+        Self::Ordinary(error)
+    }
+}
+
+impl From<rdocx_oxml::OxmlError> for NativeProducerFailure {
+    fn from(error: rdocx_oxml::OxmlError) -> Self {
+        Self::Ordinary(error.into())
+    }
+}
+
+impl From<oxml_opc::OpcError> for NativeProducerFailure {
+    fn from(error: oxml_opc::OpcError) -> Self {
+        Self::Ordinary(error.into())
+    }
+}
+
+impl From<std::io::Error> for NativeProducerFailure {
+    fn from(error: std::io::Error) -> Self {
+        Self::Ordinary(error.into())
+    }
+}
+
 /// Options that select a native document render projection.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct RenderOptions {
@@ -1439,9 +1489,70 @@ pub(crate) struct ScopedDocumentRead<'operation, 'source, 'frozen> {
         Option<&'source BTreeMap<String, Arc<rdocx_oxml::document::ScopedWordSource>>>,
     pub(crate) read_identity:
         Option<&'operation mut Option<rdocx_oxml::document::ScopedDocumentReadIdentity>>,
+    pub(crate) note_read_output: Option<&'operation mut ScopedNoteReadCompletion>,
+}
+
+#[derive(Default)]
+enum ScopedNoteReadState {
+    #[default]
+    Unobserved,
+    OldFallback,
+    Read {
+        package: std::sync::Weak<Vec<u8>>,
+        source: std::sync::Weak<rdocx_oxml::document::ScopedWordSource>,
+        producer_complete: bool,
+    },
+}
+
+#[derive(Default)]
+pub(crate) struct ScopedNoteReadCompletion {
+    state: ScopedNoteReadState,
+    metadata: Option<NativeProducerMetadataFailure>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum NativeProducerMetadataFailure {
+    Allocation,
+    Size,
+}
+
+impl NativeProducerMetadataFailure {
+    pub(crate) fn finish(pending: Option<Self>) -> Result<()> {
+        let kind = match pending {
+            Some(Self::Allocation) => std::io::ErrorKind::OutOfMemory,
+            Some(Self::Size) => std::io::ErrorKind::InvalidData,
+            None => return Ok(()),
+        };
+        Err(rdocx_oxml::OxmlError::Io(std::io::Error::from(kind)).into())
+    }
+}
+
+impl ScopedNoteReadCompletion {
+    fn record(
+        &mut self,
+        package: &Arc<Vec<u8>>,
+        source: &Arc<rdocx_oxml::document::ScopedWordSource>,
+        metadata: rdocx_oxml::Result<()>,
+    ) {
+        self.state = ScopedNoteReadState::Read {
+            package: Arc::downgrade(package),
+            source: Arc::downgrade(source),
+            producer_complete: metadata.is_ok(),
+        };
+        self.metadata = match metadata {
+            Ok(()) => None,
+            Err(rdocx_oxml::OxmlError::Io(error)) => match error.kind() {
+                std::io::ErrorKind::OutOfMemory => Some(NativeProducerMetadataFailure::Allocation),
+                std::io::ErrorKind::InvalidData => Some(NativeProducerMetadataFailure::Size),
+                kind => unreachable!("unexpected note producer metadata I/O kind: {kind:?}"),
+            },
+            Err(error) => unreachable!("unexpected note producer metadata result: {error:?}"),
+        };
+    }
 }
 
 pub(crate) struct TemplateFragmentSources {
+    pub(crate) original_note_part: Option<String>,
     // Retained physical originals only. Source acquisition stays at the late
     // modern import point, after the existing mandatory import errors.
     pub(crate) modern_originals: BTreeMap<String, Arc<Vec<u8>>>,
@@ -1584,7 +1695,9 @@ impl DocumentFragment {
     ) -> Result<Self> {
         validate_fragment_block_content_in(&selected, capture)?;
         let mut candidate = document.clone_for_staging();
-        candidate.prepare_staged_package_in(None, None, false, capture)?;
+        candidate
+            .prepare_staged_package_in(None, None, false, capture)
+            .map_err(NativeProducerFailure::into_ordinary)?;
         candidate.project_fragment_part_content(source_part, selected, capture)?;
         let mut output = std::io::Cursor::new(Vec::new());
         candidate.package.write_to(&mut output)?;
@@ -1599,7 +1712,7 @@ impl DocumentFragment {
         source_part: &str,
         selected: rdocx_oxml::document::ScopedWordSource,
         evaluation: &mut crate::template::TemplateEvaluation<'_, '_>,
-    ) -> Result<(Self, TemplateFragmentSources)> {
+    ) -> NativeProducerResult<(Self, TemplateFragmentSources)> {
         #[cfg(test)]
         let _factory_work_guard = crate::field::FragmentSuffixWorkGuard::begin("factory");
         let capture = evaluation.operation.body_capture_work();
@@ -1670,6 +1783,7 @@ impl DocumentFragment {
             }
         }
         let mut related = BTreeMap::new();
+        let mut original_note_part = None;
         for part in related_parts {
             if part == document.doc_part_name {
                 continue;
@@ -1686,6 +1800,12 @@ impl DocumentFragment {
                 crate::field::note_f380_suffix_work(|work| {
                     work.factory_completed.push(part.clone())
                 });
+                if document.footnotes_part_name.as_deref() == Some(&part) {
+                    original_note_part = context
+                        .lineage
+                        .original_note_part_name(&part, bytes)
+                        .map(str::to_owned);
+                }
                 related.insert(part.clone(), Arc::clone(&source));
                 context.sources.put_related_source(&part, bytes, source);
             }
@@ -1698,6 +1818,7 @@ impl DocumentFragment {
                 include_final_section_properties: false,
             },
             TemplateFragmentSources {
+                original_note_part,
                 modern_originals: document.package.get_part_rels(&document.doc_part_name)
                     .into_iter().flat_map(|relationships| &relationships.items)
                     .filter(|relationship| relationship_is_internal(relationship)
@@ -1735,7 +1856,8 @@ impl DocumentFragment {
             None,
             None,
             None,
-        )?;
+        )
+        .map_err(NativeProducerFailure::into_ordinary)?;
         package_authoritative_body_fragment(
             &xml,
             self.include_final_section_properties,
@@ -5812,20 +5934,26 @@ fn replay_nested_namespace_declarations_with_spans(
     owners: &[NestedNamespaceOwner],
     spans: Option<&[ModeledOwnerSpan]>,
 ) -> Result<Vec<u8>> {
-    replay_nested_namespace_declarations_in(xml, owners, spans, None, None).map(|(bytes, _)| bytes)
+    replay_nested_namespace_declarations_in(xml, owners, spans, None, None)
+        .map(|(bytes, _)| bytes)
+        .map_err(NativeProducerFailure::into_ordinary)
 }
 
 fn namespace_replay_copy(
     xml: &[u8],
     template: Option<&mut TemplateMainWriter<'_, '_>>,
-) -> Result<Vec<u8>> {
+) -> NativeProducerResult<Vec<u8>> {
     if let Some(template) = template
         && let Some(source) = template.sources.source.take()
     {
         // Retain one real, reserved output copy. Move the actual prior source
         // into the legacy output instead of cloning an unchecked payload.
-        let retained = template.operation.repeat_source(&source)?;
-        let bytes = template.operation.finish_source(retained)?;
+        let retained = NativeProducerFailure::lower(
+            template.operation.repeat_source_with_work_outcome(&source),
+        )?;
+        let bytes = NativeProducerFailure::lower(
+            template.operation.finish_source_with_work_outcome(retained),
+        )?;
         template.sources.source = Some(source);
         Ok(bytes)
     } else {
@@ -6349,7 +6477,7 @@ fn replay_nested_namespace_declarations_in(
     spans: Option<&[ModeledOwnerSpan]>,
     template: Option<&mut TemplateMainWriter<'_, '_>>,
     capture: Option<&rdocx_oxml::document::ParseCaptureWork<'_>>,
-) -> Result<(Vec<u8>, bool)> {
+) -> NativeProducerResult<(Vec<u8>, bool)> {
     let prepared = prepare_nested_namespace_replay(xml, owners, spans, template.as_deref(), None)?;
     apply_nested_namespace_replay(xml, owners, &prepared, template, capture)
 }
@@ -6360,7 +6488,7 @@ fn apply_nested_namespace_replay(
     prepared: &PreparedNamespaceReplay,
     mut template: Option<&mut TemplateMainWriter<'_, '_>>,
     capture: Option<&rdocx_oxml::document::ParseCaptureWork<'_>>,
-) -> Result<(Vec<u8>, bool)> {
+) -> NativeProducerResult<(Vec<u8>, bool)> {
     let PreparedNamespaceReplay {
         targets,
         shell_targets,
@@ -6414,7 +6542,8 @@ fn apply_nested_namespace_replay(
             {
                 return Err(Error::Other(
                     "retained hyperlink event no longer matches its physical input range".into(),
-                ));
+                )
+                .into());
             }
             shell_reached += 1;
             let retained = &owners[shell.owner_index]
@@ -6451,7 +6580,8 @@ fn apply_nested_namespace_replay(
                                 return Err(Error::Other(format!(
                                     "cannot replay conflicting `{}` namespace after mutation",
                                     namespace_prefix(name),
-                                )));
+                                ))
+                                .into());
                             }
                             None => missing.push((name, value)),
                         }
@@ -6477,21 +6607,27 @@ fn apply_nested_namespace_replay(
                                 )? {
                                     return Err(Error::Other(
                                         "namespace replay declaration byte overflow".into(),
-                                    ));
+                                    )
+                                    .into());
                                 }
                             } else {
                                 attributes.push_attribute((name.as_bytes(), escaped.as_bytes()));
                             }
                         }
                         let attribute_bytes: &[u8] = attributes.as_ref();
-                        let emitted = template
-                            .as_mut()
-                            .expect("scoped replay writer")
-                            .operation
-                            .compose_sources(&[
-                                (Some(source), range, &[]),
-                                (None, 0..0, &attribute_bytes[1..]),
-                            ])?;
+                        let emitted = NativeProducerFailure::lower(
+                            template
+                                .as_mut()
+                                .expect("scoped replay writer")
+                                .operation
+                                .compose_sources_with_retained_note_fields(
+                                    &[
+                                        (Some(source), range, &[]),
+                                        (None, 0..0, &attribute_bytes[1..]),
+                                    ],
+                                    None,
+                                ),
+                        )?;
                         let name_length = element.name().as_ref().len();
                         let record = BytesStart::from_content(
                             std::str::from_utf8(emitted.as_bytes()).map_err(|error| {
@@ -6521,7 +6657,8 @@ fn apply_nested_namespace_replay(
                             )? {
                                 return Err(Error::Other(
                                     "namespace replay declaration byte overflow".into(),
-                                ));
+                                )
+                                .into());
                             }
                         } else {
                             element.push_attribute((name.as_bytes(), escaped.as_bytes()));
@@ -6557,13 +6694,15 @@ fn apply_nested_namespace_replay(
                 if shell_reached != expected_shell_events {
                     return Err(Error::Other(
                         "cannot align all retained hyperlink shell events".into(),
-                    ));
+                    )
+                    .into());
                 }
                 if replayed < targets.len() {
                     return Err(Error::Other(
                         "cannot align retained nested namespace declarations after mutation"
                             .to_owned(),
-                    ));
+                    )
+                    .into());
                 }
                 return match writer.into_inner() {
                     NamespaceReplayOutput::Bytes(bytes) => {
@@ -6586,9 +6725,17 @@ fn apply_nested_namespace_replay(
                             })
                             .collect::<Vec<_>>();
                         let template = template.as_mut().expect("scoped replay writer");
-                        let emitted = template.operation.compose_sources(&chunks)?;
-                        let legacy = template.operation.repeat_source(&emitted)?;
-                        let bytes = template.operation.finish_source(legacy)?;
+                        let emitted = NativeProducerFailure::lower(
+                            template
+                                .operation
+                                .compose_sources_with_retained_note_fields(&chunks, None),
+                        )?;
+                        let legacy = NativeProducerFailure::lower(
+                            template.operation.repeat_source_with_work_outcome(&emitted),
+                        )?;
+                        let bytes = NativeProducerFailure::lower(
+                            template.operation.finish_source_with_work_outcome(legacy),
+                        )?;
                         template.sources.source = Some(Arc::new(emitted));
                         Ok((bytes, *output_has_retained_namespace_owner))
                     }
@@ -8880,7 +9027,7 @@ fn apply_shared_template_source_edits(
     operation: &mut rdocx_oxml::document::ScopedWordOperation<'_>,
     source: Arc<rdocx_oxml::document::ScopedWordSource>,
     edits: Vec<(usize, usize, Vec<u8>)>,
-) -> Result<Arc<rdocx_oxml::document::ScopedWordSource>> {
+) -> NativeProducerResult<Arc<rdocx_oxml::document::ScopedWordSource>> {
     let edits = checked_template_source_edits(source.as_bytes(), edits)?;
     if edits.is_empty() {
         return Ok(source);
@@ -8894,7 +9041,7 @@ pub(crate) fn apply_template_source_edits(
     operation: &mut rdocx_oxml::document::ScopedWordOperation<'_>,
     source: rdocx_oxml::document::ScopedWordSource,
     edits: Vec<(usize, usize, Vec<u8>)>,
-) -> Result<rdocx_oxml::document::ScopedWordSource> {
+) -> NativeProducerResult<rdocx_oxml::document::ScopedWordSource> {
     let edits = checked_template_source_edits(source.as_bytes(), edits)?;
     if edits.is_empty() {
         return Ok(source);
@@ -8906,13 +9053,13 @@ fn apply_borrowed_template_source_edits(
     operation: &mut rdocx_oxml::document::ScopedWordOperation<'_>,
     source: &rdocx_oxml::document::ScopedWordSource,
     mut edits: Vec<(usize, usize, Vec<u8>)>,
-) -> Result<rdocx_oxml::document::ScopedWordSource> {
+) -> NativeProducerResult<rdocx_oxml::document::ScopedWordSource> {
     edits.sort_by_key(|(start, _, _)| *start);
     let mut pieces = Vec::new();
     let mut at = 0;
     for (start, end, replacement) in &edits {
         if *start < at || start > end || *end > source.as_bytes().len() {
-            return Err(Error::Other("invalid template source edit ranges".into()));
+            return Err(Error::Other("invalid template source edit ranges".into()).into());
         }
         pieces.push((Some(source), at..*start, &[][..]));
         pieces.push((None, 0..0, replacement.as_slice()));
@@ -8927,7 +9074,9 @@ fn apply_borrowed_template_source_edits(
             .map(|(_, range, bytes)| range.len() + bytes.len())
             .sum::<usize>();
     });
-    let result = operation.compose_sources(&pieces)?;
+    let result = NativeProducerFailure::lower(
+        operation.compose_sources_with_retained_note_fields(&pieces, None),
+    )?;
     #[cfg(test)]
     crate::field::note_f380_suffix_work(|work| work.source_completed[0] += 1);
     Ok(result)
@@ -11649,9 +11798,9 @@ fn without_staging_work<T>(run: impl FnOnce() -> T) -> T {
 #[cfg(debug_assertions)]
 fn assert_same_canonicalization(
     document: &Document,
-    result: &Result<()>,
+    result: &NativeProducerResult<()>,
     full: &Document,
-    full_result: &Result<()>,
+    full_result: &NativeProducerResult<()>,
     capture: Option<&rdocx_oxml::document::ParseCaptureWork<'_>>,
     statuses: [Result<()>; 2],
 ) -> Result<()> {
@@ -14723,6 +14872,116 @@ pub(crate) struct HeldTemplateInventoryItem {
     pub(crate) receipts: Vec<Arc<rdocx_oxml::document::ScopedLegacyBodyReceipt>>,
 }
 
+struct TemplateRelatedSource {
+    package: Arc<Vec<u8>>,
+    source: Arc<rdocx_oxml::document::ScopedWordSource>,
+    retained_notes: Option<RetainedNoteBinding>,
+    original_note_part: Option<String>,
+}
+
+struct RetainedNoteBinding {
+    notes: std::sync::Weak<rdocx_oxml::footnotes::CT_Footnotes>,
+    package: std::sync::Weak<Vec<u8>>,
+    source: std::sync::Weak<rdocx_oxml::document::ScopedWordSource>,
+    direct_fields: Vec<DirectNoteFieldLocation>,
+}
+
+struct DirectNoteFieldLocation {
+    note: usize,
+    paragraph: usize,
+    run: usize,
+    content: usize,
+}
+
+fn reserve_producer_metadata<T>(
+    values: &mut Vec<T>,
+    additional: usize,
+) -> std::result::Result<(), NativeProducerMetadataFailure> {
+    let bytes = values
+        .len()
+        .checked_add(additional)
+        .and_then(|count| count.checked_mul(std::mem::size_of::<T>()))
+        .ok_or(NativeProducerMetadataFailure::Size)?;
+    if bytes > isize::MAX as usize {
+        return Err(NativeProducerMetadataFailure::Size);
+    }
+    values
+        .try_reserve_exact(additional)
+        .map_err(|_| NativeProducerMetadataFailure::Allocation)
+}
+
+impl RetainedNoteBinding {
+    fn new(
+        notes: &Arc<rdocx_oxml::footnotes::CT_Footnotes>,
+        package: std::sync::Weak<Vec<u8>>,
+        source: std::sync::Weak<rdocx_oxml::document::ScopedWordSource>,
+    ) -> std::result::Result<Self, NativeProducerMetadataFailure> {
+        let mut direct_fields = Vec::new();
+        let field_count = notes
+            .footnotes
+            .iter()
+            .flat_map(|note| &note.paragraphs)
+            .flat_map(|paragraph| &paragraph.runs)
+            .flat_map(|run| &run.content)
+            .filter(|item| matches!(item, rdocx_oxml::text::RunContent::Field(_)))
+            .try_fold(0usize, |count, _| count.checked_add(1))
+            .ok_or(NativeProducerMetadataFailure::Size)?;
+        reserve_producer_metadata(&mut direct_fields, field_count)?;
+        for (note_index, note) in notes.footnotes.iter().enumerate() {
+            for (paragraph_index, paragraph) in note.paragraphs.iter().enumerate() {
+                for (run_index, run) in paragraph.runs.iter().enumerate() {
+                    for (content_index, item) in run.content.iter().enumerate() {
+                        if let rdocx_oxml::text::RunContent::Field(_) = item {
+                            direct_fields.push(DirectNoteFieldLocation {
+                                note: note_index,
+                                paragraph: paragraph_index,
+                                run: run_index,
+                                content: content_index,
+                            });
+                        }
+                    }
+                }
+            }
+        }
+        Ok(Self {
+            notes: Arc::downgrade(notes),
+            package,
+            source,
+            direct_fields,
+        })
+    }
+
+    fn current_fields<'a>(
+        &self,
+        notes: &'a Arc<rdocx_oxml::footnotes::CT_Footnotes>,
+        package: &Arc<Vec<u8>>,
+        source: &Arc<rdocx_oxml::document::ScopedWordSource>,
+    ) -> std::result::Result<Option<Vec<&'a rdocx_oxml::text::Field>>, NativeProducerMetadataFailure>
+    {
+        if !self.notes.ptr_eq(&Arc::downgrade(notes))
+            || !self.package.ptr_eq(&Arc::downgrade(package))
+            || !self.source.ptr_eq(&Arc::downgrade(source))
+        {
+            return Ok(None);
+        }
+        let mut fields = Vec::new();
+        reserve_producer_metadata(&mut fields, self.direct_fields.len())?;
+        for location in &self.direct_fields {
+            let value = notes
+                .footnotes
+                .get(location.note)
+                .and_then(|note| note.paragraphs.get(location.paragraph))
+                .and_then(|paragraph| paragraph.runs.get(location.run))
+                .and_then(|run| run.content.get(location.content));
+            let Some(rdocx_oxml::text::RunContent::Field(field)) = value else {
+                return Ok(None);
+            };
+            fields.push(field);
+        }
+        Ok(Some(fields))
+    }
+}
+
 pub(crate) struct TemplateMainSources {
     // The first required observation survives model mutation, replacement and
     // intermediate reads until this template transaction reaches live publication.
@@ -14735,7 +14994,11 @@ pub(crate) struct TemplateMainSources {
     published_main: Option<(Arc<Vec<u8>>, Arc<rdocx_oxml::document::ScopedWordSource>)>,
     read_note_count: usize,
     notes_model_read: bool,
-    related: BTreeMap<String, (Arc<Vec<u8>>, Arc<rdocx_oxml::document::ScopedWordSource>)>,
+    related: BTreeMap<String, TemplateRelatedSource>,
+    // The actual first copied frame before the destination's reference edits.
+    pub(crate) first_related_copy_images:
+        HashMap<String, Arc<rdocx_oxml::document::ScopedWordSource>>,
+    producer_metadata_pending: Option<NativeProducerMetadataFailure>,
     items: Vec<Option<TemplateBodyItemSource>>,
     pub(crate) held_inventory_items: BTreeMap<usize, HeldTemplateInventoryItem>,
     blocks: Vec<std::sync::Weak<BodyBlockScan>>,
@@ -14761,6 +15024,8 @@ impl Default for TemplateMainSources {
             read_note_count: 0,
             notes_model_read: false,
             related: BTreeMap::new(),
+            first_related_copy_images: HashMap::new(),
+            producer_metadata_pending: None,
             items: Vec::new(),
             held_inventory_items: BTreeMap::new(),
             blocks: Vec::new(),
@@ -14804,11 +15069,89 @@ impl TemplateMainSources {
         let key = part_name_identity(part);
         #[cfg(test)]
         crate::field::note_f380_suffix_work(|work| work.cache_key_bytes += key.len());
-        self.related.insert(key, (Arc::clone(bytes), source.into()));
+        self.related.insert(
+            key,
+            TemplateRelatedSource {
+                package: Arc::clone(bytes),
+                source: source.into(),
+                retained_notes: None,
+                original_note_part: None,
+            },
+        );
         #[cfg(test)]
         crate::field::note_f380_suffix_work(|work| work.source_completed[3] += 1);
     }
 
+    pub(crate) fn retain_first_related_copy_image(
+        &mut self,
+        part: &str,
+        source: &Arc<rdocx_oxml::document::ScopedWordSource>,
+    ) {
+        if self.first_related_copy_images.contains_key(part) {
+            return;
+        }
+        let mut name = String::new();
+        if self.first_related_copy_images.try_reserve(1).is_err()
+            || name.try_reserve_exact(part.len()).is_err()
+        {
+            self.observe_producer_metadata(Some(NativeProducerMetadataFailure::Allocation));
+            return;
+        }
+        name.push_str(part);
+        self.first_related_copy_images
+            .insert(name, Arc::clone(source));
+    }
+
+    fn observe_producer_metadata(&mut self, pending: Option<NativeProducerMetadataFailure>) {
+        if self.producer_metadata_pending.is_none()
+            || pending == Some(NativeProducerMetadataFailure::Size)
+        {
+            self.producer_metadata_pending = pending;
+        }
+    }
+
+    pub(crate) fn observe_note_read_metadata(&mut self, completion: &mut ScopedNoteReadCompletion) {
+        self.observe_producer_metadata(completion.metadata.take());
+    }
+
+    pub(crate) fn merge_producer_metadata(&mut self, fragment: &mut Self) {
+        self.observe_producer_metadata(fragment.producer_metadata_pending.take());
+    }
+
+    pub(crate) fn take_producer_metadata(&mut self) -> Option<NativeProducerMetadataFailure> {
+        self.producer_metadata_pending.take()
+    }
+
+    fn install_retained_note_binding(
+        &mut self,
+        part: &str,
+        notes: &Arc<rdocx_oxml::footnotes::CT_Footnotes>,
+        completion: ScopedNoteReadCompletion,
+    ) {
+        self.observe_producer_metadata(completion.metadata);
+        let ScopedNoteReadState::Read {
+            package,
+            source,
+            producer_complete: true,
+        } = completion.state
+        else {
+            return;
+        };
+        let Some(entry) = self.related.get_mut(&part_name_identity(part)) else {
+            return;
+        };
+        if !package.ptr_eq(&Arc::downgrade(&entry.package))
+            || !source.ptr_eq(&Arc::downgrade(&entry.source))
+        {
+            return;
+        }
+        match RetainedNoteBinding::new(notes, package, source) {
+            Ok(binding) => entry.retained_notes = Some(binding),
+            Err(error) => self.observe_producer_metadata(Some(error)),
+        }
+    }
+
+    #[cfg(test)]
     pub(crate) fn read_document(
         &mut self,
         operation: &mut rdocx_oxml::document::ScopedWordOperation<'_>,
@@ -14816,6 +15159,17 @@ impl TemplateMainSources {
         observe_roots: bool,
         form_names: Option<&mut Option<rdocx_oxml::document::ScopedLegacyFormNames>>,
     ) -> Result<(CT_Document, Option<rdocx_oxml::Result<ReadNamespaceRoots>>)> {
+        self.read_document_with_producer_outcome(operation, source, observe_roots, form_names)
+            .map_err(NativeProducerFailure::into_ordinary)
+    }
+
+    pub(crate) fn read_document_with_producer_outcome(
+        &mut self,
+        operation: &mut rdocx_oxml::document::ScopedWordOperation<'_>,
+        source: Arc<rdocx_oxml::document::ScopedWordSource>,
+        observe_roots: bool,
+        form_names: Option<&mut Option<rdocx_oxml::document::ScopedLegacyFormNames>>,
+    ) -> NativeProducerResult<(CT_Document, Option<rdocx_oxml::Result<ReadNamespaceRoots>>)> {
         #[cfg(test)]
         crate::field::note_f380_suffix_work(|work| {
             work.source_attempts[4] += 1;
@@ -14828,14 +15182,16 @@ impl TemplateMainSources {
                 *output = Some(names);
                 (model, identity, roots)
             } else {
-                operation.source_document_with_read_identity_and_paragraph_source_roots(&source)?
+                NativeProducerFailure::lower(operation.source_document_with_read_identity_and_paragraph_source_roots_with_work_outcome(&source))?
             };
             if let Err(rdocx_oxml::OxmlError::Io(error)) = &roots {
                 self.namespace_pending.get_or_insert(error.kind());
             }
             (model, identity, Some(roots))
         } else {
-            let (model, identity) = operation.source_document_with_read_identity(&source)?;
+            let (model, identity) = NativeProducerFailure::lower(
+                operation.source_document_with_read_identity_with_work_outcome(&source),
+            )?;
             (model, identity, None)
         };
         #[cfg(test)]
@@ -14875,8 +15231,9 @@ impl TemplateMainSources {
     pub(crate) fn from_fragment_read(
         package: &OpcPackage,
         main_part: &str,
-        footnotes: &rdocx_oxml::footnotes::CT_Footnotes,
+        footnotes: &Arc<rdocx_oxml::footnotes::CT_Footnotes>,
         input: TemplateFragmentSources,
+        note_read: ScopedNoteReadCompletion,
     ) -> Self {
         let mut sources = Self {
             source: Some(Arc::clone(&input.main)),
@@ -14892,7 +15249,7 @@ impl TemplateMainSources {
         // This is the actual opened model. With a paired resolved part, a
         // nonempty model can only come from the loader's successful scoped
         // reader: its malformed fallback returns an empty model instead.
-        let paired_notes = package
+        let notes_part = package
             .get_part_rels(main_part)
             .and_then(|rels| {
                 rels.items.iter().find(|rel| {
@@ -14900,12 +15257,12 @@ impl TemplateMainSources {
                         && relationship_is_internal(rel)
                 })
             })
-            .is_some_and(|rel| {
-                input
-                    .related
-                    .contains_key(&OpcPackage::resolve_rel_target(main_part, &rel.target))
-            });
-        if paired_notes && !footnotes.footnotes.is_empty() {
+            .map(|rel| OpcPackage::resolve_rel_target(main_part, &rel.target));
+        if notes_part
+            .as_ref()
+            .is_some_and(|part| input.related.contains_key(part))
+            && !footnotes.footnotes.is_empty()
+        {
             sources.notes_model_read = true;
             sources.read_note_count = footnotes.footnotes.len();
         }
@@ -14928,6 +15285,15 @@ impl TemplateMainSources {
                 sources.put_related_source(&part, bytes, source);
             }
         }
+        if let Some(part) = notes_part {
+            if let Some(original) = input.original_note_part
+                && original.eq_ignore_ascii_case(&part)
+                && let Some(entry) = sources.related.get_mut(&part_name_identity(&part))
+            {
+                entry.original_note_part = Some(original);
+            }
+            sources.install_retained_note_binding(&part, footnotes, note_read);
+        }
         sources
     }
 
@@ -14939,8 +15305,8 @@ impl TemplateMainSources {
         let key = part_name_identity(part);
         #[cfg(test)]
         crate::field::note_f380_suffix_work(|work| work.cache_key_bytes += key.len());
-        let (stored, source) = self.related.get(&key)?;
-        Arc::ptr_eq(stored, bytes).then_some(source)
+        let entry = self.related.get(&key)?;
+        Arc::ptr_eq(&entry.package, bytes).then_some(&entry.source)
     }
 
     pub(crate) fn invalidate_model(&mut self) {
@@ -15012,10 +15378,14 @@ impl MainWriterOutput {
         self,
         writer: &mut TemplateMainWriter<'_, '_>,
         source: rdocx_oxml::document::ScopedWordSource,
-    ) -> Result<TemplateInventoryBytes> {
+    ) -> NativeProducerResult<TemplateInventoryBytes> {
         if self == Self::Owned {
-            let copied = writer.operation.repeat_source(&source)?;
-            let bytes = writer.operation.finish_source(copied)?;
+            let copied = NativeProducerFailure::lower(
+                writer.operation.repeat_source_with_work_outcome(&source),
+            )?;
+            let bytes = NativeProducerFailure::lower(
+                writer.operation.finish_source_with_work_outcome(copied),
+            )?;
             writer.sources.source = Some(Arc::new(source));
             return Ok(TemplateInventoryBytes::Unscoped(bytes));
         }
@@ -15038,10 +15408,10 @@ impl TemplateMainWriter<'_, '_> {
         let key = part_name_identity(part);
         #[cfg(test)]
         crate::field::note_f380_suffix_work(|work| work.cache_key_bytes += key.len());
-        if let Some((stored, source)) = self.sources.related.remove(&key)
-            && Arc::ptr_eq(&stored, bytes)
+        if let Some(entry) = self.sources.related.remove(&key)
+            && Arc::ptr_eq(&entry.package, bytes)
         {
-            return Ok(Some(source));
+            return Ok(Some(entry.source));
         }
         self.lineage
             .original_part_source(self.operation, part, bytes)
@@ -15053,7 +15423,7 @@ impl TemplateMainWriter<'_, '_> {
     pub(crate) fn document_source(
         &mut self,
         document: &CT_Document,
-    ) -> Result<rdocx_oxml::document::ScopedWordSource> {
+    ) -> NativeProducerResult<rdocx_oxml::document::ScopedWordSource> {
         #[cfg(test)]
         crate::template::MAIN_SOURCE_FACTORY_CALLS
             .set(crate::template::MAIN_SOURCE_FACTORY_CALLS.get() + 1);
@@ -15070,21 +15440,22 @@ impl TemplateMainWriter<'_, '_> {
             );
         }
         if let Some(source) = &self.sources.reader_source {
-            return Ok(self
-                .operation
-                .source_model_document_from_read(document, source)?);
+            return NativeProducerFailure::lower(
+                self.operation
+                    .source_model_document_from_read_with_work_outcome(document, source),
+            );
         }
         let inputs = if self.sources.model_lineage_valid {
             self.lineage.document_writer_inputs(document)
         } else {
             Default::default()
         };
-        Ok(self.operation.source_model_document(
+        NativeProducerFailure::lower(self.operation.source_model_document_with_work_outcome(
             document,
             &inputs.texts,
             &inputs.fields,
             &inputs.raw,
-        )?)
+        ))
     }
 }
 
@@ -15527,7 +15898,8 @@ impl MainPartBlocks {
             None,
             None,
             MainWriterOutput::Owned,
-        )?;
+        )
+        .map_err(NativeProducerFailure::into_ordinary)?;
         Ok((xml.into_owned_main()?, record))
     }
 
@@ -15539,7 +15911,7 @@ impl MainPartBlocks {
         reference_order: Option<&OpenedSectionReferenceOrder>,
         capture: Option<&rdocx_oxml::document::ParseCaptureWork<'_>>,
         output_kind: MainWriterOutput,
-    ) -> Result<(TemplateInventoryBytes, Self)> {
+    ) -> NativeProducerResult<(TemplateInventoryBytes, Self)> {
         Self::serialize_in_with_plans(
             frame,
             content,
@@ -15566,7 +15938,7 @@ impl MainPartBlocks {
         mut owner_starts: Option<&mut MainPartOwnerObservations>,
         capture: Option<&rdocx_oxml::document::ParseCaptureWork<'_>>,
         output_kind: MainWriterOutput,
-    ) -> Result<(TemplateInventoryBytes, Self)> {
+    ) -> NativeProducerResult<(TemplateInventoryBytes, Self)> {
         let mut previous = template.as_mut().map(|template| {
             (
                 std::mem::take(&mut template.sources.items),
@@ -15770,7 +16142,8 @@ impl MainPartBlocks {
                     let BodyContent::Paragraph(paragraph) = item.as_ref() else {
                         return Err(Error::Other(
                             "final paragraph publication lost its receiver".into(),
-                        ));
+                        )
+                        .into());
                     };
                     if !owner
                         .upgrade()
@@ -15781,7 +16154,8 @@ impl MainPartBlocks {
                     {
                         return Err(Error::Other(
                             "final paragraph publication changed its producer".into(),
-                        ));
+                        )
+                        .into());
                     }
                     let session = frame.begin_paragraph_root_publication(
                         rdocx_oxml::document::ParagraphPublicationTarget::Direct(paragraph),
@@ -15804,7 +16178,8 @@ impl MainPartBlocks {
                     {
                         return Err(Error::Other(
                             "scoped namespace publication changed its current receiver".into(),
-                        ));
+                        )
+                        .into());
                     }
                     let item = original.expect("checked current slot");
                     let paragraphs = plan
@@ -15827,18 +16202,22 @@ impl MainPartBlocks {
                         .iter()
                         .map(|(token, own)| (&plan.issued.targets[*token].0, own.as_slice()))
                         .collect::<Vec<_>>();
-                    let (source, _, _) = template
+                    let (source, _, _) = NativeProducerFailure::lower(template
                         .operation
-                        .source_model_body_item_from_read_with_namespace_declarations(
+                        .source_model_body_item_from_read_with_namespace_declarations_with_work_outcome(
                             plan.frame,
                             item,
                             plan.reader,
                             index,
                             &[],
                             (&paragraphs, Some((&plan.source, &requests))),
-                        )?;
-                    let copied = template.operation.repeat_source(&source)?;
-                    let bytes = template.operation.finish_source(copied)?;
+                        ))?;
+                    let copied = NativeProducerFailure::lower(
+                        template.operation.repeat_source_with_work_outcome(&source),
+                    )?;
+                    let bytes = NativeProducerFailure::lower(
+                        template.operation.finish_source_with_work_outcome(copied),
+                    )?;
                     template.sources.items[index] = Some(TemplateBodyItemSource {
                         source,
                         publication: None,
@@ -15869,16 +16248,16 @@ impl MainPartBlocks {
                         .collect::<Option<Vec<_>>>()
                 {
                     let (rows, requests): (Vec<_>, Vec<_>) = current.into_iter().unzip();
-                    let (source, envelopes, targets) = template
+                    let (source, envelopes, targets) = NativeProducerFailure::lower(template
                         .operation
-                        .source_model_body_item_from_read_with_namespace_declarations(
+                        .source_model_body_item_from_read_with_namespace_declarations_with_work_outcome(
                             original,
                             held,
                             reader,
                             index,
                             &[],
                             (&requests, None),
-                        )?;
+                        ))?;
                     let paragraphs = rows
                         .into_iter()
                         .zip(envelopes)
@@ -15888,8 +16267,12 @@ impl MainPartBlocks {
                             own: Vec::new(),
                         })
                         .collect::<Vec<_>>();
-                    let copied = template.operation.repeat_source(&source)?;
-                    let bytes = template.operation.finish_source(copied)?;
+                    let copied = NativeProducerFailure::lower(
+                        template.operation.repeat_source_with_work_outcome(&source),
+                    )?;
+                    let bytes = NativeProducerFailure::lower(
+                        template.operation.finish_source_with_work_outcome(copied),
+                    )?;
                     scoped_written =
                         Some((original, reader, Arc::clone(&source), paragraphs, targets));
                     template.sources.items[index] = Some(TemplateBodyItemSource {
@@ -15900,15 +16283,23 @@ impl MainPartBlocks {
                 } else if let Some(template) = &mut template
                     && let Some(source) = &template.sources.reader_source
                 {
-                    let source = template.operation.source_model_body_item_from_read(
-                        frame,
-                        item,
-                        source,
-                        index,
-                        &[],
+                    let source = NativeProducerFailure::lower(
+                        template
+                            .operation
+                            .source_model_body_item_from_read_with_work_outcome(
+                                frame,
+                                item,
+                                source,
+                                index,
+                                &[],
+                            ),
                     )?;
-                    let copied = template.operation.repeat_source(&source)?;
-                    let bytes = template.operation.finish_source(copied)?;
+                    let copied = NativeProducerFailure::lower(
+                        template.operation.repeat_source_with_work_outcome(&source),
+                    )?;
+                    let bytes = NativeProducerFailure::lower(
+                        template.operation.finish_source_with_work_outcome(copied),
+                    )?;
                     template.sources.items[index] = Some(TemplateBodyItemSource {
                         source: Arc::new(source),
                         publication: None,
@@ -15957,16 +16348,24 @@ impl MainPartBlocks {
                         });
                         xml
                     } else {
-                        let source = template.operation.source_model_body_item(
-                            frame,
-                            item,
-                            &[],
-                            &inputs.texts,
-                            &inputs.fields,
-                            &inputs.raw,
+                        let source = NativeProducerFailure::lower(
+                            template.operation.source_model_body_item_with_work_outcome(
+                                frame,
+                                item,
+                                &[],
+                                &inputs.texts,
+                                &inputs.fields,
+                                &inputs.raw,
+                            ),
                         )?;
-                        let copied = template.operation.repeat_source(&source)?;
-                        let xml = template.operation.finish_source(copied)?;
+                        // The block cache owns a real second byte copy. Reserve
+                        // that copy through the existing producer before moving it.
+                        let copied = NativeProducerFailure::lower(
+                            template.operation.repeat_source_with_work_outcome(&source),
+                        )?;
+                        let xml = NativeProducerFailure::lower(
+                            template.operation.finish_source_with_work_outcome(copied),
+                        )?;
                         template.sources.items[index] = Some(TemplateBodyItemSource {
                             source: Arc::new(source),
                             publication: None,
@@ -16182,7 +16581,8 @@ impl MainPartBlocks {
             capture,
             MainWriterOutput::Owned,
             None,
-        )?
+        )
+        .map_err(NativeProducerFailure::into_ordinary)?
         .map(|(xml, record)| Ok((xml.into_owned_main()?, record)))
         .transpose()
     }
@@ -16196,7 +16596,7 @@ impl MainPartBlocks {
         capture: Option<&rdocx_oxml::document::ParseCaptureWork<'_>>,
         output_kind: MainWriterOutput,
         mut groups: Option<&mut BTreeMap<usize, OrdinaryNamespaceBlock<'_>>>,
-    ) -> Result<Option<(TemplateInventoryBytes, Self)>> {
+    ) -> NativeProducerResult<Option<(TemplateInventoryBytes, Self)>> {
         let (head, tail) = (match capture {
             Some(capture) => frame.body_frame_xml_with_body_work(capture),
             None => frame.body_frame_xml(),
@@ -16253,8 +16653,16 @@ impl MainPartBlocks {
             }
             pieces.push((None, 0..0, tail.as_slice()));
             // Keep the composed Source and its real publication coordinates.
-            let source = template.operation.compose_sources(&pieces)?;
-            let source = template.operation.declare_source_w14_on_root(source)?;
+            let source = NativeProducerFailure::lower(
+                template
+                    .operation
+                    .compose_sources_with_retained_note_fields(&pieces, None),
+            )?;
+            let source = NativeProducerFailure::lower(
+                template
+                    .operation
+                    .declare_source_w14_on_root_with_work_outcome(source),
+            )?;
             output_kind.install(template, source)?
         } else {
             let mut xml = Vec::with_capacity(head.len() + children_len + tail.len());
@@ -16342,14 +16750,20 @@ impl MainPartBlocks {
                         if let Some(template) = &mut template
                             && let Some(item) = template.sources.items[index].as_ref()
                         {
-                            let copied = template.operation.repeat_source(&item.source)?;
-                            let bytes = template.operation.finish_source(copied)?;
+                            let copied = NativeProducerFailure::lower(
+                                template
+                                    .operation
+                                    .repeat_source_with_work_outcome(&item.source),
+                            )?;
+                            let bytes = NativeProducerFailure::lower(
+                                template.operation.finish_source_with_work_outcome(copied),
+                            )?;
                             Ok(block.fresh_context_piece_from(bytes))
                         } else {
                             Ok(block.fresh_context_piece())
                         }
                     })
-                    .collect::<Result<Vec<_>>>()?
+                    .collect::<NativeProducerResult<Vec<_>>>()?
             }
             _ => blocks,
         };
@@ -21258,7 +21672,7 @@ pub(crate) fn package_authoritative_body_source(
     source: &rdocx_oxml::document::ScopedWordSource,
     include_final_section_properties: bool,
     destination_scope: &BTreeMap<String, String>,
-) -> Result<rdocx_oxml::document::ScopedWordSource> {
+) -> NativeProducerResult<rdocx_oxml::document::ScopedWordSource> {
     // The same package-authoritative selectors and namespace policy as the
     // ordinary byte producer above, retaining their actual selected ranges.
     let xml = source.as_bytes();
@@ -21284,7 +21698,7 @@ fn package_body_source_items(
     items: Vec<StoryItemSpan>,
     include_final_section_properties: bool,
     destination_scope: &BTreeMap<String, String>,
-) -> Result<rdocx_oxml::document::ScopedWordSource> {
+) -> NativeProducerResult<rdocx_oxml::document::ScopedWordSource> {
     let xml = source.as_bytes();
     let mut cursor = items
         .first()
@@ -21292,23 +21706,40 @@ fn package_body_source_items(
         .ok_or_else(|| Error::Other("document fragment main body is empty".into()))?;
     let mut output = Vec::new();
     for item in items {
-        output.push(operation.compose_sources(&[(Some(source), cursor..item.full.start, &[])])?);
+        output.push(NativeProducerFailure::lower(
+            operation.compose_sources_with_retained_note_fields(
+                &[(Some(source), cursor..item.full.start, &[])],
+                None,
+            ),
+        )?);
         let scope = story_namespace_scope_at(xml, item.full.start)?;
         let required = scope
             .into_iter()
             .filter(|(prefix, namespace)| destination_scope.get(prefix) != Some(namespace))
             .collect();
-        let selected = operation.compose_sources(&[(Some(source), item.full.clone(), &[])])?;
-        output.push(operation.close_source_namespaces(selected, &required)?);
+        let selected =
+            NativeProducerFailure::lower(operation.compose_sources_with_retained_note_fields(
+                &[(Some(source), item.full.clone(), &[])],
+                None,
+            ))?;
+        output.push(NativeProducerFailure::lower(
+            operation.close_source_namespaces_with_work_outcome(selected, &required),
+        )?);
         cursor = item.full.end;
     }
     let content_end = story_owner_content_end(xml, owner)?;
     if cursor > content_end {
         return Err(Error::Other(
             "document fragment main body has content after section properties".into(),
-        ));
+        )
+        .into());
     }
-    output.push(operation.compose_sources(&[(Some(source), cursor..content_end, &[])])?);
+    output.push(NativeProducerFailure::lower(
+        operation.compose_sources_with_retained_note_fields(
+            &[(Some(source), cursor..content_end, &[])],
+            None,
+        ),
+    )?);
     if include_final_section_properties {
         let mut section = None;
         for item in scan_story_items(xml, owner, None, None)? {
@@ -21328,20 +21759,31 @@ fn package_body_source_items(
             .into_iter()
             .filter(|(prefix, namespace)| destination_scope.get(prefix) != Some(namespace))
             .collect();
-        let selected = operation.compose_sources(&[(Some(source), section.full, &[])])?;
-        let selected = operation.close_source_namespaces(selected, &required)?;
+        let selected =
+            NativeProducerFailure::lower(operation.compose_sources_with_retained_note_fields(
+                &[(Some(source), section.full, &[])],
+                None,
+            ))?;
+        let selected = NativeProducerFailure::lower(
+            operation.close_source_namespaces_with_work_outcome(selected, &required),
+        )?;
         let open = format!(r#"<w:p xmlns:w="{WORD_NAMESPACE}"><w:pPr>"#);
-        output.push(operation.compose_sources(&[
-            (None, 0..0, open.as_bytes()),
-            (Some(&selected), 0..selected.as_bytes().len(), &[]),
-            (None, 0..0, b"</w:pPr></w:p>"),
-        ])?);
+        output.push(NativeProducerFailure::lower(
+            operation.compose_sources_with_retained_note_fields(
+                &[
+                    (None, 0..0, open.as_bytes()),
+                    (Some(&selected), 0..selected.as_bytes().len(), &[]),
+                    (None, 0..0, b"</w:pPr></w:p>"),
+                ],
+                None,
+            ),
+        )?);
     }
     let pieces = output
         .iter()
         .map(|part| (Some(part), 0..part.as_bytes().len(), &[][..]))
         .collect::<Vec<_>>();
-    Ok(operation.compose_sources(&pieces)?)
+    NativeProducerFailure::lower(operation.compose_sources_with_retained_note_fields(&pieces, None))
 }
 
 struct TemplateBodyGapScan {
@@ -21487,7 +21929,7 @@ pub(crate) fn package_template_body_source(
     generated_body: Range<usize>,
     generated_payload: Range<usize>,
     retained_contribution: bool,
-) -> Result<Option<rdocx_oxml::document::ScopedWordSource>> {
+) -> NativeProducerResult<Option<rdocx_oxml::document::ScopedWordSource>> {
     let payload = generated_payload.clone();
     let (owner, items, eligible) =
         template_body_items(source.as_bytes(), generated_body, generated_payload)?;
@@ -21508,13 +21950,16 @@ pub(crate) fn package_template_body_source(
                 return Ok(None);
             }
         } else {
-            return operation
-                .compose_sources(&[(Some(source), payload, &[])])
-                .map(Some)
-                .map_err(Into::into);
+            return NativeProducerFailure::lower(
+                operation.compose_sources_with_retained_note_fields(
+                    &[(Some(source), payload, &[])],
+                    None,
+                ),
+            )
+            .map(Some);
         }
     }
-    Err(Error::Other("document fragment main body is empty".into()))
+    Err(Error::Other("document fragment main body is empty".into()).into())
 }
 
 /// Whether a fragment uses the `w14` prefix: in a qualified name, as the
@@ -22012,7 +22457,7 @@ pub(crate) fn place_template_text_box_paragraph(
     scope: &BTreeMap<String, String>,
     formatted: rdocx_oxml::document::ScopedWordSource,
     operation: &mut rdocx_oxml::document::ScopedWordOperation<'_>,
-) -> Result<rdocx_oxml::document::ScopedWordSource> {
+) -> NativeProducerResult<rdocx_oxml::document::ScopedWordSource> {
     let bytes = formatted.as_bytes();
     let emitted = root_namespace_declarations(bytes)?;
     if emitted.is_empty() {
@@ -22024,9 +22469,7 @@ pub(crate) fn place_template_text_box_paragraph(
         .collect::<HashSet<_>>();
     let spans = root_declarations(bytes);
     if spans.len() != emitted.len() {
-        return Err(Error::Other(
-            "formatted text-box namespace ranges changed".into(),
-        ));
+        return Err(Error::Other("formatted text-box namespace ranges changed".into()).into());
     }
     let mut pieces = Vec::new();
     let mut at = 0;
@@ -22044,7 +22487,7 @@ pub(crate) fn place_template_text_box_paragraph(
         return Ok(formatted);
     }
     pieces.push((Some(&formatted), at..bytes.len(), &[]));
-    Ok(operation.compose_sources(&pieces)?)
+    NativeProducerFailure::lower(operation.compose_sources_with_retained_note_fields(&pieces, None))
 }
 
 /// Drop each namespace declaration that repeats a binding `parent` already
@@ -23410,10 +23853,30 @@ fn set_story_source_xml_in(
         ScopedStoryPublication,
     )>,
 ) -> Result<()> {
+    set_story_source_xml_with_producer_outcome(document, part_name, xml, scoped)
+        .map_err(NativeProducerFailure::into_ordinary)
+}
+
+fn set_story_source_xml_with_producer_outcome(
+    document: &mut Document,
+    part_name: &str,
+    xml: Vec<u8>,
+    scoped: Option<(
+        &mut TemplateMainWriter<'_, '_>,
+        rdocx_oxml::document::ScopedWordSource,
+        ScopedStoryPublication,
+    )>,
+) -> NativeProducerResult<()> {
     let capture = scoped
         .as_ref()
         .map(|(writer, _, _)| writer.operation.body_capture_work());
-    set_story_source_xml_with_body_work(document, part_name, xml, scoped, capture.as_ref())
+    set_story_source_input_with_producer_outcome(
+        document,
+        part_name,
+        StorySourceInput::Plain(xml),
+        scoped,
+        capture.as_ref(),
+    )
 }
 
 enum StorySourceInput<'a, 'account> {
@@ -23449,13 +23912,28 @@ fn set_story_source_input(
     document: &mut Document,
     part_name: &str,
     xml: StorySourceInput<'_, '_>,
-    mut scoped: Option<(
+    scoped: Option<(
         &mut TemplateMainWriter<'_, '_>,
         rdocx_oxml::document::ScopedWordSource,
         ScopedStoryPublication,
     )>,
     capture: Option<&rdocx_oxml::document::ParseCaptureWork<'_>>,
 ) -> Result<()> {
+    set_story_source_input_with_producer_outcome(document, part_name, xml, scoped, capture)
+        .map_err(NativeProducerFailure::into_ordinary)
+}
+
+fn set_story_source_input_with_producer_outcome(
+    document: &mut Document,
+    part_name: &str,
+    xml: StorySourceInput<'_, '_>,
+    mut scoped: Option<(
+        &mut TemplateMainWriter<'_, '_>,
+        rdocx_oxml::document::ScopedWordSource,
+        ScopedStoryPublication,
+    )>,
+    capture: Option<&rdocx_oxml::document::ParseCaptureWork<'_>>,
+) -> NativeProducerResult<()> {
     let staged_read = scoped.is_some() || matches!(&xml, StorySourceInput::Publication(..));
     let mut transaction = None;
     if part_name == document.doc_part_name {
@@ -23481,26 +23959,38 @@ fn set_story_source_input(
         ) {
             return Err(Error::Other(format!(
                 "cannot serialize a modified document with a shadowed `{prefix}` namespace"
-            )));
+            ))
+            .into());
         }
         let mut publication = None;
         let (xml, mut main_scoped) = if let Some((template, source, publication)) = scoped.take() {
-            let source = template.operation.declare_source_w14_on_root(source)?;
+            let source = NativeProducerFailure::lower(
+                template
+                    .operation
+                    .declare_source_w14_on_root_with_work_outcome(source),
+            )?;
             let (xml, source) = match publication {
                 ScopedStoryPublication::Copy => {
-                    let retained = template.operation.repeat_source(&source)?;
+                    let retained = NativeProducerFailure::lower(
+                        template.operation.repeat_source_with_work_outcome(&source),
+                    )?;
                     (
-                        Arc::new(template.operation.finish_source(retained)?),
+                        Arc::new(NativeProducerFailure::lower(
+                            template.operation.finish_source_with_work_outcome(retained),
+                        )?),
                         source,
                     )
                 }
-                ScopedStoryPublication::ShareMain => {
-                    template.operation.share_template_publication(source)?
-                }
+                ScopedStoryPublication::ShareMain => NativeProducerFailure::lower(
+                    template
+                        .operation
+                        .share_template_publication_with_work_outcome(source),
+                )?,
                 ScopedStoryPublication::ShareRelated(_) => {
                     return Err(Error::Other(
                         "related template source selected the main part".into(),
-                    ));
+                    )
+                    .into());
                 }
             };
             (xml, Some((template, source)))
@@ -23553,7 +24043,7 @@ fn set_story_source_input(
                 note_staging_work(|work| work.parsed += xml.len());
                 let parsed = if let Some((template, source)) = main_scoped.take() {
                     template.sources.invalidate_model();
-                    let (parsed, roots) = template.sources.read_document(
+                    let (parsed, roots) = template.sources.read_document_with_producer_outcome(
                         template.operation,
                         Arc::new(source),
                         true,
@@ -23724,7 +24214,8 @@ fn set_story_source_input(
             ) {
                 return Err(Error::Other(
                     "shared related publication cannot target comments part".into(),
-                ));
+                )
+                .into());
             }
             let mut comments = if let Some((writer, source, _)) = scoped.as_mut() {
                 #[cfg(test)]
@@ -23741,7 +24232,9 @@ fn set_story_source_input(
                     work.source_attempts[4] += 1;
                     work.source_input_bytes[4] += source.as_bytes().len();
                 });
-                let comments = writer.operation.source_comments(source)?;
+                let comments = NativeProducerFailure::lower(
+                    writer.operation.source_comments_with_work_outcome(source),
+                )?;
                 #[cfg(test)]
                 crate::field::note_f380_suffix_work(|work| work.source_completed[4] += 1);
                 #[cfg(test)]
@@ -23780,7 +24273,8 @@ fn set_story_source_input(
             ) {
                 return Err(Error::Other(
                     "shared related publication cannot target footnotes part".into(),
-                ));
+                )
+                .into());
             }
             document.footnotes = Arc::new(if let Some((template, source, _)) = scoped.as_mut() {
                 #[cfg(test)]
@@ -23788,7 +24282,9 @@ fn set_story_source_input(
                     work.source_attempts[4] += 1;
                     work.source_input_bytes[4] += source.as_bytes().len();
                 });
-                let notes = template.operation.source_notes(source)?;
+                let notes = NativeProducerFailure::lower(
+                    template.operation.source_notes_with_work_outcome(source),
+                )?;
                 #[cfg(test)]
                 crate::field::note_f380_suffix_work(|work| work.source_completed[4] += 1);
                 template.sources.notes_model_read = true;
@@ -23811,7 +24307,8 @@ fn set_story_source_input(
             ) {
                 return Err(Error::Other(
                     "shared related publication cannot target glossary part".into(),
-                ));
+                )
+                .into());
             }
             document.glossary = Some(Arc::new(
                 (match capture {
@@ -24057,16 +24554,18 @@ fn serialized_note_fragment_in(
     note_index: usize,
     read_source: Option<&rdocx_oxml::document::ScopedWordSource>,
     template: &mut TemplateMainWriter<'_, '_>,
-) -> Result<Option<rdocx_oxml::document::ScopedWordSource>> {
+) -> NativeProducerResult<Option<rdocx_oxml::document::ScopedWordSource>> {
     let endnotes = match kind {
         StoryKind::Footnote => false,
         StoryKind::Endnote => true,
-        _ => return Err(Error::Other("invalid note story kind".into())),
+        _ => return Err(Error::Other("invalid note story kind".into()).into()),
     };
     let emitted = if let Some(source) = read_source {
-        template
-            .operation
-            .source_model_note_from_read(note, endnotes, source, note_index)?
+        NativeProducerFailure::lower(
+            template
+                .operation
+                .source_model_note_from_read_with_work_outcome(note, endnotes, source, note_index),
+        )?
     } else {
         if template.sources.notes_model_read {
             return Ok(None);
@@ -24085,28 +24584,30 @@ fn serialized_note_fragment_in(
         else {
             return Ok(None);
         };
-        template.operation.source_model_notes(
+        NativeProducerFailure::lower(template.operation.source_model_notes_with_work_outcome(
             &notes,
             endnotes,
             &inputs.texts,
             &inputs.fields,
             &inputs.raw,
             false,
-        )?
+        ))?
     };
     let owner = scan_story_owners(emitted.as_bytes(), kind, true, None)?
         .into_iter()
         .next()
         .ok_or_else(|| Error::Other("serialized note has no story owner".into()))?;
     let scope = story_namespace_scope_at(emitted.as_bytes(), owner.full.start)?;
-    let selected = template
-        .operation
-        .compose_sources(&[(Some(&emitted), owner.full, &[])])?;
-    Ok(Some(
+    let selected = NativeProducerFailure::lower(
         template
             .operation
-            .close_source_namespaces(selected, &scope)?,
-    ))
+            .compose_sources_with_retained_note_fields(&[(Some(&emitted), owner.full, &[])], None),
+    )?;
+    Ok(Some(NativeProducerFailure::lower(
+        template
+            .operation
+            .close_source_namespaces_with_work_outcome(selected, &scope),
+    )?))
 }
 
 fn serialized_footnote_fragment(
@@ -24307,7 +24808,7 @@ fn append_story_sources_to_root(
     fragments: &[Arc<rdocx_oxml::document::ScopedWordSource>],
     root_local_name: &[u8],
     item_local_name: &[u8],
-) -> Result<Arc<rdocx_oxml::document::ScopedWordSource>> {
+) -> NativeProducerResult<Arc<rdocx_oxml::document::ScopedWordSource>> {
     let source = source.into();
     if fragments.is_empty() {
         return Ok(source);
@@ -24354,7 +24855,9 @@ fn append_story_sources_to_root(
             ));
         }
     }
-    Ok(Arc::new(operation.compose_sources(&chunks)?))
+    Ok(Arc::new(NativeProducerFailure::lower(
+        operation.compose_sources_with_retained_note_fields(&chunks, None),
+    )?))
 }
 
 // Only generated note wrappers use this policy. Producer fragments keep their
@@ -24536,14 +25039,14 @@ fn append_generated_note_sources_to_root(
     parent: Arc<rdocx_oxml::document::ScopedWordSource>,
     fragments: &[Arc<rdocx_oxml::document::ScopedWordSource>],
     kind: StoryKind,
-) -> Result<Arc<rdocx_oxml::document::ScopedWordSource>> {
+) -> NativeProducerResult<Arc<rdocx_oxml::document::ScopedWordSource>> {
     if fragments.is_empty() {
         return Ok(parent);
     }
     let (root, item) = match kind {
         StoryKind::Footnote => (b"footnotes".as_slice(), b"footnote".as_slice()),
         StoryKind::Endnote => (b"endnotes".as_slice(), b"endnote".as_slice()),
-        _ => return Err(Error::Other("invalid note story kind".to_owned())),
+        _ => return Err(Error::Other("invalid note story kind".to_owned()).into()),
     };
     let displacement = story_xml_source_displacement(parent.as_bytes());
     let position = story_append_position(&parent.as_bytes()[displacement..], root, item)?;
@@ -24595,7 +25098,9 @@ fn append_generated_note_sources_to_root(
             ));
         }
     }
-    Ok(Arc::new(operation.compose_sources(&chunks)?))
+    Ok(Arc::new(NativeProducerFailure::lower(
+        operation.compose_sources_with_retained_note_fields(&chunks, None),
+    )?))
 }
 
 fn update_story_namespace_scope(
@@ -25207,7 +25712,7 @@ fn paired_text_box_projection(
     xml: &[u8],
     range: Range<usize>,
     mut operation: Option<&mut rdocx_oxml::document::ScopedWordOperation<'_>>,
-) -> Result<PairedTextBoxProjection> {
+) -> NativeProducerResult<PairedTextBoxProjection> {
     let source_displacement = story_xml_source_displacement(xml);
     let mut reader = NsReader::from_reader(xml);
     let mut buffer = Vec::new();
@@ -25266,7 +25771,8 @@ fn paired_text_box_projection(
                 {
                     return Err(Error::Other(
                         "nested alternate/text-box correspondence is unsupported".into(),
-                    ));
+                    )
+                    .into());
                 }
                 let structural = modeled
                     && namespace == StoryNamespace::Word
@@ -25291,7 +25797,9 @@ fn paired_text_box_projection(
                     if local == b"tbl" {
                         let scope = story_namespace_scope_at(xml, before)?;
                         let parsed = if let Some(operation) = operation.as_deref_mut() {
-                            operation.document_block(before..end, &scope)?
+                            NativeProducerFailure::lower(
+                                operation.document_block_with_work_outcome(before..end, &scope),
+                            )?
                         } else {
                             let closed =
                                 close_content_fragment_namespaces(&xml[before..end], &scope)?;
@@ -25307,7 +25815,8 @@ fn paired_text_box_projection(
                         else {
                             return Err(Error::Other(
                                 "paired table is not a qualified table".into(),
-                            ));
+                            )
+                            .into());
                         };
                         validate_table_topology(table)?;
                         let columns = table.grid.as_ref().map_or(0, |grid| grid.columns.len());
@@ -25332,7 +25841,9 @@ fn paired_text_box_projection(
                     if local == b"p" {
                         let scope = story_namespace_scope_at(xml, before)?;
                         let paragraph = if let Some(operation) = operation.as_deref_mut() {
-                            operation.paragraph(before..end, &scope)?
+                            NativeProducerFailure::lower(
+                                operation.paragraph_with_work_outcome(before..end, &scope),
+                            )?
                         } else {
                             let closed =
                                 close_content_fragment_namespaces(&xml[before..end], &scope)?;
@@ -25415,7 +25926,7 @@ fn paired_text_box_projection(
         }
         buffer.clear();
     }
-    Err(Error::Other("paired text-box source is incomplete".into()))
+    Err(Error::Other("paired text-box source is incomplete".into()).into())
 }
 
 struct PairedReplacement<'a> {
@@ -25512,13 +26023,16 @@ fn prepare_template_source_programs(
     source: &StorySource<'_>,
 ) -> Result<Vec<crate::template::TemplateProgram>> {
     prepare_template_source_programs_in(source, None, None)
+        .map_err(NativeProducerFailure::into_ordinary)
 }
 
 fn validate_template_inventory_parent(
     operation: &mut rdocx_oxml::document::ScopedWordOperation<'_>,
     parent: &rdocx_oxml::document::ScopedWordSource,
-) -> Result<()> {
-    let _ = operation.compose_sources(&[(Some(parent), 0..0, &[])])?;
+) -> NativeProducerResult<()> {
+    let _ = NativeProducerFailure::lower(
+        operation.compose_sources_with_retained_note_fields(&[(Some(parent), 0..0, &[])], None),
+    )?;
     #[cfg(test)]
     crate::template::INVENTORY_VALIDATIONS.set(crate::template::INVENTORY_VALIDATIONS.get() + 1);
     Ok(())
@@ -25560,7 +26074,7 @@ fn prepare_template_source_programs_in(
         &Arc<rdocx_oxml::document::ScopedWordSource>,
     )>,
     main: Option<TemplateMainInventory<'_, '_>>,
-) -> Result<Vec<crate::template::TemplateProgram>> {
+) -> NativeProducerResult<Vec<crate::template::TemplateProgram>> {
     use crate::template::{TemplateItemKind, TemplateProgram, TemplateProgramItem};
     if let Some((operation, parent)) = &mut scoped {
         if source.xml.as_ptr() != parent.as_bytes().as_ptr()
@@ -25568,7 +26082,8 @@ fn prepare_template_source_programs_in(
         {
             return Err(Error::Other(
                 "template inventory story source does not match its scoped parent storage".into(),
-            ));
+            )
+            .into());
         }
         validate_template_inventory_parent(operation, parent)?;
     }
@@ -25847,16 +26362,21 @@ fn prepare_template_source_programs_in(
                     current
                 } else {
                     let closed = if let Some((operation, parent)) = &mut scoped {
-                        let selected = operation.compose_sources(&[(
-                            Some(parent.as_ref()),
-                            item.full.clone(),
-                            &[],
-                        )])?;
+                        let selected = NativeProducerFailure::lower(
+                            operation.compose_sources_with_retained_note_fields(
+                                &[(Some(parent.as_ref()), item.full.clone(), &[])],
+                                None,
+                            ),
+                        )?;
                         #[cfg(test)]
                         crate::template::INVENTORY_TABLE_SELECTIONS
                             .set(crate::template::INVENTORY_TABLE_SELECTIONS.get() + 1);
-                        let closed = operation.close_source_namespaces(selected, scope)?;
-                        operation.finish_source(closed)?
+                        let closed = NativeProducerFailure::lower(
+                            operation.close_source_namespaces_with_work_outcome(selected, scope),
+                        )?;
+                        NativeProducerFailure::lower(
+                            operation.finish_source_with_work_outcome(closed),
+                        )?
                     } else {
                         close_content_fragment_namespaces(&source.xml[item.full.clone()], scope)?
                     };
@@ -25866,7 +26386,8 @@ fn prepare_template_source_programs_in(
                 if rows.iter().filter(|(_, row)| *row).count() != table.rows.len() {
                     return Err(Error::Other(
                         "template direct row source does not match the existing table model".into(),
-                    ));
+                    )
+                    .into());
                 }
                 let mut row_index = 0;
                 let mut row_items = Vec::new();
@@ -26136,7 +26657,7 @@ fn paired_scoped_ranges(
     owner: &StoryOwnerSpan,
     span: &Range<usize>,
     mut operation: Option<&mut rdocx_oxml::document::ScopedWordOperation<'_>>,
-) -> Result<Option<Vec<Range<usize>>>> {
+) -> NativeProducerResult<Option<Vec<Range<usize>>>> {
     let copies = scoped_alternate_text_box_copies(xml)?;
     let selected = copies
         .iter()
@@ -26162,7 +26683,7 @@ fn paired_scoped_ranges(
     let baseline = selected_branch
         .iter()
         .map(|copy| paired_text_box_projection(xml, copy.range.clone(), operation.as_deref_mut()))
-        .collect::<Result<Vec<_>>>()?;
+        .collect::<NativeProducerResult<Vec<_>>>()?;
     let selected_signature = &baseline[selected_slot].signature;
     if selected_branch.len() > 1
         && baseline
@@ -26171,9 +26692,9 @@ fn paired_scoped_ranges(
             .count()
             != 1
     {
-        return Err(Error::Other(
-            "indistinguishable sibling text boxes cannot be paired".into(),
-        ));
+        return Err(
+            Error::Other("indistinguishable sibling text boxes cannot be paired".into()).into(),
+        );
     }
     let path = baseline[selected_slot]
         .slots
@@ -26184,16 +26705,16 @@ fn paired_scoped_ranges(
     let mut ranges = Vec::new();
     for branch in branches.values() {
         if branch.len() != baseline.len() {
-            return Err(Error::Other(
-                "paired text-box branches have unequal cardinality".into(),
-            ));
+            return Err(
+                Error::Other("paired text-box branches have unequal cardinality".into()).into(),
+            );
         }
         let projections = branch
             .iter()
             .map(|copy| {
                 paired_text_box_projection(xml, copy.range.clone(), operation.as_deref_mut())
             })
-            .collect::<Result<Vec<_>>>()?;
+            .collect::<NativeProducerResult<Vec<_>>>()?;
         if projections
             .iter()
             .zip(&baseline)
@@ -26207,7 +26728,8 @@ fn paired_scoped_ranges(
         {
             return Err(Error::Other(
                 "paired alternate text-box topology or accepted text is asymmetric".into(),
-            ));
+            )
+            .into());
         }
         let range = projections[selected_slot]
             .slots
@@ -26219,7 +26741,7 @@ fn paired_scoped_ranges(
     }
     ranges.sort_by_key(|range| range.start);
     if ranges.windows(2).any(|pair| pair[0].end > pair[1].start) {
-        return Err(Error::Other("paired replacement sources overlap".into()));
+        return Err(Error::Other("paired replacement sources overlap".into()).into());
     }
     Ok(Some(ranges))
 }
@@ -26279,7 +26801,9 @@ pub(crate) fn template_text_box_ranges(
     let mut ranges = Vec::new();
     for owner in selected {
         ranges.push(owner.full.clone());
-        if let Some(paired) = paired_scoped_ranges(xml, owner, &owner.full, None)? {
+        if let Some(paired) = paired_scoped_ranges(xml, owner, &owner.full, None)
+            .map_err(NativeProducerFailure::into_ordinary)?
+        {
             ranges.extend(paired);
         }
     }
@@ -26308,7 +26832,7 @@ fn paired_scoped_edits(
     replacement: &PairedReplacement<'_>,
     selected_raw: &mut Vec<u8>,
     operation: &mut rdocx_oxml::document::ScopedWordOperation<'_>,
-) -> Result<Option<Vec<PairedTextEdit>>> {
+) -> NativeProducerResult<Option<Vec<PairedTextEdit>>> {
     let PairedReplacement {
         span,
         paragraph,
@@ -26333,13 +26857,15 @@ fn paired_scoped_edits(
         #[cfg(test)]
         let was_delivered = SCOPED_LITERAL_DELIVERIES
             .with(|events| events.borrow().as_ref().map(|_| literal_input.get()));
-        let counterpart = operation.replace_block_with_literal_input(
-            range.clone(),
-            &scope,
-            paragraph,
-            placeholder,
-            replacement,
-            literal_input,
+        let counterpart = NativeProducerFailure::lower(
+            operation.replace_block_with_literal_input_with_work_outcome(
+                range.clone(),
+                &scope,
+                paragraph,
+                placeholder,
+                replacement,
+                literal_input,
+            ),
         );
         #[cfg(test)]
         if let Some(was_delivered) = was_delivered {
@@ -26355,9 +26881,9 @@ fn paired_scoped_edits(
         }
         let (raw, actual_count) = counterpart?;
         if actual_count != count {
-            return Err(Error::Other(
-                "paired replacement physical counts are unequal".into(),
-            ));
+            return Err(
+                Error::Other("paired replacement physical counts are unequal".into()).into(),
+            );
         }
         edits.push(PairedTextEdit { range, raw });
     }
@@ -35136,7 +35662,7 @@ impl Document {
         &mut self,
         template: Option<&mut TemplateMainWriter<'_, '_>>,
         capture: Option<&rdocx_oxml::document::ParseCaptureWork<'_>>,
-    ) -> Result<()> {
+    ) -> NativeProducerResult<()> {
         self.canonicalize_bookmark_ids(template, capture)?;
         Ok(())
     }
@@ -35145,7 +35671,7 @@ impl Document {
         &mut self,
         mut template: Option<&mut TemplateMainWriter<'_, '_>>,
         capture: Option<&rdocx_oxml::document::ParseCaptureWork<'_>>,
-    ) -> Result<()> {
+    ) -> NativeProducerResult<()> {
         let mut semantic = Vec::new();
         visit_body_paragraphs(&self.document.body.content, false, &mut |paragraph| {
             for marker in &paragraph.bookmark_markers {
@@ -35190,13 +35716,14 @@ impl Document {
                     let source = template.document_source(&self.document)?;
                     let source =
                         crate::field::patch_bookmark_source(template.operation, source, &remap)?;
-                    self.document =
-                        DocumentModel::from_namespace_read(template.sources.read_document(
+                    self.document = DocumentModel::from_namespace_read(
+                        template.sources.read_document_with_producer_outcome(
                             template.operation,
                             Arc::new(source),
                             true,
                             None,
-                        )?)?;
+                        )?,
+                    )?;
                 } else {
                     let updated = crate::field::patch_bookmark_ids(
                         &(match capture {
@@ -35271,7 +35798,7 @@ impl Document {
         &mut self,
         template: Option<&mut TemplateMainWriter<'_, '_>>,
         capture: Option<&rdocx_oxml::document::ParseCaptureWork<'_>>,
-    ) -> Result<()> {
+    ) -> NativeProducerResult<()> {
         let mut semantic = Vec::new();
         visit_body_paragraphs(&self.document.body.content, false, &mut |paragraph| {
             for marker in &paragraph.bookmark_markers {
@@ -35309,12 +35836,14 @@ impl Document {
         if let Some(template) = template {
             let source = template.document_source(&self.document)?;
             let source = crate::field::patch_bookmark_source(template.operation, source, &remap)?;
-            self.document = DocumentModel::from_namespace_read(template.sources.read_document(
-                template.operation,
-                Arc::new(source),
-                true,
-                None,
-            )?)?;
+            self.document = DocumentModel::from_namespace_read(
+                template.sources.read_document_with_producer_outcome(
+                    template.operation,
+                    Arc::new(source),
+                    true,
+                    None,
+                )?,
+            )?;
         } else {
             let xml = (match capture {
                 Some(capture) => self.document.to_xml_with_body_work(capture),
@@ -35657,15 +36186,17 @@ impl Document {
         });
         let current_source = || {
             if successors {
-                let (bytes, mut record, _) = self.selected_main_part_with_order(
-                    None,
-                    None,
-                    false,
-                    true,
-                    Some(&mut observed.borrow_mut()),
-                    capture,
-                    MainWriterOutput::Owned,
-                )?;
+                let (bytes, mut record, _) = self
+                    .selected_main_part_with_order(
+                        None,
+                        None,
+                        false,
+                        true,
+                        Some(&mut observed.borrow_mut()),
+                        capture,
+                        MainWriterOutput::Owned,
+                    )
+                    .map_err(NativeProducerFailure::into_ordinary)?;
                 let xml = bytes.into_owned_main()?;
                 if let Some(record) = &mut record {
                     record.part = Some(Arc::new(xml.clone()));
@@ -35723,7 +36254,9 @@ impl Document {
                 .map(|record| (&*observations, record));
             let prepared =
                 prepare_nested_namespace_replay(xml, owners, spans.as_deref(), None, group_output)?;
-            apply_nested_namespace_replay(xml, owners, &prepared, None, capture).map(|(xml, _)| xml)
+            apply_nested_namespace_replay(xml, owners, &prepared, None, capture)
+                .map(|(xml, _)| xml)
+                .map_err(NativeProducerFailure::into_ordinary)
         };
         let serialize = |xml: Vec<u8>,
                          record: Option<MainPartBlocks>,
@@ -35950,7 +36483,7 @@ impl Document {
         &mut self,
         template: Option<&mut TemplateMainWriter<'_, '_>>,
         capture: Option<&rdocx_oxml::document::ParseCaptureWork<'_>>,
-    ) -> Result<()> {
+    ) -> NativeProducerResult<()> {
         let Some(kept) = self.unchanged_main_part(capture) else {
             return self.canonicalize_all_drawing_ids(template, capture);
         };
@@ -36144,7 +36677,7 @@ impl Document {
         unchanged: &UnchangedMainPart,
         template: Option<&mut TemplateMainWriter<'_, '_>>,
         capture: Option<&rdocx_oxml::document::ParseCaptureWork<'_>>,
-    ) -> Result<()> {
+    ) -> NativeProducerResult<()> {
         let owner_identity = relationship_owner_identity(&self.doc_part_name);
         Arc::make_mut(&mut self.identifiers)
             .authored_nested_story_relationship_ids
@@ -36171,14 +36704,14 @@ impl Document {
             template,
         )?;
         Arc::make_mut(&mut self.identifiers).drawing_ids = occupied_drawings;
-        self.canonicalize_image_parts(true, capture)
+        Ok(self.canonicalize_image_parts(true, capture)?)
     }
 
     fn canonicalize_all_drawing_ids(
         &mut self,
         mut template: Option<&mut TemplateMainWriter<'_, '_>>,
         capture: Option<&rdocx_oxml::document::ParseCaptureWork<'_>>,
-    ) -> Result<()> {
+    ) -> NativeProducerResult<()> {
         let owner = self.doc_part_name.clone();
         let owner_identity = relationship_owner_identity(&owner);
         // Story picture insertion keeps current producer XML. Patch its
@@ -36642,7 +37175,7 @@ impl Document {
             if modeled_drawing_ids.is_empty() && nested_image_relationship_ids.is_empty() {
                 self.canonical_source_in(None, capture)?
             } else {
-                self.canonical_source_in(template.as_deref_mut(), capture)?
+                self.canonical_source_with_producer_outcome(template.as_deref_mut(), capture)?
             };
         let authored_drawing_slots = authored_drawing_slots_by_blocks(
             &current_document_xml,
@@ -36695,12 +37228,14 @@ impl Document {
                 })?;
                 let source =
                     apply_borrowed_template_source_edits(writer.operation, &source, drawing_edits)?;
-                self.document = DocumentModel::from_namespace_read(writer.sources.read_document(
-                    writer.operation,
-                    Arc::new(source),
-                    true,
-                    None,
-                )?)?;
+                self.document = DocumentModel::from_namespace_read(
+                    writer.sources.read_document_with_producer_outcome(
+                        writer.operation,
+                        Arc::new(source),
+                        true,
+                        None,
+                    )?,
+                )?;
                 self.main_part_blocks = None;
                 self.main_body_scans
                     .lock()
@@ -36776,15 +37311,20 @@ impl Document {
                         })
                         .collect();
                     let source = apply_template_source_edits(writer.operation, source, edits)?;
-                    let retained = writer.operation.repeat_source(&source)?;
-                    let bytes = writer.operation.finish_source(retained)?;
-                    self.document =
-                        DocumentModel::from_namespace_read(writer.sources.read_document(
+                    let retained = NativeProducerFailure::lower(
+                        writer.operation.repeat_source_with_work_outcome(&source),
+                    )?;
+                    let bytes = NativeProducerFailure::lower(
+                        writer.operation.finish_source_with_work_outcome(retained),
+                    )?;
+                    self.document = DocumentModel::from_namespace_read(
+                        writer.sources.read_document_with_producer_outcome(
                             writer.operation,
                             Arc::new(source),
                             true,
                             None,
-                        )?)?;
+                        )?,
+                    )?;
                     self.package.set_part(&owner, bytes);
                     let bytes = self
                         .package
@@ -36877,7 +37417,7 @@ impl Document {
         relationship_remap: &HashMap<String, String>,
         template: Option<&mut TemplateMainWriter<'_, '_>>,
         capture: Option<&rdocx_oxml::document::ParseCaptureWork<'_>>,
-    ) -> Result<bool> {
+    ) -> NativeProducerResult<bool> {
         let (xml, blocks) = self.canonical_source_in(None, capture)?;
         let occurrences =
             relationship_ids_by_blocks(&xml, blocks.as_ref(), &self.body_namespace_bindings)?;
@@ -36895,12 +37435,14 @@ impl Document {
                     &self.body_namespace_bindings,
                 )?;
                 let source = apply_template_source_edits(writer.operation, source, edits)?;
-                self.document = DocumentModel::from_namespace_read(writer.sources.read_document(
-                    writer.operation,
-                    Arc::new(source),
-                    true,
-                    None,
-                )?)?;
+                self.document = DocumentModel::from_namespace_read(
+                    writer.sources.read_document_with_producer_outcome(
+                        writer.operation,
+                        Arc::new(source),
+                        true,
+                        None,
+                    )?,
+                )?;
                 self.main_part_blocks = None;
                 self.main_body_scans
                     .lock()
@@ -37063,7 +37605,7 @@ impl Document {
         parts: &[String],
         occupied_drawings: &mut HashSet<u32>,
         mut template: Option<&mut TemplateMainWriter<'_, '_>>,
-    ) -> Result<()> {
+    ) -> NativeProducerResult<()> {
         let mut partially_authored_drawing_slots = HashMap::new();
         for owner in parts {
             if self.identifiers.authored_story_parts.contains(owner) {
@@ -37249,8 +37791,12 @@ impl Document {
                     source
                 };
                 let xml = if part_changed {
-                    let retained = template.operation.repeat_source(&source)?;
-                    template.operation.finish_source(retained)?
+                    let retained = NativeProducerFailure::lower(
+                        template.operation.repeat_source_with_work_outcome(&source),
+                    )?;
+                    NativeProducerFailure::lower(
+                        template.operation.finish_source_with_work_outcome(retained),
+                    )?
                 } else {
                     Vec::new()
                 };
@@ -37937,6 +38483,13 @@ impl Document {
         Self::from_opened_package_in(package, read_from_bytes, scoped_source, None)
     }
 
+    pub(crate) fn from_scoped_fragment(
+        package: OpcPackage,
+        source: ScopedDocumentRead<'_, '_, '_>,
+    ) -> NativeProducerResult<Self> {
+        Self::from_package_reusing(package, true, None, None, None, None, (Some(source), None))
+    }
+
     fn from_opened_package_in(
         package: OpcPackage,
         read_from_bytes: bool,
@@ -37952,7 +38505,8 @@ impl Document {
             None,
             None,
             (scoped_source, capture),
-        )?;
+        )
+        .map_err(NativeProducerFailure::into_ordinary)?;
         if select {
             result.document.finish_namespace_read()?;
         }
@@ -37970,7 +38524,7 @@ impl Document {
             Option<ScopedDocumentRead<'_, '_, '_>>,
             Option<&rdocx_oxml::document::ParseCaptureWork<'_>>,
         ),
-    ) -> Result<Self> {
+    ) -> NativeProducerResult<Self> {
         let (mut scoped_source, parent) = read_context;
         let scoped_capture = scoped_source
             .as_ref()
@@ -38050,7 +38604,8 @@ impl Document {
             // grant input roles merely because two buffers have equal bytes.
             return Err(Error::Other(
                 "scoped document source does not match its produced main part".into(),
-            ));
+            )
+            .into());
         }
         let mut reference_order = None;
         let document = if let Some(document) = hinted {
@@ -38063,11 +38618,11 @@ impl Document {
                     note_staging_work(|work| work.parsed += doc_xml.len());
                     match scoped_source.as_mut() {
                         Some(input) => {
-                            let (model, identity, rows) = input
+                            let (model, identity, rows) = NativeProducerFailure::lower(input
                                 .operation
-                                .source_document_with_read_identity_and_paragraph_source_roots(
+                                .source_document_with_read_identity_and_paragraph_source_roots_with_work_outcome(
                                     input.source,
-                                )?;
+                                ))?;
                             if let Some(slot) = input.read_identity.as_deref_mut() {
                                 *slot = Some(identity);
                             }
@@ -38297,9 +38852,10 @@ impl Document {
             .transpose()?
             .unwrap_or_default();
         let footnotes = match footnotes_part_name.as_deref().and_then(|part| {
-            package_lookup
-                .as_ref()
-                .map_or_else(|| package.get_part(part), |lookup| lookup.get_part(part))
+            package_lookup.as_ref().map_or_else(
+                || package.get_part_shared(part),
+                |lookup| lookup.get_part_shared(part),
+            )
         }) {
             Some(xml) => {
                 let paired = footnotes_part_name.as_ref().and_then(|part| {
@@ -38308,11 +38864,34 @@ impl Document {
                         .and_then(|input| input.related.and_then(|related| related.get(part)))
                 });
                 if let (Some(input), Some(source)) = (scoped_source.as_mut(), paired.cloned()) {
-                    match input.operation.source_notes(&source) {
-                        Ok(notes) => notes,
-                        Err(_) => {
-                            input.operation.reserve_template_text_copy(0)?;
-                            Default::default()
+                    if let Some(output) = input.note_read_output.as_deref_mut() {
+                        match input
+                            .operation
+                            .source_notes_with_producer_metadata_and_work_outcome(&source)
+                        {
+                            Ok(result) => {
+                                let (notes, metadata) =
+                                    result.map_err(NativeProducerFailure::NormalizedWork)?;
+                                output.record(xml, &source, metadata);
+                                notes
+                            }
+                            Err(_) => {
+                                output.state = ScopedNoteReadState::OldFallback;
+                                NativeProducerFailure::lower(
+                                    input
+                                        .operation
+                                        .reserve_template_text_copy_with_work_outcome(0),
+                                )?;
+                                Default::default()
+                            }
+                        }
+                    } else {
+                        match input.operation.source_notes(&source) {
+                            Ok(notes) => notes,
+                            Err(_) => {
+                                input.operation.reserve_template_text_copy(0)?;
+                                Default::default()
+                            }
                         }
                     }
                 } else {
@@ -38347,7 +38926,9 @@ impl Document {
                     .cloned();
                 Some(
                     if let (Some(input), Some(source)) = (scoped_source.as_mut(), paired) {
-                        input.operation.source_comments(&source)?
+                        NativeProducerFailure::lower(
+                            input.operation.source_comments_with_work_outcome(&source),
+                        )?
                     } else {
                         (match capture {
                             Some(capture) => {
@@ -39081,7 +39662,7 @@ impl Document {
         )>,
         capture: Option<&rdocx_oxml::document::ParseCaptureWork<'_>>,
         mut preservation: Option<(&rdocx_oxml::document::ScopedDocumentReadIdentity, &mut bool)>,
-    ) -> Result<bool> {
+    ) -> NativeProducerResult<bool> {
         let mut paragraph_index = 0usize;
         let mut changed = false;
         let mut error = None;
@@ -39097,7 +39678,7 @@ impl Document {
                 return true;
             }
             let mut wrote = false;
-            let result = (|| -> Result<()> {
+            let result = (|| -> NativeProducerResult<()> {
                 for path in paragraph.get().accepted_run_paths() {
                     let run = paragraph.get().accepted_run(&path).ok_or_else(|| {
                         Error::Other("current Field publication path is stale".into())
@@ -39105,60 +39686,69 @@ impl Document {
                     let mut fields = Vec::new();
                     for (slot, content) in run.content.iter().enumerate() {
                         if let rdocx_oxml::text::RunContent::Field(field) = content {
-                            let current =
-                                if let Some((operation, lineage, reader, comments_reader)) =
-                                    template.as_mut()
-                                {
-                                    let bypass =
-                                        crate::field::preflight_current_field(field, capture)?;
-                                    if let Some(source) = if main_body {
-                                        reader.as_ref()
-                                    } else if comment_body {
-                                        comments_reader.as_ref()
-                                    } else {
-                                        None
-                                    } {
-                                        if main_body
-                                            && let Some((identity, preserved_flag)) =
-                                                preservation.as_mut()
-                                        {
-                                            let (prepared, preserved) = operation
-                                                .prepare_template_field_from_read_with_preservation(
-                                                    field, source, identity, !bypass,
-                                                )?;
-                                            let same_slot = field == &prepared;
-                                            if preserved.is_none() || !same_slot {
-                                                **preserved_flag = false;
-                                                wrote = true;
-                                            }
-                                            prepared
-                                        } else {
-                                            operation.prepare_template_field_from_read(
-                                                field, source, !bypass,
-                                            )?
-                                        }
-                                    } else if let Some(frozen) =
-                                        lineage.initial_field(current_paragraph, &path, slot)
-                                    {
-                                        if main_body
-                                            && let Some((_, preserved_flag)) = preservation.as_mut()
-                                        {
-                                            **preserved_flag = false;
-                                            wrote = true;
-                                        }
-                                        operation.prepare_template_field(field, frozen, !bypass)?
-                                    } else {
-                                        if main_body
-                                            && let Some((_, preserved_flag)) = preservation.as_mut()
-                                        {
-                                            **preserved_flag = false;
-                                            wrote = true;
-                                        }
-                                        crate::field::prepared_current_field(field, capture)?
-                                    }
+                            let current = if let Some((
+                                operation,
+                                lineage,
+                                reader,
+                                comments_reader,
+                            )) = template.as_mut()
+                            {
+                                let bypass = crate::field::preflight_current_field(field, capture)?;
+                                if let Some(source) = if main_body {
+                                    reader.as_ref()
+                                } else if comment_body {
+                                    comments_reader.as_ref()
                                 } else {
+                                    None
+                                } {
+                                    if main_body
+                                        && let Some((identity, preserved_flag)) =
+                                            preservation.as_mut()
+                                    {
+                                        let (prepared, preserved) = NativeProducerFailure::lower(operation
+                                                .prepare_template_field_from_read_with_preservation_with_work_outcome(
+                                                    field, source, identity, !bypass,
+                                                ))?;
+                                        let same_slot = field == &prepared;
+                                        if preserved.is_none() || !same_slot {
+                                            **preserved_flag = false;
+                                            wrote = true;
+                                        }
+                                        prepared
+                                    } else {
+                                        NativeProducerFailure::lower(
+                                            operation
+                                                .prepare_template_field_from_read_with_work_outcome(
+                                                    field, source, !bypass,
+                                                ),
+                                        )?
+                                    }
+                                } else if let Some(frozen) =
+                                    lineage.initial_field(current_paragraph, &path, slot)
+                                {
+                                    if main_body
+                                        && let Some((_, preserved_flag)) = preservation.as_mut()
+                                    {
+                                        **preserved_flag = false;
+                                        wrote = true;
+                                    }
+                                    NativeProducerFailure::lower(
+                                        operation.prepare_template_field_with_work_outcome(
+                                            field, frozen, !bypass,
+                                        ),
+                                    )?
+                                } else {
+                                    if main_body
+                                        && let Some((_, preserved_flag)) = preservation.as_mut()
+                                    {
+                                        **preserved_flag = false;
+                                        wrote = true;
+                                    }
                                     crate::field::prepared_current_field(field, capture)?
-                                };
+                                }
+                            } else {
+                                crate::field::prepared_current_field(field, capture)?
+                            };
                             if field != &current {
                                 fields.push((slot, current));
                             }
@@ -39184,11 +39774,13 @@ impl Document {
                         } else {
                             lineage.initial_paragraph(current_paragraph)
                         };
-                        operation.install_template_prepared_fields(
-                            paragraph.get_mut(),
-                            &path,
-                            fields,
-                            frozen,
+                        NativeProducerFailure::lower(
+                            operation.install_template_prepared_fields_with_work_outcome(
+                                paragraph.get_mut(),
+                                &path,
+                                fields,
+                                frozen,
+                            ),
                         )?
                     } else {
                         let mut replacement = run.clone();
@@ -39202,7 +39794,8 @@ impl Document {
                     if !installed {
                         return Err(Error::Other(
                             "current Field publication owner disappeared".into(),
-                        ));
+                        )
+                        .into());
                     }
                     if let Some((_, lineage, _, _)) = template.as_mut() {
                         for slot in installed_slots {
@@ -39787,6 +40380,7 @@ impl Document {
         read_receipts: Option<&mut SavePartReadReceipts>,
     ) -> Result<bool> {
         self.prepare_staged_package_in(None, read_receipts, false, None)
+            .map_err(NativeProducerFailure::into_ordinary)
     }
 
     pub(crate) fn prepare_staged_template_package<'a>(
@@ -39794,7 +40388,7 @@ impl Document {
         operation: &mut rdocx_oxml::document::ScopedWordOperation<'a>,
         lineage: &mut crate::template::TemplateWordLineage<'a>,
         sources: &mut TemplateMainSources,
-    ) -> Result<bool> {
+    ) -> NativeProducerResult<bool> {
         sources.namespace_pending = sources
             .namespace_pending
             .or(self.document.namespace_pending);
@@ -39819,7 +40413,7 @@ impl Document {
         read_receipts: Option<&mut SavePartReadReceipts>,
         ordinary_docx: bool,
         capture: Option<&rdocx_oxml::document::ParseCaptureWork<'_>>,
-    ) -> Result<bool> {
+    ) -> NativeProducerResult<bool> {
         let mut reader_continuity_preserved = template
             .as_ref()
             .is_some_and(|(_, _, sources)| sources.reader_continuity.is_some());
@@ -39926,9 +40520,14 @@ impl Document {
                 lineage,
                 sources,
             };
-            self.flush_to_package_in(Some(&mut writer), read_receipts, false, capture)
+            self.flush_to_package_with_producer_outcome(
+                Some(&mut writer),
+                read_receipts,
+                false,
+                capture,
+            )
         } else {
-            self.flush_to_package_in(None, read_receipts, ordinary_docx, capture)
+            self.flush_to_package_with_producer_outcome(None, read_receipts, ordinary_docx, capture)
         };
         #[cfg(test)]
         eprintln!("FX211_PREPARE_STAGE flush-after");
@@ -39978,6 +40577,7 @@ impl Document {
                 .and_then(WordPackageClass::from_content_type)
                 == Some(WordPackageClass::Document);
         self.prepare_staged_package_in(None, read_receipts, ordinary_docx, capture)
+            .map_err(NativeProducerFailure::into_ordinary)
     }
 
     /// Complete the old template preparation before proving affected retained comments.
@@ -40011,7 +40611,8 @@ impl Document {
         mut self,
         capture: Option<&rdocx_oxml::document::ParseCaptureWork<'_>>,
     ) -> Result<Self> {
-        self.prepare_staged_package_in(None, None, false, capture)?;
+        self.prepare_staged_package_in(None, None, false, capture)
+            .map_err(NativeProducerFailure::into_ordinary)?;
         #[cfg(test)]
         if FAIL_NEXT_STAGED_REOPEN.replace(false) {
             return self.reopen_prepared_staged_with_limits_in(
@@ -40172,7 +40773,8 @@ impl Document {
                 carried_scans.serialized.as_ref(),
                 self.styles_part_cache.as_ref(),
                 (None, capture),
-            )?,
+            )
+            .map_err(NativeProducerFailure::into_ordinary)?,
             None => {
                 let mut output = std::io::Cursor::new(Vec::new());
                 self.package.write_to_buffer(&mut output)?;
@@ -40182,7 +40784,8 @@ impl Document {
                     std::io::Cursor::new(output.get_ref()),
                     limits,
                 )?;
-                Self::from_package_reusing(package, true, None, None, None, None, (None, capture))?
+                Self::from_package_reusing(package, true, None, None, None, None, (None, capture))
+                    .map_err(NativeProducerFailure::into_ordinary)?
             }
         };
         reopened
@@ -40374,8 +40977,9 @@ impl Document {
         reusable_xml: Option<Vec<u8>>,
         capture: Option<&rdocx_oxml::document::ParseCaptureWork<'_>>,
     ) -> Result<(Vec<u8>, Option<MainPartBlocks>)> {
-        let (xml, record, _) =
-            self.serialized_main_part_with_order(template, reusable_xml, false, capture)?;
+        let (xml, record, _) = self
+            .serialized_main_part_with_order(template, reusable_xml, false, capture)
+            .map_err(NativeProducerFailure::into_ordinary)?;
         Ok((xml, record))
     }
 
@@ -40385,7 +40989,7 @@ impl Document {
         reusable_xml: Option<Vec<u8>>,
         ordinary_docx: bool,
         capture: Option<&rdocx_oxml::document::ParseCaptureWork<'_>>,
-    ) -> Result<(Vec<u8>, Option<MainPartBlocks>, bool)> {
+    ) -> NativeProducerResult<(Vec<u8>, Option<MainPartBlocks>, bool)> {
         let (xml, record, retire) = self.selected_main_part_with_order(
             template,
             reusable_xml,
@@ -40407,7 +41011,7 @@ impl Document {
         owner_starts: Option<&mut MainPartOwnerObservations>,
         capture: Option<&rdocx_oxml::document::ParseCaptureWork<'_>>,
         output_kind: MainWriterOutput,
-    ) -> Result<(TemplateInventoryBytes, Option<MainPartBlocks>, bool)> {
+    ) -> NativeProducerResult<(TemplateInventoryBytes, Option<MainPartBlocks>, bool)> {
         #[cfg(test)]
         a9_lookup_candidate("writer.resource_validation");
         self.document.validate_resource_limits()?;
@@ -40460,7 +41064,7 @@ impl Document {
         ordinary_docx: bool,
         plans: &MainPartOwnerPlans,
         capture: Option<&rdocx_oxml::document::ParseCaptureWork<'_>>,
-    ) -> Result<Vec<u8>> {
+    ) -> NativeProducerResult<Vec<u8>> {
         self.document.validate_resource_limits()?;
         if self
             .document
@@ -40495,7 +41099,7 @@ impl Document {
             capture,
             MainWriterOutput::Owned,
         )?;
-        xml.into_owned_main()
+        Ok(xml.into_owned_main()?)
     }
 
     fn plan_final_modeled_owner_publication<'a>(
@@ -40685,7 +41289,7 @@ impl Document {
         reference_order: Option<&OpenedSectionReferenceOrder>,
         capture: Option<&rdocx_oxml::document::ParseCaptureWork<'_>>,
         output_kind: MainWriterOutput,
-    ) -> Result<(TemplateInventoryBytes, Option<MainPartBlocks>)> {
+    ) -> NativeProducerResult<(TemplateInventoryBytes, Option<MainPartBlocks>)> {
         self.serialized_main_part_with_scans_observed(
             scans,
             template,
@@ -40708,7 +41312,7 @@ impl Document {
         owner_starts: Option<&mut MainPartOwnerObservations>,
         capture: Option<&rdocx_oxml::document::ParseCaptureWork<'_>>,
         output_kind: MainWriterOutput,
-    ) -> Result<(TemplateInventoryBytes, Option<MainPartBlocks>)> {
+    ) -> NativeProducerResult<(TemplateInventoryBytes, Option<MainPartBlocks>)> {
         let _protected = self.protect_main_nested_namespace_prefixes();
         if reference_order.is_none()
             && !observe_owners
@@ -40775,17 +41379,30 @@ impl Document {
 
     fn canonical_source_in(
         &self,
-        mut template: Option<&mut TemplateMainWriter<'_, '_>>,
+        template: Option<&mut TemplateMainWriter<'_, '_>>,
         capture: Option<&rdocx_oxml::document::ParseCaptureWork<'_>>,
     ) -> Result<(Vec<u8>, Option<MainPartBlocks>)> {
-        let (xml, mut record) =
-            self.serialized_main_part_in(template.as_deref_mut(), None, capture)?;
+        self.canonical_source_with_producer_outcome(template, capture)
+            .map_err(NativeProducerFailure::into_ordinary)
+    }
+
+    fn canonical_source_with_producer_outcome(
+        &self,
+        mut template: Option<&mut TemplateMainWriter<'_, '_>>,
+        capture: Option<&rdocx_oxml::document::ParseCaptureWork<'_>>,
+    ) -> NativeProducerResult<(Vec<u8>, Option<MainPartBlocks>)> {
+        let (xml, mut record, _) =
+            self.serialized_main_part_with_order(template.as_deref_mut(), None, false, capture)?;
         if let Some(record) = &mut record {
             let part = if let Some(template) = &mut template
                 && let Some(source) = &template.sources.source
             {
-                let copied = template.operation.repeat_source(source)?;
-                template.operation.finish_source(copied)?
+                let copied = NativeProducerFailure::lower(
+                    template.operation.repeat_source_with_work_outcome(source),
+                )?;
+                NativeProducerFailure::lower(
+                    template.operation.finish_source_with_work_outcome(copied),
+                )?
             } else {
                 xml.clone()
             };
@@ -41420,7 +42037,8 @@ impl Document {
             None,
             capture,
             MainWriterOutput::Owned,
-        )?;
+        )
+        .map_err(NativeProducerFailure::into_ordinary)?;
         let xml = xml.into_owned_main()?;
         record.part = Some(Arc::new(xml.clone()));
         Ok((xml, (!record.head.is_empty()).then_some(record)))
@@ -41431,6 +42049,7 @@ impl Document {
     /// It is not an empty part.
     fn main_part_xml(&mut self) -> Result<Vec<u8>> {
         self.main_part_xml_in(None, false, None)
+            .map_err(NativeProducerFailure::into_ordinary)
     }
 
     fn main_part_xml_in(
@@ -41438,7 +42057,7 @@ impl Document {
         template: Option<&mut TemplateMainWriter<'_, '_>>,
         ordinary_docx: bool,
         capture: Option<&rdocx_oxml::document::ParseCaptureWork<'_>>,
-    ) -> Result<Vec<u8>> {
+    ) -> NativeProducerResult<Vec<u8>> {
         self.main_part_xml_observed_in(template, ordinary_docx, false, None, capture)
     }
 
@@ -41449,7 +42068,7 @@ impl Document {
         observe_owners: bool,
         owner_starts: Option<&mut MainPartOwnerObservations>,
         capture: Option<&rdocx_oxml::document::ParseCaptureWork<'_>>,
-    ) -> Result<Vec<u8>> {
+    ) -> NativeProducerResult<Vec<u8>> {
         let (xml, record) = if ordinary_docx {
             let (xml, mut record, retire_stale_order) = self.selected_main_part_with_order(
                 None,
@@ -41484,8 +42103,12 @@ impl Document {
                 let part = if let Some(template) = &mut template
                     && let Some(source) = &template.sources.source
                 {
-                    let copied = template.operation.repeat_source(source)?;
-                    template.operation.finish_source(copied)?
+                    let copied = NativeProducerFailure::lower(
+                        template.operation.repeat_source_with_work_outcome(source),
+                    )?;
+                    NativeProducerFailure::lower(
+                        template.operation.finish_source_with_work_outcome(copied),
+                    )?
                 } else {
                     xml.clone()
                 };
@@ -41494,7 +42117,7 @@ impl Document {
             }
             (xml, record)
         } else {
-            self.canonical_source_in(template, capture)?
+            self.canonical_source_with_producer_outcome(template, capture)?
         };
         if let Some(record) = &record
             && !record.ordinary_reference_order
@@ -41677,7 +42300,7 @@ impl Document {
         template: Option<&mut TemplateMainWriter<'_, '_>>,
         ordinary_docx: bool,
         capture: Option<&rdocx_oxml::document::ParseCaptureWork<'_>>,
-    ) -> Result<(HashMap<u32, u32>, HashMap<u32, u32>)> {
+    ) -> NativeProducerResult<(HashMap<u32, u32>, HashMap<u32, u32>)> {
         let numbering = self.numbering.clone();
         let abstract_ids = self.identifiers.abstract_numbering_ids.clone();
         let instance_ids = self.identifiers.numbering_instance_ids.clone();
@@ -41782,11 +42405,22 @@ impl Document {
 
     pub(crate) fn flush_to_package_in(
         &mut self,
+        template: Option<&mut TemplateMainWriter<'_, '_>>,
+        read_receipts: Option<&mut SavePartReadReceipts>,
+        ordinary_docx: bool,
+        capture: Option<&rdocx_oxml::document::ParseCaptureWork<'_>>,
+    ) -> Result<()> {
+        self.flush_to_package_with_producer_outcome(template, read_receipts, ordinary_docx, capture)
+            .map_err(NativeProducerFailure::into_ordinary)
+    }
+
+    fn flush_to_package_with_producer_outcome(
+        &mut self,
         mut template: Option<&mut TemplateMainWriter<'_, '_>>,
         mut read_receipts: Option<&mut SavePartReadReceipts>,
         ordinary_docx: bool,
         capture: Option<&rdocx_oxml::document::ParseCaptureWork<'_>>,
-    ) -> Result<()> {
+    ) -> NativeProducerResult<()> {
         self.complete_document_rubies_for_publication()?;
         let (abstract_map, instance_map) =
             self.flush_numbering_emission(template.as_deref_mut(), ordinary_docx, capture)?;
@@ -41931,7 +42565,8 @@ impl Document {
                         return Err(Error::Other(
                             "appended styles part does not reread as its generated successor"
                                 .to_owned(),
-                        ));
+                        )
+                        .into());
                     }
                     // The final bytes are not the full writer's literal
                     // emission, so their actual read becomes the model.
@@ -42245,13 +42880,14 @@ impl Document {
 
     pub(crate) fn flush_dirty_related_story_models(&mut self) -> Result<()> {
         self.flush_dirty_related_story_models_in(None, None)
+            .map_err(NativeProducerFailure::into_ordinary)
     }
 
     fn flush_dirty_related_story_models_in(
         &mut self,
         mut template: Option<&mut TemplateMainWriter<'_, '_>>,
         capture: Option<&rdocx_oxml::document::ParseCaptureWork<'_>>,
-    ) -> Result<()> {
+    ) -> NativeProducerResult<()> {
         // Existing footnote XML remains the authority. Typed additions are
         // inserted into that root once so producer namespace declarations and
         // unmodelled root children never pass through the lossy typed model.
@@ -42278,7 +42914,9 @@ impl Document {
                 let existing = if let (Some(template), Some(source)) =
                     (template.as_deref_mut(), parent.as_ref())
                 {
-                    template.operation.source_notes(source)?
+                    NativeProducerFailure::lower(
+                        template.operation.source_notes_with_work_outcome(source),
+                    )?
                 } else {
                     match capture {
                         Some(work) => rdocx_oxml::footnotes::CT_Footnotes::from_xml_with_body_work(
@@ -42312,8 +42950,12 @@ impl Document {
                         None
                     };
                     if let (Some(template), Some(source)) = (template.as_deref_mut(), source) {
-                        let copied = template.operation.repeat_source(&source)?;
-                        additions.push(template.operation.finish_source(copied)?);
+                        let copied = NativeProducerFailure::lower(
+                            template.operation.repeat_source_with_work_outcome(&source),
+                        )?;
+                        additions.push(NativeProducerFailure::lower(
+                            template.operation.finish_source_with_work_outcome(copied),
+                        )?);
                         addition_sources.push(Arc::new(source));
                     } else {
                         all_sources = false;
@@ -42323,7 +42965,8 @@ impl Document {
                 if existing.footnotes.len() + additions.len() != self.footnotes.footnotes.len() {
                     return Err(Error::Other(
                         "typed footnote mutation is not an additive package update".to_owned(),
-                    ));
+                    )
+                    .into());
                 }
                 if all_sources {
                     let template = template.as_deref_mut().expect("scoped additive notes");
@@ -42333,8 +42976,12 @@ impl Document {
                         &addition_sources,
                         StoryKind::Footnote,
                     )?;
-                    let copied = template.operation.repeat_source(&source)?;
-                    let bytes = template.operation.finish_source(copied)?;
+                    let copied = NativeProducerFailure::lower(
+                        template.operation.repeat_source_with_work_outcome(&source),
+                    )?;
+                    let bytes = NativeProducerFailure::lower(
+                        template.operation.finish_source_with_work_outcome(copied),
+                    )?;
                     emitted_part = Some(source);
                     bytes
                 } else {
@@ -42357,16 +43004,22 @@ impl Document {
                         }
                     }
                 }
-                let source = template.operation.source_model_notes(
-                    &self.footnotes,
-                    false,
-                    &texts,
-                    &fields,
-                    &raw,
-                    true,
+                let source = NativeProducerFailure::lower(
+                    template.operation.source_model_notes_with_work_outcome(
+                        &self.footnotes,
+                        false,
+                        &texts,
+                        &fields,
+                        &raw,
+                        true,
+                    ),
                 )?;
-                let copied = template.operation.repeat_source(&source)?;
-                let bytes = template.operation.finish_source(copied)?;
+                let copied = NativeProducerFailure::lower(
+                    template.operation.repeat_source_with_work_outcome(&source),
+                )?;
+                let bytes = NativeProducerFailure::lower(
+                    template.operation.finish_source_with_work_outcome(copied),
+                )?;
                 emitted_part = Some(Arc::from(source));
                 bytes
             } else {
@@ -42403,23 +43056,34 @@ impl Document {
         {
             let emitted = if let Some(writer) = template.as_deref_mut() {
                 let source = if let Some(source) = writer.sources.comments_reader_source.as_ref() {
-                    writer
-                        .operation
-                        .source_model_comments_from_read(comments, source)?
+                    NativeProducerFailure::lower(
+                        writer
+                            .operation
+                            .source_model_comments_from_read_with_work_outcome(comments, source),
+                    )?
                 } else {
                     let inputs = writer
                         .lineage
                         .comments_writer_inputs(comments)
                         .unwrap_or_default();
-                    writer.operation.source_model_comments(
-                        comments,
-                        &inputs.texts,
-                        &inputs.fields,
-                        &inputs.raw,
+                    NativeProducerFailure::lower(
+                        writer.operation.source_model_comments_with_work_outcome(
+                            comments,
+                            &inputs.texts,
+                            &inputs.fields,
+                            &inputs.raw,
+                        ),
                     )?
                 };
-                let retained = writer.operation.repeat_source(&source)?;
-                Some((writer.operation.finish_source(retained)?, source))
+                let retained = NativeProducerFailure::lower(
+                    writer.operation.repeat_source_with_work_outcome(&source),
+                )?;
+                Some((
+                    NativeProducerFailure::lower(
+                        writer.operation.finish_source_with_work_outcome(retained),
+                    )?,
+                    source,
+                ))
             } else {
                 None
             };
@@ -42466,6 +43130,7 @@ impl Document {
 
     fn flush_document_to_package(&mut self) -> Result<()> {
         self.flush_document_to_package_in(None, false, None)
+            .map_err(NativeProducerFailure::into_ordinary)
     }
 
     fn current_main_model_matches_package(
@@ -42578,7 +43243,7 @@ impl Document {
     fn template_current_main_inventory(
         &self,
         writer: &mut TemplateMainWriter<'_, '_>,
-    ) -> Result<Option<Arc<rdocx_oxml::document::ScopedWordSource>>> {
+    ) -> NativeProducerResult<Option<Arc<rdocx_oxml::document::ScopedWordSource>>> {
         // Retain the existing document resource preflight BEFORE recursive
         // current-model equality so an over-budget model keeps its old error.
         self.document.validate_resource_limits()?;
@@ -42614,7 +43279,7 @@ impl Document {
         &mut self,
         operation: &mut rdocx_oxml::document::ScopedWordOperation<'_>,
         sources: &mut TemplateMainSources,
-    ) -> Result<()> {
+    ) -> NativeProducerResult<()> {
         if sources.reader_source.is_some() || !sources.model_lineage_valid {
             return Ok(());
         }
@@ -42660,8 +43325,12 @@ impl Document {
         if !scalar_candidate {
             return Ok(());
         }
-        let (document, identity, roots) =
-            operation.source_document_with_read_identity_and_paragraph_source_roots(&source)?;
+        let (document, identity, roots) = NativeProducerFailure::lower(
+            operation
+                .source_document_with_read_identity_and_paragraph_source_roots_with_work_outcome(
+                    &source,
+                ),
+        )?;
         let (mut model, custody) = DocumentModel::from_joint_read(document);
         model.retain_namespace_read(roots)?;
         sources.namespace_pending = sources.namespace_pending.or(model.namespace_pending);
@@ -42685,7 +43354,7 @@ impl Document {
         mut template: Option<&mut TemplateMainWriter<'_, '_>>,
         ordinary_docx: bool,
         capture: Option<&rdocx_oxml::document::ParseCaptureWork<'_>>,
-    ) -> Result<()> {
+    ) -> NativeProducerResult<()> {
         // A read-only save with unsafe retained namespace shadows keeps the
         // producer's complete scopes and every retained raw subtree byte for
         // byte. A modified document fails closed when canonical serialization
@@ -42802,7 +43471,8 @@ impl Document {
             if let Some(prefix) = unsafe_prefix {
                 return Err(Error::Other(format!(
                     "cannot serialize a modified document with a shadowed `{prefix}` namespace"
-                )));
+                ))
+                .into());
             }
             #[cfg(test)]
             eprintln!("FX211_FLUSH_STAGE serialize-before");
@@ -43062,22 +43732,53 @@ impl Document {
 
     fn refresh_related_story_caches(&mut self) -> Result<()> {
         self.refresh_related_story_caches_in(None, None)
+            .map_err(NativeProducerFailure::into_ordinary)
     }
 
     fn refresh_related_story_caches_in(
         &mut self,
         mut template: Option<&mut TemplateMainWriter<'_, '_>>,
         capture: Option<&rdocx_oxml::document::ParseCaptureWork<'_>>,
-    ) -> Result<()> {
+    ) -> NativeProducerResult<()> {
         if let Some(part_name) = self.footnotes_part_name.as_deref()
             && let Some(xml) = self.package.get_part_shared(part_name)
         {
             if let Some(template) = template.as_deref_mut() {
                 template.sources.notes_model_read = true;
+                let original = template
+                    .sources
+                    .related
+                    .get_mut(&part_name_identity(part_name))
+                    .filter(|entry| Arc::ptr_eq(&entry.package, xml))
+                    .and_then(|entry| entry.original_note_part.take())
+                    .or_else(|| {
+                        template
+                            .lineage
+                            .original_note_part_name(part_name, xml)
+                            .map(str::to_owned)
+                    });
                 if let Some(source) = template.take_related_source(part_name, xml)? {
-                    self.footnotes = Arc::new(template.operation.source_notes(&source)?);
+                    let (notes, metadata) = NativeProducerFailure::lower(
+                        template
+                            .operation
+                            .source_notes_with_producer_metadata_and_work_outcome(&source),
+                    )?;
+                    self.footnotes = Arc::new(notes);
                     template.sources.read_note_count = self.footnotes.footnotes.len();
+                    let mut completion = ScopedNoteReadCompletion::default();
+                    completion.record(xml, &source, metadata);
                     template.sources.put_related_source(part_name, xml, source);
+                    template
+                        .sources
+                        .related
+                        .get_mut(&part_name_identity(part_name))
+                        .expect("the actual installed related Source")
+                        .original_note_part = original;
+                    template.sources.install_retained_note_binding(
+                        part_name,
+                        &self.footnotes,
+                        completion,
+                    );
                 } else {
                     self.footnotes = Arc::new(
                         (match capture {
@@ -43111,7 +43812,9 @@ impl Document {
                 let source = writer.take_related_source(part_name, xml)?.ok_or_else(|| {
                     Error::Other("comments refresh lost its actual source".into())
                 })?;
-                let comments = writer.operation.source_comments(&source)?;
+                let comments = NativeProducerFailure::lower(
+                    writer.operation.source_comments_with_work_outcome(&source),
+                )?;
                 writer.sources.comments_reader_source = Some(Arc::clone(&source));
                 writer.sources.put_related_source(part_name, xml, source);
                 comments
@@ -44352,7 +45055,7 @@ impl Document {
         selected: rdocx_oxml::document::ScopedWordSource,
         main_source: &rdocx_oxml::document::ScopedWordSource,
         operation: &mut rdocx_oxml::document::ScopedWordOperation<'_>,
-    ) -> Result<rdocx_oxml::document::ScopedWordSource> {
+    ) -> NativeProducerResult<rdocx_oxml::document::ScopedWordSource> {
         let relationships =
             self.fragment_projection_relationships(source_part, selected.as_bytes())?;
         let selected =
@@ -44394,21 +45097,29 @@ impl Document {
                 body_close..main_source.as_bytes().len(),
                 &[][..],
             ));
-            operation.compose_sources(&pieces)?
+            NativeProducerFailure::lower(
+                operation.compose_sources_with_retained_note_fields(&pieces, None),
+            )?
         } else {
-            operation.compose_sources(&[
-                (Some(main_source), 0..main_start, &[]),
-                (Some(&selected), 0..selected.as_bytes().len(), &[]),
-                (
-                    Some(main_source),
-                    main_end..main_source.as_bytes().len(),
-                    &[],
-                ),
-            ])?
+            NativeProducerFailure::lower(operation.compose_sources_with_retained_note_fields(
+                &[
+                    (Some(main_source), 0..main_start, &[]),
+                    (Some(&selected), 0..selected.as_bytes().len(), &[]),
+                    (
+                        Some(main_source),
+                        main_end..main_source.as_bytes().len(),
+                        &[],
+                    ),
+                ],
+                None,
+            ))?
         };
-        let retained = operation.repeat_source(&source)?;
-        self.package
-            .set_part(&self.doc_part_name, operation.finish_source(retained)?);
+        let retained =
+            NativeProducerFailure::lower(operation.repeat_source_with_work_outcome(&source))?;
+        self.package.set_part(
+            &self.doc_part_name,
+            NativeProducerFailure::lower(operation.finish_source_with_work_outcome(retained))?,
+        );
         Ok(source)
     }
 
@@ -48810,7 +49521,8 @@ impl Document {
                     .windows(b"AlternateContent".len())
                     .any(|window| window == b"AlternateContent") =>
             {
-                paired_scoped_ranges(&source_xml, owner, &item_range, None)?
+                paired_scoped_ranges(&source_xml, owner, &item_range, None)
+                    .map_err(NativeProducerFailure::into_ordinary)?
             }
             _ => None,
         };
@@ -52453,6 +53165,7 @@ impl Document {
         include_final_section_properties: bool,
     ) -> Result<Vec<u8>> {
         self.omit_glossary_selected_body_comments_in(include_final_section_properties, None, None)
+            .map_err(NativeProducerFailure::into_ordinary)
             .map(|(bytes, _)| bytes)
     }
 
@@ -52461,7 +53174,7 @@ impl Document {
         include_final_section_properties: bool,
         mut template: Option<&mut TemplateMainWriter<'_, '_>>,
         capture: Option<&rdocx_oxml::document::ParseCaptureWork<'_>>,
-    ) -> Result<(Vec<u8>, Option<Arc<rdocx_oxml::document::ScopedWordSource>>)> {
+    ) -> NativeProducerResult<(Vec<u8>, Option<Arc<rdocx_oxml::document::ScopedWordSource>>)> {
         let part = self.doc_part_name.clone();
         let storage = self
             .package
@@ -52544,12 +53257,17 @@ impl Document {
                     let scope = story_namespace_scope_at(xml, item.full.start)?;
                     if let (Some(writer), Some(parent)) = (template.as_deref_mut(), parent.as_ref())
                     {
-                        let section = writer.operation.compose_sources(&[(
-                            Some(parent.as_ref()),
-                            item.full.clone(),
-                            &[],
-                        )])?;
-                        let section = writer.operation.close_source_namespaces(section, &scope)?;
+                        let section = NativeProducerFailure::lower(
+                            writer.operation.compose_sources_with_retained_note_fields(
+                                &[(Some(parent.as_ref()), item.full.clone(), &[])],
+                                None,
+                            ),
+                        )?;
+                        let section = NativeProducerFailure::lower(
+                            writer
+                                .operation
+                                .close_source_namespaces_with_work_outcome(section, &scope),
+                        )?;
                         self.omit_glossary_fragment_note_comments_in(
                             &part,
                             section.as_bytes(),
@@ -52594,8 +53312,12 @@ impl Document {
             } else {
                 pieces.push((Some(parent.as_ref()), end..parent.as_bytes().len(), &[]));
             }
-            let updated = writer.operation.compose_sources(&pieces)?;
-            set_story_source_xml_in(
+            let updated = NativeProducerFailure::lower(
+                writer
+                    .operation
+                    .compose_sources_with_retained_note_fields(&pieces, None),
+            )?;
+            set_story_source_xml_with_producer_outcome(
                 self,
                 &part,
                 Vec::new(),
@@ -52608,8 +53330,15 @@ impl Document {
                 .ok_or_else(|| Error::Other("glossary omission lost its published source".into()))?
                 .1
                 .clone();
-            let retained = writer.operation.repeat_source(&source)?;
-            return Ok((writer.operation.finish_source(retained)?, Some(source)));
+            let retained = NativeProducerFailure::lower(
+                writer.operation.repeat_source_with_work_outcome(&source),
+            )?;
+            return Ok((
+                NativeProducerFailure::lower(
+                    writer.operation.finish_source_with_work_outcome(retained),
+                )?,
+                Some(source),
+            ));
         }
         let mut updated = xml.to_vec();
         if let Some((range, section, _)) = section_replacement {
@@ -52627,6 +53356,7 @@ impl Document {
         selected: &[u8],
     ) -> Result<()> {
         self.omit_glossary_fragment_note_comments_in(source_part, selected, None, None)
+            .map_err(NativeProducerFailure::into_ordinary)
     }
 
     fn omit_glossary_fragment_note_comments_in(
@@ -52635,7 +53365,7 @@ impl Document {
         selected: &[u8],
         mut template: Option<&mut TemplateMainWriter<'_, '_>>,
         capture: Option<&rdocx_oxml::document::ParseCaptureWork<'_>>,
-    ) -> Result<()> {
+    ) -> NativeProducerResult<()> {
         let mut pending = crate::field::fragment_note_references(selected)?;
         let mut seen = HashSet::new();
         while let Some((kind, id)) = pending.pop() {
@@ -52645,7 +53375,9 @@ impl Document {
             let relationship_type = match kind {
                 StoryKind::Footnote => rel_types::FOOTNOTES,
                 StoryKind::Endnote => rel_types::ENDNOTES,
-                _ => return Err(Error::Other("invalid glossary note dependency kind".into())),
+                _ => {
+                    return Err(Error::Other("invalid glossary note dependency kind".into()).into());
+                }
             };
             if part_name_identity(source_part) != part_name_identity(&self.doc_part_name)
                 && self
@@ -52657,7 +53389,7 @@ impl Document {
             {
                 return Err(Error::Other(format!(
                     "cannot project glossary-local {kind:?} {id} through main numeric note ownership"
-                )));
+                )).into());
             }
             let story = self.note_story(kind, id, capture)?.ok_or_else(|| {
                 Error::Other(format!(
@@ -52675,27 +53407,41 @@ impl Document {
                 let parent = writer
                     .take_related_source(&part, storage)?
                     .ok_or_else(|| Error::Other("glossary note omission lost its source".into()))?;
-                let note = writer.operation.compose_sources(&[(
-                    Some(parent.as_ref()),
-                    owner.full.clone(),
-                    &[],
-                )])?;
-                let note = writer.operation.close_source_namespaces(note, &scope)?;
+                let note = NativeProducerFailure::lower(
+                    writer.operation.compose_sources_with_retained_note_fields(
+                        &[(Some(parent.as_ref()), owner.full.clone(), &[])],
+                        None,
+                    ),
+                )?;
+                let note = NativeProducerFailure::lower(
+                    writer
+                        .operation
+                        .close_source_namespaces_with_work_outcome(note, &scope),
+                )?;
                 pending.extend(crate::field::fragment_note_references(note.as_bytes())?);
                 let edits = Self::omit_comment_marker_edits(note.as_bytes())?;
                 let note = apply_template_source_edits(writer.operation, note, edits)?;
-                let updated = writer.operation.compose_sources(&[
-                    (Some(parent.as_ref()), 0..owner.full.start, &[]),
-                    (Some(&note), 0..note.as_bytes().len(), &[]),
-                    (
-                        Some(parent.as_ref()),
-                        owner.full.end..parent.as_bytes().len(),
-                        &[],
+                let updated = NativeProducerFailure::lower(
+                    writer.operation.compose_sources_with_retained_note_fields(
+                        &[
+                            (Some(parent.as_ref()), 0..owner.full.start, &[]),
+                            (Some(&note), 0..note.as_bytes().len(), &[]),
+                            (
+                                Some(parent.as_ref()),
+                                owner.full.end..parent.as_bytes().len(),
+                                &[],
+                            ),
+                        ],
+                        None,
                     ),
-                ])?;
-                let retained = writer.operation.repeat_source(&updated)?;
-                let bytes = writer.operation.finish_source(retained)?;
-                set_story_source_xml_in(
+                )?;
+                let retained = NativeProducerFailure::lower(
+                    writer.operation.repeat_source_with_work_outcome(&updated),
+                )?;
+                let bytes = NativeProducerFailure::lower(
+                    writer.operation.finish_source_with_work_outcome(retained),
+                )?;
+                set_story_source_xml_with_producer_outcome(
                     self,
                     &part,
                     bytes,
@@ -52724,6 +53470,7 @@ impl Document {
     ) -> Result<(String, Vec<u8>)> {
         self.fragment_note_dependency_in(kind, id, None, None)
             .map(|(part, xml, _)| (part, xml))
+            .map_err(NativeProducerFailure::into_ordinary)
     }
 
     pub(crate) fn fragment_note_dependency_in(
@@ -52732,10 +53479,10 @@ impl Document {
         id: i32,
         scoped: Option<(
             &mut rdocx_oxml::document::ScopedWordOperation<'_>,
-            &TemplateMainSources,
+            &mut TemplateMainSources,
         )>,
         capture: Option<&rdocx_oxml::document::ParseCaptureWork<'_>>,
-    ) -> Result<(
+    ) -> NativeProducerResult<(
         String,
         Vec<u8>,
         Option<Arc<rdocx_oxml::document::ScopedWordSource>>,
@@ -52750,13 +53497,58 @@ impl Document {
         let scope = story_namespace_scope_at(xml, owner.full.start)?;
         let produced = if let Some((operation, sources)) = scoped
             && let Some(bytes) = self.package.get_part_shared(&source.part_name)
-            && let Some(parent) = sources.related_source(&source.part_name, bytes)
+            && let Some(entry) = sources.related.get(&part_name_identity(&source.part_name))
+            && Arc::ptr_eq(&entry.package, bytes)
         {
-            let selected = operation.compose_sources(&[(Some(parent), owner.full.clone(), &[])])?;
-            let selected = Arc::new(operation.close_source_namespaces(selected, &scope)?);
-            let retained = operation.repeat_source(&selected)?;
-            let bytes = operation.finish_source(retained)?;
-            Some((bytes, selected))
+            let parent = &entry.source;
+            let fields = if kind == StoryKind::Footnote
+                && let Some(binding) = entry.retained_notes.as_ref()
+            {
+                binding.current_fields(&self.footnotes, bytes, parent)
+            } else {
+                Ok(None)
+            };
+            let (fields, pending) = match fields {
+                Ok(fields) => (fields, None),
+                Err(error) => (None, Some(error)),
+            };
+            let selected = operation.compose_sources_with_retained_note_fields(
+                &[(Some(parent), owner.full.clone(), &[])],
+                fields.as_deref().map(|fields| (parent.as_ref(), fields)),
+            );
+            let original = entry
+                .original_note_part
+                .as_deref()
+                .filter(|_| fields.as_ref().is_some_and(|fields| !fields.is_empty()));
+            let selected = match NativeProducerFailure::lower(selected) {
+                Ok(source) => source,
+                Err(error) => {
+                    sources.observe_producer_metadata(pending);
+                    return Err(error);
+                }
+            };
+            // The first structural copy pays ordinary work. Only the subsequent
+            // publication transport can spend the selected original note's credit.
+            if let Some(original) = original {
+                operation.enter_template_story(Some(original));
+            }
+            let copied = (|| -> NativeProducerResult<_> {
+                let selected = Arc::new(NativeProducerFailure::lower(
+                    operation.close_source_namespaces_with_work_outcome(selected, &scope),
+                )?);
+                let retained = NativeProducerFailure::lower(
+                    operation.repeat_source_with_work_outcome(&selected),
+                )?;
+                let bytes = NativeProducerFailure::lower(
+                    operation.finish_source_with_work_outcome(retained),
+                )?;
+                Ok((bytes, selected))
+            })();
+            if original.is_some() {
+                operation.enter_template_story(None);
+            }
+            sources.observe_producer_metadata(pending);
+            Some(copied?)
         } else {
             None
         };
@@ -52873,6 +53665,7 @@ impl Document {
 
     pub(crate) fn ensure_fragment_note_part_staged(&mut self, kind: StoryKind) -> Result<String> {
         self.ensure_fragment_note_part_staged_in(kind, None, None)
+            .map_err(NativeProducerFailure::into_ordinary)
     }
 
     pub(crate) fn ensure_fragment_note_part_staged_in(
@@ -52880,7 +53673,7 @@ impl Document {
         kind: StoryKind,
         template: Option<&mut TemplateMainWriter<'_, '_>>,
         capture: Option<&rdocx_oxml::document::ParseCaptureWork<'_>>,
-    ) -> Result<String> {
+    ) -> NativeProducerResult<String> {
         let (preferred, relationship_type, content_type) = match kind {
             StoryKind::Footnote => (
                 "/word/footnotes.xml",
@@ -52892,7 +53685,7 @@ impl Document {
                 rel_types::ENDNOTES,
                 "application/vnd.openxmlformats-officedocument.wordprocessingml.endnotes+xml",
             ),
-            _ => return Err(Error::Other("invalid fragment note story kind".to_owned())),
+            _ => return Err(Error::Other("invalid fragment note story kind".to_owned()).into()),
         };
         let existing = self.note_part_name(kind)?;
         let part = self.reserve_document_part_bundle(
@@ -52907,17 +53700,23 @@ impl Document {
         if self.package.get_part(&part).is_none() {
             let notes = rdocx_oxml::footnotes::CT_Footnotes::new();
             let (xml, produced) = if let Some(template) = template {
-                let source = template.operation.source_model_notes(
-                    &notes,
-                    kind == StoryKind::Endnote,
-                    &[],
-                    &[],
-                    &[],
-                    false,
+                let source = NativeProducerFailure::lower(
+                    template.operation.source_model_notes_with_work_outcome(
+                        &notes,
+                        kind == StoryKind::Endnote,
+                        &[],
+                        &[],
+                        &[],
+                        false,
+                    ),
                 )?;
-                let retained = template.operation.repeat_source(&source)?;
+                let retained = NativeProducerFailure::lower(
+                    template.operation.repeat_source_with_work_outcome(&source),
+                )?;
                 (
-                    template.operation.finish_source(retained)?,
+                    NativeProducerFailure::lower(
+                        template.operation.finish_source_with_work_outcome(retained),
+                    )?,
                     Some((template, source)),
                 )
             } else {
@@ -52958,6 +53757,7 @@ impl Document {
         replace_id: Option<i32>,
     ) -> Result<()> {
         self.publish_fragment_note_staged_in(kind, part_name, note_xml, replace_id, None, None)
+            .map_err(NativeProducerFailure::into_ordinary)
     }
 
     pub(crate) fn publish_fragment_note_staged_in(
@@ -52971,7 +53771,7 @@ impl Document {
             Arc<rdocx_oxml::document::ScopedWordSource>,
         )>,
         capture: Option<&rdocx_oxml::document::ParseCaptureWork<'_>>,
-    ) -> Result<()> {
+    ) -> NativeProducerResult<()> {
         let source = self.package.get_part(part_name).ok_or_else(|| {
             Error::Other(format!(
                 "document fragment destination note part {part_name} is missing"
@@ -52980,7 +53780,7 @@ impl Document {
         let (root, item) = match kind {
             StoryKind::Footnote => (b"footnotes".as_slice(), b"footnote".as_slice()),
             StoryKind::Endnote => (b"endnotes".as_slice(), b"endnote".as_slice()),
-            _ => return Err(Error::Other("invalid fragment note story kind".to_owned())),
+            _ => return Err(Error::Other("invalid fragment note story kind".to_owned()).into()),
         };
         if let Some((template, note)) = template {
             let storage = self
@@ -52999,24 +53799,38 @@ impl Document {
                 if owner_source.part_name != part_name {
                     return Err(Error::Other(
                         "REF f cached note replacement has a different relationship owner".into(),
-                    ));
+                    )
+                    .into());
                 }
-                let updated = Arc::new(template.operation.compose_sources(&[
-                    (Some(parent.as_ref()), 0..owner.full.start, &[]),
-                    (Some(note.as_ref()), 0..note.as_bytes().len(), &[]),
-                    (
-                        Some(parent.as_ref()),
-                        owner.full.end..parent.as_bytes().len(),
-                        &[],
-                    ),
-                ])?);
-                template.operation.source_notes(&updated)?;
+                let updated = Arc::new(NativeProducerFailure::lower(
+                    template
+                        .operation
+                        .compose_sources_with_retained_note_fields(
+                            &[
+                                (Some(parent.as_ref()), 0..owner.full.start, &[]),
+                                (Some(note.as_ref()), 0..note.as_bytes().len(), &[]),
+                                (
+                                    Some(parent.as_ref()),
+                                    owner.full.end..parent.as_bytes().len(),
+                                    &[],
+                                ),
+                            ],
+                            None,
+                        ),
+                )?);
+                NativeProducerFailure::lower(
+                    template.operation.source_notes_with_work_outcome(&updated),
+                )?;
                 updated
             } else {
                 append_story_sources_to_root(template.operation, parent, &[note], root, item)?
             };
-            let retained = template.operation.repeat_source(&updated)?;
-            let bytes = template.operation.finish_source(retained)?;
+            let retained = NativeProducerFailure::lower(
+                template.operation.repeat_source_with_work_outcome(&updated),
+            )?;
+            let bytes = NativeProducerFailure::lower(
+                template.operation.finish_source_with_work_outcome(retained),
+            )?;
             self.package.set_part(part_name, bytes);
             template.sources.put_related_source(
                 part_name,
@@ -53036,7 +53850,8 @@ impl Document {
             if owner_source.part_name != part_name {
                 return Err(Error::Other(
                     "REF f cached note replacement has a different relationship owner".into(),
-                ));
+                )
+                .into());
             }
             let mut updated = source.to_vec();
             updated.splice(owner.full, note_xml);
@@ -64570,7 +65385,7 @@ impl Document {
         #[cfg(test)]
         let was_delivered = SCOPED_LITERAL_DELIVERIES
             .with(|events| events.borrow().as_ref().map(|_| literal_input.get()));
-        let selected = operation.replace_block_with_literal_input(
+        let selected = operation.replace_block_with_literal_input_with_work_outcome(
             span.clone(),
             &scope,
             paragraph,
@@ -64590,7 +65405,8 @@ impl Document {
                 }
             });
         }
-        let (mut raw, count) = selected?;
+        let (mut raw, count) =
+            NativeProducerFailure::lower(selected).map_err(NativeProducerFailure::into_ordinary)?;
         if let Some(expected) = expected
             && count != expected
         {
@@ -64617,7 +65433,9 @@ impl Document {
             },
             &mut raw,
             &mut operation,
-        )? {
+        )
+        .map_err(NativeProducerFailure::into_ordinary)?
+        {
             for edit in edits.into_iter().rev() {
                 let (parent, _) = story_namespace_frames_at(&xml, edit.range.start)?;
                 let parent = with_writer_root_guarantee(&xml, parent, &WRITER_ROOT_BINDINGS)?;
@@ -64961,7 +65779,7 @@ impl Document {
         initial_sources: &mut TemplateMainSources,
         original_programs: &[crate::template::TemplateProgram],
         capture: Option<&rdocx_oxml::document::ParseCaptureWork<'_>>,
-    ) -> Result<HashMap<ContentLocation, ContentLocation>> {
+    ) -> NativeProducerResult<HashMap<ContentLocation, ContentLocation>> {
         #[cfg(test)]
         let input_records_before = {
             let records = self.template_word_record_inputs();
@@ -64976,7 +65794,8 @@ impl Document {
         {
             return Err(Error::Other(
                 "template callback initial model correspondence changed".into(),
-            ));
+            )
+            .into());
         }
         let mut snapshot = initial_sources
             .callback_snapshot
@@ -65047,7 +65866,8 @@ impl Document {
         if public_sources.len() != raw_sources.len() {
             return Err(Error::Other(
                 "template callback original source membership changed".into(),
-            ));
+            )
+            .into());
         }
         // Enumerate each actual model body slot once, including physical controlled cells.
         let model_cells = self
@@ -65067,9 +65887,7 @@ impl Document {
         let mut locations = HashMap::new();
         for (public, raw) in public_sources.iter().zip(&raw_sources) {
             if public.root_kind != raw.root_kind || public.part_name != raw.part_name {
-                return Err(Error::Other(
-                    "template callback source order changed".into(),
-                ));
+                return Err(Error::Other("template callback source order changed".into()).into());
             }
             if public.root_kind != StoryKind::Body {
                 let original = self
@@ -65084,7 +65902,8 @@ impl Document {
                     return Err(Error::Other(
                         "template callback related member needs current-model correspondence"
                             .into(),
-                    ));
+                    )
+                    .into());
                 }
             }
             let a = template_callback_roster(public)?;
@@ -65092,7 +65911,8 @@ impl Document {
             if a.len() != b.len() {
                 return Err(Error::Other(
                     "template callback physical owner coverage changed".into(),
-                ));
+                )
+                .into());
             }
             for (public_owner, raw_owner) in a.iter().zip(&b) {
                 if public_owner.story.kind != raw_owner.story.kind
@@ -65102,7 +65922,8 @@ impl Document {
                 {
                     return Err(Error::Other(
                         "template callback physical owner hierarchy changed".into(),
-                    ));
+                    )
+                    .into());
                 }
                 if public.root_kind == StoryKind::Body
                     && raw_owner.story.kind == StoryKind::TableCell
@@ -65114,12 +65935,14 @@ impl Document {
                         if ordinal >= count {
                             return Err(Error::Other(
                                 "callback physical cell has no model occurrence".into(),
-                            ));
+                            )
+                            .into());
                         }
                     } else if public_owner.story != raw_owner.story {
                         return Err(Error::Other(
                             "callback changed cell needs physical model route".into(),
-                        ));
+                        )
+                        .into());
                     }
                 }
                 // Empty tc can have a synthetic model paragraph with no raw origin.
@@ -65132,7 +65955,8 @@ impl Document {
                 {
                     return Err(Error::Other(
                         "template callback physical paragraph context changed".into(),
-                    ));
+                    )
+                    .into());
                 }
                 for ((public_location, public_range), (raw_location, raw_range)) in
                     public_owner.paragraphs.iter().zip(&raw_owner.paragraphs)
@@ -65144,7 +65968,8 @@ impl Document {
                     {
                         return Err(Error::Other(
                             "template callback paragraph leaves its actual owner".into(),
-                        ));
+                        )
+                        .into());
                     }
                     if let Some(previous) =
                         locations.insert(raw_location.clone(), public_location.clone())
@@ -65152,7 +65977,8 @@ impl Document {
                     {
                         return Err(Error::Other(
                             "template callback original identity is ambiguous".into(),
-                        ));
+                        )
+                        .into());
                     }
                     #[cfg(test)]
                     eprintln!(
@@ -65238,7 +66064,7 @@ impl Document {
         lineage: &crate::template::TemplateWordLineage<'_>,
         sources: &TemplateMainSources,
         capture: Option<&rdocx_oxml::document::ParseCaptureWork<'_>>,
-    ) -> Result<Vec<crate::template::TemplateProgram>> {
+    ) -> NativeProducerResult<Vec<crate::template::TemplateProgram>> {
         // The Bytes route has no scoped parent. Join only the direct items
         // emitted by this same successful writer and its own child spans.
         let (physical, body, children) = self.spanned_story_sources_with_main(None, capture)?;
@@ -65309,7 +66135,7 @@ impl Document {
         operation: &mut rdocx_oxml::document::ScopedWordOperation<'frozen>,
         lineage: &crate::template::TemplateWordLineage<'frozen>,
         sources: &mut TemplateMainSources,
-    ) -> Result<Vec<crate::template::TemplateProgram>> {
+    ) -> NativeProducerResult<Vec<crate::template::TemplateProgram>> {
         if sources.first_visit {
             sources.first_visit = false;
             sources.original_part = lineage
@@ -65322,7 +66148,12 @@ impl Document {
             lineage,
             sources,
         };
-        self.flush_to_package_in(Some(&mut writer), None, false, Some(&capture))?;
+        self.flush_to_package_with_producer_outcome(
+            Some(&mut writer),
+            None,
+            false,
+            Some(&capture),
+        )?;
         writer.sources.original_part = None;
         let main = &writer.sources.source;
         let mut roots = Vec::new();
@@ -65473,11 +66304,19 @@ impl Document {
                         part_name: story.part_name.clone(),
                         xml: Cow::Borrowed(source.as_bytes()),
                     };
-                    roots.extend(prepare_template_source_programs_in(
+                    let previous =
+                        if matches!(story.root_kind, StoryKind::Header | StoryKind::Footer) {
+                            writer.operation.enter_paid_template_related_copy(&source)?
+                        } else {
+                            None
+                        };
+                    let programs = prepare_template_source_programs_in(
                         &actual,
                         Some((writer.operation, &source)),
                         None,
-                    )?);
+                    );
+                    writer.operation.restore_template_story(previous);
+                    roots.extend(programs?);
                     writer
                         .sources
                         .put_related_source(&story.part_name, bytes, source);
@@ -65493,7 +66332,7 @@ impl Document {
     pub(crate) fn template_note_identities(
         &self,
         mut template: Option<&mut TemplateMainWriter<'_, '_>>,
-    ) -> Result<Vec<(StoryKind, String, i32, usize)>> {
+    ) -> NativeProducerResult<Vec<(StoryKind, String, i32, usize)>> {
         let stories = if let Some(writer) = template.as_deref_mut() {
             let capture = writer.operation.body_capture_work();
             // Structural replay consumes the normalized main Source installed
@@ -65577,7 +66416,9 @@ impl Document {
                 .ok_or_else(|| Error::Other(format!("template note part {part} is missing")))?;
             let notes = if let Some(writer) = template.as_deref_mut() {
                 if let Some(source) = writer.take_related_source(&part, bytes)? {
-                    let notes = writer.operation.source_notes(&source)?;
+                    let notes = NativeProducerFailure::lower(
+                        writer.operation.source_notes_with_work_outcome(&source),
+                    )?;
                     writer.sources.put_related_source(&part, bytes, source);
                     notes
                 } else {
@@ -65606,9 +66447,9 @@ impl Document {
                     .len()
                     != normal.len()
             {
-                return Err(Error::Other(format!(
-                    "template note identity in {part} is ambiguous"
-                )));
+                return Err(
+                    Error::Other(format!("template note identity in {part} is ambiguous")).into(),
+                );
             }
             for (note, story) in normal.into_iter().zip(actual) {
                 result.push((kind, part.clone(), note.id, story.owner_index));
@@ -65679,8 +66520,10 @@ impl Document {
         scope: &BTreeMap<String, String>,
         kind: StoryKind,
         operation: &mut rdocx_oxml::document::ScopedWordOperation<'_>,
-    ) -> Result<crate::template::TemplateProgram> {
-        let closed = operation.close_source_namespaces(source, scope)?;
+    ) -> NativeProducerResult<crate::template::TemplateProgram> {
+        let closed = NativeProducerFailure::lower(
+            operation.close_source_namespaces_with_work_outcome(source, scope),
+        )?;
         Self::template_fragment_program_from_closed_source(part, closed, kind, operation)
     }
 
@@ -65689,7 +66532,7 @@ impl Document {
         closed: rdocx_oxml::document::ScopedWordSource,
         kind: StoryKind,
         operation: &mut rdocx_oxml::document::ScopedWordOperation<'_>,
-    ) -> Result<crate::template::TemplateProgram> {
+    ) -> NativeProducerResult<crate::template::TemplateProgram> {
         let closed_len = closed.as_bytes().len();
         let (source, generated_coords) = if kind == StoryKind::Body {
             let doc_open = format!(r#"<w:document xmlns:w="{WORD_NAMESPACE}">"#);
@@ -65700,11 +66543,15 @@ impl Document {
             let payload_end = payload_start + closed_len;
             let body_end = payload_end + body_close.len();
             let open = format!("{doc_open}<w:body>");
-            let composed = operation.compose_sources(&[
-                (None, 0..0, open.as_bytes()),
-                (Some(&closed), 0..closed_len, &[]),
-                (None, 0..0, b"</w:body></w:document>"),
-            ])?;
+            let composed =
+                NativeProducerFailure::lower(operation.compose_sources_with_retained_note_fields(
+                    &[
+                        (None, 0..0, open.as_bytes()),
+                        (Some(&closed), 0..closed_len, &[]),
+                        (None, 0..0, b"</w:body></w:document>"),
+                    ],
+                    None,
+                ))?;
             (
                 composed,
                 Some((body_start..body_end, payload_start..payload_end)),
@@ -65723,7 +66570,8 @@ impl Document {
         if programs.len() != 1 {
             return Err(Error::Other(
                 "template imported source has ambiguous root ownership".into(),
-            ));
+            )
+            .into());
         }
         let mut program = programs.remove(0);
         if let Some((body, payload)) = generated_coords
@@ -65751,12 +66599,15 @@ impl Document {
             &std::ops::Range<usize>,
             &rdocx_oxml::document::ScopedDocumentReadIdentity,
         )>,
-    ) -> Result<rdocx_oxml::document::ScopedWordSource> {
+    ) -> NativeProducerResult<rdocx_oxml::document::ScopedWordSource> {
         let closed = if let Some((parent, range, read)) = held {
             operation.repeat_and_close_held_template_cell(&source, scope, parent, range, read)?
         } else {
-            let selected = operation.repeat_source(&source)?;
-            operation.close_source_namespaces(selected, scope)?
+            let selected =
+                NativeProducerFailure::lower(operation.repeat_source_with_work_outcome(&source))?;
+            NativeProducerFailure::lower(
+                operation.close_source_namespaces_with_work_outcome(selected, scope),
+            )?
         };
         let program = Self::template_fragment_program_from_closed_source(
             &self.doc_part_name,
@@ -65774,18 +66625,23 @@ impl Document {
         }) {
             return Ok(source);
         }
-        let source = operation.close_source_namespaces(source, scope)?;
+        let source = NativeProducerFailure::lower(
+            operation.close_source_namespaces_with_work_outcome(source, scope),
+        )?;
         let owner = scan_story_owners(source.as_bytes(), StoryKind::TableCell, false, None)?
             .into_iter()
             .next()
             .ok_or_else(|| Error::Other("template cell owner disappeared".into()))?;
         let destination = ContentLocation::end(program.story);
         let (boundary, _, _) = validated_content_boundary(source.as_bytes(), &owner, &destination)?;
-        Ok(operation.compose_sources(&[
-            (Some(&source), 0..boundary, &[]),
-            (None, 0..0, b"<w:p/>"),
-            (Some(&source), boundary..source.as_bytes().len(), &[]),
-        ])?)
+        NativeProducerFailure::lower(operation.compose_sources_with_retained_note_fields(
+            &[
+                (Some(&source), 0..boundary, &[]),
+                (None, 0..0, b"<w:p/>"),
+                (Some(&source), boundary..source.as_bytes().len(), &[]),
+            ],
+            None,
+        ))
     }
 
     pub(crate) fn template_publish_program_source<'frozen>(
@@ -65796,7 +66652,7 @@ impl Document {
         lineage: &crate::template::TemplateWordLineage<'frozen>,
         sources: &mut TemplateMainSources,
         body: Option<TemplateBodyPublication<'_>>,
-    ) -> Result<()> {
+    ) -> NativeProducerResult<()> {
         let replacement = replacement.into();
         let program_bytes = program.content.bytes()?;
         let unchanged = match &replacement {
@@ -65815,7 +66671,12 @@ impl Document {
             lineage,
             sources,
         };
-        self.flush_to_package_in(Some(&mut context), None, false, Some(&capture))?;
+        self.flush_to_package_with_producer_outcome(
+            Some(&mut context),
+            None,
+            false,
+            Some(&capture),
+        )?;
         let part = &program.part;
         let source = if part == &self.doc_part_name {
             match context.sources.source.take() {
@@ -65852,12 +66713,14 @@ impl Document {
         if source.as_bytes().get(owner.full.clone()) != Some(program_bytes) {
             return Err(Error::Other(
                 "template original owner changed during staged dependency allocation".into(),
-            ));
+            )
+            .into());
         }
         if program.ranges.len() != 1 {
             return Err(Error::Other(
                 "root paired template owner requires its qualified containing item".into(),
-            ));
+            )
+            .into());
         }
         let previous = if let Some(body) = body
             && part == &self.doc_part_name
@@ -65882,18 +66745,53 @@ impl Document {
         let published = (|| {
             let (updated, bytes, publication) = match replacement {
                 TemplateProgramPublication::Source(replacement) => {
-                    let updated = context.operation.compose_sources(&[
-                        (Some(&source), 0..owner.full.start, &[]),
-                        (Some(&replacement), 0..replacement.as_bytes().len(), &[]),
-                        (Some(&source), owner.full.end..source.as_bytes().len(), &[]),
-                    ])?;
+                    let pieces = [
+                        (Some(source.as_ref()), 0..owner.full.start, &[][..]),
+                        (Some(&replacement), 0..replacement.as_bytes().len(), &[][..]),
+                        (
+                            Some(source.as_ref()),
+                            owner.full.end..source.as_bytes().len(),
+                            &[][..],
+                        ),
+                    ];
+                    let related = matches!(root_kind, StoryKind::Header | StoryKind::Footer)
+                        && program
+                            .content
+                            .scoped_piece(0..program_bytes.len())?
+                            .is_some_and(|(expected, selected)| {
+                                std::ptr::eq(expected, source.as_ref()) && selected == owner.full
+                            });
+                    let updated = NativeProducerFailure::lower(if related {
+                        context
+                            .operation
+                            .compose_sources_with_retained_template_related_fields(
+                                &pieces,
+                                &source,
+                                &replacement,
+                            )
+                    } else {
+                        context
+                            .operation
+                            .compose_sources_with_retained_note_fields(&pieces, None)
+                    })?;
                     if part == &self.doc_part_name && program.story.kind() == StoryKind::Body {
                         (updated, Vec::new(), ScopedStoryPublication::ShareMain)
                     } else {
-                        let retained = context.operation.repeat_source(&updated)?;
+                        let retained = match NativeProducerFailure::lower(
+                            context
+                                .operation
+                                .repeat_paid_template_related_copy(&updated),
+                        )? {
+                            Some(retained) => retained,
+                            None => NativeProducerFailure::lower(
+                                context.operation.repeat_source_with_work_outcome(&updated),
+                            )?,
+                        };
                         (
                             updated,
-                            context.operation.finish_source(retained)?,
+                            NativeProducerFailure::lower(
+                                context.operation.finish_source_with_work_outcome(retained),
+                            )?,
                             ScopedStoryPublication::Copy,
                         )
                     }
@@ -65908,14 +66806,23 @@ impl Document {
                     {
                         return Err(Error::Other(
                             "deferred template owner is not a related root".into(),
-                        ));
+                        )
+                        .into());
                     }
-                    let updated = context.operation.compose_pending_related_template_part(
-                        &source,
-                        owner.full,
-                        replacement,
+                    let updated = NativeProducerFailure::lower(
+                        context
+                            .operation
+                            .compose_pending_related_template_part_with_work_outcome(
+                                &source,
+                                owner.full,
+                                replacement,
+                            ),
                     )?;
-                    let (bytes, updated) = context.operation.share_template_publication(updated)?;
+                    let (bytes, updated) = NativeProducerFailure::lower(
+                        context
+                            .operation
+                            .share_template_publication_with_work_outcome(updated),
+                    )?;
                     (
                         updated,
                         Vec::new(),
@@ -65923,7 +66830,7 @@ impl Document {
                     )
                 }
             };
-            set_story_source_xml_in(
+            set_story_source_xml_with_producer_outcome(
                 self,
                 part,
                 bytes,
@@ -66083,7 +66990,7 @@ impl Document {
         pending_drawings: &mut HashSet<u32>,
         evaluation: &mut crate::template::TemplateEvaluation<'_, '_>,
         comment_selection: Option<crate::template::TemplateCommentSelection<'_>>,
-    ) -> Result<crate::template::TemplateProgram> {
+    ) -> NativeProducerResult<crate::template::TemplateProgram> {
         let capture = evaluation.operation.body_capture_work();
         let part = &source.part;
         let scoped = matches!(&selected, TemplateFragmentSelection::Source(_));
@@ -66136,14 +67043,23 @@ impl Document {
                             .ok_or_else(|| {
                                 Error::Other("selected table has no source companion".into())
                             })?;
-                    let joined = evaluation.operation.compose_sources(&[
-                        (Some(parent), prefix, &[]),
-                        (Some(&selected), 0..selected.as_bytes().len(), &[]),
-                        (Some(parent), suffix, &[]),
-                    ])?;
-                    evaluation
-                        .operation
-                        .close_source_namespaces(joined, &source.scope)?
+                    let joined = NativeProducerFailure::lower(
+                        evaluation
+                            .operation
+                            .compose_sources_with_retained_note_fields(
+                                &[
+                                    (Some(parent), prefix, &[]),
+                                    (Some(&selected), 0..selected.as_bytes().len(), &[]),
+                                    (Some(parent), suffix, &[]),
+                                ],
+                                None,
+                            ),
+                    )?;
+                    NativeProducerFailure::lower(
+                        evaluation
+                            .operation
+                            .close_source_namespaces_with_work_outcome(joined, &source.scope),
+                    )?
                 } else {
                     selected
                 };
@@ -66198,8 +67114,19 @@ impl Document {
                     fragment.include_final_section_properties,
                     &BTreeMap::new(),
                 )?;
-                let retained = evaluation.operation.repeat_source(&source)?;
-                (evaluation.operation.finish_source(retained)?, Some(source))
+                let retained = NativeProducerFailure::lower(
+                    evaluation
+                        .operation
+                        .repeat_source_with_work_outcome(&source),
+                )?;
+                (
+                    NativeProducerFailure::lower(
+                        evaluation
+                            .operation
+                            .finish_source_with_work_outcome(retained),
+                    )?,
+                    Some(source),
+                )
             } else {
                 (
                     package_authoritative_body_fragment_in(
@@ -66285,9 +67212,9 @@ impl Document {
                 || program.items[0].children.len() != 1
                 || !program.items[0].children[0].table_rows
             {
-                return Err(Error::Other(
-                    "import changed the selected table-row shell".into(),
-                ));
+                return Err(
+                    Error::Other("import changed the selected table-row shell".into()).into(),
+                );
             }
             program = program.items.remove(0).children.remove(0);
         }
@@ -66341,11 +67268,15 @@ impl Document {
                         row.comments_attempts[0] += 1;
                     }
                 });
-                let produced = evaluation.operation.source_model_comments(
-                    comments,
-                    &inputs.texts,
-                    &inputs.fields,
-                    &inputs.raw,
+                let produced = NativeProducerFailure::lower(
+                    evaluation
+                        .operation
+                        .source_model_comments_with_work_outcome(
+                            comments,
+                            &inputs.texts,
+                            &inputs.fields,
+                            &inputs.raw,
+                        ),
                 )?;
                 #[cfg(test)]
                 crate::field::F378_IMPORT_OBSERVATIONS.with(|rows| {
@@ -66364,7 +67295,11 @@ impl Document {
                         row.comments_attempts[1] += 1;
                     }
                 });
-                let retained = evaluation.operation.repeat_source(&produced)?;
+                let retained = NativeProducerFailure::lower(
+                    evaluation
+                        .operation
+                        .repeat_source_with_work_outcome(&produced),
+                )?;
                 #[cfg(test)]
                 crate::field::F378_IMPORT_OBSERVATIONS.with(|rows| {
                     if let Some(row) = rows.borrow_mut().as_mut().and_then(|rows| rows.last_mut())
@@ -66382,7 +67317,11 @@ impl Document {
                         row.comments_attempts[2] += 1;
                     }
                 });
-                let emitted = evaluation.operation.finish_source(retained)?;
+                let emitted = NativeProducerFailure::lower(
+                    evaluation
+                        .operation
+                        .finish_source_with_work_outcome(retained),
+                )?;
                 #[cfg(test)]
                 crate::field::F378_IMPORT_OBSERVATIONS.with(|rows| {
                     if let Some(row) = rows.borrow_mut().as_mut().and_then(|rows| rows.last_mut())
@@ -66395,7 +67334,8 @@ impl Document {
                 if emitted.as_slice() != bytes.as_slice() {
                     return Err(Error::Other(
                         "imported comments writer differs from actual publication".into(),
-                    ));
+                    )
+                    .into());
                 }
                 let part = part.clone();
                 let mut writer = TemplateMainWriter {
@@ -66403,7 +67343,7 @@ impl Document {
                     lineage: &evaluation.lineage,
                     sources: &mut evaluation.sources,
                 };
-                set_story_source_xml_in(
+                set_story_source_xml_with_producer_outcome(
                     self,
                     &part,
                     emitted,
@@ -66551,7 +67491,7 @@ impl Document {
         operation: &mut rdocx_oxml::document::ScopedWordOperation<'frozen>,
         lineage: &crate::template::TemplateWordLineage<'frozen>,
         sources: &mut TemplateMainSources,
-    ) -> Result<Vec<(String, Arc<rdocx_oxml::document::ScopedWordSource>)>> {
+    ) -> NativeProducerResult<Vec<(String, Arc<rdocx_oxml::document::ScopedWordSource>)>> {
         let mut context = TemplateMainWriter {
             operation,
             lineage,
@@ -66594,10 +67534,11 @@ impl Document {
     pub(crate) fn template_retain_raw_source(
         &self,
         part: &str,
-        source: rdocx_oxml::document::ScopedWordSource,
+        source: impl Into<Arc<rdocx_oxml::document::ScopedWordSource>>,
         sources: &mut TemplateMainSources,
     ) -> Result<()> {
         if part != self.doc_part_name {
+            let source = source.into();
             let bytes = self
                 .package
                 .get_part_shared(part)
@@ -66620,7 +67561,7 @@ impl Document {
         operation: &mut rdocx_oxml::document::ScopedWordOperation<'frozen>,
         lineage: &crate::template::TemplateWordLineage<'frozen>,
         sources: &mut TemplateMainSources,
-    ) -> Result<()> {
+    ) -> NativeProducerResult<()> {
         // The caller supplies the actual output of the selected part producer.
         // Equality here checks its publication precondition, not input origin.
         let mut context = TemplateMainWriter {
@@ -66647,14 +67588,22 @@ impl Document {
         if !matches {
             return Err(Error::Other(format!(
                 "template chart source changed during staging: {part}"
-            )));
+            ))
+            .into());
         }
         #[cfg(test)]
         crate::field::note_f380_suffix_work(|work| {
             work.source_attempts[1] += 1;
             work.source_input_bytes[1] += source.as_bytes().len();
         });
-        let retained = context.operation.repeat_source(&source)?;
+        let retained = match NativeProducerFailure::lower(
+            context.operation.repeat_paid_template_related_copy(&source),
+        )? {
+            Some(retained) => retained,
+            None => NativeProducerFailure::lower(
+                context.operation.repeat_source_with_work_outcome(&source),
+            )?,
+        };
         #[cfg(test)]
         crate::field::note_f380_suffix_work(|work| work.source_completed[1] += 1);
         #[cfg(test)]
@@ -66662,10 +67611,12 @@ impl Document {
             work.source_attempts[2] += 1;
             work.source_input_bytes[2] += retained.as_bytes().len();
         });
-        let xml = context.operation.finish_source(retained)?;
+        let xml = NativeProducerFailure::lower(
+            context.operation.finish_source_with_work_outcome(retained),
+        )?;
         #[cfg(test)]
         crate::field::note_f380_suffix_work(|work| work.source_completed[2] += 1);
-        set_story_source_xml_in(
+        set_story_source_xml_with_producer_outcome(
             self,
             part,
             xml,
@@ -89687,6 +90638,249 @@ mod tests {
     }
 
     #[test]
+    fn fx333_repeat_preserves_both_selected_note_reference_owners() {
+        let mut seed = Document::new();
+        let left = seed.add_footnote("left cache");
+        let right = seed.add_footnote("right cache");
+        seed.add_paragraph("{% for item in items %}");
+        {
+            let mut repeated = seed.add_paragraph("{{ item }}");
+            repeated.add_footnote_ref(left);
+            repeated.add_footnote_ref(right);
+        }
+        seed.add_paragraph("{% endfor %}");
+        let bytes = seed.to_bytes().unwrap();
+        let mut package = OpcPackage::from_reader(std::io::Cursor::new(bytes)).unwrap();
+        let part = seed.footnotes_part_name.clone().unwrap();
+        let main = std::str::from_utf8(package.get_part(&seed.doc_part_name).unwrap()).unwrap();
+        assert!(main.contains("{{ item }}"));
+        assert_eq!(main.matches("w:footnoteReference").count(), 2);
+        let note = |id, mark, cached| {
+            format!(
+                r#"<w:footnote w:id="{id}"><w:p><w:bookmarkStart w:id="{id}" w:name="{mark}"/><w:fldSimple w:instr=" REF {mark} "><w:r><w:t>{cached}</w:t></w:r></w:fldSimple><w:bookmarkEnd w:id="{id}"/></w:p></w:footnote>"#
+            )
+        };
+        let raw = format!(
+            r#"<w:footnotes xmlns:w="{WORD_NAMESPACE}">{}{}</w:footnotes>"#,
+            note(left, "Left", "left cache"),
+            note(right, "Right", "right cache"),
+        );
+        package.set_part(&part, raw.into_bytes());
+        let mut document = Document::from_package(package).unwrap();
+        assert_eq!(
+            document
+                .render_template_versioned(&serde_json::json!({"items":["one", "two"]}), 1)
+                .unwrap(),
+            2,
+        );
+        let xml = std::str::from_utf8(document.package.get_part(&part).unwrap()).unwrap();
+        for mark in [
+            "Left",
+            "Right",
+            "MailMerge1",
+            "MailMerge2",
+            "MailMerge3",
+            "MailMerge4",
+        ] {
+            assert!(
+                xml.contains(&format!(r#"w:name="{mark}""#)),
+                "{mark} was lost: {xml}"
+            );
+            assert!(
+                xml.contains(&format!(r#"w:instr=" REF {mark} ""#)),
+                "{mark} was not followed: {xml}"
+            );
+        }
+        assert_eq!(xml.matches("left cache").count(), 3);
+        assert_eq!(xml.matches("right cache").count(), 3);
+    }
+
+    #[test]
+    fn fx333_combined_note_refresh_binds_only_the_current_model_and_source() {
+        let mut seed = Document::new();
+        let id = seed.add_footnote("cache");
+        seed.add_paragraph("body").add_footnote_ref(id);
+        seed.to_bytes().unwrap();
+        let part = seed.footnotes_part_name.clone().unwrap();
+        let raw = format!(
+            r#"<w:footnotes xmlns:w="{WORD_NAMESPACE}"><w:footnote w:id="{id}"><w:p><w:fldSimple w:instr=" REF Mark "><w:r><w:t>cache</w:t></w:r></w:fldSimple></w:p></w:footnote></w:footnotes>"#
+        );
+        seed.package.set_part(&part, raw.into_bytes());
+        let original = Document::from_package(seed.package.clone()).unwrap();
+        let (mut staged, lineage) =
+            crate::template::TemplateWordLineage::clone_for_staging(&original);
+        let data = serde_json::Value::Null;
+        let mut operation = rdocx_oxml::document::ScopedWordOperation::with_template_word_inputs(
+            original
+                .package
+                .parts
+                .iter()
+                .map(|(part, bytes)| (part.as_str(), bytes.as_slice()))
+                .collect(),
+            Vec::new(),
+            Vec::new(),
+            Vec::new(),
+            Vec::new(),
+            Vec::new(),
+            &data,
+        )
+        .unwrap();
+        let mut sources = TemplateMainSources::default();
+        {
+            let mut writer = TemplateMainWriter {
+                operation: &mut operation,
+                lineage: &lineage,
+                sources: &mut sources,
+            };
+            staged
+                .refresh_related_story_caches_in(Some(&mut writer), None)
+                .unwrap();
+        }
+        let bytes = staged.package.get_part_shared(&part).unwrap();
+        let entry = sources.related.get(&part_name_identity(&part)).unwrap();
+        let binding = entry
+            .retained_notes
+            .as_ref()
+            .expect("actual combined refresh binding");
+        let installed = binding
+            .current_fields(&staged.footnotes, bytes, &entry.source)
+            .unwrap()
+            .unwrap();
+        assert_eq!(installed.len(), 1);
+        assert_eq!(installed[0].cached_result, "cache");
+        let temporary = Arc::new(
+            NativeProducerFailure::lower(operation.source_notes_with_work_outcome(&entry.source))
+                .unwrap(),
+        );
+        assert_eq!(temporary.footnotes, staged.footnotes.footnotes);
+        assert!(
+            binding
+                .current_fields(&temporary, bytes, &entry.source)
+                .unwrap()
+                .is_none()
+        );
+        let equal_bytes = Arc::new(bytes.as_ref().clone());
+        assert!(
+            binding
+                .current_fields(&staged.footnotes, &equal_bytes, &entry.source)
+                .unwrap()
+                .is_none()
+        );
+        let missing = staged.fragment_note_dependency_in(
+            StoryKind::Footnote,
+            id + 42,
+            Some((&mut operation, &mut sources)),
+            None,
+        );
+        assert!(
+            matches!(missing, Err(NativeProducerFailure::Ordinary(Error::Other(message))) if message.contains("has no note owner"))
+        );
+        let (_, copied, retained) = staged
+            .fragment_note_dependency_in(
+                StoryKind::Footnote,
+                id,
+                Some((&mut operation, &mut sources)),
+                None,
+            )
+            .unwrap();
+        let retained = retained.unwrap();
+        assert_eq!(retained.as_bytes(), copied);
+        assert!(std::str::from_utf8(&copied).unwrap().contains(" REF Mark "));
+        assert!(NativeProducerMetadataFailure::finish(sources.take_producer_metadata()).is_ok());
+        assert!(matches!(
+            operation.repeat_source_with_work_outcome(&retained),
+            Ok(Err(rdocx_oxml::OxmlError::InvalidValue(message)))
+                if message == "normalized result exceeds its preflight source work"
+        ));
+    }
+
+    #[test]
+    fn fx333_note_factory_keeps_fallback_and_reached_work_distinct() {
+        let mut seed = Document::new();
+        let id = seed.add_footnote("cached");
+        seed.add_paragraph("body").add_footnote_ref(id);
+        seed.to_bytes().unwrap();
+        let part = seed.footnotes_part_name.as_ref().unwrap();
+        let xml = format!(
+            r#"<w:footnotes xmlns:w="{WORD_NAMESPACE}"><w:footnote w:id="{id}"><w:p><w:fldSimple w:instr="REF Target"><w:r><w:t>cached</w:t></w:r></w:fldSimple></w:p></w:footnote></w:footnotes>"#
+        );
+        seed.package.set_part(part, xml.into_bytes());
+        let opened = Document::from_package(seed.package).unwrap();
+        let main = opened.doc_part_name.as_str();
+        let body = opened.package.get_part(main).unwrap();
+        let notes = opened.package.get_part(part).unwrap();
+        let scope = BTreeMap::new();
+        for (foreign, exhausted) in [(true, false), (false, true), (true, true)] {
+            let mut operation = rdocx_oxml::document::ScopedWordOperation::with_inputs(
+                vec![(main, body), (part.as_str(), notes)],
+                Vec::new(),
+            )
+            .unwrap();
+            let main_source = operation.source_part(main, 0..body.len(), &scope).unwrap();
+            let note_source = operation.source_part(part, 0..notes.len(), &scope).unwrap();
+            if exhausted {
+                operation
+                    .source_notes_with_work_outcome(&note_source)
+                    .unwrap()
+                    .unwrap();
+                let refused = (0..32).any(|_| {
+                    operation
+                        .repeat_source_with_work_outcome(&note_source)
+                        .unwrap()
+                        .is_err()
+                });
+                assert!(refused, "the actual repeated note must exhaust its work");
+            }
+            let paired = if foreign {
+                let mut independent = rdocx_oxml::document::ScopedWordOperation::with_inputs(
+                    vec![(part.as_str(), notes)],
+                    Vec::new(),
+                )
+                .unwrap();
+                independent
+                    .source_part(part, 0..notes.len(), &scope)
+                    .unwrap()
+            } else {
+                note_source
+            };
+            let related = BTreeMap::from([(part.clone(), Arc::new(paired))]);
+            let mut completion = ScopedNoteReadCompletion::default();
+            let result = Document::from_package_reusing(
+                opened.package.clone(),
+                true,
+                Some((&opened.identifiers, opened.parsed.as_deref().unwrap())),
+                None,
+                None,
+                None,
+                (
+                    Some(ScopedDocumentRead {
+                        operation: &mut operation,
+                        source: &main_source,
+                        related: Some(&related),
+                        read_identity: None,
+                        note_read_output: Some(&mut completion),
+                    }),
+                    None,
+                ),
+            );
+            assert_eq!(
+                matches!(completion.state, ScopedNoteReadState::OldFallback),
+                foreign
+            );
+            assert!(completion.metadata.is_none());
+            if exhausted {
+                assert!(matches!(
+                    result,
+                    Err(NativeProducerFailure::NormalizedWork(rdocx_oxml::OxmlError::InvalidValue(message)))
+                        if message == "normalized result exceeds its preflight source work"
+                ));
+            } else {
+                assert!(result.unwrap().footnotes.footnotes.is_empty());
+            }
+        }
+    }
+
+    #[test]
     fn scoped_document_factory_footnotes_keep_actual_read_and_malformed_fallback() {
         for mode in 0..4 {
             let mut original = Document::new();
@@ -89756,10 +90950,12 @@ mod tests {
                     source: &main,
                     related: Some(&related),
                     read_identity: None,
+                    note_read_output: None,
                 }),
             )
             .unwrap();
             let inputs = TemplateFragmentSources {
+                original_note_part: None,
                 modern_originals: BTreeMap::new(),
                 main: Arc::new(main),
                 main_read_identity: None,
@@ -89770,6 +90966,7 @@ mod tests {
                 &opened.doc_part_name,
                 &opened.footnotes,
                 inputs,
+                ScopedNoteReadCompletion::default(),
             );
             if mode == 2 {
                 assert!(opened.footnotes.footnotes.is_empty());
@@ -89884,6 +91081,7 @@ mod tests {
                 source: &source,
                 related: None,
                 read_identity: None,
+                note_read_output: None,
             }),
         )
         .unwrap();
@@ -89920,6 +91118,7 @@ mod tests {
                 source: &source,
                 related: None,
                 read_identity: None,
+                note_read_output: None,
             }),
         ) {
             Err(error) => error,
@@ -89953,6 +91152,7 @@ mod tests {
                 source: &source,
                 related: None,
                 read_identity: None,
+                note_read_output: None,
             }),
         ) {
             Err(error) => error,
@@ -89991,6 +91191,7 @@ mod tests {
                     source: &source,
                     related: None,
                     read_identity: None,
+                    note_read_output: None,
                 }),
                 None,
             ),
@@ -119754,6 +120955,69 @@ mod tests {
     }
 
     #[test]
+    fn fx333_formatter_errors_keep_their_exact_public_payload_and_abort_the_package() {
+        let mut seed = Document::new();
+        seed.add_paragraph("Body {{first}}");
+        seed.set_header("Header {{second}}");
+        let seed = seed.to_bytes().unwrap();
+        let data = serde_json::json!({"first":"one","second":"two"});
+        let mut accepted = Document::from_bytes(&seed).unwrap();
+        let mut owners = Vec::new();
+        assert_eq!(
+            accepted
+                .render_template_with_formatter(&data, &mut |context, _| {
+                    owners.push((context.occurrence, context.location.story().kind()));
+                    Ok(())
+                })
+                .unwrap(),
+            2
+        );
+        assert_eq!(owners, [(0, StoryKind::Body), (1, StoryKind::Header)]);
+        for index in [0, 1] {
+            for (message, oxml) in [
+                ("normalized result exceeds its preflight source work", true),
+                (
+                    "a rendered field needs more work than the template admitted",
+                    true,
+                ),
+                (
+                    "invalid template: a rendered field needs more work than the template admitted",
+                    false,
+                ),
+            ] {
+                let mut document = Document::from_bytes(&seed).unwrap();
+                let held = document.clone_for_staging();
+                let mut calls = Vec::new();
+                let error = document
+                    .render_template_with_formatter(&data, &mut |context, text| {
+                        calls.push((context.occurrence, context.location.story().kind()));
+                        text.text.push('!');
+                        if context.occurrence == index {
+                            return Err(if oxml {
+                                Error::Oxml(rdocx_oxml::OxmlError::InvalidValue(message.into()))
+                            } else {
+                                Error::Other(message.into())
+                            });
+                        }
+                        Ok(())
+                    })
+                    .unwrap_err();
+                match error {
+                    Error::Oxml(rdocx_oxml::OxmlError::InvalidValue(actual)) if oxml => {
+                        assert_eq!(actual, message)
+                    }
+                    Error::Other(actual) if !oxml => assert_eq!(actual, message),
+                    other => panic!("changed callback payload: {other:?}"),
+                }
+                assert_eq!(calls, owners[..=index]);
+                assert_eq!(document.document, held.document);
+                assert_eq!(document.package.parts, held.package.parts);
+                assert_eq!(document.to_bytes().unwrap(), seed);
+            }
+        }
+    }
+
+    #[test]
     fn versioned_template_public_scalar_and_atomic_formatter() {
         let mut document = Document::new();
         document.add_paragraph(r#"{{ people[0]["full.name"]|trim|upper }} / {{ missing|default("guest") }} / {{ flags[0] }} / {{ values|join(";") }} / {{{{raw}}}}"#);
@@ -140518,6 +141782,7 @@ fn scoped_template_cached_reader_uses_actual_factory_before_returned_model_write
                 source: &source,
                 related: None,
                 read_identity: None,
+                note_read_output: None,
             }),
             None,
         ),
@@ -140838,11 +142103,13 @@ fn scoped_glossary_omission_keeps_body_and_recursive_selected_note_sources() {
                 &main,
                 &current.footnotes,
                 TemplateFragmentSources {
+                    original_note_part: None,
                     modern_originals: BTreeMap::new(),
                     main: source,
                     main_read_identity: None,
                     related: BTreeMap::new(),
                 },
+                ScopedNoteReadCompletion::default(),
             );
             let work = operation.body_capture_work();
             let mut writer = TemplateMainWriter {
@@ -140965,11 +142232,13 @@ fn scoped_glossary_omission_preserves_opaque_marker_refusal_and_held_state() {
         &main,
         &current.footnotes,
         TemplateFragmentSources {
+            original_note_part: None,
             modern_originals: BTreeMap::new(),
             main: Arc::clone(&source),
             main_read_identity: None,
             related: BTreeMap::new(),
         },
+        ScopedNoteReadCompletion::default(),
     );
     let work = operation.body_capture_work();
     let mut writer = TemplateMainWriter {
@@ -141300,7 +142569,10 @@ fn scoped_template_comments_dirty_refresh_and_fragment_reader_keep_actual_fields
         let error = uncoupled
             .refresh_related_story_caches_in(Some(&mut writer), None)
             .unwrap_err();
-        assert_eq!(error.to_string(), "comments refresh lost its actual source");
+        assert_eq!(
+            error.into_ordinary().to_string(),
+            "comments refresh lost its actual source"
+        );
         assert_eq!(uncoupled.package.parts, before_parts);
         assert_eq!(
             uncoupled.package.part_rels.len(),
@@ -141364,6 +142636,7 @@ fn scoped_template_comments_dirty_refresh_and_fragment_reader_keep_actual_fields
             source: &main_source,
             related: Some(&related),
             read_identity: None,
+            note_read_output: None,
         }),
     )
     .unwrap();
@@ -141372,11 +142645,13 @@ fn scoped_template_comments_dirty_refresh_and_fragment_reader_keep_actual_fields
         &main,
         &loaded.footnotes,
         TemplateFragmentSources {
+            original_note_part: None,
             modern_originals: BTreeMap::new(),
             main: main_source,
             main_read_identity: None,
             related,
         },
+        ScopedNoteReadCompletion::default(),
     );
     assert!(imported_sources.comments_reader_source.is_some());
     let paragraph = &mut loaded
@@ -142224,7 +143499,7 @@ fn scoped_template_source_edit_geometry_precedes_identity_filter() {
                     .map(|_| ())
             };
             assert!(
-                matches!(result, Err(Error::Other(ref message)) if message == "invalid template source edit ranges"),
+                matches!(result, Err(NativeProducerFailure::Ordinary(Error::Other(ref message))) if message == "invalid template source edit ranges"),
                 "invalid original geometry was accepted or reclassified"
             );
         }
@@ -142520,7 +143795,7 @@ fn scoped_template_source_generated_noop_keeps_roles_and_sticky_failure() {
             vec![(xml.len(), xml.len() + 1, Vec::new())],
         );
         assert!(
-            matches!(invalid, Err(Error::Other(ref message)) if message == "invalid template source edit ranges")
+            matches!(invalid, Err(NativeProducerFailure::Ordinary(Error::Other(ref message))) if message == "invalid template source edit ranges")
         );
         assert!(
             operation.compose_sources(&[]).is_err(),
@@ -147150,7 +148425,8 @@ fn fx405_template_body_fragment_and_source_zero_gap_and_strict_negatives() {
             &data,
         )?;
         let source = operation.source_part("word/document.xml", 0..xml.len(), &BTreeMap::new())?;
-        let out = package_template_body_source(&mut operation, &source, body, payload, retained)?;
+        let out = package_template_body_source(&mut operation, &source, body, payload, retained)
+            .map_err(NativeProducerFailure::into_ordinary)?;
         out.map(|src| Ok(operation.finish_source(src)?)).transpose()
     };
 

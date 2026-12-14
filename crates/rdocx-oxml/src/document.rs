@@ -6535,7 +6535,50 @@ struct ReturnedWordRead {
     notes: Vec<Vec<(usize, crate::text::WordBlockSourceMaps)>>,
     document_installation: Option<std::sync::Arc<()>>,
     note_installation: Option<std::sync::Arc<()>>,
+    original_related_fields:
+        Option<std::sync::Arc<std::collections::HashMap<usize, crate::text::Field>>>,
+    related_field_pending: Option<crate::text::ProducerMetadataFailure>,
+    related_fields_with_scalars: bool,
     scalar_field_class: Option<crate::text::ScalarFieldReadClass>,
+}
+
+fn original_closed_paragraph_range(
+    closed: &ScopedWordSource,
+    parent: &ScopedWordSource,
+    selected: &std::ops::Range<usize>,
+    image: std::ops::Range<usize>,
+    cut: usize,
+    width: usize,
+) -> Option<std::ops::Range<usize>> {
+    let shift = if width == 0 || image.end <= cut {
+        0
+    } else if image.start >= cut.checked_add(width)? {
+        width
+    } else {
+        return None;
+    };
+    let start = selected
+        .start
+        .checked_add(image.start.checked_sub(shift)?)?;
+    let end = selected.start.checked_add(image.end.checked_sub(shift)?)?;
+    if end > selected.end {
+        return None;
+    }
+    let original = closed.source_map.slice(image).ok()?;
+    let range = start..end;
+    let current = parent.source_map.slice(range.clone()).ok()?;
+    let pieces = original.original_pieces();
+    (original.entirely_original()
+        && current.entirely_original()
+        && pieces.len() == 1
+        && pieces == current.original_pieces())
+    .then_some(range)
+}
+
+#[derive(Clone, Copy)]
+enum SourceReadProducer<'a> {
+    Note(&'a ScopedWordSource, &'a [&'a crate::text::Field]),
+    Related(&'a ScopedWordSource),
 }
 
 /// Opaque installation identity returned jointly with a successful document read.
@@ -10807,6 +10850,23 @@ impl ScopedWordSource {
         &self.bytes
     }
 
+    /// Whether this exact copied Source paid for the original related Field at this location.
+    #[doc(hidden)]
+    pub fn has_paid_template_related_fields(&self) -> bool {
+        self.copy_evidence.has_paid_related_fields()
+    }
+
+    #[doc(hidden)]
+    pub fn paid_related_field_at(&self, position: usize, simple: bool) -> bool {
+        self.copy_evidence.paid_related_field_at(position, simple)
+    }
+
+    /// Match this marker to the actual Begin of a completely paid complex Field.
+    #[doc(hidden)]
+    pub fn paid_related_complex_begin_at(&self, position: usize) -> bool {
+        self.copy_evidence.paid_related_complex_begin_at(position)
+    }
+
     fn admitted_word_source(&self) -> Result<AdmittedWordSource> {
         match &self.constructors {
             Some(constructors) => Ok(admit_word_input_classified(
@@ -11464,6 +11524,18 @@ impl<'a> ScopedWordOperation<'a> {
         self.field_work.enter_template_story(
             original_part.and_then(|name| self.part_names.get(name).copied()),
         );
+    }
+
+    /// Limit a related-story replay to the original owner of its installed paid copies.
+    #[doc(hidden)]
+    pub fn enter_paid_template_related_copy(
+        &mut self,
+        source: &ScopedWordSource,
+    ) -> Result<Option<crate::text::ScopedTemplateStoryActivation>> {
+        self.check_source(source)?;
+        self.field_work
+            .enter_paid_related_copy(&source.copy_evidence)
+            .map_err(crate::text::ProducerMetadataFailure::into_error)
     }
 
     #[doc(hidden)]
@@ -14444,13 +14516,88 @@ impl<'a> ScopedWordOperation<'a> {
         pieces: &[(Option<&ScopedWordSource>, std::ops::Range<usize>, &[u8])],
         producer: Option<(&ScopedWordSource, &[&crate::text::Field])>,
     ) -> Result<Result<ScopedWordSource>> {
-        let assembled = self.source_assembly_with_roots(pieces, producer)?;
+        let assembled = self.source_assembly_with_roots(
+            pieces,
+            producer.map(|(source, fields)| SourceReadProducer::Note(source, fields)),
+        )?;
         SourceCopyFailure::public_outcome(
             self.compose_assembled_source(assembled)
                 .map(|(assembly, constructors)| {
                     self.materialize_source(assembly, Some(constructors))
                 }),
         )
+    }
+
+    /// Compose a related-story owner after its ordinary source admission.
+    #[doc(hidden)]
+    pub fn compose_sources_with_retained_template_related_fields(
+        &mut self,
+        pieces: &[(Option<&ScopedWordSource>, std::ops::Range<usize>, &[u8])],
+        current: &ScopedWordSource,
+        replacement: &ScopedWordSource,
+    ) -> Result<Result<ScopedWordSource>> {
+        self.check_source(current)?;
+        self.check_source(replacement)?;
+        SourceCopyFailure::public_outcome((|| {
+            let mut assembly = self.source_assembly(pieces)?;
+            let (constructors, coverage, copied) = self.source_composition_admission(&assembly)?;
+            let previous = match self
+                .field_work
+                .enter_paid_related_copy(&current.copy_evidence)
+            {
+                Ok(None) => self
+                    .field_work
+                    .enter_paid_related_copy(&replacement.copy_evidence),
+                outcome => outcome,
+            };
+            if previous.is_err() {
+                assembly.copy_evidence.defer_allocation();
+            }
+            let reserved = self.reserve_assembled_source_copy(&mut assembly, &coverage, copied);
+            self.restore_template_story(previous.ok().flatten());
+            reserved?;
+            Ok(self.materialize_source(assembly, Some(constructors)))
+        })())
+    }
+
+    /// Copy the selected original related part with its accepted Field roots.
+    #[doc(hidden)]
+    pub fn copy_original_template_related_part(
+        &mut self,
+        original: &ScopedWordSource,
+    ) -> Result<Result<Option<ScopedWordSource>>> {
+        self.check_source(original)?;
+        if !original.initial_delivery
+            || !original
+                .read_facts
+                .lock()
+                .expect("returned Word facts poisoned")
+                .as_ref()
+                .is_some_and(|read| {
+                    read.related_fields_with_scalars
+                        && (read.original_related_fields.is_some()
+                            || read.related_field_pending.is_some())
+                })
+        {
+            return Ok(Ok(None));
+        }
+        let pieces = [(Some(original), 0..original.as_bytes().len(), &[][..])];
+        let mut assembled =
+            self.source_assembly_with_roots(&pieces, Some(SourceReadProducer::Related(original)))?;
+        let previous = self
+            .field_work
+            .enter_original_related_copy(&assembled.copy_evidence)
+            .unwrap_or_else(|_| {
+                assembled.copy_evidence.defer_allocation();
+                None
+            });
+        let copied = self
+            .compose_assembled_source(assembled)
+            .map(|(assembly, constructors)| {
+                Some(self.materialize_source(assembly, Some(constructors)))
+            });
+        self.restore_template_story(previous);
+        SourceCopyFailure::public_outcome(copied)
     }
 
     fn prepare_source_composition<'s>(
@@ -14677,7 +14824,8 @@ impl<'a> ScopedWordOperation<'a> {
         let previous = story
             .as_ref()
             .and_then(|story| self.enter_legacy_body_story(story));
-        let repeated = self.repeat_source_with_coverage(source, coverage, copied, false, None);
+        let repeated =
+            self.repeat_source_with_coverage(source, coverage, copied, false, None, false);
         self.restore_template_story(previous);
 
         let (repeated, _) = repeated.map_err(SourceCopyFailure::into_error)?;
@@ -15408,33 +15556,75 @@ impl<'a> ScopedWordOperation<'a> {
             std::ops::Range<usize>,
             &'s [u8],
         )],
-        producer: Option<(&ScopedWordSource, &[&crate::text::Field])>,
+        producer: Option<SourceReadProducer<'_>>,
     ) -> Result<SourceAssembly<'s>> {
         let mut assembly = SourceAssembly::new(pieces.len());
-        let mut roots = None;
-        if let Some((source, fields)) = producer
-            && std::sync::Arc::ptr_eq(&source.operation, &self.identity)
-            && let Some(installation) = source
-                .read_facts
-                .lock()
-                .expect("returned Word facts poisoned")
-                .as_ref()
-                .and_then(|read| read.note_installation.clone())
-        {
-            let staged = self
-                .field_origins
+        let source = match producer {
+            Some(SourceReadProducer::Related(source) | SourceReadProducer::Note(source, _)) => {
+                Some(source)
+            }
+            None => None,
+        };
+        let (installation, header_references, header_pending) = source
+            .filter(|source| std::sync::Arc::ptr_eq(&source.operation, &self.identity))
+            .and_then(|source| {
+                source
+                    .read_facts
+                    .lock()
+                    .expect("returned Word facts poisoned")
+                    .as_ref()
+                    .map(|read| {
+                        (
+                            read.note_installation.clone(),
+                            read.original_related_fields.clone(),
+                            read.related_field_pending,
+                        )
+                    })
+            })
+            .unwrap_or_default();
+        let registry = source.map(|_| {
+            self.field_origins
                 .lock()
                 .expect("field origin registry poisoned")
-                .stage_offered_note_roots(
-                    fields,
+        });
+        let staged = match (producer, registry.as_deref()) {
+            (Some(SourceReadProducer::Note(source, fields)), Some(registry)) => {
+                installation.as_ref().map(|installation| {
+                    let installation = std::sync::Arc::downgrade(installation);
+                    registry.stage_offered_read_roots(
+                        fields.iter().copied(),
+                        &self.identity,
+                        &source.publication,
+                        |field| field.is_note_read_occurrence(&installation),
+                    )
+                })
+            }
+            (Some(SourceReadProducer::Related(source)), Some(registry)) => {
+                Some(registry.stage_offered_read_roots(
+                    header_references.iter().flat_map(|fields| fields.values()),
                     &self.identity,
                     &source.publication,
-                    &installation,
-                );
-            match staged {
-                Ok(staged) => roots = Some(staged),
-                Err(error) => assembly.source_map.producers.pending = Some(error),
+                    |_| true,
+                ))
             }
+            _ => None,
+        };
+        drop(registry);
+        let roots = match staged {
+            Some(Ok(roots)) => Some(roots),
+            Some(Err(error)) => {
+                assembly.source_map.producers.pending = Some(error);
+                None
+            }
+            None => None,
+        };
+        if matches!(producer, Some(SourceReadProducer::Related(_)))
+            && let Some(pending) = header_pending
+        {
+            crate::text::ProducerMetadataFailure::merge(
+                &mut assembly.source_map.producers.pending,
+                pending,
+            );
         }
         for (source, range, generated) in pieces {
             let at = assembly.length;
@@ -15458,6 +15648,14 @@ impl<'a> ScopedWordOperation<'a> {
                     at,
                 );
             }
+        }
+        if matches!(producer, Some(SourceReadProducer::Related(_))) {
+            assembly.coverage.add_ranges(
+                assembly
+                    .copy_evidence
+                    .offered_related_field_ranges()
+                    .collect(),
+            );
         }
         assembly.coverage.add_ordinary_ranges(Vec::new());
         Ok(assembly)
@@ -15697,7 +15895,14 @@ impl<'a> ScopedWordOperation<'a> {
             .copy_evidence
             .append(&output.copy_evidence, 0..output.length, at);
         assembly.stage_funded_destination();
-        self.field_work.reserve_funded_source_copy(
+        let previous = self
+            .field_work
+            .enter_paid_related_copy(&parent.copy_evidence)
+            .unwrap_or_else(|_| {
+                assembly.copy_evidence.defer_allocation();
+                None
+            });
+        let reserved = self.field_work.reserve_funded_source_copy(
             &assembly.source_map,
             &coverage.fields,
             copied,
@@ -15706,7 +15911,9 @@ impl<'a> ScopedWordOperation<'a> {
                 .copy_destination
                 .as_mut()
                 .map(|bytes| (bytes, assembly.chunks.as_slice())),
-        )?;
+        );
+        self.restore_template_story(previous);
+        reserved?;
         Ok(self.materialize_source(assembly, Some(constructors)))
     }
 
@@ -16579,6 +16786,9 @@ impl<'a> ScopedWordOperation<'a> {
             comments: None,
             document_installation: None,
             note_installation: None,
+            original_related_fields: None,
+            related_field_pending: None,
+            related_fields_with_scalars: false,
             scalar_field_class: None,
         });
         Ok(paragraph)
@@ -16982,9 +17192,15 @@ impl<'a> ScopedWordOperation<'a> {
 
     /// Read actual grammar stretches, selecting only the TextWalk's inputs.
     pub fn template_replaceable_texts(&mut self, source: &ScopedWordSource) -> Result<Vec<String>> {
-        self.template_replaceable_texts_classified(source, OutputOutcomeMode::Legacy, None, None)
-            .map(|(texts, _)| texts)
-            .map_err(SourceCopyFailure::into_error)
+        self.template_replaceable_texts_classified(
+            source,
+            OutputOutcomeMode::Legacy,
+            None,
+            None,
+            false,
+        )
+        .map(|(texts, _)| texts)
+        .map_err(SourceCopyFailure::into_error)
     }
 
     /// Collect occupied Form names through the existing accepted scoped paragraph.
@@ -16999,6 +17215,7 @@ impl<'a> ScopedWordOperation<'a> {
             OutputOutcomeMode::Legacy,
             None,
             Some(occupied),
+            false,
         )
         .map(|(texts, _)| texts)
         .map_err(SourceCopyFailure::into_error)
@@ -17015,9 +17232,114 @@ impl<'a> ScopedWordOperation<'a> {
                 OutputOutcomeMode::Classified,
                 None,
                 None,
+                false,
             )
             .map(|(texts, _)| texts),
         )
+    }
+
+    /// Retain the accepted Fields from the original related paragraph grammar read.
+    #[doc(hidden)]
+    pub fn read_original_template_related_paragraph(
+        &mut self,
+        parent: &ScopedWordSource,
+        selected: std::ops::Range<usize>,
+        scope: &std::collections::BTreeMap<String, String>,
+        occupied: Option<&mut Vec<String>>,
+        select: impl FnOnce(&[String]) -> bool,
+    ) -> Result<Result<Vec<String>>> {
+        SourceCopyFailure::public_outcome(self.read_original_template_related_paragraph_classified(
+            parent, selected, scope, occupied, select,
+        ))
+    }
+
+    fn read_original_template_related_paragraph_classified(
+        &mut self,
+        parent: &ScopedWordSource,
+        selected: std::ops::Range<usize>,
+        scope: &std::collections::BTreeMap<String, String>,
+        occupied: Option<&mut Vec<String>>,
+        select: impl FnOnce(&[String]) -> bool,
+    ) -> std::result::Result<Vec<String>, SourceCopyFailure> {
+        let (assembly, constructors) =
+            self.prepare_source_composition_classified(&[(Some(parent), selected.clone(), &[])])?;
+        let piece = self.materialize_source(assembly, Some(constructors));
+        let plan = self.plan_namespace_close(piece, scope, false)?;
+        let cut = plan.paragraph.insertion;
+        let width = plan.paragraph.declarations.len();
+        let closed = self.finish_namespace_close(plan)?;
+        if !parent.initial_delivery {
+            return self
+                .template_replaceable_texts_classified(
+                    &closed,
+                    OutputOutcomeMode::Classified,
+                    None,
+                    occupied,
+                    false,
+                )
+                .map(|(texts, _)| texts);
+        }
+        self.field_origins
+            .lock()
+            .expect("field origin registry poisoned")
+            .related_field_read = Some(crate::text::RelatedFieldObservation::default());
+        let parsed = self.template_replaceable_texts_classified(
+            &closed,
+            OutputOutcomeMode::Classified,
+            None,
+            occupied,
+            true,
+        );
+        let mut registry = self
+            .field_origins
+            .lock()
+            .expect("field origin registry poisoned");
+        let observation = registry
+            .related_field_read
+            .take()
+            .expect("active related grammar read");
+        let (texts, paragraph) = parsed?;
+        let has_scalar = select(&texts);
+        let fields = registry.stage_original_related_fields(
+            paragraph.expect("accepted related grammar paragraph"),
+            observation,
+            &self.identity,
+            &closed.publication,
+            &parent.publication,
+            |image| original_closed_paragraph_range(&closed, parent, &selected, image, cut, width),
+        );
+        drop(registry);
+        if !has_scalar && fields.as_ref().is_ok_and(Vec::is_empty) {
+            return Ok(texts);
+        }
+        let mut read = parent
+            .read_facts
+            .lock()
+            .expect("returned Word facts poisoned");
+        let read = read.get_or_insert_with(Default::default);
+        read.related_fields_with_scalars |= has_scalar;
+        match fields {
+            Ok(fields) if !fields.is_empty() => {
+                let installed = read
+                    .original_related_fields
+                    .get_or_insert_with(Default::default);
+                let installed = std::sync::Arc::get_mut(installed)
+                    .expect("original related grammar reads precede copying");
+                if installed.try_reserve(fields.len()).is_ok() {
+                    for (identity, field) in fields {
+                        installed.entry(identity).or_insert(field);
+                    }
+                } else {
+                    read.related_field_pending =
+                        Some(crate::text::ProducerMetadataFailure::Allocation);
+                }
+            }
+            Ok(_) => {}
+            Err(error) => {
+                crate::text::ProducerMetadataFailure::merge(&mut read.related_field_pending, error)
+            }
+        }
+        Ok(texts)
     }
 
     #[doc(hidden)]
@@ -17064,6 +17386,7 @@ impl<'a> ScopedWordOperation<'a> {
                 OutputOutcomeMode::Legacy,
                 observation.clone(),
                 occupied,
+                false,
             )
             .map_err(SourceCopyFailure::into_error)?;
         let roots = observation
@@ -17077,31 +17400,14 @@ impl<'a> ScopedWordOperation<'a> {
                     .lock()
                     .expect("legacy Body observation poisoned")
                     .take_paragraph_forms(&paragraph, &registry, |image| {
-                        let shift = if width == 0 || image.end <= cut {
-                            0
-                        } else if image.start >= cut.checked_add(width)? {
-                            width
-                        } else {
-                            return None;
-                        };
-                        let start = selected
-                            .start
-                            .checked_add(image.start.checked_sub(shift)?)?;
-                        let end = selected.start.checked_add(image.end.checked_sub(shift)?)?;
-                        if end > selected.end {
-                            return None;
-                        }
-                        let range = start..end;
-                        let source = closed.source_map.slice(image).ok()?;
-                        let target = parent.source_map.slice(range.clone()).ok()?;
-                        let pieces = source.original_pieces();
-                        if !source.entirely_original()
-                            || !target.entirely_original()
-                            || pieces.len() != 1
-                            || pieces != target.original_pieces()
-                        {
-                            return None;
-                        }
+                        let range = original_closed_paragraph_range(
+                            &closed, parent, &selected, image, cut, width,
+                        )?;
+                        let pieces = parent
+                            .source_map
+                            .slice(range.clone())
+                            .ok()?
+                            .original_pieces();
                         if let Some((original, original_start, paragraph)) = &retained_original {
                             let &(part, start, end) = pieces.first()?;
                             if part != paragraph.part
@@ -17227,6 +17533,7 @@ impl<'a> ScopedWordOperation<'a> {
         mode: OutputOutcomeMode,
         legacy_body: Option<std::sync::Arc<std::sync::Mutex<crate::text::LegacyBodyObservation>>>,
         occupied: Option<&mut Vec<String>>,
+        retain_paragraph: bool,
     ) -> std::result::Result<(Vec<String>, Option<CT_P>), SourceCopyFailure> {
         self.check_source(source)?;
         let mut extras = Vec::new();
@@ -17278,7 +17585,10 @@ impl<'a> ScopedWordOperation<'a> {
         if let Some(occupied) = occupied {
             paragraph.collect_accepted_form_names(occupied);
         }
-        Ok((texts, legacy_body.is_some().then_some(paragraph)))
+        Ok((
+            texts,
+            (retain_paragraph || legacy_body.is_some()).then_some(paragraph),
+        ))
     }
 
     /// Discover or replace original raw-textbox literals with actual scoped inputs.
@@ -17494,6 +17804,7 @@ impl<'a> ScopedWordOperation<'a> {
             source,
             children,
             occurrences,
+            None,
             crate::text::OutputOutcomeMode::Legacy,
         )
         .map_err(SourceCopyFailure::into_error)
@@ -17518,6 +17829,33 @@ impl<'a> ScopedWordOperation<'a> {
             source,
             children,
             occurrences,
+            None,
+            crate::text::OutputOutcomeMode::Classified,
+        ))
+    }
+
+    /// Format a paragraph and retain an unchanged image proved by its real related copy.
+    #[doc(hidden)]
+    #[allow(clippy::type_complexity)]
+    pub fn format_paragraph_from_related_copy_with_work_outcome(
+        &mut self,
+        source: ScopedWordSource,
+        witness: &ScopedWordSource,
+        occurrences: &[(
+            usize,
+            std::ops::Range<usize>,
+            &str,
+            Option<&crate::properties::CT_RPr>,
+            Option<&std::cell::Cell<bool>>,
+            &[&'a serde_json::Value],
+        )],
+    ) -> Result<Result<ScopedWordSource>> {
+        self.check_source(witness)?;
+        SourceCopyFailure::public_outcome(self.format_paragraph_classified(
+            source,
+            Vec::new(),
+            occurrences,
+            Some(witness),
             crate::text::OutputOutcomeMode::Classified,
         ))
     }
@@ -17538,10 +17876,16 @@ impl<'a> ScopedWordOperation<'a> {
             Option<&std::cell::Cell<bool>>,
             &[&'a serde_json::Value],
         )],
+        related_copy: Option<&ScopedWordSource>,
         mode: crate::text::OutputOutcomeMode,
     ) -> std::result::Result<ScopedWordSource, SourceCopyFailure> {
-        let (source, scope) =
-            self.emit_template_paragraph_classified(source, children, occurrences, mode)?;
+        let (source, scope) = self.emit_template_paragraph_classified(
+            source,
+            children,
+            occurrences,
+            related_copy,
+            mode,
+        )?;
         self.close_source_namespaces_classified(source, &scope)
     }
 
@@ -17607,7 +17951,7 @@ impl<'a> ScopedWordOperation<'a> {
         mode: crate::text::OutputOutcomeMode,
     ) -> std::result::Result<RelatedTemplateParagraph, SourceCopyFailure> {
         let (source, scope) =
-            self.emit_template_paragraph_classified(source, Vec::new(), occurrences, mode)?;
+            self.emit_template_paragraph_classified(source, Vec::new(), occurrences, None, mode)?;
         self.close_related_template_paragraph(source, &scope)
     }
 
@@ -17630,6 +17974,7 @@ impl<'a> ScopedWordOperation<'a> {
             source,
             children,
             occurrences,
+            None,
             crate::text::OutputOutcomeMode::Legacy,
         )
         .map_err(SourceCopyFailure::into_error)
@@ -17648,6 +17993,7 @@ impl<'a> ScopedWordOperation<'a> {
             Option<&std::cell::Cell<bool>>,
             &[&'a serde_json::Value],
         )],
+        related_copy: Option<&ScopedWordSource>,
         mode: crate::text::OutputOutcomeMode,
     ) -> std::result::Result<
         (ScopedWordSource, std::collections::BTreeMap<String, String>),
@@ -17738,12 +18084,13 @@ impl<'a> ScopedWordOperation<'a> {
         };
         drop(lease);
         let admitted = admit_word_source(&bytes, &[], None, None)?;
-        let copy_evidence = self.retain_formatted_legacy_fields(
+        let copy_evidence = self.retain_formatted_paid_fields(
             &source,
             &paragraph,
             &word_map,
             &bytes,
             &mut source_map,
+            related_copy,
         );
         let source = ScopedWordSource {
             copy_evidence,
@@ -17763,13 +18110,14 @@ impl<'a> ScopedWordOperation<'a> {
         Ok((source, scope))
     }
 
-    fn retain_formatted_legacy_fields(
+    fn retain_formatted_paid_fields(
         &self,
         source: &ScopedWordSource,
         paragraph: &CT_P,
         word_map: &WordSourceMap,
         bytes: &[u8],
         output: &mut WordSourceMap,
+        related_copy: Option<&ScopedWordSource>,
     ) -> crate::text::FieldCopyEvidence {
         let mut evidence = crate::text::FieldCopyEvidence::default();
         if source.namespace.allocation_refused()
@@ -17787,10 +18135,12 @@ impl<'a> ScopedWordOperation<'a> {
             .map_or(&[][..], |facts| &facts.installed_legacy_form_edits);
         let edited = source.source_map.legacy_form_edits.iter().chain(from_read);
         let complete = source.copy_evidence.installed_body_form_ranges();
+        let headers = source.copy_evidence.installed_related_field_ranges();
         let mut by_word = std::collections::HashMap::new();
-        for (field, placement) in complete
-            .map(|field| (field, None))
-            .chain(edited.map(|edit| (&edit.field, Some(edit))))
+        for (field, placement, header) in complete
+            .map(|field| (field, None, false))
+            .chain(edited.map(|edit| (&edit.field, Some(edit), false)))
+            .chain(headers.map(|field| (field, None, true)))
         {
             let Some(start) = field
                 .start
@@ -17802,15 +18152,21 @@ impl<'a> ScopedWordOperation<'a> {
             };
             if by_word.try_reserve(1).is_err()
                 || by_word
-                    .insert(start, (field, placement))
-                    .is_some_and(|(old, prior)| {
-                        old != field || prior.is_some() || placement.is_none()
+                    .insert(start, (field, placement, header))
+                    .is_some_and(|(old, prior, was_header)| {
+                        old != field
+                            || was_header
+                            || header
+                            || prior.is_some()
+                            || placement.is_none()
                     })
             {
                 return evidence;
             }
         }
-        if by_word.is_empty() || output.legacy_form_edits.try_reserve(by_word.len()).is_err() {
+        if by_word.is_empty() && related_copy.is_none()
+            || output.legacy_form_edits.try_reserve(by_word.len()).is_err()
+        {
             return evidence;
         }
         let registry = self
@@ -17828,7 +18184,7 @@ impl<'a> ScopedWordOperation<'a> {
                 let xml = field.retained_namespace_xml()?;
                 let used = registry.source_map(field)?;
                 let first = used.word_range(0..1)?.start;
-                let (input, placement) = by_word.get(&first)?;
+                let (input, placement, header) = by_word.get(&first)?;
                 if source.as_bytes().get((*input).clone()) != Some(xml) {
                     return None;
                 }
@@ -17840,8 +18196,18 @@ impl<'a> ScopedWordOperation<'a> {
                     }
                     output.output_for_complete_word_range(&word)
                 };
-                let (position, placement) = if let Some(placement) =
-                    placement.filter(|edit| edit.generated[0].is_some())
+                let (position, placement) = if *header {
+                    // The exact live Field owns the full immutable image. Its
+                    // renamed target has generated bytes between two retained
+                    // Word anchors. Both anchors must survive this writer.
+                    let leading = project(input.start..input.start.checked_add(1)?)?;
+                    let trailing = project(input.end.checked_sub(1)?..input.end)?;
+                    let position = leading.start..trailing.end;
+                    if position.len() != input.len() {
+                        return None;
+                    }
+                    (position, None)
+                } else if let Some(placement) = placement.filter(|edit| edit.generated[0].is_some())
                 {
                     if !source.copy_evidence.retains_form_edit(placement) {
                         return None;
@@ -17888,6 +18254,22 @@ impl<'a> ScopedWordOperation<'a> {
             if let Some((input, position, placement)) = mapped {
                 evidence.append(&source.copy_evidence, input.clone(), position.start);
                 output.legacy_form_edits.extend(placement);
+            } else if let Some(copy) = related_copy
+                && field.is_unchanged()
+                && let Some(xml) = field.retained_namespace_xml()
+                && let Some(word) = registry
+                    .source_map(field)
+                    .and_then(|used| used.word_range(0..xml.len()))
+                && let Some(position) = output.output_for_complete_word_range(&word)
+                && bytes.get(position.clone()) == Some(xml)
+            {
+                evidence.retain_matching_related_field(
+                    (&copy.copy_evidence, copy.as_bytes()),
+                    &registry,
+                    field,
+                    xml,
+                    position,
+                );
             }
         }
         evidence
@@ -18053,11 +18435,85 @@ impl<'a> ScopedWordOperation<'a> {
         if references.is_empty() && other_edits.is_empty() {
             return Ok(source);
         }
-        let mut edits = references
-            .iter()
-            .map(|edit| (edit, true))
-            .chain(other_edits.iter().map(|edit| (edit, false)))
-            .collect::<Vec<_>>();
+        self.produce_reference_source_edits(
+            &source,
+            references
+                .iter()
+                .map(|edit| (edit, true))
+                .chain(other_edits.iter().map(|edit| (edit, false))),
+            false,
+        )
+    }
+
+    /// Retain paid copy evidence for the actual reference edits already
+    /// selected by the companion publisher. Independent edits keep their
+    /// ordinary ownership and cannot fund any changed Field.
+    #[doc(hidden)]
+    pub fn rewrite_template_related_copy(
+        &mut self,
+        source: &ScopedWordSource,
+        renames: &std::collections::BTreeMap<String, String>,
+        planned_edits: &[(std::ops::Range<usize>, Vec<u8>)],
+    ) -> Result<Result<ScopedWordSource>> {
+        self.check_source(source)?;
+        let references = if renames.is_empty() {
+            Vec::new()
+        } else {
+            crate::text::bookmark_reference_edits(source.as_bytes(), renames)?.1
+        };
+        let mut selected = Vec::new();
+        for edit in planned_edits {
+            let first = references.partition_point(|(range, _)| range.end <= edit.0.start);
+            let count = references[first..].partition_point(|(range, _)| range.end <= edit.0.end);
+            let spans = &references[first..first + count];
+            if Self::matches_reference_edits(source.as_bytes(), edit, spans) {
+                selected.extend(spans.iter().map(|span| (span, true)));
+            } else {
+                selected.push((edit, false));
+            }
+        }
+        let previous = self
+            .field_work
+            .enter_paid_related_copy(&source.copy_evidence);
+        let rewritten = self.produce_reference_source_edits(source, selected, previous.is_err());
+        self.restore_template_story(previous.ok().flatten());
+        SourceCopyFailure::public_outcome(rewritten)
+    }
+
+    fn matches_reference_edits(
+        xml: &[u8],
+        edit: &(std::ops::Range<usize>, Vec<u8>),
+        spans: &[(std::ops::Range<usize>, Vec<u8>)],
+    ) -> bool {
+        if spans.is_empty() {
+            return false;
+        }
+        let mut start = edit.0.start;
+        let mut remaining = edit.1.as_slice();
+        for (range, replacement) in spans {
+            let Some(kept) = xml.get(start..range.start) else {
+                return false;
+            };
+            let Some(suffix) = remaining
+                .strip_prefix(kept)
+                .and_then(|suffix| suffix.strip_prefix(replacement.as_slice()))
+            else {
+                return false;
+            };
+            start = range.end;
+            remaining = suffix;
+        }
+        xml.get(start..edit.0.end) == Some(remaining)
+    }
+
+    fn produce_reference_source_edits<'e>(
+        &mut self,
+        source: &ScopedWordSource,
+        edits: impl IntoIterator<Item = (&'e (std::ops::Range<usize>, Vec<u8>), bool)>,
+        pending_activation: bool,
+    ) -> std::result::Result<ScopedWordSource, SourceCopyFailure> {
+        self.check_scoped_read_work()?;
+        let mut edits = edits.into_iter().collect::<Vec<_>>();
         edits.sort_by_key(|((input, _), _)| (input.start, input.end));
         let mut assembly = SourceAssembly::new(edits.len());
         let mut previous = 0;
@@ -18069,7 +18525,7 @@ impl<'a> ScopedWordOperation<'a> {
                 )
                 .into());
             }
-            self.append_source_piece(&mut assembly, Some(&source), previous..input.start, &[])?;
+            self.append_source_piece(&mut assembly, Some(source), previous..input.start, &[])?;
             let start = assembly.length;
             self.append_source_piece(&mut assembly, None, 0..0, replacement)?;
             positions.push((input.clone(), start..assembly.length, reference));
@@ -18077,7 +18533,7 @@ impl<'a> ScopedWordOperation<'a> {
         }
         self.append_source_piece(
             &mut assembly,
-            Some(&source),
+            Some(source),
             previous..source.bytes.len(),
             &[],
         )?;
@@ -18093,6 +18549,9 @@ impl<'a> ScopedWordOperation<'a> {
         coverage.add_ranges(measured.clone());
         assembly.coverage.add_ranges(measured);
         let copied = coverage.copied_field_bytes(assembly.length)?;
+        if pending_activation {
+            assembly.copy_evidence.defer_allocation();
+        }
         self.reserve_assembled_source_copy(&mut assembly, &coverage, copied)?;
         Ok(self.materialize_source(assembly, Some(constructors)))
     }
@@ -18242,6 +18701,34 @@ impl<'a> ScopedWordOperation<'a> {
         source: &ScopedWordSource,
     ) -> Result<Result<ScopedWordSource>> {
         SourceCopyFailure::public_outcome(self.repeat_source_classified(source))
+    }
+
+    /// Repeat the actual paid related copy with its original work outcome.
+    #[doc(hidden)]
+    pub fn repeat_paid_template_related_copy(
+        &mut self,
+        source: &ScopedWordSource,
+    ) -> Result<Result<Option<ScopedWordSource>>> {
+        self.check_source(source)?;
+        if !source.copy_evidence.has_paid_related_fields() {
+            return Ok(Ok(None));
+        }
+        SourceCopyFailure::public_outcome((|| {
+            let (coverage, copied) = self.source_publication_extent_classified(source)?;
+            let previous = self
+                .field_work
+                .enter_paid_related_copy(&source.copy_evidence);
+            let repeated = self.repeat_source_with_coverage(
+                source,
+                coverage,
+                copied,
+                false,
+                None,
+                previous.is_err(),
+            );
+            self.restore_template_story(previous.ok().flatten());
+            repeated.map(|(source, _)| Some(source))
+        })())
     }
 
     #[doc(hidden)]
@@ -18423,7 +18910,7 @@ impl<'a> ScopedWordOperation<'a> {
     ) -> std::result::Result<(ScopedWordSource, Option<InstalledLegacyBodyCopies>), SourceCopyFailure>
     {
         let (coverage, copied) = self.source_publication_extent_classified(source)?;
-        self.repeat_source_with_coverage(source, coverage, copied, use_legacy_body, held)
+        self.repeat_source_with_coverage(source, coverage, copied, use_legacy_body, held, false)
     }
 
     fn repeat_source_with_coverage(
@@ -18433,6 +18920,7 @@ impl<'a> ScopedWordOperation<'a> {
         copied: usize,
         use_legacy_body: bool,
         held: Option<&std::sync::Arc<ScopedLegacyBodyReceipt>>,
+        pending_activation: bool,
     ) -> std::result::Result<(ScopedWordSource, Option<InstalledLegacyBodyCopies>), SourceCopyFailure>
     {
         let mut source_map = source.source_map.clone();
@@ -18554,6 +19042,9 @@ impl<'a> ScopedWordOperation<'a> {
         }
         if roster.is_none() && !source.namespace.allocation_refused() {
             copy_evidence.set_legacy_form_edits(source_map.checked_form_edits(&word_source_map));
+        }
+        if pending_activation {
+            copy_evidence.defer_allocation();
         }
         let mut bytes = Vec::new();
         let staged = copy_evidence.stage_destination(&mut bytes, source.bytes.len());
@@ -55903,7 +56394,10 @@ mod tests {
         );
         for (source, owner) in [(&twin, a), (&src, x), (&src, &edited)] {
             let assembly = op
-                .source_assembly_with_roots(&pieces, Some((source, &[owner])))
+                .source_assembly_with_roots(
+                    &pieces,
+                    Some(super::SourceReadProducer::Note(source, &[owner])),
+                )
                 .unwrap();
             assert!(assembly.source_map.producers.outputs().is_empty());
         }
@@ -56799,6 +57293,207 @@ mod tests {
                 assert_eq!(operation.field_work.test_field_copy_balance(), balance);
             }
         }
+    }
+
+    #[test]
+    fn f333_header_copy_keeps_only_the_accepted_physical_reference() {
+        const PART: &str = "/word/header1.xml";
+        const XML: &[u8] = br#"<w:hdr xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:p><w:r><w:t>{{ title }}</w:t></w:r><w:fldSimple w:instr=" REF goal "><w:r><w:t>old</w:t></w:r></w:fldSimple></w:p></w:hdr>"#;
+        const MAIN: &str = "/word/document.xml";
+        const BODY: &[u8] = br#"<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body><w:p><w:fldSimple w:instr="CUSTOM"><w:r><w:t>cache</w:t></w:r></w:fldSimple></w:p></w:body></w:document>"#;
+        let scope =
+            std::collections::BTreeMap::from([("w".to_owned(), crate::namespace::W_NS.to_owned())]);
+        let start = XML
+            .windows(5)
+            .position(|window| window == b"<w:p>")
+            .unwrap();
+        let end = XML
+            .windows(6)
+            .position(|window| window == b"</w:p>")
+            .unwrap()
+            + 6;
+        let field = XML
+            .windows(12)
+            .position(|window| window == b"<w:fldSimple")
+            .unwrap();
+        let mut operation =
+            super::ScopedWordOperation::with_inputs(vec![(MAIN, BODY), (PART, XML)], Vec::new())
+                .unwrap();
+        let original = operation.source_part(PART, 0..XML.len(), &scope).unwrap();
+        let detached = operation.source_part(PART, 0..XML.len(), &scope).unwrap();
+
+        let texts = operation
+            .read_original_template_related_paragraph(&original, start..end, &scope, None, |_| {
+                false
+            })
+            .unwrap()
+            .unwrap();
+        assert_eq!(texts[0], "{{ title }}");
+        assert!(
+            operation
+                .copy_original_template_related_part(&original)
+                .unwrap()
+                .unwrap()
+                .is_none()
+        );
+
+        let same_texts = operation
+            .read_original_template_related_paragraph(
+                &original,
+                start..end,
+                &scope,
+                None,
+                |texts| texts[0] == "{{ title }}",
+            )
+            .unwrap()
+            .unwrap();
+        assert_eq!(same_texts, texts);
+        assert!(
+            operation
+                .copy_original_template_related_part(&detached)
+                .unwrap()
+                .unwrap()
+                .is_none()
+        );
+
+        assert_eq!(operation.field_work.test_field_copy_balance(), 0);
+        let copy = operation
+            .copy_original_template_related_part(&original)
+            .unwrap()
+            .unwrap()
+            .unwrap();
+        assert_eq!(copy.as_bytes(), XML);
+        assert_ne!(copy.as_bytes().as_ptr(), original.as_bytes().as_ptr());
+        assert!(copy.paid_related_field_at(field, true));
+        let first_balance = operation.field_work.test_field_copy_balance();
+        assert!(first_balance > 0);
+        assert!(
+            operation
+                .copy_original_template_related_part(&copy)
+                .unwrap()
+                .unwrap()
+                .is_none()
+        );
+
+        assert_eq!(
+            operation.field_work.test_field_copy_balance(),
+            first_balance
+        );
+        assert!(
+            operation
+                .repeat_paid_template_related_copy(&original)
+                .unwrap()
+                .unwrap()
+                .is_none()
+        );
+        let repeated = operation
+            .repeat_paid_template_related_copy(&copy)
+            .unwrap()
+            .unwrap()
+            .unwrap();
+        assert!(repeated.paid_related_field_at(field, true));
+        assert_eq!(repeated.as_bytes(), XML);
+        assert_ne!(repeated.as_bytes().as_ptr(), copy.as_bytes().as_ptr());
+        assert!(operation.field_work.test_field_copy_balance() > first_balance);
+
+        let mut other =
+            super::ScopedWordOperation::with_inputs(vec![(PART, XML)], Vec::new()).unwrap();
+        assert!(
+            other
+                .copy_original_template_related_part(&original)
+                .is_err()
+        );
+
+        for new_name in ["g", "significantly_longer_goal"] {
+            let names =
+                std::collections::BTreeMap::from([("goal".to_owned(), new_name.to_owned())]);
+            let (_, edits) =
+                crate::text::bookmark_reference_edits(copy.as_bytes(), &names).unwrap();
+            let rewritten = operation
+                .rewrite_template_related_copy(&copy, &names, &edits)
+                .unwrap()
+                .unwrap();
+            assert_eq!(
+                rewritten.as_bytes(),
+                std::str::from_utf8(XML)
+                    .unwrap()
+                    .replace(" REF goal ", &format!(" REF {new_name} "))
+                    .as_bytes(),
+            );
+            assert!(rewritten.paid_related_field_at(field, true));
+
+            let end = rewritten
+                .as_bytes()
+                .windows(6)
+                .position(|window| window == b"</w:p>")
+                .unwrap()
+                + 6;
+            let previous = operation
+                .enter_paid_template_related_copy(&rewritten)
+                .unwrap();
+            let paragraph = operation
+                .compose_sources_with_retained_note_fields(
+                    &[(Some(&rewritten), start..end, &[])],
+                    None,
+                )
+                .unwrap()
+                .unwrap();
+            let paragraph = operation
+                .close_source_namespaces(paragraph, &scope)
+                .unwrap();
+            let (formatted, _) = operation
+                .emit_template_paragraph(paragraph, Vec::new(), &[])
+                .unwrap();
+            operation.restore_template_story(previous);
+            let opening = formatted
+                .as_bytes()
+                .windows(12)
+                .position(|window| window == b"<w:fldSimple")
+                .unwrap();
+            assert!(formatted.paid_related_field_at(opening, true));
+        }
+
+        let body = operation.source(0..BODY.len(), &scope).unwrap();
+        let (_, _, roots) = operation
+            .source_document_with_read_identity_and_paragraph_source_roots_with_work_outcome(&body)
+            .unwrap()
+            .unwrap();
+        roots.unwrap();
+        let copied_body = operation
+            .repeat_source_with_work_outcome(&body)
+            .unwrap()
+            .unwrap();
+        operation
+            .source_document_with_work_outcome(&copied_body)
+            .unwrap()
+            .unwrap();
+        let bytes_per_copy = copied_body
+            .current_publication()
+            .copied_field_bytes(copied_body.as_bytes().len())
+            .unwrap();
+        assert!(
+            bytes_per_copy > 0,
+            "ordinary reader must record positive Field demand"
+        );
+        let (allowance, emitted, refused) = operation.field_work.test_field_output();
+        assert!(!refused);
+        let repeats = allowance.saturating_sub(emitted) / bytes_per_copy;
+        let refusal = (0..=repeats).find_map(|_| {
+            operation
+                .repeat_source_with_work_outcome(&copied_body)
+                .unwrap()
+                .err()
+        });
+        assert!(matches!(
+            refusal,
+            Some(crate::OxmlError::InvalidValue(message))
+                if message == "normalized result exceeds its preflight source work"
+        ));
+        assert!(matches!(
+            operation.repeat_paid_template_related_copy(&copy),
+            Ok(Err(crate::OxmlError::InvalidValue(message)))
+                if message == "normalized result exceeds its preflight source work"
+        ));
     }
 
     #[test]

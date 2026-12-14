@@ -2933,6 +2933,16 @@ allocator for the whole expansion. A header or footer that a copied section
 names stays shared only when it has no relationship of its own and references
 no bookmark the copies rename. Otherwise it is copied with the range and runs
 its own template program, so its references and scalars follow that copy.
+The original related paragraph reader can establish the physical Field
+occurrence for the accepted Header or Footer owner, including a paragraph in
+a checked child container. The first actual copy joins that read to its
+original package part and Source. A complete retained image moves with the
+copy through later composition. The first immutable copy before the destination
+edits also supplies a matching image when an original paragraph is formatted
+for publication. Reference rewrites change the selected target
+atoms and measure the resulting image under the actual inherited namespace
+bindings. Work stays with the exact original Field key. Only a materialized
+copy earns credit, and each copy reserves its actual demand.
 After expansion, every header or footer that the range copies replaced,
 every copy such as the outer copy of a nested range, and every other header or
 footer that holds template syntax, is removed once no section names it, with
@@ -4132,6 +4142,15 @@ A temporary read of the same note source refreshes ordinary read facts
 while preserving the installed producer's identity. A later producer
 read renews that identity on success and retires it on metadata failure.
 
+The original Header template reader retains an accepted direct simple REF
+when its paragraph also contains a scalar. This association follows the exact
+Source into the package import. A read-only textbox discovery keeps that
+Source, and the decoded fragment joins it through its installed package
+storage. The first selected fresh Header copy uses the original Field extent
+at its actual package allocation. A bookmark rename carries the paid extent
+through the shared reference recipe. Replay and publication select the
+original owner of the installed paid copies for the scoped reservation.
+
 A completed qualifying copy adds work for its original Field key, even
 before story activation. The reservation pays unknown demand and demand
 outside the active original story from the ordinary budget first. It can
@@ -4149,10 +4168,15 @@ into a later copy of that payload. Opening tags, generated declarations
 and unrelated bytes use ordinary work. If a later ordinary write refuses,
 the earlier completed scalar keeps its reached charge.
 
-The note reader associates each eligible Field with its actual installed
-read. An ordinary clone shares the immutable FieldSource and leaves the
-live proof with the returned Field. A subsequent read supersedes that
-association. For a qualified root wrap or declaration, the copy prepares
+The combined note reader associates each eligible Field with its actual
+installed read. Native retains a weak association to the installed note
+model, the exact package part storage and the Source from that read. The
+first selected note copy offers direct Field occurrences from that current
+model and the lower operation checks the physical intervals that the copy
+actually selects. An ordinary clone shares the immutable FieldSource and
+leaves the live proof with the returned Field. Temporary note reads update
+their read facts while the installed generation remains current. A new
+combined read supersedes that generation. For a qualified root wrap or declaration, the copy prepares
 its destination before the Body writer runs and spends Field work only
 when it produces the actual output. The Body writer's own errors remain
 visible at the original boundary.

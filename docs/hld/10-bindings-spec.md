@@ -3198,9 +3198,13 @@ within one admitted physical owner. Markers do not pair across
 those boundaries. Chart labels stay scalar. Missing paths, malformed markers,
 invalid scalar leaves, invalid numbering references, and crossed container
 boundaries fail without mutation. A header or footer copied with a repeated
-range fails without mutation when one of its paragraphs holds both a scalar tag
-and a field instruction or simple field. A range with no items or a false
-condition may drop the only section break naming a header or footer. The render
+range can render a scalar beside a qualified simple or complex Field in an
+accepted physical owner. The copied Field retains its cache and follows the
+actual bookmark allocation through the shared target-slot rule. Publication
+uses the scoped Field work account and reports a named template error for its
+normalized-work refusal. Other producer errors and formatter callback errors
+keep their established behavior. A range with no items or a false condition
+may drop the only section break naming a header or footer. The render
 still succeeds, and that part, like any header or footer no section names, is
 removed after expansion when it holds template syntax. One row loop may own
 several adjacent template rows. Each iteration retains table banding, grid and merge properties,
@@ -6611,8 +6615,18 @@ On scoped producer methods ending in `with_work_outcome`, an outer error
 reports the ordinary failure, including registry refusal. An inner error
 reports the normalized Field work refusal. A successful note read with
 producer metadata returns the parsed notes and a separate result for that
-metadata. This allows the consumer to preserve the priority of its existing
-parser and writer errors.
+metadata. A copied Header paragraph can render a scalar beside a direct simple REF
+when the original grammar read qualified that Field and the copied Source
+carries its paid Field extent. The same physical receipt governs the guard for
+the versioned, legacy and formatter routes. An otherwise unsupported Field
+at the copied paragraph's guard retains the existing refusal and rollback.
+The Native template path carries a normalized Field work refusal
+from the producer that actually reaches it. The render entry reports
+`invalid template: a rendered field needs more work than the template admitted`
+for that cause. Formatter errors and ordinary parser or writer failures keep
+their own payloads. Deferred note metadata errors surface only after the
+existing checks at successful completion, before live publication. The same
+Native rules apply through the existing Python template methods.
 
 `compose_sources_with_retained_note_fields` can issue scoped output proof
 when its actual copy completes. `rewrite_reference_source` consumes the

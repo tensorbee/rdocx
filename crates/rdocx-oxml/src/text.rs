@@ -3247,7 +3247,7 @@ impl Clone for Field {
 }
 
 impl Field {
-    fn is_note_read_occurrence(&self, installation: &std::sync::Weak<()>) -> bool {
+    pub(crate) fn is_note_read_occurrence(&self, installation: &std::sync::Weak<()>) -> bool {
         self.template_word_receipt
             .as_ref()
             .and_then(|receipt| receipt.note_read.as_ref())
@@ -3790,6 +3790,65 @@ pub(crate) struct FieldOriginRegistry {
     stored: std::collections::HashMap<usize, StoredSourceOrigin>,
     stored_sweep: std::collections::VecDeque<usize>,
     original_facts: std::collections::HashMap<OriginalFieldKey, Arc<OriginalFieldFacts>>,
+    pub(crate) related_field_read: Option<RelatedFieldObservation>,
+}
+
+struct RelatedFieldCandidate {
+    owner: std::sync::Weak<FieldSource>,
+    key: OriginalFieldKey,
+    exclusive: FieldExclusiveBytes,
+    geometry: OriginalFieldGeometry,
+}
+
+#[derive(Default)]
+pub(crate) struct RelatedFieldObservation {
+    candidates: std::collections::HashMap<usize, RelatedFieldCandidate>,
+    pending: Option<ProducerMetadataFailure>,
+}
+
+// These existing related-story template cases preserve Page fields and
+// the actual bookmark operand of each supported reference instruction.
+fn is_template_related_field(field: &Field) -> bool {
+    ["REF", "PAGE", "GOTOBUTTON", "HYPERLINK"]
+        .iter()
+        .any(|name| field.instruction.name.eq_ignore_ascii_case(name))
+}
+
+impl RelatedFieldObservation {
+    fn observe(
+        &mut self,
+        field: &Field,
+        key: &OriginalFieldKey,
+        exclusive: FieldExclusiveBytes,
+        geometry: &OriginalFieldGeometry,
+    ) {
+        if self.candidates.try_reserve(1).is_err() {
+            self.pending = Some(ProducerMetadataFailure::Allocation);
+            return;
+        }
+        let owner = Arc::downgrade(&field.source);
+        self.candidates.insert(
+            owner.as_ptr() as usize,
+            RelatedFieldCandidate {
+                owner,
+                key: key.clone(),
+                exclusive,
+                geometry: geometry.clone(),
+            },
+        );
+    }
+
+    fn rebind_exact(&mut self, previous: &std::sync::Weak<FieldSource>, field: &Field) {
+        let Some(mut candidate) = self.candidates.remove(&(previous.as_ptr() as usize)) else {
+            return;
+        };
+        if !std::sync::Weak::ptr_eq(previous, &candidate.owner) {
+            return;
+        }
+        candidate.owner = Arc::downgrade(&field.source);
+        self.candidates
+            .insert(candidate.owner.as_ptr() as usize, candidate);
+    }
 }
 
 struct StoredSourceOrigin {
@@ -4182,6 +4241,7 @@ struct FieldProducerWitness {
     owner: std::sync::Weak<FieldSource>,
     emitter: std::sync::Weak<FieldSource>,
     path: FieldProducerPath,
+    related_template_field: bool,
 }
 
 impl FieldProducerWitness {
@@ -4189,6 +4249,7 @@ impl FieldProducerWitness {
         use std::sync::Weak;
         Weak::ptr_eq(&self.operation, &other.operation)
             && Weak::ptr_eq(&self.collector, &other.collector)
+            && self.related_template_field == other.related_template_field
             && Arc::ptr_eq(&self.facts, &other.facts)
             && Weak::ptr_eq(&self.owner, &other.owner)
             && Weak::ptr_eq(&self.emitter, &other.emitter)
@@ -4584,6 +4645,17 @@ struct FrozenFieldCopy {
     full_len: usize,
     contribution: Option<usize>,
     installed: bool,
+    related_template_field: bool,
+}
+
+impl FrozenFieldCopy {
+    fn is_paid_related_field(&self) -> bool {
+        self.related_template_field
+            && self.installed
+            && self.contribution.is_some_and(|work| work > 0)
+            && self.offset == 0
+            && self.output.len() == self.full_len
+    }
 }
 
 #[derive(Clone, Debug)]
@@ -4778,6 +4850,7 @@ impl FieldCopyEvidence {
                 full_len: old.full_len,
                 contribution: old.contribution,
                 installed: old.installed,
+                related_template_field: old.related_template_field,
             });
         }
     }
@@ -4846,6 +4919,7 @@ impl FieldCopyEvidence {
             full_len: raw_len,
             contribution: None,
             installed: false,
+            related_template_field: root.witness.related_template_field,
         });
         Ok(())
     }
@@ -4874,6 +4948,7 @@ impl FieldCopyEvidence {
             full_len,
             contribution: Some(contribution),
             installed: false,
+            related_template_field: false,
         });
         Ok(self
             .pending
@@ -5031,6 +5106,88 @@ impl FieldCopyEvidence {
         self.form_edits = placements;
     }
 
+    pub(crate) fn offered_related_field_ranges(
+        &self,
+    ) -> impl Iterator<Item = std::ops::Range<usize>> + '_ {
+        self.rows
+            .iter()
+            .filter(|row| row.related_template_field && !row.installed)
+            .map(|row| row.output.clone())
+    }
+
+    pub(crate) fn installed_related_field_ranges(
+        &self,
+    ) -> impl Iterator<Item = &std::ops::Range<usize>> {
+        self.paid_related_fields().map(|row| &row.output)
+    }
+
+    pub(crate) fn paid_related_field_at(&self, position: usize, simple: bool) -> bool {
+        self.paid_related_fields().any(|row| {
+            if simple {
+                row.output.start == position
+                    && matches!(
+                        row.facts.geometry,
+                        Some(OriginalFieldGeometry::Simple { .. })
+                    )
+            } else {
+                row.output.contains(&position)
+                    && matches!(
+                        row.facts.geometry,
+                        Some(OriginalFieldGeometry::Complex { .. })
+                    )
+            }
+        })
+    }
+
+    pub(crate) fn paid_related_complex_begin_at(&self, position: usize) -> bool {
+        self.paid_related_fields().any(|row| {
+            matches!(&row.facts.geometry, Some(OriginalFieldGeometry::Complex { begin, .. })
+                if row.output.start.checked_add(begin.start) == Some(position))
+        })
+    }
+
+    pub(crate) fn retain_matching_related_field(
+        &mut self,
+        (copy, bytes): (&Self, &[u8]),
+        registry: &FieldOriginRegistry,
+        field: &Field,
+        xml: &[u8],
+        output: std::ops::Range<usize>,
+    ) {
+        let Some(facts) = registry.original_for(field) else {
+            return;
+        };
+        let Some(&(_, start, _)) = facts.key.physical.first() else {
+            return;
+        };
+        // The first complete copy preserves the original physical offsets.
+        let at = copy.rows.partition_point(|row| row.output.start < start);
+        if let Some(row) = copy.rows.get(at)
+            && row.output.start == start
+            && row.is_paid_related_field()
+            && Arc::ptr_eq(&row.facts, &facts)
+            && bytes.get(row.output.clone()) == Some(xml)
+        {
+            self.push(FrozenFieldCopy {
+                facts: Arc::clone(&row.facts),
+                output,
+                offset: 0,
+                full_len: row.full_len,
+                contribution: row.contribution,
+                installed: true,
+                related_template_field: true,
+            });
+        }
+    }
+
+    pub(crate) fn has_paid_related_fields(&self) -> bool {
+        self.rows.iter().any(FrozenFieldCopy::is_paid_related_field)
+    }
+
+    fn paid_related_fields(&self) -> impl Iterator<Item = &FrozenFieldCopy> {
+        self.rows.iter().filter(|row| row.is_paid_related_field())
+    }
+
     pub(crate) fn installed_legacy_body_root(
         &self,
         root: &LegacyBodyCopyRoot,
@@ -5158,6 +5315,7 @@ impl FieldCopyEvidence {
                 full_len: range.len(),
                 contribution: Some(contribution),
                 installed: false,
+                related_template_field: row.related_template_field,
             });
             measured.push(range);
         }
@@ -5222,6 +5380,143 @@ impl FieldOriginEntry {
 }
 
 impl FieldOriginRegistry {
+    pub(crate) fn stage_original_related_fields(
+        &mut self,
+        paragraph: CT_P,
+        mut observation: RelatedFieldObservation,
+        operation: &Arc<crate::document::WordOperationIdentity>,
+        paragraph_source: &Arc<std::sync::Mutex<crate::document::WordPublicationCoverage>>,
+        original_source: &Arc<std::sync::Mutex<crate::document::WordPublicationCoverage>>,
+        mut original_range: impl FnMut(std::ops::Range<usize>) -> Option<std::ops::Range<usize>>,
+    ) -> std::result::Result<Vec<(usize, Field)>, ProducerMetadataFailure> {
+        if let Some(error) = observation.pending {
+            return Err(error);
+        }
+        let mut fields = Vec::new();
+        fields
+            .try_reserve_exact(observation.candidates.len())
+            .map_err(|_| ProducerMetadataFailure::Allocation)?;
+        for item in paragraph.runs.into_iter().flat_map(|run| run.content) {
+            let RunContent::Field(field) = item else {
+                continue;
+            };
+            let source = Arc::downgrade(&field.source);
+            let Some(RelatedFieldCandidate {
+                owner,
+                key,
+                exclusive,
+                geometry,
+            }) = observation.candidates.remove(&(source.as_ptr() as usize))
+            else {
+                continue;
+            };
+            if !std::sync::Weak::ptr_eq(&owner, &source) {
+                continue;
+            }
+            let FieldSource::Parsed {
+                raw_xml, producer, ..
+            } = field.source.as_ref()
+            else {
+                continue;
+            };
+            if !field.is_unchanged() {
+                continue;
+            }
+            let Some(entry) = self.entries.get_mut(&(Arc::as_ptr(&field.source) as usize)) else {
+                continue;
+            };
+            let (Some(owned), Some(pieces)) = (
+                entry.publication_owned.as_ref(),
+                entry
+                    .publication
+                    .get(&(Arc::as_ptr(paragraph_source) as usize)),
+            ) else {
+                continue;
+            };
+            if !entry.map.entirely_original() {
+                continue;
+            }
+            if let Some(error) = exclusive.pending {
+                return Err(error);
+            }
+            let mut images = crate::document::WordPublicationPiece::stage_producer_read_images(
+                pieces,
+                owned,
+                &exclusive.ranges,
+                paragraph_source,
+            )?;
+            if images.is_empty()
+                || images.iter_mut().any(|image| {
+                    let Some(projected) = original_range(image.producing.clone()) else {
+                        return true;
+                    };
+                    image.producing = projected;
+                    false
+                })
+            {
+                continue;
+            }
+            let start = images[0].producing.start;
+            let mut emitted = 0;
+            for image in &images {
+                if image.emitted.start != emitted
+                    || image.producing.start.checked_sub(start) != Some(emitted)
+                    || image.producing.len() != image.emitted.len()
+                {
+                    break;
+                }
+                emitted = image.emitted.end;
+            }
+            if emitted != raw_xml.len() {
+                continue;
+            }
+            let facts = if let Some(facts) = self.original_facts.get(&key) {
+                Arc::clone(facts)
+            } else {
+                let facts = Arc::new(OriginalFieldFacts {
+                    legacy_body: false,
+                    exclusive,
+                    context: OriginalFieldContext::for_field(&field),
+                    geometry: Some(geometry),
+                    key: key.clone(),
+                    current: field
+                        .normalization_input_work()
+                        .map_err(|_| ProducerMetadataFailure::Size)?
+                        .current,
+                });
+                self.original_facts
+                    .try_reserve(1)
+                    .map_err(|_| ProducerMetadataFailure::Allocation)?;
+                self.original_facts.insert(key, Arc::clone(&facts));
+                facts
+            };
+            if let OriginalFieldContext::Pending(error) = facts.context {
+                return Err(error);
+            }
+            if producer
+                .0
+                .set(FieldProducerOrigin {
+                    witness: FieldProducerWitness {
+                        operation: Arc::downgrade(operation),
+                        collector: Arc::downgrade(original_source),
+                        facts: Arc::clone(&facts),
+                        owner: Arc::downgrade(&field.source),
+                        emitter: Arc::downgrade(&field.source),
+                        path: FieldProducerPath::Read,
+                        related_template_field: true,
+                    },
+                    images,
+                })
+                .is_ok()
+            {
+                let identity = Arc::as_ptr(&facts) as usize;
+                entry.original = Some(facts);
+                fields.push((identity, field));
+            }
+        }
+        Ok(fields)
+    }
+
     pub(crate) fn stage_note_root_producer(
         &self,
         field: &Field,
@@ -5276,30 +5571,30 @@ impl FieldOriginRegistry {
                 owner: Arc::downgrade(&field.source),
                 emitter: Arc::downgrade(&field.source),
                 path: FieldProducerPath::Read,
+                related_template_field: false,
             },
             images,
         });
         Ok(())
     }
 
-    pub(crate) fn stage_offered_note_roots<'f>(
+    pub(crate) fn stage_offered_read_roots<'f>(
         &self,
-        fields: &[&'f Field],
+        fields: impl IntoIterator<Item = &'f Field>,
         operation: &Arc<crate::document::WordOperationIdentity>,
         collector: &Arc<std::sync::Mutex<crate::document::WordPublicationCoverage>>,
-        installation: &Arc<()>,
+        accept: impl Fn(&Field) -> bool,
     ) -> std::result::Result<
         std::collections::HashMap<usize, &'f FieldProducerOrigin>,
         ProducerMetadataFailure,
     > {
         use std::sync::Weak;
-        let installation = Arc::downgrade(installation);
         let mut roots = std::collections::HashMap::new();
-        for &field in fields {
+        for field in fields {
             let Some(row) = FieldProducerOrigin::direct(field) else {
                 continue;
             };
-            if !field.is_note_read_occurrence(&installation)
+            if !accept(field)
                 || !Weak::ptr_eq(&row.witness.operation, &Arc::downgrade(operation))
                 || !Weak::ptr_eq(&row.witness.collector, &Arc::downgrade(collector))
                 || !self
@@ -5445,9 +5740,24 @@ impl FieldOriginRegistry {
         map: crate::document::WordSourceMap,
         original: Option<OriginalFieldKey>,
         initial_delivery: bool,
-        exclusive: FieldExclusiveBytes,
+        mut exclusive: FieldExclusiveBytes,
         geometry: Option<OriginalFieldGeometry>,
     ) -> Result<()> {
+        if map.entirely_original()
+            && is_template_related_field(field)
+            && let (Some(observation), Some(key), Some(geometry)) = (
+                &mut self.related_field_read,
+                original.as_ref(),
+                geometry.as_ref(),
+            )
+        {
+            let accepted = if initial_delivery {
+                exclusive.clone()
+            } else {
+                std::mem::take(&mut exclusive)
+            };
+            observation.observe(field, key, accepted, geometry);
+        }
         let incoming_record =
             initial_delivery && map.entirely_original() && map.original_pieces().len() == 1;
         let facts = if let Some(key) = original {
@@ -6716,7 +7026,7 @@ struct NormalizedOutputWork {
     publication_field: bool,
 }
 
-/// Saved activation for the lexical duration of a scoped Body producer.
+/// Previous original-owner selection for the duration of a scoped producer.
 #[doc(hidden)]
 pub struct ScopedTemplateStoryActivation {
     part: Option<usize>,
@@ -7245,6 +7555,56 @@ impl WordOperationWork {
             part,
             legacy_body_roots: None,
         });
+    }
+
+    pub(crate) fn enter_paid_related_copy(
+        &self,
+        evidence: &FieldCopyEvidence,
+    ) -> std::result::Result<Option<ScopedTemplateStoryActivation>, ProducerMetadataFailure> {
+        self.enter_related_copy_story(evidence.paid_related_fields())
+    }
+
+    pub(crate) fn enter_original_related_copy(
+        &self,
+        evidence: &FieldCopyEvidence,
+    ) -> std::result::Result<Option<ScopedTemplateStoryActivation>, ProducerMetadataFailure> {
+        self.enter_related_copy_story(evidence.rows.iter().filter(|row| {
+            row.related_template_field
+                && !row.installed
+                && row.offset == 0
+                && row.output.len() == row.full_len
+        }))
+    }
+
+    fn enter_related_copy_story<'e>(
+        &self,
+        rows: impl Iterator<Item = &'e FrozenFieldCopy>,
+    ) -> std::result::Result<Option<ScopedTemplateStoryActivation>, ProducerMetadataFailure> {
+        let mut rows = rows.peekable();
+        let Some(part) = rows
+            .peek()
+            .and_then(|row| row.facts.key.physical.first())
+            .map(|piece| piece.0)
+        else {
+            return Ok(None);
+        };
+        let mut roots = LegacyBodyCopyRoots::new();
+        for row in rows {
+            let root = LegacyBodyCopyRoot(Arc::clone(&row.facts));
+            if !root.belongs_to(part) {
+                return Ok(None);
+            }
+            roots
+                .try_reserve(1)
+                .map_err(|_| ProducerMetadataFailure::Allocation)?;
+            roots.insert(root.identity(), root);
+        }
+        Ok(Some(self.replace_template_story(
+            ScopedTemplateStoryActivation {
+                part: Some(part),
+                legacy_body_roots: Some(Arc::new(roots)),
+            },
+        )))
     }
 
     pub(crate) fn enter_legacy_body_story(
@@ -22902,6 +23262,16 @@ fn project_complex_fields(projection: ComplexFieldProjection<'_>) -> Result<bool
     }
     let mut retain_namespace_frame = false;
     let mut root_candidate = None;
+    let observe_exclusive = source_maps.as_ref().is_some_and(|maps| {
+        maps.initial_delivery
+            || maps.legacy_body.is_some()
+            || maps
+                .registry
+                .lock()
+                .expect("field origin registry poisoned")
+                .related_field_read
+                .is_some()
+    });
     let mut stack = Vec::<ComplexFieldBuilder>::new();
     let mut completed = Vec::<(
         usize,
@@ -23010,11 +23380,7 @@ fn project_complex_fields(projection: ComplexFieldProjection<'_>) -> Result<bool
             legacy_consumed_owner,
             true,
         )?;
-        let observed = publication_sources.as_ref().filter(|_| {
-            source_maps
-                .as_ref()
-                .is_some_and(|maps| maps.initial_delivery || maps.legacy_body.is_some())
-        });
+        let observed = publication_sources.as_ref().filter(|_| observe_exclusive);
         let count = events.len();
         let single_owner = observed.is_some()
             && !events.is_empty()
@@ -23452,21 +23818,25 @@ fn project_complex_fields(projection: ComplexFieldProjection<'_>) -> Result<bool
                                     .observe(&parsed, key, copy, geometry.as_ref());
                             }
                         }
-                        maps.registry
+                        let mut registry = maps
+                            .registry
                             .lock()
-                            .expect("field origin registry poisoned")
-                            .register_occurrence(
-                                &parsed,
-                                map,
-                                field.original_marker.clone(),
-                                maps.initial_delivery,
-                                if maps.initial_delivery {
-                                    exclusive
-                                } else {
-                                    Default::default()
-                                },
-                                geometry,
-                            )?;
+                            .expect("field origin registry poisoned");
+                        let keep_exclusive =
+                            maps.initial_delivery || registry.related_field_read.is_some();
+                        registry.register_occurrence(
+                            &parsed,
+                            map,
+                            field.original_marker.clone(),
+                            maps.initial_delivery,
+                            if keep_exclusive {
+                                exclusive
+                            } else {
+                                Default::default()
+                            },
+                            geometry,
+                        )?;
+                        drop(registry);
                         let publication_owned =
                             publication_owned.or_else(|| match parsed.source.as_ref() {
                                 FieldSource::Parsed {
@@ -25071,6 +25441,17 @@ fn field_span_runs(
         let original_legacy_image = legacy_body.filter(|_| matches!(
             field.source.as_ref(), FieldSource::Parsed { raw_xml, .. } if raw_xml.as_slice() == raw,
         )).map(|observation| (observation, Arc::downgrade(&field.source)));
+        let previous_related = origins.and_then(|(_, registry)| {
+            let exact = matches!(field.source.as_ref(),
+                FieldSource::Parsed { raw_xml, .. } if raw_xml.as_slice() == raw);
+            (exact
+                && registry
+                    .lock()
+                    .expect("field origin registry poisoned")
+                    .related_field_read
+                    .is_some())
+            .then(|| Arc::downgrade(&field.source))
+        });
         if let FieldSource::Parsed {
             raw_xml: source,
             publication_owned,
@@ -25107,10 +25488,14 @@ fn field_span_runs(
                 .rebind_exact(&old, field);
         }
         if let Some((map, registry)) = origins {
-            registry
-                .lock()
-                .expect("field origin registry poisoned")
-                .register_forwarded(field, map.clone(), original_facts)?;
+            let mut current = registry.lock().expect("field origin registry poisoned");
+            current.register_forwarded(field, map.clone(), original_facts)?;
+            if let Some(previous) = previous_related
+                && let Some(observation) = current.related_field_read.as_mut()
+            {
+                observation.rebind_exact(&previous, field);
+            }
+            drop(current);
             // The actual successful splitter or fallback scanner has just
             // bound these numeric ranges to this exact replaced raw record.
             // They remain valid when multiple CURRENT domains share its map.

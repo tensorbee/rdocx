@@ -3036,6 +3036,7 @@ impl Document {
                         &source_part,
                         &charts.part_map,
                         &mut charts.copied,
+                        None,
                     )?;
                 }
                 candidate
@@ -61176,6 +61177,7 @@ mod tests {
             name,
             &mapping,
             &mut copied,
+            None,
         )
         .unwrap();
         for target in mapping.values() {

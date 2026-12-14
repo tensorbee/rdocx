@@ -9587,7 +9587,16 @@ The repository ruleset requires only the `CI gate` status, and the `ci-gate` job
 **Test gate**: regression
 **Spec reference**: 10-bindings-spec.md template ranges, 04-opc-and-packaging.md scoped publication.
 
-Adopt the F-X353 scoped Field-copy provider in the Native template importer so copied header/footer paragraphs holding a scalar beside a renamed or unrenamed Field render on the versioned, legacy, formatter and loop-only routes. Preserve every original A1-A21 count, section/reference target, formatter location/order, nested table/control/textbox and note case. Remove the interim copied scalar/Field refusal only after those paths qualify. Retain atomic original document/package and held-state behavior on refusal.
+Adopt the F-X353 scoped Field-copy provider in the Native template importer so copied header/footer paragraphs holding a scalar beside a renamed or unrenamed Field render on the versioned, legacy, formatter and loop-only routes. Preserve every original A1-A21 count, section/reference target, formatter location/order, nested table/control/textbox and note case. The original related reader provides accepted simple and complex Field occurrences to the first physical Header or Footer copy. Each subsequent copy carries the exact complete retained image through the existing producer joins. Retain atomic original document/package and held-state behavior on refusal.
+The approved original Header extension takes the accepted direct simple REF
+from the existing scalar paragraph reader. It binds the actual first fresh
+companion copy and retains the paid Field through the selected bookmark edit
+and scoped publication. The existing refusal remains for fields without the
+required copy evidence.
+Bind eligible note Fields to the installed model and its exact package and
+Source storage. Use lower physical reference edits with the allocator's actual
+bookmark names and carry normalized work through the Native template call
+chain. The lower provider owns derived Field coverage and work accounting.
 
 The consumer supplies the real installed model/package/Source relation at the first copied-note composition, preserves Native event validation and uses the provider's shared semantic target and physical recipe. It consumes the actual Source at the real allocation rewrite and activates only the genuine expanded original owner. The provider alone owns per-key earning/demand and bounded work. Actual qualified materialization earns once, including intermediate or later-pruned buffers. Preparation, replay, failed and no-copy requests earn none. No part pool, byte search, name-position pairing, extra reader/model/preparer, source input or allowance is permitted.
 
