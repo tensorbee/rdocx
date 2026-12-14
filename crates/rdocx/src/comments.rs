@@ -3095,6 +3095,36 @@ pub(crate) fn selected_fragment_comment_ids(
     Ok(included_ids)
 }
 
+pub(crate) fn template_comment_reply_edges(
+    source: &CT_Comments,
+    extended: Option<&CT_CommentsEx>,
+) -> Vec<(i32, i32, usize)> {
+    let mut edges = Vec::new();
+    if let Some(extended) = extended {
+        for (ordinal, extension) in extended.comments.iter().enumerate() {
+            let Some(parent) = extension.para_id_parent.as_deref() else {
+                continue;
+            };
+            let Some(parent) = source
+                .comments
+                .iter()
+                .find(|comment| para_ids(comment).any(|id| id == parent))
+            else {
+                continue;
+            };
+            let Some(reply) = source
+                .comments
+                .iter()
+                .find(|comment| para_ids(comment).any(|id| id == extension.para_id))
+            else {
+                continue;
+            };
+            edges.push((parent.id, reply.id, ordinal));
+        }
+    }
+    edges
+}
+
 /// The `w14:paraId` of the comment's last paragraph, which keys its
 /// `w15:commentEx` entry and names it as a reply's `w15:paraIdParent`.
 fn last_para_id(comment: &CT_Comment) -> Option<&str> {

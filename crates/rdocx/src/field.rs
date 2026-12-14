@@ -5825,6 +5825,7 @@ fn import_rich_fragment(
         None,
         None,
         None,
+        None,
     )
     .map(|imported| imported.typed)
     .map_err(NativeProducerFailure::into_ordinary)
@@ -5846,6 +5847,7 @@ pub(crate) fn import_document_fragment_content(
     template_decode: Option<(&[u8], crate::template::TemplateCommentSelection<'_>)>,
     capture: Option<&rdocx_oxml::document::ParseCaptureWork<'_>>,
     copy_scope: Option<crate::document::TemplateCopyScope<'_>>,
+    note_trace: Option<&mut FragmentTemplateNotes>,
 ) -> NativeProducerResult<(
     FragmentXml,
     Option<Arc<rdocx_oxml::document::ScopedWordSource>>,
@@ -5874,6 +5876,7 @@ pub(crate) fn import_document_fragment_content(
         template_decode,
         capture,
         copy_scope,
+        note_trace,
     )
     .map(|imported| (imported.xml, imported.source))
 }
@@ -6046,6 +6049,70 @@ struct FragmentOriginalInputs {
     comments_part: Option<String>,
     comments_extended: Option<Arc<rdocx_oxml::comments_extended::CT_CommentsEx>>,
     parts: Vec<FragmentOriginalPart>,
+}
+
+/// The original graph observes potential lexical routes, while import and
+/// selected-slice correspondence must report errors in the actual references.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(crate) enum FragmentNoteObservation {
+    OriginalGraph,
+    Strict,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum FragmentTemplateReference {
+    Note(StoryKind, i32),
+    CommentStart(i32),
+    CommentMark(i32),
+}
+
+#[derive(Default)]
+pub(crate) struct FragmentNoteOccurrences {
+    pub(crate) rows: Vec<FragmentTemplateReference>,
+    positions: Option<Vec<usize>>,
+    pub(crate) refused: bool,
+}
+
+impl FragmentNoteOccurrences {
+    fn push(&mut self, reference: FragmentTemplateReference, position: usize) {
+        if self.rows.try_reserve(1).is_err()
+            || self
+                .positions
+                .as_mut()
+                .is_some_and(|positions| positions.try_reserve(1).is_err())
+        {
+            self.refused = true;
+            return;
+        }
+        self.rows.push(reference);
+        if let Some(positions) = &mut self.positions {
+            positions.push(position);
+        }
+    }
+}
+
+#[derive(Default)]
+pub(crate) struct FragmentTemplateComments {
+    pub(crate) owners: Vec<(i32, FragmentNoteOccurrences)>,
+    pub(crate) replies: Vec<(i32, i32, usize)>,
+    pub(crate) remapped: HashMap<i32, i32>,
+}
+
+pub(crate) struct FragmentTemplateRelatedNoteRoot {
+    pub(crate) owner: crate::StoryId,
+    pub(crate) range: std::ops::Range<usize>,
+    pub(crate) source: Option<std::sync::Weak<rdocx_oxml::document::ScopedWordSource>>,
+    pub(crate) order: usize,
+    pub(crate) occurrences: FragmentNoteOccurrences,
+}
+
+#[derive(Default)]
+pub(crate) struct FragmentTemplateNotes {
+    pub(crate) selected: FragmentNoteOccurrences,
+    pub(crate) related: Vec<FragmentTemplateRelatedNoteRoot>,
+    pub(crate) dependencies: Vec<((StoryKind, String, i32), FragmentNoteOccurrences)>,
+    pub(crate) comments: FragmentTemplateComments,
+    pub(crate) refused: bool,
 }
 
 #[derive(Clone)]
@@ -6507,6 +6574,7 @@ fn import_fragment_content_with_state(
     template_decode: Option<(&[u8], crate::template::TemplateCommentSelection<'_>)>,
     capture: Option<&rdocx_oxml::document::ParseCaptureWork<'_>>,
     copy_scope: Option<crate::document::TemplateCopyScope<'_>>,
+    mut note_trace: Option<&mut FragmentTemplateNotes>,
 ) -> NativeProducerResult<ImportedFragmentContent> {
     let local_related = copy_scope.and_then(crate::document::TemplateCopyScope::related_part);
     let no_bookmark_names = BTreeMap::new();
@@ -6984,7 +7052,12 @@ fn import_fragment_content_with_state(
     let mut source_note_models: HashMap<(StoryKind, String), Arc<CT_Footnotes>> = HashMap::new();
     let mut note_relationship_imports = Vec::new();
     let mut note_external_imports = Vec::new();
-    let mut pending_notes = fragment_note_references(&dependency_xml)?;
+    let mut pending_notes = fragment_note_references_in(
+        &dependency_xml,
+        None,
+        FragmentNoteObservation::Strict,
+        note_trace.as_mut().map(|trace| &mut trace.selected),
+    )?;
     if let Some(comments) = fragment.comments.as_deref()
         && let Some(xml) = Document::fragment_comment_dependency_xml(
             Some(comments),
@@ -7122,9 +7195,24 @@ fn import_fragment_content_with_state(
             .entry(kind)
             .or_default()
             .insert(old_id.to_string(), new_id.to_string());
-        for related in fragment_note_references(&note_xml)? {
+        let mut occurrences = FragmentNoteOccurrences::default();
+        for related in fragment_note_references_in(
+            &note_xml,
+            None,
+            FragmentNoteObservation::Strict,
+            note_trace.is_some().then_some(&mut occurrences),
+        )? {
             if !seen_notes.contains(&related) && !pending_notes.contains(&related) {
                 pending_notes.push(related);
+            }
+        }
+        if let Some(trace) = note_trace.as_deref_mut() {
+            if trace.dependencies.try_reserve(1).is_ok() {
+                trace
+                    .dependencies
+                    .push(((kind, source_part.clone(), old_id), occurrences));
+            } else {
+                trace.refused = true;
             }
         }
         let source_note_rels = fragment
@@ -7368,6 +7456,7 @@ fn import_fragment_content_with_state(
     };
     #[cfg(test)]
     let mut initial_leaf_reuses = Vec::new();
+    let mut scoped_equivalent_leaf_sources = HashSet::new();
     for source_part in closure {
         let destination_part =
             if policy.reuse_related_parts() && !remapped_store_properties.contains(&source_part) {
@@ -7381,6 +7470,9 @@ fn import_fragment_content_with_state(
                 #[cfg(test)]
                 if let Some(destination) = &equivalent {
                     initial_leaf_reuses.push((source_part.clone(), destination.clone()));
+                }
+                if template.is_some() && equivalent.is_some() {
+                    scoped_equivalent_leaf_sources.insert(source_part.clone());
                 }
                 equivalent.map_or_else(
                     || {
@@ -7420,13 +7512,32 @@ fn import_fragment_content_with_state(
         } else {
             None
         };
+        let retained_bytes = retained
+            .as_ref()
+            .map(|(bytes, _)| Arc::clone(bytes))
+            .or_else(|| {
+                if !selected_owner
+                    || ![rel_types::HEADER, rel_types::FOOTER]
+                        .contains(&relationship.rel_type.as_str())
+                    || !scoped_equivalent_leaf_sources.contains(&source_part)
+                {
+                    return None;
+                }
+                let (evaluation, _) = template.as_ref()?;
+                let destination = part_map.get(&source_part)?;
+                let storage = document.package.get_part_shared(destination)?;
+                // An actual admitted reuse keeps the destination's installed
+                // physical owner. Incoming bytes supply no Source authority.
+                evaluation.sources.related_source(destination, storage)?;
+                Some(Arc::clone(storage))
+            });
         let destination_part = copy_fragment_part(
             &fragment.package,
             document,
             &source_part,
             &part_map,
             &mut copied,
-            retained.as_ref().map(|(bytes, _)| Arc::clone(bytes)),
+            retained_bytes,
         )?;
         if let Some((bytes, source)) = retained
             && let Some((evaluation, _)) = template.as_mut()
@@ -8166,6 +8277,7 @@ fn import_fragment_content_with_state(
             .as_mut()
             .map(|(evaluation, _)| &mut evaluation.operation),
         capture,
+        note_trace.as_deref_mut(),
     )?;
     if let Some(source) = native_comment_source {
         let selected_sources = selected_owners
@@ -8173,6 +8285,15 @@ fn import_fragment_content_with_state(
             .map(|owner| (owner.story.clone(), owner.xml.clone()))
             .collect::<Vec<_>>();
         source.validate_native_document_fragment_comments(&selected_sources)?;
+    }
+    if let Some(trace) = note_trace.as_deref_mut()
+        && !trace.comments.owners.is_empty()
+        && let Some(comments) = original_inputs.comments.as_deref()
+    {
+        trace.comments.replies = crate::comments::template_comment_reply_edges(
+            comments,
+            original_inputs.comments_extended.as_deref(),
+        );
     }
     let delta_owners = selected_owners
         .iter()
@@ -10726,6 +10847,15 @@ fn import_fragment_content_with_state(
             .sources
             .namespace_pending
             .or(fragment.namespace_pending);
+    }
+    if let Some(trace) = note_trace {
+        for (old, new) in &comment_import.comment_ids {
+            if let (Ok(old), Ok(new)) = (old.parse(), new.parse()) {
+                trace.comments.remapped.insert(old, new);
+            } else {
+                trace.refused = true;
+            }
+        }
     }
     Ok(imported)
 }
@@ -14301,6 +14431,7 @@ fn fragment_selected_dependency_owners(
     allow_imported_comment_atoms: bool,
     mut operation: Option<&mut rdocx_oxml::document::ScopedWordOperation<'_>>,
     capture: Option<&rdocx_oxml::document::ParseCaptureWork<'_>>,
+    mut note_trace: Option<&mut FragmentTemplateNotes>,
 ) -> NativeProducerResult<Vec<FragmentSelectedOwner>> {
     let mut owners = Vec::new();
     let mut seen = HashSet::new();
@@ -14397,9 +14528,53 @@ fn fragment_selected_dependency_owners(
                     && range.end <= owner.range.end
                     && id.parse::<i32>() == Ok(*expected)
             })?;
-            for note in fragment_note_references(&owner.xml)? {
+            let mut observed = FragmentNoteOccurrences::default();
+            let related = matches!(owner.story.kind(), StoryKind::Header | StoryKind::Footer);
+            let interested = note_trace.is_some() && (owner.owned_id.is_some() || related);
+            for note in fragment_note_references_in(
+                &owner.xml,
+                None,
+                FragmentNoteObservation::Strict,
+                interested.then_some(&mut observed),
+            )? {
                 if seen_notes.insert(note) {
                     pending_notes.push(note);
+                }
+            }
+            if let Some(trace) = note_trace.as_deref_mut() {
+                if related && (observed.refused || !observed.rows.is_empty()) {
+                    if trace.related.try_reserve(1).is_ok() {
+                        trace.related.push(FragmentTemplateRelatedNoteRoot {
+                            owner: owner.story.clone(),
+                            range: owner.range.clone(),
+                            source: owner.source_parent.as_ref().map(Arc::downgrade),
+                            order: index,
+                            occurrences: observed,
+                        });
+                    } else {
+                        trace.refused = true;
+                    }
+                } else if let Some(id) = owner.owned_id {
+                    match owner.story.kind() {
+                        StoryKind::Comment => {
+                            if trace.comments.owners.try_reserve(1).is_ok() {
+                                trace.comments.owners.push((id, observed));
+                            } else {
+                                trace.refused = true;
+                            }
+                        }
+                        kind @ (StoryKind::Footnote | StoryKind::Endnote) => {
+                            let key = (kind, owner.part.clone(), id);
+                            if !trace.dependencies.iter().any(|(prior, _)| prior == &key) {
+                                if trace.dependencies.try_reserve(1).is_ok() {
+                                    trace.dependencies.push((key, observed));
+                                } else {
+                                    trace.refused = true;
+                                }
+                            }
+                        }
+                        _ => {}
+                    }
                 }
             }
             for id in values.comment_ids {
@@ -14896,10 +15071,109 @@ fn fragment_store_item_ids(xml: &[u8]) -> Result<BTreeSet<String>> {
 }
 
 pub(crate) fn fragment_note_references(xml: &[u8]) -> Result<Vec<(StoryKind, i32)>> {
+    fragment_note_references_in(xml, None, FragmentNoteObservation::Strict, None)
+}
+
+pub(crate) fn original_template_comment_dependencies(
+    document: &Document,
+    anchors: &[i32],
+) -> Result<FragmentTemplateComments> {
+    let mut observed = FragmentTemplateComments::default();
+    if anchors.is_empty() {
+        return Ok(observed);
+    }
+    let (Some(source), Some(part)) = (
+        document.comments.as_deref(),
+        document.comments_part_name.as_deref(),
+    ) else {
+        return Ok(observed);
+    };
+    let selected = crate::comments::selected_fragment_comment_ids(
+        source,
+        document.comments_extended.as_deref(),
+        &anchors.iter().map(i32::to_string).collect::<Vec<_>>(),
+    )?;
+    let storage = document
+        .package
+        .get_part_shared(part)
+        .ok_or_else(|| Error::Other("original template comment part is missing".into()))?;
+    let inventory = Document::fragment_original_part_owners(part, storage, StoryKind::Comment)?;
+    if inventory.len() != source.comments.len() {
+        return Err(Error::Other(
+            "comment owner inventory differs from original definitions".into(),
+        ));
+    }
+    for (comment, (_, range, scope)) in source.comments.iter().zip(inventory) {
+        if selected.contains(&comment.id) {
+            let mut occurrences = FragmentNoteOccurrences::default();
+            fragment_note_references_in(
+                &storage[range],
+                Some(&scope),
+                FragmentNoteObservation::OriginalGraph,
+                Some(&mut occurrences),
+            )?;
+            if occurrences.refused {
+                return Err(Error::Other(
+                    "original comment note occurrence inventory allocation failed".into(),
+                ));
+            }
+            observed.owners.push((comment.id, occurrences));
+        }
+    }
+    observed.replies = crate::comments::template_comment_reply_edges(
+        source,
+        document.comments_extended.as_deref(),
+    );
+    Ok(observed)
+}
+
+pub(crate) fn fragment_note_occurrences(
+    xml: &[u8],
+    scope: &BTreeMap<String, String>,
+    observation: FragmentNoteObservation,
+) -> Result<Vec<(usize, FragmentTemplateReference)>> {
+    let mut occurrences = FragmentNoteOccurrences {
+        positions: Some(Vec::new()),
+        ..Default::default()
+    };
+    fragment_note_references_in(xml, Some(scope), observation, Some(&mut occurrences))?;
+    if occurrences.refused {
+        return Err(Error::Other(
+            "document fragment note occurrence inventory allocation failed".into(),
+        ));
+    }
+    let mut positions = Vec::new();
+    positions
+        .try_reserve_exact(occurrences.rows.len())
+        .map_err(|error| {
+            Error::Other(format!(
+                "document fragment note occurrence inventory allocation failed: {error}"
+            ))
+        })?;
+    positions.extend(
+        occurrences
+            .positions
+            .expect("position inventory enabled")
+            .into_iter()
+            .zip(occurrences.rows),
+    );
+    Ok(positions)
+}
+
+fn fragment_note_references_in(
+    xml: &[u8],
+    scope: Option<&BTreeMap<String, String>>,
+    observation: FragmentNoteObservation,
+    mut occurrences: Option<&mut FragmentNoteOccurrences>,
+) -> Result<Vec<(StoryKind, i32)>> {
     let mut reader = NsReader::from_reader(xml);
+    if let Some(scope) = scope {
+        crate::document::seed_template_comment_namespaces(reader.resolver_mut(), scope)?;
+    }
     let mut buffer = Vec::new();
     let mut references = Vec::new();
     loop {
+        let position = reader.buffer_position() as usize;
         match reader
             .read_event_into(&mut buffer)
             .map_err(|error| Error::Other(format!("invalid document fragment note XML: {error}")))?
@@ -14916,22 +15190,57 @@ pub(crate) fn fragment_note_references(xml: &[u8]) -> Result<Vec<(StoryKind, i32
                     None
                 };
                 if let Some(kind) = kind {
-                    let (_, value) = resolved_element_attribute(
+                    let attribute = resolved_element_attribute(
                         &element,
                         reader.resolver(),
                         b"id",
                         AttributeNamespace::Word,
-                    )?
-                    .ok_or_else(|| {
-                        Error::Other(format!("document fragment {kind:?} reference has no ID"))
-                    })?;
-                    let id = value.parse::<i32>().map_err(|_| {
-                        Error::Other(format!(
-                            "document fragment {kind:?} reference ID {value} is invalid"
-                        ))
-                    })?;
-                    if !references.contains(&(kind, id)) {
-                        references.push((kind, id));
+                    );
+                    let value = match observation {
+                        // A valid Word reference ID must decode to a signed
+                        // integer. An unusable lexical value adds no graph edge.
+                        FragmentNoteObservation::OriginalGraph => attribute.ok().flatten(),
+                        FragmentNoteObservation::Strict => attribute?,
+                    };
+                    let id = value
+                        .as_ref()
+                        .and_then(|(_, value)| value.parse::<i32>().ok());
+                    if let Some(id) = id {
+                        if let Some(occurrences) = occurrences.as_deref_mut() {
+                            occurrences.push(FragmentTemplateReference::Note(kind, id), position);
+                        }
+                        if !references.contains(&(kind, id)) {
+                            references.push((kind, id));
+                        }
+                    } else if observation == FragmentNoteObservation::Strict {
+                        return Err(Error::Other(match value {
+                            None => format!("document fragment {kind:?} reference has no ID"),
+                            Some((_, value)) => format!(
+                                "document fragment {kind:?} reference ID {value} is invalid"
+                            ),
+                        }));
+                    }
+                } else if let Some(occurrences) = occurrences.as_deref_mut()
+                    && namespace_is_word(&namespace)
+                    && matches!(local.as_ref(), b"commentRangeStart" | b"commentReference")
+                {
+                    // Invalid comment ownership remains the ordinary importer's
+                    // refusal. This observer does not select a new error first.
+                    if let Some(id) = resolved_element_attribute(
+                        &element,
+                        reader.resolver(),
+                        b"id",
+                        AttributeNamespace::Word,
+                    )
+                    .ok()
+                    .flatten()
+                    .and_then(|(_, id)| id.parse::<i32>().ok())
+                    {
+                        if local.as_ref() == b"commentRangeStart" {
+                            occurrences.push(FragmentTemplateReference::CommentStart(id), position);
+                        } else {
+                            occurrences.push(FragmentTemplateReference::CommentMark(id), position);
+                        }
                     }
                 }
             }
@@ -14940,6 +15249,47 @@ pub(crate) fn fragment_note_references(xml: &[u8]) -> Result<Vec<(StoryKind, i32
         }
         buffer.clear();
     }
+}
+
+#[cfg(test)]
+#[test]
+fn fragment_note_occurrences_preserve_scan_order_before_definition_deduplication() {
+    let xml = br#"<a:p xmlns:a="http://schemas.openxmlformats.org/wordprocessingml/2006/main"
+        xmlns:b="http://schemas.openxmlformats.org/wordprocessingml/2006/main"
+        xmlns:other="urn:other">
+        <a:footnoteReference b:id="2"/>
+        <other:footnoteReference b:id="18"/>
+        <b:endnoteReference a:id="2"/>
+        <b:footnoteReference a:id="2"/>
+        <a:footnoteReference a:id="7"/>
+        </a:p>"#;
+    let mut occurrences = FragmentNoteOccurrences::default();
+    let definitions = fragment_note_references_in(
+        xml,
+        None,
+        FragmentNoteObservation::Strict,
+        Some(&mut occurrences),
+    )
+    .unwrap();
+    assert!(!occurrences.refused);
+    assert!(
+        occurrences.rows
+            == [
+                FragmentTemplateReference::Note(StoryKind::Footnote, 2),
+                FragmentTemplateReference::Note(StoryKind::Endnote, 2),
+                FragmentTemplateReference::Note(StoryKind::Footnote, 2),
+                FragmentTemplateReference::Note(StoryKind::Footnote, 7),
+            ]
+    );
+    assert_eq!(
+        definitions,
+        [
+            (StoryKind::Footnote, 2),
+            (StoryKind::Endnote, 2),
+            (StoryKind::Footnote, 7),
+        ]
+    );
+    assert_eq!(fragment_note_references(xml).unwrap(), definitions);
 }
 
 fn replace_fragment_store_id(
@@ -33838,6 +34188,7 @@ mod tests {
                 false,
                 None,
                 None,
+                None,
             )
             .unwrap();
             let (owner_index, _) = selected
@@ -48650,4 +49001,114 @@ fn q3312_decoded_main_receipt_does_not_follow_equal_replacement_storage() {
     );
     let ordinary = retain_fragment_original_inputs(&decoded, None, None);
     assert!(ordinary.decoded_main.is_none());
+}
+
+#[cfg(test)]
+#[test]
+fn fx339_raw_note_observation_keeps_inherited_aliases_and_physical_offsets() {
+    use crate::template::template_note_tokens_present;
+    assert!(!template_note_tokens_present(
+        br#"<w:rStyle w:val="FootnoteReference"/>"#
+    ));
+    assert!(!template_note_tokens_present(
+        br#"<q:footnoteReferenceExtra/>"#
+    ));
+    assert!(template_note_tokens_present(
+        b"<q:footnoteReference\n q:id=\"2\"/>"
+    ));
+    assert!(template_note_tokens_present(b"<endnoteReference/>"));
+    let scope = BTreeMap::from([
+        ("q".to_owned(), W_NS.to_owned()),
+        ("w".to_owned(), W_NS.to_owned()),
+    ]);
+    let xml = r#"<w:p><q:footnoteReference w:id="2"/><w:r xmlns:q="urn:other"><q:footnoteReference w:id="91"/></w:r><q:endnoteReference q:id="3"/></w:p>"#;
+    assert_eq!(
+        fragment_note_occurrences(xml.as_bytes(), &scope, FragmentNoteObservation::Strict).unwrap(),
+        [
+            (
+                xml.find("<q:footnoteReference w:id=\"2\"").unwrap(),
+                FragmentTemplateReference::Note(StoryKind::Footnote, 2)
+            ),
+            (
+                xml.find("<q:endnoteReference").unwrap(),
+                FragmentTemplateReference::Note(StoryKind::Endnote, 3)
+            ),
+        ]
+    );
+}
+
+#[cfg(test)]
+#[test]
+fn fx339_original_observer_ignores_only_ineligible_note_ids() {
+    let scope = BTreeMap::from([
+        ("w".to_owned(), W_NS.to_owned()),
+        ("alias".to_owned(), W_NS.to_owned()),
+        ("foreign".to_owned(), "urn:other".to_owned()),
+    ]);
+    let raw = concat!(
+        "<w:p><alias:footnoteReference/><alias:footnoteReference w:id=\"bad\"/>",
+        "<alias:footnoteReference foreign:id=\"0\"/><foreign:footnoteReference w:id=\"6\"/>",
+        "<alias:footnoteReference w:id=\"0\"/><alias:endnoteReference alias:id=\"-2\"/>",
+        "<alias:footnoteReference w:id=\"+3\"/><alias:footnoteReference w:id=\"&#45;7\"/></w:p>",
+    );
+    let sites = fragment_note_occurrences(
+        raw.as_bytes(),
+        &scope,
+        FragmentNoteObservation::OriginalGraph,
+    )
+    .unwrap();
+    assert_eq!(
+        sites,
+        [
+            (
+                raw.find("<alias:footnoteReference w:id=\"0\"").unwrap(),
+                FragmentTemplateReference::Note(StoryKind::Footnote, 0)
+            ),
+            (
+                raw.find("<alias:endnoteReference alias:id=\"-2\"").unwrap(),
+                FragmentTemplateReference::Note(StoryKind::Endnote, -2)
+            ),
+            (
+                raw.find("<alias:footnoteReference w:id=\"+3\"").unwrap(),
+                FragmentTemplateReference::Note(StoryKind::Footnote, 3)
+            ),
+            (
+                raw.find("<alias:footnoteReference w:id=\"&#45;7\"")
+                    .unwrap(),
+                FragmentTemplateReference::Note(StoryKind::Footnote, -7)
+            ),
+        ]
+    );
+    for (attribute, message) in [
+        ("", "document fragment Footnote reference has no ID"),
+        (
+            " foreign:id=\"0\"",
+            "document fragment Footnote reference has no ID",
+        ),
+        (
+            " w:id=\"bad\"",
+            "document fragment Footnote reference ID bad is invalid",
+        ),
+        (
+            " w:id=\"&unresolved;\"",
+            "invalid XML attribute entity: at 1..11: unrecognized entity `unresolved`",
+        ),
+    ] {
+        let raw = format!("<alias:footnoteReference{attribute}/>");
+        assert!(
+            fragment_note_occurrences(
+                raw.as_bytes(),
+                &scope,
+                FragmentNoteObservation::OriginalGraph
+            )
+            .unwrap()
+            .is_empty()
+        );
+        assert_eq!(
+            fragment_note_occurrences(raw.as_bytes(), &scope, FragmentNoteObservation::Strict)
+                .unwrap_err()
+                .to_string(),
+            message
+        );
+    }
 }

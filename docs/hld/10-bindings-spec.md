@@ -3325,6 +3325,30 @@ legacy grammar and `1` selects grammar 1. Other versions and malformed values
 refuse without publishing. Python has no formatter callback. WASM and CLI gain
 no template surface.
 
+A normal footnote or endnote copy evaluates in the bound lexical scope of its
+actual source reference. Only deeper unexpanded loop variables are deferred.
+A retained original uses its own closest original reference, comparing
+lexical loop depth and then complete physical source order. An outside
+reference supplies root scope, where an ordinary missing path still refuses.
+Each copy derives deferral from the references in its own import. When
+several references within one import reach
+the same note, the reference requiring the fewest remaining loop bindings
+wins. Ties follow the earliest complete physical reference route. Transitive
+resolution never repeats an actual note identity along a selected route, so
+static cycles terminate. Original and unreferenced intermediate notes remain
+in the package. Their emitted scalars remain in the occurrence count and
+formatter order, including empty text for deferred values. Available root
+properties still evaluate with the ordinary rules, and a missing path in an
+active copy still refuses before publication. Successful renders can change
+from root values to values selected for each copy.
+
+Comments copied with a template range retain their original text and template
+tag spelling. A normal note reached through a copied comment resolves through
+its actual importing comment anchor. The comment itself supplies no formatter
+callback. Copied normal notes use the existing physical original paragraph
+location. Expanded owner and location correspondence is checked before the
+first callback, including when a later Footer contains the invalid location.
+
 Native Word callers can also inspect content controls through
 `Document::content_controls` and the tag or alias lookup methods.
 `ContentControlRef` exposes immutable metadata and display text. Direct setters

@@ -9672,11 +9672,22 @@ The separately registered callback aggregate expectation maintenance F372 must r
 
 **Sprint**: S96.2
 **Size**: S
-**Depends on**: F-X329
+**Depends on**: F-X329, F-X331, F-X333, F-X341
 **Test gate**: regression
 **Spec reference**: 10-bindings-spec.md template ranges.
 
-A footnote, endnote or comment whose reference sits inside a template `{% for %}` range refuses with `invalid template: missing template path` when it holds the loop variable, for example `{{ item }}`, because every note and comment program is evaluated once in the root scope and a copied note replays its origin's execution. A root-scope scalar such as `{{ title }}` in the same note renders. Found by the F-X329 microscope pass 2 on 2026-11-14, present on the Base, and moved into S96.1 under Q-S961-INT-50 by the user's ruling that every finding in this sprint is fixed in it with the INT recommendation taken. Evaluate each note and comment copy in the scope of the iteration that holds its reference, on the versioned, legacy, formatter and loop-only routes, keep a note referenced outside any range in the root scope, and pin footnote, endnote and comment legs with nested ranges. Independent review and its own labelled commit. The hash harness is expected unchanged.
+A normal footnote or endnote copy evaluates in the iteration scope of its
+actual reference on the legacy, versioned, formatter and loop-only routes.
+An original note with an outside reference still evaluates at root. Retained
+original and intermediate notes still contribute their scalar occurrences and
+formatter callbacks. Copied comments keep their original text and tags,
+including when a dependency links them to a normal note. Cover nested notes,
+footnotes and endnotes, actual importing comment anchors, zero iterations,
+physical reference owners and successful renders that select the inner value
+instead of a root property with the same name. HLD10 records the change in
+successful output. Found on the Base during F-X329 microscope pass 2 on
+2026-11-14 and moved into S96.1 under Q-S961-INT-50. The hash harness is
+expected unchanged.
 
 ### F-X340, Write mail merge and bibliography source parts without redundant namespace declarations
 

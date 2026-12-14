@@ -458,7 +458,7 @@ All A rows are required. New calculated expectations are not observed passes. Nu
 | Graph and opaque comments | Direct/indirect duplicate edges, custom parts, static cycles, equal-depth fan-in and zero-depth exit discriminator | Exact actual tuple mapping, finite simple minimum-depth/earliest route, actual importing comment-anchor context and no comment interpolation | Origin-ID-only keys, global predecessor, naive cycle-edge pruning or all-allocation root replay |
 | Late header and disappearing header | Root header own For, body copied header, F341 removal | Drain to quiescence, all retained normal callbacks | First allocation snapshot, discarded orphan bindings |
 | G5/G5b and identity/custom formatter | Successful Base/prototype pairs | Disclosed new copy-local payloads | False output-equivalence claim |
-| G10c/d/e | Empty child and outer plain/scalar content | Known F352 refusal remains explicit, outer-text case still correct | Pretending outside finding fixed or deleting its control |
+| G10c/d/e | Empty child and outer plain/scalar content | Historical Main G10c refusal remains attributed to its original source. Integrated F-X405 preserves the corrected Main result. The separate late generated related case remains within F-X352, and the outer-text case remains correct | Pretending outside finding fixed or deleting its control |
 
 ## Rejected alternatives
 
@@ -523,13 +523,13 @@ Expected unchanged by F339 relative to its actual predecessor, since no sample r
 
 ## Implementation checklist
 
-- [ ] Complete the actual revision3 prototype, finite simple-route transitive/reference graph, cycle/tie discriminators, common late-producer drain and Source trace before calling the design verified.
-- [ ] Obtain independently reviewed approved353/333/341 contracts and align HLD14 dependencies/comments at339 approval. Re-pin actual integrated providers and ancestry before claim.
-- [ ] Preserve original32 plus later17 observations and actually run revised D1/D2/S1 and proposed count/payload fixtures, with real Base/prototype producers.
-- [ ] Add top-level asserting regression, actual predecessor RED, then implement private reference contexts and actual tuple join with no origin-map fallback.
-- [ ] Complete all original/new mutants, graph/cycle/source work controls, exact restoration and local scoped checks. No unverified kill counts.
-- [ ] Update exactly HLD10/HLD14 as reviewed and retain all intentional successful-output deltas.
-- [ ] Obtain independent contract and implementation microscope until0defects0smells0nitpicks. This designer cannot supply either verdict.
+- [x] Complete the actual revision3 prototype, finite simple-route transitive/reference graph, cycle/tie discriminators, common late-producer drain and Source trace before calling the design verified.
+- [x] Obtain independently reviewed approved353/333/341 contracts and align HLD14 dependencies/comments at339 approval. Re-pin actual integrated providers and ancestry before claim.
+- [x] Preserve original32 plus later17 observations and actually run revised D1/D2/S1 and proposed count/payload fixtures, with real Base/prototype producers.
+- [x] Add top-level asserting regression, actual predecessor RED, then implement private reference contexts and actual tuple join with no origin-map fallback.
+- [x] Complete all original/new mutants, graph/cycle/source work controls, exact restoration and local scoped checks. No unverified kill counts.
+- [x] Update exactly HLD10/HLD14 as reviewed and retain all intentional successful-output deltas.
+- [x] Obtain independent contract and implementation microscope until0defects0smells0nitpicks. This designer cannot supply either verdict.
 - [ ] Prepare/integrate only through the workflow. Keep final CLI/workspace/Python/hash/schema/native/three-host acceptance pending until actual integrated union.
 
 ## Contract closure and review-finding disposition
@@ -1106,3 +1106,42 @@ Its executable and result manifest SHA-256 is
 `d3f91f677c1ffe28803e47e927345383526517b31a696b4065b10bf2da01b576`.
 The exact all-targets and all-features strict Clippy receipt SHA-256 is
 `fda22111fd6291e300f2b5ecb52e73a69b71aca3f6d4896a0ff60597f31e6af5`.
+
+
+## Claimed local provider evidence
+
+The 190 exact rebuilt integration selectors ran against the actual
+claim Base `113ed678a30f3c9d7ad3409877e27269637e0b96`.
+The predecessor had 161 semantic failures and 29 passing selectors.
+The reviewed worker also ran those same 190 selectors among its 208
+passing focused checks. This provides the current F-X339 local
+provider checkpoint required by F-X352. Scope includes all three
+Native routes, physical note and related-story ownership, opaque
+comments, retry, and caller error and formatter correspondence.
+
+The verified claim-Base receipt SHA-256 is
+`e5d2b938450d33bbd6bbaa10f4c9c7c40b754b7d34ae6822876ac5fc1c9bda6b`.
+The exact worker executable and result receipt SHA-256 is
+`96c404aa3d686f3c79e06780b04f4aba95c40b64d9d08147eaf1b339a5601d3a`.
+Strict all-targets and all-features Clippy passed on that worker.
+The independent microscope pass 2 reports 0 defects, 0 smells
+and 0 nitpicks.
+
+The seven inherited mutations each had an observed named killer.
+The secondary K6 paired sibling case survived, and the G7 table
+case is the K6 discriminator. Independently restored tests exercised
+physical tie direction, shortest depth, residual cycle reachability,
+transitive transfer, kind and part authority, late-story draining,
+sibling deferral, lexical scope slicing, actual source identity,
+consumed contexts, the last original reference rule, a global
+predecessor and actual nonempty orphan delivery. The distinct
+same-instance failure and different-data retry remains paired with
+the fresh successful result. The local progress record links exact
+restore and outcome receipts, including observed secondary controls
+that survived. The previous K8 equivalence disposition stands.
+
+Keep the plan approved until the final integrated gate. The
+installed Python, CLI and workspace, Word and schema, release-family
+compatibility, deterministic hash and sprint-review checks remain
+pending. No local measurement or historical observation substitutes
+for those final checks.

@@ -18,6 +18,8 @@ use crate::document::{
     Document, NativeProducerFailure, NativeProducerMetadataFailure, NativeProducerResult,
 };
 use crate::error::{Error, Result};
+use crate::field::FragmentNoteObservation;
+use crate::field::FragmentTemplateReference::{self, CommentMark, CommentStart, Note};
 
 /// The explicitly selected stable template grammar.
 pub const TEMPLATE_GRAMMAR_VERSION: u32 = 1;
@@ -31,6 +33,10 @@ thread_local! {
     pub(crate) static NOTE_INVENTORY_BORROWS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
     pub(crate) static INVENTORY_SELECTIONS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
     static SCALAR_DISCOVERIES: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+    static F339_REMOVE_LATE_FORMATTER_LOCATION: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+    static F339_DROP_REACHED_RELATED_SOURCE: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+    pub(crate) static F339_NOTE_IDENTITY_READS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+    static F339_RAW_NOTE_SCANS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
 }
 
 /// Original physical paragraph and expanded scalar occurrence supplied to a formatter.
@@ -73,11 +79,14 @@ pub(crate) struct GeneratedBodyReplay {
 // Prepared grammar state for one operation, derived by the existing physical
 // story inventory. Ranges remain original source coordinates, never authority
 // for a later document or for an imported item's changed byte offsets.
+pub(crate) type TemplateAliasSlots = Vec<(std::ops::Range<usize>, Vec<std::ops::Range<usize>>)>;
+
 #[derive(Clone)]
 pub(crate) struct TemplateProgram {
     pub story: crate::StoryId,
     pub part: String,
     pub ranges: Vec<std::ops::Range<usize>>,
+    pub alias_slots: TemplateAliasSlots,
     pub content: TemplateInventoryBytes,
     // Only original ingress can bind this complete physical main-part owner.
     pub original_main: Option<std::sync::Weak<Vec<u8>>>,
@@ -121,6 +130,10 @@ impl TemplateProgram {
         };
         is_scoped_view(&self.content)
             && self.ranges.iter().all(inside)
+            && self
+                .alias_slots
+                .iter()
+                .all(|(primary, copies)| inside(primary) && copies.iter().all(inside))
             && self.items.iter().all(|item| {
                 inside(&item.range)
                     && is_scoped_view(&item.raw)
@@ -150,6 +163,10 @@ impl TemplateProgram {
         };
         rebind(&mut self.content);
         self.ranges.iter_mut().for_each(shift);
+        for (primary, copies) in &mut self.alias_slots {
+            shift(primary);
+            copies.iter_mut().for_each(shift);
+        }
         for item in &mut self.items {
             shift(&mut item.range);
             rebind(&mut item.raw);
@@ -505,6 +522,7 @@ enum ExecutedBlock<'data> {
         source_range: std::ops::Range<usize>,
         replacement_range: std::ops::Range<usize>,
         copies: Vec<Vec<ExecutedBlock<'data>>>,
+        copy_scopes: Vec<Vec<Scope<'data>>>,
     },
 }
 
@@ -1367,6 +1385,7 @@ pub(crate) struct TemplateEvaluation<'data, 'formatter> {
     callback_locations: Option<HashMap<crate::ContentLocation, crate::ContentLocation>>,
     /// The identity state every repeated copy of this render draws from.
     pub(crate) identity_state: Option<crate::field::BodyIdentityState>,
+    note_routing: Option<TemplateNoteRouting<'data>>,
     // The callback lifetime stays on this field. A type alias would force 'static.
     #[allow(clippy::type_complexity)]
     formatter: Option<
@@ -1819,6 +1838,7 @@ fn evaluate_program_blocks<'data>(
     scopes: &mut Vec<Scope<'data>>,
     evaluation: &mut TemplateEvaluation<'data, '_>,
     emit: bool,
+    note_owner: bool,
 ) -> NativeProducerResult<Vec<ExecutedBlock<'data>>> {
     let mut output = Vec::new();
     for block in blocks {
@@ -1839,10 +1859,15 @@ fn evaluate_program_blocks<'data>(
                             )?;
                             ((*text).to_owned(), None)
                         }
-                        ScalarValue::Expression(expression) => {
-                            if deferred_expression(expression, evaluation.data, scopes) {
+                        ScalarValue::Expression(expression)
+                            if deferred_expression(expression, evaluation.data, scopes) =>
+                        {
+                            if !emit || !note_owner {
                                 continue;
                             }
+                            (String::new(), None)
+                        }
+                        ScalarValue::Expression(expression) => {
                             if !emit && evaluation.versioned {
                                 evaluate_expression(
                                     expression,
@@ -1915,8 +1940,15 @@ fn evaluate_program_blocks<'data>(
                 let children = program.children[*index]
                     .iter()
                     .map(|child| {
-                        evaluate_program_blocks(child, &child.blocks, scopes, evaluation, emit)
-                            .map(|blocks| ProgramExecution { blocks })
+                        evaluate_program_blocks(
+                            child,
+                            &child.blocks,
+                            scopes,
+                            evaluation,
+                            emit,
+                            note_owner,
+                        )
+                        .map(|blocks| ProgramExecution { blocks })
                     })
                     .collect::<NativeProducerResult<Vec<_>>>()?;
                 if emit {
@@ -1948,10 +1980,11 @@ fn evaluate_program_blocks<'data>(
                         value: None,
                         deferred: true,
                     });
-                    evaluate_program_blocks(program, body, scopes, evaluation, false)?;
+                    evaluate_program_blocks(program, body, scopes, evaluation, false, note_owner)?;
                     scopes.pop();
                 }
                 let mut copies = Vec::new();
+                let mut copy_scopes = Vec::new();
                 for index in 0..values.len() {
                     let value = evaluation
                         .operation
@@ -1965,24 +1998,34 @@ fn evaluate_program_blocks<'data>(
                         value: Some(value),
                         deferred: false,
                     });
-                    let blocks = evaluate_program_blocks(program, body, scopes, evaluation, emit)?;
-                    scopes.pop();
+                    let blocks = evaluate_program_blocks(
+                        program, body, scopes, evaluation, emit, note_owner,
+                    )?;
                     if emit {
                         copies.push(blocks);
+                        copy_scopes.push(scopes.clone());
                     }
+                    scopes.pop();
                 }
                 if emit {
                     output.push(ExecutedBlock::Repeat {
                         source_range: source_range.clone(),
                         replacement_range: replacement_range.clone(),
                         copies,
+                        copy_scopes,
                     });
                 }
             }
             Block::If { path, body } => {
                 let enabled = matches!(program_path_value(path, evaluation, scopes)?, ResolvedValue::Value(value) if is_truthy(value));
-                let blocks =
-                    evaluate_program_blocks(program, body, scopes, evaluation, emit && enabled)?;
+                let blocks = evaluate_program_blocks(
+                    program,
+                    body,
+                    scopes,
+                    evaluation,
+                    emit && enabled,
+                    note_owner,
+                )?;
                 if emit && enabled {
                     output.extend(blocks);
                 }
@@ -2108,6 +2151,81 @@ fn flattened_execution_items<'borrow, 'data>(
         }
     }
     items
+}
+
+fn check_template_formatter_binding(
+    program: &ParsedProgram<'_>,
+    blocks: &[ExecutedBlock<'_>],
+    current: &TemplateProgram,
+    locations: Option<&HashMap<crate::ContentLocation, crate::ContentLocation>>,
+) -> Result<()> {
+    if program.source.story.kind() != current.story.kind()
+        || program.source.table_rows != current.table_rows
+        || program.source.ranges.len() != current.ranges.len()
+    {
+        return Err(template_error(
+            "expanded template formatter owner correspondence changed",
+        ));
+    }
+    let items = flattened_execution_items(blocks);
+    if items.is_empty() && current.required_paragraph && !current.items.is_empty() {
+        let [item] = current.items.as_slice() else {
+            return Err(template_error(
+                "expanded empty template cell has no required paragraph",
+            ));
+        };
+        if item.kind == TemplateItemKind::Source(crate::StoryItemKind::Paragraph)
+            && item.children.is_empty()
+        {
+            return Ok(());
+        }
+        return Err(template_error(
+            "expanded empty template cell has a different owner shape",
+        ));
+    }
+    if items.len() != current.items.len() {
+        return Err(template_error(
+            "expanded template formatter item correspondence changed",
+        ));
+    }
+    for (item, actual) in items.into_iter().zip(&current.items) {
+        let ExecutedBlock::Item {
+            index,
+            scalars,
+            children,
+        } = item
+        else {
+            unreachable!("flattened prepared template contains only concrete items");
+        };
+        let original = &program.source.items[*index];
+        if original.kind != actual.kind
+            || children.len() != actual.children.len()
+            || children.len() != program.children[*index].len()
+            || scalars.len() != program.scalars[*index].len()
+        {
+            return Err(template_error(
+                "expanded template formatter owner correspondence changed",
+            ));
+        }
+        if let Some(locations) = locations
+            && program.scalars[*index]
+                .iter()
+                .any(|(_, scalar)| matches!(scalar.value, ScalarValue::Expression(_)))
+            && !locations.contains_key(&original.location)
+        {
+            return Err(template_error(
+                "expanded template has no original scalar formatter location",
+            ));
+        }
+        for ((expected, actual), child) in program.children[*index]
+            .iter()
+            .zip(&actual.children)
+            .zip(children)
+        {
+            check_template_formatter_binding(expected, &child.blocks, actual, locations)?;
+        }
+    }
+    Ok(())
 }
 
 fn format_program_execution<'data>(
@@ -3071,7 +3189,14 @@ fn replay_program_blocks<'data>(
                 source_range,
                 replacement_range,
                 copies,
+                copy_scopes,
             } => {
+                if copies.len() != copy_scopes.len() {
+                    return Err(template_error(
+                        "repeat copy and lexical scope correspondence changed",
+                    )
+                    .into());
+                }
                 if source_range.is_empty() {
                     continue;
                 }
@@ -3203,7 +3328,7 @@ fn replay_program_blocks<'data>(
                 // The first copy keeps the range's bookmark names, so
                 // references from outside the range resolve to it.
                 let mut first_copy = true;
-                for copy in copies {
+                for (copy, bound_scopes) in copies.iter().zip(copy_scopes) {
                     if copy.is_empty() {
                         continue;
                     }
@@ -3273,15 +3398,22 @@ fn replay_program_blocks<'data>(
                     } else {
                         None
                     };
+                    let rows = note_copies.as_deref_mut().expect("structural import");
+                    let first_row = rows.len();
+                    let mut trace = evaluation
+                        .note_routing
+                        .is_some()
+                        .then(crate::field::FragmentTemplateNotes::default);
                     let imported = candidate.template_import_repeated_blocks(
                         current,
                         selection,
                         std::mem::take(&mut first_copy),
-                        note_copies.as_deref_mut().expect("structural import"),
+                        rows,
                         pending_drawings,
                         evaluation,
                         comment_selection,
                         local_related,
+                        trace.as_mut(),
                     )?;
                     if imported.items.len() != source_range.len()
                         || imported
@@ -3294,6 +3426,35 @@ fn replay_program_blocks<'data>(
                             "whole-range importer changed direct item correspondence",
                         )
                         .into());
+                    }
+                    if let Some(trace) = trace
+                        && rows[first_row..]
+                            .iter()
+                            .any(|(kind, ..)| is_template_normal_note(*kind))
+                    {
+                        let body =
+                            template_repeat_body(&program.blocks, source_range, replacement_range)
+                                .ok_or_else(|| {
+                                    template_error(
+                                        "selected import has no original lexical For site",
+                                    )
+                                })?;
+                        let mut sites = Vec::new();
+                        template_note_sites(
+                            program,
+                            current,
+                            body,
+                            offset,
+                            &mut Vec::new(),
+                            &mut Vec::new(),
+                            FragmentNoteObservation::Strict,
+                            &mut sites,
+                        )?;
+                        evaluation
+                            .note_routing
+                            .as_mut()
+                            .expect("trace has a routing owner")
+                            .imported(&rows[first_row..], &trace, sites, bound_scopes)?;
                     }
                     let rendered = replay_program(
                         program,
@@ -4480,6 +4641,1253 @@ pub(crate) fn render_grammar(
     })
 }
 
+type TemplateOwnerKey = (crate::StoryKind, String, usize);
+type TemplateNoteKey = (crate::StoryKind, String, i32);
+
+#[derive(Clone)]
+struct TemplateNoteSite {
+    target: FragmentTemplateReference,
+    order: Vec<usize>,
+    remaining: Vec<String>,
+    begins_in_related_root: bool,
+}
+
+impl TemplateNoteSite {
+    fn copy_with_prefix(&self, prefix: &[usize]) -> Result<Self> {
+        let count = self
+            .order
+            .len()
+            .checked_add(prefix.len())
+            .ok_or_else(|| template_error("template note site order exceeds address space"))?;
+        let mut order = Vec::new();
+        order
+            .try_reserve_exact(count)
+            .map_err(template_note_graph_allocation)?;
+        order.extend_from_slice(prefix);
+        order.extend_from_slice(&self.order);
+        Ok(Self {
+            target: self.target,
+            order,
+            remaining: copy_template_note_names(&self.remaining)?,
+            begins_in_related_root: self.begins_in_related_root,
+        })
+    }
+}
+
+struct TemplateNoteRoute {
+    remaining: Vec<String>,
+    begins_in_related_root: bool,
+}
+
+struct TemplateRelatedNoteSites {
+    owner: crate::StoryId,
+    ranges: Vec<std::ops::Range<usize>>,
+    source: std::sync::Weak<rdocx_oxml::document::ScopedWordSource>,
+    sites: Vec<TemplateNoteSite>,
+}
+
+#[derive(Default)]
+struct TemplateNoteRouting<'data> {
+    sources: HashMap<TemplateNoteKey, Vec<TemplateNoteSite>>,
+    related_sources: HashMap<TemplateOwnerKey, TemplateRelatedNoteSites>,
+    pending: HashMap<TemplateNoteKey, Vec<Scope<'data>>>,
+}
+
+struct TemplateNoteEdge {
+    ordinal: usize,
+    target: usize,
+    site: TemplateNoteSite,
+}
+
+struct TemplateNoteGraph {
+    edges: Vec<Vec<TemplateNoteEdge>>,
+    incoming: Vec<Vec<(usize, usize)>>,
+}
+
+#[cfg(test)]
+#[derive(Debug, Default)]
+struct TemplateNoteGraphWork {
+    searches: usize,
+    distance_slot_reads: usize,
+    settled: usize,
+    incoming_edges: usize,
+    candidate_routes: usize,
+    reachability_pops: usize,
+    blocked_path_revisits: usize,
+    maximum_vertices: usize,
+    maximum_edges: usize,
+    maximum_adjacency_slots: usize,
+    maximum_distance_slots: usize,
+    maximum_frontier: usize,
+    maximum_frontier_slots: usize,
+    maximum_sets_slots: usize,
+}
+
+#[cfg(test)]
+thread_local! {
+    static F339_NOTE_GRAPH_WORK: std::cell::RefCell<Option<TemplateNoteGraphWork>> = const { std::cell::RefCell::new(None) };
+}
+
+#[cfg(test)]
+fn observe_template_note_graph_work(record: impl FnOnce(&mut TemplateNoteGraphWork)) {
+    F339_NOTE_GRAPH_WORK.with(|slot| {
+        if let Some(work) = slot.borrow_mut().as_mut() {
+            record(work);
+        }
+    });
+}
+
+fn template_note_graph_allocation(error: std::collections::TryReserveError) -> Error {
+    template_error(&format!(
+        "template note route storage allocation failed: {error}"
+    ))
+}
+
+impl TemplateNoteGraph {
+    fn new(notes: usize, comments: usize) -> Result<Self> {
+        let nodes = notes
+            .checked_add(comments)
+            .and_then(|total| total.checked_add(1))
+            .ok_or_else(|| {
+                template_error("template note route vertex count exceeds address space")
+            })?;
+        let mut edges = Vec::new();
+        edges
+            .try_reserve_exact(nodes)
+            .map_err(template_note_graph_allocation)?;
+        edges.resize_with(nodes, Vec::new);
+        let mut incoming = Vec::new();
+        incoming
+            .try_reserve_exact(nodes)
+            .map_err(template_note_graph_allocation)?;
+        incoming.resize_with(nodes, Vec::new);
+        Ok(Self { edges, incoming })
+    }
+
+    fn add(&mut self, from: usize, target: usize, site: TemplateNoteSite) -> Result<()> {
+        self.incoming[target]
+            .try_reserve(1)
+            .map_err(template_note_graph_allocation)?;
+        self.edges[from]
+            .try_reserve(1)
+            .map_err(template_note_graph_allocation)?;
+        self.incoming[target].push((from, site.remaining.len()));
+        let ordinal = self.edges[from].len();
+        self.edges[from].push(TemplateNoteEdge {
+            ordinal,
+            target,
+            site,
+        });
+        Ok(())
+    }
+
+    fn order(&mut self) {
+        for edges in &mut self.edges {
+            edges.sort_unstable_by(|left, right| {
+                left.site
+                    .order
+                    .cmp(&right.site.order)
+                    .then(left.ordinal.cmp(&right.ordinal))
+            });
+        }
+    }
+
+    fn choose(&self, target: usize) -> Result<Option<TemplateNoteRoute>> {
+        #[cfg(test)]
+        observe_template_note_graph_work(|work| {
+            work.searches += 1;
+            work.maximum_vertices = work.maximum_vertices.max(self.edges.len());
+            work.maximum_edges = work
+                .maximum_edges
+                .max(self.edges.iter().map(Vec::len).sum());
+            let slots = self.edges.iter().map(Vec::capacity).sum::<usize>()
+                + self.incoming.iter().map(Vec::capacity).sum::<usize>();
+            work.maximum_adjacency_slots = work.maximum_adjacency_slots.max(slots);
+        });
+        let mut distance = Vec::new();
+        distance
+            .try_reserve_exact(self.edges.len())
+            .map_err(template_note_graph_allocation)?;
+        distance.resize(self.edges.len(), None);
+        let mut settled = HashSet::new();
+        settled
+            .try_reserve(self.edges.len())
+            .map_err(template_note_graph_allocation)?;
+        distance[target] = Some(0usize);
+        while let Some((node, weight)) = distance
+            .iter()
+            .enumerate()
+            .filter_map(|(node, weight)| {
+                #[cfg(test)]
+                observe_template_note_graph_work(|work| work.distance_slot_reads += 1);
+                (!settled.contains(&node)).then_some((node, (*weight)?))
+            })
+            .min_by_key(|(node, weight)| (*weight, *node))
+        {
+            settled.insert(node);
+            #[cfg(test)]
+            observe_template_note_graph_work(|work| work.settled += 1);
+            for &(from, cost) in &self.incoming[node] {
+                #[cfg(test)]
+                observe_template_note_graph_work(|work| work.incoming_edges += 1);
+                let next = weight
+                    .checked_add(cost)
+                    .ok_or_else(|| template_error("note reference depth exceeds address space"))?;
+                if distance[from].is_none_or(|prior| next < prior) {
+                    distance[from] = Some(next);
+                }
+            }
+        }
+        if distance[0].is_none() {
+            return Ok(None);
+        }
+        let tight = |from, edge: &TemplateNoteEdge| {
+            distance[edge.target]
+                .and_then(|value| value.checked_add(edge.site.remaining.len()))
+                .is_some_and(|value| Some(value) == distance[from])
+        };
+        let mut node = 0;
+        let mut remaining = Vec::new();
+        let mut begins_in_related_root = false;
+        let mut visited = HashSet::new();
+        visited
+            .try_reserve(self.edges.len())
+            .map_err(template_note_graph_allocation)?;
+        visited.insert(0);
+        let mut reachable = HashSet::new();
+        reachable
+            .try_reserve(self.edges.len())
+            .map_err(template_note_graph_allocation)?;
+        let mut queue = Vec::new();
+        #[cfg(test)]
+        observe_template_note_graph_work(|work| {
+            work.maximum_sets_slots = work
+                .maximum_sets_slots
+                .max(settled.capacity() + visited.capacity() + reachable.capacity());
+            work.maximum_distance_slots = work.maximum_distance_slots.max(distance.capacity());
+        });
+        while node != target {
+            let mut selected = None;
+            for edge in self.edges[node]
+                .iter()
+                .filter(|edge| !visited.contains(&edge.target) && tight(node, edge))
+            {
+                queue.clear();
+                queue
+                    .try_reserve(1)
+                    .map_err(template_note_graph_allocation)?;
+                queue.push(edge.target);
+                reachable.clear();
+                reachable.extend(visited.iter().copied());
+                #[cfg(test)]
+                observe_template_note_graph_work(|work| {
+                    work.candidate_routes += 1;
+                    work.maximum_frontier = work.maximum_frontier.max(queue.len());
+                    work.maximum_frontier_slots = work.maximum_frontier_slots.max(queue.capacity());
+                });
+                while let Some(candidate) = queue.pop() {
+                    #[cfg(test)]
+                    observe_template_note_graph_work(|work| {
+                        work.reachability_pops += 1;
+                        work.blocked_path_revisits += usize::from(visited.contains(&candidate));
+                    });
+                    if candidate == target {
+                        selected = Some(edge);
+                        break;
+                    }
+                    if reachable.insert(candidate) {
+                        for outgoing in self.edges[candidate]
+                            .iter()
+                            .filter(|edge| tight(candidate, edge))
+                        {
+                            queue
+                                .try_reserve(1)
+                                .map_err(template_note_graph_allocation)?;
+                            queue.push(outgoing.target);
+                        }
+                        #[cfg(test)]
+                        observe_template_note_graph_work(|work| {
+                            work.maximum_frontier = work.maximum_frontier.max(queue.len());
+                            work.maximum_frontier_slots =
+                                work.maximum_frontier_slots.max(queue.capacity());
+                        });
+                    }
+                }
+                if selected.is_some() {
+                    break;
+                }
+            }
+            let edge = selected
+                .ok_or_else(|| template_error("selected note reference has no simple route"))?;
+            remaining
+                .try_reserve(edge.site.remaining.len())
+                .map_err(template_note_graph_allocation)?;
+            for name in &edge.site.remaining {
+                remaining.push(copy_template_note_name(name)?);
+            }
+            if node == 0 {
+                begins_in_related_root = edge.site.begins_in_related_root;
+            }
+            node = edge.target;
+            visited.insert(node);
+        }
+        Ok(Some(TemplateNoteRoute {
+            remaining,
+            begins_in_related_root,
+        }))
+    }
+}
+
+fn copy_template_note_name(name: &str) -> Result<String> {
+    let mut copy = String::new();
+    copy.try_reserve_exact(name.len())
+        .map_err(template_note_graph_allocation)?;
+    copy.push_str(name);
+    Ok(copy)
+}
+
+fn copy_template_note_names(names: &[String]) -> Result<Vec<String>> {
+    let mut copy = Vec::new();
+    copy.try_reserve_exact(names.len())
+        .map_err(template_note_graph_allocation)?;
+    for name in names {
+        copy.push(copy_template_note_name(name)?);
+    }
+    Ok(copy)
+}
+
+fn note_scopes<'data>(bound: &[Scope<'data>], remaining: Vec<String>) -> Result<Vec<Scope<'data>>> {
+    let count = bound
+        .len()
+        .checked_add(remaining.len())
+        .ok_or_else(|| template_error("template note scope count exceeds address space"))?;
+    let mut scopes = Vec::new();
+    scopes
+        .try_reserve_exact(count)
+        .map_err(template_note_graph_allocation)?;
+    for scope in bound {
+        scopes.push(Scope {
+            name: copy_template_note_name(&scope.name)?,
+            value: scope.value,
+            deferred: scope.deferred,
+        });
+    }
+    scopes.extend(remaining.into_iter().map(|name| Scope {
+        name,
+        value: None,
+        deferred: true,
+    }));
+    Ok(scopes)
+}
+
+struct PhysicalTemplateNoteOccurrence {
+    at: usize,
+    target: FragmentTemplateReference,
+    site: Option<TemplateNoteSite>,
+}
+
+pub(crate) fn template_note_tokens_present(bytes: &[u8]) -> bool {
+    [
+        b"footnoteReference".as_slice(),
+        b"endnoteReference",
+        b"commentRangeStart",
+        b"commentReference",
+    ]
+    .into_iter()
+    .any(|name| {
+        bytes.windows(name.len() + 2).any(|word| {
+            matches!(word[0], b'<' | b':')
+                && &word[1..=name.len()] == name
+                && (word[name.len() + 1].is_ascii_whitespace()
+                    || matches!(word[name.len() + 1], b'/' | b'>'))
+        })
+    })
+}
+
+fn template_item_note_occurrences(
+    item: &TemplateProgramItem,
+    observation: FragmentNoteObservation,
+) -> Result<Vec<PhysicalTemplateNoteOccurrence>> {
+    let bytes = item.raw.bytes()?;
+    if !template_note_tokens_present(bytes) {
+        return Ok(Vec::new());
+    }
+    if bytes.len() != item.range.len() {
+        return Err(template_error(
+            "template note reference item is outside its physical frame",
+        ));
+    }
+    // Resolve names against the checked source scope and keep raw offsets.
+    // This is metadata observation and has no namespace materialization debit.
+    #[cfg(test)]
+    F339_RAW_NOTE_SCANS.set(F339_RAW_NOTE_SCANS.get() + 1);
+    let positions = crate::field::fragment_note_occurrences(bytes, &item.scope, observation)?;
+    let mut physical = Vec::new();
+    physical
+        .try_reserve_exact(positions.len())
+        .map_err(template_note_graph_allocation)?;
+    for (position, target) in positions {
+        let at = item
+            .range
+            .start
+            .checked_add(position)
+            .filter(|&at| item.range.contains(&at))
+            .ok_or_else(|| {
+                template_error("template note reference escaped its physical source range")
+            })?;
+        physical.push(PhysicalTemplateNoteOccurrence {
+            at,
+            target,
+            site: None,
+        });
+    }
+    Ok(physical)
+}
+
+fn template_note_item_ranges<'a>(
+    primary: &'a std::ops::Range<usize>,
+    aliases: &'a TemplateAliasSlots,
+) -> impl Iterator<Item = &'a std::ops::Range<usize>> {
+    let key = (primary.start, primary.end);
+    let index = aliases.partition_point(|(range, _)| (range.start, range.end) < key);
+    let copies = aliases
+        .get(index)
+        .filter(|(original, _)| original == primary)
+        .map(|(_, copies)| copies.as_slice())
+        .unwrap_or_default();
+    std::iter::once(primary).chain(copies)
+}
+
+fn template_note_positions_in<'a>(
+    physical: &'a mut [PhysicalTemplateNoteOccurrence],
+    range: &std::ops::Range<usize>,
+) -> &'a mut [PhysicalTemplateNoteOccurrence] {
+    // The raw XML reader emits positions in ascending physical order.
+    let start = physical.partition_point(|occurrence| occurrence.at < range.start);
+    let remaining = &mut physical[start..];
+    let end = remaining.partition_point(|occurrence| occurrence.at < range.end);
+    &mut remaining[..end]
+}
+
+#[allow(clippy::too_many_arguments)]
+fn bind_template_note_sites(
+    program: &ParsedProgram<'_>,
+    current: &TemplateProgram,
+    blocks: &[Block<usize>],
+    offset: usize,
+    order: &mut Vec<usize>,
+    remaining: &mut Vec<String>,
+    aliases: &TemplateAliasSlots,
+    physical: &mut [PhysicalTemplateNoteOccurrence],
+) -> Result<()> {
+    let aliases = if current.alias_slots.is_empty() {
+        aliases
+    } else {
+        &current.alias_slots
+    };
+    for (position, block) in blocks.iter().enumerate() {
+        order
+            .try_reserve(1)
+            .map_err(template_note_graph_allocation)?;
+        order.push(position);
+        match block {
+            Block::Item { value, .. } => {
+                let actual = value
+                    .checked_sub(offset)
+                    .and_then(|index| current.items.get(index))
+                    .ok_or_else(|| {
+                        template_error("note reference site escaped its selected items")
+                    })?;
+                let children = &program.children[*value];
+                if actual.kind != program.source.items[*value].kind
+                    || actual.children.len() != children.len()
+                {
+                    return Err(template_error(
+                        "note reference child correspondence changed",
+                    ));
+                }
+                for range in template_note_item_ranges(&actual.range, aliases) {
+                    for reference in template_note_positions_in(physical, range) {
+                        let count = order.len().checked_add(1).ok_or_else(|| {
+                            template_error("physical note site order exceeds address space")
+                        })?;
+                        let mut physical_order = Vec::new();
+                        physical_order
+                            .try_reserve_exact(count)
+                            .map_err(template_note_graph_allocation)?;
+                        physical_order.push(reference.at);
+                        physical_order.extend_from_slice(order);
+                        reference.site = Some(TemplateNoteSite {
+                            target: reference.target,
+                            order: physical_order,
+                            remaining: copy_template_note_names(remaining)?,
+                            begins_in_related_root: false,
+                        });
+                    }
+                }
+                for (index, (child, actual)) in children.iter().zip(&actual.children).enumerate() {
+                    for range in actual
+                        .ranges
+                        .iter()
+                        .flat_map(|range| template_note_item_ranges(range, aliases))
+                    {
+                        for reference in template_note_positions_in(physical, range) {
+                            // The checked child supplies this occurrence's grammar.
+                            reference.site = None;
+                        }
+                    }
+                    order
+                        .try_reserve(1)
+                        .map_err(template_note_graph_allocation)?;
+                    order.push(index);
+                    bind_template_note_sites(
+                        child,
+                        actual,
+                        &child.blocks,
+                        0,
+                        order,
+                        remaining,
+                        aliases,
+                        physical,
+                    )?;
+                    order.pop();
+                }
+            }
+            Block::For { name, body, .. } => {
+                remaining
+                    .try_reserve(1)
+                    .map_err(template_note_graph_allocation)?;
+                remaining.push(copy_template_note_name(name)?);
+                bind_template_note_sites(
+                    program, current, body, offset, order, remaining, aliases, physical,
+                )?;
+                remaining.pop();
+            }
+            Block::If { body, .. } => {
+                bind_template_note_sites(
+                    program, current, body, offset, order, remaining, aliases, physical,
+                )?;
+            }
+        }
+        order.pop();
+    }
+    Ok(())
+}
+
+#[allow(clippy::too_many_arguments)]
+fn template_note_sites(
+    program: &ParsedProgram<'_>,
+    current: &TemplateProgram,
+    blocks: &[Block<usize>],
+    offset: usize,
+    order: &mut Vec<usize>,
+    remaining: &mut Vec<String>,
+    observation: FragmentNoteObservation,
+    sites: &mut Vec<TemplateNoteSite>,
+) -> Result<()> {
+    for (position, block) in blocks.iter().enumerate() {
+        match block {
+            Block::Item { value, .. } => {
+                let item = value
+                    .checked_sub(offset)
+                    .and_then(|index| current.items.get(index))
+                    .ok_or_else(|| {
+                        template_error("note reference site escaped its selected items")
+                    })?;
+                let mut physical = template_item_note_occurrences(item, observation)?;
+                if physical.is_empty() {
+                    continue;
+                }
+                order
+                    .try_reserve(1)
+                    .map_err(template_note_graph_allocation)?;
+                order.push(position);
+                bind_template_note_sites(
+                    program,
+                    current,
+                    std::slice::from_ref(block),
+                    offset,
+                    order,
+                    remaining,
+                    &current.alias_slots,
+                    &mut physical,
+                )?;
+                order.pop();
+                sites
+                    .try_reserve(physical.len())
+                    .map_err(template_note_graph_allocation)?;
+                for reference in physical {
+                    sites.push(reference.site.ok_or_else(|| {
+                        template_error("physical note reference has no checked template item")
+                    })?);
+                }
+            }
+            Block::For { name, body, .. } => {
+                remaining
+                    .try_reserve(1)
+                    .map_err(template_note_graph_allocation)?;
+                remaining.push(copy_template_note_name(name)?);
+                order
+                    .try_reserve(1)
+                    .map_err(template_note_graph_allocation)?;
+                order.push(position);
+                template_note_sites(
+                    program,
+                    current,
+                    body,
+                    offset,
+                    order,
+                    remaining,
+                    observation,
+                    sites,
+                )?;
+                order.pop();
+                remaining.pop();
+            }
+            Block::If { body, .. } => {
+                order
+                    .try_reserve(1)
+                    .map_err(template_note_graph_allocation)?;
+                order.push(position);
+                template_note_sites(
+                    program,
+                    current,
+                    body,
+                    offset,
+                    order,
+                    remaining,
+                    observation,
+                    sites,
+                )?;
+                order.pop();
+            }
+        }
+    }
+    Ok(())
+}
+
+fn template_repeat_body<'p>(
+    blocks: &'p [Block<usize>],
+    selected: &std::ops::Range<usize>,
+    replaced: &std::ops::Range<usize>,
+) -> Option<&'p [Block<usize>]> {
+    blocks.iter().find_map(|block| match block {
+        Block::For {
+            source_range,
+            replacement_range,
+            body,
+            ..
+        } => {
+            if source_range == selected && replacement_range == replaced {
+                Some(body.as_slice())
+            } else {
+                template_repeat_body(body, selected, replaced)
+            }
+        }
+        Block::If { body, .. } => template_repeat_body(body, selected, replaced),
+        Block::Item { .. } => None,
+    })
+}
+
+fn template_comment_anchor(reference: FragmentTemplateReference) -> Option<i32> {
+    match reference {
+        CommentStart(id) | CommentMark(id) => Some(id),
+        Note(..) => None,
+    }
+}
+
+fn template_reference_edges(
+    graph: &mut TemplateNoteGraph,
+    root: usize,
+    sites: impl IntoIterator<Item = Result<TemplateNoteSite>>,
+    note_nodes: &HashMap<(crate::StoryKind, i32), usize>,
+    comment_nodes: &HashMap<i32, usize>,
+    root_comment_scope: bool,
+) -> Result<()> {
+    let mut selected_sites = Vec::new();
+    for site in sites {
+        selected_sites
+            .try_reserve(1)
+            .map_err(template_note_graph_allocation)?;
+        selected_sites.push(site?);
+    }
+    // The admitted paired range uses its start as the anchor. A reference
+    // marker without a paired range is itself a physical anchor.
+    let mut paired = HashSet::new();
+    for site in &selected_sites {
+        if let CommentStart(id) = site.target {
+            paired
+                .try_reserve(1)
+                .map_err(template_note_graph_allocation)?;
+            paired.insert(id);
+        }
+    }
+    for mut site in selected_sites {
+        let target = match site.target {
+            Note(kind, id) => note_nodes.get(&(kind, id)),
+            CommentStart(id) => comment_nodes.get(&id),
+            CommentMark(id) if !paired.contains(&id) => comment_nodes.get(&id),
+            _ => None,
+        };
+        let Some(&target) = target else {
+            continue;
+        };
+        let from = if root_comment_scope && template_comment_anchor(site.target).is_some() {
+            site.remaining.clear();
+            0
+        } else {
+            root
+        };
+        graph.add(from, target, site)?;
+    }
+    Ok(())
+}
+
+fn template_comment_note_site(
+    target: FragmentTemplateReference,
+    position: [usize; 2],
+) -> Result<TemplateNoteSite> {
+    let mut order = Vec::new();
+    order
+        .try_reserve_exact(position.len())
+        .map_err(template_note_graph_allocation)?;
+    order.extend(position);
+    Ok(TemplateNoteSite {
+        target,
+        order,
+        remaining: Vec::new(),
+        begins_in_related_root: false,
+    })
+}
+
+fn template_comment_vertices(
+    graph: &TemplateNoteGraph,
+    notes: usize,
+    comments: &crate::field::FragmentTemplateComments,
+) -> Result<HashMap<i32, usize>> {
+    let mut vertices = HashMap::new();
+    vertices
+        .try_reserve(comments.owners.len())
+        .map_err(template_note_graph_allocation)?;
+    // `TemplateNoteGraph::new` checked root + notes + comments as one count.
+    for ((id, _), vertex) in comments.owners.iter().zip(notes + 1..graph.edges.len()) {
+        vertices.insert(*id, vertex);
+    }
+    Ok(vertices)
+}
+
+fn template_comment_edges(
+    graph: &mut TemplateNoteGraph,
+    comments: &crate::field::FragmentTemplateComments,
+    notes: &HashMap<(crate::StoryKind, i32), usize>,
+    comment_nodes: &HashMap<i32, usize>,
+) -> Result<()> {
+    for &(parent, reply, ordinal) in &comments.replies {
+        if let (Some(&from), Some(&target)) =
+            (comment_nodes.get(&parent), comment_nodes.get(&reply))
+        {
+            graph.add(
+                from,
+                target,
+                template_comment_note_site(CommentMark(reply), [1, ordinal])?,
+            )?;
+        }
+    }
+    for (id, occurrences) in &comments.owners {
+        template_reference_edges(
+            graph,
+            comment_nodes[id],
+            occurrences
+                .rows
+                .iter()
+                .copied()
+                .enumerate()
+                .map(|(ordinal, target)| template_comment_note_site(target, [0, ordinal])),
+            notes,
+            comment_nodes,
+            false,
+        )?;
+    }
+    Ok(())
+}
+
+impl<'data> TemplateNoteRouting<'data> {
+    fn originals(
+        &mut self,
+        programs: &[ParsedProgram<'_>],
+        identities: &[(crate::StoryKind, String, i32, usize)],
+        document: &Document,
+    ) -> Result<HashMap<TemplateOwnerKey, Vec<Scope<'data>>>> {
+        if identities.is_empty() {
+            return Ok(HashMap::new());
+        }
+        let mut targets = HashMap::new();
+        let mut owners = HashMap::new();
+        targets
+            .try_reserve(identities.len())
+            .map_err(template_note_graph_allocation)?;
+        owners
+            .try_reserve(identities.len())
+            .map_err(template_note_graph_allocation)?;
+        for (node, (kind, part, id, owner)) in identities.iter().enumerate() {
+            let node = node + 1;
+            if targets.insert((*kind, *id), node).is_some() {
+                return Err(template_error(
+                    "original note reference has multiple owning parts",
+                ));
+            }
+            owners.insert(
+                (*kind, copy_template_note_name(part)?, *owner),
+                (node, (*kind, copy_template_note_name(part)?, *id)),
+            );
+        }
+        let mut all_sites = Vec::new();
+        all_sites
+            .try_reserve_exact(programs.len())
+            .map_err(template_note_graph_allocation)?;
+        for (root, program) in programs.iter().enumerate() {
+            let mut sites = Vec::new();
+            template_note_sites(
+                program,
+                program.source,
+                &program.blocks,
+                0,
+                &mut vec![root],
+                &mut Vec::new(),
+                FragmentNoteObservation::OriginalGraph,
+                &mut sites,
+            )?;
+            for site in &mut sites {
+                site.order
+                    .try_reserve(1)
+                    .map_err(template_note_graph_allocation)?;
+                site.order.insert(0, root);
+            }
+            all_sites.push((program.source, sites));
+        }
+        let mut anchor_ids = Vec::new();
+        for id in all_sites
+            .iter()
+            .flat_map(|(_, sites)| sites.iter())
+            .filter_map(|site| template_comment_anchor(site.target))
+        {
+            anchor_ids
+                .try_reserve(1)
+                .map_err(template_note_graph_allocation)?;
+            anchor_ids.push(id);
+        }
+        let comments = crate::field::original_template_comment_dependencies(document, &anchor_ids)?;
+        let mut graph = TemplateNoteGraph::new(identities.len(), comments.owners.len())?;
+        let comment_nodes = template_comment_vertices(&graph, identities.len(), &comments)?;
+        template_comment_edges(&mut graph, &comments, &targets, &comment_nodes)?;
+        for (program, sites) in all_sites {
+            let key = template_owner_key(program);
+            let owner = owners.get(&key);
+            template_reference_edges(
+                &mut graph,
+                owner.map_or(0, |(node, _)| *node),
+                sites.iter().map(|site| site.copy_with_prefix(&[])),
+                &targets,
+                &comment_nodes,
+                true,
+            )?;
+            if let Some((_, key)) = owner {
+                self.sources
+                    .try_reserve(1)
+                    .map_err(template_note_graph_allocation)?;
+                self.sources
+                    .insert((key.0, copy_template_note_name(&key.1)?, key.2), sites);
+            } else if is_template_header_footer(key.0)
+                && let TemplateInventoryBytes::Scoped { parent, .. } = &program.content
+            {
+                self.related_sources
+                    .try_reserve(1)
+                    .map_err(template_note_graph_allocation)?;
+                self.related_sources.insert(
+                    key,
+                    TemplateRelatedNoteSites {
+                        owner: program.story.clone(),
+                        ranges: program.ranges.clone(),
+                        source: Arc::downgrade(parent),
+                        sites,
+                    },
+                );
+            }
+        }
+        graph.order();
+        let mut scopes = HashMap::new();
+        scopes
+            .try_reserve(owners.len())
+            .map_err(template_note_graph_allocation)?;
+        for (owner, (node, _)) in owners {
+            if let Some(route) = graph.choose(node)? {
+                scopes.insert(owner, note_scopes(&[], route.remaining)?);
+            }
+        }
+        Ok(scopes)
+    }
+
+    fn imported(
+        &mut self,
+        rows: &[NoteCopy],
+        trace: &crate::field::FragmentTemplateNotes,
+        direct: Vec<TemplateNoteSite>,
+        bound: &[Scope<'data>],
+    ) -> Result<()> {
+        if trace.refused
+            || trace.selected.refused
+            || trace.dependencies.iter().any(|(_, row)| row.refused)
+            || trace.related.iter().any(|root| root.occurrences.refused)
+            || trace.comments.owners.iter().any(|(_, row)| row.refused)
+        {
+            return Err(template_error(
+                "template note reference inventory allocation failed",
+            ));
+        }
+        if !direct
+            .iter()
+            .map(|site| site.target)
+            .eq(trace.selected.rows.iter().copied())
+        {
+            return Err(template_error(
+                "selected note reference occurrence correspondence changed",
+            ));
+        }
+        let mut targets = HashMap::new();
+        let mut nodes = HashMap::new();
+        let mut notes = Vec::new();
+        for row in rows
+            .iter()
+            .filter(|(kind, ..)| is_template_normal_note(*kind))
+        {
+            notes
+                .try_reserve(1)
+                .map_err(template_note_graph_allocation)?;
+            notes.push(row);
+        }
+        let mut graph = TemplateNoteGraph::new(notes.len(), trace.comments.owners.len())?;
+        let comment_nodes = template_comment_vertices(&graph, notes.len(), &trace.comments)?;
+        targets
+            .try_reserve(notes.len())
+            .map_err(template_note_graph_allocation)?;
+        nodes
+            .try_reserve(notes.len())
+            .map_err(template_note_graph_allocation)?;
+        self.sources
+            .try_reserve(notes.len())
+            .map_err(template_note_graph_allocation)?;
+        self.pending
+            .try_reserve(notes.len())
+            .map_err(template_note_graph_allocation)?;
+        for (index, (kind, source, old, _, _)) in notes.iter().copied().enumerate() {
+            let (kind, old) = (*kind, *old);
+            let node = index + 1;
+            if targets.insert((kind, old), node).is_some() {
+                return Err(template_error(
+                    "selected note reference has multiple owning parts",
+                ));
+            }
+            nodes.insert((kind, copy_template_note_name(source)?, old), node);
+        }
+        template_reference_edges(
+            &mut graph,
+            0,
+            direct.into_iter().map(|mut site| {
+                site.order
+                    .try_reserve(1)
+                    .map_err(template_note_graph_allocation)?;
+                site.order.insert(0, 0);
+                Ok(site)
+            }),
+            &targets,
+            &comment_nodes,
+            false,
+        )?;
+        for related in &trace.related {
+            let owner = &related.owner;
+            let key = (
+                owner.kind(),
+                copy_template_note_name(owner.part_name())?,
+                owner.owner_index(),
+            );
+            let reached = related.source.as_ref();
+            #[cfg(test)]
+            let reached = if F339_DROP_REACHED_RELATED_SOURCE.replace(false) {
+                assert!(reached.and_then(std::sync::Weak::upgrade).is_some());
+                None
+            } else {
+                reached
+            };
+            let prepared = self
+                .related_sources
+                .get(&key)
+                .filter(|prepared| {
+                    prepared.owner == *owner
+                        && prepared.ranges.as_slice() == std::slice::from_ref(&related.range)
+                        && reached.is_some_and(|reached| {
+                            std::sync::Weak::ptr_eq(&prepared.source, reached)
+                        })
+                })
+                .ok_or_else(|| {
+                    template_error("selected related note dependency has no checked grammar owner")
+                })?;
+            let sites = &prepared.sites;
+            if !sites
+                .iter()
+                .map(|site| site.target)
+                .eq(related.occurrences.rows.iter().copied())
+            {
+                return Err(template_error(
+                    "selected related note occurrence correspondence changed",
+                ));
+            }
+            let sites = sites.iter().map(|site| {
+                let mut site = site.copy_with_prefix(&[1, related.order])?;
+                site.begins_in_related_root = true;
+                Ok(site)
+            });
+            template_reference_edges(&mut graph, 0, sites, &targets, &comment_nodes, false)?;
+        }
+        template_comment_edges(&mut graph, &trace.comments, &targets, &comment_nodes)?;
+        for (key, actual) in &trace.dependencies {
+            let Some(&node) = nodes.get(key) else {
+                continue;
+            };
+            let examples = self.sources.get(key).map_or(&[][..], Vec::as_slice);
+            let same_role = |expected, actual| match (expected, actual) {
+                (Note(left, _), Note(right, _)) => left == right,
+                (CommentStart(_), CommentStart(_)) | (CommentMark(_), CommentMark(_)) => true,
+                _ => false,
+            };
+            if examples.len() != actual.rows.len()
+                || examples
+                    .iter()
+                    .zip(&actual.rows)
+                    .any(|(site, actual)| !same_role(site.target, *actual))
+            {
+                return Err(template_error(
+                    "resolved note dependency occurrence correspondence changed",
+                ));
+            }
+            let sites = examples
+                .iter()
+                .zip(actual.rows.iter().copied())
+                .map(|(site, actual)| {
+                    let mut site = site.copy_with_prefix(&[])?;
+                    site.target = actual;
+                    Ok(site)
+                });
+            template_reference_edges(&mut graph, node, sites, &targets, &comment_nodes, false)?;
+        }
+        graph.order();
+        for (index, (kind, source, old, destination, new)) in notes.iter().copied().enumerate() {
+            let (kind, old, new) = (*kind, *old, *new);
+            let Some(route) = graph.choose(index + 1)? else {
+                return Err(template_error(
+                    "allocated note has no checked lexical import route",
+                ));
+            };
+            let source_key = (kind, copy_template_note_name(source)?, old);
+            let destination_key = (kind, copy_template_note_name(destination)?, new);
+            let original_sites = self.sources.get(&source_key).map_or(&[][..], Vec::as_slice);
+            let mut sites = Vec::new();
+            sites
+                .try_reserve_exact(original_sites.len())
+                .map_err(template_note_graph_allocation)?;
+            for original in original_sites {
+                let mut site = original.copy_with_prefix(&[])?;
+                site.target = match site.target {
+                    Note(kind, id) => Note(
+                        kind,
+                        targets
+                            .get(&(kind, id))
+                            .map_or(id, |node| notes[node - 1].4),
+                    ),
+                    CommentStart(id) => {
+                        CommentStart(trace.comments.remapped.get(&id).copied().unwrap_or(id))
+                    }
+                    CommentMark(id) => {
+                        CommentMark(trace.comments.remapped.get(&id).copied().unwrap_or(id))
+                    }
+                };
+                sites.push(site);
+            }
+            self.sources
+                .insert((kind, copy_template_note_name(destination)?, new), sites);
+            if self
+                .pending
+                .insert(
+                    destination_key,
+                    note_scopes(
+                        if route.begins_in_related_root {
+                            &[]
+                        } else {
+                            bound
+                        },
+                        route.remaining,
+                    )?,
+                )
+                .is_some()
+            {
+                return Err(template_error(
+                    "allocated note resolved its lexical scope twice",
+                ));
+            }
+        }
+        Ok(())
+    }
+}
+
+fn is_template_normal_note(kind: crate::StoryKind) -> bool {
+    matches!(kind, crate::StoryKind::Footnote | crate::StoryKind::Endnote)
+}
+
+struct TemplateCopyWave {
+    sources: Vec<TemplateProgram>,
+    next: std::cell::OnceCell<Box<TemplateCopyWave>>,
+}
+
+struct TemplateAllocations {
+    rows: Vec<NoteCopy>,
+    cursor: usize,
+    story_rows: Vec<(crate::StoryKind, String)>,
+    note_origins: HashMap<TemplateNoteKey, usize>,
+    story_origins: HashMap<(crate::StoryKind, String), usize>,
+    copied_stories: HashSet<(crate::StoryKind, String)>,
+}
+
+fn is_template_header_footer(kind: crate::StoryKind) -> bool {
+    matches!(kind, crate::StoryKind::Header | crate::StoryKind::Footer)
+}
+
+fn template_owner_key(source: &TemplateProgram) -> TemplateOwnerKey {
+    (
+        source.story.kind(),
+        source.part.clone(),
+        source.story.owner_index(),
+    )
+}
+
+fn drain_template_allocations<'data>(
+    candidate: &mut Document,
+    programs: &[ParsedProgram<'_>],
+    bindings: &mut HashMap<TemplateOwnerKey, (usize, ProgramExecution<'data>)>,
+    pending_drawings: &mut HashSet<u32>,
+    evaluation: &mut TemplateEvaluation<'data, '_>,
+    work: &mut TemplateAllocations,
+) -> NativeProducerResult<Vec<(TemplateProgram, TemplateReplay)>> {
+    let key = template_owner_key;
+    let mut edits = Vec::new();
+    while work.cursor < work.rows.len() {
+        let end = work.rows.len();
+        let current_sources = candidate
+            .template_programs_scoped(
+                &mut evaluation.operation,
+                &evaluation.lineage,
+                &mut evaluation.sources,
+            )?
+            .into_iter()
+            .map(|source| (key(&source), source))
+            .collect::<HashMap<_, _>>();
+        let identities = candidate
+            .template_note_identities(Some(&mut crate::document::TemplateMainWriter {
+                operation: &mut evaluation.operation,
+                lineage: &evaluation.lineage,
+                sources: &mut evaluation.sources,
+            }))?
+            .into_iter()
+            .map(|(kind, part, id, owner)| ((kind, part, id), owner))
+            .collect::<HashMap<_, _>>();
+        // Register the complete allocation batch first. Nested references use
+        // this same actual old-to-new map, never numeric or hash-map order.
+        for (kind, source_part, old_id, destination_part, new_id) in &work.rows[work.cursor..end] {
+            if is_template_header_footer(*kind) {
+                let origin = *work
+                    .story_origins
+                    .get(&(*kind, source_part.clone()))
+                    .ok_or_else(|| {
+                        template_error("copied story has no original prepared provenance")
+                    })?;
+                #[cfg(test)]
+                if evaluation.callback_locations.is_some() {
+                    eprintln!(
+                        "F365 ALLOCATION kind={kind:?} actual_source={source_part} actual_destination={destination_part} checked_original={}",
+                        programs[origin].source.part
+                    );
+                }
+                let destination = (*kind, destination_part.clone());
+                if work
+                    .story_origins
+                    .insert(destination.clone(), origin)
+                    .is_none()
+                {
+                    work.story_rows.push(destination);
+                }
+                work.copied_stories.insert((*kind, source_part.clone()));
+                continue;
+            }
+            let origin = *work
+                .note_origins
+                .get(&(*kind, source_part.clone(), *old_id))
+                .ok_or_else(|| template_error("copied note has no original prepared provenance"))?;
+            work.note_origins
+                .insert((*kind, destination_part.clone(), *new_id), origin);
+        }
+        // Detach this batch. Replaying a copied note appends further allocations.
+        let batch = work.rows[work.cursor..end].to_vec();
+        for (kind, _, _, destination_part, new_id) in batch {
+            if is_template_header_footer(kind) {
+                continue;
+            }
+            let origin = work.note_origins[&(kind, destination_part.clone(), new_id)];
+            let owner = identities
+                .get(&(kind, destination_part.clone(), new_id))
+                .ok_or_else(|| template_error("allocated note has no checked physical owner"))?;
+            let current = current_sources
+                .get(&(kind, destination_part.clone(), *owner))
+                .ok_or_else(|| template_error("allocated note source is missing"))?;
+            let mut scopes = evaluation
+                .note_routing
+                .as_mut()
+                .and_then(|routing| {
+                    routing
+                        .pending
+                        .remove(&(kind, destination_part.clone(), new_id))
+                })
+                .ok_or_else(|| template_error("allocated note has no selected lexical context"))?;
+            let program = &programs[origin];
+            let execution = ProgramExecution {
+                blocks: evaluate_program_blocks(
+                    program,
+                    &program.blocks,
+                    &mut scopes,
+                    evaluation,
+                    true,
+                    true,
+                )?,
+            };
+            let rendered = replay_program(
+                &programs[origin],
+                &execution.blocks,
+                current,
+                0,
+                candidate,
+                Some(&mut work.rows),
+                pending_drawings,
+                true,
+                evaluation,
+            )?;
+            if bindings.insert(key(current), (origin, execution)).is_some() {
+                return Err(template_error("allocated note source was prepared twice").into());
+            }
+            let fresh = canonical_root_base(candidate, current, pending_drawings, evaluation)?;
+            edits.push((fresh, rendered));
+        }
+        work.cursor = end;
+    }
+    Ok(edits)
+}
+
 #[allow(clippy::type_complexity)]
 fn render_grammar_with_producer_outcome(
     document: &mut Document,
@@ -4717,29 +6125,53 @@ fn render_grammar_with_producer_outcome(
         occurrence: 0,
         callback_locations,
         identity_state: None,
+        note_routing: None,
         formatter: None,
     };
+    let mut prepared_note_ids = Vec::new();
+    let mut original_note_scopes = HashMap::new();
     let mut executions = Vec::new();
     for program in &programs {
+        let is_note = is_template_normal_note(program.source.story.kind());
+        if is_note && evaluation.note_routing.is_none() {
+            // Earlier expressions retain their original order. The lexical
+            // graph observes checked original openings and does not perform the
+            // paid identity read used later by structural replay.
+            for original in programs
+                .iter()
+                .map(|program| program.source)
+                .filter(|source| is_template_normal_note(source.story.kind()))
+            {
+                prepared_note_ids
+                    .try_reserve(1)
+                    .map_err(template_note_graph_allocation)?;
+                prepared_note_ids.push((
+                    original.story.kind(),
+                    copy_template_note_name(&original.part)?,
+                    crate::document::template_prepared_note_id(original)?,
+                    original.story.owner_index(),
+                ));
+            }
+            let mut routing = TemplateNoteRouting::default();
+            original_note_scopes = routing.originals(&programs, &prepared_note_ids, &candidate)?;
+            evaluation.note_routing = Some(routing);
+        }
+        let mut note_scope = original_note_scopes
+            .remove(&template_owner_key(program.source))
+            .unwrap_or_default();
         executions.push(ProgramExecution {
             blocks: evaluate_program_blocks(
                 program,
                 &program.blocks,
-                &mut Vec::new(),
+                &mut note_scope,
                 &mut evaluation,
                 true,
+                is_note,
             )?,
         });
     }
-    // Structure is prepared without touching scalar operands. Import allocation
-    // facts connect copied physical notes to already evaluated original programs.
-    let key = |source: &TemplateProgram| {
-        (
-            source.story.kind(),
-            source.part.clone(),
-            source.story.owner_index(),
-        )
-    };
+    // Allocation facts choose the original program and the actual import scope separately.
+    let key = template_owner_key;
     let mut bindings = programs
         .iter()
         .enumerate()
@@ -4803,14 +6235,30 @@ fn render_grammar_with_producer_outcome(
             );
         }
     }
-    let mut note_origins = HashMap::new();
-    for (kind, part, id, owner) in
+    let mut original_note_identities =
         candidate.template_note_identities(Some(&mut crate::document::TemplateMainWriter {
             operation: &mut evaluation.operation,
             lineage: &evaluation.lineage,
             sources: &mut evaluation.sources,
-        }))?
-    {
+        }))?;
+    for identities in [&mut prepared_note_ids, &mut original_note_identities] {
+        identities.sort_unstable_by(|left, right| {
+            (&left.1, left.0 == crate::StoryKind::Endnote, left.2, left.3).cmp(&(
+                &right.1,
+                right.0 == crate::StoryKind::Endnote,
+                right.2,
+                right.3,
+            ))
+        });
+    }
+    if prepared_note_ids != original_note_identities {
+        return Err(template_error(
+            "prepared template note identities differ from the current writer",
+        )
+        .into());
+    }
+    let mut note_origins = HashMap::new();
+    for (kind, part, id, owner) in original_note_identities {
         let (index, _) = bindings
             .get(&(kind, part.clone(), owner))
             .ok_or_else(|| template_error("original note has no prepared template owner"))?;
@@ -4819,10 +6267,8 @@ fn render_grammar_with_producer_outcome(
     evaluation.sources.held_inventory_items.clear();
     // A header or footer copied with a repeated range renders through the
     // program of the template part it was copied from.
-    let is_story = |kind: crate::StoryKind| {
-        matches!(kind, crate::StoryKind::Header | crate::StoryKind::Footer)
-    };
-    let mut story_origins = programs
+    let is_story = is_template_header_footer;
+    let story_origins = programs
         .iter()
         .enumerate()
         .filter(|(_, program)| is_story(program.source.story.kind()))
@@ -4833,8 +6279,14 @@ fn render_grammar_with_producer_outcome(
             )
         })
         .collect::<HashMap<_, _>>();
-    let mut copied_stories = HashSet::new();
-    let mut allocations = Vec::new();
+    let mut allocations = TemplateAllocations {
+        rows: Vec::new(),
+        cursor: 0,
+        story_rows: Vec::new(),
+        note_origins,
+        story_origins,
+        copied_stories: HashSet::new(),
+    };
     let mut pending_drawings = HashSet::new();
     let mut structural_edits = Vec::new();
     let mut checked_note_parts = HashMap::new();
@@ -4894,7 +6346,7 @@ fn render_grammar_with_producer_outcome(
             program.source,
             0,
             &mut candidate,
-            Some(&mut allocations),
+            Some(&mut allocations.rows),
             &mut pending_drawings,
             true,
             &mut evaluation,
@@ -4918,90 +6370,27 @@ fn render_grammar_with_producer_outcome(
             body_story.map(|story| (original_owner, story)),
         ));
     }
-    let mut allocated = 0;
-    while allocated < allocations.len() {
-        let end = allocations.len();
-        let current_sources = candidate
-            .template_programs_scoped(
-                &mut evaluation.operation,
-                &evaluation.lineage,
-                &mut evaluation.sources,
-            )?
-            .into_iter()
-            .map(|source| (key(&source), source))
-            .collect::<HashMap<_, _>>();
-        let identities = candidate
-            .template_note_identities(Some(&mut crate::document::TemplateMainWriter {
-                operation: &mut evaluation.operation,
-                lineage: &evaluation.lineage,
-                sources: &mut evaluation.sources,
-            }))?
-            .into_iter()
-            .map(|(kind, part, id, owner)| ((kind, part, id), owner))
-            .collect::<HashMap<_, _>>();
-        // Register the complete allocation batch first. Nested references use
-        // this same actual old-to-new map, never numeric or hash-map order.
-        for (kind, source_part, old_id, destination_part, new_id) in &allocations[allocated..end] {
-            if is_story(*kind) {
-                let origin = *story_origins
-                    .get(&(*kind, source_part.clone()))
-                    .ok_or_else(|| {
-                        template_error("copied story has no original prepared provenance")
-                    })?;
-                #[cfg(test)]
-                if evaluation.callback_locations.is_some() {
-                    eprintln!(
-                        "F365 ALLOCATION kind={kind:?} actual_source={source_part} actual_destination={destination_part} checked_original={}",
-                        programs[origin].source.part
-                    );
-                }
-                story_origins.insert((*kind, destination_part.clone()), origin);
-                copied_stories.insert((*kind, source_part.clone()));
-                continue;
-            }
-            let origin = *note_origins
-                .get(&(*kind, source_part.clone(), *old_id))
-                .ok_or_else(|| template_error("copied note has no original prepared provenance"))?;
-            note_origins.insert((*kind, destination_part.clone(), *new_id), origin);
-        }
-        // Detach this batch. Replaying a copied note appends further allocations.
-        let batch = allocations[allocated..end].to_vec();
-        for (kind, _, _, destination_part, new_id) in batch {
-            if is_story(kind) {
-                continue;
-            }
-            let origin = note_origins[&(kind, destination_part.clone(), new_id)];
-            let owner = identities
-                .get(&(kind, destination_part.clone(), new_id))
-                .ok_or_else(|| template_error("allocated note has no checked physical owner"))?;
-            let current = current_sources
-                .get(&(kind, destination_part.clone(), *owner))
-                .ok_or_else(|| template_error("allocated note source is missing"))?;
-            let execution = executions[origin].checked_clone(&mut evaluation.operation)?;
-            let rendered = replay_program(
-                &programs[origin],
-                &execution.blocks,
-                current,
-                0,
-                &mut candidate,
-                Some(&mut allocations),
-                &mut pending_drawings,
-                true,
-                &mut evaluation,
-            )?;
-            if bindings.insert(key(current), (origin, execution)).is_some() {
-                return Err(template_error("allocated note source was prepared twice").into());
-            }
-            let fresh =
-                canonical_root_base(&mut candidate, current, &pending_drawings, &mut evaluation)?;
-            structural_edits.push((fresh, rendered, None));
-        }
-        allocated = end;
-    }
+    structural_edits.extend(
+        drain_template_allocations(
+            &mut candidate,
+            &programs,
+            &mut bindings,
+            &mut pending_drawings,
+            &mut evaluation,
+            &mut allocations,
+        )?
+        .into_iter()
+        .map(|(source, rendered)| (source, rendered, None)),
+    );
     let mut changed = !charts.is_empty() || raw_changed;
     let mut published_body = None;
     let mut unchanged_main_copy = None;
+    let mut staged_notes = Vec::new();
     for (source, rendered, original_body) in structural_edits {
+        if is_template_normal_note(source.story.kind()) {
+            staged_notes.push((source, rendered));
+            continue;
+        }
         // A copied range, zero-item range or false condition can leave a
         // header or footer without a section to publish into.
         if is_story(source.story.kind())
@@ -5118,160 +6507,223 @@ fn render_grammar_with_producer_outcome(
     // A header or footer copied with a repeated range runs its own program,
     // in the root scope its origin runs in, so its blocks and scalars bind to
     // the copy's own items and identities.
-    let copy_parts = story_origins
-        .iter()
-        .filter(|((_, part), origin)| programs[**origin].source.part != *part)
-        .map(|(story, _)| story.clone())
-        .collect::<HashSet<_>>();
-    let copy_sources = if copy_parts.is_empty() {
-        Vec::new()
-    } else {
-        candidate
-            .template_programs_scoped(
-                &mut evaluation.operation,
-                &evaluation.lineage,
-                &mut evaluation.sources,
-            )?
-            .into_iter()
-            .filter(|source| copy_parts.contains(&(source.story.kind(), source.part.clone())))
-            .collect::<Vec<_>>()
-    };
-    let mut copy_programs = Vec::with_capacity(copy_sources.len());
-    for source in &copy_sources {
-        let actual_source = candidate
-            .package
-            .get_part_shared(&source.part)
-            .and_then(|bytes| evaluation.sources.related_source(&source.part, bytes))
-            .cloned();
-        let header = actual_source.as_deref().filter(|_| {
-            matches!(
-                source.story.kind(),
-                crate::StoryKind::Header | crate::StoryKind::Footer
-            )
-        });
-        let previous = match header {
-            Some(source) => evaluation
-                .operation
-                .enter_paid_template_related_copy(source)?,
-            None => None,
-        };
-        let prepared = (|| -> NativeProducerResult<_> {
-            let mut scoped = actual_source
-                .as_ref()
-                .map(|actual| (&mut evaluation.operation, actual.as_ref()));
-            let program =
-                parse_program(source, versioned, false, &mut scoped, Some(&body_capture))?;
-            if holds_scalar_beside_unpaid_field(&program, header)? {
-                return Err(template_error(
-                    "a copied header or footer paragraph holds a scalar beside a field",
-                )
-                .into());
-            }
-            validate_program_numbering(
-                &program,
-                &program.blocks,
-                &candidate,
-                false,
-                &mut scoped,
-                Some(&body_capture),
-            )?;
-            Ok(program)
-        })();
-        evaluation.operation.restore_template_story(previous);
-        let program = prepared?;
-        if let Some(locations) = &mut evaluation.callback_locations {
-            let origin = story_origins
-                .get(&(source.story.kind(), source.part.clone()))
-                .ok_or_else(|| template_error("copied callback has no allocation provenance"))?;
-            inherit_template_callback_locations(
-                programs[*origin].source,
-                program.source,
-                locations,
-            )?;
-        }
-        copy_programs.push(program);
-    }
+    let first_wave = std::cell::OnceCell::new();
+    let mut next_wave = &first_wave;
+    let mut copied_story_cursor = 0;
+    let mut copy_programs = Vec::new();
     let mut copy_bindings = HashMap::new();
-    for (index, program) in copy_programs.iter().enumerate() {
-        let blocks = evaluate_program_blocks(
-            program,
-            &program.blocks,
-            &mut Vec::new(),
-            &mut evaluation,
-            true,
+    while copied_story_cursor < allocations.story_rows.len() {
+        let end = allocations.story_rows.len();
+        let pending_parts: HashSet<_> = allocations.story_rows[copied_story_cursor..end]
+            .iter()
+            .cloned()
+            .collect();
+        copied_story_cursor = end;
+        let sources = candidate.template_selected_related_programs_scoped(
+            &pending_parts,
+            &mut crate::document::TemplateMainWriter {
+                operation: &mut evaluation.operation,
+                lineage: &evaluation.lineage,
+                sources: &mut evaluation.sources,
+            },
         )?;
-        let execution = ProgramExecution { blocks };
-        let bound = execution.checked_clone(&mut evaluation.operation)?;
-        let header = candidate
-            .package
-            .get_part_shared(&program.source.part)
-            .filter(|_| {
+        if sources.is_empty() {
+            continue;
+        }
+        // A wave owns the actual frozen input until all its parsed programs
+        // have participated in the final formatter walk.
+        let wave = next_wave.get_or_init(|| {
+            Box::new(TemplateCopyWave {
+                sources,
+                next: std::cell::OnceCell::new(),
+            })
+        });
+        next_wave = &wave.next;
+        let first_program = copy_programs.len();
+        for source in &wave.sources {
+            let actual_source = candidate
+                .package
+                .get_part_shared(&source.part)
+                .and_then(|bytes| evaluation.sources.related_source(&source.part, bytes))
+                .cloned();
+            let header = actual_source.as_deref().filter(|_| {
                 matches!(
-                    program.source.story.kind(),
+                    source.story.kind(),
                     crate::StoryKind::Header | crate::StoryKind::Footer
                 )
-            })
-            .and_then(|storage| {
-                evaluation
-                    .sources
-                    .related_source(&program.source.part, storage)
             });
-        let previous = match header {
-            Some(source) => evaluation
-                .operation
-                .enter_paid_template_related_copy(source)?,
-            None => None,
-        };
-        let replayed = replay_program(
-            program,
-            &execution.blocks,
-            program.source,
-            0,
-            &mut candidate,
-            Some(&mut allocations),
-            &mut pending_drawings,
-            true,
-            &mut evaluation,
-        );
-        evaluation.operation.restore_template_story(previous);
-        let rendered = replayed?;
-        let source = canonical_root_base(
-            &mut candidate,
-            program.source,
-            &pending_drawings,
-            &mut evaluation,
-        )?;
-        changed |= rendered.bytes() != source.content.bytes()?;
-        if let TemplateReplay::Scoped {
-            source: produced, ..
-        } = rendered
-        {
-            let publication_part = if produced.has_paid_template_related_fields() {
-                program.field_copy_scope(&source)
-            } else {
-                None
+            let previous = match header {
+                Some(source) => evaluation
+                    .operation
+                    .enter_paid_template_related_copy(source)?,
+                None => None,
             };
-            candidate.template_publish_program_source(
-                &source,
-                produced,
-                &mut evaluation.operation,
-                &evaluation.lineage,
-                &mut evaluation.sources,
-                None,
-                publication_part,
-            )?;
-        } else {
-            evaluation.sources.invalidate_model();
-            candidate.template_publish_program(
-                &source,
-                rendered.into_publication(&mut evaluation.operation)?,
-                Some(&evaluation.operation.body_capture_work()),
-                &mut evaluation.sources,
-            )?;
+            let prepared = (|| -> NativeProducerResult<_> {
+                let mut scoped = actual_source
+                    .as_ref()
+                    .map(|actual| (&mut evaluation.operation, actual.as_ref()));
+                let program =
+                    parse_program(source, versioned, false, &mut scoped, Some(&body_capture))?;
+                if holds_scalar_beside_unpaid_field(&program, header)? {
+                    return Err(template_error(
+                        "a copied header or footer paragraph holds a scalar beside a field",
+                    )
+                    .into());
+                }
+                validate_program_numbering(
+                    &program,
+                    &program.blocks,
+                    &candidate,
+                    false,
+                    &mut scoped,
+                    Some(&body_capture),
+                )?;
+                Ok(program)
+            })();
+            evaluation.operation.restore_template_story(previous);
+            let program = prepared?;
+            if let Some(locations) = &mut evaluation.callback_locations {
+                let origin = allocations
+                    .story_origins
+                    .get(&(source.story.kind(), source.part.clone()))
+                    .ok_or_else(|| {
+                        template_error("copied callback has no allocation provenance")
+                    })?;
+                inherit_template_callback_locations(
+                    programs[*origin].source,
+                    program.source,
+                    locations,
+                )?;
+            }
+            copy_programs.push(program);
         }
-        copy_bindings.insert(key(&source), (index, bound));
+        for (index, program) in copy_programs.iter().enumerate().skip(first_program) {
+            let blocks = evaluate_program_blocks(
+                program,
+                &program.blocks,
+                &mut Vec::new(),
+                &mut evaluation,
+                true,
+                false,
+            )?;
+            let execution = ProgramExecution { blocks };
+            let bound = execution.checked_clone(&mut evaluation.operation)?;
+            let header = candidate
+                .package
+                .get_part_shared(&program.source.part)
+                .filter(|_| {
+                    matches!(
+                        program.source.story.kind(),
+                        crate::StoryKind::Header | crate::StoryKind::Footer
+                    )
+                })
+                .and_then(|storage| {
+                    evaluation
+                        .sources
+                        .related_source(&program.source.part, storage)
+                });
+            let previous = match header {
+                Some(source) => evaluation
+                    .operation
+                    .enter_paid_template_related_copy(source)?,
+                None => None,
+            };
+            let replayed = replay_program(
+                program,
+                &execution.blocks,
+                program.source,
+                0,
+                &mut candidate,
+                Some(&mut allocations.rows),
+                &mut pending_drawings,
+                true,
+                &mut evaluation,
+            );
+            evaluation.operation.restore_template_story(previous);
+            let rendered = replayed?;
+            let source = canonical_root_base(
+                &mut candidate,
+                program.source,
+                &pending_drawings,
+                &mut evaluation,
+            )?;
+            changed |= rendered.bytes() != source.content.bytes()?;
+            if let TemplateReplay::Scoped {
+                source: produced, ..
+            } = rendered
+            {
+                let publication_part = if produced.has_paid_template_related_fields() {
+                    program.field_copy_scope(&source)
+                } else {
+                    None
+                };
+                candidate.template_publish_program_source(
+                    &source,
+                    produced,
+                    &mut evaluation.operation,
+                    &evaluation.lineage,
+                    &mut evaluation.sources,
+                    None,
+                    publication_part,
+                )?;
+            } else {
+                evaluation.sources.invalidate_model();
+                candidate.template_publish_program(
+                    &source,
+                    rendered.into_publication(&mut evaluation.operation)?,
+                    Some(&evaluation.operation.body_capture_work()),
+                    &mut evaluation.sources,
+                )?;
+            }
+            copy_bindings.insert(key(&source), (index, bound));
+            staged_notes.extend(drain_template_allocations(
+                &mut candidate,
+                &programs,
+                &mut bindings,
+                &mut pending_drawings,
+                &mut evaluation,
+                &mut allocations,
+            )?);
+        }
     }
-    evaluation.formatter = formatter;
+    for (source, rendered) in staged_notes {
+        let source =
+            canonical_root_base(&mut candidate, &source, &pending_drawings, &mut evaluation)?;
+        changed |= rendered.bytes() != source.content.bytes()?;
+        match rendered {
+            TemplateReplay::Scoped {
+                source: produced, ..
+            } => {
+                candidate.template_publish_program_source(
+                    &source,
+                    produced,
+                    &mut evaluation.operation,
+                    &evaluation.lineage,
+                    &mut evaluation.sources,
+                    None,
+                    None,
+                )?;
+            }
+            rendered => {
+                evaluation.sources.invalidate_model();
+                candidate.template_publish_program(
+                    &source,
+                    rendered.into_publication(&mut evaluation.operation)?,
+                    Some(&evaluation.operation.body_capture_work()),
+                    &mut evaluation.sources,
+                )?;
+            }
+        }
+    }
+    if evaluation
+        .note_routing
+        .as_ref()
+        .is_some_and(|routing| !routing.pending.is_empty())
+    {
+        return Err(
+            template_error("a template note allocation has no physical owner binding").into(),
+        );
+    }
     let expanded = candidate.template_programs_scoped(
         &mut evaluation.operation,
         &evaluation.lineage,
@@ -5286,8 +6738,37 @@ fn render_grammar_with_producer_outcome(
         .into_iter()
         .map(|(id, _)| id)
         .collect::<HashSet<_>>();
-    for mut current in expanded {
-        let (program, mut execution, original_owner) = match bindings.remove(&key(&current)) {
+    #[cfg(test)]
+    if F339_REMOVE_LATE_FORMATTER_LOCATION.replace(false) {
+        let late = expanded
+            .iter()
+            .find(|owner| owner.story.kind() == crate::StoryKind::Footer)
+            .expect("diagnostic contains one actual Footer owner");
+        let (origin, _) = bindings
+            .get(&key(late))
+            .expect("actual Footer execution is present");
+        let [item] = programs[*origin].source.items.as_slice() else {
+            panic!("diagnostic Footer contains one physical paragraph");
+        };
+        assert!(
+            evaluation
+                .callback_locations
+                .as_mut()
+                .unwrap()
+                .remove(&item.location)
+                .is_some()
+        );
+    }
+    let mut prepared = Vec::new();
+    prepared
+        .try_reserve_exact(expanded.len())
+        .map_err(|error| {
+            template_error(&format!(
+                "could not reserve expanded template formatter owners: {error}"
+            ))
+        })?;
+    for current in expanded {
+        let (program, execution, original_owner) = match bindings.remove(&key(&current)) {
             Some((origin, execution)) => (&programs[origin], execution, true),
             None => {
                 let (index, execution) = copy_bindings.remove(&key(&current)).ok_or_else(|| {
@@ -5296,6 +6777,19 @@ fn render_grammar_with_producer_outcome(
                 (&copy_programs[index], execution, false)
             }
         };
+        check_template_formatter_binding(
+            program,
+            &execution.blocks,
+            &current,
+            evaluation.callback_locations.as_ref(),
+        )?;
+        prepared.push((current, program, execution, original_owner));
+    }
+    if !bindings.is_empty() || !copy_bindings.is_empty() {
+        return Err(template_error("prepared template owner disappeared").into());
+    }
+    evaluation.formatter = formatter;
+    for (mut current, program, mut execution, original_owner) in prepared {
         let mut position = 0;
         format_program_execution(
             program,
@@ -5465,14 +6959,12 @@ fn render_grammar_with_producer_outcome(
             }
         }
     }
-    if !bindings.is_empty() || !copy_bindings.is_empty() {
-        return Err(template_error("prepared template owner disappeared").into());
-    }
     // Replaced parts and unnamed copies retain their existing removal rule.
     // Other unnamed related parts are removed only when they hold template syntax.
-    let mut unnamed = copy_parts
+    let mut unnamed = allocations
+        .story_rows
         .iter()
-        .chain(&copied_stories)
+        .chain(&allocations.copied_stories)
         .filter(|story| !named.contains(*story))
         .map(|(_, part)| part.clone())
         .collect::<Vec<_>>();
@@ -7822,6 +9314,7 @@ fn scoped_template_imported_note_keeps_actual_published_source_for_next_reader()
         occurrence: 0,
         callback_locations: None,
         identity_state: None,
+        note_routing: None,
         formatter: None,
     };
     let programs = candidate
@@ -7857,6 +9350,7 @@ fn scoped_template_imported_note_keeps_actual_published_source_for_next_reader()
             &mut allocations,
             &mut HashSet::new(),
             &mut evaluation,
+            None,
             None,
             None,
         )
@@ -8326,6 +9820,7 @@ pub(crate) fn f382_import_repeated_comment_fixture(
         occurrence: 0,
         callback_locations: None,
         identity_state: None,
+        note_routing: None,
         formatter: None,
     };
     let programs = candidate
@@ -8374,6 +9869,7 @@ pub(crate) fn f382_import_repeated_comment_fixture(
             &mut copied_stories,
             &mut pending_drawings,
             &mut evaluation,
+            None,
             None,
             None,
         )
@@ -8481,6 +9977,7 @@ pub(crate) fn f381_repeated_modern_source_control(
         occurrence: 0,
         callback_locations: None,
         identity_state: None,
+        note_routing: None,
         formatter: None,
     };
     let body = programs
@@ -8536,6 +10033,7 @@ pub(crate) fn f381_repeated_modern_source_control(
                 &mut allocations,
                 &mut pending_drawings,
                 &mut evaluation,
+                None,
                 None,
                 None,
             )
@@ -8759,6 +10257,7 @@ pub(crate) fn f378_publish_repeated_selected_story_fixture(
         occurrence: 0,
         callback_locations: None,
         identity_state: None,
+        note_routing: None,
         formatter: None,
     };
     let body = programs
@@ -8830,6 +10329,7 @@ pub(crate) fn f378_publish_repeated_selected_story_fixture(
             &mut allocations,
             &mut pending_drawings,
             &mut evaluation,
+            None,
             None,
             None,
         )
@@ -9170,6 +10670,7 @@ fn f393_replay_r1_case(count: usize, observe: bool) -> (Vec<u8>, F393ReplayCarri
         occurrence: 0,
         callback_locations: None,
         identity_state: None,
+        note_routing: None,
         formatter: None,
     };
     let programs = candidate.template_programs_scoped(
@@ -9228,6 +10729,7 @@ fn f393_replay_r1_case(count: usize, observe: bool) -> (Vec<u8>, F393ReplayCarri
         &mut Vec::new(),
         &mut evaluation,
         true,
+        false,
     );
     eprintln!(
         "F393 R1 count={count} observe={observe} evaluate_ok={}",
@@ -10053,6 +11555,7 @@ fn replay_actual_child_overlap_refuses_before_publication() {
         occurrence: 0,
         callback_locations: None,
         identity_state: None,
+        note_routing: None,
         formatter: None,
     };
     let programs = candidate
@@ -10094,6 +11597,7 @@ fn replay_actual_child_overlap_refuses_before_publication() {
         &mut Vec::new(),
         &mut evaluation,
         true,
+        false,
     )
     .unwrap();
     let mut corrupt = body.clone();
@@ -10705,6 +12209,7 @@ fn f380_projected_header_factory_keeps_actual_arcs_and_resolved_wires() {
             occurrence: 0,
             callback_locations: None,
             identity_state: None,
+            note_routing: None,
             formatter: None,
         };
         let originals = working
@@ -11103,6 +12608,7 @@ fn f380_empty_suffix_copy_feeds_later_same_operation_factory() {
         occurrence: 0,
         callback_locations: None,
         identity_state: None,
+        note_routing: None,
         formatter: None,
     };
     let originals = working
@@ -11230,6 +12736,7 @@ fn f380_empty_suffix_copy_feeds_later_same_operation_factory() {
             &mut allocations,
             &mut pending_drawings,
             &mut evaluation,
+            None,
             None,
             None,
         );
@@ -12015,6 +13522,7 @@ fn related_template_next_reader_retains_only_the_actual_installed_source() {
             occurrence: 0,
             callback_locations: None,
             identity_state: None,
+            note_routing: None,
             formatter: None,
         };
         let mut blocks = evaluate_program_blocks(
@@ -12023,6 +13531,7 @@ fn related_template_next_reader_retains_only_the_actual_installed_source() {
             &mut Vec::new(),
             &mut evaluation,
             true,
+            false,
         )
         .unwrap();
         let mut position = 0;
@@ -12469,6 +13978,7 @@ fn q3312_selected_comment_pair_replays_through_actual_source_and_bytes_factories
             occurrence: 0,
             callback_locations: None,
             identity_state: None,
+            note_routing: None,
             formatter: None,
         };
         if let Some(other) = &other_original {
@@ -12480,6 +13990,7 @@ fn q3312_selected_comment_pair_replays_through_actual_source_and_bytes_factories
             &mut Vec::new(),
             &mut evaluation,
             true,
+            false,
         )
         .unwrap();
         let _late_fault_guard = match case {
@@ -12839,6 +14350,7 @@ fn fx338_collector_tracks_roots_sticky_conflicts_and_skips_non_physical_textbox_
                 story: StoryId::new(kind, part, index),
                 part: part.to_owned(),
                 ranges: std::iter::once(0..raw.len()).collect(),
+                alias_slots: Vec::new(),
                 content: TemplateInventoryBytes::Unscoped(raw.to_vec()),
                 original_main: None,
                 scope: BTreeMap::new(),
@@ -13285,4 +14797,305 @@ fn fx362_growing_physical_owners_and_note_identities_reuse_current_main() {
             ids
         );
     }
+}
+
+#[cfg(test)]
+#[test]
+fn f339_preflights_late_footer_before_delivering_earlier_body_callback() {
+    let mut seed = Document::new();
+    seed.add_paragraph("{{ title }}");
+    seed.set_footer("{{ footer }}");
+    let bytes = seed.to_bytes().unwrap();
+    let data = serde_json::json!({"title": "visible body", "footer": "visible footer"});
+
+    let mut control = Document::from_bytes(&bytes).unwrap();
+    let mut delivered = Vec::new();
+    assert_eq!(
+        control
+            .render_template_with_formatter(&data, &mut |context, _| {
+                delivered.push((context.location.story().kind(), context.path.to_owned()));
+                Ok(())
+            })
+            .unwrap(),
+        2,
+    );
+    assert_eq!(
+        delivered,
+        [
+            (crate::StoryKind::Body, "title".to_owned()),
+            (crate::StoryKind::Footer, "footer".to_owned()),
+        ]
+    );
+
+    let mut candidate = Document::from_bytes(&bytes).unwrap();
+    let before = candidate.to_bytes().unwrap();
+    delivered.clear();
+    F339_REMOVE_LATE_FORMATTER_LOCATION.set(true);
+    let error = candidate
+        .render_template_with_formatter(&data, &mut |context, _| {
+            delivered.push((context.location.story().kind(), context.path.to_owned()));
+            Ok(())
+        })
+        .unwrap_err();
+    assert!(
+        error
+            .to_string()
+            .contains("expanded template has no original scalar formatter location")
+    );
+    assert!(!F339_REMOVE_LATE_FORMATTER_LOCATION.get());
+    assert!(delivered.is_empty());
+    assert_eq!(candidate.to_bytes().unwrap(), before);
+}
+
+#[cfg(test)]
+#[test]
+fn f339_measures_tight_cycle_work_in_the_actual_note_imports() {
+    use std::io::Cursor;
+
+    let mut seed = Document::new();
+    assert_eq!(seed.add_footnote("Graph A"), 2);
+    assert_eq!(seed.add_footnote("Graph B"), 3);
+    assert_eq!(seed.add_footnote("Exit {{ item }}"), 4);
+    seed.add_paragraph("{% for item in items %}");
+    seed.add_paragraph("Body").add_footnote_ref(2);
+    seed.add_paragraph("{% endfor %}");
+    let mut package =
+        oxml_opc::OpcPackage::from_reader(Cursor::new(seed.to_bytes().unwrap())).unwrap();
+    let main = "/word/document.xml";
+    let relation = package
+        .get_part_rels(main)
+        .unwrap()
+        .items
+        .iter()
+        .find(|relation| relation.rel_type == oxml_opc::relationship::rel_types::FOOTNOTES)
+        .unwrap();
+    let note_part = oxml_opc::OpcPackage::resolve_rel_target(main, &relation.target);
+    let mut xml = std::str::from_utf8(package.get_part(&note_part).unwrap())
+        .unwrap()
+        .to_owned();
+    for (label, extra) in [
+        (
+            "Graph A",
+            r#"<w:r><w:footnoteReference w:id="3"/></w:r><w:r><w:footnoteReference w:id="4"/></w:r>"#,
+        ),
+        ("Graph B", r#"<w:r><w:footnoteReference w:id="2"/></w:r>"#),
+    ] {
+        let needle = format!(">{label}</w:t></w:r>");
+        assert_eq!(xml.matches(&needle).count(), 1);
+        xml = xml.replacen(&needle, &format!("{needle}{extra}"), 1);
+    }
+    package.set_part(&note_part, xml.into_bytes());
+    let mut input = Cursor::new(Vec::new());
+    package.write_to(&mut input).unwrap();
+    let mut document = Document::from_bytes(&input.into_inner()).unwrap();
+    F339_NOTE_GRAPH_WORK.with(|slot| {
+        assert!(
+            slot.replace(Some(TemplateNoteGraphWork::default()))
+                .is_none()
+        );
+    });
+    let status = document.render_template_versioned(&serde_json::json!({"items":["one","two"]}), 1);
+    let work = F339_NOTE_GRAPH_WORK.with(|slot| slot.take()).unwrap();
+    assert_eq!(status.unwrap(), 3);
+    let reopened = Document::from_bytes(&document.to_bytes().unwrap()).unwrap();
+    let notes = reopened.footnotes();
+    assert_eq!(notes.len(), 9);
+    for (id, expected) in [(4, "Exit"), (7, "Exit one"), (10, "Exit two")] {
+        assert_eq!(
+            notes.iter().find(|(seen, _)| *seen == id).unwrap().1.trim(),
+            expected
+        );
+    }
+
+    // Three exact positive graph searches for the original owners, followed
+    // by the same size graph for each of two actual imports.
+    eprintln!("F339 actual route work {work:?}");
+    assert_eq!(work.searches, 9);
+    assert_eq!(work.distance_slot_reads, 156);
+    assert_eq!(work.maximum_vertices, 4);
+    assert_eq!(work.maximum_edges, 4);
+    assert_eq!(work.settled, 30);
+    assert_eq!(work.incoming_edges, 30);
+    assert_eq!(work.candidate_routes, 18);
+    assert_eq!(work.reachability_pops, 27);
+    assert_eq!(work.blocked_path_revisits, 3);
+    assert_eq!(work.maximum_frontier, 2);
+    // Count the actual directed and reverse vector capacities, in elements.
+    assert!(work.maximum_adjacency_slots >= 2 * work.maximum_edges);
+    assert!(work.maximum_distance_slots >= work.maximum_vertices);
+    assert!(work.maximum_frontier_slots >= work.maximum_frontier);
+    assert!(work.maximum_sets_slots >= 3 * work.maximum_vertices);
+}
+
+#[cfg(test)]
+#[test]
+fn f339_rejects_dropped_actual_related_scope_before_callbacks() {
+    use oxml_opc::{OpcPackage, relationship::rel_types};
+    use std::io::Cursor;
+    const MAIN: &str = "/word/document.xml";
+    let mut seed = Document::new();
+    seed.add_paragraph("Seed");
+    seed.set_header("HEADER-SEED");
+    assert_eq!(seed.add_footnote("{{ item }}"), 2);
+    let mut package = OpcPackage::from_reader(Cursor::new(seed.to_bytes().unwrap())).unwrap();
+    let relationships = package.get_part_rels(MAIN).unwrap();
+    let relation = relationships.get_by_type(rel_types::HEADER).unwrap();
+    let header = OpcPackage::resolve_rel_target(MAIN, &relation.target);
+    let main = std::str::from_utf8(package.get_part(MAIN).unwrap()).unwrap();
+    let opening = main.find("<w:body>").unwrap() + "<w:body>".len();
+    let closing = main.find("</w:body>").unwrap();
+    let section = &main[main.rfind("<w:sectPr").unwrap()..closing];
+    let main = format!(
+        concat!(
+            "{}<w:p><w:r><w:t>{{{{ title }}}}</w:t></w:r></w:p>",
+            "<w:p><w:r><w:t>{{% for entry in entries %}}</w:t></w:r></w:p>",
+            r#"<w:p><w:bookmarkStart w:id="3" w:name="Loop"/><w:r><w:t>Body</w:t></w:r><w:bookmarkEnd w:id="3"/></w:p>"#,
+            "<w:p><w:pPr>{}</w:pPr></w:p>",
+            "<w:p><w:r><w:t>{{% endfor %}}</w:t></w:r></w:p><w:sectPr/>{}"
+        ),
+        &main[..opening],
+        section,
+        &main[closing..]
+    );
+    package.set_part(MAIN, main.into_bytes());
+    let raw = std::str::from_utf8(package.get_part(&header).unwrap()).unwrap();
+    let marker = "<w:r><w:t>HEADER-SEED</w:t></w:r>";
+    assert_eq!(raw.matches(marker).count(), 1);
+    let raw = raw.replacen(marker, concat!(
+        r#"<w:fldSimple w:instr=" REF Loop \h "><w:r><w:t>Reference result</w:t></w:r></w:fldSimple>"#,
+        "</w:p><w:p><w:r><w:t>{% for item in header_items %}</w:t></w:r>",
+        r#"</w:p><w:p><w:r><w:footnoteReference w:id="2"/></w:r>"#,
+        "</w:p><w:p><w:r><w:t>{% endfor %}</w:t></w:r>"
+    ), 1);
+    package.set_part(&header, raw.into_bytes());
+    let mut input = Cursor::new(Vec::new());
+    package.write_to(&mut input).unwrap();
+    let input = input.into_inner();
+    let data = serde_json::json!({"title":"Visible body","entries":["a","b"],"header_items":["H"]});
+    let mut document = Document::from_bytes(&input).unwrap();
+    let before = document.to_bytes().unwrap();
+    let mut delivered = Vec::new();
+    F339_DROP_REACHED_RELATED_SOURCE.set(true);
+    let error = document
+        .render_template_with_formatter(&data, &mut |context, value| {
+            delivered.push((
+                context.occurrence,
+                context.location.clone(),
+                value.text.clone(),
+            ));
+            Ok(())
+        })
+        .unwrap_err();
+    assert!(
+        error
+            .to_string()
+            .contains("selected related note dependency has no checked grammar owner")
+    );
+    assert!(!F339_DROP_REACHED_RELATED_SOURCE.get());
+    assert!(delivered.is_empty());
+    assert_eq!(document.to_bytes().unwrap(), before);
+    assert_eq!(
+        document
+            .render_template_with_formatter(&data, &mut |context, value| {
+                delivered.push((
+                    context.occurrence,
+                    context.location.clone(),
+                    value.text.clone(),
+                ));
+                Ok(())
+            })
+            .unwrap(),
+        7
+    );
+    assert_eq!(
+        delivered
+            .iter()
+            .map(|(index, place, value)| (*index, place.story().kind(), value.as_str()))
+            .collect::<Vec<_>>(),
+        [
+            (0, crate::StoryKind::Body, "Visible body"),
+            (1, crate::StoryKind::Footnote, ""),
+            (2, crate::StoryKind::Footnote, ""),
+            (3, crate::StoryKind::Footnote, ""),
+            (4, crate::StoryKind::Footnote, "H"),
+            (5, crate::StoryKind::Footnote, "H"),
+            (6, crate::StoryKind::Footnote, "H"),
+        ]
+    );
+    let reopened = Document::from_bytes(&document.to_bytes().unwrap()).unwrap();
+    assert_eq!(reopened.footnotes().len(), 6);
+}
+
+#[cfg(test)]
+#[test]
+fn f339_earlier_active_path_precedes_later_unselected_note_observation() {
+    let mut seed = Document::new();
+    let note = seed.add_footnote("Note {{ title }}");
+    seed.add_paragraph("{{ title }}");
+    seed.add_paragraph("{% if include_note %}");
+    let mut later = seed.add_paragraph(&format!("Later scoped paragraph {}", "p".repeat(8192)));
+    later.add_footnote_ref(note);
+    drop(later);
+    seed.add_paragraph("{% endif %}");
+    let input = seed.to_bytes().unwrap();
+    let mut document = Document::from_bytes(&input).unwrap();
+    let before = document.to_bytes().unwrap();
+    let mut callbacks = Vec::new();
+    F339_NOTE_IDENTITY_READS.set(0);
+    F339_RAW_NOTE_SCANS.set(0);
+    let error = document
+        .render_template_with_formatter(
+            &serde_json::json!({"include_note":false}),
+            &mut |context, value| {
+                callbacks.push((
+                    context.occurrence,
+                    context.location.story().kind(),
+                    value.text.clone(),
+                ));
+                Ok(())
+            },
+        )
+        .unwrap_err();
+    assert!(
+        error.to_string().contains("missing template path"),
+        "{error}"
+    );
+    assert_eq!(F339_NOTE_IDENTITY_READS.get(), 0);
+    assert_eq!(F339_RAW_NOTE_SCANS.get(), 0);
+    assert!(callbacks.is_empty());
+    assert_eq!(document.to_bytes().unwrap(), before);
+
+    assert_eq!(
+        document
+            .render_template_with_formatter(
+                &serde_json::json!({"title":"Visible","include_note":false}),
+                &mut |context, value| {
+                    callbacks.push((
+                        context.occurrence,
+                        context.location.story().kind(),
+                        value.text.clone(),
+                    ));
+                    Ok(())
+                }
+            )
+            .unwrap(),
+        2
+    );
+    assert!(F339_NOTE_IDENTITY_READS.get() > 0);
+    assert_eq!(F339_RAW_NOTE_SCANS.get(), 1);
+    assert_eq!(
+        callbacks,
+        [
+            (0, crate::StoryKind::Body, "Visible".to_owned()),
+            (1, crate::StoryKind::Footnote, "Visible".to_owned())
+        ]
+    );
+    let reopened = Document::from_bytes(&document.to_bytes().unwrap()).unwrap();
+    assert_eq!(reopened.footnotes(), [(note, " Note Visible".to_owned())]);
+    assert!(
+        !reopened
+            .part_xml("/word/document.xml")
+            .unwrap()
+            .contains("Later scoped paragraph")
+    );
 }

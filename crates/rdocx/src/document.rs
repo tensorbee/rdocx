@@ -1943,6 +1943,7 @@ impl DocumentFragment {
             None,
             None,
             None,
+            None,
         )
         .map_err(NativeProducerFailure::into_ordinary)?;
         package_authoritative_body_fragment(
@@ -28083,11 +28084,21 @@ fn prepare_template_source_programs_in(
         {
             continue;
         }
+        let mut alias_slots = Vec::new();
         let paired = if owner.kind == StoryKind::TextBox {
-            paired_scoped_ranges(&source.xml, owner, &owner.full, None)?
+            paired_scoped_ranges(
+                &source.xml,
+                owner,
+                &owner.full,
+                None,
+                Some(&mut alias_slots),
+            )?
         } else {
             None
         };
+        // Pairing builds rows in structural order. Sort after pairing so
+        // note routing can find each primary range without scanning all rows.
+        alias_slots.sort_by_key(|(primary, _)| (primary.start, primary.end));
         let mut ranges = vec![owner.full.clone()];
         for range in paired
             .into_iter()
@@ -28102,6 +28113,7 @@ fn prepare_template_source_programs_in(
             story: qualified[index].0.clone(),
             part: source.part_name.clone(),
             ranges,
+            alias_slots,
             content: template_inventory_range(source, owner.full.clone(), qualified_parent)?,
             original_main: None,
             scope: scopes[&owner.full.start].clone(),
@@ -28136,6 +28148,7 @@ fn prepare_template_source_programs_in(
                     story: qualified[index].0.clone(),
                     part: source.part_name.clone(),
                     ranges: vec![item.full.clone()],
+                    alias_slots: Vec::new(),
                     content: template_inventory_range(source, item.full.clone(), qualified_parent)?,
                     original_main: None,
                     scope: item_scopes[&item.full.start].clone(),
@@ -28353,6 +28366,7 @@ fn prepare_template_source_programs_in(
                     story: story.clone(),
                     part: source.part_name.clone(),
                     ranges: vec![item.full.clone()],
+                    alias_slots: Vec::new(),
                     content: template_inventory_range(source, item.full.clone(), qualified_parent)?,
                     original_main: None,
                     scope: item_scopes[&item.full.start].clone(),
@@ -28589,6 +28603,7 @@ fn paired_scoped_ranges(
     owner: &StoryOwnerSpan,
     span: &Range<usize>,
     mut operation: Option<&mut rdocx_oxml::document::ScopedWordOperation<'_>>,
+    mut alias_slots: Option<&mut crate::template::TemplateAliasSlots>,
 ) -> NativeProducerResult<Option<Vec<Range<usize>>>> {
     let copies = scoped_alternate_text_box_copies(xml)?;
     let selected = copies
@@ -28635,6 +28650,28 @@ fn paired_scoped_ranges(
         .map(|(path, _)| path.clone())
         .ok_or_else(|| Error::Other("selected paired content has no structural slot".into()))?;
     let mut ranges = Vec::new();
+    // The existing checked projection already owns every structural item
+    // range. Keep the corresponding ranges only for alias reference routing.
+    if !branches
+        .values()
+        .flatten()
+        .any(|copy| crate::template::template_note_tokens_present(&xml[copy.range.clone()]))
+    {
+        alias_slots = None;
+    }
+    if let Some(slots) = alias_slots.as_deref_mut() {
+        slots
+            .try_reserve_exact(baseline[selected_slot].slots.len())
+            .map_err(|error| {
+                Error::Other(format!("paired template note-slot inventory: {error}"))
+            })?;
+        slots.extend(
+            baseline[selected_slot]
+                .slots
+                .iter()
+                .map(|(_, primary)| (primary.clone(), Vec::new())),
+        );
+    }
     for branch in branches.values() {
         if branch.len() != baseline.len() {
             return Err(
@@ -28669,6 +28706,28 @@ fn paired_scoped_ranges(
             .find(|(actual_path, _)| actual_path == &path)
             .map(|(_, range)| range.clone())
             .ok_or_else(|| Error::Other("paired content structural slot is absent".into()))?;
+        if let Some(slots) = alias_slots.as_deref_mut() {
+            let primary = &baseline[selected_slot].slots;
+            let actual = &projections[selected_slot].slots;
+            if primary.len() != actual.len() {
+                return Err(Error::Other("paired template note-slot count changed".into()).into());
+            }
+            for (((path, origin), (actual_path, alternate)), (_, copies)) in
+                primary.iter().zip(actual).zip(slots.iter_mut())
+            {
+                if path != actual_path {
+                    return Err(
+                        Error::Other("paired template note-slot path changed".into()).into(),
+                    );
+                }
+                if origin != alternate {
+                    copies.try_reserve(1).map_err(|error| {
+                        Error::Other(format!("paired template note-slot inventory: {error}"))
+                    })?;
+                    copies.push(alternate.clone());
+                }
+            }
+        }
         ranges.push(range);
     }
     ranges.sort_by_key(|range| range.start);
@@ -28733,7 +28792,7 @@ pub(crate) fn template_text_box_ranges(
     let mut ranges = Vec::new();
     for owner in selected {
         ranges.push(owner.full.clone());
-        if let Some(paired) = paired_scoped_ranges(xml, owner, &owner.full, None)
+        if let Some(paired) = paired_scoped_ranges(xml, owner, &owner.full, None, None)
             .map_err(NativeProducerFailure::into_ordinary)?
         {
             ranges.extend(paired);
@@ -28773,7 +28832,7 @@ fn paired_scoped_edits(
         literal_input,
         count,
     } = *replacement;
-    let Some(ranges) = paired_scoped_ranges(xml, owner, span, Some(operation))? else {
+    let Some(ranges) = paired_scoped_ranges(xml, owner, span, Some(operation), None)? else {
         return Ok(None);
     };
     let mut edits = Vec::new();
@@ -28873,7 +28932,10 @@ fn owner_kind(local_name: &[u8]) -> Option<StoryKind> {
     }
 }
 
-fn editable_note_owner(reader: &NsReader<&[u8]>, element: &BytesStart<'_>) -> Result<bool> {
+fn editable_note_owner_id(
+    reader: &NsReader<&[u8]>,
+    element: &BytesStart<'_>,
+) -> Result<Option<i32>> {
     let mut id = None;
     let mut separator = false;
     let mut normal_type = true;
@@ -28909,7 +28971,42 @@ fn editable_note_owner(reader: &NsReader<&[u8]>, element: &BytesStart<'_>) -> Re
             _ => {}
         }
     }
-    Ok(!separator && id.is_some_and(|id| normal_type || id > 0))
+    Ok(id.filter(|id| !separator && (normal_type || *id > 0)))
+}
+
+/// Observe the existing prepared note opening without creating a closed fragment or
+/// consuming the later normalized writer's identity read.
+pub(crate) fn template_prepared_note_id(program: &crate::template::TemplateProgram) -> Result<i32> {
+    let local: &[u8] = match program.story.kind() {
+        StoryKind::Footnote => b"footnote",
+        StoryKind::Endnote => b"endnote",
+        _ => {
+            return Err(Error::Other(
+                "template note inventory has a non-note owner".into(),
+            ));
+        }
+    };
+    let mut reader = NsReader::from_reader(program.content.bytes()?);
+    seed_template_comment_namespaces(reader.resolver_mut(), &program.scope)?;
+    let element = match reader
+        .read_event()
+        .map_err(|error| Error::Other(format!("prepared template note opening failed: {error}")))?
+    {
+        Event::Start(element) | Event::Empty(element) => element,
+        _ => {
+            return Err(Error::Other(
+                "prepared template note opening is missing".into(),
+            ));
+        }
+    };
+    let (namespace, name) = reader.resolver().resolve_element(element.name());
+    if !word_element(&namespace) || name.as_ref() != local {
+        return Err(Error::Other(
+            "prepared template note owner has changed kind".into(),
+        ));
+    }
+    editable_note_owner_id(&reader, &element)?
+        .ok_or_else(|| Error::Other("prepared template note has no normal note identity".into()))
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -29336,7 +29433,7 @@ pub(crate) fn scan_story_owners(
                         .flatten();
                     if matches!(candidate, Some(StoryKind::Footnote | StoryKind::Endnote))
                         && !include_special
-                        && !editable_note_owner(&reader, &element)?
+                        && editable_note_owner_id(&reader, &element)?.is_none()
                     {
                         candidate = None;
                         opaque = true;
@@ -29387,7 +29484,7 @@ pub(crate) fn scan_story_owners(
                         })
                         && (!matches!(kind, StoryKind::Footnote | StoryKind::Endnote)
                             || include_special
-                            || editable_note_owner(&reader, &element)?)
+                            || editable_note_owner_id(&reader, &element)?.is_some())
                     {
                         owners.push(StoryOwnerSpan {
                             kind,
@@ -52450,7 +52547,7 @@ impl Document {
                     .windows(b"AlternateContent".len())
                     .any(|window| window == b"AlternateContent") =>
             {
-                paired_scoped_ranges(&source_xml, owner, &item_range, None)
+                paired_scoped_ranges(&source_xml, owner, &item_range, None, None)
                     .map_err(NativeProducerFailure::into_ordinary)?
             }
             _ => None,
@@ -69440,45 +69537,80 @@ impl Document {
         }
         for story in self.related_story_sources()? {
             if story.root_kind != StoryKind::Comment {
-                let bytes = self
-                    .package
-                    .get_part_shared(&story.part_name)
-                    .expect("actual related package part");
-                if let Some(source) = writer.take_related_source(&story.part_name, bytes)? {
-                    let actual = StorySource {
-                        root_kind: story.root_kind,
-                        part_name: story.part_name.clone(),
-                        xml: StorySourceBytes::Plain(Cow::Borrowed(source.as_bytes())),
-                    };
-                    let previous =
-                        if matches!(story.root_kind, StoryKind::Header | StoryKind::Footer) {
-                            writer.operation.enter_paid_template_related_copy(&source)?
-                        } else {
-                            None
-                        };
-                    let programs = prepare_template_source_programs_in(
-                        &actual,
-                        Some((writer.operation, &source)),
-                        None,
-                    );
-                    writer.operation.restore_template_story(previous);
-                    roots.extend(programs?);
-                    writer
-                        .sources
-                        .put_related_source(&story.part_name, bytes, source);
-                } else {
-                    roots.extend(prepare_template_source_programs(&story)?);
-                }
+                roots.extend(self.template_related_story_programs(story, &mut writer)?);
             }
         }
         capture.check_refusal()?;
         Ok(roots)
     }
 
+    fn template_related_story_programs(
+        &self,
+        story: StorySource<'_>,
+        writer: &mut TemplateMainWriter<'_, '_>,
+    ) -> NativeProducerResult<Vec<crate::template::TemplateProgram>> {
+        let bytes = self
+            .package
+            .get_part_shared(&story.part_name)
+            .expect("actual related package part");
+        let Some(source) = writer.take_related_source(&story.part_name, bytes)? else {
+            return Ok(prepare_template_source_programs(&story)?);
+        };
+        let actual = StorySource {
+            root_kind: story.root_kind,
+            part_name: story.part_name.clone(),
+            xml: StorySourceBytes::Plain(Cow::Borrowed(source.as_bytes())),
+        };
+        let previous = if matches!(story.root_kind, StoryKind::Header | StoryKind::Footer) {
+            writer.operation.enter_paid_template_related_copy(&source)?
+        } else {
+            None
+        };
+        let programs =
+            prepare_template_source_programs_in(&actual, Some((writer.operation, &source)), None);
+        writer.operation.restore_template_story(previous);
+        writer
+            .sources
+            .put_related_source(&story.part_name, bytes, source);
+        programs
+    }
+
+    pub(crate) fn template_selected_related_programs_scoped(
+        &self,
+        pending: &HashSet<(StoryKind, String)>,
+        writer: &mut TemplateMainWriter<'_, '_>,
+    ) -> NativeProducerResult<Vec<crate::template::TemplateProgram>> {
+        let capture = writer.operation.body_capture_work();
+        let mut programs = Vec::new();
+        for (root_kind, part_name) in self.related_story_source_parts()? {
+            if !pending.contains(&(root_kind, part_name.clone())) {
+                continue;
+            }
+            let xml = StorySourceBytes::Plain(Cow::Borrowed(
+                self.package
+                    .get_part(&part_name)
+                    .expect("actual selected related package part"),
+            ));
+            programs.extend(self.template_related_story_programs(
+                StorySource {
+                    root_kind,
+                    part_name,
+                    xml,
+                },
+                writer,
+            )?);
+        }
+        capture.check_refusal()?;
+        Ok(programs)
+    }
+
     pub(crate) fn template_note_identities(
         &self,
         mut template: Option<&mut TemplateMainWriter<'_, '_>>,
     ) -> NativeProducerResult<Vec<(StoryKind, String, i32, usize)>> {
+        #[cfg(test)]
+        crate::template::F339_NOTE_IDENTITY_READS
+            .set(crate::template::F339_NOTE_IDENTITY_READS.get() + 1);
         let stories = if let Some(writer) = template.as_deref_mut() {
             let capture = writer.operation.body_capture_work();
             // Structural replay consumes the normalized main Source installed
@@ -70163,6 +70295,7 @@ impl Document {
         evaluation: &mut crate::template::TemplateEvaluation<'_, '_>,
         comment_selection: Option<crate::template::TemplateCommentSelection<'_>>,
         related: Option<TemplateCopyScope<'_>>,
+        mut note_trace: Option<&mut crate::field::FragmentTemplateNotes>,
     ) -> NativeProducerResult<crate::template::TemplateProgram> {
         let capture = evaluation.operation.body_capture_work();
         let part = &source.part;
@@ -70278,6 +70411,7 @@ impl Document {
                 comment_selection.map(|selection| (fragment.package.as_slice(), selection)),
                 Some(&capture),
                 related,
+                note_trace.as_deref_mut(),
             )?;
             if let Some(source) = source {
                 let source = package_authoritative_body_source(
@@ -70322,6 +70456,7 @@ impl Document {
                 comment_selection.map(|selection| (fragment.package.as_slice(), selection)),
                 Some(&capture),
                 None,
+                note_trace,
             )?;
             (
                 crate::field::FragmentXml::Owned(package_authoritative_body_fragment_in(
@@ -143863,7 +143998,7 @@ fn document_note_ids(package: &OpcPackage, relationship_type: &str, local: &[u8]
                     && depth == 1
                     && word_element(&namespace)
                     && element.local_name().as_ref() == local
-                    && editable_note_owner(&reader, element).unwrap_or(false)
+                    && editable_note_owner_id(&reader, element).is_ok_and(|id| id.is_some())
                 {
                     for attribute in element.attributes().flatten() {
                         let (namespace, name) = reader.resolver().resolve_attribute(attribute.key);
