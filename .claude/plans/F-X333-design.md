@@ -802,3 +802,37 @@ Check stale and detached offers, the actual first copy reservation, and
 the already qualified note and error propagation controls. Reconcile
 the implementation with the integrated F-X346 readers and preserve
 both their Form handling and all earlier F-X333 acceptance rows.
+
+### Approved scope for the remaining acceptance rows
+
+On 2026-12-14 the user approved extending the existing reader joins
+to keep every A1-A21 case in F-X333. The direct Header proof and
+the installed note proof remain the starting point. All original
+cases, including their results, rollback, field operands, package
+ownership and formatter locations, remain required.
+
+The original relationship-selected Header or Footer part supplies
+the exact installed package and Source pair. The existing recursive
+owner inventory supplies the actual paragraph interval and inherited
+namespace scope for contained tables, controls and text boxes. Each
+existing paragraph read supplies its accepted simple Field or its
+accepted complex Field and assembled physical geometry. Split
+instructions use the existing reference recipe's actual carriers.
+PAGE and other unchanged Fields use their own measured physical
+images. REF, GOTOBUTTON and HYPERLINK use the existing operand
+selection rules and preserve non-target bytes.
+
+Every proposed paid image must cover the particular Field's actual
+selected interval. Each installation, rename, copy of a copy and
+formatted output must carry that Field's own continuing proof.
+An existing paid copy does not acquire a fresh original-read role.
+The existing copied-program guard checks each physical Field that shares
+its guarded paragraph with a scalar.
+Activation and demand are limited to the proved Field keys at
+each real reserve. Fieldless, malformed, stale, detached and
+unqualified owners retain their existing behavior.
+
+Keep original and later copies, unnamed or pruned owners, the
+one/three/40/80 item cases, the separate note binding, and exact
+known error order in the existing test banks. The resolved scope
+adds no new external fixture or separate acceptance story.
