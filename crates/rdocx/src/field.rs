@@ -5845,7 +5845,7 @@ pub(crate) fn import_document_fragment_content(
     )>,
     template_decode: Option<(&[u8], crate::template::TemplateCommentSelection<'_>)>,
     capture: Option<&rdocx_oxml::document::ParseCaptureWork<'_>>,
-    local_related: Option<&str>,
+    copy_scope: Option<crate::document::TemplateCopyScope<'_>>,
 ) -> NativeProducerResult<(
     FragmentXml,
     Option<Arc<rdocx_oxml::document::ScopedWordSource>>,
@@ -5873,7 +5873,7 @@ pub(crate) fn import_document_fragment_content(
         template,
         template_decode,
         capture,
-        local_related,
+        copy_scope,
     )
     .map(|imported| (imported.xml, imported.source))
 }
@@ -5915,6 +5915,9 @@ fn apply_fragment_xml_edits(
             Some(observed) => {
                 operation.compose_legacy_form_value_edits(parent, &pieces, observed)?
             }
+            None if parent.has_paid_template_related_fields() => NativeProducerFailure::lower(
+                operation.compose_sources_with_paid_template_related_fields(&pieces),
+            )?,
             None => NativeProducerFailure::lower(
                 operation.compose_sources_with_retained_note_fields(&pieces, None),
             )?,
@@ -5926,8 +5929,14 @@ fn apply_fragment_xml_edits(
             work.source_attempts[1] += 1;
             work.source_input_bytes[1] += updated.as_bytes().len();
         });
-        let retained =
-            NativeProducerFailure::lower(operation.repeat_source_with_work_outcome(&updated))?;
+        let retained = if updated.has_paid_template_related_fields()
+            && let Some(retained) =
+                NativeProducerFailure::lower(operation.repeat_paid_template_related_copy(&updated))?
+        {
+            retained
+        } else {
+            NativeProducerFailure::lower(operation.repeat_source_with_work_outcome(&updated))?
+        };
         #[cfg(test)]
         note_f380_suffix_work(|work| work.source_completed[1] += 1);
         #[cfg(test)]
@@ -5989,8 +5998,11 @@ fn edit_fragment_xml(
             ),
             Some(part),
         )?;
-        let retained =
-            crate::document::repeat_template_copy_source(operation, &updated, Some(part))?;
+        let retained = crate::document::repeat_template_copy_source(
+            operation,
+            &updated,
+            Some(crate::document::TemplateCopyScope::Related(part)),
+        )?;
         *xml = FragmentXml::Owned(NativeProducerFailure::lower(
             operation.finish_source_with_work_outcome(retained),
         )?);
@@ -6494,8 +6506,9 @@ fn import_fragment_content_with_state(
     )>,
     template_decode: Option<(&[u8], crate::template::TemplateCommentSelection<'_>)>,
     capture: Option<&rdocx_oxml::document::ParseCaptureWork<'_>>,
-    local_related: Option<&str>,
+    copy_scope: Option<crate::document::TemplateCopyScope<'_>>,
 ) -> NativeProducerResult<ImportedFragmentContent> {
+    let local_related = copy_scope.and_then(crate::document::TemplateCopyScope::related_part);
     let no_bookmark_names = BTreeMap::new();
     let related_edits = local_related.map(|part| (part, &no_bookmark_names));
     let read_comments = |xml: &[u8]| match capture {
@@ -6610,11 +6623,11 @@ fn import_fragment_content_with_state(
         let original = fragment_xml_source
             .as_deref()
             .expect("actual authoritative fragment input");
-        let repeated = if local_related.is_some() {
+        let repeated = if copy_scope.and_then(|scope| scope.related_part()).is_some() {
             LegacyBodyFragmentCopy::Ordinary(crate::document::repeat_template_copy_source(
                 &mut evaluation.operation,
                 original,
-                local_related,
+                copy_scope,
             )?)
         } else {
             evaluation
@@ -15171,10 +15184,10 @@ pub(crate) fn patch_relationship_source(
     operation: &mut rdocx_oxml::document::ScopedWordOperation<'_>,
     source: rdocx_oxml::document::ScopedWordSource,
     replacements: &BTreeMap<String, String>,
-    related: Option<&str>,
+    related: Option<crate::document::TemplateCopyScope<'_>>,
 ) -> NativeProducerResult<rdocx_oxml::document::ScopedWordSource> {
     let edits = relationship_value_edits(source.as_bytes(), replacements)?;
-    if let Some(part) = related {
+    if let Some(scope) = related {
         let edits = edits
             .into_iter()
             .filter_map(|edit| {
@@ -15192,7 +15205,7 @@ pub(crate) fn patch_relationship_source(
                     &BTreeMap::new(),
                     &edits,
                 )),
-                Some(part),
+                scope.related_part(),
             )
         };
     }

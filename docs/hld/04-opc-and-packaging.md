@@ -2956,6 +2956,27 @@ the original instruction carriers and change only the selected target
 atoms. Preparing an item, skipping an empty iteration or borrowing its
 bytes contributes no copy credit. Physical ownership comes from the
 original relationship and operation Source.
+
+The original Main paragraph read can also prove complete argument-free
+PAGE, NUMPAGES, DATE and SECTION images. For retained Main content,
+the current installed read and its mapped original bytes must agree.
+Opaque cached properties leave a gap in the new local proof. That
+Field follows the ordinary work route.
+The first selected copy charges ordinary work and installs proof for
+its immutable output. Later copies spend only for complete images in
+the reached materialization. When a copy holds both bare Fields and
+legacy Forms, each keeps its own proof and balance through the same
+reservation. Local Header and Footer ranges can earn the same proof
+for those bare instructions. Whole-part companion selection keeps its
+existing scalar and Field eligibility checks. Scalar validation and
+formatting share the selected paragraph's checked namespace frame.
+A generated related fragment keeps its used Word aliases on the
+temporary document opening when the retained envelope permits them.
+The dependency writer can then emit the retained Field runs in that
+same scope. The added declarations are generated publication bytes.
+If a structural copy leaves the Body bytes unchanged, scalar replay
+can reuse that materialized copy for the same physical owner and
+package allocation while the installed Body stays untouched.
 After expansion, every header or footer that the range copies replaced,
 every copy such as the outer copy of a nested range, and every other header or
 footer that holds template syntax, is removed once no section names it, with

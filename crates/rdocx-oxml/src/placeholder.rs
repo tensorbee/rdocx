@@ -756,6 +756,7 @@ pub(crate) fn replace_prepared_occurrences_borrowed(
 
 pub(crate) struct PreparedTemplateInputs<'a, 'b> {
     pub(crate) datums: &'b std::collections::HashMap<usize, &'a serde_json::Value>,
+    pub(crate) validation_root: Option<&'b [u8]>,
     pub(crate) operands: &'b [(
         Option<&'b std::cell::Cell<bool>>,
         &'b [&'a serde_json::Value],
@@ -979,7 +980,19 @@ fn replace_prepared_walk(
             return Err(invalid());
         }
     }
-    validate_prepared_paragraph_in(&candidate, work, namespace.as_deref().map(|edit| edit.body))?;
+    {
+        // Validate against the selected fragment's actual namespace frame.
+        // The formatter still closes the final published paragraph separately.
+        let _selected_frame = inputs
+            .and_then(|inputs| inputs.validation_root)
+            .map(|root| crate::text::raw_root_binding_scope(root, true))
+            .transpose()?;
+        validate_prepared_paragraph_in(
+            &candidate,
+            work,
+            namespace.as_deref().map(|edit| edit.body),
+        )?;
+    }
     if let (Some(edit), Some(links)) = (namespace, links) {
         edit.install(links, &candidate);
     }
@@ -4187,6 +4200,7 @@ impl TextBoxEditor<'_, '_> {
             extra_maps.take(),
             Some(context.work),
             Some(PreparedTemplateInputs {
+                validation_root: None,
                 datums: context.datums,
                 operands: &operands,
             }),

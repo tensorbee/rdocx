@@ -88,6 +88,78 @@ pub(crate) struct TemplateProgram {
     pub(crate) generated: Option<GeneratedBodyReplay>,
 }
 
+impl TemplateProgram {
+    fn use_unchanged_body_copy(
+        &mut self,
+        copy: &Arc<rdocx_oxml::document::ScopedWordSource>,
+    ) -> Result<()> {
+        let TemplateInventoryBytes::Scoped { parent, range } = &self.content else {
+            return Ok(());
+        };
+        if self.generated.is_some()
+            || self.ranges.as_slice() != std::slice::from_ref(range)
+            || self.content.bytes()? != copy.as_bytes()
+            || !self.is_view_of_body_range(parent, range)
+        {
+            return Ok(());
+        }
+        self.move_body_views(copy, range.start);
+        Ok(())
+    }
+
+    fn is_view_of_body_range(
+        &self,
+        parent: &Arc<rdocx_oxml::document::ScopedWordSource>,
+        body: &std::ops::Range<usize>,
+    ) -> bool {
+        let inside = |range: &std::ops::Range<usize>| {
+            body.start <= range.start && range.start <= range.end && range.end <= body.end
+        };
+        let is_scoped_view = |view: &TemplateInventoryBytes| {
+            matches!(view, TemplateInventoryBytes::Scoped { parent: actual, range }
+                if Arc::ptr_eq(actual, parent) && inside(range))
+        };
+        is_scoped_view(&self.content)
+            && self.ranges.iter().all(inside)
+            && self.items.iter().all(|item| {
+                inside(&item.range)
+                    && is_scoped_view(&item.raw)
+                    && item
+                        .children
+                        .iter()
+                        .all(|child| child.is_view_of_body_range(parent, body))
+            })
+    }
+
+    // The checked inventory ranges already describe this exact Body. Move
+    // their coordinates onto its materialized copy without recopying the XML.
+    fn move_body_views(
+        &mut self,
+        copy: &Arc<rdocx_oxml::document::ScopedWordSource>,
+        start: usize,
+    ) {
+        let shift = |range: &mut std::ops::Range<usize>| {
+            range.start -= start;
+            range.end -= start;
+        };
+        let rebind = |view: &mut TemplateInventoryBytes| {
+            if let TemplateInventoryBytes::Scoped { parent, range } = view {
+                *parent = Arc::clone(copy);
+                shift(range);
+            }
+        };
+        rebind(&mut self.content);
+        self.ranges.iter_mut().for_each(shift);
+        for item in &mut self.items {
+            shift(&mut item.range);
+            rebind(&mut item.raw);
+            for child in &mut item.children {
+                child.move_body_views(copy, start);
+            }
+        }
+    }
+}
+
 #[derive(Clone)]
 pub(crate) enum TemplateInventoryBytes {
     Scoped {
@@ -348,6 +420,7 @@ struct ParsedProgram<'source> {
     // Callback locations alone do not prove original XML byte coordinates.
     original: Option<&'source TemplateProgram>,
     original_related: bool,
+    original_bare_main: bool,
     blocks: Vec<Block<usize>>,
     scalars: Vec<Vec<(usize, ScalarToken)>>,
     children: Vec<Vec<ParsedProgram<'source>>>,
@@ -359,8 +432,21 @@ struct ParsedProgram<'source> {
 }
 
 impl ParsedProgram<'_> {
-    fn related_copy_part<'a>(&self, current: &'a TemplateProgram) -> Option<&'a str> {
-        (self.original_related && self.source.part == current.part).then_some(&current.part)
+    fn field_copy_scope<'a>(
+        &self,
+        current: &'a TemplateProgram,
+    ) -> Option<crate::document::TemplateCopyScope<'a>> {
+        use crate::document::TemplateCopyScope;
+        if self.source.part != current.part {
+            return None;
+        }
+        if self.original_related {
+            Some(TemplateCopyScope::Related(&current.part))
+        } else if self.original_bare_main {
+            Some(TemplateCopyScope::Main)
+        } else {
+            None
+        }
     }
 
     fn legacy_body_is_current(&self, candidate: &Document) -> bool {
@@ -1613,6 +1699,7 @@ fn parse_program_with_original_read<'program>(
                             source: child,
                             original: None,
                             original_related: false,
+                            original_bare_main: false,
                             blocks: Vec::new(),
                             scalars: Vec::new(),
                             children: Vec::new(),
@@ -1649,6 +1736,12 @@ fn parse_program_with_original_read<'program>(
         source,
         original: None,
         original_related: matches!(legacy_grammar, TemplateGrammarRead::OriginalRelated),
+        original_bare_main: matches!(
+            legacy_grammar,
+            TemplateGrammarRead::Original
+                | TemplateGrammarRead::OriginalContainer
+                | TemplateGrammarRead::Retained { .. }
+        ),
         blocks,
         scalars,
         children,
@@ -2357,7 +2450,7 @@ fn compose_replay_sources(
         &[u8],
     )],
     held: Option<&HeldContainerScope<'_>>,
-    related: Option<&str>,
+    related: Option<crate::document::TemplateCopyScope<'_>>,
 ) -> NativeProducerResult<rdocx_oxml::document::ScopedWordSource> {
     if let Some((parent, range)) = held
         && let Some(read) = candidate.installed_template_main_read(&evaluation.sources, parent)
@@ -2407,7 +2500,7 @@ fn replay_program_blocks<'data>(
     let mut output_sources = Vec::<TemplateReplay>::new();
     let mut retained = Some(false);
     let structural = note_copies.is_some();
-    let related = program.related_copy_part(current);
+    let related = program.field_copy_scope(current);
     let late_scalar_replay = related_scalar && !structural;
     let related_scalar = late_scalar_replay
         && matches!(
@@ -2514,7 +2607,10 @@ fn replay_program_blocks<'data>(
                             paid_scope = Some((parent, absolute));
                         }
                         source
-                    } else if related.is_some() && parent.has_paid_template_related_fields() {
+                    } else if !childless
+                        && related.is_some()
+                        && parent.has_paid_template_related_fields()
+                    {
                         crate::document::compose_template_copy_sources(
                             &mut evaluation.operation,
                             &[(Some(parent), absolute, &[])],
@@ -2877,7 +2973,8 @@ fn replay_program_blocks<'data>(
                                             )
                                         },
                                     ),
-                                    local,
+                                    local
+                                        .and_then(crate::document::TemplateCopyScope::related_part),
                                 )?;
                                 let formatted = if current.story.kind() == crate::StoryKind::TextBox
                                 {
@@ -3032,7 +3129,7 @@ fn replay_program_blocks<'data>(
                                                 parent, range,
                                             ),
                                     ),
-                                    Some(part),
+                                    part.related_part(),
                                 )?
                             } else {
                                 crate::document::compose_template_copy_sources(
@@ -3366,7 +3463,7 @@ fn restore_paired_copy_root(
     relative: std::ops::Range<usize>,
     child: TemplateReplay,
     operation: &mut rdocx_oxml::document::ScopedWordOperation<'_>,
-    related: Option<&str>,
+    related: Option<crate::document::TemplateCopyScope<'_>>,
 ) -> NativeProducerResult<TemplateReplay> {
     let original_alias = parent
         .bytes()
@@ -3598,7 +3695,7 @@ fn replay_program_in<'data>(
             candidate,
             &pieces,
             held,
-            program.related_copy_part(current),
+            program.field_copy_scope(current),
         )?;
         let source = if current.required_paragraph {
             let held = held.and_then(|(parent, range)| {
@@ -3610,7 +3707,7 @@ fn replay_program_in<'data>(
                 source,
                 &current.scope,
                 &mut evaluation.operation,
-                program.related_copy_part(current),
+                program.field_copy_scope(current),
                 held,
             )?
         } else {
@@ -4884,6 +4981,7 @@ fn render_grammar_with_producer_outcome(
     }
     let mut changed = !charts.is_empty() || raw_changed;
     let mut published_body = None;
+    let mut unchanged_main_copy = None;
     for (source, rendered, original_body) in structural_edits {
         // A copied range, zero-item range or false condition can leave a
         // header or footer without a section to publish into.
@@ -4945,10 +5043,21 @@ fn render_grammar_with_producer_outcome(
             let publication_part = if produced.has_paid_template_related_fields() {
                 bindings
                     .get(&key(&source))
-                    .and_then(|(origin, _)| programs[*origin].related_copy_part(&source))
+                    .and_then(|(origin, _)| programs[*origin].field_copy_scope(&source))
             } else {
                 None
             };
+            if matches!(
+                publication_part,
+                Some(crate::document::TemplateCopyScope::Main)
+            ) && produced.as_bytes() == source.content.bytes()?
+                && let Some(stored) = candidate.package.get_part_shared(&main_part)
+            {
+                evaluation.operation.body_capture_work().check_refusal()?;
+                unchanged_main_copy =
+                    Some((source.story, Arc::downgrade(stored), Arc::new(produced)));
+                continue;
+            }
             candidate.template_publish_program_source(
                 &source,
                 produced,
@@ -5119,7 +5228,7 @@ fn render_grammar_with_producer_outcome(
         } = rendered
         {
             let publication_part = if produced.has_paid_template_related_fields() {
-                program.related_copy_part(&source)
+                program.field_copy_scope(&source)
             } else {
                 None
             };
@@ -5158,7 +5267,7 @@ fn render_grammar_with_producer_outcome(
         .into_iter()
         .map(|(id, _)| id)
         .collect::<HashSet<_>>();
-    for current in expanded {
+    for mut current in expanded {
         let (program, mut execution, original_owner) = match bindings.remove(&key(&current)) {
             Some((origin, execution)) => (&programs[origin], execution, true),
             None => {
@@ -5231,6 +5340,19 @@ fn render_grammar_with_producer_outcome(
             None
         };
         let active = retained_active.as_ref().or(active);
+        if original_owner
+            && current.story.kind() == crate::StoryKind::Body
+            && current.part == main_part
+            && let Some((owner, stored, copy)) = &unchanged_main_copy
+            && *owner == current.story
+            && candidate
+                .package
+                .get_part_shared(&main_part)
+                .is_some_and(|actual| std::sync::Weak::ptr_eq(stored, &Arc::downgrade(actual)))
+        {
+            current.use_unchanged_body_copy(copy)?;
+            unchanged_main_copy = None;
+        }
         let mut related_witness = None;
         let previous = if matches!(
             current.story.kind(),
@@ -5295,7 +5417,7 @@ fn render_grammar_with_producer_outcome(
                 changed |= produced.as_bytes() != current.content.bytes()?;
                 let publication_part = produced
                     .has_paid_template_related_fields()
-                    .then(|| program.related_copy_part(&current))
+                    .then(|| program.field_copy_scope(&current))
                     .flatten();
                 candidate.template_publish_program_source(
                     &current,

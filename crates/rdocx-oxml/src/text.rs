@@ -3798,12 +3798,15 @@ struct RelatedFieldCandidate {
     key: OriginalFieldKey,
     exclusive: FieldExclusiveBytes,
     geometry: OriginalFieldGeometry,
+    role: TemplateFieldCopyRole,
 }
 
 #[derive(Default)]
 pub(crate) struct RelatedFieldObservation {
+    bare_main: bool,
     candidates: std::collections::HashMap<usize, RelatedFieldCandidate>,
-    pending: Option<ProducerMetadataFailure>,
+    fresh_pending: Option<ProducerMetadataFailure>,
+    local_pending: Option<ProducerMetadataFailure>,
 }
 
 // These existing related-story template cases preserve Page fields and
@@ -3814,7 +3817,61 @@ fn is_template_related_field(field: &Field) -> bool {
         .any(|name| field.instruction.name.eq_ignore_ascii_case(name))
 }
 
+fn is_bare_template_field(field: &Field) -> bool {
+    field.instruction.arguments.is_empty()
+        && field.instruction.switches.is_empty()
+        && is_bare_template_instruction_name(&field.instruction.name)
+}
+
+fn is_bare_template_instruction_name(name: &str) -> bool {
+    ["PAGE", "NUMPAGES", "DATE", "SECTION"]
+        .iter()
+        .any(|candidate| name.eq_ignore_ascii_case(candidate))
+}
+
+fn template_cache_properties_are_modeled(properties: &CT_RPr) -> bool {
+    properties.revision_xml.is_empty()
+        && properties.revision_markers.is_empty()
+        && properties.change.is_none()
+        && properties
+            .border
+            .as_ref()
+            .is_none_or(|border| border.source_xml.is_none())
+        && [
+            Some(&properties.font_extra_attributes),
+            Some(&properties.color_extra_attributes),
+            Some(&properties.language_extra_attributes),
+            properties
+                .shading
+                .as_ref()
+                .map(|value| &value.extra_attributes),
+            properties
+                .border
+                .as_ref()
+                .map(|value| &value.extra_attributes),
+            properties
+                .fit_text
+                .as_ref()
+                .map(|value| &value.extra_attributes),
+            properties
+                .east_asian_layout
+                .as_ref()
+                .map(|value| &value.extra_attributes),
+        ]
+        .into_iter()
+        .flatten()
+        .flatten()
+        .all(|(name, _)| namespace_declaration(name.as_bytes()))
+}
+
 impl RelatedFieldObservation {
+    pub(crate) fn bare_main() -> Self {
+        Self {
+            bare_main: true,
+            ..Self::default()
+        }
+    }
+
     fn observe(
         &mut self,
         field: &Field,
@@ -3822,8 +3879,32 @@ impl RelatedFieldObservation {
         exclusive: FieldExclusiveBytes,
         geometry: &OriginalFieldGeometry,
     ) {
+        let role = if self.bare_main {
+            TemplateFieldCopyRole::MainBare
+        } else if is_template_related_field(field) && !exclusive.local_properties {
+            TemplateFieldCopyRole::FreshRelated
+        } else {
+            TemplateFieldCopyRole::LocalBare
+        };
+        // A new local receipt must describe the whole immutable Field.
+        // Opaque cached properties leave a gap in that proof.
+        if role != TemplateFieldCopyRole::FreshRelated
+            && (exclusive.opaque_cached_properties
+                || field.cached_result_physical_runs().is_some_and(|runs| {
+                    runs.iter()
+                        .filter_map(|run| run.properties.as_ref())
+                        .any(|properties| !template_cache_properties_are_modeled(properties))
+                }))
+        {
+            return;
+        }
         if self.candidates.try_reserve(1).is_err() {
-            self.pending = Some(ProducerMetadataFailure::Allocation);
+            let pending = if role == TemplateFieldCopyRole::FreshRelated {
+                &mut self.fresh_pending
+            } else {
+                &mut self.local_pending
+            };
+            *pending = Some(ProducerMetadataFailure::Allocation);
             return;
         }
         let owner = Arc::downgrade(&field.source);
@@ -3834,6 +3915,7 @@ impl RelatedFieldObservation {
                 key: key.clone(),
                 exclusive,
                 geometry: geometry.clone(),
+                role,
             },
         );
     }
@@ -3996,6 +4078,8 @@ pub(crate) struct FieldExclusiveBytes {
     ranges: Vec<std::ops::Range<usize>>,
     pending: Option<ProducerMetadataFailure>,
     requested: usize,
+    local_properties: bool,
+    opaque_cached_properties: bool,
 }
 
 impl FieldExclusiveBytes {
@@ -4013,6 +4097,34 @@ impl FieldExclusiveBytes {
         let right = self.ranges.remove(left + 1);
         self.ranges[left].end = right.end;
         true
+    }
+
+    fn include_cached_properties(&mut self, properties: FieldExclusiveBytes) {
+        if let Some(error) = properties.pending {
+            ProducerMetadataFailure::merge(&mut self.pending, error);
+        }
+        if self.pending.is_some() || properties.ranges.is_empty() || self.ranges.is_empty() {
+            return;
+        }
+        let mut properties = properties.ranges.into_iter().peekable();
+        let mut previous = 0;
+        for current in 1..self.ranges.len() {
+            let left_end = self.ranges[previous].end;
+            let right = self.ranges[current].clone();
+            while properties.peek().is_some_and(|gap| gap.start < left_end) {
+                properties.next();
+            }
+            if properties
+                .next_if(|gap| gap.start == left_end && gap.end == right.start)
+                .is_some()
+            {
+                self.ranges[previous].end = right.end;
+            } else {
+                previous += 1;
+                self.ranges[previous] = right;
+            }
+        }
+        self.ranges.truncate(previous + 1);
     }
 
     pub(crate) fn push(&mut self, range: std::ops::Range<usize>) {
@@ -4233,6 +4345,14 @@ enum FieldProducerPath {
     RunProjection,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum TemplateFieldCopyRole {
+    Other,
+    FreshRelated,
+    LocalBare,
+    MainBare,
+}
+
 #[derive(Clone, Debug)]
 struct FieldProducerWitness {
     operation: std::sync::Weak<crate::document::WordOperationIdentity>,
@@ -4241,7 +4361,7 @@ struct FieldProducerWitness {
     owner: std::sync::Weak<FieldSource>,
     emitter: std::sync::Weak<FieldSource>,
     path: FieldProducerPath,
-    related_template_field: bool,
+    template_role: TemplateFieldCopyRole,
 }
 
 impl FieldProducerWitness {
@@ -4249,7 +4369,7 @@ impl FieldProducerWitness {
         use std::sync::Weak;
         Weak::ptr_eq(&self.operation, &other.operation)
             && Weak::ptr_eq(&self.collector, &other.collector)
-            && self.related_template_field == other.related_template_field
+            && self.template_role == other.template_role
             && Arc::ptr_eq(&self.facts, &other.facts)
             && Weak::ptr_eq(&self.owner, &other.owner)
             && Weak::ptr_eq(&self.emitter, &other.emitter)
@@ -4645,12 +4765,19 @@ struct FrozenFieldCopy {
     full_len: usize,
     contribution: Option<usize>,
     installed: bool,
-    related_template_field: bool,
+    template_role: TemplateFieldCopyRole,
 }
 
 impl FrozenFieldCopy {
+    fn is_local_bare(&self) -> bool {
+        matches!(
+            self.template_role,
+            TemplateFieldCopyRole::LocalBare | TemplateFieldCopyRole::MainBare
+        )
+    }
+
     fn is_paid_related_field(&self) -> bool {
-        self.related_template_field
+        self.template_role != TemplateFieldCopyRole::Other
             && self.installed
             && self.contribution.is_some_and(|work| work > 0)
             && self.offset == 0
@@ -4738,6 +4865,10 @@ impl FieldCopyEvidence {
         !self.rows.is_empty()
     }
 
+    pub(crate) fn has_non_local_bare_rows(&self) -> bool {
+        self.rows.iter().any(|row| !row.is_local_bare())
+    }
+
     pub(crate) fn inherit_pending(&mut self, other: &Self) {
         if let Some(error) = other.pending {
             ProducerMetadataFailure::merge(&mut self.pending, error);
@@ -4748,12 +4879,40 @@ impl FieldCopyEvidence {
         ProducerMetadataFailure::merge(&mut self.pending, ProducerMetadataFailure::Allocation);
     }
 
+    pub(crate) fn field_extent_without_local_bare(
+        &self,
+        fields: &[std::ops::Range<usize>],
+        copied: usize,
+        part: usize,
+    ) -> Option<usize> {
+        let mut remainder = copied;
+        let mut end = 0;
+        for row in self.rows.iter().filter(|row| row.is_local_bare()) {
+            let range = &row.output;
+            if !row.is_paid_related_field()
+                || range.is_empty()
+                || range.start < end
+                || !row.facts.key.physical.iter().all(|piece| piece.0 == part)
+                || !fields
+                    .get(fields.partition_point(|field| field.end <= range.start))
+                    .is_some_and(|field| field.start <= range.start && range.end <= field.end)
+            {
+                return None;
+            }
+            remainder = remainder.checked_sub(range.len())?;
+            end = range.end;
+        }
+        Some(remainder)
+    }
+
     pub(crate) fn stage_destination(&mut self, bytes: &mut Vec<u8>, length: usize) -> bool {
         if !self.has_rows() {
             return false;
         }
         if bytes.try_reserve_exact(length).is_err() {
-            if self.legacy_roster.take().is_some() {
+            if self.legacy_roster.take().is_some()
+                && !self.rows.iter().any(|row| row.is_local_bare())
+            {
                 self.rows.clear();
             } else {
                 self.defer_allocation();
@@ -4770,7 +4929,10 @@ impl FieldCopyEvidence {
         count: usize,
     ) -> bool {
         if self.pending.is_some()
-            || self.has_rows()
+            || self
+                .rows
+                .iter()
+                .any(|row| !row.is_local_bare() || !row.is_paid_related_field())
             || staged.pending.is_some()
             || staged.rows.len() != count
             || staged
@@ -4780,8 +4942,16 @@ impl FieldCopyEvidence {
         {
             return false;
         }
-        staged.legacy_roster = Some(mode);
-        *self = staged;
+        if self.rows.is_empty() {
+            staged.legacy_roster = Some(mode);
+            *self = staged;
+            return true;
+        }
+        if self.rows.try_reserve(staged.rows.len()).is_err() {
+            return false;
+        }
+        self.rows.extend(staged.rows);
+        self.legacy_roster = Some(mode);
         true
     }
 
@@ -4789,10 +4959,14 @@ impl FieldCopyEvidence {
         &mut self,
         placements: &[LegacyFormCopyPlacement],
     ) -> bool {
-        if self.pending.is_some() || placements.is_empty() || self.rows.len() != placements.len() {
+        let form_rows = self.rows.iter().filter(|row| !row.is_local_bare());
+        if self.pending.is_some()
+            || placements.is_empty()
+            || form_rows.clone().count() != placements.len()
+        {
             return false;
         }
-        if !self.rows.iter().zip(placements).all(|(row, placement)| {
+        if !form_rows.zip(placements).all(|(row, placement)| {
             row.installed
                 && Arc::ptr_eq(&row.facts, &placement.root.0)
                 && row.offset == 0
@@ -4850,7 +5024,7 @@ impl FieldCopyEvidence {
                 full_len: old.full_len,
                 contribution: old.contribution,
                 installed: old.installed,
-                related_template_field: old.related_template_field,
+                template_role: old.template_role,
             });
         }
     }
@@ -4919,7 +5093,7 @@ impl FieldCopyEvidence {
             full_len: raw_len,
             contribution: None,
             installed: false,
-            related_template_field: root.witness.related_template_field,
+            template_role: root.witness.template_role,
         });
         Ok(())
     }
@@ -4948,7 +5122,7 @@ impl FieldCopyEvidence {
             full_len,
             contribution: Some(contribution),
             installed: false,
-            related_template_field: false,
+            template_role: TemplateFieldCopyRole::Other,
         });
         Ok(self
             .pending
@@ -5111,7 +5285,7 @@ impl FieldCopyEvidence {
     ) -> impl Iterator<Item = std::ops::Range<usize>> + '_ {
         self.rows
             .iter()
-            .filter(|row| row.related_template_field && !row.installed)
+            .filter(|row| row.template_role != TemplateFieldCopyRole::Other && !row.installed)
             .map(|row| row.output.clone())
     }
 
@@ -5175,9 +5349,14 @@ impl FieldCopyEvidence {
                 full_len: row.full_len,
                 contribution: row.contribution,
                 installed: true,
-                related_template_field: true,
+                template_role: row.template_role,
             });
         }
+    }
+
+    pub(crate) fn has_paid_main_bare_fields(&self) -> bool {
+        self.paid_related_fields()
+            .any(|row| row.template_role == TemplateFieldCopyRole::MainBare)
     }
 
     pub(crate) fn has_paid_related_fields(&self) -> bool {
@@ -5315,7 +5494,7 @@ impl FieldCopyEvidence {
                 full_len: range.len(),
                 contribution: Some(contribution),
                 installed: false,
-                related_template_field: row.related_template_field,
+                template_role: row.template_role,
             });
             measured.push(range);
         }
@@ -5385,6 +5564,9 @@ pub(crate) struct OriginalRelatedField {
     pub(crate) field: Field,
 }
 
+pub(crate) type StagedOriginalFields =
+    std::result::Result<Vec<OriginalRelatedField>, ProducerMetadataFailure>;
+
 impl FieldOriginRegistry {
     pub(crate) fn stage_original_related_fields(
         &mut self,
@@ -5394,142 +5576,188 @@ impl FieldOriginRegistry {
         paragraph_source: &Arc<std::sync::Mutex<crate::document::WordPublicationCoverage>>,
         original_source: &Arc<std::sync::Mutex<crate::document::WordPublicationCoverage>>,
         mut original_range: impl FnMut(std::ops::Range<usize>) -> Option<std::ops::Range<usize>>,
-    ) -> std::result::Result<Vec<OriginalRelatedField>, ProducerMetadataFailure> {
-        if let Some(error) = observation.pending {
-            return Err(error);
-        }
-        let mut fields = Vec::new();
-        fields
-            .try_reserve_exact(observation.candidates.len())
-            .map_err(|_| ProducerMetadataFailure::Allocation)?;
+    ) -> (StagedOriginalFields, StagedOriginalFields) {
+        let fresh_count = observation
+            .candidates
+            .values()
+            .filter(|row| row.role == TemplateFieldCopyRole::FreshRelated)
+            .count();
+        let allocate = |pending, count| {
+            if let Some(error) = pending {
+                return Err(error);
+            }
+            let mut fields = Vec::new();
+            fields
+                .try_reserve_exact(count)
+                .map_err(|_| ProducerMetadataFailure::Allocation)?;
+            Ok(fields)
+        };
+        let mut fresh = allocate(observation.fresh_pending, fresh_count);
+        let mut local = allocate(
+            observation.local_pending,
+            observation.candidates.len() - fresh_count,
+        );
         for item in paragraph.runs.into_iter().flat_map(|run| run.content) {
             let RunContent::Field(field) = item else {
                 continue;
             };
-            let source = Arc::downgrade(&field.source);
-            let Some(RelatedFieldCandidate {
-                owner,
-                key,
-                exclusive,
-                geometry,
-            }) = observation.candidates.remove(&(source.as_ptr() as usize))
-            else {
+            let owner = Arc::downgrade(&field.source);
+            let Some(candidate) = observation.candidates.remove(&(owner.as_ptr() as usize)) else {
                 continue;
             };
-            if !std::sync::Weak::ptr_eq(&owner, &source) {
+            if !std::sync::Weak::ptr_eq(&candidate.owner, &owner) {
                 continue;
             }
-            let FieldSource::Parsed {
-                raw_xml, producer, ..
-            } = field.source.as_ref()
-            else {
-                continue;
-            };
-            if !field.is_unchanged() {
-                continue;
-            }
-            let Some(entry) = self.entries.get_mut(&(Arc::as_ptr(&field.source) as usize)) else {
-                continue;
-            };
-            let (Some(owned), Some(pieces)) = (
-                entry.publication_owned.as_ref(),
-                entry
-                    .publication
-                    .get(&(Arc::as_ptr(paragraph_source) as usize)),
-            ) else {
-                continue;
-            };
-            if !entry.map.entirely_original() {
-                continue;
-            }
-            if let Some(error) = exclusive.pending {
-                return Err(error);
-            }
-            let mut images = crate::document::WordPublicationPiece::stage_producer_read_images(
-                pieces,
-                owned,
-                &exclusive.ranges,
-                paragraph_source,
-            )?;
-            if images.is_empty()
-                || images.iter_mut().any(|image| {
-                    let Some(projected) = original_range(image.producing.clone()) else {
-                        return true;
-                    };
-                    image.producing = projected;
-                    false
-                })
-            {
-                continue;
-            }
-            let start = images[0].producing.start;
-            let mut emitted = 0;
-            for image in &images {
-                if image.emitted.start != emitted
-                    || image.producing.start.checked_sub(start) != Some(emitted)
-                    || image.producing.len() != image.emitted.len()
-                {
-                    break;
-                }
-                emitted = image.emitted.end;
-            }
-            if emitted != raw_xml.len() {
-                continue;
-            }
-            let images_end = images
-                .last()
-                .expect("complete original Field images")
-                .producing
-                .end;
-            let facts = if let Some(facts) = self.original_facts.get(&key) {
-                Arc::clone(facts)
+            let roster = if candidate.role == TemplateFieldCopyRole::FreshRelated {
+                &mut fresh
             } else {
-                let facts = Arc::new(OriginalFieldFacts {
-                    legacy_body: false,
-                    exclusive,
-                    context: OriginalFieldContext::for_field(&field),
-                    geometry: Some(geometry),
-                    key: key.clone(),
-                    current: field
-                        .normalization_input_work()
-                        .map_err(|_| ProducerMetadataFailure::Size)?
-                        .current,
-                });
-                self.original_facts
-                    .try_reserve(1)
-                    .map_err(|_| ProducerMetadataFailure::Allocation)?;
-                self.original_facts.insert(key, Arc::clone(&facts));
-                facts
+                &mut local
             };
-            if let OriginalFieldContext::Pending(error) = facts.context {
-                return Err(error);
-            }
-            if producer
-                .0
-                .set(FieldProducerOrigin {
-                    witness: FieldProducerWitness {
-                        operation: Arc::downgrade(operation),
-                        collector: Arc::downgrade(original_source),
-                        facts: Arc::clone(&facts),
-                        owner: Arc::downgrade(&field.source),
-                        emitter: Arc::downgrade(&field.source),
-                        path: FieldProducerPath::Read,
-                        related_template_field: true,
-                    },
-                    images,
-                })
-                .is_ok()
-            {
-                let identity = Arc::as_ptr(&facts) as usize;
-                entry.original = Some(facts);
-                fields.push(OriginalRelatedField {
-                    range: start..images_end,
-                    identity,
-                    field,
-                });
+            let Ok(rows) = roster else {
+                continue;
+            };
+            match self.stage_original_related_field(
+                field,
+                candidate,
+                operation,
+                paragraph_source,
+                original_source,
+                &mut original_range,
+            ) {
+                Ok(Some(row)) => rows.push(row),
+                Ok(None) => {}
+                Err(error) => *roster = Err(error),
             }
         }
-        Ok(fields)
+        (fresh, local)
+    }
+
+    fn stage_original_related_field(
+        &mut self,
+        field: Field,
+        candidate: RelatedFieldCandidate,
+        operation: &Arc<crate::document::WordOperationIdentity>,
+        paragraph_source: &Arc<std::sync::Mutex<crate::document::WordPublicationCoverage>>,
+        original_source: &Arc<std::sync::Mutex<crate::document::WordPublicationCoverage>>,
+        original_range: &mut impl FnMut(std::ops::Range<usize>) -> Option<std::ops::Range<usize>>,
+    ) -> std::result::Result<Option<OriginalRelatedField>, ProducerMetadataFailure> {
+        let RelatedFieldCandidate {
+            role,
+            key,
+            exclusive,
+            geometry,
+            ..
+        } = candidate;
+        let FieldSource::Parsed {
+            raw_xml, producer, ..
+        } = field.source.as_ref()
+        else {
+            return Ok(None);
+        };
+        if !field.is_unchanged() {
+            return Ok(None);
+        }
+        let Some(entry) = self.entries.get_mut(&(Arc::as_ptr(&field.source) as usize)) else {
+            return Ok(None);
+        };
+        let (Some(owned), Some(pieces)) = (
+            entry.publication_owned.as_ref(),
+            entry
+                .publication
+                .get(&(Arc::as_ptr(paragraph_source) as usize)),
+        ) else {
+            return Ok(None);
+        };
+        if !entry.map.entirely_original() {
+            return Ok(None);
+        }
+        if let Some(error) = exclusive.pending {
+            return Err(error);
+        }
+        let mut images = crate::document::WordPublicationPiece::stage_producer_read_images(
+            pieces,
+            owned,
+            &exclusive.ranges,
+            paragraph_source,
+        )?;
+        if images.is_empty()
+            || images.iter_mut().any(|image| {
+                let Some(projected) = original_range(image.producing.clone()) else {
+                    return true;
+                };
+                image.producing = projected;
+                false
+            })
+        {
+            return Ok(None);
+        }
+        let start = images[0].producing.start;
+        let mut emitted = 0;
+        for image in &images {
+            if image.emitted.start != emitted
+                || image.producing.start.checked_sub(start) != Some(emitted)
+                || image.producing.len() != image.emitted.len()
+            {
+                break;
+            }
+            emitted = image.emitted.end;
+        }
+        if emitted != raw_xml.len() {
+            return Ok(None);
+        }
+        let images_end = images
+            .last()
+            .expect("complete original Field images")
+            .producing
+            .end;
+        let facts = if let Some(facts) = self.original_facts.get(&key) {
+            Arc::clone(facts)
+        } else {
+            let facts = Arc::new(OriginalFieldFacts {
+                legacy_body: false,
+                exclusive,
+                context: OriginalFieldContext::for_field(&field),
+                geometry: Some(geometry),
+                key: key.clone(),
+                current: field
+                    .normalization_input_work()
+                    .map_err(|_| ProducerMetadataFailure::Size)?
+                    .current,
+            });
+            self.original_facts
+                .try_reserve(1)
+                .map_err(|_| ProducerMetadataFailure::Allocation)?;
+            self.original_facts.insert(key, Arc::clone(&facts));
+            facts
+        };
+        if let OriginalFieldContext::Pending(error) = facts.context {
+            return Err(error);
+        }
+        if producer
+            .0
+            .set(FieldProducerOrigin {
+                witness: FieldProducerWitness {
+                    operation: Arc::downgrade(operation),
+                    collector: Arc::downgrade(original_source),
+                    facts: Arc::clone(&facts),
+                    owner: Arc::downgrade(&field.source),
+                    emitter: Arc::downgrade(&field.source),
+                    path: FieldProducerPath::Read,
+                    template_role: role,
+                },
+                images,
+            })
+            .is_ok()
+        {
+            let identity = Arc::as_ptr(&facts) as usize;
+            entry.original = Some(facts);
+            return Ok(Some(OriginalRelatedField {
+                range: start..images_end,
+                identity,
+                field,
+            }));
+        }
+        Ok(None)
     }
 
     pub(crate) fn stage_note_root_producer(
@@ -5586,7 +5814,7 @@ impl FieldOriginRegistry {
                 owner: Arc::downgrade(&field.source),
                 emitter: Arc::downgrade(&field.source),
                 path: FieldProducerPath::Read,
-                related_template_field: false,
+                template_role: TemplateFieldCopyRole::Other,
             },
             images,
         });
@@ -5759,12 +5987,13 @@ impl FieldOriginRegistry {
         geometry: Option<OriginalFieldGeometry>,
     ) -> Result<()> {
         if map.entirely_original()
-            && is_template_related_field(field)
             && let (Some(observation), Some(key), Some(geometry)) = (
                 &mut self.related_field_read,
                 original.as_ref(),
                 geometry.as_ref(),
             )
+            && (is_bare_template_field(field)
+                || (!observation.bare_main && is_template_related_field(field)))
         {
             let accepted = if initial_delivery {
                 exclusive.clone()
@@ -7579,24 +7808,29 @@ impl WordOperationWork {
         &self,
         evidence: &FieldCopyEvidence,
     ) -> std::result::Result<Option<ScopedTemplateStoryActivation>, ProducerMetadataFailure> {
-        self.enter_related_copy_story(evidence.paid_related_fields())
+        let preserve_forms = evidence.has_paid_main_bare_fields();
+        self.enter_related_copy_story(evidence.paid_related_fields(), preserve_forms)
     }
 
     pub(crate) fn enter_original_related_copy(
         &self,
         evidence: &FieldCopyEvidence,
     ) -> std::result::Result<Option<ScopedTemplateStoryActivation>, ProducerMetadataFailure> {
-        self.enter_related_copy_story(evidence.rows.iter().filter(|row| {
-            row.related_template_field
-                && !row.installed
-                && row.offset == 0
-                && row.output.len() == row.full_len
-        }))
+        self.enter_related_copy_story(
+            evidence.rows.iter().filter(|row| {
+                row.template_role != TemplateFieldCopyRole::Other
+                    && !row.installed
+                    && row.offset == 0
+                    && row.output.len() == row.full_len
+            }),
+            false,
+        )
     }
 
     fn enter_related_copy_story<'e>(
         &self,
         rows: impl Iterator<Item = &'e FrozenFieldCopy>,
+        keep_selected_forms: bool,
     ) -> std::result::Result<Option<ScopedTemplateStoryActivation>, ProducerMetadataFailure> {
         let mut rows = rows.peekable();
         let Some(part) = rows
@@ -7607,6 +7841,24 @@ impl WordOperationWork {
             return Ok(None);
         };
         let mut roots = LegacyBodyCopyRoots::new();
+        if keep_selected_forms {
+            let output = self
+                .normalized_output
+                .lock()
+                .expect("normalization ledger poisoned");
+            if output.active_original_part == Some(part)
+                && let Some(selected) = &output.legacy_body_roots
+            {
+                roots
+                    .try_reserve(selected.len())
+                    .map_err(|_| ProducerMetadataFailure::Allocation)?;
+                roots.extend(
+                    selected
+                        .iter()
+                        .map(|(&identity, root)| (identity, root.clone())),
+                );
+            }
+        }
         for row in rows {
             let root = LegacyBodyCopyRoot(Arc::clone(&row.facts));
             if !root.belongs_to(part) {
@@ -8049,6 +8301,9 @@ impl WordOperationWork {
         let mut unknown = bytes;
         let mut fault = evidence.pending;
         let roster = evidence.legacy_roster.take();
+        let mixed_roster = roster.is_some() && evidence.rows.iter().any(|row| row.is_local_bare());
+        let mut optional_form_fault = false;
+        let mut form_owners = 0;
         evidence
             .rows
             .sort_unstable_by_key(|row| (row.output.start, row.output.end));
@@ -8082,6 +8337,7 @@ impl WordOperationWork {
             // A newly observed Body Field earns only after this actual
             // ordinary copy succeeds. Existing immutable rows can spend.
             let can_spend = (!row.facts.legacy_body || row.installed)
+                && (!row.is_local_bare() || row.is_paid_related_field())
                 && output.permits_original_field(&row.facts);
             if !can_spend && grant == 0 {
                 continue;
@@ -8091,6 +8347,7 @@ impl WordOperationWork {
             let demand = if can_spend { row.output.len() } else { 0 };
             let Some(rest) = unknown.checked_sub(demand) else {
                 fault = Some(ProducerMetadataFailure::Size);
+                optional_form_fault = row.facts.legacy_body;
                 break;
             };
             // Stage one balance per owner and keep each demand in actual
@@ -8098,12 +8355,14 @@ impl WordOperationWork {
             let owner = if let Some(&index) = owners.get(key) {
                 index
             } else {
+                form_owners += usize::from(row.facts.legacy_body);
                 let mut physical = Vec::new();
                 if changes.try_reserve(1).is_err()
                     || owners.try_reserve(1).is_err()
                     || physical.try_reserve_exact(key.physical.len()).is_err()
                 {
                     fault = Some(ProducerMetadataFailure::Allocation);
+                    optional_form_fault = row.facts.legacy_body;
                     break;
                 }
                 physical.extend_from_slice(&key.physical);
@@ -8126,10 +8385,12 @@ impl WordOperationWork {
             let Some(earned) = earned.filter(|earned| change.before.checked_add(*earned).is_some())
             else {
                 fault = Some(ProducerMetadataFailure::Size);
+                optional_form_fault = row.facts.legacy_body;
                 break;
             };
             if segments.try_reserve(1).is_err() {
                 fault = Some(ProducerMetadataFailure::Allocation);
+                optional_form_fault = row.facts.legacy_body;
                 break;
             }
             change.earned = earned;
@@ -8154,8 +8415,10 @@ impl WordOperationWork {
                 let mut totals = Vec::<usize>::new();
                 totals.try_reserve_exact(changes.len()).ok()?;
                 totals.resize(changes.len(), 0);
-                for &(_, owner, demand) in &segments {
-                    totals[owner] = totals[owner].checked_add(demand)?;
+                for &(row, owner, demand) in &segments {
+                    if !evidence.rows[row].is_local_bare() {
+                        totals[owner] = totals[owner].checked_add(demand)?;
+                    }
                 }
                 let mut demands = Vec::new();
                 demands.try_reserve_exact(evidence.form_edits.len()).ok()?;
@@ -8237,11 +8500,15 @@ impl WordOperationWork {
                 .count();
             if output.field_copy_balances.try_reserve(absent).is_err() {
                 fault = Some(ProducerMetadataFailure::Allocation);
+                // A bare-only retry distinguishes optional roster capacity
+                // from a failure that also prevents the mandatory bare work.
+                optional_form_fault = mixed_roster;
             }
         }
         if let Some(mode) = roster {
+            let forms = evidence.rows.iter().filter(|row| !row.is_local_bare());
             let all_selected = output.legacy_body_roots.as_ref().is_some_and(|active| {
-                evidence.rows.iter().all(|row| {
+                forms.clone().all(|row| {
                     let belongs = active.contains_key(&(Arc::as_ptr(&row.facts) as usize));
                     if matches!(mode, LegacyBodyRosterCopy::HeldInitial) {
                         let root = LegacyBodyCopyRoot(Arc::clone(&row.facts));
@@ -8255,21 +8522,36 @@ impl WordOperationWork {
                 })
             });
             let complete = all_selected
-                && changes.len() == evidence.rows.len()
+                && form_owners == forms.count()
                 && segments.len() == evidence.rows.len();
             let payable = match mode {
                 LegacyBodyRosterCopy::Initial | LegacyBodyRosterCopy::HeldInitial => {
-                    unknown == bytes
+                    let bare_demand: usize = segments
+                        .iter()
+                        .filter(|&&(row, _, _)| evidence.rows[row].is_local_bare())
+                        .map(|&(_, _, demand)| demand)
+                        .sum();
+                    bytes.checked_sub(bare_demand) == Some(unknown)
                 }
                 LegacyBodyRosterCopy::Retained => {
                     unknown == 0
                         && output.allowance.checked_add(added) == Some(output.emitted)
-                        && segments.iter().all(|&(_, owner, amount)| {
-                            amount != 0 && changes[owner].before >= amount
-                        })
+                        && segments
+                            .iter()
+                            .filter(|&&(row, _, _)| !evidence.rows[row].is_local_bare())
+                            .all(|&(_, owner, amount)| {
+                                amount != 0 && changes[owner].before >= amount
+                            })
                 }
             };
-            if fault.is_some() || !complete || !payable {
+            if mixed_roster && (optional_form_fault || fault.is_none() && (!complete || !payable)) {
+                // Decline the optional Form roster before checking the work
+                // budget. The independent bare rows still fund this one copy.
+                evidence.rows.retain(|row| row.is_local_bare());
+                drop(output);
+                return self.prepare_source_publication_copy(map, fields, bytes, evidence);
+            }
+            if !mixed_roster && (fault.is_some() || !complete || !payable) {
                 evidence.rows.clear();
                 changes.clear();
                 segments.clear();
@@ -19279,6 +19561,18 @@ fn parse_simple_field_body(
     let mut cached_result = String::new();
     let mut cached_segments = Vec::new();
     let mut result_run_index = 0usize;
+    let observe_cached_properties = exclusive.is_some()
+        && syntax.arguments.is_empty()
+        && syntax.switches.is_empty()
+        && is_bare_template_instruction_name(&syntax.name)
+        && mapped.is_some_and(|input| {
+            input
+                .registry()
+                .lock()
+                .expect("field origin registry poisoned")
+                .related_field_read
+                .is_some()
+        });
     let mut result_runs = Vec::new();
     loop {
         buffer.clear();
@@ -19329,7 +19623,12 @@ fn parse_simple_field_body(
                                 }
                             })
                             .map(|owned| (owned, before));
-                        simple_result_run_display(&run_raw, &child_prefixes, original)?
+                        simple_result_run_display(
+                            &run_raw,
+                            &child_prefixes,
+                            original,
+                            observe_cached_properties && run.properties.is_some(),
+                        )?
                     };
                     if let Some(text) = run_display {
                         cached_result.push_str(&text);
@@ -20360,10 +20659,86 @@ pub fn story_simple_field_is_typed(raw: &[u8], word_prefixes: &[String]) -> bool
         .is_some()
 }
 
+// Only the reached property span may contribute. The typed run can omit
+// physical attributes or events which must stay in the ordinary work route.
+fn template_cache_property_xml_is_modeled(raw: &[u8], inherited: &[String]) -> Result<bool> {
+    let mut reader = Reader::from_reader(raw);
+    let (root, empty) = match reader.read_event()? {
+        Event::Start(root) => (root, false),
+        Event::Empty(root) => (root, true),
+        _ => return Ok(false),
+    };
+    let prefixes = word_prefixes_at(&root, inherited, None)?;
+    if !is_word_element(root.name().as_ref(), b"rPr", &prefixes)
+        || !root.attributes().all(|attribute| {
+            attribute.is_ok_and(|attribute| namespace_declaration(attribute.key.as_ref()))
+        })
+    {
+        return Ok(false);
+    }
+    if empty {
+        return Ok(reader.buffer_position() == raw.len() as u64);
+    }
+    loop {
+        let (child, empty) = match reader.read_event()? {
+            Event::Start(child) => (child, false),
+            Event::Empty(child) => (child, true),
+            Event::Text(text) if is_xml_whitespace(text.as_ref()) => continue,
+            Event::End(end) if end.name() == root.name() => {
+                return Ok(reader.buffer_position() == raw.len() as u64);
+            }
+            _ => return Ok(false),
+        };
+        let name = child.local_name();
+        let local = name.as_ref();
+        let prefixes = word_prefixes_at(&child, &prefixes, None)?;
+        let Some(attributes) = crate::run_properties::source_modeled_attributes(b"rPr", local)
+        else {
+            return Ok(false);
+        };
+        let mut seen = 0u64;
+        if !is_word_element(child.name().as_ref(), local, &prefixes)
+            || !child.attributes().all(|attribute| {
+                let Ok(attribute) = attribute else {
+                    return false;
+                };
+                let key = attribute.key.as_ref();
+                if namespace_declaration(key) {
+                    return true;
+                }
+                let local_key = local_name(key);
+                let Some(index) = attributes.iter().position(|name| *name == local_key) else {
+                    return false;
+                };
+                let Some(bit) = 1u64.checked_shl(index as u32) else {
+                    return false;
+                };
+                let duplicate = seen & bit != 0;
+                seen |= bit;
+                !duplicate
+                    && is_word_attribute(key, local_key, &prefixes)
+                    && attribute
+                        .decoded_and_normalized_value(XmlVersion::Implicit1_0, child.decoder())
+                        .is_ok_and(|value| {
+                            crate::run_properties::source_value_is_modeled(
+                                b"rPr", local, local_key, &value,
+                            )
+                        })
+            })
+            || crate::run_properties::validate_checked_property_child(&child, &prefixes).is_err()
+            || (!empty
+                && !matches!(reader.read_event()?, Event::End(end) if end.name() == child.name()))
+        {
+            return Ok(false);
+        }
+    }
+}
+
 fn simple_result_run_display(
     raw: &[u8],
     word_prefixes: &[String],
     mut original: Option<(&mut FieldExclusiveBytes, usize)>,
+    retain_properties: bool,
 ) -> Result<Option<String>> {
     let mut reader = Reader::from_reader(raw);
     reader.config_mut().trim_text(false);
@@ -20381,11 +20756,13 @@ fn simple_result_run_display(
         }
         buffer.clear();
     };
+    let content_start = reader.buffer_position() as usize;
     let mut display = None::<String>;
     loop {
         buffer.clear();
         let begin = reader.buffer_position() as usize;
         let mut certified = false;
+        let mut local_properties = false;
         match reader.read_event_into(&mut buffer)? {
             Event::Start(start) => {
                 let prefixes = word_prefixes_at(&start, &run_prefixes, None)?;
@@ -20402,6 +20779,17 @@ fn simple_result_run_display(
                         })
                         .unwrap_or_default();
                     display.get_or_insert_default().push_str(&text);
+                } else if retain_properties
+                    && begin == content_start
+                    && is_word_element(start.name().as_ref(), b"rPr", &prefixes)
+                {
+                    reader.read_to_end_into(start.name(), &mut Vec::new())?;
+                    local_properties = true;
+                    certified = template_cache_property_xml_is_modeled(
+                        &raw[begin..reader.buffer_position() as usize],
+                        &run_prefixes,
+                    )
+                    .unwrap_or(false);
                 } else if is_word_element(start.name().as_ref(), b"tab", &prefixes) {
                     reader.read_to_end_into(start.name(), &mut Vec::new())?;
                     display.get_or_insert_default().push('\t');
@@ -20420,7 +20808,17 @@ fn simple_result_run_display(
             Event::Empty(element) => {
                 certified = true;
                 let prefixes = word_prefixes_at(&element, &run_prefixes, None)?;
-                if is_word_element(element.name().as_ref(), b"t", &prefixes)
+                if retain_properties
+                    && begin == content_start
+                    && is_word_element(element.name().as_ref(), b"rPr", &prefixes)
+                {
+                    local_properties = true;
+                    certified = template_cache_property_xml_is_modeled(
+                        &raw[begin..reader.buffer_position() as usize],
+                        &run_prefixes,
+                    )
+                    .unwrap_or(false);
+                } else if is_word_element(element.name().as_ref(), b"t", &prefixes)
                     || is_word_element(element.name().as_ref(), b"delText", &prefixes)
                 {
                     display.get_or_insert_default();
@@ -20463,8 +20861,12 @@ fn simple_result_run_display(
             Event::Eof => return Ok(display),
             _ => {}
         }
-        if certified && let Some((owned, base)) = original.as_mut() {
-            owned.push(*base + begin..*base + reader.buffer_position() as usize);
+        if let Some((owned, base)) = original.as_mut() {
+            owned.local_properties |= local_properties;
+            owned.opaque_cached_properties |= local_properties && !certified;
+            if certified {
+                owned.push(*base + begin..*base + reader.buffer_position() as usize);
+            }
         }
     }
 }
@@ -21567,6 +21969,7 @@ enum ComplexFieldEvent {
 struct ComplexRunSources {
     start: std::ops::Range<usize>,
     properties: Option<std::ops::Range<usize>>,
+    properties_modeled: bool,
     end: std::ops::Range<usize>,
     raw: Vec<Option<std::ops::Range<usize>>>,
     exclusive_raw: Vec<bool>,
@@ -21581,6 +21984,7 @@ fn complex_field_events(
     word_prefixes: &[String],
     legacy_consumed_owner: bool,
     publication: bool,
+    observe_cache_properties: bool,
 ) -> Result<(Vec<ComplexFieldEvent>, Option<ComplexRunSources>)> {
     let mut reader = Reader::from_reader(raw);
     let run_prefixes = match reader.read_event()? {
@@ -21608,6 +22012,7 @@ fn complex_field_events(
     let mut sources = publication.then(|| ComplexRunSources {
         start: 0..reader.buffer_position() as usize,
         properties: None,
+        properties_modeled: false,
         end: raw.len()..raw.len(),
         raw: vec![None; run.extra_xml.len()],
         exclusive_raw: vec![false; run.extra_xml.len()],
@@ -21712,6 +22117,9 @@ fn complex_field_events(
         if let Some(sources) = &mut sources {
             let range = before..reader.buffer_position() as usize;
             if properties {
+                sources.properties_modeled = observe_cache_properties
+                    && template_cache_property_xml_is_modeled(&raw[range.clone()], &run_prefixes)
+                        .unwrap_or(false);
                 sources.properties = Some(range);
             } else if !modeled {
                 raw_children.push((ordinal, range, scalar && input_leaf));
@@ -22805,6 +23213,7 @@ struct ComplexExclusiveBytes {
     parts: Vec<(usize, std::ops::Range<usize>)>,
     pending: Option<ProducerMetadataFailure>,
     requested: usize,
+    opaque_cached_properties: bool,
 }
 
 impl ComplexExclusiveBytes {
@@ -22840,6 +23249,7 @@ impl ComplexExclusiveBytes {
     fn assembled(self, transcript: Option<&[ComplexSourcePart]>) -> FieldExclusiveBytes {
         let mut result = FieldExclusiveBytes {
             pending: self.pending,
+            opaque_cached_properties: self.opaque_cached_properties,
             ..Default::default()
         };
         let Some(transcript) = transcript else {
@@ -22871,6 +23281,7 @@ struct ComplexFieldBuilder {
     isolated_begin: bool,
     observe_name: bool,
     exclusive: ComplexExclusiveBytes,
+    local_cached_properties: ComplexExclusiveBytes,
     publication_start: Option<crate::document::WordPublicationPiece>,
     publication_shells: Vec<crate::document::WordPublicationPiece>,
     publication_local_start: Option<std::ops::Range<usize>>,
@@ -23280,9 +23691,8 @@ fn project_complex_fields(projection: ComplexFieldProjection<'_>) -> Result<bool
     }
     let mut retain_namespace_frame = false;
     let mut root_candidate = None;
-    let observe_related = source_maps.as_ref().is_some_and(|maps| {
+    let observe_template = source_maps.as_ref().is_some_and(|maps| {
         !maps.initial_delivery
-            && maps.legacy_body.is_none()
             && maps
                 .registry
                 .lock()
@@ -23290,6 +23700,11 @@ fn project_complex_fields(projection: ComplexFieldProjection<'_>) -> Result<bool
                 .related_field_read
                 .is_some()
     });
+    let observe_related = observe_template
+        && source_maps
+            .as_ref()
+            .is_some_and(|maps| maps.legacy_body.is_none());
+    let observe_local_properties = observe_template && !observe_related;
     let observe_exclusive = observe_related
         || source_maps
             .as_ref()
@@ -23401,6 +23816,7 @@ fn project_complex_fields(projection: ComplexFieldProjection<'_>) -> Result<bool
             prefixes.unwrap_or(word_prefixes),
             legacy_consumed_owner,
             true,
+            observe_template,
         )?;
         let observed = publication_sources.as_ref().filter(|_| observe_exclusive);
         let count = events.len();
@@ -23437,7 +23853,7 @@ fn project_complex_fields(projection: ComplexFieldProjection<'_>) -> Result<bool
                     _ => None,
                 };
                 if let Some(part) = part {
-                    if observe_related
+                    if observe_template
                         && single_owner
                         && at == 0
                         && field.separate_run.is_some()
@@ -23450,7 +23866,14 @@ fn project_complex_fields(projection: ComplexFieldProjection<'_>) -> Result<bool
                         // The complete cached-result run belongs to this
                         // Field. Preserve the parsed property bytes in its
                         // exact original image for a later physical copy.
-                        field.exclusive.observe(run_index, properties);
+                        field.exclusive.opaque_cached_properties |= !sources.properties_modeled;
+                        if observe_local_properties {
+                            if sources.properties_modeled {
+                                field.local_cached_properties.observe(run_index, properties);
+                            }
+                        } else {
+                            field.exclusive.observe(run_index, properties);
+                        }
                     }
                     field.exclusive.observe(run_index, part);
                 }
@@ -23479,6 +23902,7 @@ fn project_complex_fields(projection: ComplexFieldProjection<'_>) -> Result<bool
                                 .as_ref()
                                 .is_some_and(|maps| maps.form_names.is_some()),
                         exclusive: Default::default(),
+                        local_cached_properties: Default::default(),
                         publication_local_start: publication_sources
                             .as_ref()
                             .and_then(|sources| sources.raw.get(raw_slot))
@@ -23854,6 +24278,13 @@ fn project_complex_fields(projection: ComplexFieldProjection<'_>) -> Result<bool
                                     .expect("legacy Body observation poisoned")
                                     .observe(&parsed, key, copy, geometry.as_ref());
                             }
+                        }
+                        if observe_local_properties && is_bare_template_field(&parsed) {
+                            exclusive.include_cached_properties(
+                                field
+                                    .local_cached_properties
+                                    .assembled(source_transcript.as_deref()),
+                            );
                         }
                         let mut registry = maps
                             .registry
@@ -24673,7 +25104,7 @@ fn legacy_form_own_bookmark_start(
         if !run.content.is_empty() || raw_children != 1 || !run.alt_drawings.is_empty() {
             return None;
         }
-        let events = complex_field_events(raw, &run, word_prefixes, false, false)
+        let events = complex_field_events(raw, &run, word_prefixes, false, false, false)
             .ok()?
             .0;
         if !matches!(

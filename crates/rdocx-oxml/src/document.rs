@@ -6535,29 +6535,37 @@ struct ReturnedWordRead {
     notes: Vec<Vec<(usize, crate::text::WordBlockSourceMaps)>>,
     document_installation: Option<std::sync::Arc<()>>,
     note_installation: Option<std::sync::Arc<()>>,
-    original_related_fields: Option<std::sync::Arc<Vec<crate::text::OriginalRelatedField>>>,
-    original_related_fields_ordered: bool,
-    related_field_pending: Option<crate::text::ProducerMetadataFailure>,
-    related_field_failures: Vec<(std::ops::Range<usize>, crate::text::ProducerMetadataFailure)>,
-    first_unrecorded_related_failure:
-        Option<(std::ops::Range<usize>, crate::text::ProducerMetadataFailure)>,
+    original_related_fields: OriginalTemplateFieldRoster,
+    original_local_fields: OriginalTemplateFieldRoster,
+    retained_local_read: Option<ScopedDocumentReadIdentity>,
+    original_local_is_main: bool,
     related_fields_with_scalars: bool,
     scalar_field_class: Option<crate::text::ScalarFieldReadClass>,
 }
 
-impl ReturnedWordRead {
-    fn record_original_related_failure(
+#[derive(Default)]
+struct OriginalTemplateFieldRoster {
+    fields: Option<std::sync::Arc<Vec<crate::text::OriginalRelatedField>>>,
+    ordered: bool,
+    pending: Option<crate::text::ProducerMetadataFailure>,
+    failures: Vec<(std::ops::Range<usize>, crate::text::ProducerMetadataFailure)>,
+    first_unrecorded_failure:
+        Option<(std::ops::Range<usize>, crate::text::ProducerMetadataFailure)>,
+}
+
+impl OriginalTemplateFieldRoster {
+    fn record_failure(
         &mut self,
         range: std::ops::Range<usize>,
         failure: crate::text::ProducerMetadataFailure,
     ) -> std::result::Result<(), crate::text::ProducerMetadataFailure> {
-        crate::text::ProducerMetadataFailure::merge(&mut self.related_field_pending, failure);
-        if self.related_field_failures.try_reserve(1).is_ok() {
-            self.related_field_failures.push((range, failure));
-            self.original_related_fields_ordered = false;
+        crate::text::ProducerMetadataFailure::merge(&mut self.pending, failure);
+        if self.failures.try_reserve(1).is_ok() {
+            self.failures.push((range, failure));
+            self.ordered = false;
         } else {
-            match &mut self.first_unrecorded_related_failure {
-                None => self.first_unrecorded_related_failure = Some((range, failure)),
+            match &mut self.first_unrecorded_failure {
+                None => self.first_unrecorded_failure = Some((range, failure)),
                 Some((previous, pending)) if *previous == range => {
                     if failure == crate::text::ProducerMetadataFailure::Size {
                         *pending = failure;
@@ -6571,17 +6579,17 @@ impl ReturnedWordRead {
         Ok(())
     }
 
-    fn original_related_selection_failure(
+    fn selection_failure(
         &self,
         range: &std::ops::Range<usize>,
     ) -> Option<crate::text::ProducerMetadataFailure> {
-        let failures = &self.related_field_failures;
+        let failures = &self.failures;
         let start = failures.partition_point(|(owner, _)| owner.start < range.start);
         let end = start + failures[start..].partition_point(|(owner, _)| owner.start < range.end);
         let mut pending = None;
         for (owner, failure) in failures[start..end]
             .iter()
-            .chain(self.first_unrecorded_related_failure.as_ref())
+            .chain(self.first_unrecorded_failure.as_ref())
         {
             if range.start <= owner.start && owner.end <= range.end {
                 crate::text::ProducerMetadataFailure::merge(&mut pending, *failure);
@@ -6589,6 +6597,46 @@ impl ReturnedWordRead {
         }
         pending
     }
+
+    fn order(&mut self) {
+        if self.ordered {
+            return;
+        }
+        if let Some(fields) = self.fields.as_mut() {
+            let fields =
+                std::sync::Arc::get_mut(fields).expect("original Field ordering precedes copying");
+            fields.sort_unstable_by_key(|row| (row.range.start, row.range.end, row.identity));
+            fields.dedup_by_key(|row| (row.range.start, row.range.end, row.identity));
+        }
+        self.failures.sort_unstable_by_key(|(range, _)| range.start);
+        self.ordered = true;
+    }
+
+    fn record(
+        &mut self,
+        selected: std::ops::Range<usize>,
+        fields: crate::text::StagedOriginalFields,
+    ) -> std::result::Result<(), crate::text::ProducerMetadataFailure> {
+        let fields = match fields {
+            Ok(fields) if fields.is_empty() => return Ok(()),
+            Ok(fields) => fields,
+            Err(error) => return self.record_failure(selected, error),
+        };
+        let installed = self.fields.get_or_insert_with(Default::default);
+        let installed = std::sync::Arc::get_mut(installed)
+            .expect("original related grammar reads precede copying");
+        if installed.try_reserve(fields.len()).is_err() {
+            return self.record_failure(selected, crate::text::ProducerMetadataFailure::Allocation);
+        }
+        installed.extend(fields);
+        self.ordered = false;
+        Ok(())
+    }
+}
+
+enum LocalTemplateRead<'a> {
+    Related,
+    Main(Option<&'a ScopedDocumentReadIdentity>),
 }
 
 fn original_closed_paragraph_range(
@@ -14577,7 +14625,30 @@ impl<'a> ScopedWordOperation<'a> {
         )
     }
 
-    /// Materialize the first selected item in its original related story.
+    fn original_local_template_producer<'s>(
+        &self,
+        source: &'s ScopedWordSource,
+        selected: &'s std::ops::Range<usize>,
+    ) -> Option<SourceReadProducer<'s>> {
+        if selected.is_empty() {
+            return None;
+        }
+        let initial_or_retained = source.initial_delivery || {
+            let reads = source
+                .read_facts
+                .lock()
+                .expect("returned Word facts poisoned");
+            reads.as_ref().is_some_and(|reads| {
+                reads.retained_local_read.as_ref().is_some_and(|identity| {
+                    identity.matches_operation(&self.identity)
+                        && identity.matches_installation(Some(reads))
+                })
+            })
+        };
+        initial_or_retained.then_some(SourceReadProducer::Related(source, Some(selected)))
+    }
+
+    /// Materialize the first selected item using its current original read.
     #[doc(hidden)]
     pub fn compose_original_local_template_item_with_work_outcome(
         &mut self,
@@ -14585,8 +14656,7 @@ impl<'a> ScopedWordOperation<'a> {
         range: std::ops::Range<usize>,
     ) -> Result<Result<ScopedWordSource>> {
         self.check_source(source)?;
-        let producer = (source.initial_delivery && !range.is_empty())
-            .then_some(SourceReadProducer::Related(source, Some(&range)));
+        let producer = self.original_local_template_producer(source, &range);
         let assembly =
             self.source_assembly_with_roots(&[(Some(source), range.clone(), &[])], producer)?;
         let previous = self.field_work.enter_template_story(None);
@@ -14668,8 +14738,8 @@ impl<'a> ScopedWordOperation<'a> {
                 .as_ref()
                 .is_some_and(|read| {
                     read.related_fields_with_scalars
-                        && (read.original_related_fields.is_some()
-                            || read.related_field_pending.is_some())
+                        && (read.original_related_fields.fields.is_some()
+                            || read.original_related_fields.pending.is_some())
                 })
         {
             return Ok(Ok(None));
@@ -14839,7 +14909,17 @@ impl<'a> ScopedWordOperation<'a> {
         let previous = held_story
             .as_ref()
             .and_then(|story| self.enter_legacy_body_story(story));
+        let bare = if held.is_some() || assembly.copy_evidence.has_paid_main_bare_fields() {
+            self.field_work
+                .enter_paid_related_copy(&assembly.copy_evidence)
+        } else {
+            Ok(None)
+        };
+        if bare.is_err() {
+            assembly.copy_evidence.defer_allocation();
+        }
         let result = self.reserve_assembled_source_copy(&mut assembly, &coverage, copied);
+        self.restore_template_story(bare.ok().flatten());
         self.restore_template_story(previous);
         result?;
         Ok(self.materialize_source(assembly, Some(constructors)))
@@ -14857,23 +14937,27 @@ impl<'a> ScopedWordOperation<'a> {
         map: &WordSourceMap,
         evidence: &crate::text::FieldCopyEvidence,
     ) -> Option<ScopedLegacyBodyStory> {
-        let [field] = fields else { return None };
         let [placement] = map.legacy_form_edits.as_slice() else {
             return None;
         };
-        if placement.field != *field
-            || field.len() != copied
+        let field = &placement.field;
+        if !fields
+            .iter()
+            .any(|actual| actual.start <= field.start && field.end <= actual.end)
             || placement.generated.iter().any(Option::is_some)
             || map.producers.pending.is_some()
             || !self.document_read_identity_is_current(parent, read).ok()?
             || !self
                 .field_work
-                .can_spend_prior_held_copy(&placement.root, copied)
+                .can_spend_prior_held_copy(&placement.root, field.len())
             || !evidence.retains_form_edit(placement)
         {
             return None;
         }
         let original = map.original_range(field.clone())?;
+        if evidence.field_extent_without_local_bare(fields, copied, original.part)? != field.len() {
+            return None;
+        }
         parent
             .source_map
             .select_complete_original_range(&original, range)?;
@@ -14919,12 +15003,16 @@ impl<'a> ScopedWordOperation<'a> {
         let previous = story
             .as_ref()
             .and_then(|story| self.enter_legacy_body_story(story));
+        let bare = self
+            .field_work
+            .enter_paid_related_copy(&source.copy_evidence);
         let repeated =
-            self.repeat_source_with_coverage(source, coverage, copied, false, None, false);
+            self.repeat_source_with_coverage(source, coverage, copied, false, None, bare.is_err());
+        self.restore_template_story(bare.ok().flatten());
         self.restore_template_story(previous);
 
         let (repeated, _) = repeated.map_err(SourceCopyFailure::into_error)?;
-        let plan = self
+        let mut plan = self
             .plan_namespace_close(repeated, scope, false)
             .map_err(SourceCopyFailure::into_error)?;
         let story = (!plan.paragraph.declarations.is_empty()
@@ -14943,7 +15031,17 @@ impl<'a> ScopedWordOperation<'a> {
         let previous = story
             .as_ref()
             .and_then(|story| self.enter_legacy_body_story(story));
+        let bare = if plan.paragraph.declarations.is_empty() {
+            Ok(None)
+        } else {
+            self.field_work
+                .enter_paid_related_copy(&plan.original_evidence)
+        };
+        if bare.is_err() {
+            plan.original_evidence.defer_allocation();
+        }
         let closed = self.finish_namespace_close(plan);
+        self.restore_template_story(bare.ok().flatten());
         self.restore_template_story(previous);
         closed.map_err(SourceCopyFailure::into_error)
     }
@@ -15192,11 +15290,8 @@ impl<'a> ScopedWordOperation<'a> {
             }
             let mut placements =
                 self.original_container_placements(original, &original_range, receipts)?;
-            let [actual] = coverage.fields.as_slice() else {
-                return None;
-            };
             let (prior, receipt) = placements.pop()?;
-            if !placements.is_empty() || copied != prior.len() || copied != actual.len() {
+            if !placements.is_empty() {
                 return None;
             }
             let origin = original
@@ -15205,7 +15300,19 @@ impl<'a> ScopedWordOperation<'a> {
             let current_field = current
                 .source_map
                 .select_complete_original_range(&origin, &range)?;
-            if (current_field.start - range.start..current_field.end - range.start) != *actual {
+            let actual = current_field.start - range.start..current_field.end - range.start;
+            let remaining = assembly.copy_evidence.field_extent_without_local_bare(
+                &coverage.fields,
+                copied,
+                origin.part,
+            )?;
+            if remaining != prior.len()
+                || remaining != actual.len()
+                || !coverage
+                    .fields
+                    .iter()
+                    .any(|field| field.start <= actual.start && actual.end <= field.end)
+            {
                 return None;
             }
             let state = receipt.state.lock().expect("legacy Body receipt poisoned");
@@ -15251,7 +15358,14 @@ impl<'a> ScopedWordOperation<'a> {
         let previous = offered
             .as_ref()
             .and_then(|(story, _)| self.enter_legacy_body_story(story));
+        let mixed = self
+            .field_work
+            .enter_paid_related_copy(&assembly.copy_evidence);
+        if mixed.is_err() {
+            assembly.copy_evidence.defer_allocation();
+        }
         let result = self.reserve_assembled_source_copy(&mut assembly, &coverage, copied);
+        self.restore_template_story(mixed.ok().flatten());
         self.restore_template_story(previous);
         result.map_err(SourceCopyFailure::into_error)?;
         let selected = offered.is_some_and(|(_, placement)| {
@@ -15299,7 +15413,7 @@ impl<'a> ScopedWordOperation<'a> {
         {
             return None;
         }
-        if assembly.copy_evidence.has_rows() {
+        if assembly.copy_evidence.has_non_local_bare_rows() {
             return self
                 .stage_retained_legacy_forms(coverage, copied, assembly, &observed)
                 .map(HeldLegacyFormCopy::Retained);
@@ -15350,7 +15464,10 @@ impl<'a> ScopedWordOperation<'a> {
                 generated: [None, None, None],
             });
         }
-        if extent != copied
+        if assembly
+            .copy_evidence
+            .field_extent_without_local_bare(&coverage.fields, copied, part)?
+            != extent
             || !assembly
                 .copy_evidence
                 .stage_retained_held_roster(&placements)
@@ -15412,7 +15529,16 @@ impl<'a> ScopedWordOperation<'a> {
                 generated: [None, None, None],
             });
         }
-        (extent == copied
+        let part = assembly
+            .source_map
+            .original_range(placements.first()?.field.clone())?
+            .part;
+        (Some(extent)
+            == assembly.copy_evidence.field_extent_without_local_bare(
+                &coverage.fields,
+                copied,
+                part,
+            )
             && assembly.copy_evidence.stage_legacy_roster(
                 staged,
                 crate::text::LegacyBodyRosterCopy::HeldInitial,
@@ -15439,14 +15565,31 @@ impl<'a> ScopedWordOperation<'a> {
         parent: &ScopedWordSource,
         range: std::ops::Range<usize>,
     ) -> std::result::Result<ScopedWordSource, SourceCopyFailure> {
-        let mut assembly = self.source_assembly(&[(Some(parent), range.clone(), &[])])?;
+        let original_main = parent
+            .read_facts
+            .lock()
+            .expect("returned Word facts poisoned")
+            .as_ref()
+            .is_some_and(|reads| reads.original_local_is_main);
+        let producer = original_main
+            .then(|| self.original_local_template_producer(parent, &range))
+            .flatten();
+        let mut assembly =
+            self.source_assembly_with_roots(&[(Some(parent), range.clone(), &[])], producer)?;
         let (constructors, coverage, copied) = self.source_composition_admission(&assembly)?;
         let held = self.stage_held_legacy_forms(parent, &range, &coverage, copied, &mut assembly);
         let previous = match &held {
             Some(HeldLegacyFormCopy::Retained(story)) => self.enter_legacy_body_story(story),
             _ => None,
         };
+        let paid = self
+            .field_work
+            .enter_paid_related_copy(&assembly.copy_evidence);
+        if paid.is_err() {
+            assembly.copy_evidence.defer_allocation();
+        }
         let result = self.reserve_assembled_source_copy(&mut assembly, &coverage, copied);
+        self.restore_template_story(paid.ok().flatten());
         self.restore_template_story(previous);
         result?;
         if let Some(HeldLegacyFormCopy::First(placements)) = held {
@@ -15660,7 +15803,7 @@ impl<'a> ScopedWordOperation<'a> {
             }
             None => None,
         };
-        let (installation, header_references, header_pending) = source
+        let (installation, fresh_fields, local_fields, field_pending) = source
             .filter(|source| std::sync::Arc::ptr_eq(&source.operation, &self.identity))
             .and_then(|source| {
                 let mut read = source
@@ -15668,33 +15811,25 @@ impl<'a> ScopedWordOperation<'a> {
                     .lock()
                     .expect("returned Word facts poisoned");
                 read.as_mut().map(|read| {
-                    let pending = if let Some(SourceReadProducer::Related(_, selected)) = producer {
-                        if !read.original_related_fields_ordered {
-                            if let Some(fields) = read.original_related_fields.as_mut() {
-                                let fields = std::sync::Arc::get_mut(fields)
-                                    .expect("original Field ordering precedes copying");
-                                fields.sort_unstable_by_key(|row| {
-                                    (row.range.start, row.range.end, row.identity)
-                                });
-                                fields.dedup_by_key(|row| {
-                                    (row.range.start, row.range.end, row.identity)
-                                });
+                    let mut pending = None;
+                    let mut fresh = None;
+                    let mut local = None;
+                    if let Some(SourceReadProducer::Related(_, selected)) = producer {
+                        let original = &mut read.original_related_fields;
+                        original.order();
+                        fresh = original.fields.clone();
+                        pending = selected
+                            .map_or(original.pending, |range| original.selection_failure(range));
+                        if let Some(range) = selected {
+                            let selected_only = &mut read.original_local_fields;
+                            selected_only.order();
+                            local = selected_only.fields.clone();
+                            if let Some(error) = selected_only.selection_failure(range) {
+                                crate::text::ProducerMetadataFailure::merge(&mut pending, error);
                             }
-                            read.related_field_failures
-                                .sort_unstable_by_key(|(range, _)| range.start);
-                            read.original_related_fields_ordered = true;
                         }
-                        selected.map_or(read.related_field_pending, |range| {
-                            read.original_related_selection_failure(range)
-                        })
-                    } else {
-                        None
-                    };
-                    (
-                        read.note_installation.clone(),
-                        read.original_related_fields.clone(),
-                        pending,
-                    )
+                    }
+                    (read.note_installation.clone(), fresh, local, pending)
                 })
             })
             .unwrap_or_default();
@@ -15716,25 +15851,33 @@ impl<'a> ScopedWordOperation<'a> {
                 })
             }
             (Some(SourceReadProducer::Related(source, selected)), Some(registry)) => {
-                let fields = header_references.as_deref().map_or(&[][..], Vec::as_slice);
-                let fields = if let Some(range) = selected {
-                    let start = fields.partition_point(|row| row.range.start < range.start);
-                    let end =
-                        start + fields[start..].partition_point(|row| row.range.start < range.end);
-                    &fields[start..end]
-                } else {
-                    fields
+                let selected_fields = |fields: &[crate::text::OriginalRelatedField]| {
+                    if let Some(range) = selected {
+                        let start = fields.partition_point(|row| row.range.start < range.start);
+                        let end = start
+                            + fields[start..].partition_point(|row| row.range.start < range.end);
+                        start..end
+                    } else {
+                        0..fields.len()
+                    }
                 };
-                Some(registry.stage_offered_read_roots(
-                    fields.iter().filter_map(|row| {
-                        selected
-                            .is_none_or(|range| row.range.end <= range.end)
-                            .then_some(&row.field)
-                    }),
-                    &self.identity,
-                    &source.publication,
-                    |_| true,
-                ))
+                Some(
+                    registry.stage_offered_read_roots(
+                        fresh_fields
+                            .iter()
+                            .chain(local_fields.iter())
+                            .flat_map(|fields| {
+                                fields[selected_fields(fields)].iter().filter_map(|row| {
+                                    selected
+                                        .is_none_or(|range| row.range.end <= range.end)
+                                        .then_some(&row.field)
+                                })
+                            }),
+                        &self.identity,
+                        &source.publication,
+                        |_| true,
+                    ),
+                )
             }
             _ => None,
         };
@@ -15748,7 +15891,7 @@ impl<'a> ScopedWordOperation<'a> {
             None => None,
         };
         if matches!(producer, Some(SourceReadProducer::Related(..)))
-            && let Some(pending) = header_pending
+            && let Some(pending) = field_pending
         {
             crate::text::ProducerMetadataFailure::merge(
                 &mut assembly.source_map.producers.pending,
@@ -16536,7 +16679,11 @@ impl<'a> ScopedWordOperation<'a> {
         pieces: &[(Option<&ScopedWordSource>, std::ops::Range<usize>, &[u8])],
         observed: &mut ScopedLegacyFormNames,
     ) -> Result<ScopedWordSource> {
-        let mut output = self.compose_sources(pieces)?;
+        let mut output = if source.has_paid_template_related_fields() {
+            self.compose_sources_with_paid_template_related_fields(pieces)??
+        } else {
+            self.compose_sources(pieces)?
+        };
         let names = observed.current_names(self, source);
         if names.is_empty() {
             return Ok(output);
@@ -16947,11 +17094,10 @@ impl<'a> ScopedWordOperation<'a> {
             comments: None,
             document_installation: None,
             note_installation: None,
-            original_related_fields: None,
-            original_related_fields_ordered: false,
-            related_field_pending: None,
-            related_field_failures: Vec::new(),
-            first_unrecorded_related_failure: None,
+            original_related_fields: Default::default(),
+            original_local_fields: Default::default(),
+            retained_local_read: None,
+            original_local_is_main: false,
             related_fields_with_scalars: false,
             scalar_field_class: None,
         });
@@ -17464,7 +17610,7 @@ impl<'a> ScopedWordOperation<'a> {
             .expect("active related grammar read");
         let (texts, paragraph) = parsed?;
         let has_scalar = select(&texts);
-        let fields = registry.stage_original_related_fields(
+        let (fresh, local) = registry.stage_original_related_fields(
             paragraph.expect("accepted related grammar paragraph"),
             observation,
             &self.identity,
@@ -17473,39 +17619,54 @@ impl<'a> ScopedWordOperation<'a> {
             |image| original_closed_paragraph_range(&closed, parent, &selected, image, cut, width),
         );
         drop(registry);
-        if !has_scalar && fields.as_ref().is_ok_and(Vec::is_empty) {
-            return Ok(texts);
+        self.record_template_field_reads(
+            parent,
+            selected,
+            has_scalar,
+            fresh,
+            local,
+            LocalTemplateRead::Related,
+        )?;
+        Ok(texts)
+    }
+
+    fn record_template_field_reads(
+        &self,
+        parent: &ScopedWordSource,
+        selected: std::ops::Range<usize>,
+        has_scalar: bool,
+        fresh: crate::text::StagedOriginalFields,
+        local: crate::text::StagedOriginalFields,
+        read_origin: LocalTemplateRead<'_>,
+    ) -> std::result::Result<(), SourceCopyFailure> {
+        if !has_scalar
+            && fresh.as_ref().is_ok_and(Vec::is_empty)
+            && local.as_ref().is_ok_and(Vec::is_empty)
+        {
+            return Ok(());
         }
         let mut read = parent
             .read_facts
             .lock()
             .expect("returned Word facts poisoned");
         let read = read.get_or_insert_with(Default::default);
-        read.related_fields_with_scalars |= has_scalar;
-        match fields {
-            Ok(fields) if !fields.is_empty() => {
-                let installed = read
-                    .original_related_fields
-                    .get_or_insert_with(Default::default);
-                let installed = std::sync::Arc::get_mut(installed)
-                    .expect("original related grammar reads precede copying");
-                if installed.try_reserve(fields.len()).is_ok() {
-                    installed.extend(fields);
-                    read.original_related_fields_ordered = false;
-                } else {
-                    read.record_original_related_failure(
-                        selected,
-                        crate::text::ProducerMetadataFailure::Allocation,
-                    )
-                    .map_err(crate::text::ProducerMetadataFailure::into_error)?;
-                }
+        if let LocalTemplateRead::Main(Some(identity)) = read_origin {
+            if !identity.matches_operation(&self.identity)
+                || !identity.matches_installation(Some(read))
+            {
+                return Ok(());
             }
-            Ok(_) => {}
-            Err(error) => read
-                .record_original_related_failure(selected, error)
-                .map_err(crate::text::ProducerMetadataFailure::into_error)?,
+            read.retained_local_read = Some(identity.clone());
         }
-        Ok(texts)
+        read.original_local_is_main |= matches!(read_origin, LocalTemplateRead::Main(_));
+        read.related_fields_with_scalars |= has_scalar;
+        read.original_related_fields
+            .record(selected.clone(), fresh)
+            .map_err(crate::text::ProducerMetadataFailure::into_error)?;
+        read.original_local_fields
+            .record(selected, local)
+            .map_err(crate::text::ProducerMetadataFailure::into_error)?;
+        Ok(())
     }
 
     #[doc(hidden)]
@@ -17546,7 +17707,15 @@ impl<'a> ScopedWordOperation<'a> {
                 crate::text::LegacyBodyObservation::new(&closed.publication),
             ))
         });
-        let (texts, paragraph) = self
+        let observe_bare = observation.is_some();
+        if observe_bare {
+            let mut registry = self
+                .field_origins
+                .lock()
+                .expect("field origin registry poisoned");
+            registry.related_field_read = Some(crate::text::RelatedFieldObservation::bare_main());
+        }
+        let parsed = self
             .template_replaceable_texts_classified(
                 &closed,
                 OutputOutcomeMode::Legacy,
@@ -17554,47 +17723,75 @@ impl<'a> ScopedWordOperation<'a> {
                 occupied,
                 false,
             )
-            .map_err(SourceCopyFailure::into_error)?;
+            .map_err(SourceCopyFailure::into_error);
+        let mut registry = self
+            .field_origins
+            .lock()
+            .expect("field origin registry poisoned");
+        let bare = observe_bare.then(|| {
+            registry
+                .related_field_read
+                .take()
+                .expect("checked Main read")
+        });
+        let (texts, paragraph) = parsed?;
+        let project = |image| {
+            let range =
+                original_closed_paragraph_range(&closed, parent, &selected, image, cut, width)?;
+            if let Some((original, original_start, paragraph)) = &retained_original {
+                let pieces = parent
+                    .source_map
+                    .slice(range.clone())
+                    .ok()?
+                    .original_pieces();
+                let &[(part, start, end)] = pieces.as_slice() else {
+                    return None;
+                };
+                if part != paragraph.part
+                    || start < paragraph.range.start
+                    || end > paragraph.range.end
+                {
+                    return None;
+                }
+                let offset =
+                    |position| original_start.checked_add(position - paragraph.range.start);
+                let prior = offset(start)?..offset(end)?;
+                if original.as_bytes().get(prior)? != parent.as_bytes().get(range.clone())? {
+                    return None;
+                }
+            }
+            Some(range)
+        };
         let roots = observation
-            .zip(paragraph)
+            .zip(paragraph.as_ref())
             .and_then(|(observation, paragraph)| {
-                let registry = self
-                    .field_origins
-                    .lock()
-                    .expect("field origin registry poisoned");
                 observation
                     .lock()
                     .expect("legacy Body observation poisoned")
-                    .take_paragraph_forms(&paragraph, &registry, |image| {
-                        let range = original_closed_paragraph_range(
-                            &closed, parent, &selected, image, cut, width,
-                        )?;
-                        let pieces = parent
-                            .source_map
-                            .slice(range.clone())
-                            .ok()?
-                            .original_pieces();
-                        if let Some((original, original_start, paragraph)) = &retained_original {
-                            let &(part, start, end) = pieces.first()?;
-                            if part != paragraph.part
-                                || start < paragraph.range.start
-                                || end > paragraph.range.end
-                            {
-                                return None;
-                            }
-                            let offset = |position| {
-                                original_start.checked_add(position - paragraph.range.start)
-                            };
-                            let prior = offset(start)?..offset(end)?;
-                            if original.as_bytes().get(prior)?
-                                != parent.as_bytes().get(range.clone())?
-                            {
-                                return None;
-                            }
-                        }
-                        Some(range)
-                    })
+                    .take_paragraph_forms(paragraph, &registry, project)
             });
+        let fields = bare.zip(paragraph).map(|(bare, paragraph)| {
+            registry.stage_original_related_fields(
+                paragraph,
+                bare,
+                &self.identity,
+                &closed.publication,
+                &parent.publication,
+                project,
+            )
+        });
+        drop(registry);
+        if let Some((fresh, local)) = fields {
+            self.record_template_field_reads(
+                parent,
+                selected.clone(),
+                false,
+                fresh,
+                local,
+                LocalTemplateRead::Main(retained_original.as_ref().and(retained_read.as_ref())),
+            )
+            .map_err(SourceCopyFailure::into_error)?;
+        }
         let mut receipts = Vec::new();
         if let Some(roots) = roots
             && receipts.try_reserve_exact(roots.len()).is_ok()
@@ -17633,7 +17830,20 @@ impl<'a> ScopedWordOperation<'a> {
         selected: std::ops::Range<usize>,
         receipts: &[std::sync::Arc<ScopedLegacyBodyReceipt>],
     ) -> Result<ScopedWordSource> {
-        let mut output = self.compose_sources(&[(Some(parent), selected.clone(), &[])])?;
+        self.check_source(parent)?;
+        let producer = self.original_local_template_producer(parent, &selected);
+        let assembly =
+            self.source_assembly_with_roots(&[(Some(parent), selected.clone(), &[])], producer)?;
+        let previous = assembly
+            .copy_evidence
+            .offered_related_field_ranges()
+            .next()
+            .is_some()
+            .then(|| self.field_work.enter_template_story(None));
+        let copied = self.compose_assembled_source(assembly);
+        self.restore_template_story(previous);
+        let (assembly, constructors) = copied.map_err(SourceCopyFailure::into_error)?;
+        let mut output = self.materialize_source(assembly, Some(constructors));
         let mut offered = Vec::new();
         if offered.try_reserve_exact(receipts.len()).is_err()
             || output
@@ -18233,6 +18443,7 @@ impl<'a> ScopedWordOperation<'a> {
                 Some(crate::placeholder::PreparedTemplateInputs {
                     datums: &self.template_datums,
                     operands: &operands,
+                    validation_root: Some(source.as_bytes()),
                 }),
             )
             .map_err(SourceCopyFailure::from_captured_write)?;
@@ -19048,7 +19259,8 @@ impl<'a> ScopedWordOperation<'a> {
                 field: actual.clone(),
             });
         }
-        if copied != extent
+        let part = selected.first()?.original.part;
+        if evidence.field_extent_without_local_bare(&map.publication_owned, copied, part)? != extent
             || retained.as_ref().is_some_and(|source| {
                 let published = source.current_publication();
                 let mut ranges = published.fields.iter().peekable();
@@ -19063,7 +19275,17 @@ impl<'a> ScopedWordOperation<'a> {
                         return true;
                     }
                 }
-                published.copied_field_bytes(source.as_bytes().len()).ok() != Some(extent)
+                published
+                    .copied_field_bytes(source.as_bytes().len())
+                    .ok()
+                    .and_then(|copied| {
+                        source.copy_evidence.field_extent_without_local_bare(
+                            &published.fields,
+                            copied,
+                            part,
+                        )
+                    })
+                    != Some(extent)
             })
         {
             return None;
@@ -19229,12 +19451,28 @@ impl<'a> ScopedWordOperation<'a> {
         }
         let mut bytes = Vec::new();
         let staged = copy_evidence.stage_destination(&mut bytes, source.bytes.len());
+        let active = if use_legacy_body {
+            self.field_work.enter_paid_related_copy(&copy_evidence)
+        } else {
+            Ok(None)
+        };
+        if active.is_err() {
+            copy_evidence.defer_allocation();
+        }
         let reservation = self.field_work.prepare_source_publication_copy(
             &source_map,
             &source_map.publication_owned,
             copied,
             &mut copy_evidence,
-        )?;
+        );
+        let active = active.ok().flatten();
+        let reservation = match reservation {
+            Ok(reservation) => reservation,
+            Err(error) => {
+                self.restore_template_story(active);
+                return Err(error);
+            }
+        };
         let retained = roster.as_ref().is_some_and(|roster| {
             roster.retained.is_some()
                 && roster
@@ -19248,11 +19486,13 @@ impl<'a> ScopedWordOperation<'a> {
         } else {
             chunks.as_slice()
         };
-        self.field_work.complete_source_publication_copy(
+        let complete = self.field_work.complete_source_publication_copy(
             reservation,
             &mut copy_evidence,
             staged.then_some((&mut bytes, chunks)),
-        )?;
+        );
+        self.restore_template_story(active);
+        complete?;
         if !staged {
             for chunk in chunks {
                 bytes.extend_from_slice(chunk);
@@ -57115,6 +57355,768 @@ mod tests {
     }
 
     #[test]
+    fn f350_selected_bare_cache_property_requires_a_complete_modeled_image() {
+        use super::{BodyContent, ScopedWordOperation};
+        use std::collections::BTreeMap;
+
+        const MAIN: &str = "/word/document.xml";
+        const RELATED: &str = "/word/header1.xml";
+        const ITALIC: &str = "<w:rPr><w:i/></w:rPr>";
+        const SIZE: &str = r#"<w:rPr><w:sz w:val="24"/></w:rPr>"#;
+        const OPAQUE: &str =
+            r#"<w:rPr><u:packed xmlns:u="urn:x">opaque payload</u:packed></w:rPr>"#;
+        const FOREIGN_ATTRIBUTE: &str =
+            r#"<w:rPr><w:sz xmlns:u="urn:x" w:val="24" u:opaque="payload"/></w:rPr>"#;
+        const ROOT_ATTRIBUTE: &str =
+            r#"<w:rPr xmlns:u="urn:x" u:opaque="payload"><w:sz w:val="24"/></w:rPr>"#;
+        const COMMENT: &str = r#"<w:rPr><!--payload--><w:sz w:val="24"/></w:rPr>"#;
+        let word = crate::namespace::W_NS;
+        let scope = BTreeMap::from([("w".into(), word.into())]);
+        let body_open = format!(r#"<w:document xmlns:w="{word}"><w:body>"#);
+        let header_open = format!(r#"<w:hdr xmlns:w="{word}">"#);
+        let credit_xml = format!(
+            r#"{body_open}<w:p><w:fldSimple w:instr=" QUOTE work "><w:r><w:t>{}</w:t></w:r></w:fldSimple></w:p></w:body></w:document>"#,
+            "ordinary runway ".repeat(256)
+        );
+
+        for (part, instruction, open, close) in [
+            (MAIN, "PAGE", body_open.as_str(), "</w:body></w:document>"),
+            (RELATED, "NUMPAGES", header_open.as_str(), "</w:hdr>"),
+        ] {
+            for simple in [true, false] {
+                for (properties, qualified) in [
+                    (ITALIC, true),
+                    (SIZE, true),
+                    (OPAQUE, false),
+                    (FOREIGN_ATTRIBUTE, false),
+                    (ROOT_ATTRIBUTE, false),
+                    (COMMENT, false),
+                ] {
+                    let cache = format!("<w:r>{properties}<w:t>31</w:t></w:r>");
+                    let field = if simple {
+                        format!(r#"<w:fldSimple w:instr=" {instruction} ">{cache}</w:fldSimple>"#)
+                    } else {
+                        format!(
+                            concat!(
+                                r#"<w:r><w:fldChar w:fldCharType="begin"/></w:r>"#,
+                                r#"<w:r><w:instrText xml:space="preserve"> {} </w:instrText></w:r>"#,
+                                r#"<w:r><w:fldChar w:fldCharType="separate"/></w:r>"#,
+                                r#"{}<w:r><w:fldChar w:fldCharType="end"/></w:r>"#,
+                            ),
+                            instruction, cache
+                        )
+                    };
+                    let item = format!("<w:p>{field}</w:p>");
+                    let xml = format!("{open}{item}{close}");
+                    let selected = open.len()..open.len() + item.len();
+                    // Use a separate admitted Main Field to fund the ordinary
+                    // first selected copy even when no local row is offered.
+                    const CREDIT: &str = "/word/credit.xml";
+                    let mut operation = ScopedWordOperation::with_inputs(
+                        vec![(part, xml.as_bytes()), (CREDIT, credit_xml.as_bytes())],
+                        Vec::new(),
+                    )
+                    .unwrap();
+                    let source = operation.source_part(part, 0..xml.len(), &scope).unwrap();
+                    let credit = operation
+                        .source_part(CREDIT, 0..credit_xml.len(), &scope)
+                        .unwrap();
+                    let parsed = operation.source_document(&credit).unwrap();
+                    let BodyContent::Paragraph(credit) = parsed.body.content[0].as_ref() else {
+                        panic!("the independent Main credit contains one actual Field");
+                    };
+                    operation
+                        .field_work
+                        .register_original_fields(credit.writer_field_roots())
+                        .unwrap();
+
+                    if part == MAIN {
+                        let (_, forms) = operation
+                            .read_original_legacy_body_paragraph(
+                                &source,
+                                selected.clone(),
+                                &scope,
+                                None,
+                                None,
+                            )
+                            .unwrap();
+                        assert!(forms.is_empty());
+                    } else {
+                        operation
+                            .read_original_template_related_paragraph(
+                                &source,
+                                selected.clone(),
+                                &scope,
+                                None,
+                                |_| false,
+                            )
+                            .unwrap()
+                            .unwrap();
+                    }
+                    let before = operation.field_work.test_field_output();
+                    assert!(!before.2 && before.0 - before.1 >= field.len());
+                    assert_eq!(operation.field_work.test_field_copy_balance(), 0);
+                    let copied = if part == MAIN {
+                        operation.compose_childless_template_item_with_work_outcome(
+                            &source,
+                            selected.clone(),
+                        )
+                    } else {
+                        operation.compose_original_local_template_item_with_work_outcome(
+                            &source,
+                            selected.clone(),
+                        )
+                    }
+                    .unwrap()
+                    .unwrap();
+                    let label = (part, simple, properties);
+                    let first = "<w:p>".len();
+                    assert_eq!(copied.as_bytes(), item.as_bytes(), "{label:?}");
+                    assert_ne!(
+                        copied.as_bytes().as_ptr(),
+                        source.as_bytes()[selected].as_ptr()
+                    );
+                    assert_eq!(
+                        copied.paid_related_field_at(first, simple),
+                        qualified,
+                        "{label:?}"
+                    );
+                    let (allowance, emitted, refused) = operation.field_work.test_field_output();
+                    assert_eq!(allowance, before.0, "{label:?}");
+                    assert!(emitted >= before.1 && !refused, "{label:?}");
+                    if qualified {
+                        assert!(emitted > before.1, "{label:?}");
+                        assert_eq!(
+                            copied.copy_evidence.test_ranges(),
+                            std::slice::from_ref(&(first..first + field.len())),
+                            "{label:?}",
+                        );
+                        assert!(operation.field_work.test_field_copy_balance() >= field.len());
+                    } else {
+                        assert!(copied.copy_evidence.test_ranges().is_empty(), "{label:?}");
+                        assert_eq!(
+                            operation.field_work.test_field_copy_balance(),
+                            0,
+                            "{label:?}"
+                        );
+                    }
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn f350_complete_local_bare_copy_does_not_fund_its_clipped_same_key() {
+        use super::ScopedWordOperation;
+        use std::collections::BTreeMap;
+
+        const PART: &str = "/word/header1.xml";
+        const CREDIT_PART: &str = "/word/document.xml";
+        const FIELD: &str =
+            r#"<w:fldSimple w:instr=" NUMPAGES "><w:r><w:t>31</w:t></w:r></w:fldSimple>"#;
+        const CACHE: &str = "<w:r><w:t>31</w:t></w:r>";
+        const CLOSE: &[u8] = b"</w:hdr>";
+        let word = crate::namespace::W_NS;
+        let open = format!(r#"<w:hdr xmlns:w="{word}">"#);
+        let item = format!("<w:p>{FIELD}</w:p>");
+        let xml = format!("{open}{item}</w:hdr>");
+        let selected = open.len()..open.len() + item.len();
+        let scope = BTreeMap::from([("w".into(), word.into())]);
+        let field_start = item.find(FIELD).unwrap();
+        let field_end = field_start + FIELD.len();
+        let cache_start = item.find(CACHE).unwrap();
+        let cache_end = cache_start + CACHE.len();
+        let expected = format!("{open}{item}{item}</w:hdr>");
+        let credit_xml = format!(
+            r#"<w:document xmlns:w="{word}"><w:body><w:p><w:fldSimple w:instr=" QUOTE work "><w:r><w:t>{}</w:t></w:r></w:fldSimple></w:p></w:body></w:document>"#,
+            "ordinary runway ".repeat(256)
+        );
+
+        for shortage in [0, 1] {
+            let input = vec![(PART, xml.as_bytes()), (CREDIT_PART, credit_xml.as_bytes())];
+            let mut operation = ScopedWordOperation::with_inputs(input, Vec::new()).unwrap();
+            let original = operation.source_part(PART, 0..xml.len(), &scope).unwrap();
+            operation
+                .read_original_template_related_paragraph(
+                    &original,
+                    selected.clone(),
+                    &scope,
+                    None,
+                    |_| false,
+                )
+                .unwrap()
+                .unwrap();
+            let paid = operation
+                .compose_original_local_template_item_with_work_outcome(&original, selected.clone())
+                .unwrap()
+                .unwrap();
+            assert_eq!(paid.as_bytes(), item.as_bytes());
+            assert!(paid.paid_related_field_at(field_start, true));
+            let grant = operation.field_work.test_field_copy_balance();
+            assert!(grant >= FIELD.len());
+            let credit = operation
+                .source_part(CREDIT_PART, 0..credit_xml.len(), &BTreeMap::new())
+                .unwrap();
+            let document = operation.source_document(&credit).unwrap();
+            let super::BodyContent::Paragraph(credit) = document.body.content[0].as_ref() else {
+                panic!("ordinary allowance comes from the independent Main Field");
+            };
+            operation
+                .field_work
+                .register_original_fields(credit.writer_field_roots())
+                .unwrap();
+
+            let (allowance, emitted, false) = operation.field_work.test_field_output() else {
+                panic!("ordinary first copy completed");
+            };
+            operation
+                .source_imported_field_xml(
+                    &paid,
+                    field_start..field_end,
+                    &"x".repeat(allowance - emitted - CACHE.len() + shortage),
+                    false,
+                )
+                .unwrap();
+            let before = operation.field_work.test_field_output();
+            assert_eq!(before.0 - before.1, CACHE.len() - shortage);
+            assert_eq!(operation.field_work.test_field_copy_balance(), grant);
+
+            // The second complete XML Field contains only a clipped copy of
+            // the first immutable row. Its generated wrapper has no proof.
+            let output = operation.compose_sources_with_paid_template_related_fields(&[
+                (None, 0..0, open.as_bytes()),
+                (Some(&paid), 0..item.len(), &[]),
+                (None, 0..0, &item.as_bytes()[..cache_start]),
+                (Some(&paid), cache_start..cache_end, &[]),
+                (None, 0..0, &item.as_bytes()[cache_end..]),
+                (None, 0..0, CLOSE),
+            ]);
+            if shortage == 0 {
+                let output = output.unwrap().unwrap();
+                assert_eq!(output.as_bytes(), expected.as_bytes());
+                let first = open.len() + field_start;
+                let second = open.len() + item.len() + field_start;
+                let clipped = open.len() + item.len() + cache_start;
+                assert_eq!(
+                    output.copy_evidence.test_ranges(),
+                    [first..first + FIELD.len(), clipped..clipped + CACHE.len()]
+                );
+                assert!(output.paid_related_field_at(first, true));
+                assert!(!output.paid_related_field_at(second, true));
+                assert!(!output.paid_related_field_at(clipped, true));
+                assert_eq!(
+                    operation.field_work.test_field_output(),
+                    (
+                        before.0 + FIELD.len(),
+                        before.1 + FIELD.len() + CACHE.len(),
+                        false
+                    )
+                );
+                assert_eq!(
+                    operation.field_work.test_field_copy_balance(),
+                    2 * grant - FIELD.len()
+                );
+            } else {
+                assert!(
+                    matches!(output, Ok(Err(crate::OxmlError::InvalidValue(message)))
+                    if message == "normalized result exceeds its preflight source work")
+                );
+                assert_eq!(
+                    operation.field_work.test_field_output(),
+                    (before.0, before.1, true)
+                );
+                assert_eq!(operation.field_work.test_field_copy_balance(), grant);
+            }
+        }
+    }
+
+    #[test]
+    fn f350_related_local_pending_does_not_enter_a_fresh_whole_part_copy() {
+        use super::ScopedWordOperation;
+        use crate::text::ProducerMetadataFailure;
+        use std::collections::BTreeMap;
+
+        const PART: &str = "/word/header1.xml";
+        const LOCAL: &str = concat!(
+            "<w:p><w:r><w:t>{{ title }}</w:t></w:r>",
+            r#"<w:fldSimple w:instr=" NUMPAGES "><w:r><w:t>31</w:t></w:r></w:fldSimple></w:p>"#
+        );
+        const FRESH: &str = concat!(
+            "<w:p><w:r><w:t>{{ title }}</w:t></w:r>",
+            r#"<w:fldSimple w:instr=" REF topic "><w:r><w:t>Topic</w:t></w:r></w:fldSimple></w:p>"#
+        );
+        let word = crate::namespace::W_NS;
+        let open = format!(r#"<w:hdr xmlns:w="{word}">"#);
+        let xml = format!("{open}{LOCAL}{FRESH}</w:hdr>");
+        let local = open.len()..open.len() + LOCAL.len();
+        let fresh = local.end..local.end + FRESH.len();
+        let scope = BTreeMap::from([("w".into(), word.into())]);
+
+        let completed: Vec<_> = [false, true]
+            .into_iter()
+            .map(|pending| {
+                let mut operation =
+                    ScopedWordOperation::with_inputs(vec![(PART, xml.as_bytes())], Vec::new())
+                        .unwrap();
+                let original = operation.source_part(PART, 0..xml.len(), &scope).unwrap();
+                operation
+                    .read_original_template_related_paragraph(
+                        &original,
+                        local.clone(),
+                        &scope,
+                        None,
+                        |texts| texts.iter().any(|text| text.contains("{{ title }}")),
+                    )
+                    .unwrap()
+                    .unwrap();
+                if pending {
+                    original
+                        .read_facts
+                        .lock()
+                        .unwrap()
+                        .as_mut()
+                        .unwrap()
+                        .original_local_fields
+                        .record_failure(local.clone(), ProducerMetadataFailure::Size)
+                        .unwrap();
+                }
+                let unread = operation.field_work.test_field_output();
+                assert!(
+                    operation
+                        .copy_original_template_related_part(&original)
+                        .unwrap()
+                        .unwrap()
+                        .is_none()
+                );
+                assert_eq!(operation.field_work.test_field_output(), unread);
+                operation
+                    .read_original_template_related_paragraph(
+                        &original,
+                        fresh.clone(),
+                        &scope,
+                        None,
+                        |texts| texts.iter().any(|text| text.contains("{{ title }}")),
+                    )
+                    .unwrap()
+                    .unwrap();
+                let copied = operation
+                    .copy_original_template_related_part(&original)
+                    .unwrap()
+                    .unwrap()
+                    .expect("fresh REF enables the actual whole header copy");
+                let local_start = local.start + LOCAL.find("<w:fldSimple").unwrap();
+                let fresh_start = fresh.start + FRESH.find("<w:fldSimple").unwrap();
+                assert_eq!(copied.as_bytes(), xml.as_bytes());
+                assert_ne!(copied.as_bytes().as_ptr(), original.as_bytes().as_ptr());
+                assert!(copied.paid_related_field_at(fresh_start, true));
+                assert!(!copied.paid_related_field_at(local_start, true));
+                let before = operation.field_work.test_field_output();
+                let prior = operation.field_work.test_field_copy_balance();
+                assert!(prior > 0);
+                let selected = operation.compose_original_local_template_item_with_work_outcome(
+                    &original,
+                    local.clone(),
+                );
+                if pending {
+                    assert!(matches!(selected, Err(crate::OxmlError::Io(error))
+                        if error.kind() == std::io::ErrorKind::InvalidData));
+                    assert_eq!(operation.field_work.test_field_copy_balance(), prior);
+                    assert!(!operation.field_work.test_field_output().2);
+                } else {
+                    let selected = selected.unwrap().unwrap();
+                    assert_eq!(selected.as_bytes(), LOCAL.as_bytes());
+                    assert!(selected.paid_related_field_at(local_start - local.start, true));
+                    assert!(operation.field_work.test_field_copy_balance() > prior);
+                }
+                (before, prior)
+            })
+            .collect();
+        assert_eq!(completed[0], completed[1]);
+    }
+
+    #[test]
+    fn f350_declined_form_roster_preserves_independent_bare_payment() {
+        use super::{LegacyBodyFragmentCopy, LegacyBodyReceiptState, ScopedWordOperation};
+        use std::{collections::BTreeMap, sync::Arc};
+
+        const PART: &str = "/word/document.xml";
+        const BARE: &str =
+            r#"<w:fldSimple w:instr=" PAGE "><w:r><w:t>31</w:t></w:r></w:fldSimple>"#;
+        let word = crate::namespace::W_NS;
+        let open = format!(r#"<w:document xmlns:w="{word}"><w:body>"#);
+        let peer = F346_BODY_RUNS.replace("FieldOwner", "OtherOwner");
+        let item = format!("<w:p>{F346_BODY_RUNS}{peer}{BARE}</w:p>");
+        let close = "</w:body></w:document>";
+        let seed = format!(
+            r#"<w:p><w:fldSimple w:instr=" QUOTE work "><w:r><w:t>{}</w:t></w:r></w:fldSimple></w:p>"#,
+            "ordinary runway ".repeat(256)
+        );
+        let xml = format!("{open}{item}{seed}{close}");
+        let selected = open.len()..open.len() + item.len();
+        let scope = BTreeMap::from([("w".into(), word.into())]);
+        let ordinary = F346_BODY_RUNS.len() + peer.len();
+        let demand = ordinary + BARE.len();
+
+        for (active_forms, shortage) in [(2, 0), (1, 0), (1, 1)] {
+            let mut operation =
+                ScopedWordOperation::with_inputs(vec![(PART, xml.as_bytes())], Vec::new()).unwrap();
+            let original = operation
+                .source_part(PART, 0..xml.len(), &BTreeMap::new())
+                .unwrap();
+            let mut names = Vec::new();
+            let (_, receipts) = operation
+                .read_original_legacy_body_paragraph(
+                    &original,
+                    selected.clone(),
+                    &scope,
+                    Some(&mut names),
+                    None,
+                )
+                .unwrap();
+            assert_eq!(names, ["FieldOwner", "OtherOwner"]);
+            let receipts: Vec<_> = receipts.into_iter().map(Arc::new).collect();
+            assert_eq!(receipts.len(), 2);
+            let piece = operation
+                .compose_original_legacy_body_item(&original, selected.clone(), &receipts)
+                .unwrap();
+            assert!(piece.paid_related_field_at(item.find(BARE).unwrap(), true));
+            let grant = operation.field_work.test_field_copy_balance();
+            assert!(grant >= BARE.len());
+            let piece = operation.close_source_namespaces(piece, &scope).unwrap();
+            let body = operation
+                .compose_sources_with_paid_template_related_fields(&[
+                    (None, 0..0, open.as_bytes()),
+                    (Some(&piece), 0..piece.as_bytes().len(), &[]),
+                    (None, 0..0, close.as_bytes()),
+                ])
+                .unwrap()
+                .unwrap();
+            operation.source_document(&body).unwrap();
+            assert_eq!(body.source_map.legacy_body.len(), 2);
+            let bare_start = std::str::from_utf8(body.as_bytes())
+                .unwrap()
+                .find(BARE)
+                .unwrap();
+            assert!(body.paid_related_field_at(bare_start, true));
+            assert_eq!(
+                body.current_publication()
+                    .copied_field_bytes(body.as_bytes().len())
+                    .unwrap(),
+                demand
+            );
+            let left = body.source_map.legacy_body[0].output.clone();
+            assert_eq!(left.len(), F346_BODY_RUNS.len());
+
+            let parsed = operation.source_document(&original).unwrap();
+            let super::BodyContent::Paragraph(seed) = parsed.body.content[1].as_ref() else {
+                panic!("original ordinary allowance seed");
+            };
+            operation
+                .field_work
+                .register_original_fields(seed.writer_field_roots())
+                .unwrap();
+            let (allowance, emitted, false) = operation.field_work.test_field_output() else {
+                panic!("ordinary preflight completed");
+            };
+            operation
+                .source_imported_field_xml(
+                    &body,
+                    left,
+                    &"x".repeat(allowance - emitted - ordinary + shortage),
+                    false,
+                )
+                .unwrap();
+            let story = operation
+                .legacy_body_story(PART, receipts[..active_forms].iter().map(Arc::as_ref))
+                .unwrap();
+            let previous = operation.enter_legacy_body_story(&story);
+            let before = operation.field_work.test_field_output();
+            let prior = operation.field_work.test_field_copy_balance();
+            assert_eq!(before.0 - before.1, ordinary - shortage);
+            let output = operation.repeat_original_legacy_body_fragment(&body);
+            if shortage != 0 {
+                assert!(
+                    matches!(output, Err(crate::OxmlError::InvalidValue(message))
+                    if message == "normalized result exceeds its preflight source work")
+                );
+                assert_eq!(
+                    operation.field_work.test_field_output(),
+                    (before.0, before.1, true)
+                );
+                assert_eq!(operation.field_work.test_field_copy_balance(), prior);
+            } else {
+                let expected_balance = prior + grant - BARE.len();
+                match output.unwrap() {
+                    LegacyBodyFragmentCopy::Ordinary(output) if active_forms == 1 => {
+                        assert_eq!(output.as_bytes(), body.as_bytes());
+                        assert_ne!(output.as_bytes().as_ptr(), body.as_bytes().as_ptr());
+                        assert_eq!(
+                            output.copy_evidence.test_ranges(),
+                            std::slice::from_ref(&(bare_start..bare_start + BARE.len()))
+                        );
+                        assert!(output.paid_related_field_at(bare_start, true));
+                        assert_eq!(
+                            operation.field_work.test_field_copy_balance(),
+                            expected_balance
+                        );
+                    }
+                    LegacyBodyFragmentCopy::Paid { bytes, source } if active_forms == 2 => {
+                        assert_eq!(bytes.as_slice(), body.as_bytes());
+                        assert!(source.paid_related_field_at(bare_start, true));
+                        assert_eq!(source.copy_evidence.test_ranges().len(), 3);
+                        assert!(operation.field_work.test_field_copy_balance() > expected_balance);
+                    }
+                    _ => panic!(
+                        "a roster requires both live Form roots, independently of the bare copy"
+                    ),
+                }
+                assert_eq!(
+                    operation.field_work.test_field_output(),
+                    (before.0 + BARE.len(), before.1 + demand, false)
+                );
+            }
+            if active_forms == 1 {
+                assert!(receipts.iter().all(|receipt| matches!(
+                    *receipt.state.lock().unwrap(),
+                    Some(LegacyBodyReceiptState::Selected(_))
+                )));
+            }
+            operation.restore_template_story(previous);
+        }
+    }
+
+    #[test]
+    fn f350_retained_main_bare_proof_requires_the_current_read_and_physical_original() {
+        use super::ScopedWordOperation;
+        use std::collections::BTreeMap;
+
+        const PART: &str = "/word/document.xml";
+        const FIELD: &str =
+            r#"<w:fldSimple w:instr=" PAGE "><w:r><w:t>31</w:t></w:r></w:fldSimple>"#;
+        const INSERTED: &str = "<w:p><w:r><w:t>Inserted</w:t></w:r></w:p>";
+        const CLOSE: &str = "</w:body></w:document>";
+        let word = crate::namespace::W_NS;
+        let open = format!(r#"<w:document xmlns:w="{word}"><w:body>"#);
+        let paragraph = format!("<w:p>{FIELD}</w:p>");
+        let seed = format!(
+            r#"<w:p><w:fldSimple w:instr=" QUOTE work "><w:r><w:t>{}</w:t></w:r></w:fldSimple></w:p>"#,
+            "ordinary runway ".repeat(256),
+        );
+        let xml = format!("{open}{paragraph}{paragraph}{seed}{CLOSE}");
+        let expected = format!("{open}{INSERTED}{paragraph}{seed}{CLOSE}");
+        let source_range = open.len()..open.len() + paragraph.len();
+        let twin = source_range.end..source_range.end + paragraph.len();
+        let selected = open.len() + INSERTED.len()..open.len() + INSERTED.len() + paragraph.len();
+        let field_start = paragraph.find(FIELD).unwrap();
+        let current_field =
+            selected.start + field_start..selected.start + field_start + FIELD.len();
+        let scope = BTreeMap::from([("w".into(), word.into())]);
+        assert_ne!(source_range.start, selected.start);
+        assert_eq!(
+            xml.as_bytes()[source_range.clone()],
+            xml.as_bytes()[twin.clone()]
+        );
+
+        for (case, shortage) in [
+            ("current", 0),
+            ("current", 1),
+            ("retired", 0),
+            ("equal original at a different slot", 0),
+            ("equal generated", 0),
+        ] {
+            let mut operation =
+                ScopedWordOperation::with_inputs(vec![(PART, xml.as_bytes())], Vec::new()).unwrap();
+            let original = operation.source_part(PART, 0..xml.len(), &scope).unwrap();
+            let original_model = operation.source_document(&original).unwrap();
+            let super::BodyContent::Paragraph(credit) = original_model.body.content[2].as_ref()
+            else {
+                panic!("ordinary allowance comes from the independent original Field");
+            };
+            operation
+                .field_work
+                .register_original_fields(credit.writer_field_roots())
+                .unwrap();
+
+            let input = if case == "equal generated" {
+                (None, 0..0, paragraph.as_bytes())
+            } else {
+                (Some(&original), source_range.clone(), &[][..])
+            };
+            let current = operation
+                .compose_sources(&[
+                    (Some(&original), 0..open.len(), &[]),
+                    (None, 0..0, INSERTED.as_bytes()),
+                    input,
+                    (Some(&original), twin.end..xml.len(), &[]),
+                ])
+                .unwrap();
+            assert_eq!(current.as_bytes(), expected.as_bytes(), "{case}");
+            assert!(!current.initial_delivery, "{case}");
+            let mapped = original.source_map.original_range(source_range.clone());
+            assert!(mapped.is_some());
+            assert_eq!(
+                current.source_map.original_range(selected.clone()),
+                if case == "equal generated" {
+                    None
+                } else {
+                    mapped
+                },
+                "{case}",
+            );
+
+            let (model, read) = operation
+                .source_document_with_read_identity(&current)
+                .unwrap();
+            let super::BodyContent::Paragraph(inserted) = model.body.content[0].as_ref() else {
+                panic!("generated fieldless paragraph precedes the exact retained interval");
+            };
+            assert_eq!(inserted.text(), "Inserted", "{case}");
+            assert!(
+                operation
+                    .document_read_identity_is_current(&current, &read)
+                    .unwrap()
+            );
+            let prior = if case == "equal original at a different slot" {
+                twin.clone()
+            } else {
+                source_range.clone()
+            };
+            let (_, forms) = operation
+                .read_original_legacy_body_paragraph(
+                    &current,
+                    selected.clone(),
+                    &scope,
+                    None,
+                    Some((&original, prior, &read)),
+                )
+                .unwrap();
+            assert!(forms.is_empty(), "{case}");
+            assert!(!current.has_paid_template_related_fields(), "{case}");
+            assert_eq!(operation.field_work.test_field_copy_balance(), 0, "{case}");
+
+            if case == "retired" {
+                // The prior accepted read can offer a root only until a new
+                // actual installation on the same bytes retires its identity.
+                let (_, fresh) = operation
+                    .source_document_with_read_identity(&current)
+                    .unwrap();
+                assert!(
+                    operation
+                        .document_read_identity_is_current(&current, &fresh)
+                        .unwrap()
+                );
+                assert!(
+                    !operation
+                        .document_read_identity_is_current(&current, &read)
+                        .unwrap()
+                );
+            }
+            let (allowance, emitted, false) = operation.field_work.test_field_output() else {
+                panic!("ordinary read completed for {case}");
+            };
+            assert!(allowance - emitted >= FIELD.len(), "{case}");
+            operation
+                .source_imported_field_xml(
+                    &current,
+                    current_field.clone(),
+                    &"x".repeat(allowance - emitted - FIELD.len() + shortage),
+                    false,
+                )
+                .unwrap();
+            let before = operation.field_work.test_field_output();
+            assert_eq!(before.0 - before.1, FIELD.len() - shortage, "{case}");
+
+            let first = operation
+                .compose_childless_template_item_with_work_outcome(&current, selected.clone());
+            if shortage != 0 {
+                assert!(
+                    matches!(first, Ok(Err(crate::OxmlError::InvalidValue(message)))
+                    if message == "normalized result exceeds its preflight source work")
+                );
+                assert_eq!(
+                    operation.field_work.test_field_output(),
+                    (before.0, before.1, true)
+                );
+            } else {
+                let first = first.unwrap().unwrap();
+                assert_eq!(first.as_bytes(), paragraph.as_bytes(), "{case}");
+                assert_ne!(
+                    first.as_bytes().as_ptr(),
+                    current.as_bytes()[selected.clone()].as_ptr()
+                );
+                assert_eq!(
+                    operation.field_work.test_field_output(),
+                    (before.0, before.1 + FIELD.len(), false),
+                    "{case}",
+                );
+                let qualified = case == "current";
+                assert_eq!(
+                    first.paid_related_field_at(field_start, true),
+                    qualified,
+                    "{case}"
+                );
+                let grant = operation.field_work.test_field_copy_balance();
+                if qualified {
+                    assert_eq!(
+                        first.copy_evidence.test_ranges(),
+                        std::slice::from_ref(&(field_start..field_start + FIELD.len()))
+                    );
+                    assert!(grant >= FIELD.len());
+                    let repeated = operation
+                        .repeat_paid_template_related_copy(&first)
+                        .unwrap()
+                        .unwrap()
+                        .unwrap();
+                    assert_eq!(repeated.as_bytes(), first.as_bytes());
+                    assert_ne!(repeated.as_bytes().as_ptr(), first.as_bytes().as_ptr());
+                    assert!(repeated.paid_related_field_at(field_start, true));
+                    assert_eq!(
+                        operation.field_work.test_field_output(),
+                        (before.0 + FIELD.len(), before.1 + 2 * FIELD.len(), false)
+                    );
+                    assert_eq!(
+                        operation.field_work.test_field_copy_balance(),
+                        2 * grant - FIELD.len()
+                    );
+                    continue;
+                }
+                assert!(first.copy_evidence.test_ranges().is_empty(), "{case}");
+                assert_eq!(grant, 0, "{case}");
+                assert!(
+                    operation
+                        .repeat_paid_template_related_copy(&first)
+                        .unwrap()
+                        .unwrap()
+                        .is_none()
+                );
+                let before_repeat = operation.field_work.test_field_output();
+                assert!(
+                    matches!(
+                        operation.repeat_source_with_work_outcome(&first),
+                        Ok(Err(crate::OxmlError::InvalidValue(message)))
+                        if message == "normalized result exceeds its preflight source work"
+                    ),
+                    "{case}"
+                );
+                assert_eq!(
+                    operation.field_work.test_field_output(),
+                    (before_repeat.0, before_repeat.1, true)
+                );
+            }
+            assert_eq!(operation.field_work.test_field_copy_balance(), 0, "{case}");
+            assert!(!current.has_paid_template_related_fields(), "{case}");
+            assert_eq!(current.as_bytes(), expected.as_bytes(), "{case}");
+            let refused = operation.field_work.test_field_output();
+            assert!(
+                operation
+                    .compose_sources(&[(None, 0..0, INSERTED.as_bytes())])
+                    .is_err()
+            );
+            assert_eq!(operation.field_work.test_field_output(), refused, "{case}");
+        }
+    }
+
+    #[test]
     fn f346_body_activation_excludes_installed_unrelated_same_part_field() {
         use super::ScopedWordOperation;
         use std::collections::BTreeMap;
@@ -57512,10 +58514,8 @@ mod tests {
             .unwrap()
             .as_mut()
             .unwrap()
-            .record_original_related_failure(
-                second.clone(),
-                crate::text::ProducerMetadataFailure::Size,
-            )
+            .original_related_fields
+            .record_failure(second.clone(), crate::text::ProducerMetadataFailure::Size)
             .unwrap();
         assert!(
             operation

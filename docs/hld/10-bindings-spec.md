@@ -3234,6 +3234,14 @@ Saving preserves each Field instruction and cache in the section's
 related part. A classified work refusal from the local copy names that
 physical part. Other errors keep their existing classes.
 
+The existing template routes preserve argument-free PAGE, NUMPAGES,
+DATE and SECTION fields in simple and complex form in Main and admitted
+local Header and Footer ranges. Each retained or repeated field keeps
+its prepared instruction and cached result, including the cached run's
+formatting. An empty iteration removes its selected fields. Copied
+fields do not change the scalar substitution count or trigger field
+evaluation, and formatter callbacks retain their original locations.
+
 A qualified Word hyperlink without a qualified relationship id follows its
 copied local bookmark. With that id present, its Word anchor remains unchanged.
 The rule applies to legacy, grammar1 and formatter rendering, independently of

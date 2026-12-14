@@ -99,6 +99,21 @@ impl NativeProducerFailure {
     }
 }
 
+#[derive(Clone, Copy)]
+pub(crate) enum TemplateCopyScope<'a> {
+    Main,
+    Related(&'a str),
+}
+
+impl<'a> TemplateCopyScope<'a> {
+    pub(crate) fn related_part(self) -> Option<&'a str> {
+        match self {
+            Self::Main => None,
+            Self::Related(part) => Some(part),
+        }
+    }
+}
+
 pub(crate) fn related_template_copy_outcome(
     result: NativeProducerResult<rdocx_oxml::document::ScopedWordSource>,
     part: Option<&str>,
@@ -118,7 +133,7 @@ pub(crate) fn compose_template_copy_sources(
         Range<usize>,
         &[u8],
     )],
-    related: Option<&str>,
+    related: Option<TemplateCopyScope<'_>>,
 ) -> NativeProducerResult<rdocx_oxml::document::ScopedWordSource> {
     related_template_copy_outcome(
         NativeProducerFailure::lower(if related.is_some() {
@@ -126,7 +141,7 @@ pub(crate) fn compose_template_copy_sources(
         } else {
             operation.compose_sources_with_retained_note_fields(pieces, None)
         }),
-        related,
+        related.and_then(TemplateCopyScope::related_part),
     )
 }
 
@@ -134,7 +149,7 @@ pub(crate) fn close_template_copy_namespaces(
     operation: &mut rdocx_oxml::document::ScopedWordOperation<'_>,
     source: rdocx_oxml::document::ScopedWordSource,
     scope: &BTreeMap<String, String>,
-    related: Option<&str>,
+    related: Option<TemplateCopyScope<'_>>,
 ) -> NativeProducerResult<rdocx_oxml::document::ScopedWordSource> {
     related_template_copy_outcome(
         NativeProducerFailure::lower(if related.is_some() {
@@ -142,14 +157,14 @@ pub(crate) fn close_template_copy_namespaces(
         } else {
             operation.close_source_namespaces_with_work_outcome(source, scope)
         }),
-        related,
+        related.and_then(TemplateCopyScope::related_part),
     )
 }
 
 pub(crate) fn repeat_template_copy_source(
     operation: &mut rdocx_oxml::document::ScopedWordOperation<'_>,
     source: &rdocx_oxml::document::ScopedWordSource,
-    related: Option<&str>,
+    related: Option<TemplateCopyScope<'_>>,
 ) -> NativeProducerResult<rdocx_oxml::document::ScopedWordSource> {
     related_template_copy_outcome(
         (|| {
@@ -162,7 +177,7 @@ pub(crate) fn repeat_template_copy_source(
             }
             NativeProducerFailure::lower(operation.repeat_source_with_work_outcome(source))
         })(),
-        related,
+        related.and_then(TemplateCopyScope::related_part),
     )
 }
 
@@ -1779,7 +1794,7 @@ impl DocumentFragment {
         source_part: &str,
         selected: rdocx_oxml::document::ScopedWordSource,
         evaluation: &mut crate::template::TemplateEvaluation<'_, '_>,
-        related: Option<&str>,
+        related: Option<TemplateCopyScope<'_>>,
     ) -> NativeProducerResult<(Self, TemplateFragmentSources)> {
         #[cfg(test)]
         let _factory_work_guard = crate::field::FragmentSuffixWorkGuard::begin("factory");
@@ -3619,6 +3634,201 @@ fn root_namespace_declarations(xml: &[u8]) -> Result<Vec<(String, String)>> {
                 ));
             }
             _ => buffer.clear(),
+        }
+    }
+}
+
+// A copied Header or Footer can carry Fields whose raw runs use a Word
+// alias from that part. Bind it on the generated document frame so the
+// fragment's later model writer can emit each run in the same XML scope.
+fn fragment_word_alias_declarations(
+    related: &[u8],
+    main: &[u8],
+    selected: &[u8],
+    retained: [&[u8]; 3],
+    capture: &rdocx_oxml::document::ParseCaptureWork<'_>,
+) -> Result<Option<(usize, Vec<u8>)>> {
+    let declared = root_namespace_declarations(related)?;
+    let mut aliases = declared
+        .iter()
+        .filter_map(|(name, uri)| {
+            let prefix = name.strip_prefix("xmlns:")?;
+            if prefix.is_empty()
+                || prefix == "w"
+                || !rdocx_oxml::namespace::is_word_namespace_str(uri)
+                || canonical_serializer_namespace(prefix).is_some_and(|expected| expected != uri)
+            {
+                return None;
+            }
+            Some((name, uri, prefix, false))
+        })
+        .collect::<Vec<_>>();
+    if aliases.is_empty() {
+        return Ok(None);
+    }
+
+    let mut selected = quick_xml::NsReader::from_reader(selected);
+    loop {
+        let (namespace, event) = selected
+            .read_resolved_event()
+            .map_err(rdocx_oxml::OxmlError::from)?;
+        let element = match event {
+            Event::Start(element) | Event::Empty(element) => element,
+            Event::Eof => break,
+            _ => continue,
+        };
+        let mut observe =
+            |name: quick_xml::name::QName<'_>, namespace: quick_xml::name::ResolveResult<'_>| {
+                let quick_xml::name::ResolveResult::Bound(namespace) = namespace else {
+                    return;
+                };
+                let Some(prefix) = name.prefix() else {
+                    return;
+                };
+                for (_, uri, alias, used) in &mut aliases {
+                    *used |=
+                        prefix.as_ref() == alias.as_bytes() && namespace.as_ref() == uri.as_bytes();
+                }
+            };
+        observe(element.name(), namespace);
+        for attribute in element.attributes() {
+            let attribute = attribute.map_err(rdocx_oxml::OxmlError::from)?;
+            let (namespace, _) = selected.resolver().resolve_attribute(attribute.key);
+            observe(attribute.key, namespace);
+        }
+        if aliases.iter().all(|(_, _, _, used)| *used) {
+            break;
+        }
+    }
+
+    if !aliases.iter().any(|(_, _, _, used)| *used) {
+        return Ok(None);
+    }
+
+    // Scan the actual retained envelope, without the replaced Body children.
+    // Literal text and comments cannot shadow a namespace name.
+    let [head, section, tail] = retained;
+    let retained = std::io::Read::chain(
+        std::io::Cursor::new(head),
+        std::io::Read::chain(std::io::Cursor::new(section), std::io::Cursor::new(tail)),
+    );
+    let mut reader = quick_xml::NsReader::from_reader(retained);
+    let mut buffer = Vec::new();
+    loop {
+        let event = reader
+            .read_event_into(&mut buffer)
+            .map_err(rdocx_oxml::OxmlError::from)?;
+        match event {
+            Event::Start(element) | Event::Empty(element) => {
+                let (element_namespace, element_local) =
+                    reader.resolver().resolve_element(element.name());
+                if matches!(
+                    element_namespace,
+                    quick_xml::name::ResolveResult::Unknown(_)
+                ) && let Some(prefix) = element.name().prefix()
+                {
+                    for (_, _, alias, used) in &mut aliases {
+                        *used &= prefix.as_ref() != alias.as_bytes();
+                    }
+                }
+                const MC: &[u8] = b"http://schemas.openxmlformats.org/markup-compatibility/2006";
+                let choice = matches!(element_namespace,
+                    quick_xml::name::ResolveResult::Bound(namespace) if namespace.as_ref() == MC)
+                    && element_local.as_ref() == b"Choice";
+                for attribute in element.attributes() {
+                    let attribute = attribute.map_err(rdocx_oxml::OxmlError::from)?;
+                    let (namespace, local) = reader.resolver().resolve_attribute(attribute.key);
+                    let (prefix_tokens, name_tokens) = match &namespace {
+                        quick_xml::name::ResolveResult::Bound(namespace)
+                            if namespace.as_ref() == MC =>
+                        {
+                            (
+                                matches!(local.as_ref(), b"Ignorable" | b"MustUnderstand"),
+                                matches!(
+                                    local.as_ref(),
+                                    b"ProcessContent" | b"PreserveElements" | b"PreserveAttributes"
+                                ),
+                            )
+                        }
+                        quick_xml::name::ResolveResult::Unbound
+                            if choice && local.as_ref() == b"Requires" =>
+                        {
+                            (true, false)
+                        }
+                        quick_xml::name::ResolveResult::Bound(namespace)
+                            if namespace.as_ref()
+                                == b"http://www.w3.org/2001/XMLSchema-instance"
+                                && local.as_ref() == b"type" =>
+                        {
+                            (false, true)
+                        }
+                        _ => (false, false),
+                    };
+                    let value = (prefix_tokens || name_tokens)
+                        .then(|| {
+                            attribute.decoded_and_normalized_value(
+                                XmlVersion::Implicit1_0,
+                                element.decoder(),
+                            )
+                        })
+                        .transpose()
+                        .map_err(rdocx_oxml::OxmlError::from)?;
+                    let prefix = attribute.key.prefix().filter(|_| {
+                        matches!(namespace, quick_xml::name::ResolveResult::Unknown(_))
+                    });
+                    for (_, _, alias, used) in &mut aliases {
+                        let unbound_value = value.as_deref().is_some_and(|value| {
+                            value.split_ascii_whitespace().any(|word| {
+                                let prefix = if prefix_tokens {
+                                    Some(word)
+                                } else {
+                                    word.split_once(':').map(|(prefix, _)| prefix)
+                                };
+                                prefix == Some(*alias)
+                                    && !reader.resolver().bindings().any(|(binding, _)| {
+                                        matches!(binding, quick_xml::name::PrefixDeclaration::Named(name)
+                                            if name == alias.as_bytes())
+                                    })
+                            })
+                        });
+                        *used &= !unbound_value
+                            && !prefix.is_some_and(|prefix| prefix.as_ref() == alias.as_bytes());
+                    }
+                }
+            }
+            Event::Eof => break,
+            _ => {}
+        }
+        buffer.clear();
+    }
+
+    let mut reader = quick_xml::Reader::from_reader(main);
+    let displacement = story_xml_source_displacement(main);
+    loop {
+        let before = displacement + reader.buffer_position() as usize;
+        match reader.read_event().map_err(rdocx_oxml::OxmlError::from)? {
+            Event::Start(root) => {
+                let existing = namespace_declarations(&root)?;
+                let mut generated = BytesStart::new("x");
+                for (name, uri, _, used) in aliases {
+                    if !used || existing.iter().any(|(current, _)| current == name) {
+                        continue;
+                    }
+                    if !capture.try_push_preescaped_namespace_attribute(
+                        &mut generated,
+                        name,
+                        uri,
+                    )? {
+                        return Err(Error::Other("fragment Word alias size overflow".into()));
+                    }
+                }
+                let bytes: &[u8] = generated.as_ref();
+                let bytes = &bytes[1..];
+                let at = before + 1 + root.name().as_ref().len();
+                return Ok((!bytes.is_empty()).then(|| (at, bytes.to_vec())));
+            }
+            Event::Eof => return Err(Error::Other("document fragment root is missing".into())),
+            _ => {}
         }
     }
 }
@@ -21742,7 +21952,7 @@ pub(crate) fn package_authoritative_body_source(
     source: &rdocx_oxml::document::ScopedWordSource,
     include_final_section_properties: bool,
     destination_scope: &BTreeMap<String, String>,
-    related: Option<&str>,
+    related: Option<TemplateCopyScope<'_>>,
 ) -> NativeProducerResult<rdocx_oxml::document::ScopedWordSource> {
     // The same package-authoritative selectors and namespace policy as the
     // ordinary byte producer above, retaining their actual selected ranges.
@@ -21770,7 +21980,7 @@ fn package_body_source_items(
     items: Vec<StoryItemSpan>,
     include_final_section_properties: bool,
     destination_scope: &BTreeMap<String, String>,
-    related: Option<&str>,
+    related: Option<TemplateCopyScope<'_>>,
 ) -> NativeProducerResult<rdocx_oxml::document::ScopedWordSource> {
     let xml = source.as_bytes();
     let mut cursor = items
@@ -21997,7 +22207,7 @@ pub(crate) fn package_template_body_source(
     generated_body: Range<usize>,
     generated_payload: Range<usize>,
     retained_contribution: bool,
-    related: Option<&str>,
+    related: Option<TemplateCopyScope<'_>>,
 ) -> NativeProducerResult<Option<rdocx_oxml::document::ScopedWordSource>> {
     let payload = generated_payload.clone();
     let (owner, items, eligible) =
@@ -22526,7 +22736,7 @@ pub(crate) fn place_template_text_box_paragraph(
     scope: &BTreeMap<String, String>,
     formatted: rdocx_oxml::document::ScopedWordSource,
     operation: &mut rdocx_oxml::document::ScopedWordOperation<'_>,
-    related: Option<&str>,
+    related: Option<TemplateCopyScope<'_>>,
 ) -> NativeProducerResult<rdocx_oxml::document::ScopedWordSource> {
     let bytes = formatted.as_bytes();
     let emitted = root_namespace_declarations(bytes)?;
@@ -45125,7 +45335,7 @@ impl Document {
         selected: rdocx_oxml::document::ScopedWordSource,
         main_source: &rdocx_oxml::document::ScopedWordSource,
         operation: &mut rdocx_oxml::document::ScopedWordOperation<'_>,
-        related: Option<&str>,
+        related: Option<TemplateCopyScope<'_>>,
     ) -> NativeProducerResult<rdocx_oxml::document::ScopedWordSource> {
         let relationships =
             self.fragment_projection_relationships(source_part, selected.as_bytes())?;
@@ -45141,12 +45351,12 @@ impl Document {
         let main_end =
             story_owner_content_end_in(main_source.as_bytes(), &main_owner, &story_items)?;
         let main_start = main_items.first().map_or(main_end, |item| item.full.start);
-        let source = if main_items
+        let mut section = None;
+        let tail_start = if main_items
             .last()
             .is_some_and(|item| item.full.end > main_end)
         {
             let body_close = story_owner_content_end_in(main_source.as_bytes(), &main_owner, &[])?;
-            let mut section = None;
             for item in &story_items {
                 if item.direct_owner_child
                     && item.kind == StoryItemKind::PreservedNode
@@ -45156,33 +45366,56 @@ impl Document {
                     break;
                 }
             }
-            let mut pieces = vec![
-                (Some(main_source), 0..main_start, &[][..]),
-                (Some(&selected), 0..selected.as_bytes().len(), &[][..]),
-            ];
+            body_close
+        } else {
+            main_end
+        };
+
+        let main_bytes = main_source.as_bytes();
+        let aliases = if selected.has_paid_template_related_fields()
+            && related.and_then(TemplateCopyScope::related_part) == Some(source_part)
+            && let Some(related_xml) = self.package.get_part(source_part)
+        {
+            fragment_word_alias_declarations(
+                related_xml,
+                main_bytes,
+                selected.as_bytes(),
+                [
+                    &main_bytes[..main_start],
+                    section
+                        .as_ref()
+                        .map_or(&[][..], |section| &main_bytes[section.clone()]),
+                    &main_bytes[tail_start..],
+                ],
+                &operation.body_capture_work(),
+            )?
+        } else {
+            None
+        };
+        let head = (Some(main_source), 0..main_start, &[][..]);
+        let body = (Some(&selected), 0..selected.as_bytes().len(), &[][..]);
+        let tail = (Some(main_source), tail_start..main_bytes.len(), &[][..]);
+        let source = if let Some((at, aliases)) = &aliases {
+            let mut pieces = Vec::with_capacity(6);
+            pieces.extend([
+                (Some(main_source), 0..*at, &[][..]),
+                (None, 0..0, aliases.as_slice()),
+                (Some(main_source), *at..main_start, &[][..]),
+                body,
+            ]);
             if let Some(section) = section {
                 pieces.push((Some(main_source), section, &[][..]));
             }
-            pieces.push((
-                Some(main_source),
-                body_close..main_source.as_bytes().len(),
-                &[][..],
-            ));
+            pieces.push(tail);
             compose_template_copy_sources(operation, &pieces, related)?
-        } else {
+        } else if let Some(section) = section {
             compose_template_copy_sources(
                 operation,
-                &[
-                    (Some(main_source), 0..main_start, &[]),
-                    (Some(&selected), 0..selected.as_bytes().len(), &[]),
-                    (
-                        Some(main_source),
-                        main_end..main_source.as_bytes().len(),
-                        &[],
-                    ),
-                ],
+                &[head, body, (Some(main_source), section, &[]), tail],
                 related,
             )?
+        } else {
+            compose_template_copy_sources(operation, &[head, body, tail], related)?
         };
         let retained = repeat_template_copy_source(operation, &source, related)?;
         self.package.set_part(
@@ -66590,7 +66823,7 @@ impl Document {
         scope: &BTreeMap<String, String>,
         kind: StoryKind,
         operation: &mut rdocx_oxml::document::ScopedWordOperation<'_>,
-        related: Option<&str>,
+        related: Option<TemplateCopyScope<'_>>,
     ) -> NativeProducerResult<crate::template::TemplateProgram> {
         let closed = close_template_copy_namespaces(operation, source, scope, related)?;
         Self::template_fragment_program_from_closed_source(part, closed, kind, operation, related)
@@ -66601,7 +66834,7 @@ impl Document {
         closed: rdocx_oxml::document::ScopedWordSource,
         kind: StoryKind,
         operation: &mut rdocx_oxml::document::ScopedWordOperation<'_>,
-        related: Option<&str>,
+        related: Option<TemplateCopyScope<'_>>,
     ) -> NativeProducerResult<crate::template::TemplateProgram> {
         let closed_len = closed.as_bytes().len();
         let (source, generated_coords) = if kind == StoryKind::Body {
@@ -66664,7 +66897,7 @@ impl Document {
         source: rdocx_oxml::document::ScopedWordSource,
         scope: &BTreeMap<String, String>,
         operation: &mut rdocx_oxml::document::ScopedWordOperation<'_>,
-        related: Option<&str>,
+        related: Option<TemplateCopyScope<'_>>,
         held: Option<(
             &rdocx_oxml::document::ScopedWordSource,
             &std::ops::Range<usize>,
@@ -66678,7 +66911,9 @@ impl Document {
             close_template_copy_namespaces(operation, selected, scope, related)?
         };
         let program = Self::template_fragment_program_from_closed_source(
-            related.unwrap_or(&self.doc_part_name),
+            related
+                .and_then(TemplateCopyScope::related_part)
+                .unwrap_or(&self.doc_part_name),
             closed,
             StoryKind::TableCell,
             operation,
@@ -66721,7 +66956,7 @@ impl Document {
         lineage: &crate::template::TemplateWordLineage<'frozen>,
         sources: &mut TemplateMainSources,
         body: Option<TemplateBodyPublication<'_>>,
-        local_related: Option<&str>,
+        local_related: Option<TemplateCopyScope<'_>>,
     ) -> NativeProducerResult<()> {
         let replacement = replacement.into();
         let program_bytes = program.content.bytes()?;
@@ -66831,15 +67066,26 @@ impl Document {
                             .is_some_and(|(expected, selected)| {
                                 std::ptr::eq(expected, source.as_ref()) && selected == owner.full
                             });
-                    if related && let Some(part) = local_related {
+                    if let Some(scope) = local_related
+                        && (related
+                            || (matches!(scope, TemplateCopyScope::Main)
+                                && part == &self.doc_part_name))
+                    {
                         let updated =
-                            compose_template_copy_sources(context.operation, &pieces, Some(part))?;
-                        let retained =
-                            repeat_template_copy_source(context.operation, &updated, Some(part))?;
-                        let bytes = NativeProducerFailure::lower(
-                            context.operation.finish_source_with_work_outcome(retained),
-                        )?;
-                        (updated, bytes, ScopedStoryPublication::Copy)
+                            compose_template_copy_sources(context.operation, &pieces, Some(scope))?;
+                        if part == &self.doc_part_name {
+                            (updated, Vec::new(), ScopedStoryPublication::ShareMain)
+                        } else {
+                            let retained = repeat_template_copy_source(
+                                context.operation,
+                                &updated,
+                                Some(scope),
+                            )?;
+                            let bytes = NativeProducerFailure::lower(
+                                context.operation.finish_source_with_work_outcome(retained),
+                            )?;
+                            (updated, bytes, ScopedStoryPublication::Copy)
+                        }
                     } else {
                         let updated = NativeProducerFailure::lower(if related {
                             context
@@ -67071,7 +67317,7 @@ impl Document {
         pending_drawings: &mut HashSet<u32>,
         evaluation: &mut crate::template::TemplateEvaluation<'_, '_>,
         comment_selection: Option<crate::template::TemplateCommentSelection<'_>>,
-        related: Option<&str>,
+        related: Option<TemplateCopyScope<'_>>,
     ) -> NativeProducerResult<crate::template::TemplateProgram> {
         let capture = evaluation.operation.body_capture_work();
         let part = &source.part;
@@ -67199,21 +67445,21 @@ impl Document {
                 let retained =
                     repeat_template_copy_source(&mut evaluation.operation, &source, related)?;
                 (
-                    NativeProducerFailure::lower(
+                    crate::field::FragmentXml::Owned(NativeProducerFailure::lower(
                         evaluation
                             .operation
                             .finish_source_with_work_outcome(retained),
-                    )?,
+                    )?),
                     Some(source),
                 )
             } else {
                 (
-                    package_authoritative_body_fragment_in(
+                    crate::field::FragmentXml::Owned(package_authoritative_body_fragment_in(
                         &xml,
                         fragment.include_final_section_properties,
                         &BTreeMap::new(),
                         Some(&capture),
-                    )?,
+                    )?),
                     None,
                 )
             }
@@ -67233,12 +67479,12 @@ impl Document {
                 None,
             )?;
             (
-                package_authoritative_body_fragment_in(
+                crate::field::FragmentXml::Owned(package_authoritative_body_fragment_in(
                     &xml,
                     fragment.include_final_section_properties,
                     &BTreeMap::new(),
                     Some(&capture),
-                )?,
+                )?),
                 None,
             )
         };
@@ -111271,6 +111517,54 @@ mod tests {
         );
         let mut identifiers = DocumentIdentifiers::scan(&package).unwrap();
         assert_eq!(identifiers.reserve_drawing_id().unwrap(), 2);
+    }
+
+    #[test]
+    fn fx350_related_fragment_alias_respects_retained_compatibility_scope() {
+        let related = format!(r#"<q:hdr xmlns:q="{WORD_NAMESPACE}"/>"#);
+        let selected =
+            format!(r#"<q:p xmlns:q="{WORD_NAMESPACE}"><q:r><q:t>value</q:t></q:r></q:p>"#);
+        let head = format!(
+            r#"<w:document xmlns:w="{WORD_NAMESPACE}" xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"><w:body>"#
+        );
+        let tail = b"</w:body></w:document>";
+        let mut seed = Document::new();
+        seed.add_paragraph(&"Ordinary document text. ".repeat(32));
+        for (middle, allowed) in [
+            ("<!-- q:literal -->", true),
+            (r#"<u:item xmlns:u="urn:sample" label="q:literal"/>"#, true),
+            (r#"<w:p xsi:type="q"/>"#, true),
+            (r#"<w:p xsi:type="q:Type"/>"#, false),
+            (r#"<q:item xmlns:q="urn:local"/>"#, true),
+            ("<q:item/>", false),
+            (
+                r#"<mc:AlternateContent><mc:Choice Requires="q"/></mc:AlternateContent>"#,
+                false,
+            ),
+            (
+                r#"<mc:AlternateContent><mc:Choice xmlns:q="urn:local" Requires="q"/></mc:AlternateContent>"#,
+                true,
+            ),
+        ] {
+            let main = [head.as_bytes(), middle.as_bytes(), tail].concat();
+            let capture = seed.validated_template_body_work().unwrap();
+            let carried = fragment_word_alias_declarations(
+                related.as_bytes(),
+                &main,
+                selected.as_bytes(),
+                [head.as_bytes(), middle.as_bytes(), tail],
+                &capture,
+            )
+            .unwrap();
+            assert_eq!(carried.is_some(), allowed, "{middle}");
+            if let Some((at, declaration)) = carried {
+                assert_eq!(&main[..at], b"<w:document");
+                assert_eq!(
+                    declaration,
+                    format!(r#" xmlns:q="{WORD_NAMESPACE}""#).as_bytes(),
+                );
+            }
+        }
     }
 
     #[test]

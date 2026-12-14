@@ -298,13 +298,13 @@ Standing user rulings allow INT to adopt recommendations without another questio
 
 ## Implementation checklist
 
-- [ ] Obtain actual approved provider contracts, settle B1 interface/authority and B2 representative composition/baseline policy before plan approval.
-- [ ] Independent contract review by another actual agent and INT approval. This designer cannot independently review its own F350 design.
-- [ ] Claim only after the F-X346 and F-X336 local checkpoints are integrated, with an exclusive worker worktree and the declared source and target configuration.
-- [ ] Re-pin actual source/config/artifacts and execute asserting Base/control scenarios before product edits.
-- [ ] Implement only causally earned existing-file correction, or preserve tests-only provider attribution if all criteria already pass.
-- [ ] Actual focused GREEN/negative/restored controls, listed HLD reconciliation and scoped checks.
-- [ ] Independent code microscope until0defects0smells0nitpicks, then normal prepare/integrate workflow.
+- [x] Obtain actual approved provider contracts, settle B1 interface/authority and B2 representative composition/baseline policy before plan approval.
+- [x] Independent contract review by another actual agent and INT approval. This designer cannot independently review its own F350 design.
+- [x] Claim only after the F-X346 and F-X336 local checkpoints are integrated, with an exclusive worker worktree and the declared source and target configuration.
+- [x] Re-pin actual source/config/artifacts and execute asserting Base/control scenarios before product edits.
+- [x] Implement only causally earned existing-file correction, or preserve tests-only provider attribution if all criteria already pass.
+- [x] Actual focused GREEN/negative/restored controls, listed HLD reconciliation and scoped checks.
+- [x] Independent code microscope until0defects0smells0nitpicks, then normal prepare/integrate workflow.
 - [ ] Final whole Native/Python/source/Word/hash49/risk/compatibility acceptance and delivery ledgers, no push/baseline shortcut.
 
 ## Contract closure
@@ -312,9 +312,9 @@ Standing user rulings allow INT to adopt recommendations without another questio
 The contract retains all four names, both wrappers, all three routes,
 scalar-free loops, Main and related ranges, outside controls, zero or
 many copies, prepared caches and malformed and positive controls.
-The source-bound diagnostic closure is recorded below. Complete
-asserting GREEN cases, mutations, independent approval, scoped and
-final sprint checks remain due.
+The source-bound design observations precede the scoped implementation
+qualification recorded below. The integrated final sprint checks and
+delivery ledgers remain due.
 
 ## INT draft adoption
 
@@ -583,3 +583,45 @@ signatures. Both prototype representatives pass on the exact
 source. The independent contract review assesses the selected
 mechanism. The worker qualifies the retained, held and mixed
 routes and the full acceptance matrix during implementation.
+
+## Scoped implementation qualification
+
+The claimed Base is `993c0b2fffdf86356232e68c06fabaa9080e12d0`.
+The exact assertions on that Base reached ordinary work refusals at
+the mixed Main Form, scalar-free Main PAGE and local Header NUMPAGES
+consumers. Their separate sealed RED receipt is
+`claimed-semantic-red.sha256` in the private public assertions bundle.
+
+The scoped gate covers the four field names and both physical forms
+in Main ranges, outside paragraphs, checked cells and related part
+ranges. It verifies zero, one and multiple items, unchanged no-op
+package bytes, saved instructions and caches, reopened relationship
+owners, original formatter locations, mixed Form identities and the
+reported invalid-version, generated, foreign and sticky routes.
+The aliased complex Header case retires the actual dependency writer
+refusal while preserving the saved dirty and locked values. The
+independent Header and Footer controls also qualify the selected
+alias, BOM, flag and callback combinations. Three malformed neighbor
+fixtures keep their established outcomes on all public routes.
+
+The sealed ordinary debug artifacts, exact commands and log digests
+are recorded in the scoped receipt `9466125f8f40069cb223057d562a88adfa14a90d861089184be41189450472e6`.
+The standalone saved-package and callback receipts are pinned by
+`8fa4cb5f1e66f511598623b8a8e50d3c70a64f754074bb5cb3924f40b6b4f4bb`. The primary workspace regression target,
+the Lower receipt cases and the Native ownership tests all passed.
+Formatting, strict affected Clippy, prose and skill sync passed.
+
+Private M1 through M9 and the D1 opaque case passed their default-off
+controls and reached the expected failures with each reversal.
+The exact library and regression receipts are
+`c8895fb44b5ac96f6410372cec8c620e1ec2f82efdf7735c0b5a74ac95bed4a4`
+and `c25cc538c0ae17d06b037475b84ad3e21a5ecb7bdf48a6199130611ee554f978`.
+They apply to the unchanged copy proof, allowance and output rules.
+The later alias dependency path has separate source-bound RED and
+GREEN receipts and no private switch in the worktree.
+
+Independent code review in `.claude/reviews/F-X350-implementation-microscope-pass-2.md` reports zero
+defects, smells and nitpicks. The selected HLD04 and HLD10 clauses
+are implemented. Installed Python and Word checks, workspace,
+compatibility, sprint review and the 49-entry hash gate remain due
+on the integrated sprint result. Expected hash result is unchanged.

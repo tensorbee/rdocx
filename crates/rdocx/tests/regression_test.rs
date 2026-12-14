@@ -435146,6 +435146,789 @@ fn fx346_template_forms_keep_occupied_names_and_render_adjacent_scalars() {
     }
 }
 
+const F350_MAIN: &str = "/word/document.xml";
+const F350_CASES: [(&str, &str); 4] = [
+    ("PAGE", "31"),
+    ("NUMPAGES", "42"),
+    ("DATE", "1998-03-04"),
+    ("SECTION", "7"),
+];
+const F350_ITEMS: [&str; 3] = ["first", "second", "third"];
+
+fn fx350_field_xml(
+    form: rdocx_oxml::text::FieldForm,
+    instruction: &str,
+    cache: &str,
+    styled: bool,
+) -> String {
+    use rdocx_oxml::text::FieldForm;
+
+    let properties = if styled {
+        r#"<w:rPr><w:b/><w:color w:val="123456"/></w:rPr>"#
+    } else {
+        ""
+    };
+    let result = format!("<w:r>{properties}<w:t>{cache}</w:t></w:r>");
+    match form {
+        FieldForm::Simple => {
+            format!(r#"<w:fldSimple w:instr=" {instruction} ">{result}</w:fldSimple>"#)
+        }
+        FieldForm::Complex => format!(
+            r#"<w:r><w:fldChar w:fldCharType="begin"/></w:r><w:r><w:instrText xml:space="preserve"> {instruction} </w:instrText></w:r><w:r><w:fldChar w:fldCharType="separate"/></w:r>{result}<w:r><w:fldChar w:fldCharType="end"/></w:r>"#
+        ),
+    }
+}
+
+fn fx350_assert_saved_field(
+    xml: &str,
+    form: rdocx_oxml::text::FieldForm,
+    instruction: &str,
+    cache: &str,
+) {
+    use rdocx_oxml::text::FieldForm;
+
+    let cache = xml.find(&format!(">{cache}<")).expect("saved cache");
+    match form {
+        FieldForm::Simple => {
+            let wrapper = format!(r#"<w:fldSimple w:instr=" {instruction} ">"#);
+            let start = xml.find(&wrapper).expect("saved simple instruction");
+            assert!(
+                start < cache && cache < xml.find("</w:fldSimple>").unwrap(),
+                "{xml}"
+            );
+        }
+        FieldForm::Complex => {
+            let begin = xml.rfind(r#"w:fldCharType="begin""#).unwrap();
+            let instr = xml
+                .find(&format!("> {instruction} </w:instrText>"))
+                .unwrap();
+            let separate = xml.rfind(r#"w:fldCharType="separate""#).unwrap();
+            let end = xml.rfind(r#"w:fldCharType="end""#).unwrap();
+            assert!(
+                begin < instr && instr < separate && separate < cache && cache < end,
+                "{xml}"
+            );
+        }
+    }
+}
+
+fn fx350_assert_reopened_field(
+    paragraph: &CT_P,
+    form: rdocx_oxml::text::FieldForm,
+    instruction: &str,
+    cache: &str,
+    forms: usize,
+    styled: bool,
+) {
+    use rdocx_oxml::text::{FieldForm, RunContent};
+
+    let fields = paragraph
+        .runs()
+        .into_iter()
+        .flat_map(|run| &run.content)
+        .filter_map(|item| match item {
+            RunContent::Field(field) => Some(field),
+            _ => None,
+        })
+        .collect::<Vec<_>>();
+    assert_eq!(fields.len(), forms + 1);
+    for field in &fields[..forms] {
+        assert_eq!(field.form(), FieldForm::Complex);
+        assert_eq!(field.effective_instruction_text().trim(), "FORMTEXT");
+        assert_eq!(field.cached_result, "old");
+    }
+    let field = fields[forms];
+    assert_eq!(field.form(), form);
+    assert_eq!(field.effective_instruction_text().trim(), instruction);
+    assert_eq!(field.cached_result, cache);
+    assert!(field.instruction.arguments.is_empty() && field.instruction.switches.is_empty());
+    if styled {
+        let result = field.cached_result_physical_runs().unwrap();
+        assert_eq!(result.len(), 1);
+        let properties = result[0].properties.as_ref().unwrap();
+        assert_eq!(properties.bold, Some(true));
+        assert_eq!(properties.color.as_deref(), Some("123456"));
+    }
+}
+
+fn fx350_render(
+    mut document: Document,
+    route: &str,
+    items: &[&str],
+    expected: &[(ContentLocation, &str, &str)],
+    case: &str,
+) -> (Document, Vec<u8>) {
+    let data = serde_json::json!({"title": "Expanded title", "items": items});
+    let mut callbacks = Vec::new();
+    let count = match route {
+        "legacy" => document.render_template(&data),
+        "versioned" => document.render_template_versioned(&data, 1),
+        "formatter" => document.render_template_with_formatter(&data, &mut |context, formatted| {
+            callbacks.push((
+                context.location.clone(),
+                context.path.to_owned(),
+                context.occurrence,
+                formatted.text.clone(),
+            ));
+            Ok(())
+        }),
+        _ => unreachable!("declared template route"),
+    }
+    .unwrap_or_else(|error| panic!("{case} {route}: {error}"));
+    assert_eq!(count, expected.len(), "{case} {route}");
+    if route == "formatter" {
+        assert_eq!(callbacks.len(), expected.len(), "{case}");
+        for (index, ((location, path, occurrence, text), (wanted, path_wanted, text_wanted))) in
+            callbacks.iter().zip(expected).enumerate()
+        {
+            assert_eq!(location, wanted, "{case}");
+            assert_eq!(
+                (path.as_str(), *occurrence, text.as_str()),
+                (*path_wanted, index, *text_wanted),
+                "{case}"
+            );
+        }
+    } else {
+        assert!(callbacks.is_empty(), "{case}");
+    }
+    let bytes = document.to_bytes().unwrap();
+    (Document::from_bytes(&bytes).unwrap(), bytes)
+}
+
+#[test]
+fn fx350_main_ranges_preserve_each_argument_free_field_representation() {
+    use rdocx_oxml::text::FieldForm;
+
+    for (instruction, cache) in F350_CASES {
+        for form in [FieldForm::Simple, FieldForm::Complex] {
+            for scalar in [false, true] {
+                let mut seed = Document::new();
+                seed.add_paragraph("OUTER-CARRIER");
+                seed.add_paragraph("{% for item in items %}");
+                seed.add_paragraph("INNER-CARRIER");
+                seed.add_paragraph("BARE-FIELD");
+                seed.add_paragraph("{% endfor %}");
+                let scalar_xml = if scalar {
+                    "<w:r><w:t>{{ item }}</w:t></w:r>"
+                } else {
+                    ""
+                };
+                let field = fx350_field_xml(form, instruction, cache, false);
+                let input = fx346_form_package(
+                    &mut seed,
+                    &[
+                        (F350_MAIN, ">OUTER-CARRIER<", "><".into()),
+                        (F350_MAIN, ">INNER-CARRIER<", "><".into()),
+                        (
+                            F350_MAIN,
+                            "<w:r><w:t>BARE-FIELD</w:t></w:r>",
+                            format!("{scalar_xml}{field}"),
+                        ),
+                    ],
+                );
+
+                for count in [0, 1, 3] {
+                    let items = &F350_ITEMS[..count];
+                    let case = format!("Main {instruction} {form:?} scalar={scalar} items={count}");
+                    for route in ["legacy", "versioned", "formatter"] {
+                        let document = Document::from_bytes(&input).unwrap();
+                        let location = document.paragraph_story_location(3).unwrap().unwrap();
+                        let expected = items
+                            .iter()
+                            .filter(|_| scalar)
+                            .map(|value| (location.clone(), "item", *value))
+                            .collect::<Vec<_>>();
+                        let (reopened, saved) =
+                            fx350_render(document, route, items, &expected, &case);
+                        let main = fx346_saved_main(&saved);
+                        assert!(!main.contains("{%") && !main.contains("{{"), "{case}");
+                        let bare = format!(" {instruction} ");
+                        let saved_fields = main
+                            .split("</w:p>")
+                            .filter(|paragraph| paragraph.contains(&bare))
+                            .collect::<Vec<_>>();
+                        assert_eq!(saved_fields.len(), count, "{case}");
+                        let paragraphs = reopened
+                            .story_range_paragraphs()
+                            .unwrap()
+                            .into_iter()
+                            .filter(|(location, _)| location.story().kind() == StoryKind::Body)
+                            .collect::<Vec<_>>();
+                        assert_eq!(paragraphs.len(), 1 + 2 * count, "{case}");
+                        for (index, raw) in saved_fields.into_iter().enumerate() {
+                            fx350_assert_saved_field(raw, form, instruction, cache);
+                            let (location, xml) = &paragraphs[2 + 2 * index];
+                            assert_eq!(location.story().part_name(), F350_MAIN, "{case}");
+                            assert!(
+                                paragraphs[1 + 2 * index].0.index_path() < location.index_path(),
+                                "{case}"
+                            );
+                            let paragraph = CT_P::from_xml_fragment_checked(xml).unwrap();
+                            let prefix = if scalar { items[index] } else { "" };
+                            let projected = if form == FieldForm::Complex {
+                                cache
+                            } else {
+                                ""
+                            };
+                            assert_eq!(paragraph.text(), format!("{prefix}{projected}"), "{case}");
+                            fx350_assert_reopened_field(
+                                &paragraph,
+                                form,
+                                instruction,
+                                cache,
+                                0,
+                                false,
+                            );
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+fn fx350_assert_main_outside_fields(
+    document: &Document,
+    saved: &[u8],
+    form: rdocx_oxml::text::FieldForm,
+    instruction: &str,
+    cache: &str,
+    check_cell: bool,
+    case: &str,
+) {
+    use rdocx_oxml::text::{FieldForm, RunContent};
+
+    let text_result = match form {
+        FieldForm::Simple => "",
+        FieldForm::Complex => cache,
+    };
+    let mut expected = vec![
+        (
+            StoryKind::Body,
+            format!("Mixed Expanded title{text_result}"),
+        ),
+        (StoryKind::Body, text_result.to_owned()),
+    ];
+    if check_cell {
+        expected.push((
+            StoryKind::TableCell,
+            format!("Cell Expanded title{text_result}"),
+        ));
+    }
+
+    let mut fields = Vec::new();
+    let mut loop_texts = Vec::new();
+    for (location, xml) in document.story_range_paragraphs().unwrap() {
+        assert_eq!(location.story().part_name(), F350_MAIN, "{case}");
+        let paragraph = CT_P::from_xml_fragment_checked(&xml).unwrap();
+        let text = paragraph.text();
+        if text.starts_with("Loop ") {
+            assert_eq!(location.story().kind(), StoryKind::Body, "{case}");
+            loop_texts.push(text.clone());
+        }
+        if paragraph
+            .runs()
+            .iter()
+            .flat_map(|run| &run.content)
+            .any(|item| matches!(item, RunContent::Field(_)))
+        {
+            fx350_assert_reopened_field(&paragraph, form, instruction, cache, 0, true);
+            if location.story().kind() == StoryKind::TableCell {
+                assert_eq!(
+                    location,
+                    document.cell_paragraph_story_location(0, 0, 0, 0).unwrap(),
+                    "{case}"
+                );
+            }
+            fields.push((location.story().kind(), text));
+        }
+    }
+    assert_eq!(fields, expected, "{case}");
+    assert_eq!(loop_texts, ["Loop first", "Loop second"], "{case}");
+
+    // Resolve checked paragraphs above before comparing the lexical Field
+    // controls. Saved parts may keep the original Word URI alias.
+    let saved = fx346_saved_main(saved)
+        .replace("xmlns:wordAlias=", "xmlns:w=")
+        .replace("wordAlias:", "w:");
+    assert!(!saved.contains("{{") && !saved.contains("{%"), "{case}");
+    let lexical_instruction = format!(" {instruction} ");
+    let saved_fields = saved
+        .split("</w:p>")
+        .filter(|paragraph| paragraph.contains(&lexical_instruction))
+        .collect::<Vec<_>>();
+    assert_eq!(saved_fields.len(), expected.len(), "{case}");
+    for xml in saved_fields {
+        fx350_assert_saved_field(xml, form, instruction, cache);
+        assert_eq!(xml.matches(&lexical_instruction).count(), 1, "{case}");
+        assert_eq!(xml.matches(&format!(">{cache}<")).count(), 1, "{case}");
+    }
+}
+
+#[test]
+fn fx350_main_outside_fields_keep_checked_owners_on_render_and_reopen() {
+    use rdocx_oxml::text::FieldForm;
+
+    for (instruction, cache) in F350_CASES {
+        for form in [FieldForm::Simple, FieldForm::Complex] {
+            let field = fx350_field_xml(form, instruction, cache, true);
+            // PAGE supplies both checked table-cell representations. The
+            // other instructions retain the two independent Body owners.
+            let check_cell = instruction == "PAGE";
+            let table = if check_cell {
+                format!(
+                    concat!(
+                        r#"<w:tbl><w:tblGrid><w:gridCol w:w="2400"/></w:tblGrid>"#,
+                        "<w:tr><w:tc><w:p><w:r><w:t>Cell {{{{ title }}}}</w:t></w:r>{}",
+                        "</w:p></w:tc></w:tr></w:tbl>"
+                    ),
+                    field
+                )
+            } else {
+                String::new()
+            };
+            let body = format!(
+                concat!(
+                    "<w:p><w:r><w:t>Mixed {{{{ title }}}}</w:t></w:r>{0}</w:p>",
+                    "<w:p>{0}</w:p>",
+                    "<w:p><w:r><w:t>{{% for item in items %}}</w:t></w:r></w:p>",
+                    "<w:p><w:r><w:t>Loop {{{{ item }}}}</w:t></w:r></w:p>",
+                    "<w:p><w:r><w:t>{{% endfor %}}</w:t></w:r></w:p>",
+                    "{1}<w:sectPr/>"
+                ),
+                field, table
+            );
+            let plain = wrap_word_body(&body);
+            let aliased = plain
+                .replace("xmlns:w=", "xmlns:wordAlias=")
+                .replace("w:", "wordAlias:");
+            for (namespace, xml) in [("w", plain), ("alias+BOM", format!("\u{feff}{aliased}"))] {
+                let mut seed = Document::new();
+                let mut package = oxml_opc::OpcPackage::from_reader(std::io::Cursor::new(
+                    seed.to_bytes().unwrap(),
+                ))
+                .unwrap();
+                package.set_part(F350_MAIN, xml.into_bytes());
+                let mut input = std::io::Cursor::new(Vec::new());
+                package.write_to(&mut input).unwrap();
+                let original = Document::from_bytes(input.get_ref()).unwrap();
+                let paragraphs = original
+                    .story_range_paragraphs()
+                    .unwrap()
+                    .into_iter()
+                    .map(|(location, xml)| {
+                        let text = CT_P::from_xml_fragment_checked(&xml).unwrap().text();
+                        (location, text)
+                    })
+                    .collect::<Vec<_>>();
+                let original_location = |prefix: &str, kind| {
+                    let mut matches = paragraphs
+                        .iter()
+                        .filter(|(_, text)| text.starts_with(prefix));
+                    let (location, _) = matches.next().expect("named original paragraph");
+                    assert!(matches.next().is_none(), "{prefix}");
+                    assert_eq!(location.story().kind(), kind);
+                    assert_eq!(location.story().part_name(), F350_MAIN);
+                    assert_eq!(location.item_kind(), rdocx::StoryItemKind::Paragraph);
+                    let xml = original.paragraph_element_xml(location).unwrap();
+                    assert!(
+                        CT_P::from_xml_fragment_checked(&xml)
+                            .unwrap()
+                            .text()
+                            .starts_with(prefix)
+                    );
+                    location.clone()
+                };
+                let mixed = original_location("Mixed {{ title }}", StoryKind::Body);
+                let repeated = original_location("Loop {{ item }}", StoryKind::Body);
+                let mut expected = vec![(mixed, "title", "Expanded title")];
+                expected.extend(
+                    F350_ITEMS[..2]
+                        .iter()
+                        .map(|value| (repeated.clone(), "item", *value)),
+                );
+                if check_cell {
+                    let cell = original_location("Cell {{ title }}", StoryKind::TableCell);
+                    assert_eq!(
+                        cell,
+                        original.cell_paragraph_story_location(0, 0, 0, 0).unwrap()
+                    );
+                    expected.push((cell, "title", "Expanded title"));
+                }
+
+                for route in ["legacy", "versioned", "formatter"] {
+                    let case = format!("Main outside {namespace} {instruction} {form:?} {route}");
+                    let document = Document::from_bytes(input.get_ref()).unwrap();
+                    let (mut reopened, saved) = fx350_render(
+                        document,
+                        route,
+                        &F350_ITEMS[..2],
+                        &expected,
+                        &format!("{case} initial"),
+                    );
+                    fx350_assert_main_outside_fields(
+                        &reopened,
+                        &saved,
+                        form,
+                        instruction,
+                        cache,
+                        check_cell,
+                        &case,
+                    );
+
+                    let before_noop = reopened.to_bytes().unwrap();
+                    assert_eq!(
+                        reopened.render_template(&serde_json::json!({})).unwrap(),
+                        0,
+                        "{case}"
+                    );
+                    assert_eq!(reopened.to_bytes().unwrap(), before_noop, "{case}");
+                    reopened.add_paragraph("Retained {{ title }}");
+                    let reopened = Document::from_bytes(&reopened.to_bytes().unwrap()).unwrap();
+                    let (location, _) = reopened
+                        .story_range_paragraphs()
+                        .unwrap()
+                        .into_iter()
+                        .find(|(_, xml)| {
+                            CT_P::from_xml_fragment_checked(xml).unwrap().text()
+                                == "Retained {{ title }}"
+                        })
+                        .expect("the new scalar was appended to the reopened Main");
+                    assert_eq!(location.story().kind(), StoryKind::Body, "{case}");
+                    let (reopened, saved) = fx350_render(
+                        reopened,
+                        route,
+                        &[],
+                        &[(location, "title", "Expanded title")],
+                        &format!("{case} after reopening"),
+                    );
+                    fx350_assert_main_outside_fields(
+                        &reopened,
+                        &saved,
+                        form,
+                        instruction,
+                        cache,
+                        check_cell,
+                        &case,
+                    );
+                    assert!(
+                        reopened
+                            .paragraphs()
+                            .iter()
+                            .any(|paragraph| { paragraph.text() == "Retained Expanded title" }),
+                        "{case}"
+                    );
+                }
+            }
+        }
+    }
+}
+
+#[test]
+fn fx350_related_fields_keep_their_actual_owner_during_independent_main_title_render() {
+    use rdocx_oxml::text::FieldForm;
+
+    for owner in [HeaderFooterKind::Header, HeaderFooterKind::Footer] {
+        let mut seed = Document::new();
+        seed.add_paragraph("{{ title }}");
+        if owner == HeaderFooterKind::Header {
+            seed.set_header("RELATED-FIELD");
+        } else {
+            seed.set_footer("RELATED-FIELD");
+        }
+        let story = seed
+            .section_story(0, owner, HdrFtrType::Default)
+            .unwrap()
+            .unwrap();
+        let part = story.story().part_name().to_owned();
+        for (instruction, cache) in F350_CASES {
+            for form in [FieldForm::Simple, FieldForm::Complex] {
+                for local in [false, true] {
+                    let field = fx350_field_xml(form, instruction, cache, local);
+                    let markup = if local {
+                        format!(
+                            "<w:r><w:t>{{% for item in items %}}</w:t></w:r></w:p><w:p><w:r><w:t>{{{{ item }}}}</w:t></w:r>{field}</w:p><w:p><w:r><w:t>{{% endfor %}}</w:t></w:r>"
+                        )
+                    } else {
+                        field.clone()
+                    };
+                    let input = fx346_form_package(
+                        &mut seed,
+                        &[(&part, "<w:r><w:t>RELATED-FIELD</w:t></w:r>", markup)],
+                    );
+                    let supplied =
+                        oxml_opc::OpcPackage::from_reader(std::io::Cursor::new(&input)).unwrap();
+                    let input_member = supplied.get_part(&part).unwrap();
+                    let case = format!("{owner:?} {instruction} {form:?} local={local}");
+                    for route in ["legacy", "versioned", "formatter"] {
+                        let document = Document::from_bytes(&input).unwrap();
+                        let mut expected = vec![(
+                            document.paragraph_story_location(0).unwrap().unwrap(),
+                            "title",
+                            "Expanded title",
+                        )];
+                        if local {
+                            let story = document
+                                .section_story(0, owner, HdrFtrType::Default)
+                                .unwrap()
+                                .unwrap();
+                            let location = document.story_items(story.story()).unwrap()[1]
+                                .location()
+                                .clone();
+                            expected
+                                .extend(F350_ITEMS.map(|value| (location.clone(), "item", value)));
+                        }
+
+                        let (reopened, saved) =
+                            fx350_render(document, route, &F350_ITEMS, &expected, &case);
+                        assert_eq!(
+                            reopened
+                                .paragraphs()
+                                .iter()
+                                .map(|paragraph| paragraph.text())
+                                .collect::<Vec<_>>(),
+                            ["Expanded title"],
+                            "{case}"
+                        );
+                        let story = reopened
+                            .section_story(0, owner, HdrFtrType::Default)
+                            .unwrap()
+                            .unwrap();
+                        assert_eq!(story.story().part_name(), part, "{case}");
+                        let package =
+                            oxml_opc::OpcPackage::from_reader(std::io::Cursor::new(&saved))
+                                .unwrap();
+                        let actual = package.get_part(&part).unwrap();
+                        if !local {
+                            assert_eq!(actual, input_member, "{case}");
+                        }
+                        let related = std::str::from_utf8(actual).unwrap();
+                        assert!(!related.contains("{%") && !related.contains("{{"), "{case}");
+                        let bare = format!(" {instruction} ");
+                        let paragraphs = related
+                            .split("</w:p>")
+                            .filter(|xml| xml.contains(&bare))
+                            .collect::<Vec<_>>();
+                        let expected_prefixes: &[&str] = if local { &F350_ITEMS } else { &[""] };
+                        assert_eq!(paragraphs.len(), expected_prefixes.len(), "{case}");
+                        let reopened_paragraphs = reopened
+                            .story_range_paragraphs()
+                            .unwrap()
+                            .into_iter()
+                            .filter(|(location, _)| location.story() == story.story())
+                            .collect::<Vec<_>>();
+                        assert_eq!(reopened_paragraphs.len(), expected_prefixes.len(), "{case}");
+                        for ((raw, (location, xml)), prefix) in paragraphs
+                            .into_iter()
+                            .zip(reopened_paragraphs)
+                            .zip(expected_prefixes)
+                        {
+                            assert_eq!(location.story().part_name(), part, "{case}");
+                            fx350_assert_saved_field(raw, form, instruction, cache);
+                            let paragraph = CT_P::from_xml_fragment_checked(&xml).unwrap();
+                            let projected = if form == FieldForm::Complex {
+                                cache
+                            } else {
+                                ""
+                            };
+                            assert_eq!(paragraph.text(), format!("{prefix}{projected}"), "{case}");
+                            fx350_assert_reopened_field(
+                                &paragraph,
+                                form,
+                                instruction,
+                                cache,
+                                0,
+                                local,
+                            );
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+#[test]
+fn fx350_related_complex_word_alias_preserves_locked_cache() {
+    use rdocx::{HdrFtrType, HeaderFooterKind};
+    use rdocx_oxml::text::{FieldForm, RunContent};
+
+    let mut seed = Document::new();
+    seed.add_paragraph("{{ title }}");
+    seed.set_header("Template");
+    let part = seed
+        .section_story(0, HeaderFooterKind::Header, HdrFtrType::Default)
+        .unwrap()
+        .unwrap()
+        .story()
+        .part_name()
+        .to_owned();
+    let field = fx350_field_xml(FieldForm::Complex, "SECTION", "77", false).replacen(
+        r#"w:fldCharType="begin""#,
+        r#"w:fldCharType="begin" w:fldLock="1" w:dirty="1""#,
+        1,
+    );
+    let header = format!(
+        concat!(
+            r#"<w:hdr xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">"#,
+            "<w:p><w:r><w:t>{{% for item in items %}}</w:t></w:r></w:p>",
+            "<w:p><w:r><w:t>{{{{ item }}}}</w:t></w:r>{}</w:p>",
+            "<w:p><w:r><w:t>{{% endfor %}}</w:t></w:r></w:p></w:hdr>",
+        ),
+        field
+    )
+    .replace("xmlns:w=", "xmlns:wordAlias=")
+    .replace("w:", "wordAlias:");
+    let mut package =
+        oxml_opc::OpcPackage::from_reader(std::io::Cursor::new(seed.to_bytes().unwrap())).unwrap();
+    let main = std::str::from_utf8(package.get_part(F350_MAIN).unwrap())
+        .unwrap()
+        .replacen(
+            "<w:document",
+            r#"<w:document xmlns:u="urn:fixture" u:label="wordAlias:literal""#,
+            1,
+        )
+        .replacen(
+            "<w:body",
+            r#"<w:background w:color="FFFFFF" xmlns:wordAlias="urn:fixture" wordAlias:label="local"/><w:body"#,
+            1,
+        );
+    package.set_part(F350_MAIN, main.into_bytes());
+    package.set_part(&part, format!("\u{feff}{header}").into_bytes());
+    let mut input = std::io::Cursor::new(Vec::new());
+    package.write_to(&mut input).unwrap();
+    for route in ["legacy", "versioned", "formatter"] {
+        let document = Document::from_bytes(input.get_ref()).unwrap();
+        let original = document
+            .section_story(0, HeaderFooterKind::Header, HdrFtrType::Default)
+            .unwrap()
+            .unwrap();
+        let title = document.paragraph_story_location(0).unwrap().unwrap();
+        let item = document.story_items(original.story()).unwrap()[1]
+            .location()
+            .clone();
+        let expected = [(title, "title", "Expanded title"), (item, "item", "first")];
+        let (reopened, archive) = fx350_render(
+            document,
+            route,
+            &F350_ITEMS[..1],
+            &expected,
+            "related Word alias with locked and dirty SECTION",
+        );
+        let actual = reopened
+            .section_story(0, HeaderFooterKind::Header, HdrFtrType::Default)
+            .unwrap()
+            .unwrap();
+        assert_eq!(actual.story().part_name(), part);
+        let package = oxml_opc::OpcPackage::from_reader(std::io::Cursor::new(&archive)).unwrap();
+        let raw = std::str::from_utf8(package.get_part(&part).unwrap()).unwrap();
+        assert_eq!(raw.matches("> SECTION <").count(), 1);
+        assert_eq!(raw.matches(">77<").count(), 1);
+        let paragraphs = reopened.story_range_paragraphs().unwrap();
+        let (_, xml) = paragraphs
+            .iter()
+            .find(|(location, _)| location.story() == actual.story())
+            .unwrap();
+        let paragraph = CT_P::from_xml_fragment_checked(xml).unwrap();
+        fx350_assert_reopened_field(&paragraph, FieldForm::Complex, "SECTION", "77", 0, false);
+        let field = paragraph
+            .runs()
+            .into_iter()
+            .flat_map(|run| &run.content)
+            .find_map(|content| match content {
+                RunContent::Field(field) => Some(field),
+                _ => None,
+            })
+            .unwrap();
+        assert_eq!((field.locked(), field.dirty), (Some(true), Some(true)));
+    }
+}
+
+#[test]
+fn fx350_main_copy_keeps_legacy_form_identity_order_and_styled_field_results() {
+    use rdocx_oxml::text::FieldForm;
+
+    for form_count in [1, 2] {
+        for form in [FieldForm::Simple, FieldForm::Complex] {
+            let mut seed = Document::new();
+            seed.add_paragraph("{{ title }}");
+            seed.add_paragraph("{% for item in items %}");
+            seed.add_paragraph("MIXED-FIELDS");
+            seed.add_paragraph("{% endfor %}");
+            let first = fx346_form_xml("FieldOwner", true);
+            let second = if form_count == 2 {
+                fx346_form_xml("Peer", false)
+            } else {
+                String::new()
+            };
+            let page = fx350_field_xml(form, "PAGE", "31", true);
+            let source = format!("{first}{second}{page}<w:r><w:t>{{{{ item }}}}</w:t></w:r>");
+            let input = fx346_form_package(
+                &mut seed,
+                &[(F350_MAIN, "<w:r><w:t>MIXED-FIELDS</w:t></w:r>", source)],
+            );
+            let case = format!("{form_count} Main Forms beside styled {form:?} PAGE");
+            for route in ["legacy", "versioned", "formatter"] {
+                let document = Document::from_bytes(&input).unwrap();
+                let title = document.paragraph_story_location(0).unwrap().unwrap();
+                let item = document.paragraph_story_location(2).unwrap().unwrap();
+                let mut expected = vec![(title, "title", "Expanded title")];
+                expected.extend(F350_ITEMS.map(|value| (item.clone(), "item", value)));
+                let (reopened, saved) =
+                    fx350_render(document, route, &F350_ITEMS, &expected, &case);
+                let (named, bookmarks) = fx346_form_identities(&reopened);
+                assert_eq!(named.len(), form_count * F350_ITEMS.len(), "{case}");
+                assert_eq!(bookmarks.len(), F350_ITEMS.len(), "{case}");
+                assert_eq!(bookmarks[0], "FieldOwner", "{case}");
+                if form_count == 2 {
+                    assert_eq!(named[1].1, "Peer", "{case}");
+                }
+                assert_eq!(
+                    named
+                        .iter()
+                        .map(|(_, name)| name)
+                        .collect::<std::collections::BTreeSet<_>>()
+                        .len(),
+                    named.len(),
+                    "{case}"
+                );
+                let xml = fx346_saved_main(&saved);
+                assert!(!xml.contains("{%") && !xml.contains("{{"), "{case}");
+                let paragraphs = reopened
+                    .story_range_paragraphs()
+                    .unwrap()
+                    .into_iter()
+                    .filter(|(location, _)| location.story().kind() == StoryKind::Body)
+                    .collect::<Vec<_>>();
+                assert_eq!(paragraphs.len(), 1 + F350_ITEMS.len(), "{case}");
+                for (index, ((name, value), (location, paragraph))) in bookmarks
+                    .iter()
+                    .zip(F350_ITEMS)
+                    .zip(&paragraphs[1..])
+                    .enumerate()
+                {
+                    let raw = fx346_saved_form_paragraph(&xml, name);
+                    assert!(raw.contains(&format!(">{value}<")), "{case}: {raw}");
+                    assert_eq!(location.story().part_name(), F350_MAIN, "{case}");
+                    assert!(
+                        paragraphs[index].0.index_path() < location.index_path(),
+                        "{case}"
+                    );
+                    assert_eq!(named[index * form_count].0, F350_MAIN, "{case}");
+                    assert_eq!(&named[index * form_count].1, name, "{case}");
+                    assert_eq!(raw.matches(" FORMTEXT ").count(), form_count, "{case}");
+                    let page_at = raw.find(" PAGE ").unwrap();
+                    assert!(raw.rfind(" FORMTEXT ").unwrap() < page_at, "{case}");
+                    assert!(page_at < raw.find(&format!(">{value}<")).unwrap(), "{case}");
+                    fx350_assert_saved_field(raw, form, "PAGE", "31");
+                    let paragraph = CT_P::from_xml_fragment_checked(paragraph).unwrap();
+                    fx350_assert_reopened_field(&paragraph, form, "PAGE", "31", form_count, true);
+                }
+            }
+        }
+    }
+}
+
 #[test]
 fn fx346_template_forms_reserve_names_in_referenced_notes() {
     const MAIN: &str = "/word/document.xml";
