@@ -5379,6 +5379,12 @@ impl FieldOriginEntry {
     }
 }
 
+pub(crate) struct OriginalRelatedField {
+    pub(crate) range: std::ops::Range<usize>,
+    pub(crate) identity: usize,
+    pub(crate) field: Field,
+}
+
 impl FieldOriginRegistry {
     pub(crate) fn stage_original_related_fields(
         &mut self,
@@ -5388,7 +5394,7 @@ impl FieldOriginRegistry {
         paragraph_source: &Arc<std::sync::Mutex<crate::document::WordPublicationCoverage>>,
         original_source: &Arc<std::sync::Mutex<crate::document::WordPublicationCoverage>>,
         mut original_range: impl FnMut(std::ops::Range<usize>) -> Option<std::ops::Range<usize>>,
-    ) -> std::result::Result<Vec<(usize, Field)>, ProducerMetadataFailure> {
+    ) -> std::result::Result<Vec<OriginalRelatedField>, ProducerMetadataFailure> {
         if let Some(error) = observation.pending {
             return Err(error);
         }
@@ -5470,6 +5476,11 @@ impl FieldOriginRegistry {
             if emitted != raw_xml.len() {
                 continue;
             }
+            let images_end = images
+                .last()
+                .expect("complete original Field images")
+                .producing
+                .end;
             let facts = if let Some(facts) = self.original_facts.get(&key) {
                 Arc::clone(facts)
             } else {
@@ -5511,7 +5522,11 @@ impl FieldOriginRegistry {
             {
                 let identity = Arc::as_ptr(&facts) as usize;
                 entry.original = Some(facts);
-                fields.push((identity, field));
+                fields.push(OriginalRelatedField {
+                    range: start..images_end,
+                    identity,
+                    field,
+                });
             }
         }
         Ok(fields)
@@ -7550,11 +7565,14 @@ impl WordOperationWork {
         }
     }
 
-    pub(crate) fn enter_template_story(&self, part: Option<usize>) {
+    pub(crate) fn enter_template_story(
+        &self,
+        part: Option<usize>,
+    ) -> ScopedTemplateStoryActivation {
         self.replace_template_story(ScopedTemplateStoryActivation {
             part,
             legacy_body_roots: None,
-        });
+        })
     }
 
     pub(crate) fn enter_paid_related_copy(
@@ -23262,16 +23280,20 @@ fn project_complex_fields(projection: ComplexFieldProjection<'_>) -> Result<bool
     }
     let mut retain_namespace_frame = false;
     let mut root_candidate = None;
-    let observe_exclusive = source_maps.as_ref().is_some_and(|maps| {
-        maps.initial_delivery
-            || maps.legacy_body.is_some()
-            || maps
+    let observe_related = source_maps.as_ref().is_some_and(|maps| {
+        !maps.initial_delivery
+            && maps.legacy_body.is_none()
+            && maps
                 .registry
                 .lock()
                 .expect("field origin registry poisoned")
                 .related_field_read
                 .is_some()
     });
+    let observe_exclusive = observe_related
+        || source_maps
+            .as_ref()
+            .is_some_and(|maps| maps.initial_delivery || maps.legacy_body.is_some());
     let mut stack = Vec::<ComplexFieldBuilder>::new();
     let mut completed = Vec::<(
         usize,
@@ -23415,6 +23437,21 @@ fn project_complex_fields(projection: ComplexFieldProjection<'_>) -> Result<bool
                     _ => None,
                 };
                 if let Some(part) = part {
+                    if observe_related
+                        && single_owner
+                        && at == 0
+                        && field.separate_run.is_some()
+                        && matches!(event, ComplexFieldEvent::Result(_))
+                        && runs[run_index].properties.is_some()
+                        && let Some(properties) = &sources.properties
+                        && sources.start.end == properties.start
+                        && properties.end == part.start
+                    {
+                        // The complete cached-result run belongs to this
+                        // Field. Preserve the parsed property bytes in its
+                        // exact original image for a later physical copy.
+                        field.exclusive.observe(run_index, properties);
+                    }
                     field.exclusive.observe(run_index, part);
                 }
                 if single_owner && at + 1 == count {

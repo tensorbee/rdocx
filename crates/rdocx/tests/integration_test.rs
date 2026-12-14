@@ -36372,6 +36372,51 @@ fn template_range_first_copy_keeps_its_bookmark_names() {
             "v1",
             hdata.clone(),
         );
+        // An unqualified Header Field cannot spend the copied Footer's proof.
+        let unqualified = authored(
+            &header_range.replace(" PAGE ", " CUSTOM "),
+            Some(&format!(
+                "<w:p>{title}{page}</w:p><w:p>{}</w:p>",
+                simple("Loop")
+            )),
+            body("Loop"),
+        );
+        let mut document = unqualified;
+        let before = document.to_bytes().unwrap();
+        let data = serde_json::json!({
+            "items": ["one", "two"],
+            "hitems": vec!["selected"; 20],
+            "title": "TITLE",
+        });
+        let error = document.render_template_versioned(&data, 1).unwrap_err();
+        assert!(matches!(error, rdocx::Error::Other(message) if message ==
+            "invalid template: a rendered field needs more work than the template admitted (part /word/header1.xml)"));
+        assert_eq!(document.to_bytes().unwrap(), before);
+        let retry = serde_json::json!({
+            "items": ["one", "two"],
+            "hitems": [],
+            "title": "TITLE",
+        });
+        assert_eq!(document.render_template_versioned(&retry, 1).unwrap(), 4);
+        let reopened = Document::from_bytes(&document.to_bytes().unwrap()).unwrap();
+        let first = reopened
+            .section_story(
+                0,
+                rdocx::HeaderFooterKind::Footer,
+                rdocx::HdrFtrType::Default,
+            )
+            .unwrap()
+            .unwrap();
+        let copied = reopened
+            .section_story(
+                1,
+                rdocx::HeaderFooterKind::Footer,
+                rdocx::HdrFtrType::Default,
+            )
+            .unwrap()
+            .unwrap();
+        assert_ne!(first.story().part_name(), copied.story().part_name());
+
         // F1b: F1's header, plus a footer copy with a scalar beside PAGE.
         let f1b = authored(
             &format!(
@@ -36836,9 +36881,9 @@ fn template_range_first_copy_keeps_its_bookmark_names() {
         r###"LEG F1-cached-name v1 rendered 4 marks ["Loop=[one]", "MailMerge1=[two]"] part-marks {} duplicate-names 0 body-refs [] sections ["s0 header1.xml ref Loop own", "s1 header1-merge-1.xml ref MailMerge1 own", "s2 header1.xml ref Loop other"] parts ["header1-merge-1.xml [TITLE |Loop]", "header1.xml [TITLE |Loop]"] evaluations ["REF Loop \\h => Resolved(\"one\")", "REF MailMerge1 \\h => Resolved(\"two\")"] calls []"###.to_owned(),
         r###"LEG F1-cached-name-items-3 v1 rendered 6 marks ["Loop=[one]", "MailMerge1=[two]", "MailMerge2=[three]"] part-marks {} duplicate-names 0 body-refs [] sections ["s0 header1.xml ref Loop own", "s1 header1-merge-1.xml ref MailMerge1 own", "s2 header1-merge-2.xml ref MailMerge2 own", "s3 header1.xml ref Loop other"] parts ["header1-merge-1.xml [TITLE |Loop]", "header1-merge-2.xml [TITLE |Loop]", "header1.xml [TITLE |Loop]"] evaluations ["REF Loop \\h => Resolved(\"one\")", "REF MailMerge1 \\h => Resolved(\"two\")", "REF MailMerge2 \\h => Resolved(\"three\")"] calls []"###.to_owned(),
         r###"LEG F1b-cached-name-and-footer v1 rendered 6 marks ["Loop=[one]", "MailMerge1=[two]"] part-marks {} duplicate-names 0 body-refs [] sections ["s0 header1.xml ref Loop own", "s0 footer1.xml ref Loop own", "s0 footer1.xml anchor Loop own", "s1 header1-merge-1.xml ref MailMerge1 own", "s1 footer1-merge-1.xml ref MailMerge1 own", "s1 footer1-merge-1.xml anchor MailMerge1 own", "s2 header1.xml ref Loop other", "s2 footer1.xml ref Loop other", "s2 footer1.xml anchor Loop other"] parts ["footer1-merge-1.xml [TITLE |1|ref|jump]", "footer1.xml [TITLE |1|ref|jump]", "header1-merge-1.xml [TITLE |Loop]", "header1.xml [TITLE |Loop]"] evaluations ["REF Loop \\h => Resolved(\"one\")", "REF MailMerge1 \\h => Resolved(\"two\")", "REF Loop \\h => Resolved(\"one\")", "REF MailMerge1 \\h => Resolved(\"two\")"] calls []"###.to_owned(),
-        r###"LEG F4-header-range-copied v1 error Other("invalid template: a rendered field needs more work than the template admitted") unchanged true calls []"###.to_owned(),
-        r###"LEG F4c-header-range-no-copy v1 error Other("invalid template: a rendered field needs more work than the template admitted") unchanged true calls []"###.to_owned(),
-        r###"LEG F4d-footer-copied-header-range v1 error Other("invalid template: a rendered field needs more work than the template admitted") unchanged true calls []"###.to_owned(),
+        r###"LEG F4-header-range-copied v1 rendered 6 marks ["Loop=[one]", "MailMerge1=[two]"] part-marks {} duplicate-names 0 body-refs [] sections ["s0 header1.xml ref Loop own", "s0 header1.xml anchor Loop own", "s1 header1-merge-1.xml ref MailMerge1 own", "s1 header1-merge-1.xml anchor MailMerge1 own", "s2 header1.xml ref Loop other", "s2 header1.xml anchor Loop other"] parts ["header1-merge-1.xml [h0 |1|h1 |1|ref|jump]", "header1.xml [h0 |1|h1 |1|ref|jump]"] evaluations ["REF Loop \\h => Resolved(\"one\")", "REF MailMerge1 \\h => Resolved(\"two\")"] calls []"###.to_owned(),
+        r###"LEG F4c-header-range-no-copy v1 rendered 4 marks ["Loop=[one]", "MailMerge1=[two]"] part-marks {} duplicate-names 0 body-refs [] sections ["s0 header1.xml"] parts ["header1.xml [h0 |1|h1 |1]"] evaluations [] calls []"###.to_owned(),
+        r###"LEG F4d-footer-copied-header-range v1 rendered 6 marks ["Loop=[one]", "MailMerge1=[two]"] part-marks {} duplicate-names 0 body-refs [] sections ["s0 header1.xml", "s0 footer1.xml ref Loop own", "s0 footer1.xml anchor Loop own", "s1 header1.xml", "s1 footer1-merge-1.xml ref MailMerge1 own", "s1 footer1-merge-1.xml anchor MailMerge1 own", "s2 header1.xml", "s2 footer1.xml ref Loop other", "s2 footer1.xml anchor Loop other"] parts ["footer1-merge-1.xml [TITLE |1|ref|jump]", "footer1.xml [TITLE |1|ref|jump]", "header1.xml [h0 |1|h1 |1]"] evaluations ["REF Loop \\h => Resolved(\"one\")", "REF MailMerge1 \\h => Resolved(\"two\")"] calls []"###.to_owned(),
         r###"LEG FF-form-field-in-range v1 rendered 2 marks ["Loop=[one]", "MailMerge1=[two]"] part-marks {} duplicate-names 0 body-refs [] sections [] parts [] evaluations [] calls []"###.to_owned(),
         r###"LEG G2-literal-names v1 rendered 4 marks ["Loop=[one]", "MailMerge1=[two]"] part-marks {} duplicate-names 0 body-refs [] sections ["s0 header1.xml ref Loop own", "s0 header1.xml anchor Loop own", "s1 header1-merge-1.xml ref MailMerge1 own", "s1 header1-merge-1.xml anchor MailMerge1 own", "s2 header1.xml ref Loop other", "s2 header1.xml anchor Loop other"] parts ["header1-merge-1.xml [TITLE |instrText fldSimple|ref|jump]", "header1.xml [TITLE |instrText fldSimple|ref|jump]"] evaluations ["REF Loop \\h => Resolved(\"one\")", "REF MailMerge1 \\h => Resolved(\"two\")"] calls []"###.to_owned(),
         r###"LEG G4-footer-scalar-beside-page formatter rendered 4 marks ["Loop=[one]", "MailMerge1=[two]"] part-marks {} duplicate-names 0 body-refs [] sections ["s0 header1.xml", "s0 footer1.xml ref Loop own", "s0 footer1.xml anchor Loop own", "s1 header1.xml", "s1 footer1-merge-1.xml ref MailMerge1 own", "s1 footer1-merge-1.xml anchor MailMerge1 own", "s2 header1.xml", "s2 footer1.xml ref Loop other", "s2 footer1.xml anchor Loop other"] parts ["footer1-merge-1.xml [TITLE |1|ref|jump]", "footer1.xml [TITLE |1|ref|jump]", "header1.xml [hdr]"] evaluations ["REF Loop \\h => Resolved(\"one\")", "REF MailMerge1 \\h => Resolved(\"two\")"] calls ["Body:/word/document.xml item #0", "Body:/word/document.xml item #1", "Footer:/word/footer1.xml title #2", "Footer:/word/footer1.xml title #3"]"###.to_owned(),
@@ -36971,6 +37016,498 @@ fn template_range_first_copy_keeps_its_bookmark_names() {
         "actual A8 header render failures: {failed_headers:?}"
     );
     assert_eq!(actual, expected);
+}
+
+#[test]
+fn uncopied_template_ranges_keep_scalars_and_page_caches_in_their_related_part() {
+    use rdocx::{HdrFtrType, HeaderFooterKind};
+    use rdocx_oxml::text::{CT_P, RunContent};
+
+    const MAIN: &str = "/word/document.xml";
+    const WORD_ROOT: &str = r#"xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships""#;
+    const BODY: &str = "<w:p><w:r><w:t>body control</w:t></w:r></w:p>";
+    const LOCAL_RANGE: &str = concat!(
+        "<w:p><w:r><w:t>{% for x in hitems %}</w:t></w:r></w:p>",
+        r#"<w:p><w:r><w:t xml:space="preserve">{{ x }} </w:t></w:r>"#,
+        r#"<w:fldSimple w:instr=" PAGE "><w:r><w:t>1</w:t></w:r></w:fldSimple></w:p>"#,
+        "<w:p><w:r><w:t>{% endfor %}</w:t></w:r></w:p>",
+    );
+
+    let mut refusals = Vec::new();
+    for (owner_kind, story_kind, seed_text, root_close) in [
+        (
+            HeaderFooterKind::Header,
+            StoryKind::Header,
+            "HDRSEED",
+            "</w:hdr>",
+        ),
+        (
+            HeaderFooterKind::Footer,
+            StoryKind::Footer,
+            "FTRSEED",
+            "</w:ftr>",
+        ),
+    ] {
+        for (variant, enabled) in [
+            (HdrFtrType::Default, true),
+            (HdrFtrType::First, true),
+            (HdrFtrType::First, false),
+            (HdrFtrType::Even, true),
+            (HdrFtrType::Even, false),
+        ] {
+            let mut seed = Document::new();
+            let seed_variant = match (owner_kind, variant) {
+                (HeaderFooterKind::Header, HdrFtrType::First) => {
+                    seed.set_first_page_header(seed_text);
+                    HdrFtrType::First
+                }
+                (HeaderFooterKind::Footer, HdrFtrType::First) => {
+                    seed.set_first_page_footer(seed_text);
+                    HdrFtrType::First
+                }
+                (HeaderFooterKind::Header, _) => {
+                    seed.set_header(seed_text);
+                    HdrFtrType::Default
+                }
+                (HeaderFooterKind::Footer, _) => {
+                    seed.set_footer(seed_text);
+                    HdrFtrType::Default
+                }
+                _ => unreachable!("the fixture uses a Header or Footer"),
+            };
+            if variant == HdrFtrType::Even {
+                seed.set_even_and_odd_headers(enabled).unwrap();
+            } else if variant == HdrFtrType::First {
+                seed.set_different_first_page(enabled);
+            }
+            let original_part = seed
+                .section_story(0, owner_kind, seed_variant)
+                .unwrap()
+                .unwrap()
+                .story()
+                .part_name()
+                .to_owned();
+            let mut package = package_of(&mut seed);
+            let related = std::str::from_utf8(package.get_part(&original_part).unwrap()).unwrap();
+            assert!(related.contains(seed_text));
+            let start = related
+                .find("<w:p>")
+                .or_else(|| related.find("<w:p "))
+                .unwrap();
+            let end = related.rfind(root_close).unwrap();
+            let related = format!("{}{LOCAL_RANGE}{}", &related[..start], &related[end..]);
+            let original_part = if variant == HdrFtrType::Even {
+                let custom_part = "/word/companions/banner.xml";
+                let content_type = package
+                    .content_types
+                    .remove_override(&original_part)
+                    .unwrap();
+                package.remove_part(&original_part).unwrap();
+                package
+                    .content_types
+                    .add_override(custom_part, &content_type);
+                package
+                    .get_part_rels_mut(MAIN)
+                    .unwrap()
+                    .items
+                    .iter_mut()
+                    .find(|relation| {
+                        OpcPackage::resolve_rel_target(MAIN, &relation.target) == original_part
+                    })
+                    .unwrap()
+                    .target = "companions/banner.xml".into();
+                custom_part.to_owned()
+            } else {
+                original_part
+            };
+            package.set_part(&original_part, related.into_bytes());
+
+            let main = std::str::from_utf8(package.get_part(MAIN).unwrap()).unwrap();
+            let section = &main[main.rfind("<w:sectPr").unwrap()..main.rfind("</w:body>").unwrap()];
+            let section = if variant == HdrFtrType::Even {
+                assert!(section.contains(r#"w:type="default""#));
+                section.replace(r#"w:type="default""#, r#"w:type="even""#)
+            } else {
+                section.to_owned()
+            };
+            let main =
+                format!("<w:document {WORD_ROOT}><w:body>{BODY}{section}</w:body></w:document>");
+            package.set_part(MAIN, main.into_bytes());
+            let mut doc = reopen_package(package.clone());
+
+            let original_story = doc.section_story(0, owner_kind, variant).unwrap().unwrap();
+            assert_eq!(original_story.story().kind(), story_kind);
+            let paragraphs = doc.story_items(original_story.story()).unwrap();
+            let original_location = paragraphs[1].location().clone();
+            assert_eq!(original_location.index_path(), &[1]);
+            assert_eq!(original_location.item_kind(), StoryItemKind::Paragraph);
+            if variant == HdrFtrType::Default {
+                let mut empty = reopen_package(package.clone());
+                let mut seen = Vec::new();
+                assert_eq!(
+                    empty
+                        .render_template_with_formatter(
+                            &serde_json::json!({"hitems": [""]}),
+                            &mut |context, value| {
+                                assert_eq!(context.location, &original_location);
+                                seen.push((context.occurrence, value.text.clone()));
+                                Ok(())
+                            },
+                        )
+                        .unwrap(),
+                    1
+                );
+                assert_eq!(seen, [(0, String::new())]);
+
+                let callback_message = format!(
+                    "invalid template: a rendered field needs more work than the template admitted (part {original_part})"
+                );
+                let original = doc.to_bytes().unwrap();
+                let mut rejected = Vec::new();
+                let failure = doc.render_template_with_formatter(
+                    &serde_json::json!({"hitems": ["h0", "h1"]}),
+                    &mut |context, _| {
+                        assert_eq!(context.location, &original_location);
+                        rejected.push(context.occurrence);
+                        if context.occurrence == 1 {
+                            return Err(rdocx::Error::Other(callback_message.clone()));
+                        }
+                        Ok(())
+                    },
+                );
+                assert!(matches!(failure, Err(rdocx::Error::Other(message))
+                    if message == callback_message));
+                assert_eq!(rejected, [0, 1]);
+                assert_eq!(doc.to_bytes().unwrap(), original);
+            }
+
+            let mut callbacks = Vec::new();
+            let rendered = doc.render_template_with_formatter(
+                &serde_json::json!({"hitems": ["h0", "h1"]}),
+                &mut |context, formatted| {
+                    assert_eq!(context.location, &original_location);
+                    assert_eq!(context.path, "x");
+                    callbacks.push((context.occurrence, formatted.text.clone()));
+                    formatted.text.make_ascii_uppercase();
+                    Ok(())
+                },
+            );
+            let count = match rendered {
+                Ok(count) => count,
+                Err(error) => {
+                    refusals.push(format!("{story_kind:?} local range refused: {error}"));
+                    continue;
+                }
+            };
+            assert_eq!(count, 2);
+            assert_eq!(callbacks, [(0, "h0".to_owned()), (1, "h1".to_owned())]);
+
+            let reopened = Document::from_bytes(&doc.to_bytes().unwrap()).unwrap();
+            assert_eq!(reopened.section_count(), 1);
+            if variant == HdrFtrType::Even {
+                assert_eq!(reopened.even_and_odd_headers(), enabled);
+            } else if variant == HdrFtrType::First {
+                assert_eq!(
+                    reopened
+                        .section(0)
+                        .unwrap()
+                        .different_first_page()
+                        .unwrap_or(false),
+                    enabled
+                );
+            }
+            let published = reopened
+                .section_story(0, owner_kind, variant)
+                .unwrap()
+                .unwrap();
+            assert_eq!(published.story().kind(), story_kind);
+            assert_eq!(published.story().part_name(), original_part);
+            assert_eq!(published.source_section(), 0);
+            let related_stories: Vec<_> = reopened
+                .stories()
+                .unwrap()
+                .into_iter()
+                .filter(|story| matches!(story.kind(), StoryKind::Header | StoryKind::Footer))
+                .collect();
+            assert_eq!(
+                related_stories.as_slice(),
+                std::slice::from_ref(published.story())
+            );
+            assert_eq!(reopened.paragraph(0).unwrap().text(), "body control");
+
+            let paragraphs: Vec<_> = reopened
+                .story_range_paragraphs()
+                .unwrap()
+                .into_iter()
+                .filter(|(location, _)| location.story() == published.story())
+                .collect();
+            assert_eq!(paragraphs.len(), 2);
+            for ((_, xml), expected_text) in paragraphs.iter().zip(["H0 ", "H1 "]) {
+                let paragraph = CT_P::from_xml_fragment_checked(xml).unwrap();
+                assert_eq!(paragraph.text(), expected_text);
+                let fields: Vec<_> = paragraph
+                    .runs()
+                    .into_iter()
+                    .flat_map(|run| &run.content)
+                    .filter_map(|content| match content {
+                        RunContent::Field(field) => Some((
+                            field.effective_instruction_text(),
+                            field.cached_result.as_str(),
+                        )),
+                        _ => None,
+                    })
+                    .collect();
+                assert_eq!(fields, [("PAGE".to_owned(), "1")]);
+                assert!(
+                    xml.windows(br#"w:instr=" PAGE ""#.len())
+                        .any(|part| part == br#"w:instr=" PAGE ""#),
+                    "{}",
+                    String::from_utf8_lossy(xml)
+                );
+            }
+            if variant != HdrFtrType::Default {
+                continue;
+            }
+            for (legacy, item_count) in [(false, 0), (false, 1), (true, 3), (false, 20)] {
+                let mut current = reopen_package(package.clone());
+                let values: Vec<_> = (0..item_count)
+                    .map(|index| format!("item{index}"))
+                    .collect();
+                let data = serde_json::json!({ "hitems": values });
+                let count = if legacy {
+                    current.render_template(&data)
+                } else {
+                    current.render_template_versioned(&data, 1)
+                }
+                .unwrap_or_else(|error| {
+                    panic!("{story_kind:?} with {item_count} values (legacy={legacy}): {error}")
+                });
+                assert_eq!(count, item_count);
+                let reopened = Document::from_bytes(&current.to_bytes().unwrap()).unwrap();
+                let owner = reopened
+                    .section_story(0, owner_kind, variant)
+                    .unwrap()
+                    .unwrap();
+                assert_eq!(owner.story().part_name(), original_part);
+                let paragraphs: Vec<_> = reopened
+                    .story_range_paragraphs()
+                    .unwrap()
+                    .into_iter()
+                    .filter(|(location, _)| location.story() == owner.story())
+                    .collect();
+                assert_eq!(paragraphs.len(), item_count);
+                for (index, (_, xml)) in paragraphs.iter().enumerate() {
+                    let paragraph = CT_P::from_xml_fragment_checked(xml).unwrap();
+                    assert_eq!(paragraph.text(), format!("item{index} "));
+                    assert!(paragraph.runs().into_iter().flat_map(|run| &run.content).any(|content| {
+                    matches!(content, RunContent::Field(field)
+                        if field.effective_instruction_text() == "PAGE" && field.cached_result == "1")
+                }));
+                }
+            }
+            let unchanged = std::str::from_utf8(package.get_part(&original_part).unwrap()).unwrap();
+            let scalar_free = unchanged.replace("{{ x }} ", "literal ");
+            package.set_part(&original_part, scalar_free.into_bytes());
+            let mut scalar_free = reopen_package(package);
+            let count = scalar_free
+                .render_template_versioned(&serde_json::json!({"hitems": ["left", "right"]}), 1)
+                .unwrap();
+            assert_eq!(count, 0);
+            let reopened = Document::from_bytes(&scalar_free.to_bytes().unwrap()).unwrap();
+            let owner = reopened
+                .section_story(0, owner_kind, variant)
+                .unwrap()
+                .unwrap();
+            let paragraphs: Vec<_> = reopened
+                .story_range_paragraphs()
+                .unwrap()
+                .into_iter()
+                .filter(|(location, _)| location.story() == owner.story())
+                .collect();
+            assert_eq!(paragraphs.len(), 2);
+            for (_, xml) in paragraphs {
+                let paragraph = CT_P::from_xml_fragment_checked(&xml).unwrap();
+                assert_eq!(paragraph.text(), "literal ");
+                assert!(paragraph.runs().into_iter().flat_map(|run| &run.content).any(|content| {
+                    matches!(content, RunContent::Field(field)
+                        if field.effective_instruction_text() == "PAGE" && field.cached_result == "1")
+                }));
+            }
+        }
+    }
+    assert!(refusals.is_empty(), "{refusals:?}");
+}
+
+#[test]
+fn uncopied_related_range_rewrites_only_its_repeated_bookmark_targets() {
+    use rdocx::{HdrFtrType, HeaderFooterKind};
+    use rdocx_oxml::text::{CT_P, RunContent};
+
+    const HEADER: &str = concat!(
+        "<w:p><w:r><w:t>{% for x in hitems %}</w:t></w:r></w:p>",
+        r#"<w:p><w:bookmarkStart w:id="42" w:name="rangeGoal"/><w:r><w:t>{{ x }}</w:t></w:r><w:bookmarkEnd w:id="42"/>"#,
+        r#"<w:fldSimple w:instr=" REF &quot;rangeGoal&quot; \h "><w:r><w:t>rangeGoal</w:t></w:r></w:fldSimple>"#,
+        r#"<w:r><w:fldChar w:fldCharType="begin"/></w:r>"#,
+        r#"<w:r><w:instrText xml:space="preserve"> REF ran</w:instrText></w:r>"#,
+        r#"<w:r><w:instrText xml:space="preserve">geGoal \h </w:instrText></w:r>"#,
+        r#"<w:r><w:fldChar w:fldCharType="separate"/></w:r>"#,
+        r#"<w:r><w:rPr><w:b/></w:rPr><w:t>rangeGoal</w:t></w:r>"#,
+        r#"<w:r><w:fldChar w:fldCharType="end"/></w:r></w:p>"#,
+        "<w:p><w:r><w:t>{% endfor %}</w:t></w:r></w:p>",
+    );
+    let mut seed = Document::new();
+    seed.set_first_page_header("template reference seed");
+    let original_part = seed
+        .section_story(0, HeaderFooterKind::Header, HdrFtrType::First)
+        .unwrap()
+        .unwrap()
+        .story()
+        .part_name()
+        .to_owned();
+    let mut package = package_of(&mut seed);
+    let source = std::str::from_utf8(package.get_part(&original_part).unwrap()).unwrap();
+    let start = source
+        .find("<w:p>")
+        .or_else(|| source.find("<w:p "))
+        .unwrap();
+    let end = source.rfind("</w:hdr>").unwrap();
+    let xml = format!("{}{HEADER}{}", &source[..start], &source[end..]);
+    package.set_part(&original_part, xml.into_bytes());
+    let mut document = reopen_package(package.clone());
+    let count = document
+        .render_template_versioned(&serde_json::json!({"hitems": ["first", "second"]}), 1)
+        .unwrap();
+    assert_eq!(count, 2);
+    let reopened = Document::from_bytes(&document.to_bytes().unwrap()).unwrap();
+    let owner = reopened
+        .section_story(0, HeaderFooterKind::Header, HdrFtrType::First)
+        .unwrap()
+        .unwrap();
+    assert_eq!(owner.story().part_name(), original_part);
+    let paragraphs: Vec<_> = reopened
+        .story_range_paragraphs()
+        .unwrap()
+        .into_iter()
+        .filter(|(location, _)| location.story() == owner.story())
+        .collect();
+    assert_eq!(paragraphs.len(), 2);
+
+    let mut names = Vec::new();
+    for ((_, xml), text) in paragraphs.iter().zip(["first", "second"]) {
+        let lexical = std::str::from_utf8(xml).unwrap();
+        let start = lexical.find("<w:bookmarkStart ").unwrap();
+        let name = lexical[start..]
+            .split_once(r#"w:name=""#)
+            .unwrap()
+            .1
+            .split('"')
+            .next()
+            .unwrap();
+        names.push(name);
+        let paragraph = CT_P::from_xml_fragment_checked(xml).unwrap();
+        assert!(paragraph.text().starts_with(text));
+        let fields: Vec<_> = paragraph
+            .runs()
+            .into_iter()
+            .flat_map(|run| &run.content)
+            .filter_map(|content| match content {
+                RunContent::Field(field) => Some(field),
+                _ => None,
+            })
+            .collect();
+        assert_eq!(fields.len(), 2);
+        for field in fields {
+            assert_eq!(field.cached_result, "rangeGoal");
+            if field.form() == rdocx_oxml::text::FieldForm::Complex {
+                let runs = field
+                    .cached_result_runs()
+                    .expect("the reopened complex cache");
+                assert_eq!(runs.len(), 1);
+                assert_eq!(
+                    runs[0]
+                        .properties
+                        .as_ref()
+                        .and_then(|properties| properties.bold),
+                    Some(true)
+                );
+            }
+            let instruction = field.effective_instruction_text();
+            let target = instruction
+                .split_whitespace()
+                .nth(1)
+                .unwrap()
+                .trim_matches('"');
+            assert_eq!(target, name);
+        }
+    }
+    assert_eq!(names[0], "rangeGoal");
+    assert_ne!(names[1], names[0]);
+
+    let header = std::str::from_utf8(package.get_part(&original_part).unwrap()).unwrap();
+    let outer_start = "<w:p><w:r><w:t>{% for group in groups %}</w:t></w:r></w:p>";
+    let outer_end = "<w:p><w:r><w:t>{% endfor %}</w:t></w:r></w:p>";
+    let inner = HEADER.replace("x in hitems", "x in group.values");
+    let payload = format!(
+        "<w:tbl><w:tblPr/><w:tblGrid><w:gridCol w:w=\"2400\"/></w:tblGrid><w:tr><w:tc><w:tcPr/>{outer_start}{inner}{outer_end}</w:tc></w:tr></w:tbl>"
+    );
+    let nested = header.replace(HEADER, &payload);
+    assert_ne!(nested, header);
+    package.set_part(&original_part, nested.into_bytes());
+    let mut nested = reopen_package(package);
+    let count = nested
+        .render_template_versioned(
+            &serde_json::json!({"groups": [{"values": ["outer0"]}, {"values": ["outer1"]}]}),
+            1,
+        )
+        .unwrap();
+    assert_eq!(count, 2);
+    let reopened = Document::from_bytes(&nested.to_bytes().unwrap()).unwrap();
+    let mut values = Vec::new();
+    let mut names = Vec::new();
+    for (location, xml) in reopened.story_range_paragraphs().unwrap() {
+        if location.story().part_name() == original_part {
+            let paragraph = CT_P::from_xml_fragment_checked(&xml).unwrap();
+            let text = paragraph.text();
+            if text.starts_with("outer") {
+                let lexical = std::str::from_utf8(&xml).unwrap();
+                assert!(lexical.contains(r#"<w:instrText xml:space="preserve"> REF "#));
+                assert!(lexical.contains(r#" \h </w:instrText>"#));
+                let start = lexical.find("<w:bookmarkStart ").unwrap();
+                let name = lexical[start..]
+                    .split_once(r#"w:name=""#)
+                    .unwrap()
+                    .1
+                    .split('"')
+                    .next()
+                    .unwrap();
+                names.push(name.to_owned());
+                let fields: Vec<_> = paragraph
+                    .runs()
+                    .into_iter()
+                    .flat_map(|run| &run.content)
+                    .filter_map(|item| match item {
+                        RunContent::Field(field) => Some(field),
+                        _ => None,
+                    })
+                    .collect();
+                assert_eq!(fields.len(), 2);
+                for field in fields {
+                    assert_eq!(field.cached_result, "rangeGoal");
+                    let instruction = field.effective_instruction_text();
+                    let target = instruction
+                        .split_whitespace()
+                        .nth(1)
+                        .unwrap()
+                        .trim_matches('"');
+                    assert_eq!(target, name);
+                }
+                values.push(text);
+            }
+        }
+    }
+    assert_eq!(values, ["outer0rangeGoal", "outer1rangeGoal"]);
+    assert_eq!(names[0], "rangeGoal");
+    assert_ne!(names[0], names[1]);
 }
 
 #[test]

@@ -3224,6 +3224,16 @@ copy at its actual part and ordinal. The existing setter can edit that
 copy independently. Returned render counts still count scalar
 substitutions, and formatter callbacks keep their original locations.
 
+Local ranges in default, first-page and even-page Header and Footer
+parts can repeat a scalar beside an admitted Field in the original
+part. The legacy, versioned and formatter calls keep their existing
+signatures and scalar counts. A loop that emits Fields alone contributes
+zero scalar substitutions. Callbacks retain the original physical
+paragraph location even when they run for successive iterations.
+Saving preserves each Field instruction and cache in the section's
+related part. A classified work refusal from the local copy names that
+physical part. Other errors keep their existing classes.
+
 A qualified Word hyperlink without a qualified relationship id follows its
 copied local bookmark. With that id present, its Word anchor remains unchanged.
 The rule applies to legacy, grammar1 and formatter rendering, independently of

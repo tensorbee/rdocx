@@ -347,6 +347,7 @@ struct ParsedProgram<'source> {
     // Borrowed only from the actual pre-normalization root-program join.
     // Callback locations alone do not prove original XML byte coordinates.
     original: Option<&'source TemplateProgram>,
+    original_related: bool,
     blocks: Vec<Block<usize>>,
     scalars: Vec<Vec<(usize, ScalarToken)>>,
     children: Vec<Vec<ParsedProgram<'source>>>,
@@ -358,6 +359,10 @@ struct ParsedProgram<'source> {
 }
 
 impl ParsedProgram<'_> {
+    fn related_copy_part<'a>(&self, current: &'a TemplateProgram) -> Option<&'a str> {
+        (self.original_related && self.source.part == current.part).then_some(&current.part)
+    }
+
     fn legacy_body_is_current(&self, candidate: &Document) -> bool {
         self.legacy_body_part.as_ref().is_some_and(|part| {
             candidate
@@ -1607,6 +1612,7 @@ fn parse_program_with_original_read<'program>(
                         Ok(ParsedProgram {
                             source: child,
                             original: None,
+                            original_related: false,
                             blocks: Vec::new(),
                             scalars: Vec::new(),
                             children: Vec::new(),
@@ -1642,6 +1648,7 @@ fn parse_program_with_original_read<'program>(
     Ok(ParsedProgram {
         source,
         original: None,
+        original_related: matches!(legacy_grammar, TemplateGrammarRead::OriginalRelated),
         blocks,
         scalars,
         children,
@@ -2350,6 +2357,7 @@ fn compose_replay_sources(
         &[u8],
     )],
     held: Option<&HeldContainerScope<'_>>,
+    related: Option<&str>,
 ) -> NativeProducerResult<rdocx_oxml::document::ScopedWordSource> {
     if let Some((parent, range)) = held
         && let Some(read) = candidate.installed_template_main_read(&evaluation.sources, parent)
@@ -2357,6 +2365,21 @@ fn compose_replay_sources(
         Ok(evaluation
             .operation
             .compose_sources_with_held_namespace_publication(pieces, parent, range, read)?)
+    } else if let Some(part) = related
+        && pieces.iter().all(|piece| piece.2.is_none())
+        && pieces.iter().any(|(source, _, _, _)| {
+            source.is_some_and(|source| source.has_paid_template_related_fields())
+        })
+    {
+        let selected = pieces
+            .iter()
+            .map(|(source, range, _, bytes)| (*source, range.clone(), *bytes))
+            .collect::<Vec<_>>();
+        crate::document::compose_template_copy_sources(
+            &mut evaluation.operation,
+            &selected,
+            Some(part),
+        )
     } else {
         NativeProducerFailure::lower(
             evaluation
@@ -2384,6 +2407,7 @@ fn replay_program_blocks<'data>(
     let mut output_sources = Vec::<TemplateReplay>::new();
     let mut retained = Some(false);
     let structural = note_copies.is_some();
+    let related = program.related_copy_part(current);
     let late_scalar_replay = related_scalar && !structural;
     let related_scalar = late_scalar_replay
         && matches!(
@@ -2490,6 +2514,12 @@ fn replay_program_blocks<'data>(
                             paid_scope = Some((parent, absolute));
                         }
                         source
+                    } else if related.is_some() && parent.has_paid_template_related_fields() {
+                        crate::document::compose_template_copy_sources(
+                            &mut evaluation.operation,
+                            &[(Some(parent), absolute, &[])],
+                            related,
+                        )?
                     } else if childless {
                         let original_program = if program.source.original_main.is_some() {
                             program.source
@@ -2622,13 +2652,10 @@ fn replay_program_blocks<'data>(
                             physical_scope.extend(inherited);
                             alias_source =
                                 if let TemplateReplay::Scoped { source: parent, .. } = &raw {
-                                    let selected = NativeProducerFailure::lower(
-                                        evaluation
-                                            .operation
-                                            .compose_sources_with_retained_note_fields(
-                                                &[(Some(parent), relative.clone(), &[])],
-                                                None,
-                                            ),
+                                    let selected = crate::document::compose_template_copy_sources(
+                                        &mut evaluation.operation,
+                                        &[(Some(parent), relative.clone(), &[])],
+                                        related,
                                     )?;
                                     Document::template_fragment_program_from_source(
                                         &current.part,
@@ -2636,6 +2663,7 @@ fn replay_program_blocks<'data>(
                                         &physical_scope,
                                         actual.story.kind(),
                                         &mut evaluation.operation,
+                                        related,
                                     )?
                                 } else {
                                     Document::template_fragment_program(
@@ -2676,6 +2704,7 @@ fn replay_program_blocks<'data>(
                                 alias_range,
                                 replacement,
                                 &mut evaluation.operation,
+                                related,
                             )?;
                         }
                         nested.push((relative, replacement));
@@ -2728,6 +2757,7 @@ fn replay_program_blocks<'data>(
                                 candidate,
                                 &pieces,
                                 paid_scope.as_ref().or(held_scope),
+                                related,
                             )?,
                             facts: nested_facts,
                         }
@@ -2750,13 +2780,11 @@ fn replay_program_blocks<'data>(
                         TemplateReplay::Scoped {
                             source: selected, ..
                         } => {
-                            let selected = NativeProducerFailure::lower(
-                                evaluation
-                                    .operation
-                                    .close_source_namespaces_with_work_outcome(
-                                        selected,
-                                        &item.scope,
-                                    ),
+                            let selected = crate::document::close_template_copy_namespaces(
+                                &mut evaluation.operation,
+                                selected,
+                                &item.scope,
+                                related,
                             )?;
                             for (_, _, text, _, _, callback) in scalars {
                                 if let Some(event) = callback {
@@ -2831,20 +2859,25 @@ fn replay_program_blocks<'data>(
                                     }
                                 }
                             } else {
-                                let formatted = NativeProducerFailure::lower(
-                                    if let Some(witness) = related_witness {
-                                        evaluation
+                                let local =
+                                    related.filter(|_| selected.has_paid_template_related_fields());
+                                let formatted = crate::document::related_template_copy_outcome(
+                                    NativeProducerFailure::lower(
+                                        if let Some(witness) = related_witness {
+                                            evaluation
                                             .operation
                                             .format_paragraph_from_related_copy_with_work_outcome(
                                                 selected, witness, &operands,
                                             )
-                                    } else {
-                                        evaluation.operation.format_paragraph_with_work_outcome(
-                                            selected,
-                                            Vec::new(),
-                                            &operands,
-                                        )
-                                    },
+                                        } else {
+                                            evaluation.operation.format_paragraph_with_work_outcome(
+                                                selected,
+                                                Vec::new(),
+                                                &operands,
+                                            )
+                                        },
+                                    ),
+                                    local,
                                 )?;
                                 let formatted = if current.story.kind() == crate::StoryKind::TextBox
                                 {
@@ -2853,6 +2886,7 @@ fn replay_program_blocks<'data>(
                                         &item.scope,
                                         formatted,
                                         &mut evaluation.operation,
+                                        related,
                                     )?
                                 } else {
                                     formatted
@@ -2937,6 +2971,7 @@ fn replay_program_blocks<'data>(
                     .items
                     .get(first..end)
                     .ok_or_else(|| template_error("repeated source items are missing"))?;
+                let local_related = related.filter(|_| copies.iter().any(|copy| !copy.is_empty()));
                 let mut fragment_sources = Vec::new();
                 let mut live_legacy_body = Vec::new();
                 if current.content.is_scoped() {
@@ -2977,16 +3012,46 @@ fn replay_program_blocks<'data>(
                                 .compose_original_legacy_body_item(parent, range, &receipts)?;
                             live_legacy_body.extend(receipts);
                             selected
+                        } else if let Some(part) = local_related {
+                            let (parent, range) = current
+                                .content
+                                .scoped_piece(relative)?
+                                .expect("scoped template program");
+                            if std::ptr::eq(program.source, current)
+                                && let Some((actual, selected)) =
+                                    item.raw.scoped_piece(0..item.raw.bytes()?.len())?
+                                && std::ptr::eq(parent, actual)
+                                && selected == range
+                                && selected == item.range
+                            {
+                                crate::document::related_template_copy_outcome(
+                                    NativeProducerFailure::lower(
+                                        evaluation
+                                            .operation
+                                            .compose_original_local_template_item_with_work_outcome(
+                                                parent, range,
+                                            ),
+                                    ),
+                                    Some(part),
+                                )?
+                            } else {
+                                crate::document::compose_template_copy_sources(
+                                    &mut evaluation.operation,
+                                    &[(Some(parent), range, &[])],
+                                    Some(part),
+                                )?
+                            }
                         } else {
                             current
                                 .content
                                 .select_with_producer_outcome(&mut evaluation.operation, relative)?
                                 .expect("scoped template program")
                         };
-                        fragment_sources.push(NativeProducerFailure::lower(
-                            evaluation
-                                .operation
-                                .close_source_namespaces_with_work_outcome(selected, &item.scope),
+                        fragment_sources.push(crate::document::close_template_copy_namespaces(
+                            &mut evaluation.operation,
+                            selected,
+                            &item.scope,
+                            local_related,
                         )?);
                     }
                 }
@@ -2995,10 +3060,10 @@ fn replay_program_blocks<'data>(
                         .iter()
                         .map(|source| (Some(source), 0..source.as_bytes().len(), &[][..]))
                         .collect::<Vec<_>>();
-                    Some(NativeProducerFailure::lower(
-                        evaluation
-                            .operation
-                            .compose_sources_with_retained_note_fields(&pieces, None),
+                    Some(crate::document::compose_template_copy_sources(
+                        &mut evaluation.operation,
+                        &pieces,
+                        local_related,
                     )?)
                 } else {
                     None
@@ -3029,8 +3094,10 @@ fn replay_program_blocks<'data>(
                     let selection = if let Some(source) = &fragment_source {
                         #[cfg(test)]
                         f393_replay_carrier_attempt(4, source);
-                        let repeated = NativeProducerFailure::lower(
-                            evaluation.operation.repeat_source_with_work_outcome(source),
+                        let repeated = crate::document::repeat_template_copy_source(
+                            &mut evaluation.operation,
+                            source,
+                            local_related,
                         );
                         #[cfg(test)]
                         f393_replay_carrier_repeat_result(4, repeated.is_ok());
@@ -3098,6 +3165,7 @@ fn replay_program_blocks<'data>(
                         pending_drawings,
                         evaluation,
                         comment_selection,
+                        local_related,
                     )?;
                     if imported.items.len() != source_range.len()
                         || imported
@@ -3136,11 +3204,9 @@ fn replay_program_blocks<'data>(
                         if current.content.is_scoped() {
                             output_sources.push(match rendered {
                                 TemplateReplay::Scoped { source, .. } => TemplateReplay::Scoped {
-                                    source: NativeProducerFailure::lower(evaluation.operation.compose_sources_with_retained_note_fields(&[(
-                                        Some(&source),
-                                        range,
-                                        &[],
-                                    )], None))?,
+                                    source: crate::document::compose_template_copy_sources(
+                                        &mut evaluation.operation, &[(Some(&source), range, &[])], local_related,
+                                    )?,
                                     facts: ReplayFacts::default(),
                                 },
                                 TemplateReplay::Unscoped { bytes, .. } => {
@@ -3181,17 +3247,14 @@ fn replay_program_blocks<'data>(
                             ))
                         });
                     if let TemplateReplay::Scoped { source, .. } = rendered {
-                        let wrapped = NativeProducerFailure::lower(
-                            evaluation
-                                .operation
-                                .compose_sources_with_retained_note_fields(
-                                    &[
-                                        (None, 0..0, open.as_slice()),
-                                        (Some(&source), 0..source.as_bytes().len(), &[]),
-                                        (None, 0..0, b"</w:document>"),
-                                    ],
-                                    None,
-                                ),
+                        let wrapped = crate::document::compose_template_copy_sources(
+                            &mut evaluation.operation,
+                            &[
+                                (None, 0..0, open.as_slice()),
+                                (Some(&source), 0..source.as_bytes().len(), &[]),
+                                (None, 0..0, b"</w:document>"),
+                            ],
+                            local_related,
                         )?;
                         let fragment = if let Some((
                             generated_body,
@@ -3205,6 +3268,7 @@ fn replay_program_blocks<'data>(
                                 generated_body,
                                 generated_payload,
                                 retained_contribution,
+                                local_related,
                             )?
                         } else {
                             Some(crate::document::package_authoritative_body_source(
@@ -3212,6 +3276,7 @@ fn replay_program_blocks<'data>(
                                 &wrapped,
                                 false,
                                 &BTreeMap::new(),
+                                local_related,
                             )?)
                         };
                         if let Some(fragment) = fragment {
@@ -3275,7 +3340,7 @@ fn replay_program_blocks<'data>(
                 }
             })
             .collect::<Vec<_>>();
-        let source = compose_replay_sources(evaluation, candidate, &pieces, held_scope)?;
+        let source = compose_replay_sources(evaluation, candidate, &pieces, held_scope, related)?;
         Ok(TemplateProgramReplay::Complete(TemplateReplay::Scoped {
             source,
             facts: ReplayFacts {
@@ -3301,6 +3366,7 @@ fn restore_paired_copy_root(
     relative: std::ops::Range<usize>,
     child: TemplateReplay,
     operation: &mut rdocx_oxml::document::ScopedWordOperation<'_>,
+    related: Option<&str>,
 ) -> NativeProducerResult<TemplateReplay> {
     let original_alias = parent
         .bytes()
@@ -3318,22 +3384,21 @@ fn restore_paired_copy_root(
             let rendered_end = fragment_root_start_tag_end(rendered.as_bytes())?;
             let facts = facts.after_opening(rendered_end, original_end);
             Ok(TemplateReplay::Scoped {
-                source: NativeProducerFailure::lower(
-                    operation.compose_sources_with_retained_note_fields(
-                        &[
-                            (
-                                Some(parent),
-                                relative.start..relative.start + original_end,
-                                &[],
-                            ),
-                            (
-                                Some(&rendered),
-                                rendered_end..rendered.as_bytes().len(),
-                                &[],
-                            ),
-                        ],
-                        None,
-                    ),
+                source: crate::document::compose_template_copy_sources(
+                    operation,
+                    &[
+                        (
+                            Some(parent),
+                            relative.start..relative.start + original_end,
+                            &[],
+                        ),
+                        (
+                            Some(&rendered),
+                            rendered_end..rendered.as_bytes().len(),
+                            &[],
+                        ),
+                    ],
+                    related,
                 )?,
                 facts,
             })
@@ -3528,7 +3593,13 @@ fn replay_program_in<'data>(
         }
         pieces.push((Some(parent), suffix, None, &[][..]));
         let held = held_scope.filter(|(installed, _)| std::ptr::eq(*installed, parent));
-        let source = compose_replay_sources(evaluation, candidate, &pieces, held)?;
+        let source = compose_replay_sources(
+            evaluation,
+            candidate,
+            &pieces,
+            held,
+            program.related_copy_part(current),
+        )?;
         let source = if current.required_paragraph {
             let held = held.and_then(|(parent, range)| {
                 candidate
@@ -3539,6 +3610,7 @@ fn replay_program_in<'data>(
                 source,
                 &current.scope,
                 &mut evaluation.operation,
+                program.related_copy_part(current),
                 held,
             )?
         } else {
@@ -4870,6 +4942,13 @@ fn render_grammar_with_producer_outcome(
                 None
             };
             let mut bound = false;
+            let publication_part = if produced.has_paid_template_related_fields() {
+                bindings
+                    .get(&key(&source))
+                    .and_then(|(origin, _)| programs[*origin].related_copy_part(&source))
+            } else {
+                None
+            };
             candidate.template_publish_program_source(
                 &source,
                 produced,
@@ -4880,6 +4959,7 @@ fn render_grammar_with_producer_outcome(
                     story,
                     bound: Some(&mut bound),
                 }),
+                publication_part,
             )?;
             if bound
                 && let Some((original, story)) = original_body
@@ -5038,6 +5118,11 @@ fn render_grammar_with_producer_outcome(
             source: produced, ..
         } = rendered
         {
+            let publication_part = if produced.has_paid_template_related_fields() {
+                program.related_copy_part(&source)
+            } else {
+                None
+            };
             candidate.template_publish_program_source(
                 &source,
                 produced,
@@ -5045,6 +5130,7 @@ fn render_grammar_with_producer_outcome(
                 &evaluation.lineage,
                 &mut evaluation.sources,
                 None,
+                publication_part,
             )?;
         } else {
             evaluation.sources.invalidate_model();
@@ -5200,12 +5286,17 @@ fn render_grammar_with_producer_outcome(
                     &evaluation.lineage,
                     &mut evaluation.sources,
                     None,
+                    None,
                 )?;
             }
             TemplateProgramReplay::Complete(TemplateReplay::Scoped {
                 source: produced, ..
             }) => {
                 changed |= produced.as_bytes() != current.content.bytes()?;
+                let publication_part = produced
+                    .has_paid_template_related_fields()
+                    .then(|| program.related_copy_part(&current))
+                    .flatten();
                 candidate.template_publish_program_source(
                     &current,
                     produced,
@@ -5216,6 +5307,7 @@ fn render_grammar_with_producer_outcome(
                         story,
                         bound: None,
                     }),
+                    publication_part,
                 )?;
             }
             TemplateProgramReplay::Complete(TemplateReplay::Unscoped {
@@ -7625,6 +7717,7 @@ fn scoped_template_imported_note_keeps_actual_published_source_for_next_reader()
             &mut HashSet::new(),
             &mut evaluation,
             None,
+            None,
         )
         .unwrap();
     assert!(
@@ -8141,6 +8234,7 @@ pub(crate) fn f382_import_repeated_comment_fixture(
             &mut pending_drawings,
             &mut evaluation,
             None,
+            None,
         )
         .map_err(NativeProducerFailure::into_ordinary)?;
     // Return the actual owning candidate and provisional imported program.
@@ -8302,6 +8396,7 @@ pub(crate) fn f381_repeated_modern_source_control(
                 &mut pending_drawings,
                 &mut evaluation,
                 None,
+                None,
             )
             .map_err(NativeProducerFailure::into_ordinary)?;
         assert_eq!(imported.content.is_scoped(), source_branch);
@@ -8375,6 +8470,7 @@ pub(crate) fn f381_repeated_modern_source_control(
                     &mut evaluation.operation,
                     &evaluation.lineage,
                     &mut evaluation.sources,
+                    None,
                     None,
                 )
                 .map_err(NativeProducerFailure::into_ordinary)?;
@@ -8594,6 +8690,7 @@ pub(crate) fn f378_publish_repeated_selected_story_fixture(
             &mut pending_drawings,
             &mut evaluation,
             None,
+            None,
         )
         .map_err(NativeProducerFailure::into_ordinary)?;
     assert_eq!(
@@ -8719,6 +8816,7 @@ pub(crate) fn f378_publish_repeated_selected_story_fixture(
                 &mut evaluation.operation,
                 &evaluation.lineage,
                 &mut evaluation.sources,
+                None,
                 None,
             )
             .map_err(NativeProducerFailure::into_ordinary)?,
@@ -9592,6 +9690,7 @@ fn replay_mixed_storage_preserves_nested_bytes() {
                 relative.clone(),
                 child_value,
                 &mut operation,
+                None,
             )
             .unwrap();
             assert_eq!(
@@ -9624,6 +9723,7 @@ fn replay_mixed_storage_preserves_nested_bytes() {
                 0..parent.len() + 1,
                 invalid_child,
                 &mut operation,
+                None,
             ) {
                 Err(error) => error.into_ordinary(),
                 Ok(_) => panic!("real out-of-range alias must refuse"),
@@ -10541,6 +10641,7 @@ fn f380_projected_header_factory_keeps_actual_arcs_and_resolved_wires() {
             &program.part,
             selected,
             &mut evaluation,
+            None,
         )
         .expect("actual Some factory admission");
         assert!(!fragment.contains_section_properties());
@@ -10989,6 +11090,7 @@ fn f380_empty_suffix_copy_feeds_later_same_operation_factory() {
             &mut pending_drawings,
             &mut evaluation,
             None,
+            None,
         );
         let observations = F378_IMPORT_OBSERVATIONS.with(|cell| cell.borrow_mut().take().unwrap());
         let phase_work = F380_SUFFIX_OBSERVATIONS.with(|cell| cell.borrow_mut().take().unwrap());
@@ -11226,6 +11328,7 @@ fn f380_empty_suffix_copy_feeds_later_same_operation_factory() {
                 &mut evaluation.operation,
                 &evaluation.lineage,
                 &mut evaluation.sources,
+                None,
                 None,
             )
             .unwrap();
@@ -11821,6 +11924,7 @@ fn related_template_next_reader_retains_only_the_actual_installed_source() {
                 &evaluation.lineage,
                 &mut evaluation.sources,
                 None,
+                None,
             )
             .unwrap();
         let published = Arc::clone(candidate.package.get_part_shared(&part).unwrap());
@@ -12327,6 +12431,7 @@ fn q3312_selected_comment_pair_replays_through_actual_source_and_bytes_factories
                         &mut evaluation.operation,
                         &evaluation.lineage,
                         &mut evaluation.sources,
+                        None,
                         None,
                     )
                     .unwrap();

@@ -9639,7 +9639,12 @@ Word Markdown conversion writes a bold or italic run as `**text**` or `*text*` j
 
 A template `{% for %}` range whose owner is a header or footer part refuses when a paragraph in it holds a scalar such as `{{ title }}` beside a field, even when nothing is copied to another part. The refusal comes from the same scoped Field work ledger that F-X333 credits for copied header and footer parts. Found by the F-X333 design contract pass 1 on 2026-11-14 and moved into S96.1 by the user under Q-S961-INT-47. Make the case render on the versioned, legacy, formatter and loop-only routes with a credit bounded in the same terms as F-X333, keep an underived Field refusing with a named template error, and pin header, footer, first-page and even-page owners. Independent review and its own labelled commit. The hash harness is expected unchanged.
 
-Q-S961-INT-560 requires producer-classified normalized-work error transport and preserves callback errors with identical payloads. The proposed shared repeat result is one added F353 public method, without classifying arbitrary outer render failures. Full producer coverage and acceptance remain required.
+The checked original related reader selects complete Field images in
+the actual local item. An ordinary materialized copy earns immutable
+proof for that Field. Later selected copies reuse it through namespace
+closure, assembly and replay. A classified work refusal from this route
+names the physical part and preserves callback errors with identical
+payloads. The fresh related-part copy has its own producer.
 
 ### F-X337, Keep adjacent code runs as separate code spans in Markdown conversion
 

@@ -5824,6 +5824,7 @@ fn import_rich_fragment(
         None,
         None,
         None,
+        None,
     )
     .map(|imported| imported.typed)
     .map_err(NativeProducerFailure::into_ordinary)
@@ -5844,6 +5845,7 @@ pub(crate) fn import_document_fragment_content(
     )>,
     template_decode: Option<(&[u8], crate::template::TemplateCommentSelection<'_>)>,
     capture: Option<&rdocx_oxml::document::ParseCaptureWork<'_>>,
+    local_related: Option<&str>,
 ) -> NativeProducerResult<(
     FragmentXml,
     Option<Arc<rdocx_oxml::document::ScopedWordSource>>,
@@ -5871,6 +5873,7 @@ pub(crate) fn import_document_fragment_content(
         template,
         template_decode,
         capture,
+        local_related,
     )
     .map(|imported| (imported.xml, imported.source))
 }
@@ -5966,8 +5969,32 @@ fn edit_fragment_xml(
     operation: Option<&mut rdocx_oxml::document::ScopedWordOperation<'_>>,
     edits: Vec<FieldSourceEdit>,
     form_names: Option<&mut rdocx_oxml::document::ScopedLegacyFormNames>,
+    related: Option<(&str, &BTreeMap<String, String>)>,
 ) -> NativeProducerResult<()> {
     if edits.is_empty() {
+        return Ok(());
+    }
+    if form_names.is_none()
+        && let (Some((part, names)), Some(parent)) = (related, source.as_deref())
+    {
+        let operation =
+            operation.ok_or_else(|| Error::Other("fragment source lost its operation".into()))?;
+        let edits = edits
+            .into_iter()
+            .map(|edit| (edit.start..edit.end, edit.replacement))
+            .collect::<Vec<_>>();
+        let updated = crate::document::related_template_copy_outcome(
+            NativeProducerFailure::lower(
+                operation.rewrite_template_related_copy(parent, names, &edits),
+            ),
+            Some(part),
+        )?;
+        let retained =
+            crate::document::repeat_template_copy_source(operation, &updated, Some(part))?;
+        *xml = FragmentXml::Owned(NativeProducerFailure::lower(
+            operation.finish_source_with_work_outcome(retained),
+        )?);
+        *source = Some(Arc::new(updated));
         return Ok(());
     }
     let old = std::mem::replace(xml, FragmentXml::Owned(Vec::new()));
@@ -6467,7 +6494,10 @@ fn import_fragment_content_with_state(
     )>,
     template_decode: Option<(&[u8], crate::template::TemplateCommentSelection<'_>)>,
     capture: Option<&rdocx_oxml::document::ParseCaptureWork<'_>>,
+    local_related: Option<&str>,
 ) -> NativeProducerResult<ImportedFragmentContent> {
+    let no_bookmark_names = BTreeMap::new();
+    let related_edits = local_related.map(|part| (part, &no_bookmark_names));
     let read_comments = |xml: &[u8]| match capture {
         Some(work) => CT_Comments::from_xml_with_body_work(xml, work),
         None => CT_Comments::from_xml(xml),
@@ -6577,11 +6607,21 @@ fn import_fragment_content_with_state(
     }
     if let Some((evaluation, _)) = template.as_mut() {
         use rdocx_oxml::document::LegacyBodyFragmentCopy;
-        match evaluation.operation.repeat_original_legacy_body_fragment(
-            fragment_xml_source
-                .as_ref()
-                .expect("actual authoritative fragment input"),
-        )? {
+        let original = fragment_xml_source
+            .as_deref()
+            .expect("actual authoritative fragment input");
+        let repeated = if local_related.is_some() {
+            LegacyBodyFragmentCopy::Ordinary(crate::document::repeat_template_copy_source(
+                &mut evaluation.operation,
+                original,
+                local_related,
+            )?)
+        } else {
+            evaluation
+                .operation
+                .repeat_original_legacy_body_fragment(original)?
+        };
+        match repeated {
             LegacyBodyFragmentCopy::Ordinary(retained) => {
                 fragment_xml = FragmentXml::Owned(NativeProducerFailure::lower(
                     evaluation
@@ -7144,6 +7184,7 @@ fn import_fragment_content_with_state(
             .map(|(evaluation, _)| &mut evaluation.operation),
         edits,
         None,
+        related_edits,
     )?;
     for note in &mut note_copies {
         let edits = fragment_note_id_edits(&note.xml, &note_id_maps)?;
@@ -7497,6 +7538,7 @@ fn import_fragment_content_with_state(
                     .map(|(evaluation, _)| &mut evaluation.operation),
                 edits,
                 None,
+                related_edits,
             )?;
         }
         for note in &mut note_copies {
@@ -7561,8 +7603,11 @@ fn import_fragment_content_with_state(
                 .map(|(evaluation, _)| &mut evaluation.operation),
             edits,
             None,
+            related_edits,
         )?;
     }
+    // The related continuation came from a physical Header or Footer.
+    // Its temporary Body wrapper has no original Main form placements.
     let mut observed_form_names = None;
     fragment.document = if let (Some((evaluation, _)), Some(source)) =
         (template.as_mut(), fragment_xml_source.as_ref())
@@ -7575,7 +7620,7 @@ fn import_fragment_content_with_state(
                     &mut evaluation.operation,
                     Arc::clone(source),
                     true,
-                    Some(&mut observed_form_names),
+                    local_related.is_none().then_some(&mut observed_form_names),
                 )?,
         )?
     } else {
@@ -7700,6 +7745,7 @@ fn import_fragment_content_with_state(
                 .map(|(evaluation, _)| &mut evaluation.operation),
             edits,
             None,
+            related_edits,
         )?;
         for note in &mut note_copies {
             remap_fragment_companion(
@@ -7875,10 +7921,17 @@ fn import_fragment_content_with_state(
             .map(|(evaluation, _)| &mut evaluation.operation),
         edits,
         observed_form_names.as_mut(),
+        related_edits,
     )?;
     let main_reference_input = fragment_xml.to_vec();
     let phase_a_bookmark_names = identity_remap.bookmark_names.clone();
-    let mut edits = body_identity_edits(&fragment_xml, &identity_remap, true)?;
+    let reference_edits = if local_related.is_some() {
+        ReferenceIdentityEdits::Physical
+    } else {
+        ReferenceIdentityEdits::WholeInstruction
+    };
+    let mut edits =
+        body_identity_edit_plan(&fragment_xml, &identity_remap, reference_edits)?.into_merged();
     if let (Some(observed), Some((evaluation, _)), Some(source)) = (
         observed_form_names.as_ref(),
         template.as_ref(),
@@ -7916,6 +7969,7 @@ fn import_fragment_content_with_state(
             .map(|(evaluation, _)| &mut evaluation.operation),
         edits,
         observed_form_names.as_mut(),
+        local_related.map(|part| (part, &identity_remap.bookmark_names)),
     )?;
     let mut edited_form_names = None;
     fragment.document = if let (Some((evaluation, _)), Some(source)) =
@@ -7971,6 +8025,7 @@ fn import_fragment_content_with_state(
             .map(|(evaluation, _)| &mut evaluation.operation),
         edits,
         None,
+        related_edits,
     )?;
     if let Some(comments) = document.comments.as_mut().map(Arc::make_mut) {
         for comment in &mut comments.comments {
@@ -8086,6 +8141,7 @@ fn import_fragment_content_with_state(
             .map(|(evaluation, _)| &mut evaluation.operation),
         edits,
         None,
+        related_edits,
     )?;
     let selected_owners = fragment_selected_dependency_owners(
         &original_inputs,
@@ -8645,6 +8701,7 @@ fn import_fragment_content_with_state(
                     .map(|(evaluation, _)| &mut evaluation.operation),
                 edits,
                 None,
+                local_related.map(|part| (part, &appended_bookmark_names)),
             )?;
             imported_parent_changed = true;
         }
@@ -8885,6 +8942,7 @@ fn import_fragment_content_with_state(
                     .map(|(evaluation, _)| &mut evaluation.operation),
                 edits,
                 None,
+                related_edits,
             )?;
             completed_parent_ids.insert((parent_part.clone(), old_parent_id.clone()), new_id);
             imported_parent_changed = true;
@@ -9084,6 +9142,7 @@ fn import_fragment_content_with_state(
                     .map(|(evaluation, _)| &mut evaluation.operation),
                 parent_edits,
                 None,
+                related_edits,
             )?;
             completed_parent_ids.insert((parent_part.clone(), old_parent_id.clone()), new_id);
             imported_parent_changed = true;
@@ -10406,6 +10465,7 @@ fn import_fragment_content_with_state(
                         .map(|(evaluation, _)| &mut evaluation.operation),
                     edits,
                     None,
+                    related_edits,
                 )?;
                 suffix_parent_changed = true;
             }
@@ -10547,6 +10607,7 @@ fn import_fragment_content_with_state(
                             .map(|(evaluation, _)| &mut evaluation.operation),
                         edits,
                         None,
+                        related_edits,
                     )?;
                     suffix_parent_changed = true;
                 }
@@ -13103,7 +13164,7 @@ fn remap_fragment_style_collisions_in(
             if let Some((operation, source, _)) = source.as_mut() {
                 let replacements = BTreeMap::from([(old.clone(), new.clone())]);
                 let edits = word_value_edits(fragment_xml, &[element], &replacements, None)?;
-                edit_fragment_xml(fragment_xml, source, Some(operation), edits, None)?;
+                edit_fragment_xml(fragment_xml, source, Some(operation), edits, None, None)?;
             } else {
                 let FragmentXml::Owned(bytes) = fragment_xml else {
                     unreachable!("shared import has its paid Source");
@@ -15110,8 +15171,31 @@ pub(crate) fn patch_relationship_source(
     operation: &mut rdocx_oxml::document::ScopedWordOperation<'_>,
     source: rdocx_oxml::document::ScopedWordSource,
     replacements: &BTreeMap<String, String>,
+    related: Option<&str>,
 ) -> NativeProducerResult<rdocx_oxml::document::ScopedWordSource> {
     let edits = relationship_value_edits(source.as_bytes(), replacements)?;
+    if let Some(part) = related {
+        let edits = edits
+            .into_iter()
+            .filter_map(|edit| {
+                let range = edit.start..edit.end;
+                (source.as_bytes().get(range.clone()) != Some(edit.replacement.as_slice()))
+                    .then_some((range, edit.replacement))
+            })
+            .collect::<Vec<_>>();
+        return if edits.is_empty() {
+            Ok(source)
+        } else {
+            crate::document::related_template_copy_outcome(
+                NativeProducerFailure::lower(operation.rewrite_template_related_copy(
+                    &source,
+                    &BTreeMap::new(),
+                    &edits,
+                )),
+                Some(part),
+            )
+        };
+    }
     crate::document::apply_template_source_edits(
         operation,
         source,

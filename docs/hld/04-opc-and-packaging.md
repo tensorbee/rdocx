@@ -2943,6 +2943,19 @@ for publication. Reference rewrites change the selected target
 atoms and measure the resulting image under the actual inherited namespace
 bindings. Work stays with the exact original Field key. Only a materialized
 copy earns credit, and each copy reserves its actual demand.
+
+An iteration within an unchanged Header or Footer part earns proof at
+its first actual selected item copy. The copy charges ordinary work and
+carries only complete Field images contained in the original checked
+range. Later namespace insertion, assembly, replay and publication
+copies spend work against those same immutable images. A namespace
+copy reserves against its input coordinates and publishes the exact
+shifted images. A cached-result run owned entirely by one complex Field
+keeps its parsed property bytes in that image. Bookmark rewrites retain
+the original instruction carriers and change only the selected target
+atoms. Preparing an item, skipping an empty iteration or borrowing its
+bytes contributes no copy credit. Physical ownership comes from the
+original relationship and operation Source.
 After expansion, every header or footer that the range copies replaced,
 every copy such as the outer copy of a nested range, and every other header or
 footer that holds template syntax, is removed once no section names it, with

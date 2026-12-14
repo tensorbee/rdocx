@@ -214,8 +214,8 @@ Expected unchanged subject to actual sample-source search, no new execution. Pre
 - [x] Confirm integrated F333 and completed provider ancestry. Close the actual same-part range event question without introducing a dependency cycle.
 - [x] Obtain the precise integrated F333 F4c charge and caller trace, plus representative actual source proof before approval.
 - [x] Concrete callable mechanism, eligibility/formula/named error owner and all local source/control obligations, different-agent contract review.
-- [ ] Actual completed provider ancestry, approved plan, own target/lease and genuine predecessor RED/control classification.
-- [ ] Scoped implementation/negative/restored/public/callback/Source tests and exact listed HLD updates.
+- [x] Actual completed provider ancestry, approved plan, own target/lease and genuine predecessor RED/control classification.
+- [x] Scoped implementation/negative/restored/public/callback/Source tests and exact listed HLD updates.
 - [ ] Independent microscope, normal prepare/integrate and final integrated qualification/ledgers remain pending.
 
 ## Contract closure
@@ -557,3 +557,40 @@ immutable output. Record the later per-item packaging reservation
 and checked owner separately from any earlier repeat refusal.
 The current source preflight and Approach above record the replacement
 trace and callable. Independent contract pass 3 accepted both.
+
+
+## S96.2 local qualification, 2026-12-14
+
+The original Header and Footer refused on integrated predecessor
+3174bab4b during the imported Body-envelope copy. The approved local
+item route now preserves the selected Field through each actual copy.
+The first copy pays ordinary work. Later materialized copies can spend
+their exact Field credit after ordinary work. The selected bookmark
+edits preserve the original instruction carriers and cached result
+properties, including the bold result of a split complex REF.
+
+The focused public controls cover default, first and even Header and
+Footer relationships, including disabled first and even settings,
+custom part names, zero through twenty items, nested table-cell
+ranges, scalar-free PAGE loops, and original formatter locations.
+The selected callback error leaves the package unchanged and a fresh
+retry succeeds. The Lower controls assert the exact initial grant and
+debits, XML closure and assembly, clipped and foreign inputs, a pending
+fault in a different item, and a generated Field alongside a paid one.
+
+The complete F-X333 126-case bank and F-X329 70-case bank pass. Only
+F4, F4c and F4d changed in the F-X333 bank. The now-qualified original
+Header renders and the existing verified bookmark associations stay
+intact. A separate unqualified Header Field still refuses with an
+actual copied Footer present. Retrying with the Header iteration
+omitted preserves the valid Footer copies. The focused F-X333 Lower
+control passes. Five independently compiled adverse variants exercise
+missing local ingress, omitted cached-result properties, whole
+instruction rewrites, spending during the first copy and pooling
+credit with a generated Field. Each fails its targeted assertion.
+
+The scoped regressions, changed-crate strict Clippy, formatting, prose
+and skill-adapter checks pass. The sprint-wide Native and installed
+oracles, Python and Word qualification, compatibility, hash harness
+and final sprint review remain pending. The local result qualifies the
+actual implementation prerequisite for F-X350 after integration.
