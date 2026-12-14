@@ -836,3 +836,22 @@ Keep original and later copies, unnamed or pruned owners, the
 one/three/40/80 item cases, the separate note binding, and exact
 known error order in the existing test banks. The resolved scope
 adds no new external fixture or separate acceptance story.
+
+
+### Formatter locations and saved related owners
+
+The user approved retaining original formatter callback locations and
+verifying generated parts through the saved document on 2026-12-14.
+The formatter location identifies the original physical paragraph, including
+when an iteration emits into a generated Header or Footer. This keeps the
+existing Native location resolvable on the original document. A5, A17 and
+A19 retain their formatter order, path and occurrence assertions. Their
+generated part names are asserted through the saved section relationships
+and each reopened Field reference. The other approved acceptance cases
+retain their existing scope.
+
+The local provider evidence covers the exact 126-case range bank, the
+70-case related-owner bank, the focused Native transport, formatter and
+note controls, and the Lower physical copy and sticky-refusal checks.
+Installed binding comparisons, the final hash gate and sprint review
+remain due on the integrated source.
