@@ -25,7 +25,7 @@
 | F-X362 | Borrow qualified template inventory Source ranges without duplicate materialization | M | done | - |
 | F-X405 | Preserve current Body ownership through empty nested template results | M | done |  |
 | F-X353 | Align template copy field credits with XML spans and quoted switches | M | done | - |
-| F-X333 | Credit template range header copies in the scoped Field work ledger | S | in-progress | codex |
+| F-X333 | Credit template range header copies in the scoped Field work ledger | S | done | - |
 | F-X336 | Render a scalar beside a field in a header or footer template range | S | pending | - |
 | F-X338 | Expand template ranges owned by a text box | S | in-progress | gemini |
 | F-X339 | Evaluate loop variables inside notes and comments of a template range | S | pending | - |
