@@ -6101,15 +6101,33 @@ pub(crate) struct FragmentTemplateComments {
 pub(crate) struct FragmentTemplateRelatedNoteRoot {
     pub(crate) owner: crate::StoryId,
     pub(crate) range: std::ops::Range<usize>,
+    pub(crate) package: std::sync::Weak<Vec<u8>>,
+    pub(crate) retained_package: Option<std::sync::Weak<Vec<u8>>>,
     pub(crate) source: Option<std::sync::Weak<rdocx_oxml::document::ScopedWordSource>>,
+    pub(crate) whole_owner: bool,
     pub(crate) order: usize,
     pub(crate) occurrences: FragmentNoteOccurrences,
+}
+
+pub(crate) struct FragmentTemplateRelatedCopy {
+    pub(crate) input_index: usize,
+    pub(crate) destination: String,
+    pub(crate) package: std::sync::Weak<Vec<u8>>,
+    pub(crate) source: std::sync::Weak<rdocx_oxml::document::ScopedWordSource>,
+}
+
+#[cfg(test)]
+thread_local! {
+    pub(crate) static F352_REFUSE_COPIED_RELATED_METADATA: std::cell::Cell<bool> =
+        const { std::cell::Cell::new(false) };
 }
 
 #[derive(Default)]
 pub(crate) struct FragmentTemplateNotes {
     pub(crate) selected: FragmentNoteOccurrences,
     pub(crate) related: Vec<FragmentTemplateRelatedNoteRoot>,
+    pub(crate) copied_related: Vec<FragmentTemplateRelatedCopy>,
+    pub(crate) copied_related_refused: bool,
     pub(crate) dependencies: Vec<((StoryKind, String, i32), FragmentNoteOccurrences)>,
     pub(crate) comments: FragmentTemplateComments,
     pub(crate) refused: bool,
@@ -6120,6 +6138,7 @@ pub(crate) struct FragmentSelectedOwner {
     pub(crate) story: crate::StoryId,
     pub(crate) part: String,
     pub(crate) owned_id: Option<i32>,
+    pub(crate) whole_related_root: bool,
     pub(crate) storage: Arc<Vec<u8>>,
     pub(crate) range: std::ops::Range<usize>,
     pub(crate) scope: BTreeMap<String, String>,
@@ -6576,6 +6595,7 @@ fn import_fragment_content_with_state(
     copy_scope: Option<crate::document::TemplateCopyScope<'_>>,
     mut note_trace: Option<&mut FragmentTemplateNotes>,
 ) -> NativeProducerResult<ImportedFragmentContent> {
+    let copy_start = note_copy_sources.len();
     let local_related = copy_scope.and_then(crate::document::TemplateCopyScope::related_part);
     let no_bookmark_names = BTreeMap::new();
     let related_edits = local_related.map(|part| (part, &no_bookmark_names));
@@ -7489,7 +7509,7 @@ fn import_fragment_content_with_state(
     validate_fragment_part_transport(&fragment.package, &part_map)?;
     let mut copied = HashSet::new();
     let mut copied_stories = Vec::new();
-    let mut story_producer_parts = HashMap::new();
+    let mut story_producer_parts = HashMap::<String, (String, Option<usize>)>::new();
     let mut imported_story_parents = Vec::new();
     let mut first_related_field_copies = HashMap::new();
     for (selected_owner, destination_owner, relationship_id, relationship, source_part) in imports {
@@ -7555,9 +7575,13 @@ fn import_fragment_content_with_state(
             } else {
                 StoryKind::Footer
             };
+            let published_copy = note_copy_sources.len();
             note_copy_sources.push((kind, source_part.clone(), 0, destination_part.clone(), 0));
             copied_stories.push(destination_part.clone());
-            story_producer_parts.insert(destination_part.clone(), source_part.clone());
+            story_producer_parts.insert(
+                destination_part.clone(),
+                (source_part.clone(), Some(published_copy)),
+            );
         }
         let target = relative_fragment_target(&destination_owner, &destination_part);
         let destination_id = document
@@ -8279,6 +8303,26 @@ fn import_fragment_content_with_state(
         capture,
         note_trace.as_deref_mut(),
     )?;
+    if let Some(trace) = note_trace.as_deref_mut()
+        && let Some((evaluation, _)) = template.as_ref()
+    {
+        for related in &mut trace.related {
+            let part = related.owner.part_name();
+            let Some(bytes) = document.package.get_part_shared(part) else {
+                continue;
+            };
+            let Some(source) = evaluation.sources.related_source(part, bytes) else {
+                continue;
+            };
+            if related
+                .source
+                .as_ref()
+                .is_some_and(|input| std::ptr::eq(input.as_ptr(), Arc::as_ptr(source)))
+            {
+                related.retained_package = Some(Arc::downgrade(bytes));
+            }
+        }
+    }
     if let Some(source) = native_comment_source {
         let selected_sources = selected_owners
             .iter()
@@ -9139,7 +9183,7 @@ fn import_fragment_content_with_state(
         if let Some((_, _, receipt)) = completed_story_transports.get_mut(old_destination) {
             let producer = story_producer_parts
                 .get(old_destination)
-                .map(String::as_str);
+                .map(|(part, _)| part.as_str());
             merge_copied_drawing_receipt(
                 selected_owner_index,
                 &original_inputs,
@@ -9157,6 +9201,7 @@ fn import_fragment_content_with_state(
             continue;
         }
         let mut fresh_drawing_receipt: CopiedDrawingReceiptState = (None, None);
+        let mut published_copy = None;
         let destination = if had_completed {
             old_destination.clone()
         } else {
@@ -9280,6 +9325,7 @@ fn import_fragment_content_with_state(
             )?;
             completed_parent_ids.insert((parent_part.clone(), old_parent_id.clone()), new_id);
             imported_parent_changed = true;
+            published_copy = Some(note_copy_sources.len());
             note_copy_sources.push((owner.story.kind(), source_part.clone(), 0, fresh.clone(), 0));
             renamed_story_destinations.insert(old_destination.clone(), fresh.clone());
             fresh
@@ -9365,7 +9411,13 @@ fn import_fragment_content_with_state(
                 edits: edits.clone(),
             }]),
         );
-        story_producer_parts.insert(destination.clone(), owner.part.clone());
+        let prior_copy = story_producer_parts
+            .get(&destination)
+            .and_then(|(_, copy)| *copy);
+        story_producer_parts.insert(
+            destination.clone(),
+            (owner.part.clone(), published_copy.or(prior_copy)),
+        );
         let carried_receipt =
             if fresh_drawing_receipt.0.is_some() || fresh_drawing_receipt.1.is_some() {
                 fresh_drawing_receipt
@@ -9444,7 +9496,8 @@ fn import_fragment_content_with_state(
             ));
             continue;
         }
-        let producer_part = story_producer_parts.get(destination).unwrap_or(source_part);
+        let producer = story_producer_parts.get(destination);
+        let producer_part = producer.map_or(source_part, |(part, _)| part);
         let owner_index = if let Some((index, _)) = completed_story_transports
             .get(destination)
             .and_then(|(_, _, receipt)| receipt.1.as_ref())
@@ -9473,6 +9526,7 @@ fn import_fragment_content_with_state(
             .unwrap_or_else(|| Some(Vec::new()));
         story_transports.push(FragmentStoryTransport {
             owner_index,
+            published_copy: producer.and_then(|(_, copy)| *copy),
             destination: destination.clone(),
             imported_parents: vec![(
                 requesting_owner_index,
@@ -10745,6 +10799,7 @@ fn import_fragment_content_with_state(
                     )?;
                     suffix_parent_changed = true;
                 }
+                transport.published_copy = Some(note_copy_sources.len());
                 note_copy_sources.push((
                     owner.story.kind(),
                     owner.part.clone(),
@@ -10841,7 +10896,7 @@ fn import_fragment_content_with_state(
             observations.push(selected_owners.clone());
         }
     });
-    if let (Some((evaluation, _)), Some(mut fragment)) = (template, fragment_sources) {
+    if let (Some((evaluation, _)), Some(mut fragment)) = (template.as_mut(), fragment_sources) {
         evaluation.sources.merge_producer_metadata(&mut fragment);
         evaluation.sources.namespace_pending = evaluation
             .sources
@@ -10849,6 +10904,78 @@ fn import_fragment_content_with_state(
             .or(fragment.namespace_pending);
     }
     if let Some(trace) = note_trace {
+        if let Some((evaluation, _)) = template {
+            for transport in &story_transports {
+                let owner = &selected_owners[transport.owner_index];
+                let Ok(input_index) = trace
+                    .related
+                    .binary_search_by_key(&transport.owner_index, |input| input.order)
+                else {
+                    continue;
+                };
+                let input = &trace.related[input_index];
+                if !input.whole_owner
+                    || input.owner != owner.story
+                    || input.range != owner.range
+                    || input.package.as_ptr() != Arc::as_ptr(&owner.storage)
+                    || !input.source.as_ref().is_some_and(|source| {
+                        owner
+                            .source_parent
+                            .as_ref()
+                            .is_some_and(|actual| source.as_ptr() == Arc::as_ptr(actual))
+                    })
+                    || transport.destination == owner.part
+                {
+                    continue;
+                }
+                let Some((kind, part, old, destination, new)) = transport
+                    .published_copy
+                    .filter(|&index| index >= copy_start)
+                    .and_then(|index| note_copy_sources.get(index))
+                else {
+                    continue;
+                };
+                if *kind != owner.story.kind()
+                    || part != &owner.part
+                    || *old != 0
+                    || destination != &transport.destination
+                    || *new != 0
+                {
+                    continue;
+                }
+                let Some(installed) = document.package.get_part_shared(&transport.destination)
+                else {
+                    continue;
+                };
+                let Some(source) = evaluation
+                    .sources
+                    .related_source(&transport.destination, installed)
+                else {
+                    continue;
+                };
+                let mut destination = String::new();
+                #[cfg(test)]
+                let refused = F352_REFUSE_COPIED_RELATED_METADATA.replace(false);
+                #[cfg(not(test))]
+                let refused = false;
+                if refused
+                    || trace.copied_related.try_reserve(1).is_err()
+                    || destination
+                        .try_reserve_exact(transport.destination.len())
+                        .is_err()
+                {
+                    trace.copied_related_refused = true;
+                    break;
+                }
+                destination.push_str(&transport.destination);
+                trace.copied_related.push(FragmentTemplateRelatedCopy {
+                    input_index,
+                    destination,
+                    package: Arc::downgrade(installed),
+                    source: Arc::downgrade(source),
+                });
+            }
+        }
         for (old, new) in &comment_import.comment_ids {
             if let (Ok(old), Ok(new)) = (old.parse(), new.parse()) {
                 trace.comments.remapped.insert(old, new);
@@ -13908,6 +14035,8 @@ struct FragmentStoryEditBatch {
 
 struct FragmentStoryTransport {
     owner_index: usize,
+    // Position of the actual copy tuple in the current operation's output.
+    published_copy: Option<usize>,
     destination: String,
     imported_parents: Vec<(usize, String, String)>,
     current: Arc<Vec<u8>>,
@@ -14454,6 +14583,7 @@ fn fragment_selected_dependency_owners(
             story,
             part: original.main_part.clone(),
             owned_id: None,
+            whole_related_root: false,
             storage: Arc::clone(&original.main_storage),
             range,
             scope,
@@ -14485,9 +14615,9 @@ fn fragment_selected_dependency_owners(
                 part.part
             ))
         })?;
-        for (story, range, scope) in
-            Document::fragment_original_part_owners(&part.part, storage, kind)?
-        {
+        let related_roots = Document::fragment_original_part_owners(&part.part, storage, kind)?;
+        let whole_related_root = related_roots.len() == 1;
+        for (story, range, scope) in related_roots {
             if !seen.insert((
                 story.kind(),
                 crate::document::part_name_identity(story.part_name()),
@@ -14504,6 +14634,7 @@ fn fragment_selected_dependency_owners(
                 story,
                 part: part.part.clone(),
                 owned_id: None,
+                whole_related_root,
                 storage: Arc::clone(storage),
                 range,
                 scope,
@@ -14547,7 +14678,10 @@ fn fragment_selected_dependency_owners(
                         trace.related.push(FragmentTemplateRelatedNoteRoot {
                             owner: owner.story.clone(),
                             range: owner.range.clone(),
+                            package: Arc::downgrade(&owner.storage),
+                            retained_package: None,
                             source: owner.source_parent.as_ref().map(Arc::downgrade),
+                            whole_owner: owner.whole_related_root,
                             order: index,
                             occurrences: observed,
                         });
@@ -14675,6 +14809,7 @@ fn fragment_selected_dependency_owners(
                 story,
                 part: part.part.clone(),
                 owned_id: Some(id),
+                whole_related_root: false,
                 storage: Arc::clone(storage),
                 range,
                 scope,
@@ -14743,6 +14878,7 @@ fn fragment_selected_dependency_owners(
                     story,
                     part: part.part.clone(),
                     owned_id: Some(comment.id),
+                    whole_related_root: false,
                     storage: Arc::clone(storage),
                     range,
                     scope,

@@ -3349,6 +3349,16 @@ callback. Copied normal notes use the existing physical original paragraph
 location. Expanded owner and location correspondence is checked before the
 first callback, including when a later Footer contains the invalid location.
 
+An empty inner iteration contributes no visible block or formatter
+callback. Actual normal notes allocated earlier by its outer import
+remain in the package and contribute their emitted scalar occurrences.
+A copied Header or Footer selected again inside a nested range keeps
+its own template root and actual remapped references. Formatter
+locations resolve to the original paragraph. Reopened sections and
+references identify the actual generated related parts. When every
+inner iteration is empty, retain the final section and any actual note
+allocations already reached by the outer imports.
+
 Native Word callers can also inspect content controls through
 `Document::content_controls` and the tag or alias lookup methods.
 `ContentControlRef` exposes immutable metadata and display text. Direct setters

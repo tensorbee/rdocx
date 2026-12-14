@@ -37338,6 +37338,713 @@ fn uncopied_template_ranges_keep_scalars_and_page_caches_in_their_related_part()
     assert!(refusals.is_empty(), "{refusals:?}");
 }
 
+fn fx352_check_late_header_after_empty_inner(
+    items: &[&str],
+    reverse: bool,
+    route: &str,
+) -> Result<(), String> {
+    use rdocx_oxml::text::{CT_P, RunContent};
+    use serde_json::json;
+    use std::io::Cursor;
+
+    const MAIN: &str = "/word/document.xml";
+    let mut seed = Document::new();
+    seed.add_paragraph("Seed");
+    seed.set_header("HEADER-SEED");
+    let note_id = seed.add_footnote("{{ item }}");
+    assert_eq!(note_id, 2);
+    let header = seed
+        .section_story(
+            0,
+            rdocx::HeaderFooterKind::Header,
+            rdocx::HdrFtrType::Default,
+        )
+        .unwrap()
+        .unwrap()
+        .story()
+        .part_name()
+        .to_owned();
+    let mut package = OpcPackage::from_reader(Cursor::new(seed.to_bytes().unwrap())).unwrap();
+    let main = std::str::from_utf8(package.get_part(MAIN).unwrap()).unwrap();
+    let body_start = main.find("<w:body>").unwrap() + "<w:body>".len();
+    let body_end = main.find("</w:body>").unwrap();
+    let sect = &main[main.rfind("<w:sectPr").unwrap()..body_end];
+    assert!(sect.contains("<w:headerReference"));
+    let main = format!(
+        concat!(
+            "{}<w:p><w:r><w:t>{{% for group in groups %}}</w:t></w:r></w:p>",
+            "<w:p><w:r><w:t>{{% for item in group.items %}}</w:t></w:r></w:p>",
+            r#"<w:p><w:bookmarkStart w:id="3" w:name="Loop"/><w:r><w:t>{{{{ item }}}}</w:t></w:r><w:bookmarkEnd w:id="3"/></w:p>"#,
+            "<w:p><w:pPr>{}</w:pPr></w:p>",
+            "<w:p><w:r><w:t>{{% endfor %}}</w:t></w:r></w:p>",
+            "<w:p><w:r><w:t>{{% endfor %}}</w:t></w:r></w:p><w:sectPr/>{}"
+        ),
+        &main[..body_start],
+        sect,
+        &main[body_end..],
+    );
+    package.set_part(MAIN, main.into_bytes());
+    let raw = std::str::from_utf8(package.get_part(&header).unwrap()).unwrap();
+    let marker = "<w:r><w:t>HEADER-SEED</w:t></w:r>";
+    assert_eq!(raw.matches(marker).count(), 1);
+    let changed = raw.replacen(marker, concat!(
+        r#"<w:fldSimple w:instr=" REF Loop \h "><w:r><w:t>Reference result</w:t></w:r></w:fldSimple>"#,
+        "</w:p><w:p><w:r><w:t>{% for item in header_items %}</w:t></w:r>",
+        r#"</w:p><w:p><w:r><w:footnoteReference w:id="2"/></w:r>"#,
+        "</w:p><w:p><w:r><w:t>{% endfor %}</w:t></w:r>",
+    ), 1);
+    package.set_part(&header, changed.into_bytes());
+    let mut input = Cursor::new(Vec::new());
+    package.write_to(&mut input).unwrap();
+    let mut document = Document::from_bytes(&input.into_inner()).unwrap();
+    let before = document.to_bytes().unwrap();
+    let held = document.story_range_paragraphs().unwrap();
+    let note = document.footnote_story(note_id).unwrap().unwrap();
+    let original = held
+        .iter()
+        .find(|(location, _)| location.story() == &note)
+        .unwrap()
+        .0
+        .clone();
+
+    let empty = json!({"items": []});
+    let full = json!({"items": items});
+    let groups = if reverse {
+        [full, empty]
+    } else {
+        [empty, full]
+    };
+    let data = json!({"groups": groups, "header_items": ["H"]});
+    let mut callbacks = Vec::new();
+    let actual = match route {
+        "legacy" => document.render_template(&data),
+        "versioned" => document.render_template_versioned(&data, 1),
+        "formatter" => document.render_template_with_formatter(&data, &mut |context, formatted| {
+            callbacks.push((
+                context.occurrence,
+                context.location.clone(),
+                context.path.to_owned(),
+                formatted.text.clone(),
+            ));
+            Ok(())
+        }),
+        _ => unreachable!("fixture covers all three public routes"),
+    };
+    let count = match actual {
+        Ok(count) => count,
+        Err(error) => {
+            assert_eq!(
+                document.to_bytes().unwrap(),
+                before,
+                "{route} {reverse}: caller archive"
+            );
+            assert_eq!(
+                document.story_range_paragraphs().unwrap(),
+                held,
+                "{route} {reverse}: caller physical paragraphs"
+            );
+            assert!(
+                callbacks.is_empty(),
+                "{route} {reverse}: callback before refusal"
+            );
+            let error = format!("{error:?}");
+            assert_eq!(
+                error,
+                "Other(\"invalid template: selected related note dependency has no checked grammar owner\")",
+                "{route} {reverse}: first template error",
+            );
+            eprintln!(
+                "{route} reverse={reverse}: {error}, caller_bytes={}, physical_paragraphs={}, callbacks={}",
+                before.len(),
+                held.len(),
+                callbacks.len(),
+            );
+            return Err(format!("{route} reverse={reverse}: {error}"));
+        }
+    };
+    let saved = document.to_bytes().unwrap();
+    let reopened = Document::from_bytes(&saved).unwrap();
+    let notes = reopened.footnotes();
+    let mut refs = Vec::new();
+    let mut body = Vec::new();
+    for (location, xml) in reopened.story_range_paragraphs().unwrap() {
+        let paragraph = CT_P::from_xml_fragment_checked(&xml).unwrap();
+        match location.story().kind() {
+            StoryKind::Body if !paragraph.text().is_empty() => body.push(paragraph.text()),
+            StoryKind::Header => {
+                for item in paragraph.runs().into_iter().flat_map(|run| &run.content) {
+                    if let RunContent::FootnoteRef { id, .. } = item {
+                        refs.push((location.story().part_name().to_owned(), *id));
+                    }
+                }
+            }
+            _ => {}
+        }
+    }
+    refs.sort();
+    assert_eq!(body, items, "{route} {reverse}");
+    let expected_notes = if items.is_empty() {
+        let package = OpcPackage::from_reader(Cursor::new(saved)).unwrap();
+        let main = std::str::from_utf8(package.get_part(MAIN).unwrap()).unwrap();
+        let (_, main) = main.split_once("<w:body>").unwrap();
+        let (body, _) = main.split_once("</w:body>").unwrap();
+        assert_eq!(body, "<w:sectPr/>");
+        assert!(
+            package
+                .get_part_rels(MAIN)
+                .unwrap()
+                .get_by_type(oxml_opc::relationship::rel_types::HEADER)
+                .is_none()
+        );
+        let header_stem = header.strip_suffix(".xml").unwrap();
+        assert!(
+            !package
+                .parts
+                .keys()
+                .any(|name| name.starts_with(header_stem))
+        );
+        assert!(refs.is_empty());
+        assert_eq!(count, 4);
+        &[(2, ""), (3, ""), (4, ""), (5, "H")][..]
+    } else {
+        let header_stem = header.strip_suffix(".xml").unwrap();
+        let outer = if reverse { 1 } else { 2 };
+        assert_eq!(
+            refs,
+            [
+                (format!("{header_stem}-merge-{outer}-merge-1.xml"), 8),
+                (format!("{header_stem}-merge-{outer}-merge-2.xml"), 9),
+            ],
+            "{route} {reverse}",
+        );
+        assert_eq!(count, 10);
+        &[
+            (2, ""),
+            (3, ""),
+            (4, ""),
+            (5, ""),
+            (6, ""),
+            (7, "H"),
+            (8, "H"),
+            (9, "H"),
+        ][..]
+    };
+    assert_eq!(
+        notes
+            .iter()
+            .map(|(id, text)| (*id, text.trim()))
+            .collect::<Vec<_>>(),
+        expected_notes,
+        "{route} {reverse}",
+    );
+    if route != "formatter" {
+        assert!(callbacks.is_empty());
+        return Ok(());
+    }
+    assert_eq!(callbacks.len(), count);
+    for (index, (occurrence, location, path, text)) in callbacks.iter().enumerate() {
+        assert_eq!(*occurrence, index);
+        assert_eq!(path, "item");
+        if let Some(body) = body.get(index) {
+            assert_eq!(location.story().kind(), StoryKind::Body);
+            assert_eq!(text, body);
+        } else {
+            assert_eq!(location, &original);
+            assert_eq!(text.as_str(), notes[index - body.len()].1.trim());
+        }
+    }
+    Ok(())
+}
+
+#[test]
+fn fx352_late_header_notes_follow_nonempty_inner_copies() {
+    let mut refusals = Vec::new();
+    for route in ["legacy", "versioned", "formatter"] {
+        for reverse in [false, true] {
+            if let Err(error) =
+                fx352_check_late_header_after_empty_inner(&["b1", "b2"], reverse, route)
+            {
+                refusals.push(error);
+            }
+        }
+    }
+    assert!(
+        refusals.is_empty(),
+        "valid nested generated Header render refused: {refusals:?}"
+    );
+}
+
+#[test]
+fn fx352_all_empty_inner_copies_keep_only_allocated_late_header_notes() {
+    for route in ["legacy", "versioned", "formatter"] {
+        fx352_check_late_header_after_empty_inner(&[], false, route).unwrap();
+    }
+}
+
+#[test]
+fn fx352_nested_empty_related_ranges_match_direct_empty_owners() {
+    use rdocx::{HdrFtrType, HeaderFooterKind};
+
+    for (kind, root_end) in [
+        (HeaderFooterKind::Header, "</w:hdr>"),
+        (HeaderFooterKind::Footer, "</w:ftr>"),
+    ] {
+        let mut seed = Document::new();
+        seed.add_paragraph("Main sentinel");
+        match kind {
+            HeaderFooterKind::Header => seed.set_header("Related seed"),
+            HeaderFooterKind::Footer => seed.set_footer("Related seed"),
+            _ => unreachable!("fixture covers Header and Footer"),
+        }
+        let owner = seed
+            .section_story(0, kind, HdrFtrType::Default)
+            .unwrap()
+            .unwrap();
+        let part = owner.story().part_name().to_owned();
+        let base = package_of(&mut seed);
+        let document_with = |lines: &[&str]| {
+            let mut package = base.clone();
+            let source = std::str::from_utf8(package.get_part(&part).unwrap()).unwrap();
+            let start = source.find("<w:p>").unwrap();
+            let end = source.rfind(root_end).unwrap();
+            let replacement: String = lines
+                .iter()
+                .map(|line| format!("<w:p><w:r><w:t>{line}</w:t></w:r></w:p>"))
+                .collect();
+            let xml = format!("{}{replacement}{}", &source[..start], &source[end..]);
+            package.set_part(&part, xml.into_bytes());
+            reopen_package(package)
+        };
+        let nested = [
+            "{% for group in groups %}",
+            "{% for value in group.items %}",
+            "{{ value }}",
+            "{% endfor %}",
+            "{% endfor %}",
+        ];
+        let direct = ["{% for value in items %}", "{{ value }}", "{% endfor %}"];
+        let empty_data = serde_json::json!({"groups": [{"items": []}], "items": []});
+        let mut direct_empty = document_with(&direct);
+        assert_eq!(
+            direct_empty
+                .render_template_versioned(&empty_data, 1)
+                .unwrap(),
+            0
+        );
+        let direct_owner = direct_empty
+            .section_story(0, kind, HdrFtrType::Default)
+            .unwrap()
+            .map(|location| location.story().part_name().to_owned());
+        let direct_empty = package_of(&mut direct_empty);
+        let mut nested_empty = document_with(&nested);
+        assert_eq!(
+            nested_empty
+                .render_template_versioned(&empty_data, 1)
+                .unwrap(),
+            0
+        );
+        let nested_owner = nested_empty
+            .section_story(0, kind, HdrFtrType::Default)
+            .unwrap()
+            .map(|location| location.story().part_name().to_owned());
+        assert_eq!(nested_owner, direct_owner);
+        let nested_empty = package_of(&mut nested_empty);
+        assert_eq!(nested_empty.get_part(&part), direct_empty.get_part(&part));
+
+        for reverse in [false, true] {
+            let empty = serde_json::json!({"items": []});
+            let full = serde_json::json!({"items": ["b1"]});
+            let groups = if reverse {
+                [full, empty]
+            } else {
+                [empty, full]
+            };
+            let data = serde_json::json!({"groups": groups});
+            let mut rendered = document_with(&nested);
+            let incoming = rendered
+                .story_range_paragraphs()
+                .unwrap()
+                .into_iter()
+                .find(|(owner, bytes)| {
+                    owner.story().part_name() == part
+                        && std::str::from_utf8(bytes).unwrap().contains("{{ value }}")
+                })
+                .unwrap()
+                .0;
+            let mut calls = 0;
+            let count = rendered
+                .render_template_with_formatter(&data, &mut |context, value| {
+                    assert_eq!(context.location, &incoming);
+                    assert_eq!(context.path, "value");
+                    assert_eq!(context.occurrence, calls);
+                    assert_eq!(value.text, "b1");
+                    calls += 1;
+                    Ok(())
+                })
+                .unwrap();
+            assert_eq!((count, calls), (1, 1));
+            let saved = rendered.to_bytes().unwrap();
+            let mut reopened = Document::from_bytes(&saved).unwrap();
+            let related = reopened
+                .section_story(0, kind, HdrFtrType::Default)
+                .unwrap()
+                .unwrap();
+            assert_eq!(related.story().part_name(), part);
+            let items = reopened.story_items(related.story()).unwrap();
+            assert_eq!(items.len(), 1);
+            assert_eq!(items[0].location().item_kind(), StoryItemKind::Paragraph);
+            assert_eq!(items[0].text().unwrap().as_deref(), Some("b1"));
+            let main: Vec<_> = reopened.paragraphs().iter().map(|p| p.text()).collect();
+            assert_eq!(main, ["Main sentinel"]);
+            let package = package_of(&mut reopened);
+            let xml = std::str::from_utf8(package.get_part(&part).unwrap()).unwrap();
+            assert_eq!(xml.matches(">b1<").count(), 1);
+            assert!(!xml.contains("{%") && !xml.contains("{{"));
+        }
+    }
+}
+
+#[test]
+fn fx352_competing_copied_related_loops_keep_physical_reference_order() {
+    use rdocx_oxml::text::{CT_P, RunContent};
+    use serde_json::json;
+    use std::io::Cursor;
+
+    const MAIN: &str = "/word/document.xml";
+    let mut seed = Document::new();
+    seed.add_paragraph("Seed");
+    seed.set_header("HEADER-SEED");
+    seed.set_footer("FOOTER-SEED");
+    let note_id = seed.add_footnote("{{ left }}/{{ right }}");
+    assert_eq!(note_id, 2);
+    let header = seed
+        .section_story(
+            0,
+            rdocx::HeaderFooterKind::Header,
+            rdocx::HdrFtrType::Default,
+        )
+        .unwrap()
+        .unwrap()
+        .story()
+        .part_name()
+        .to_owned();
+    let mut package = OpcPackage::from_reader(Cursor::new(seed.to_bytes().unwrap())).unwrap();
+    let main = std::str::from_utf8(package.get_part(MAIN).unwrap()).unwrap();
+    let body_start = main.find("<w:body>").unwrap() + "<w:body>".len();
+    let body_end = main.find("</w:body>").unwrap();
+    let sect = &main[main.rfind("<w:sectPr").unwrap()..body_end];
+    assert!(sect.contains("<w:headerReference"));
+    let main = format!(
+        concat!(
+            "{}<w:p><w:r><w:t>{{% for group in groups %}}</w:t></w:r></w:p>",
+            "<w:p><w:r><w:t>{{% for item in group.items %}}</w:t></w:r></w:p>",
+            r#"<w:p><w:bookmarkStart w:id="3" w:name="Loop"/><w:r><w:t>{{{{ item }}}}</w:t></w:r><w:bookmarkEnd w:id="3"/></w:p>"#,
+            "<w:p><w:pPr>{}</w:pPr></w:p>",
+            "<w:p><w:r><w:t>{{% endfor %}}</w:t></w:r></w:p>",
+            "<w:p><w:r><w:t>{{% endfor %}}</w:t></w:r></w:p><w:sectPr/>{}"
+        ),
+        &main[..body_start],
+        sect,
+        &main[body_end..],
+    );
+    package.set_part(MAIN, main.into_bytes());
+
+    let footer = seed
+        .section_story(
+            0,
+            rdocx::HeaderFooterKind::Footer,
+            rdocx::HdrFtrType::Default,
+        )
+        .unwrap()
+        .unwrap()
+        .story()
+        .part_name()
+        .to_owned();
+    let install_ranges = |part: &str, seed: &str, loops: &[(&str, &str)], pkg: &mut OpcPackage| {
+        let raw = std::str::from_utf8(pkg.get_part(part).unwrap()).unwrap();
+        let marker = format!("<w:r><w:t>{seed}</w:t></w:r>");
+        assert_eq!(raw.matches(&marker).count(), 1);
+        let mut fragments = String::from(
+            r#"<w:fldSimple w:instr=" REF Loop \h "><w:r><w:t>Ref</w:t></w:r></w:fldSimple>"#,
+        );
+        for (variable, items) in loops {
+            fragments.push_str(&format!(
+                 r#"</w:p><w:p><w:r><w:t>{{% for {variable} in {items} %}}</w:t></w:r></w:p><w:p><w:r><w:footnoteReference w:id="{note_id}"/></w:r></w:p><w:p><w:r><w:t>{{% endfor %}}</w:t></w:r>"#,
+            ));
+        }
+        let tail = if seed == "HEADER-SEED" {
+            "<!-- retained f352 Header tail -->"
+        } else {
+            "<?f352 retained-footer?>"
+        };
+        let mut authored = raw.replacen(&marker, &fragments, 1);
+        authored.push_str(tail);
+        pkg.set_part(part, authored.into_bytes());
+    };
+    install_ranges(
+        &header,
+        "HEADER-SEED",
+        &[("left", "left_items"), ("right", "right_items")],
+        &mut package,
+    );
+    install_ranges(
+        &footer,
+        "FOOTER-SEED",
+        &[("right", "footer_items")],
+        &mut package,
+    );
+    let mut bytes = Cursor::new(Vec::new());
+    package.write_to(&mut bytes).unwrap();
+    let mut document = Document::from_bytes(&bytes.into_inner()).unwrap();
+    let data = json!({
+        "groups": [{"items":[]}, {"items":["b1", "b2"]}],
+        "left": "ROOT-L", "right":"ROOT-R",
+        "left_items":["L"], "right_items":["R"], "footer_items":["F"],
+    });
+    let mut callbacks = Vec::new();
+    let count = document
+        .render_template_with_formatter(&data, &mut |context, value| {
+            callbacks.push((
+                context.occurrence,
+                context.location.story().kind(),
+                value.text.clone(),
+            ));
+            Ok(())
+        })
+        .unwrap();
+    let saved = document.to_bytes().unwrap();
+    let reopened = Document::from_bytes(&saved).unwrap();
+    let saved_parts = OpcPackage::from_reader(Cursor::new(&saved)).unwrap();
+    let notes = reopened.footnotes();
+    let note_text: std::collections::BTreeMap<_, _> =
+        notes.iter().map(|(id, text)| (*id, text.trim())).collect();
+    let mut references = std::collections::BTreeMap::new();
+    for (location, xml) in reopened.story_range_paragraphs().unwrap() {
+        let kind = location.story().kind();
+        if !matches!(kind, StoryKind::Header | StoryKind::Footer) {
+            continue;
+        }
+        let paragraph = CT_P::from_xml_fragment_checked(&xml).unwrap();
+        for item in paragraph.runs().into_iter().flat_map(|run| &run.content) {
+            if let RunContent::FootnoteRef { id, .. } = item {
+                references
+                    .entry(location.story().part_name().to_owned())
+                    .or_insert_with(|| (kind, Vec::new()))
+                    .1
+                    .push((*id, note_text[id]));
+            }
+        }
+    }
+    eprintln!("F352 competing roots count={count} notes={notes:?} references={references:?}");
+    assert_eq!(count, 2 * notes.len() + 2);
+    assert_eq!(notes[0].1.trim(), "/ROOT-R");
+    assert_eq!(references.len(), 4);
+    for (part, (kind, occurrences)) in references {
+        let xml = std::str::from_utf8(saved_parts.get_part(&part).unwrap()).unwrap();
+        let (root_end, tail) = match kind {
+            StoryKind::Header => ("</w:hdr>", "<!-- retained f352 Header tail -->"),
+            StoryKind::Footer => ("</w:ftr>", "<?f352 retained-footer?>"),
+            _ => unreachable!(),
+        };
+        let end = xml.rfind(root_end).unwrap() + root_end.len();
+        assert!(xml[end..].contains(tail), "{part}");
+        let expected: &[&str] = match kind {
+            StoryKind::Header => &["L/ROOT-R", "ROOT-L/R"],
+            StoryKind::Footer => &["ROOT-L/F"],
+            _ => unreachable!(),
+        };
+        assert_eq!(
+            occurrences
+                .iter()
+                .map(|(_, value)| *value)
+                .collect::<Vec<_>>(),
+            expected
+        );
+    }
+    assert_eq!(callbacks.len(), count);
+    assert_eq!(
+        &callbacks[..2],
+        &[
+            (0, StoryKind::Body, "b1".to_owned()),
+            (1, StoryKind::Body, "b2".to_owned())
+        ]
+    );
+    let payloads = notes.iter().flat_map(|(_, value)| {
+        let (left, right) = value.trim().split_once('/').unwrap();
+        [left, right]
+    });
+    for (index, ((actual_index, kind, actual), expected)) in
+        callbacks[2..].iter().zip(payloads).enumerate()
+    {
+        assert_eq!(*actual_index, index + 2);
+        assert_eq!(*kind, StoryKind::Footnote);
+        assert_eq!(actual, expected);
+    }
+}
+
+fn fx352_check_opaque_comment_note_in_inner_copy(route: &str, reverse: bool) {
+    use rdocx_oxml::comments::CT_Comments;
+    use rdocx_oxml::text::{CT_P, RunContent};
+    const MAIN: &str = "/word/document.xml";
+    const LITERAL: &str = "Comment {{ item }}";
+    let mut seed = Document::new();
+    let note = seed.add_footnote("{{ item }}");
+    seed.add_paragraph("{% for group in groups %}");
+    seed.add_paragraph("{% for item in group.items %}");
+    seed.add_paragraph("{{ item }}").add_footnote_ref(note);
+    seed.add_paragraph("{% endfor %}");
+    seed.add_paragraph("{% endfor %}");
+    seed.add_paragraph("Retained root anchor");
+    seed.add_comment(
+        RunRange {
+            start: RunPosition {
+                body_index: 5,
+                run_index: 0,
+            },
+            end: RunPosition {
+                body_index: 5,
+                run_index: 1,
+            },
+        },
+        "F-X339",
+        None,
+        LITERAL,
+    )
+    .unwrap();
+    let mut package = package_of(&mut seed);
+    let relationships = package.get_part_rels(MAIN).unwrap();
+    let relationship = relationships.get_by_type(rel_types::COMMENTS).unwrap();
+    let part = OpcPackage::resolve_rel_target(MAIN, &relationship.target);
+    let mut comments = CT_Comments::from_xml(package.get_part(&part).unwrap()).unwrap();
+    assert_eq!(comments.comments.len(), 1);
+    comments.comments[0].paragraphs[0].add_run("").content = vec![RunContent::FootnoteRef {
+        id: note,
+        custom_mark: None,
+    }];
+    package.set_part(&part, comments.to_xml().unwrap());
+    let mut document = reopen_package(package);
+    document.validate_comment_ownership().unwrap();
+    let origin = document.footnote_story(note).unwrap().unwrap();
+    let place = document.story_items(&origin).unwrap()[0].location().clone();
+
+    let before = document.to_bytes().unwrap();
+    for root in [None, Some("ROOT")] {
+        let empty = serde_json::json!({"items":[]});
+        let full = serde_json::json!({"items":["b1"]});
+        let groups = if reverse {
+            [full, empty]
+        } else {
+            [empty, full]
+        };
+        let mut data = serde_json::json!({"groups": groups});
+        if let Some(root) = root {
+            data["item"] = serde_json::json!(root);
+        }
+        let mut calls = Vec::new();
+        let result = match route {
+            "legacy" => document.render_template(&data),
+            "v1" => document.render_template_versioned(&data, 1),
+            "formatter" => document.render_template_with_formatter(&data, &mut |context, value| {
+                calls.push((
+                    context.occurrence,
+                    context.location.clone(),
+                    value.text.clone(),
+                ));
+                Ok(())
+            }),
+            _ => unreachable!("fixture covers three Native routes"),
+        };
+        if root.is_none() {
+            let error = result.unwrap_err().to_string();
+            assert!(
+                error.contains(if route == "legacy" {
+                    "missing path"
+                } else {
+                    "missing template path"
+                }),
+                "{error}"
+            );
+            assert!(calls.is_empty());
+            assert_eq!(document.to_bytes().unwrap(), before);
+            continue;
+        }
+        let rendered = result.unwrap();
+        let saved = document.to_bytes().unwrap();
+        let reopened = Document::from_bytes(&saved).unwrap();
+        reopened.validate_comment_ownership().unwrap();
+        let package = OpcPackage::from_reader(std::io::Cursor::new(&saved)).unwrap();
+        let comments = CT_Comments::from_xml(package.get_part(&part).unwrap()).unwrap();
+        let notes = reopened.footnotes();
+        let resolved: std::collections::BTreeMap<_, _> = notes
+            .iter()
+            .map(|(id, value)| (*id, value.trim()))
+            .collect();
+        let mut copied_note_values = Vec::new();
+        for comment in &comments.comments {
+            assert_eq!(comment.paragraphs[0].text(), LITERAL);
+            let ids = comment
+                .paragraphs
+                .iter()
+                .flat_map(CT_P::runs)
+                .flat_map(|run| &run.content)
+                .filter_map(|item| match item {
+                    RunContent::FootnoteRef { id, .. } => Some(*id),
+                    _ => None,
+                })
+                .collect::<Vec<_>>();
+            assert_eq!(ids.len(), 1);
+            copied_note_values.push(resolved[&ids[0]]);
+        }
+        assert_eq!(resolved[&note], "ROOT");
+        assert_eq!(copied_note_values, ["ROOT"], "{route} {reverse}");
+        let body_item = reopened
+            .story_range_paragraphs()
+            .unwrap()
+            .into_iter()
+            .filter(|(location, _)| location.story().kind() == StoryKind::Body)
+            .map(|(_, xml)| CT_P::from_xml_fragment_checked(&xml).unwrap())
+            .find(|paragraph| paragraph.text() == "b1")
+            .unwrap();
+        let visible_note = body_item
+            .runs()
+            .into_iter()
+            .flat_map(|run| &run.content)
+            .find_map(|item| match item {
+                RunContent::FootnoteRef { id, .. } => Some(*id),
+                _ => None,
+            })
+            .unwrap();
+        assert_eq!(resolved[&visible_note], "b1", "{route} {reverse}");
+        assert_eq!(rendered, 1 + notes.len());
+        if route == "formatter" {
+            assert_eq!(calls.len(), rendered);
+            assert_eq!(calls[0].1.story().kind(), StoryKind::Body);
+            assert_eq!(calls[0].2, "b1");
+            for (index, ((occurrence, location, value), (_, text))) in
+                calls[1..].iter().zip(&notes).enumerate()
+            {
+                assert_eq!(*occurrence, index + 1);
+                assert_eq!(location, &place);
+                assert_eq!(value, text.trim());
+            }
+        } else {
+            assert!(calls.is_empty());
+        }
+        eprintln!(
+            "F352 comment note route={route} reverse={reverse} values={copied_note_values:?}"
+        );
+    }
+}
+
+#[test]
+fn fx352_opaque_comment_notes_follow_nonempty_inner_copy() {
+    for route in ["legacy", "v1", "formatter"] {
+        for reverse in [false, true] {
+            fx352_check_opaque_comment_note_in_inner_copy(route, reverse);
+        }
+    }
+}
+
 #[test]
 fn uncopied_related_range_rewrites_only_its_repeated_bookmark_targets() {
     use rdocx::{HdrFtrType, HeaderFooterKind};

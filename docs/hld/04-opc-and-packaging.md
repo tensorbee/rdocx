@@ -3401,6 +3401,15 @@ references. Creating an even-page story enables the corresponding settings
 flag in the same candidate. Failed validation or reopen changes no source,
 identifier allocation or public revision.
 
+Nested template expansion can select a related Header or Footer already
+published by an outer copy. A fresh owner record follows the exact copy
+tuple from the current import and the installed package and Source pair.
+A checked fragment reopen carries that admitted Source through its
+existing reader handback. The next copy binds the related grammar with
+the actual note and comment remaps in physical occurrence order. Existing
+owner, dependency and route checks precede any new record allocation
+refusal. The operation retains its existing copy allowance.
+
 DrawingML watermark identity belongs to the selected header representation.
 Replacement and removal require an unchanged fingerprint covering the complete
 API-owned source, including relationship operands. Replacement retires the

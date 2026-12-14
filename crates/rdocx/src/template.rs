@@ -4686,10 +4686,18 @@ struct TemplateRelatedNoteSites {
     sites: Vec<TemplateNoteSite>,
 }
 
+struct CopiedRelatedNoteSites {
+    origin: TemplateOwnerKey,
+    package: std::sync::Weak<Vec<u8>>,
+    source: std::sync::Weak<rdocx_oxml::document::ScopedWordSource>,
+    targets: Vec<FragmentTemplateReference>,
+}
+
 #[derive(Default)]
 struct TemplateNoteRouting<'data> {
     sources: HashMap<TemplateNoteKey, Vec<TemplateNoteSite>>,
     related_sources: HashMap<TemplateOwnerKey, TemplateRelatedNoteSites>,
+    copied_related_sources: HashMap<TemplateOwnerKey, CopiedRelatedNoteSites>,
     pending: HashMap<TemplateNoteKey, Vec<Scope<'data>>>,
 }
 
@@ -5618,35 +5626,66 @@ impl<'data> TemplateNoteRouting<'data> {
             } else {
                 reached
             };
-            let prepared = self
-                .related_sources
-                .get(&key)
-                .filter(|prepared| {
-                    prepared.owner == *owner
-                        && prepared.ranges.as_slice() == std::slice::from_ref(&related.range)
-                        && reached.is_some_and(|reached| {
-                            std::sync::Weak::ptr_eq(&prepared.source, reached)
-                        })
-                })
-                .ok_or_else(|| {
-                    template_error("selected related note dependency has no checked grammar owner")
+            let reached = reached.ok_or_else(|| {
+                template_error("selected related note dependency has no checked grammar owner")
+            })?;
+            let (sites, copied_targets) = if let Some(prepared) = self.related_sources.get(&key) {
+                if prepared.owner != *owner
+                    || prepared.ranges.as_slice() != std::slice::from_ref(&related.range)
+                    || !std::sync::Weak::ptr_eq(&prepared.source, reached)
+                {
+                    return Err(template_error(
+                        "selected related note dependency has no checked grammar owner",
+                    ));
+                }
+                (prepared.sites.as_slice(), None)
+            } else {
+                let copied = self
+                    .copied_related_sources
+                    .get(&key)
+                    .filter(|copied| {
+                        related.whole_owner
+                            && related.retained_package.as_ref().is_some_and(|package| {
+                                std::sync::Weak::ptr_eq(&copied.package, package)
+                            })
+                            && std::sync::Weak::ptr_eq(&copied.source, reached)
+                    })
+                    .ok_or_else(|| {
+                        template_error(
+                            "selected related note dependency has no checked grammar owner",
+                        )
+                    })?;
+                let original = self.related_sources.get(&copied.origin).ok_or_else(|| {
+                    template_error("copied related note grammar origin disappeared")
                 })?;
-            let sites = &prepared.sites;
-            if !sites
-                .iter()
-                .map(|site| site.target)
-                .eq(related.occurrences.rows.iter().copied())
+                (original.sites.as_slice(), Some(copied.targets.as_slice()))
+            };
+            if sites.len() != related.occurrences.rows.len()
+                || copied_targets.map_or_else(
+                    || {
+                        sites.iter().map(|site| site.target).ne(related
+                            .occurrences
+                            .rows
+                            .iter()
+                            .copied())
+                    },
+                    |targets| targets != related.occurrences.rows.as_slice(),
+                )
             {
                 return Err(template_error(
                     "selected related note occurrence correspondence changed",
                 ));
             }
-            let sites = sites.iter().map(|site| {
-                let mut site = site.copy_with_prefix(&[1, related.order])?;
-                site.begins_in_related_root = true;
-                Ok(site)
-            });
-            template_reference_edges(&mut graph, 0, sites, &targets, &comment_nodes, false)?;
+            let selected = sites
+                .iter()
+                .zip(related.occurrences.rows.iter().copied())
+                .map(|(site, target)| {
+                    let mut site = site.copy_with_prefix(&[1, related.order])?;
+                    site.target = target;
+                    site.begins_in_related_root = true;
+                    Ok(site)
+                });
+            template_reference_edges(&mut graph, 0, selected, &targets, &comment_nodes, false)?;
         }
         template_comment_edges(&mut graph, &trace.comments, &targets, &comment_nodes)?;
         for (key, actual) in &trace.dependencies {
@@ -5733,6 +5772,74 @@ impl<'data> TemplateNoteRouting<'data> {
                     "allocated note resolved its lexical scope twice",
                 ));
             }
+        }
+        if trace.copied_related_refused {
+            return Err(template_error(
+                "copied related note owner allocation failed",
+            ));
+        }
+        // Register actual companion copies after the existing lexical
+        // graph has validated every owner and dependency.
+        for copied in &trace.copied_related {
+            let related = &trace.related[copied.input_index];
+            let owner = &related.owner;
+            let key = (
+                owner.kind(),
+                copy_template_note_name(owner.part_name())?,
+                owner.owner_index(),
+            );
+            let origin = self
+                .copied_related_sources
+                .get(&key)
+                .map_or(&key, |previous| &previous.origin);
+            let mut translated = Vec::new();
+            translated
+                .try_reserve_exact(related.occurrences.rows.len())
+                .map_err(|_| template_error("copied related note occurrence allocation failed"))?;
+            for reference in &related.occurrences.rows {
+                translated.push(match *reference {
+                    Note(kind, id) => match targets.get(&(kind, id)) {
+                        Some(index) => Note(kind, notes[*index - 1].4),
+                        None => Note(kind, id),
+                    },
+                    CommentStart(id) => {
+                        CommentStart(trace.comments.remapped.get(&id).copied().unwrap_or(id))
+                    }
+                    CommentMark(id) => {
+                        CommentMark(trace.comments.remapped.get(&id).copied().unwrap_or(id))
+                    }
+                });
+            }
+            let destination = (
+                owner.kind(),
+                copy_template_note_name(&copied.destination)?,
+                owner.owner_index(),
+            );
+            if let Some(prior) = self.copied_related_sources.get(&destination) {
+                if prior.origin != *origin
+                    || !std::sync::Weak::ptr_eq(&prior.package, &copied.package)
+                    || !std::sync::Weak::ptr_eq(&prior.source, &copied.source)
+                    || prior.targets != translated
+                {
+                    return Err(template_error(
+                        "copied related note owner has conflicting provenance",
+                    ));
+                }
+                continue;
+            }
+            let origin = (origin.0, copy_template_note_name(&origin.1)?, origin.2);
+            self.copied_related_sources
+                .try_reserve(1)
+                .map_err(|_| template_error("copied related note owner allocation failed"))?;
+            self.copied_related_sources.insert(
+                destination,
+                CopiedRelatedNoteSites {
+                    origin,
+                    package: copied.package.clone(),
+                    source: copied.source.clone(),
+                    targets: translated,
+                },
+            );
         }
         Ok(())
     }
@@ -14975,25 +15082,39 @@ fn f339_rejects_dropped_actual_related_scope_before_callbacks() {
     let mut document = Document::from_bytes(&input).unwrap();
     let before = document.to_bytes().unwrap();
     let mut delivered = Vec::new();
-    F339_DROP_REACHED_RELATED_SOURCE.set(true);
-    let error = document
-        .render_template_with_formatter(&data, &mut |context, value| {
-            delivered.push((
-                context.occurrence,
-                context.location.clone(),
-                value.text.clone(),
-            ));
-            Ok(())
-        })
-        .unwrap_err();
-    assert!(
-        error
-            .to_string()
-            .contains("selected related note dependency has no checked grammar owner")
-    );
-    assert!(!F339_DROP_REACHED_RELATED_SOURCE.get());
-    assert!(delivered.is_empty());
-    assert_eq!(document.to_bytes().unwrap(), before);
+    let held = document.story_range_paragraphs().unwrap();
+    for (drop_source, refuse_metadata, expected) in [
+        (
+            true,
+            false,
+            "selected related note dependency has no checked grammar owner",
+        ),
+        (
+            true,
+            true,
+            "selected related note dependency has no checked grammar owner",
+        ),
+        (false, true, "copied related note owner allocation failed"),
+    ] {
+        F339_DROP_REACHED_RELATED_SOURCE.set(drop_source);
+        crate::field::F352_REFUSE_COPIED_RELATED_METADATA.set(refuse_metadata);
+        let error = document
+            .render_template_with_formatter(&data, &mut |context, value| {
+                delivered.push((
+                    context.occurrence,
+                    context.location.clone(),
+                    value.text.clone(),
+                ));
+                Ok(())
+            })
+            .unwrap_err();
+        assert!(!F339_DROP_REACHED_RELATED_SOURCE.get());
+        assert!(!crate::field::F352_REFUSE_COPIED_RELATED_METADATA.get());
+        assert!(error.to_string().contains(expected), "{error}");
+        assert!(delivered.is_empty());
+        assert_eq!(document.to_bytes().unwrap(), before);
+        assert_eq!(document.story_range_paragraphs().unwrap(), held);
+    }
     assert_eq!(
         document
             .render_template_with_formatter(&data, &mut |context, value| {

@@ -433050,6 +433050,174 @@ fn fx405_nested_empty_body_keeps_later_copy() {
 }
 
 #[test]
+fn fx352_empty_inner_keeps_only_actual_note_reference_contexts() {
+    use oxml_opc::OpcPackage;
+    use rdocx_oxml::footnotes::{CT_Footnotes, NoteType};
+    use rdocx_oxml::text::RunContent;
+
+    let mut seed = Document::new();
+    let note_text = "{{ group.name }}/{{ item.label }}";
+    let footnote_id = seed.add_footnote(note_text);
+    seed.add_paragraph("{% for group in groups %}");
+    seed.add_paragraph("{% for item in group.items %}");
+    seed.add_paragraph("{{ item.name }}")
+        .add_footnote_ref(footnote_id);
+    seed.add_paragraph("{% endfor %}");
+    seed.add_paragraph("{% endfor %}");
+    let item = seed.paragraph_story_location(2).unwrap().unwrap();
+    let endnote_id = seed.create_endnote(&item, note_text).unwrap();
+    assert_eq!((footnote_id, endnote_id), (2, 2));
+    let source = seed.to_bytes().unwrap();
+
+    for method in ["legacy", "versioned", "formatter"] {
+        for reverse in [false, true] {
+            for missing_label in [false, true] {
+                let item = if missing_label {
+                    serde_json::json!({"name": "b1"})
+                } else {
+                    serde_json::json!({"name": "b1", "label": "note-b1"})
+                };
+                let empty = serde_json::json!({"name": "A", "items": []});
+                let full = serde_json::json!({"name": "B", "items": [item]});
+                let groups = if reverse {
+                    [full, empty]
+                } else {
+                    [empty, full]
+                };
+                let data = serde_json::json!({"groups": groups});
+                let mut document = Document::from_bytes(&source).unwrap();
+                let before = document.to_bytes().unwrap();
+                let item = document.paragraph_story_location(2).unwrap().unwrap();
+                let notes = [
+                    document.footnote_story(footnote_id).unwrap().unwrap(),
+                    document.endnote_story(endnote_id).unwrap().unwrap(),
+                ];
+                let original_notes = notes
+                    .each_ref()
+                    .map(|story| document.story_items(story).unwrap()[0].location().clone());
+                let mut calls = Vec::new();
+                let result = match method {
+                    "legacy" => document.render_template(&data),
+                    "versioned" => document.render_template_versioned(&data, 1),
+                    "formatter" => {
+                        document.render_template_with_formatter(&data, &mut |context, value| {
+                            calls.push((
+                                context.occurrence,
+                                context.location.clone(),
+                                context.path.to_owned(),
+                                value.text.clone(),
+                            ));
+                            Ok(())
+                        })
+                    }
+                    _ => unreachable!("fixed template method roster"),
+                };
+                let case = (method, reverse, missing_label);
+                if missing_label {
+                    let error = result.unwrap_err().to_string();
+                    let path_error = if method == "legacy" {
+                        "missing path"
+                    } else {
+                        "missing template path"
+                    };
+                    assert!(error.contains(path_error), "{case:?} {error}");
+                    assert!(calls.is_empty(), "{case:?}");
+                    assert_eq!(document.to_bytes().unwrap(), before, "{case:?}");
+                    assert!(document.story_range_paragraph_snapshot(&item).is_ok());
+                    for location in &original_notes {
+                        assert!(document.story_range_paragraph_snapshot(location).is_ok());
+                    }
+                    let mut retry = data.clone();
+                    retry["groups"][usize::from(!reverse)]["items"][0]["label"] =
+                        serde_json::json!("note-b1");
+                    assert_eq!(document.render_template_versioned(&retry, 1).unwrap(), 17);
+                    continue;
+                }
+
+                let (note_payloads, active_note_id) = if reverse {
+                    ([("", ""), ("B", ""), ("B", "note-b1"), ("A", "")], 4)
+                } else {
+                    ([("", ""), ("A", ""), ("B", ""), ("B", "note-b1")], 5)
+                };
+                assert_eq!(result.unwrap(), 1 + 2 * 2 * note_payloads.len(), "{case:?}");
+                if method == "formatter" {
+                    let mut expected = vec![(item, "item.name", "b1")];
+                    for note in original_notes {
+                        for (group, label) in note_payloads {
+                            expected.push((note.clone(), "group.name", group));
+                            expected.push((note.clone(), "item.label", label));
+                        }
+                    }
+                    assert_eq!(calls.len(), expected.len(), "{case:?}");
+                    for (index, ((ordinal, location, path, text), (wanted, name, value))) in
+                        calls.iter().zip(expected).enumerate()
+                    {
+                        assert_eq!(
+                            (*ordinal, location, path.as_str(), text.as_str()),
+                            (index, &wanted, name, value),
+                            "{case:?}",
+                        );
+                    }
+                } else {
+                    assert!(calls.is_empty(), "{case:?}");
+                }
+
+                let saved = document.to_bytes().unwrap();
+                let package = OpcPackage::from_reader(std::io::Cursor::new(&saved)).unwrap();
+                let reopened = Document::from_bytes(&saved).unwrap();
+                for story in &notes {
+                    let raw = package.get_part(story.part_name()).unwrap();
+                    assert!(
+                        !std::str::from_utf8(raw).unwrap().contains("{{"),
+                        "{case:?}"
+                    );
+                    let parsed = CT_Footnotes::from_xml(raw).unwrap();
+                    let actual: Vec<_> = parsed
+                        .footnotes
+                        .iter()
+                        .filter(|note| note.note_type == NoteType::Normal)
+                        .map(|note| (note.id, note.paragraphs[0].text()))
+                        .collect();
+                    let expected: Vec<_> = note_payloads
+                        .iter()
+                        .zip(2..)
+                        .map(|((group, label), id)| (id, format!(" {group}/{label}")))
+                        .collect();
+                    assert_eq!(actual, expected, "{case:?} {:?}", story.kind());
+                }
+                let body: Vec<_> = reopened
+                    .story_range_paragraphs()
+                    .unwrap()
+                    .into_iter()
+                    .filter(|(location, _)| location.story().kind() == StoryKind::Body)
+                    .collect();
+                assert_eq!(body.len(), 1, "{case:?}");
+                let paragraph = CT_P::from_xml_fragment_checked(&body[0].1).unwrap();
+                assert_eq!(paragraph.text(), "b1", "{case:?}");
+                let references: Vec<_> = paragraph
+                    .runs()
+                    .into_iter()
+                    .flat_map(|run| &run.content)
+                    .filter_map(|item| match item {
+                        RunContent::FootnoteRef { id, .. } => Some((StoryKind::Footnote, *id)),
+                        RunContent::EndnoteRef { id, .. } => Some((StoryKind::Endnote, *id)),
+                        _ => None,
+                    })
+                    .collect();
+                assert_eq!(
+                    references,
+                    [
+                        (StoryKind::Footnote, active_note_id),
+                        (StoryKind::Endnote, active_note_id)
+                    ],
+                    "{case:?}",
+                );
+            }
+        }
+    }
+}
+
+#[test]
 fn fx405_section_and_owner_boundaries() {
     let w = rdocx_oxml::namespace::W_NS;
     let final_sect = r#"<w:sectPr><w:pgSz w:w="13001" w:h="17003"/></w:sectPr>"#;

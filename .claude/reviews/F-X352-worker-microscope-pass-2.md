@@ -1,0 +1,19 @@
+# F-X352 worker microscope pass 2
+
+Reviewed the working diff on `work/f-x352-codex`, Base `e32840bb62ba8a6f376071c0eb76233460052bf1`. The working diff and worker candidate match SHA-256 `f4762cfb40c1b87c5caddc65833a96fb6107e16ffddc5c6f8447afdbf4331abf`. Seven files change with 1,213 additions and 52 deletions. The worker sources match the sealed source manifest.
+
+**Verdict** 0 defects, 0 smells, 0 nitpicks.
+
+## Prior findings
+
+- D1 resolved. Both obsolete assembly files at `/private/tmp/s962-f352-raw-composition.iupgfltt/final-field.merge` and `/private/tmp/s962-f352-raw-composition.iupgfltt/integration-raw-f339.merge` are gone. The adopted pass-1 review is the only untracked worker file. The worker diff has no whitespace defects or generated samples. Active source, test and receipt artifacts remain available.
+- S1 resolved. The initial publication, late fork and suffix fork capture their actual tuple positions at `crates/rdocx/src/field.rs:7578`, `:9328` and `:10802`. An in-place continuation keeps the existing position at `:9414`. The recorded positions address the existing append-only tuple list. At recording, the importer binary-searches the strictly ascending related observation order at `:10910` and checks the indexed tuple at `:10931`. It retains the exact source and destination, kind, zero IDs, current-import boundary, original owner, range and immutable package and Source checks before reserving any metadata. Equivalent reuse continues without a fresh recorded tuple. Neither the copy list nor the physical occurrence order is reordered.
+- N1 resolved. `docs/hld/14-development-backlog.md:9849` now attributes the old Main refusal to its historical Base. The subsequent text preserves the F-X405 provider split and the F-X352 composed scope.
+
+## Remaining lenses and evidence
+
+Reviewed original versus generated ownership, positional and Arc identity checks, reference remapping and physical XML order, the fresh/retained publisher alternatives, all three copy producers, and error propagation into graph resolution and formatting. The new allocator refusal remains separate from original graph work at `crates/rdocx/src/template.rs:5776`. The three-arm actual fixture at `:15086` observes both refusal paths alone and together. It verifies both hooks were consumed when armed, the original error wins when both occur, no callbacks run on refusal, the caller archive and held locations remain exact, and the same receiver succeeds on retry. No additional finding.
+
+Independently verified the current worker's 19 passing selectors under composed receipt `900b40531b1a414e1f5524a176ce23cbaa7fadfc78d287d2a63cc31dfa751a30` and strict all-targets and all-features Clippy exit 0 under worker-gates receipt `65a0fca0a0fe7849f4f4286ac1d3500fb5db08d02c68464b5deddd944ffe2e4c`. The worker covers mixed and all-empty late Header output, competing Header and Footer ordering and retained suffix XML, opaque comments, note and Endnote contexts, original related zero output, provider empty-body and metadata controls, and the old reached-error paths. The actual claim-Base semantic failure and passing F-X405 Main control remain pinned by `84130ee5bc247832db4ea4703e1fa58a697c8ad774d9c74c69326f6d05f1a196`. The earlier private exact restoration and six reached byte-equal distinct-package refusals apply to the unchanged generated-owner package comparison at `crates/rdocx/src/template.rs:5643`. They establish that comparison's sensitivity on their recorded build.
+
+This pass records the local Native review and these receipts. Workflow completion and any remaining applicable story-negative evidence stay with the integrator. Whole workspace, installed Python and applicable CLI, Word, schema, hash and compatibility checks remain integrated gates. No builds, product edits or integration actions were taken during this review.

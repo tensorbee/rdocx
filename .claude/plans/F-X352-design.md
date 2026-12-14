@@ -236,9 +236,9 @@ Expected unchanged because the generator does not render these nested templates,
 ## Implementation checklist
 
 - [x] Authenticate the completed integrated F-X339 provider and F-X405 ancestry, verify the selected scope on that source, and complete independent review and approval of this sole draft.
-- [ ] Claim through the normal workflow. Repeat the F-X405 passing Base control and exact later generated Header semantic RED, preserving claim-Base source and actual result evidence.
-- [ ] Implement the existing field and template routing changes, cover A1 through A9 including all of A6 LOCAL, and confirm the saved/reopened, refusal, restored mutation and provider controls.
-- [ ] Update HLD04, HLD10 and HLD14. Run scoped checks and independent microscope to zero defects, smells and nitpicks before normal prepare and integration.
+- [x] Claim through the normal workflow. Repeat the F-X405 passing Base control and exact later generated Header semantic RED, preserving claim-Base source and actual result evidence.
+- [x] Implement the existing field and template routing changes, cover A1 through A9 including all of A6 LOCAL, and confirm the saved/reopened, refusal, restored mutation and provider controls.
+- [x] Update HLD04, HLD10 and HLD14. Run scoped checks and independent microscope to zero defects, smells and nitpicks before normal prepare and integration.
 - [ ] Complete final integrated qualification and delivery records.
 
 ## Contract closure
@@ -1969,3 +1969,32 @@ changes. The separate earlier 13-selector and all-empty receipts
 retain their earlier source scope. The F-X352 product and HLD
 patches apply-check against the integrated F-X339 product with
 the reviewed alias index. The scoped worker reruns remain mandatory.
+
+
+## Actual claim and scoped qualification
+
+The exact claim Base was `e32840bb62ba8a6f376071c0eb76233460052bf1`.
+The Base reproduced the six late generated-Header refusals with
+6,762 unchanged caller bytes, all 11 held physical observations, and
+zero callbacks. The F-X405 Main provider control passed on this Base.
+The verified actual claim-Base receipt SHA-256 is
+`84130ee5bc247832db4ea4703e1fa58a697c8ad774d9c74c69326f6d05f1a196`.
+
+On the remediated worker all 19 exact local selectors passed. The
+strengthened mixed case and all-empty control preserve the requested
+output, actual saved relationships and note counts across the three
+Native routes. The live candidate checks the exact copy tuple and
+retained Source pair before reserving metadata. The two actual
+grammar-owner and allocation fault arms preserve first-error order,
+zero callbacks, exact caller bytes, held locations and a successful
+same-document retry. The earlier byte-equal distinct-package control
+continues to apply to the unchanged checked package/Source comparison.
+The fresh and reused companion checks use the actual ordered trace
+and the copy tuple emitted at initial, forked or suffix publication.
+
+The exact worker receipt SHA-256 is
+`900b40531b1a414e1f5524a176ce23cbaa7fadfc78d287d2a63cc31dfa751a30`.
+Strict affected Clippy and the second independent microscope passed.
+The final installed-binding, workspace, Word, schema, compatibility,
+deterministic hash and sprint review remain pending. Keep the plan
+approved until the integrated union is verified.
