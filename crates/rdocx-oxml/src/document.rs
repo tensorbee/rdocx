@@ -619,6 +619,98 @@ pub enum BodyCalculationWrite {
     WholeDocumentWithBodySpans,
 }
 
+/// The genuine first removal writer and its optional unscoped child observations.
+#[doc(hidden)]
+pub struct OrdinaryRemovalSource {
+    bytes: Vec<u8>,
+    children: Vec<std::ops::Range<usize>>,
+    writer: Option<(std::sync::Weak<CT_Document>, Vec<bool>)>,
+}
+
+impl OrdinaryRemovalSource {
+    /// Original whole writer bytes for the unchanged attribute scan.
+    pub fn bytes(&self) -> &[u8] {
+        &self.bytes
+    }
+
+    /// The complete physical output interval of a direct child.
+    pub fn child(&self, slot: usize) -> Option<std::ops::Range<usize>> {
+        self.children.get(slot).cloned()
+    }
+
+    /// Hand the exact image to the downstream comment check.
+    pub fn into_bytes(self) -> Vec<u8> {
+        self.bytes
+    }
+
+    fn after<'a>(&'a self, document: &CT_Document, removed: usize) -> Option<RemovalSurvivors<'a>> {
+        let (before, work_free) = self.writer.as_ref()?;
+        let before = before.upgrade()?;
+        if !crate::text::ordinary_namespace_writer_context()
+            || before.extra_namespaces != document.extra_namespaces
+            || before.background_xml != document.background_xml
+            || before.background_extra_xml != document.background_extra_xml
+            || before.root_attributes != document.root_attributes
+            || before.body.root_attributes != document.body.root_attributes
+            || before.body.sect_pr != document.body.sect_pr
+            || before.body.content.len().checked_sub(1)? != document.body.content.len()
+            || removed >= before.body.content.len()
+        {
+            return None;
+        }
+        Some(RemovalSurvivors {
+            source: self,
+            before,
+            work_free,
+            removed,
+        })
+    }
+}
+
+#[cfg(test)]
+thread_local! {
+    static REMOVAL_SURVIVOR_COPIES: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+
+pub(crate) struct RemovalSurvivors<'a> {
+    source: &'a OrdinaryRemovalSource,
+    before: std::sync::Arc<CT_Document>,
+    work_free: &'a [bool],
+    removed: usize,
+}
+
+impl RemovalSurvivors<'_> {
+    fn bytes_for(&self, slot: usize, current: &std::sync::Arc<BodyContent>) -> Option<&[u8]> {
+        let source_slot = slot.checked_add(usize::from(slot >= self.removed))?;
+        if !*self.work_free.get(source_slot)?
+            || !std::sync::Arc::ptr_eq(self.before.body.content.get(source_slot)?, current)
+            || !matches!(
+                current.as_ref(),
+                BodyContent::Paragraph(_) | BodyContent::Table(_)
+            )
+            || !current.owner_facts_reusable_by_value()
+        {
+            return None;
+        }
+        let bytes = self.source.bytes.get(self.source.child(source_slot)?)?;
+        let private_words = [
+            b"fldChar".as_slice(),
+            b"fldSimple",
+            b"instrText",
+            b"delInstrText",
+            b"bookmarkStart",
+            b"bookmarkEnd",
+        ];
+        if private_words
+            .iter()
+            .any(|word| bytes.windows(word.len()).any(|seen| seen == *word))
+        {
+            return None;
+        }
+        Some(bytes)
+    }
+}
+
 /// Admission keeps resource refusals distinct from ordinary raw-input failure.
 /// Public parsers retain their existing OxmlError representation.
 #[derive(Debug, thiserror::Error)]
@@ -4828,6 +4920,12 @@ pub(crate) struct AdmittedWordSource {
     source_map: std::sync::Arc<WordSourceMap>,
     initial_body_capture: Option<std::sync::Mutex<ParseCaptureState>>,
 }
+// An admitted complete ordinary source remains tied to its actual input.
+struct OrdinaryMainAdmission<'a> {
+    input: &'a [u8],
+    value: AdmittedWordSource,
+}
+
 impl AdmittedWordSource {
     // Only the genuine admission producer installs this numeric XML-root seed.
     // Classified/generated input has None and must retain its actual parent.
@@ -4839,6 +4937,48 @@ impl AdmittedWordSource {
             })
     }
 
+    fn fits_ordinary_namespace_bound(&self, upper: usize) -> bool {
+        self.initial_body_capture.as_ref().is_some_and(|state| {
+            state.lock().is_ok_and(|state| {
+                !state.refused
+                    && state.namespace_spent == 0
+                    && state
+                        .capture_baseline
+                        .checked_add(upper)
+                        .is_some_and(|needed| needed <= state.capture_limit)
+            })
+        })
+    }
+
+    fn keeps_ordinary_table_row(&self, row: &std::ops::Range<usize>) -> bool {
+        self.constructors.keeps_ordinary_table_row(row)
+    }
+}
+
+impl ConstructorFailures {
+    fn keeps_ordinary_table_row(&self, row: &std::ops::Range<usize>) -> bool {
+        let constructors = self;
+        let crosses =
+            |range: &std::ops::Range<usize>| range.start < row.end && row.start < range.end;
+        !constructors.root_raw
+            && constructors.part_events.is_empty()
+            && !constructors
+                .raw_subtrees
+                .iter()
+                .any(|raw| crosses(&raw.span))
+            && !constructors.discarded.iter().any(crosses)
+            && !constructors
+                .controls
+                .iter()
+                .any(|control| crosses(&control.source_span))
+            && !constructors
+                .simple_headers
+                .iter()
+                .any(|field| crosses(&field.opening))
+    }
+}
+
+impl AdmittedWordSource {
     pub(crate) fn controls(&self) -> ControlSourceCursor<'_> {
         ControlSourceCursor {
             occurrences: &self.constructors.controls,
@@ -5164,6 +5304,180 @@ fn ruby_property_after_capture(
     }
 }
 
+// Actual flags at the first physical direct-table boundary. Declarations
+// remain tied to the byte-exact Document/Body frame. These checks also
+// require that both readers have left every child-local scope and observer.
+#[derive(Clone, Copy, PartialEq, Eq)]
+struct OrdinaryTableConstructorFrame {
+    content_seen: bool,
+    properties_seen: bool,
+    known: bool,
+    revision_height: usize,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+struct OrdinaryTableCaptureFrame {
+    constructs_runs: bool,
+    constructs_hyperlinks: bool,
+    paragraph: bool,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+struct OrdinaryTableAdmissionEdge {
+    constructors: [OrdinaryTableConstructorFrame; 2],
+    capture: [OrdinaryTableCaptureFrame; 2],
+}
+
+struct OrdinaryTableAdmissionObservation {
+    table: std::ops::Range<usize>,
+    constructors: [Option<[OrdinaryTableConstructorFrame; 2]>; 2],
+    capture: [Option<[OrdinaryTableCaptureFrame; 2]>; 2],
+    weighted: [bool; 2],
+}
+
+impl OrdinaryTableAdmissionObservation {
+    fn edge(&self, before: usize, after: usize, event: &Event<'_>) -> Option<usize> {
+        if before == self.table.start && matches!(event, Event::Start(_)) {
+            Some(0)
+        } else if after == self.table.end && matches!(event, Event::End(_)) {
+            Some(1)
+        } else {
+            None
+        }
+    }
+
+    fn quiet_scope(scope: &CaptureNamespaceState) -> bool {
+        scope.assumed_run_prefix.is_none()
+            && scope.word_aliases.is_empty()
+            && scope
+                .histories
+                .values()
+                .flatten()
+                .all(|binding| binding.depth <= 1 && binding.declared)
+    }
+
+    fn constructor(
+        &mut self,
+        edge: usize,
+        frames: &[ConstructorFrame<'_>],
+        scope: &CaptureNamespaceState,
+    ) {
+        let [root, body] = frames else { return };
+        if !matches!(root.kind, ConstructorKind::Document)
+            || !matches!(body.kind, ConstructorKind::Body)
+            || root.source_depth != 0
+            || body.source_depth != 1
+            || !Self::quiet_scope(scope)
+        {
+            return;
+        }
+        let quiet = |frame: &ConstructorFrame<'_>| {
+            !frame.failed
+                && !frame.root_attribute_failed
+                && frame.control_occurrence.is_none()
+                && frame.property_owner_bindings.is_none()
+                && frame.ruby_none_at.is_none()
+                && frame.ruby_property_opening.is_none()
+                && frame.revision_mode.is_none()
+                && !frame.revision_stopped
+                && !frame.lexical_revision
+                && !frame.drawing_stopped
+                && !frame.drawing_has_id
+                && frame.drawing_metadata_opening.is_none()
+                && frame.drawing_owner.is_none()
+                && !frame.drawing_prefix_unknown
+        };
+        if quiet(root) && quiet(body) {
+            self.constructors[edge] =
+                Some([root, body].map(|frame| OrdinaryTableConstructorFrame {
+                    content_seen: frame.content_seen,
+                    properties_seen: frame.properties_seen,
+                    known: frame.known,
+                    revision_height: frame.revision_height,
+                }));
+        }
+    }
+
+    fn capture(
+        &mut self,
+        edge: usize,
+        scopes: &[OriginalCaptureScope],
+        owners: &[OriginalCaptureOwner],
+        namespace: &CaptureNamespaceState,
+        main_body_seen: bool,
+    ) {
+        let [root, body] = scopes else { return };
+        let quiet = |frame: &OriginalCaptureScope| {
+            !frame.raw
+                && !frame.typed_drawing
+                && !frame.inline_drawing
+                && !frame.text_span
+                && !frame.drawing_root
+                && !frame.dropped
+                && !frame.raw_copy
+                && !frame.ruby_opaque
+                && !frame.unconstructed
+                && !frame.comment_root
+        };
+        if root.document_root
+            && !body.document_root
+            && main_body_seen
+            && owners.is_empty()
+            && Self::quiet_scope(namespace)
+            && quiet(root)
+            && quiet(body)
+        {
+            self.capture[edge] = Some([root, body].map(|frame| OrdinaryTableCaptureFrame {
+                constructs_runs: frame.constructs_runs,
+                constructs_hyperlinks: frame.constructs_hyperlinks,
+                paragraph: frame.paragraph,
+            }));
+        }
+    }
+
+    fn weighted(
+        &mut self,
+        edge: usize,
+        stack: &[WordAdmissionFrame],
+        namespaces: &std::collections::HashMap<Vec<u8>, WordNamespaceBinding>,
+        controls: usize,
+        path_cost: usize,
+    ) {
+        if let [envelope, root, body] = stack {
+            self.weighted[edge] = envelope.local.as_ref() == b"rdocxAdmission"
+                && root.local.as_ref() == b"document"
+                && body.local.as_ref() == b"body"
+                && root.word
+                && body.word
+                && controls == 0
+                && path_cost == 0
+                && stack.iter().all(|frame| {
+                    frame.admitted
+                        && !frame.copy_fact
+                        && frame.copy_depth == 0
+                        && frame.table_depth == 0
+                        && frame.anchor_depth.is_none()
+                })
+                && namespaces.values().all(|binding| binding.depth <= 2);
+        }
+    }
+
+    fn finish(self) -> Option<OrdinaryTableAdmissionEdge> {
+        let [Some(constructors), Some(after)] = self.constructors else {
+            return None;
+        };
+        let [Some(capture), Some(after_capture)] = self.capture else {
+            return None;
+        };
+        (constructors == after && capture == after_capture && self.weighted == [true; 2]).then_some(
+            OrdinaryTableAdmissionEdge {
+                constructors,
+                capture,
+            },
+        )
+    }
+}
+
 /// Negative facts only. Unknown constructor families do not become valid here.
 /// Each source event is visited once, with namespace facts pooled once and no
 /// recursively owned model or expanded capture record constructed.
@@ -5175,6 +5489,29 @@ fn qualify_constructor_failures(
     word_aliases: &[String],
     consumed_owner: Option<&[u8]>,
     source_reader: Option<WordSourceReader>,
+) -> WordSourceResult<ConstructorFailures> {
+    qualify_constructor_failures_in(
+        xml,
+        inherited,
+        pool,
+        root_owner,
+        word_aliases,
+        consumed_owner,
+        source_reader,
+        None,
+    )
+}
+
+#[allow(clippy::too_many_arguments)]
+fn qualify_constructor_failures_in(
+    xml: WordXmlInput<'_>,
+    inherited: &[u32],
+    pool: &mut CaptureDeclarations,
+    root_owner: Option<SdtOwner>,
+    word_aliases: &[String],
+    consumed_owner: Option<&[u8]>,
+    source_reader: Option<WordSourceReader>,
+    mut table: Option<&mut OrdinaryTableAdmissionObservation>,
 ) -> WordSourceResult<ConstructorFailures> {
     let part_reader = match source_reader {
         Some(WordSourceReader::Part(reader)) => Some(reader),
@@ -5259,6 +5596,14 @@ fn qualify_constructor_failures(
         let event = reader
             .read_event_into(&mut buffer)
             .map_err(OxmlError::from)?;
+        let edge = table
+            .as_deref()
+            .and_then(|table| table.edge(start_offset, reader.buffer_position() as usize, &event));
+        if let Some(0) = edge
+            && let Some(table) = table.as_deref_mut()
+        {
+            table.constructor(0, &frames, namespace_state);
+        }
         if let Some(active) = &mut selector {
             active.reusable &= reader.decoder() == selector_decoder;
         }
@@ -6411,6 +6756,11 @@ fn qualify_constructor_failures(
                 break;
             }
             _ => {}
+        }
+        if let Some(1) = edge
+            && let Some(table) = table.as_deref_mut()
+        {
+            table.constructor(1, &frames, namespace_state);
         }
         buffer.clear();
     }
@@ -7698,7 +8048,7 @@ type NodeDeclarationRequest<'p> = (
     std::cell::Cell<u8>,
 );
 
-type PartWriteMark<'a, W> = (PartWrite, &'a mut dyn FnMut(&Writer<W>));
+type PartWriteMark<'a, W> = (PartWrite<'a>, &'a mut dyn FnMut(&Writer<W>));
 type PartWriteRootMark<'a, W> = &'a mut dyn FnMut(&Writer<W>, bool);
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -7717,6 +8067,9 @@ pub(crate) struct ParagraphRootDelivery<'p> {
     ordinary_lexicals: Option<&'p OrdinaryBodyWrite<'p>>,
     ordinary_raw_paragraph: Option<&'p CT_P>,
     ordinary_raw_copy: std::cell::Cell<Option<OrdinaryRawRunCopy>>,
+    pub(crate) observe_raw_namespace: bool,
+    pub(crate) ordinary_raw_namespace:
+        std::cell::RefCell<Option<crate::text::OrdinaryRawNamespaceRead>>,
     visits: Vec<ParagraphRootVisit<'p>>,
     hyperlinks: Vec<HyperlinkDeclarationRequest<'p>>,
     record_nodes: bool,
@@ -7732,6 +8085,8 @@ impl<'p> ParagraphRootDelivery<'p> {
             ordinary_lexicals: None,
             ordinary_raw_paragraph: None,
             ordinary_raw_copy: Default::default(),
+            observe_raw_namespace: false,
+            ordinary_raw_namespace: Default::default(),
             visits: Vec::new(),
             hyperlinks: Vec::new(),
             record_nodes: false,
@@ -8133,6 +8488,18 @@ pub struct ParagraphRootPublication<'p> {
     conservative: ConservativeParagraphBytes,
     mode: ParagraphSessionMode<'p>,
     direct_properties: Option<&'p [crate::paragraph_properties::PropertyChildNamespace]>,
+    plain_candidate: Option<CompletedPlainNamespaceGroup>,
+}
+
+/// Custody for a successful pair of identical, zero-work ordinary group writes.
+#[doc(hidden)]
+#[derive(Debug)]
+pub struct CompletedPlainNamespaceGroup {
+    source: std::sync::Weak<Vec<u8>>,
+    roots: std::sync::Weak<ParagraphSourceRoots>,
+    owner: std::sync::Weak<BodyContent>,
+    slot: usize,
+    echo: bool,
 }
 
 #[cfg(test)]
@@ -8143,6 +8510,7 @@ thread_local! {
 struct ConservativeParagraphBytes {
     bytes: Vec<u8>,
     raw_copy: Option<OrdinaryRawRunCopy>,
+    raw_namespace: Option<crate::text::OrdinaryRawNamespaceRead>,
 }
 
 struct FinalParagraphBytes {
@@ -8207,6 +8575,12 @@ impl<'p> ParagraphRootPublication<'p> {
         &self.conservative.bytes
     }
 
+    /// The exact current conservative bytes passed the ordinary group marker check.
+    #[doc(hidden)]
+    pub fn conservative_field_words_absent(&self) -> bool {
+        self.plain_candidate.is_some()
+    }
+
     pub fn finish(mut self, own_declarations: &[(String, String)]) -> Result<Vec<u8>> {
         let ParagraphSessionMode::Singular(target) = self.mode else {
             return Err(OxmlError::InvalidValue(
@@ -8241,8 +8615,87 @@ impl<'p> ParagraphRootPublication<'p> {
         paragraph_requests: &[(&'p ParagraphSourceRoot, &[(String, String)])],
         namespace_requests: &[(&WordNamespacePublicationTarget<'p, 'p>, &[(String, String)])],
     ) -> Result<WordNamespacePublicationBytes> {
-        self.finish_namespace_group(paragraph_requests, namespace_requests, None)
+        self.finish_namespace_group(paragraph_requests, namespace_requests, None, None)
             .map(|(bytes, _)| bytes)
+    }
+
+    /// Return the actual non-echo output with its paired zero-charge proof.
+    #[doc(hidden)]
+    pub fn finish_with_plain_namespace_group(
+        self,
+        paragraph_requests: &[(&'p ParagraphSourceRoot, &[(String, String)])],
+        namespace_requests: &[(&WordNamespacePublicationTarget<'p, 'p>, &[(String, String)])],
+    ) -> Result<(
+        WordNamespacePublicationBytes,
+        Option<CompletedPlainNamespaceGroup>,
+    )> {
+        let mut proof = None;
+        let (output, _) = self.finish_namespace_group(
+            paragraph_requests,
+            namespace_requests,
+            None,
+            Some(&mut proof),
+        )?;
+        Ok((output, proof))
+    }
+
+    /// Reuse a completed pair at the same real current second-writer role.
+    /// The caller has already matched both writer frames and supplied the
+    /// checked prior output slice. A decline leaves the session intact.
+    #[doc(hidden)]
+    pub fn take_reused_plain_namespace_group(
+        &mut self,
+        previous: &CompletedPlainNamespaceGroup,
+        previous_xml: &[u8],
+        paragraph_requests: &[(&'p ParagraphSourceRoot, &[(String, String)])],
+        namespace_requests: &[(&WordNamespacePublicationTarget<'p, 'p>, &[(String, String)])],
+        echo: Option<(
+            &std::sync::Arc<BodyContent>,
+            usize,
+            Option<&OpenedBodyLexicals>,
+        )>,
+    ) -> Option<(Vec<u8>, CompletedPlainNamespaceGroup)> {
+        let ParagraphSessionMode::Grouped {
+            item,
+            rows,
+            capture,
+            conservative_namespace_clear: true,
+            ..
+        } = &self.mode
+        else {
+            return None;
+        };
+        let candidate = self.plain_candidate.as_ref()?;
+        if previous.echo != echo.is_some()
+            || echo.is_some_and(|(current, slot, opened)| {
+                opened.is_some()
+                    || slot != candidate.slot
+                    || !std::ptr::eq(*item, current.as_ref())
+                    || self
+                        .frame
+                        .body
+                        .content
+                        .get(slot)
+                        .is_none_or(|actual| !std::sync::Arc::ptr_eq(actual, current))
+            })
+            || candidate.slot != previous.slot
+            || !candidate.source.ptr_eq(&previous.source)
+            || !candidate.roots.ptr_eq(&previous.roots)
+            || !candidate.owner.ptr_eq(&previous.owner)
+            || !namespace_requests.is_empty()
+            || paragraph_requests.len() != 1
+            || rows.len() != 1
+            || !std::ptr::eq(paragraph_requests[0].0, &rows[0])
+            || !paragraph_requests[0].1.is_empty()
+            || capture.namespace_spent().is_none()
+            || !crate::text::ordinary_namespace_writer_context()
+            || self.conservative_xml() != previous_xml
+        {
+            return None;
+        }
+        let mut candidate = self.plain_candidate.take()?;
+        candidate.echo = previous.echo;
+        Some((std::mem::take(&mut self.conservative.bytes), candidate))
     }
 
     /// The final writer's actual allocation. Echo authority is earned only by
@@ -8260,8 +8713,30 @@ impl<'p> ParagraphRootPublication<'p> {
             paragraph_requests,
             namespace_requests,
             Some((current, slot, opened)),
+            None,
         )?;
         Ok(FinalOrdinaryEchoChild { output, echo })
+    }
+
+    /// Observe a reusable echo only when this real final writer returns
+    /// the same bytes and has no opening lexical roles.
+    #[doc(hidden)]
+    pub fn finish_with_plain_namespace_echo(
+        self,
+        paragraph_requests: &[(&'p ParagraphSourceRoot, &[(String, String)])],
+        namespace_requests: &[(&WordNamespacePublicationTarget<'p, 'p>, &[(String, String)])],
+        current: &std::sync::Arc<BodyContent>,
+        slot: usize,
+        opened: Option<&OpenedBodyLexicals>,
+    ) -> Result<(FinalOrdinaryEchoChild, Option<CompletedPlainNamespaceGroup>)> {
+        let mut proof = None;
+        let (output, echo) = self.finish_namespace_group(
+            paragraph_requests,
+            namespace_requests,
+            Some((current, slot, opened)),
+            Some(&mut proof),
+        )?;
+        Ok((FinalOrdinaryEchoChild { output, echo }, proof))
     }
 
     fn finish_namespace_group(
@@ -8273,6 +8748,7 @@ impl<'p> ParagraphRootPublication<'p> {
             usize,
             Option<&OpenedBodyLexicals>,
         )>,
+        plain_proof: Option<&mut Option<CompletedPlainNamespaceGroup>>,
     ) -> Result<(WordNamespacePublicationBytes, Option<OrdinaryBodyEdits>)> {
         let ParagraphSessionMode::Grouped {
             item,
@@ -8354,6 +8830,7 @@ impl<'p> ParagraphRootPublication<'p> {
                 valid = false;
             }
         }
+        let echo_requested = ordinary.is_some();
         let ordinary = ordinary.filter(|(current, slot, opened)| {
             conservative_namespace_clear
                 && std::ptr::eq(item, current.as_ref())
@@ -8376,6 +8853,7 @@ impl<'p> ParagraphRootPublication<'p> {
             && let BodyContent::Paragraph(paragraph) = item
         {
             delivery.ordinary_raw_paragraph = Some(paragraph);
+            *delivery.ordinary_raw_namespace.get_mut() = self.conservative.raw_namespace.take();
         }
         let position = ordinary
             .and_then(|(_, _, opened)| opened)
@@ -8388,6 +8866,10 @@ impl<'p> ParagraphRootPublication<'p> {
             )
         });
         delivery.ordinary_lexicals = lexical.as_ref();
+        let zero_start = plain_proof
+            .as_ref()
+            .and(self.plain_candidate.as_ref())
+            .and_then(|_| capture.namespace_spent());
         let (bytes, _) = self.frame.write_root_session(
             item.into(),
             self.ancestors,
@@ -8410,11 +8892,22 @@ impl<'p> ParagraphRootPublication<'p> {
             bytes,
             raw_copy: final_raw,
         };
+        let pair = plain_proof.is_some()
+            && (!echo_requested || ordinary.is_some_and(|(_, _, opened)| opened.is_none()))
+            && namespace_requests.is_empty()
+            && paragraph_requests.len() == 1
+            && rows.len() == 1
+            && std::ptr::eq(paragraph_requests[0].0, &rows[0])
+            && paragraph_requests[0].1.is_empty()
+            && conservative_namespace_clear
+            && zero_start.is_some()
+            && zero_start == capture.namespace_spent();
+        let same_image = (pair || ordinary.is_some())
+            && final_output.bytes.namespace.pending.is_none()
+            && final_output.bytes.namespace.occurrences.is_empty()
+            && same_group_image(&self.conservative, &final_output);
         let echo = ordinary.and_then(|(_, _, opened)| {
-            if final_output.bytes.namespace.pending.is_some()
-                || !final_output.bytes.namespace.occurrences.is_empty()
-                || !same_group_image(&self.conservative, &final_output)
-            {
+            if !same_image {
                 return None;
             }
             let mut edits = match opened {
@@ -8434,6 +8927,16 @@ impl<'p> ParagraphRootPublication<'p> {
             edits.validate(final_output.bytes.as_bytes())?;
             Some(edits)
         });
+        if pair
+            && same_image
+            && (!echo_requested || echo.as_ref().is_some_and(|edits| edits.values.is_empty()))
+            && let Some(proof) = plain_proof
+        {
+            *proof = self.plain_candidate.take().map(|mut candidate| {
+                candidate.echo = echo_requested;
+                candidate
+            });
+        }
         Ok((final_output.bytes, echo))
     }
 }
@@ -8458,6 +8961,18 @@ fn same_group_image(
             && first[copy.end..] == final_bytes[copy.end..];
     }
     first == final_bytes
+}
+
+fn ordinary_group_has_private_words(bytes: &[u8]) -> bool {
+    let names = ["fldChar", "fldSimple", "instrText", "ruby"];
+    match std::str::from_utf8(bytes) {
+        Ok(xml) => names.into_iter().any(|name| xml.contains(name)),
+        Err(_) => names.into_iter().any(|name| {
+            bytes
+                .windows(name.len())
+                .any(|part| part == name.as_bytes())
+        }),
+    }
 }
 
 /// An exact final conservative echo, before optional authored boolean bytes.
@@ -8728,6 +9243,72 @@ impl OrdinaryBodyEdits {
     }
 }
 
+/// Exact owner multiplicity for one live Body slice during a grouped writer.
+#[doc(hidden)]
+pub struct OrdinaryBodyGroupOwners<'a> {
+    body: &'a [std::sync::Arc<BodyContent>],
+    owners: std::collections::HashMap<usize, bool>,
+}
+
+impl<'a> OrdinaryBodyGroupOwners<'a> {
+    /// Reserve once for the actual Body. Allocation decline leaves existing
+    /// grouped callers on the original scan.
+    pub fn new(frame: &'a CT_Document) -> Option<Self> {
+        let body = frame.body.content.as_slice();
+        let mut owners = std::collections::HashMap::new();
+        owners.try_reserve(body.len()).ok()?;
+        for owner in body {
+            let address = std::sync::Arc::as_ptr(owner).addr();
+            owners
+                .entry(address)
+                .and_modify(|unique| *unique = false)
+                .or_insert(true);
+        }
+        Some(Self { body, owners })
+    }
+
+    fn sole_holder(&self, frame: &CT_Document, item: &BodyContent) -> Option<bool> {
+        if !std::ptr::eq(self.body, frame.body.content.as_slice()) {
+            return None;
+        }
+        Some(
+            self.owners
+                .get(&std::ptr::from_ref(item).addr())
+                .copied()
+                .unwrap_or(false),
+        )
+    }
+
+    #[allow(clippy::type_complexity)]
+    pub fn begin_publication<'p>(
+        &self,
+        frame: &'p CT_Document,
+        item: &'p BodyContent,
+        rows: &'p [ParagraphSourceRoot],
+        ancestors: &'p [&'p [(String, String)]],
+        capture: &'p ParseCaptureWork<'p>,
+    ) -> Result<(
+        ParagraphRootPublication<'p>,
+        Vec<(
+            &'p ParagraphSourceRoot,
+            ParagraphPublicationTarget<'p>,
+            std::ops::Range<usize>,
+        )>,
+        Vec<(
+            WordNamespacePublicationTarget<'p, 'p>,
+            &'static str,
+            std::ops::Range<usize>,
+        )>,
+    )> {
+        frame.begin_namespace_group(item, rows, ancestors, capture, None, Some(self))
+    }
+}
+
+#[cfg(test)]
+thread_local! {
+    static FX394_GROUP_OWNER_SCAN_VISITS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+
 #[doc(hidden)]
 pub struct ParagraphSourceRoot {
     batch: (usize, usize),
@@ -8991,7 +9572,7 @@ impl ParagraphCowGroup {
         )>,
     )> {
         let current = self.current.as_ptr() == std::sync::Arc::as_ptr(slot);
-        frame.begin_namespace_group(slot, &self.rows, ancestors, capture, current)
+        frame.begin_namespace_group(slot, &self.rows, ancestors, capture, Some(current), None)
     }
 }
 
@@ -9460,6 +10041,40 @@ impl<'a> NamespaceReadCapture<'a> {
             row.batch = (ordinal, end - first);
         }
         groups.push((index, first..end));
+    }
+
+    fn install_unchanged_direct_root(
+        &self,
+        slot: usize,
+        owner: &std::sync::Arc<BodyContent>,
+        range: &std::ops::Range<usize>,
+        previous: &ParagraphSourceRoot,
+    ) -> Option<()> {
+        if !self.is_recording()
+            || self.original.is_some()
+            || !self.bind_parser_arc
+            || self.ordinary_delimiters
+            || !self.namespace.occurrences.is_empty()
+            || !self.parsed.borrow().is_empty()
+            || !self.parsed_properties.borrow().is_empty()
+            || previous.batch != (0, 1)
+            || previous.owner.as_ptr() != std::sync::Arc::as_ptr(owner)
+            || previous.range != *range
+            || !previous.path.is_empty()
+            || previous.delimiters.is_some()
+        {
+            return None;
+        }
+        let copied = previous.copy_metadata().ok()?;
+        let first = self.root_count();
+        self.groups.borrow_mut().try_reserve(1).ok()?;
+        let mut roots = self.roots.borrow_mut();
+        roots.try_reserve(1).ok()?;
+        roots.push(copied);
+        drop(roots);
+        self.needed.set(true);
+        self.complete_item(first, slot);
+        Some(())
     }
 
     fn bind(&self, index: usize, item: &std::sync::Arc<BodyContent>) {
@@ -11689,6 +12304,11 @@ impl ParseCaptureWork<'_> {
             ParseCaptureOwner::Borrowed(state) => state,
             ParseCaptureOwner::Scoped(identity) => &identity.body,
         }
+    }
+
+    fn namespace_spent(&self) -> Option<usize> {
+        let state = self.state().lock().ok()?;
+        (!state.refused).then_some(state.namespace_spent)
     }
 
     pub(crate) fn admit_namespace(&self, additional: usize) -> Result<()> {
@@ -21061,7 +21681,30 @@ fn plan_capture_with_context(
     pool: &mut CaptureDeclarations,
     source_reader: Option<WordSourceReader>,
 ) -> WordSourceResult<(ConstructorFailures, OriginalCaptureWork)> {
-    let failures = qualify_constructor_failures(
+    plan_capture_with_context_in(
+        xml,
+        inherited,
+        prefixes,
+        root_owner,
+        consumed_owner,
+        pool,
+        source_reader,
+        None,
+    )
+}
+
+#[allow(clippy::too_many_arguments)]
+fn plan_capture_with_context_in(
+    xml: WordXmlInput<'_>,
+    inherited: &[u32],
+    prefixes: &[String],
+    root_owner: Option<SdtOwner>,
+    consumed_owner: Option<&[u8]>,
+    pool: &mut CaptureDeclarations,
+    source_reader: Option<WordSourceReader>,
+    mut table: Option<&mut OrdinaryTableAdmissionObservation>,
+) -> WordSourceResult<(ConstructorFailures, OriginalCaptureWork)> {
+    let failures = qualify_constructor_failures_in(
         xml,
         inherited,
         pool,
@@ -21069,6 +21712,7 @@ fn plan_capture_with_context(
         prefixes,
         consumed_owner,
         source_reader,
+        table.as_deref_mut(),
     )?;
     let namespace_state = &mut CaptureNamespaceState::new(inherited, pool, prefixes);
     let mut reader = Reader::from_reader(xml);
@@ -21087,6 +21731,14 @@ fn plan_capture_with_context(
         let event = reader
             .read_event_into(&mut buffer)
             .map_err(OxmlError::from)?;
+        let edge = table
+            .as_deref()
+            .and_then(|table| table.edge(start_offset, reader.buffer_position() as usize, &event));
+        if let Some(0) = edge
+            && let Some(table) = table.as_deref_mut()
+        {
+            table.capture(0, &scope, &owners, namespace_state, main_body_seen);
+        }
         match event {
             Event::Start(ref start) | Event::Empty(ref start) => {
                 let empty = matches!(event, Event::Empty(_));
@@ -21403,6 +22055,11 @@ fn plan_capture_with_context(
             Event::Eof => break,
             _ => {}
         }
+        if let Some(1) = edge
+            && let Some(table) = table.as_deref_mut()
+        {
+            table.capture(1, &scope, &owners, namespace_state, main_body_seen);
+        }
         buffer.clear();
     }
     Ok((
@@ -21695,6 +22352,24 @@ fn admit_word_input_classified(
     root_owner: Option<SdtOwner>,
     constructors: std::sync::Arc<ConstructorFailures>,
 ) -> WordSourceResult<AdmittedWordSource> {
+    admit_word_input_classified_in(
+        xml,
+        prefixes,
+        consumed_owner,
+        root_owner,
+        constructors,
+        None,
+    )
+}
+
+fn admit_word_input_classified_in(
+    xml: WordXmlInput<'_>,
+    prefixes: &[String],
+    consumed_owner: Option<&[u8]>,
+    root_owner: Option<SdtOwner>,
+    constructors: std::sync::Arc<ConstructorFailures>,
+    mut table: Option<&mut OrdinaryTableAdmissionObservation>,
+) -> WordSourceResult<AdmittedWordSource> {
     debug_assert!(consumed_owner.is_none_or(|owner| matches!(owner, b"p" | b"r")));
     #[cfg(test)]
     CONTEXT_WEIGHT_TEST_TRACE.with_borrow_mut(|trace| {
@@ -21724,6 +22399,18 @@ fn admit_word_input_classified(
         let event = reader
             .read_event_into(&mut buffer)
             .map_err(OxmlError::from)?;
+        let edge = table.as_deref().and_then(|table| {
+            table.edge(
+                fact_start.checked_sub(source_start)?,
+                (reader.buffer_position() as usize).checked_sub(source_start)?,
+                &event,
+            )
+        });
+        if let Some(0) = edge
+            && let Some(table) = table.as_deref_mut()
+        {
+            table.weighted(0, &stack, &namespace_depths, controls, path_cost);
+        }
         match event {
             Event::Start(ref element) | Event::Empty(ref element) => {
                 let local = element.local_name();
@@ -22304,6 +22991,11 @@ fn admit_word_input_classified(
             }
             Event::Eof => break,
             _ => {}
+        }
+        if let Some(1) = edge
+            && let Some(table) = table.as_deref_mut()
+        {
+            table.weighted(1, &stack, &namespace_depths, controls, path_cost);
         }
         buffer.clear();
     }
@@ -23266,6 +23958,25 @@ pub struct OpenedBodyLexicals {
 
 impl OpenedBodyLexicals {
     #[doc(hidden)]
+    pub fn at<'a>(
+        rows: &'a [Self],
+        placements: Option<&OrdinaryBodyPlacements>,
+        slot: usize,
+        item: &std::sync::Arc<BodyContent>,
+    ) -> Option<&'a Self> {
+        if let Some(placements) = placements {
+            return placements.lexical_at(rows, slot, item);
+        }
+        let at = rows.binary_search_by_key(&slot, Self::slot).ok()?;
+        rows.get(at).filter(|row| row.owns(item))
+    }
+
+    #[doc(hidden)]
+    pub fn is_empty_bookmark(&self) -> bool {
+        self.original_empty_bookmark && !self.has_typed_writer_roles()
+    }
+
+    #[doc(hidden)]
     pub fn slot(&self) -> usize {
         self.slot
     }
@@ -23360,9 +24071,925 @@ enum OrdinaryBodyReadReceipt {
     Confirmed(Vec<ConfirmedBodyCopy>),
 }
 
+/// Direct paragraphs that an ordinary opening read without lexical roles.
+#[doc(hidden)]
+pub struct OpenedOrdinaryParagraphs {
+    source: std::sync::Weak<Vec<u8>>,
+    frame_end: usize,
+    rows: Vec<CompletedOpenParagraph>,
+}
+
+/// Physical direct-table boundaries observed during an ordinary opening.
+#[doc(hidden)]
+pub struct OpenedOrdinaryTableExtents {
+    source: std::sync::Weak<Vec<u8>>,
+    body: std::ops::Range<usize>,
+    children: std::ops::Range<usize>,
+    rows: Vec<OpenedTableExtent>,
+}
+
+/// Byte ranges within the exact source of a completed ordinary read.
+#[doc(hidden)]
+pub struct PhysicalBodyTableExtent {
+    /// The selected direct table from its opening tag through its closing tag.
+    pub table: std::ops::Range<usize>,
+    /// The content between the Body opening and its terminal section or closing tag.
+    pub body: std::ops::Range<usize>,
+    /// The physical span from the first through the last modeled Body child.
+    pub children: std::ops::Range<usize>,
+}
+
+/// Actual outputs of one ordinary complete Main read. Independent capture
+/// errors keep their ordinary result seats even when no splice receipt exists.
+#[doc(hidden)]
+pub struct OrdinaryTableOpenState {
+    pub model: CT_Document,
+    pub roots: Option<Result<std::sync::Arc<ParagraphSourceRoots>>>,
+    pub lexicals: Result<std::sync::Arc<Vec<OpenedBodyLexicals>>>,
+    pub paragraphs: Option<std::sync::Arc<OpenedOrdinaryParagraphs>>,
+    pub extents: Option<std::sync::Arc<OpenedOrdinaryTableExtents>>,
+    pub reference_order: Option<(usize, usize, SectionReferenceOrder)>,
+    pub completed: Option<CompletedOrdinaryTableRead>,
+}
+
+struct OrdinaryTableStaticAdmission {
+    slot: usize,
+    edge: OrdinaryTableAdmissionEdge,
+    upper: OrdinarySourceAdmissionWork,
+    last_row: Option<std::ops::Range<usize>>,
+    bounded: bool,
+}
+
+struct ObservedOrdinaryTableAdmission {
+    table: std::ops::Range<usize>,
+    edge: OrdinaryTableAdmissionEdge,
+    capture_baseline: usize,
+    allowance_excluding_input: usize,
+    weighted: (usize, usize),
+    last_row: Option<std::ops::Range<usize>>,
+}
+
+impl ObservedOrdinaryTableAdmission {
+    // A hint locates observation seats only. The measured, installed typed
+    // read must independently confirm the exact table and work before reuse.
+    fn complete(
+        self,
+        table: &OpenedTableExtent,
+        measured: OrdinarySourceAdmissionWork,
+    ) -> Option<OrdinaryTableStaticAdmission> {
+        (self.table == table.input
+            && self.capture_baseline == measured.capture_baseline
+            && self.allowance_excluding_input == measured.allowance_excluding_input
+            && self.weighted == (measured.weighted_copy_nodes, measured.weighted_copy_bytes))
+            .then_some(OrdinaryTableStaticAdmission {
+                slot: table.slot,
+                edge: self.edge,
+                upper: measured,
+                last_row: self.last_row,
+                bounded: false,
+            })
+    }
+}
+
+fn admit_ordinary_table_source(
+    source: &[u8],
+    table: std::ops::Range<usize>,
+    framed: bool,
+) -> Result<(AdmittedWordSource, Option<ObservedOrdinaryTableAdmission>)> {
+    use std::sync::Arc;
+
+    let mut observation = OrdinaryTableAdmissionObservation {
+        table: table.clone(),
+        constructors: [None; 2],
+        capture: [None; 2],
+        weighted: [false; 2],
+    };
+    let xml = WordXmlInput::Contiguous(source);
+    let mut pool = CaptureDeclarations::default();
+    let (constructors, capture) = plan_capture_with_context_in(
+        xml,
+        &[],
+        &[],
+        None,
+        None,
+        &mut pool,
+        None,
+        Some(&mut observation),
+    )?;
+    let state = capture.admit(source.len(), &pool)?;
+    let constructors = Arc::new(constructors);
+    let mut admitted = admit_word_input_classified_in(
+        xml,
+        &[],
+        None,
+        None,
+        Arc::clone(&constructors),
+        Some(&mut observation),
+    )?;
+    let (start, end) = (table.start, table.end);
+    let disjoint = |span: &std::ops::Range<usize>| {
+        span.end <= start || span.start >= end || (span.start >= start && span.end <= end)
+    };
+    let observed = (|| {
+        let edge = observation.finish()?;
+        if constructors.root_raw
+            || !constructors.part_events.is_empty()
+            || !constructors.simple_selectors.is_empty()
+            || constructors.selector_paragraph_root.is_some()
+            || constructors.paragraph_result_root.is_some()
+            || constructors.ordered_revision_root.is_some()
+            || !constructors
+                .raw_subtrees
+                .iter()
+                .map(|fact| &fact.span)
+                .chain(&constructors.discarded)
+                .chain(constructors.controls.iter().map(|fact| &fact.source_span))
+                .chain(constructors.simple_headers.iter().map(|fact| &fact.opening))
+                .chain(capture.attributes.iter().map(|(span, _)| span))
+                .all(disjoint)
+        {
+            return None;
+        }
+        let last_row = if framed {
+            let row = last_direct_ordinary_table_row(source.get(table.clone())?)?;
+            let row = table.start.checked_add(row.start)?..table.start.checked_add(row.end)?;
+            constructors.keeps_ordinary_table_row(&row).then_some(row)
+        } else {
+            None
+        };
+        Some(ObservedOrdinaryTableAdmission {
+            table,
+            edge,
+            capture_baseline: state.capture_baseline,
+            allowance_excluding_input: state.capture_limit.checked_sub(source.len())?,
+            weighted: admitted.work,
+            last_row,
+        })
+    })();
+    admitted.initial_body_capture = Some(std::sync::Mutex::new(state));
+    Ok((admitted, observed))
+}
+
+impl OrdinaryTableStaticAdmission {
+    fn next(&self, framed: &Self, source_len: usize) -> Option<Self> {
+        if framed.slot != 0
+            || framed.bounded
+            || self.edge != framed.edge
+            || framed.last_row.is_none()
+        {
+            return None;
+        }
+        let old = self.upper;
+        let local = framed.upper;
+        let upper = OrdinarySourceAdmissionWork {
+            capture_baseline: old.capture_baseline.checked_add(local.capture_baseline)?,
+            namespace_spent: old.namespace_spent.checked_add(local.namespace_spent)?,
+            allowance_excluding_input: old
+                .allowance_excluding_input
+                .checked_add(local.allowance_excluding_input)?,
+            weighted_copy_nodes: old
+                .weighted_copy_nodes
+                .checked_add(local.weighted_copy_nodes)?,
+            weighted_copy_bytes: old
+                .weighted_copy_bytes
+                .checked_add(local.weighted_copy_bytes)?,
+        };
+        // Raw source length alone funds the capture demand. The separately
+        // summed contribution checks that the real allowance cannot overflow.
+        source_len.checked_add(upper.allowance_excluding_input)?;
+        if upper.capture_baseline.checked_add(upper.namespace_spent)? > source_len {
+            return None;
+        }
+        Some(Self {
+            slot: self.slot,
+            edge: self.edge,
+            upper,
+            last_row: None,
+            bounded: true,
+        })
+    }
+}
+
+enum OrdinaryTableRelocationAdmission<'a> {
+    Whole(&'a AdmittedWordSource),
+    Closed(OrdinaryTableStaticAdmission),
+}
+
+fn last_direct_ordinary_table_row(table: &[u8]) -> Option<std::ops::Range<usize>> {
+    let mut reader = Reader::from_reader(table);
+    let mut depth = 0usize;
+    let mut started_row = None;
+    let mut last_row = None;
+    loop {
+        let start = usize::try_from(reader.buffer_position()).ok()?;
+        match reader.read_event().ok()? {
+            Event::Start(element) => {
+                if depth == 1 {
+                    last_row = None;
+                    if element.name().as_ref() == b"w:tr" {
+                        started_row = Some(start);
+                    }
+                }
+                depth = depth.checked_add(1)?;
+            }
+            Event::Empty(_) if depth == 1 => last_row = None,
+            Event::End(_) => {
+                depth = depth.checked_sub(1)?;
+                if depth == 1
+                    && let Some(start) = started_row.take()
+                {
+                    last_row = Some(start..usize::try_from(reader.buffer_position()).ok()?);
+                }
+            }
+            Event::Eof => return (depth == 0).then_some(last_row).flatten(),
+            _ => {}
+        }
+    }
+}
+
+/// A successful unscoped typed read of one exact ordinary Main image. A
+/// compositional successor carries a namespace-spend upper bound.
+#[doc(hidden)]
+pub struct CompletedOrdinaryTableRead {
+    source: std::sync::Weak<Vec<u8>>,
+    model: CT_Document,
+    roots: Option<std::sync::Arc<ParagraphSourceRoots>>,
+    lexicals: std::sync::Arc<Vec<OpenedBodyLexicals>>,
+    paragraphs: Option<std::sync::Arc<OpenedOrdinaryParagraphs>>,
+    extents: std::sync::Arc<OpenedOrdinaryTableExtents>,
+    reference_order: Option<(usize, usize, SectionReferenceOrder)>,
+    namespace_spend_bound: usize,
+    measured: Option<OrdinarySourceAdmissionWork>,
+    static_admission: Option<OrdinaryTableStaticAdmission>,
+}
+
+impl CompletedOrdinaryTableRead {
+    /// Whether this successor used bounded static work from completed reads.
+    pub fn reused_static_admission(&self) -> bool {
+        self.static_admission
+            .as_ref()
+            .is_some_and(|work| work.bounded)
+    }
+
+    fn into_open_state(self) -> OrdinaryTableOpenState {
+        use std::sync::Arc;
+        OrdinaryTableOpenState {
+            model: self.model.clone(),
+            roots: self.roots.as_ref().map(|roots| Ok(Arc::clone(roots))),
+            lexicals: Ok(Arc::clone(&self.lexicals)),
+            paragraphs: self.paragraphs.clone(),
+            extents: Some(Arc::clone(&self.extents)),
+            reference_order: self.reference_order,
+            completed: Some(self),
+        }
+    }
+
+    /// Exact admission work only when this source ran the actual typed reader.
+    pub fn measured_work(&self) -> Option<OrdinarySourceAdmissionWork> {
+        self.measured
+    }
+
+    /// Match a physical child installed by the actual typed read.
+    pub fn matches_opened_body_child(
+        &self,
+        slot: usize,
+        child: &std::sync::Arc<BodyContent>,
+    ) -> bool {
+        self.model
+            .body
+            .content
+            .get(slot)
+            .is_some_and(|opened| std::sync::Arc::ptr_eq(opened, child))
+    }
+
+    /// Match the exact read image prior to any Native numbering restoration.
+    pub fn matches_opened_model(
+        &self,
+        source: &std::sync::Arc<Vec<u8>>,
+        opened: &CT_Document,
+    ) -> bool {
+        self.source.as_ptr() == std::sync::Arc::as_ptr(source)
+            && self.model.extra_namespaces == opened.extra_namespaces
+            && self.model.background_xml == opened.background_xml
+            && self.model.background_extra_xml == opened.background_extra_xml
+            && self.model.root_attributes == opened.root_attributes
+            && self.model.body.root_attributes == opened.body.root_attributes
+            && self.model.body.sect_pr == opened.body.sect_pr
+            && self.model.body.content.len() == opened.body.content.len()
+            && self
+                .model
+                .body
+                .content
+                .iter()
+                .zip(&opened.body.content)
+                .all(|(observed, installed)| std::sync::Arc::ptr_eq(observed, installed))
+    }
+}
+
+/// The exact two successful ordinary reads available for a single direct
+/// table append. The replacement read is of its original frame and one table.
+#[doc(hidden)]
+#[derive(Clone, Copy)]
+pub struct OrdinaryTableSpliceOffer<'a> {
+    previous: &'a CompletedOrdinaryTableRead,
+    selected: &'a CompletedOrdinaryTableRead,
+    slot: usize,
+}
+
+impl<'a> OrdinaryTableSpliceOffer<'a> {
+    /// The caller independently joins the previous opening and the staged
+    /// table to these completed Lower reads before offering their splice.
+    pub fn new(
+        previous: &'a CompletedOrdinaryTableRead,
+        selected: &'a CompletedOrdinaryTableRead,
+        slot: usize,
+    ) -> Self {
+        Self {
+            previous,
+            selected,
+            slot,
+        }
+    }
+
+    fn relocate_without_whole_admission(
+        self,
+        current: &std::sync::Arc<Vec<u8>>,
+        want_roots: bool,
+    ) -> Option<CompletedOrdinaryTableRead> {
+        let old = self.previous.static_admission.as_ref()?;
+        if old.slot != self.slot {
+            return None;
+        }
+        let framed = self.selected.static_admission.as_ref()?;
+        let next = old.next(framed, current.len())?;
+        // The static and typed receipts must cover the same capture charges.
+        let namespace_spend_bound = self
+            .previous
+            .namespace_spend_bound
+            .checked_add(self.selected.namespace_spend_bound)?;
+        if namespace_spend_bound != next.upper.namespace_spent {
+            return None;
+        }
+        self.relocate(
+            current,
+            want_roots,
+            namespace_spend_bound,
+            OrdinaryTableRelocationAdmission::Closed(next),
+        )
+    }
+
+    fn relocate(
+        self,
+        current: &std::sync::Arc<Vec<u8>>,
+        want_roots: bool,
+        namespace_spend_bound: usize,
+        admission: OrdinaryTableRelocationAdmission<'_>,
+    ) -> Option<CompletedOrdinaryTableRead> {
+        use std::{ops::Range, sync::Arc};
+
+        let Self {
+            previous,
+            selected,
+            slot,
+        } = self;
+        if previous.roots.is_some() != want_roots
+            || (want_roots && selected.roots.is_none())
+            || selected.reference_order.is_some()
+            || selected.measured.is_none()
+            || previous
+                .reference_order
+                .is_some_and(|(body, _, _)| body == slot)
+            || selected.model.body.content.len() != 1
+        {
+            return None;
+        }
+        let opened = &previous.model;
+        let installed = selected.model.body.content.first()?;
+        let held = opened.body.content.get(slot)?;
+        let (BodyContent::Table(prior_table), BodyContent::Table(framed_table)) =
+            (held.as_ref(), installed.as_ref())
+        else {
+            return None;
+        };
+        let (_, prior_rows) = framed_table.rows.split_last()?;
+        // The whole reader and the framed reader must agree on all old
+        // typed table content before the new row supplies an installed owner.
+        if prior_rows != prior_table.rows.as_slice()
+            || framed_table.properties != prior_table.properties
+            || framed_table.grid != prior_table.grid
+            || framed_table.extra_xml != prior_table.extra_xml
+            || framed_table.content_controls != prior_table.content_controls
+        {
+            return None;
+        }
+        let old_source = previous.source.upgrade()?;
+        let wrapper = selected.source.upgrade()?;
+        let old = previous.extents.table_for(&old_source, slot, held)?;
+        let local = selected.extents.table_for(&wrapper, 0, installed)?;
+        if wrapper.get(..local.table.start)? != old_source.get(..old.children.start)?
+            || wrapper.get(local.table.end..)? != old_source.get(old.children.end..)?
+        {
+            return None;
+        }
+        let old_table = old_source.get(old.table.clone())?;
+        let replacement = wrapper.get(local.table.clone())?;
+        let close = b"</w:tbl>";
+        let appended = replacement
+            .strip_prefix(old_table.strip_suffix(close)?)?
+            .strip_suffix(close)?;
+        // The only new bytes must be one complete physical Word row under
+        // the unchanged direct table frame. Do not admit new namespaces,
+        // fields, controls or alternate constructs through this trial.
+        if !ordinary_appended_row(appended) {
+            return None;
+        }
+        let start = old.table.start;
+        let end = start.checked_add(replacement.len())?;
+        let row_end = end.checked_sub(close.len())?;
+        let row_start = row_end.checked_sub(appended.len())?;
+        let static_admission = match admission {
+            OrdinaryTableRelocationAdmission::Whole(admitted) => {
+                if !admitted.keeps_ordinary_table_row(&(row_start..row_end)) {
+                    return None;
+                }
+                None
+            }
+            OrdinaryTableRelocationAdmission::Closed(admitted) => {
+                let selected_row = selected.static_admission.as_ref()?.last_row.as_ref()?;
+                let framed_end = local.table.end.checked_sub(close.len())?;
+                if *selected_row != (framed_end.checked_sub(appended.len())?..framed_end) {
+                    return None;
+                }
+                Some(admitted)
+            }
+        };
+        if current.get(..start)? != old_source.get(..start)?
+            || current.get(start..end)? != replacement
+            || current.get(end..)? != old_source.get(old.table.end..)?
+        {
+            return None;
+        }
+        let translate = |range: Range<usize>, child: usize| -> Option<Range<usize>> {
+            let (input, from, to) = if child < slot && range.end <= start {
+                (old_source.as_slice(), 0, 0)
+            } else if child > slot && range.start >= old.table.end {
+                (old_source.as_slice(), old.table.end, end)
+            } else if child == slot
+                && local.table.start <= range.start
+                && range.end <= local.table.end
+            {
+                (wrapper.as_slice(), local.table.start, start)
+            } else {
+                return None;
+            };
+            let moved = to.checked_add(range.start.checked_sub(from)?)?
+                ..to.checked_add(range.end.checked_sub(from)?)?;
+            (input.get(range)? == current.get(moved.clone())?).then_some(moved)
+        };
+        let mut model = opened.clone();
+        model.body.content[slot] = Arc::clone(installed);
+        let mut lexicals = Vec::new();
+        let mut roots = (Vec::new(), Vec::new());
+        let mut paragraphs = Vec::new();
+        let mut tables = Vec::new();
+        for (child, owner) in model.body.content.iter().enumerate() {
+            let (read, birth) = if child == slot {
+                (selected, 0)
+            } else {
+                (previous, child)
+            };
+            if let Ok(index) = read.lexicals.binary_search_by_key(&birth, |row| row.slot) {
+                let row = read.lexicals.get(index)?;
+                if !row.owns(owner) {
+                    return None;
+                }
+                let mut values = Vec::new();
+                values.try_reserve_exact(row.values.len()).ok()?;
+                for (role, position) in &row.values {
+                    if !row.input.contains(position) {
+                        return None;
+                    }
+                    let moved = translate(*position..position.checked_add(1)?, child)?;
+                    values.push((role.clone(), moved.start));
+                }
+                lexicals.try_reserve(1).ok()?;
+                lexicals.push(OpenedBodyLexicals {
+                    slot: child,
+                    input: translate(row.input.clone(), child)?,
+                    values,
+                    section: row.section,
+                    owner: Arc::downgrade(owner),
+                    original_empty_bookmark: row.original_empty_bookmark,
+                });
+            }
+            if want_roots
+                && let Some(read) = read.roots.as_deref()
+                && let Ok(index) = read.1.binary_search_by_key(&birth, |(slot, _)| *slot)
+            {
+                let group = read.0.get(read.1.get(index)?.1.clone())?;
+                if group.is_empty() {
+                    return None;
+                }
+                let first = roots.0.len();
+                roots.0.try_reserve(group.len()).ok()?;
+                roots.1.try_reserve(1).ok()?;
+                for (index, root) in group.iter().enumerate() {
+                    if root.batch != (index, group.len())
+                        || root.owner.as_ptr() != Arc::as_ptr(owner)
+                    {
+                        return None;
+                    }
+                    let mut copied = root.copy_metadata().ok()?;
+                    copied.range = translate(root.range.clone(), child)?;
+                    copied.owner = Arc::downgrade(owner);
+                    copied.delimiters = root.delimiters;
+                    for link in &mut copied.hyperlinks {
+                        link.opening = translate(link.opening.clone(), child)?;
+                    }
+                    roots.0.push(copied);
+                }
+                roots.1.push((child, first..roots.0.len()));
+            }
+            if let Some(read) = read.paragraphs.as_deref()
+                && let Ok(index) = read.rows.binary_search_by_key(&birth, |row| row.slot)
+            {
+                let row = read.rows.get(index)?;
+                if child == slot || row.owner.as_ptr() != Arc::as_ptr(owner) {
+                    return None;
+                }
+                paragraphs.try_reserve(1).ok()?;
+                paragraphs.push(CompletedOpenParagraph {
+                    slot: child,
+                    input: translate(row.input.clone(), child)?,
+                    owner: Arc::downgrade(owner),
+                    drawing: row.drawing,
+                });
+            }
+            if let Ok(index) = read
+                .extents
+                .rows
+                .binary_search_by_key(&birth, |row| row.slot)
+            {
+                let row = read.extents.rows.get(index)?;
+                if row.owner.as_ptr() != Arc::as_ptr(owner) {
+                    return None;
+                }
+                tables.try_reserve(1).ok()?;
+                tables.push(OpenedTableExtent {
+                    slot: child,
+                    input: translate(row.input.clone(), child)?,
+                    owner: Arc::downgrade(owner),
+                });
+            }
+        }
+        let shift_end = |value: usize| end.checked_add(value.checked_sub(old.table.end)?);
+        let paragraph_read = if paragraphs.is_empty() {
+            None
+        } else {
+            let frame_end = previous.paragraphs.as_ref()?.frame_end;
+            if frame_end > start {
+                return None;
+            }
+            Some(Arc::new(OpenedOrdinaryParagraphs {
+                source: Arc::downgrade(current),
+                frame_end,
+                rows: paragraphs,
+            }))
+        };
+        let extents = Arc::new(OpenedOrdinaryTableExtents {
+            source: Arc::downgrade(current),
+            body: old.body.start..shift_end(old.body.end)?,
+            children: old.children.start..shift_end(old.children.end)?,
+            rows: tables,
+        });
+        Some(CompletedOrdinaryTableRead {
+            source: Arc::downgrade(current),
+            model,
+            roots: want_roots.then(|| Arc::new(roots)),
+            lexicals: Arc::new(lexicals),
+            paragraphs: paragraph_read,
+            extents,
+            reference_order: previous.reference_order,
+            namespace_spend_bound,
+            measured: None,
+            static_admission,
+        })
+    }
+}
+
+// Exact row prefix/suffix and a one-root grammar check. The actual ordinary
+// framed reader has already admitted its typed content. This avoids new
+// namespace frames, constructor kinds and alternative context on the warm path.
+fn ordinary_appended_row(xml: &[u8]) -> bool {
+    if xml.windows(b"xmlns".len()).any(|window| window == b"xmlns") {
+        return false;
+    }
+    let mut reader = Reader::from_reader(xml);
+    let mut depth = 0usize;
+    let mut seen = false;
+    loop {
+        let Ok(event) = reader.read_event() else {
+            return false;
+        };
+        let empty = matches!(event, Event::Empty(_));
+        match event {
+            Event::Start(element) | Event::Empty(element) => {
+                let name = element.name();
+                if depth == 0 {
+                    if seen || empty || name.as_ref() != b"w:tr" {
+                        return false;
+                    }
+                    seen = true;
+                } else if !matches!(
+                    name.as_ref(),
+                    b"w:trPr"
+                        | b"w:tc"
+                        | b"w:tcPr"
+                        | b"w:tcW"
+                        | b"w:gridSpan"
+                        | b"w:p"
+                        | b"w:pPr"
+                        | b"w:rPr"
+                        | b"w:r"
+                        | b"w:t"
+                        | b"w:trHeight"
+                        | b"w:cantSplit"
+                        | b"w:tblHeader"
+                        | b"w:pStyle"
+                        | b"w:rStyle"
+                        | b"w:jc"
+                        | b"w:spacing"
+                        | b"w:ind"
+                        | b"w:b"
+                        | b"w:i"
+                        | b"w:sz"
+                        | b"w:szCs"
+                        | b"w:rFonts"
+                        | b"w:color"
+                        | b"w:lang"
+                        | b"w:shd"
+                        | b"w:vAlign"
+                ) {
+                    return false;
+                }
+                if !element.attributes().all(|attribute| {
+                    attribute.is_ok_and(|attribute| {
+                        let name = attribute.key.as_ref();
+                        name.starts_with(b"w:") || name == b"xml:space"
+                    })
+                }) {
+                    return false;
+                }
+                if !empty {
+                    let Some(next) = depth.checked_add(1) else {
+                        return false;
+                    };
+                    depth = next;
+                }
+            }
+            Event::Text(_) | Event::GeneralRef(_) if depth > 0 => {}
+            Event::End(_) if depth > 0 => depth -= 1,
+            Event::Eof => return seen && depth == 0,
+            _ => return false,
+        }
+    }
+}
+
+struct OpenedTableExtent {
+    slot: usize,
+    input: std::ops::Range<usize>,
+    owner: LexicalOwner,
+}
+
+impl OpenedOrdinaryTableExtents {
+    /// Return the table and Body content ranges in this exact opening source.
+    /// The Body range ends before a terminal section or its closing tag.
+    pub fn table_for(
+        &self,
+        source: &std::sync::Arc<Vec<u8>>,
+        slot: usize,
+        owner: &std::sync::Arc<BodyContent>,
+    ) -> Option<PhysicalBodyTableExtent> {
+        if !std::ptr::eq(self.source.as_ptr(), std::sync::Arc::as_ptr(source)) {
+            return None;
+        }
+        let at = self.rows.binary_search_by_key(&slot, |row| row.slot).ok()?;
+        let row = &self.rows[at];
+        std::ptr::eq(row.owner.as_ptr(), std::sync::Arc::as_ptr(owner)).then(|| {
+            PhysicalBodyTableExtent {
+                table: row.input.clone(),
+                body: self.body.clone(),
+                children: self.children.clone(),
+            }
+        })
+    }
+}
+
+struct PhysicalBodyTableRead {
+    origin: usize,
+    open_end: usize,
+    end: Option<usize>,
+    section: Option<u64>,
+    children: Option<std::ops::Range<usize>>,
+    rows: Vec<OpenedTableExtent>,
+    declined: bool,
+}
+
+impl PhysicalBodyTableRead {
+    fn position(&self, position: u64) -> Option<usize> {
+        self.origin.checked_add(usize::try_from(position).ok()?)
+    }
+
+    fn observe_child(
+        &mut self,
+        start: u64,
+        end: u64,
+        slot: usize,
+        owner: &std::sync::Arc<BodyContent>,
+    ) {
+        if self.declined || self.section.is_some() {
+            self.declined = true;
+            return;
+        }
+        let Some((start, end)) = self.position(start).zip(self.position(end)) else {
+            self.declined = true;
+            return;
+        };
+        if self.open_end > start
+            || start >= end
+            || self
+                .children
+                .as_ref()
+                .is_some_and(|children| children.end > start)
+        {
+            self.declined = true;
+            return;
+        }
+        self.children.get_or_insert(start..end).end = end;
+        if matches!(owner.as_ref(), BodyContent::Table(_)) {
+            if self.rows.try_reserve(1).is_err() {
+                self.declined = true;
+                return;
+            }
+            self.rows.push(OpenedTableExtent {
+                slot,
+                input: start..end,
+                owner: std::sync::Arc::downgrade(owner),
+            });
+        }
+    }
+
+    fn finish(self, source: &std::sync::Arc<Vec<u8>>) -> Option<OpenedOrdinaryTableExtents> {
+        let end = self.end?;
+        let children = self.children?;
+        if self.declined || self.rows.is_empty() || children.end > end || end > source.len() {
+            return None;
+        }
+        Some(OpenedOrdinaryTableExtents {
+            source: std::sync::Arc::downgrade(source),
+            body: self.open_end..end,
+            children,
+            rows: self.rows,
+        })
+    }
+}
+
+struct CompletedOpenParagraph {
+    slot: usize,
+    input: LexicalRange,
+    owner: LexicalOwner,
+    drawing: Option<OpenedDrawingParagraph>,
+}
+
+#[derive(Clone, Copy)]
+struct OpenedDrawingParagraph {
+    namespace_work: usize,
+    closing_offset: usize,
+}
+
+#[derive(Clone, Copy)]
+struct OrdinaryParagraphReadPlan<'a> {
+    current: &'a std::sync::Arc<Vec<u8>>,
+    previous: Option<OrdinaryParagraphOffer<'a>>,
+    with_namespace_roots: bool,
+    table_extents: Option<&'a std::cell::RefCell<Option<PhysicalBodyTableRead>>>,
+}
+
+#[derive(Clone, Copy)]
+struct OrdinaryParagraphOffer<'a> {
+    bytes: &'a [u8],
+    read: &'a OpenedOrdinaryParagraphs,
+    live: &'a [std::sync::Arc<BodyContent>],
+    roots: Option<&'a ParagraphSourceRoots>,
+}
+
+#[doc(hidden)]
+pub fn ordinary_reusable_text_paragraph(item: &BodyContent) -> bool {
+    use crate::text::{CT_R, RunContent};
+
+    let BodyContent::Paragraph(paragraph) = item else {
+        return false;
+    };
+    paragraph.properties.is_none()
+        && paragraph.hyperlinks.is_empty()
+        && paragraph.comment_ranges.is_empty()
+        && paragraph.bookmark_markers.is_empty()
+        && paragraph.content_controls.is_empty()
+        && paragraph.revisions.is_empty()
+        && paragraph.equations.is_empty()
+        && paragraph
+            .extra_xml
+            .iter()
+            .all(|(position, raw)| CT_P::raw_is_root_attributes(*position, raw))
+        && paragraph.runs.iter().all(|run| {
+            run.properties.is_none()
+                && run.alt_drawings.is_empty()
+                && run.extra_xml.len() == run.extra_xml_positions.len()
+                && run
+                    .extra_xml_positions
+                    .iter()
+                    .zip(&run.extra_xml)
+                    .all(|(position, raw)| {
+                        CT_R::raw_child_is_root_attributes(*position)
+                            && is_root_attribute_record(raw)
+                    })
+                && run
+                    .content
+                    .iter()
+                    .all(|content| matches!(content, RunContent::Text(_)))
+        })
+}
+
+fn ordinary_retained_drawing_paragraph(paragraph: &CT_P) -> bool {
+    paragraph.properties.is_none()
+        && paragraph.hyperlinks.is_empty()
+        && paragraph.comment_ranges.is_empty()
+        && paragraph.bookmark_markers.is_empty()
+        && paragraph.content_controls.is_empty()
+        && paragraph.revisions.is_empty()
+        && paragraph.equations.is_empty()
+        && paragraph
+            .extra_xml
+            .iter()
+            .all(|(position, raw)| CT_P::raw_is_root_attributes(*position, raw))
+        && paragraph
+            .runs
+            .iter()
+            .any(|run| !run.alt_drawings.is_empty())
+        && paragraph.runs.iter().all(|run| {
+            run.content.iter().all(|content| {
+                matches!(
+                    content,
+                    crate::text::RunContent::Text(_)
+                        | crate::text::RunContent::Tab
+                        | crate::text::RunContent::Break(_)
+                )
+            })
+        })
+}
+
+/// Numerical observations from a completed ordinary Main document read.
+#[doc(hidden)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct OrdinarySourceAdmissionWork {
+    /// Original capture demand measured before constructing the model.
+    pub capture_baseline: usize,
+    /// Namespace bytes that the actual constructor admitted.
+    pub namespace_spent: usize,
+    /// The capture allowance's contribution from retained source facts.
+    pub allowance_excluding_input: usize,
+    /// Weighted copy visits from ordinary source admission.
+    pub weighted_copy_nodes: usize,
+    /// Weighted copy bytes from ordinary source admission.
+    pub weighted_copy_bytes: usize,
+}
+
+/// A completed ordinary Main read tied to the live input allocation.
+#[doc(hidden)]
+pub struct CompletedOrdinarySourceAdmission {
+    source: std::sync::Weak<Vec<u8>>,
+    work: OrdinarySourceAdmissionWork,
+}
+
+impl CompletedOrdinarySourceAdmission {
+    /// Borrow the observation for the exact input. Equal independent bytes
+    /// do not carry this read's evidence.
+    pub fn work_for(
+        &self,
+        source: &std::sync::Arc<Vec<u8>>,
+    ) -> Option<OrdinarySourceAdmissionWork> {
+        self.source
+            .upgrade()
+            .filter(|proved| std::sync::Arc::ptr_eq(proved, source))
+            .map(|_| self.work)
+    }
+}
+
 pub(crate) struct OrdinaryBodyRead<'a> {
     input: &'a [u8],
     mode: OrdinaryBodyReadMode<'a>,
+    paragraphs: Option<OrdinaryParagraphReadPlan<'a>>,
+    admission: Option<&'a std::cell::Cell<Option<OrdinarySourceAdmissionWork>>>,
     observed: std::cell::RefCell<OrdinaryBodyReadState>,
 }
 
@@ -23373,6 +25000,10 @@ struct OrdinaryBodyReadState {
     child: Vec<(OrdinaryLexicalRole, usize)>,
     path: Option<OrdinaryReadPath>,
     failed: bool,
+    paragraph_frame_end: Option<usize>,
+    reuse_paragraph_frame: bool,
+    reused_drawing_paragraph: bool,
+    paragraphs: Vec<CompletedOpenParagraph>,
 }
 
 #[derive(Clone, Copy, Default)]
@@ -23397,7 +25028,12 @@ fn unavailable_ordinary_body_observation() -> OxmlError {
 }
 
 impl<'a> OrdinaryBodyRead<'a> {
-    fn new(input: &'a [u8], mode: OrdinaryBodyReadMode<'a>) -> Self {
+    fn new(
+        input: &'a [u8],
+        mode: OrdinaryBodyReadMode<'a>,
+        paragraphs: Option<OrdinaryParagraphReadPlan<'a>>,
+        admission: Option<&'a std::cell::Cell<Option<OrdinarySourceAdmissionWork>>>,
+    ) -> Self {
         let failed = match mode {
             OrdinaryBodyReadMode::Open => false,
             OrdinaryBodyReadMode::ConfirmCopied(ranges) => {
@@ -23407,6 +25043,8 @@ impl<'a> OrdinaryBodyRead<'a> {
         Self {
             input,
             mode,
+            paragraphs,
+            admission,
             observed: std::cell::RefCell::new(OrdinaryBodyReadState {
                 failed,
                 ..Default::default()
@@ -23418,19 +25056,113 @@ impl<'a> OrdinaryBodyRead<'a> {
         let mut state = self.observed.borrow_mut();
         state.child.clear();
         state.path = None;
+        state.reused_drawing_paragraph = false;
     }
 
+    fn open_paragraph_frame(&self, reader: &Reader<&[u8]>) {
+        if self.paragraphs.is_some()
+            && let Some(origin) =
+                reader_input_origin(self.input, CursorReadPosition::from_slice(reader))
+            && let Ok(position) = usize::try_from(reader.buffer_position())
+            && let Some(end) = origin.checked_add(position)
+        {
+            let mut state = self.observed.borrow_mut();
+            state.paragraph_frame_end = Some(end);
+            state.reuse_paragraph_frame = self
+                .paragraphs
+                .and_then(|plan| plan.previous)
+                .is_some_and(|previous| {
+                    self.input.get(..end).is_some_and(|opening| {
+                        previous.bytes.get(..previous.read.frame_end) == Some(opening)
+                    })
+                });
+        }
+    }
+
+    fn reuse_paragraph(
+        &self,
+        reader: &mut Reader<&[u8]>,
+        slot: usize,
+        start: u64,
+        name: quick_xml::name::QName<'_>,
+        namespace: Option<&NamespaceReadCapture<'_>>,
+    ) -> Option<(std::sync::Arc<BodyContent>, Option<OpenedDrawingParagraph>)> {
+        let previous = self.paragraphs?.previous?;
+        if !self.observed.borrow().reuse_paragraph_frame {
+            return None;
+        }
+        let row = previous
+            .read
+            .rows
+            .binary_search_by_key(&slot, |row| row.slot)
+            .ok()?;
+        let row = &previous.read.rows[row];
+        let origin = reader_input_origin(self.input, CursorReadPosition::from_slice(reader))?;
+        let start = origin.checked_add(usize::try_from(start).ok()?)?;
+        let end = start.checked_add(row.input.len())?;
+        if self.input.get(start..end)? != previous.bytes.get(row.input.clone())? {
+            return None;
+        }
+        let owner = row.owner.upgrade()?;
+        if !std::sync::Arc::ptr_eq(&owner, previous.live.get(slot)?) {
+            return None;
+        }
+        // Keep the ordinary cursor untouched until the trial reaches the
+        // closing end. The current whole admission already read these bytes.
+        let mut trial = reader.clone();
+        if let Some(drawing) = row.drawing {
+            let close = start.checked_add(drawing.closing_offset)?;
+            let current = origin.checked_add(usize::try_from(trial.buffer_position()).ok()?)?;
+            let advance = close.checked_sub(current)?;
+            if close >= end || advance > trial.get_ref().len() {
+                return None;
+            }
+            // The reader has processed the same outer Start. The earlier
+            // ordinary read reached this exact End within the same bytes.
+            std::io::BufRead::consume(&mut trial.stream(), advance);
+            if !matches!(trial.read_event().ok()?, Event::End(end) if end.name() == name) {
+                return None;
+            }
+        } else {
+            trial.read_to_end(name).ok()?;
+        }
+        let reached = origin.checked_add(usize::try_from(trial.buffer_position()).ok()?)?;
+        if reached != end {
+            return None;
+        }
+        match (namespace, row.drawing) {
+            (None, None) => {}
+            (Some(namespace), Some(_)) if row.input == (start..end) => {
+                let roots = previous.roots?;
+                let group = roots
+                    .1
+                    .binary_search_by_key(&slot, |(index, _)| *index)
+                    .ok()?;
+                let [root] = roots.0.get(roots.1[group].1.clone())? else {
+                    return None;
+                };
+                namespace.install_unchanged_direct_root(slot, &owner, &row.input, root)?;
+                self.observed.borrow_mut().reused_drawing_paragraph = true;
+            }
+            _ => return None,
+        }
+        *reader = trial;
+        Some((owner, row.drawing))
+    }
+
+    #[allow(clippy::too_many_arguments)]
     fn finish_child(
         &self,
         reader: &Reader<&[u8]>,
         start: u64,
         slot: usize,
-        next: usize,
+        content: &[std::sync::Arc<BodyContent>],
         section: Option<(usize, usize, SectionReferenceOrder)>,
         original_empty_bookmark: bool,
+        drawing: Option<OpenedDrawingParagraph>,
     ) {
         let mut state = self.observed.borrow_mut();
-        if state.failed || next != slot + 1 {
+        if state.failed || content.len() != slot + 1 {
             return;
         }
         let Some(origin) = reader_input_origin(self.input, CursorReadPosition::from_slice(reader))
@@ -23445,6 +25177,34 @@ impl<'a> OrdinaryBodyRead<'a> {
                     .filter(|(body, _, _)| *body == slot)
                     .map(|(_, paragraph, order)| (paragraph, order));
                 if state.child.is_empty() && section.is_none() && !original_empty_bookmark {
+                    let available = self.paragraphs.is_some_and(|plan| {
+                        if plan.with_namespace_roots {
+                            drawing.is_some()
+                                && (state.reused_drawing_paragraph
+                                    || self.input.get(input.clone()).is_some_and(|bytes| {
+                                        std::str::from_utf8(bytes).is_ok_and(|text| {
+                                            ["fldChar", "fldSimple", "instrText", "<?", "<!"]
+                                                .into_iter()
+                                                .all(|kind| !text.contains(kind))
+                                        })
+                                    }))
+                        } else {
+                            ordinary_reusable_text_paragraph(&content[slot])
+                        }
+                    });
+                    if state.paragraph_frame_end.is_some() && available {
+                        if state.paragraphs.try_reserve(1).is_ok() {
+                            state.paragraphs.push(CompletedOpenParagraph {
+                                slot,
+                                input,
+                                owner: std::sync::Arc::downgrade(&content[slot]),
+                                drawing,
+                            });
+                        } else {
+                            state.paragraph_frame_end = None;
+                            state.paragraphs.clear();
+                        }
+                    }
                     return;
                 }
                 if state.opened.try_reserve(1).is_err() {
@@ -23477,7 +25237,11 @@ impl<'a> OrdinaryBodyRead<'a> {
         }
     }
 
-    fn finish(self, model: &CT_Document) -> Result<OrdinaryBodyReadReceipt> {
+    fn finish(
+        self,
+        model: &CT_Document,
+        paragraphs: Option<&mut Option<OpenedOrdinaryParagraphs>>,
+    ) -> Result<OrdinaryBodyReadReceipt> {
         let mut state = self.observed.into_inner();
         if state.failed {
             return Err(unavailable_ordinary_body_observation());
@@ -23494,6 +25258,16 @@ impl<'a> OrdinaryBodyRead<'a> {
             OrdinaryBodyReadMode::Open => {
                 for child in &mut state.opened {
                     child.owner = bind(child.slot)?;
+                }
+                if let (Some(out), Some(plan), Some(frame_end)) =
+                    (paragraphs, self.paragraphs, state.paragraph_frame_end)
+                    && !state.paragraphs.is_empty()
+                {
+                    *out = Some(OpenedOrdinaryParagraphs {
+                        source: std::sync::Arc::downgrade(plan.current),
+                        frame_end,
+                        rows: state.paragraphs,
+                    });
                 }
                 Ok(OrdinaryBodyReadReceipt::Opened(state.opened))
             }
@@ -23585,6 +25359,7 @@ impl Drop for OrdinaryParagraphRead<'_, '_> {
 #[cfg(test)]
 thread_local! {
     static FX394_LEXICAL_ROLE_VISITS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+    static FX394_REOPENED_DRAWING_WORK: std::cell::Cell<Option<usize>> = const { std::cell::Cell::new(None) };
 }
 
 impl<'input> OrdinaryParagraphRead<'_, 'input> {
@@ -24370,8 +26145,7 @@ impl<S: NamespacePartitionChild> OrdinaryBodyPart<S> {
         if self.writer_tail.is_none()
             || self.copied.is_none()
             || self.evidence.is_none()
-            || !opened.original_empty_bookmark
-            || opened.has_typed_writer_roles()
+            || !opened.is_empty_bookmark()
             || !placements.map_or_else(
                 || opened.slot == self.next_slot && opened.owns(current),
                 |placed| placed.permits_copy(opened.slot, self.next_slot, &opened.owner, current),
@@ -25281,6 +27055,9 @@ fn read_closed_body_child(
                 capture,
                 false,
                 OrdinaryBodyReadMode::ConfirmCopied(&expected),
+                None,
+                None,
+                None,
             )
             .ok()?;
             let accepted = parsed.body.content.first().is_some_and(|owner| {
@@ -25630,6 +27407,16 @@ impl OrdinaryRebuiltReceipts {
         self,
         selected: &std::sync::Arc<Vec<u8>>,
     ) -> Option<PreparedOrdinaryRebuiltEdits> {
+        self.prepare_with_drawing(selected, None)
+    }
+
+    /// Qualify one previously opened drawing only within the accepted setter partition.
+    #[doc(hidden)]
+    pub fn prepare_with_drawing(
+        self,
+        selected: &std::sync::Arc<Vec<u8>>,
+        previous: Option<&std::sync::Arc<OpenedOrdinaryParagraphs>>,
+    ) -> Option<PreparedOrdinaryRebuiltEdits> {
         if self.selected.as_ptr() != std::sync::Arc::as_ptr(selected)
             || std::sync::Arc::weak_count(selected) != 1
         {
@@ -25647,9 +27434,27 @@ impl OrdinaryRebuiltReceipts {
             let range = edits.envelope(&image.written)?;
             changed.push((image.slot, range));
         }
+        let drawing = previous.and_then(|previous| {
+            let [row] = previous.rows.as_slice() else {
+                return None;
+            };
+            row.drawing?;
+            let copied = &self.copied.get(row.slot)?.range;
+            if copied.is_empty()
+                || changed.iter().any(|(slot, _)| *slot == row.slot)
+                || copied != &row.input
+                || edits.unchanged(copied).as_ref() != Some(copied)
+            {
+                return None;
+            }
+            // A nonempty retained range exists only for the actual unedited
+            // child whose installed owner and source frame were confirmed.
+            Some((row.slot, std::sync::Arc::downgrade(previous)))
+        });
         Some(PreparedOrdinaryRebuiltEdits {
             selected: std::sync::Arc::downgrade(selected),
             model: self.model,
+            drawing,
             changed,
             edits,
         })
@@ -25658,6 +27463,7 @@ impl OrdinaryRebuiltReceipts {
 
 #[doc(hidden)]
 pub struct PreparedOrdinaryRebuiltEdits {
+    drawing: Option<(usize, std::sync::Weak<OpenedOrdinaryParagraphs>)>,
     selected: std::sync::Weak<Vec<u8>>,
     model: std::sync::Weak<CT_Document>,
     changed: Vec<(usize, LexicalRange)>,
@@ -25677,25 +27483,85 @@ impl PreparedOrdinaryRebuiltEdits {
         selected: &mut std::sync::Arc<Vec<u8>>,
         model: &mut std::sync::Arc<CT_Document>,
     ) -> bool {
+        self.apply_with_drawing(selected, model).0
+    }
+
+    /// Bind the unchanged current child and selected Main only after genuine correction.
+    #[doc(hidden)]
+    pub fn apply_with_drawing(
+        self,
+        selected: &mut std::sync::Arc<Vec<u8>>,
+        model: &mut std::sync::Arc<CT_Document>,
+    ) -> (bool, Option<RebuiltDrawingRead>) {
         if self.selected.as_ptr() != std::sync::Arc::as_ptr(selected)
             || self.model.as_ptr() != std::sync::Arc::as_ptr(model)
         {
-            return false;
+            return (false, None);
         }
         drop(self.selected);
         drop(self.model);
-        let (Some(selected), Some(model)) = (
+        let (Some(bytes), Some(current)) = (
             std::sync::Arc::get_mut(selected),
             std::sync::Arc::get_mut(model),
         ) else {
-            return false;
+            return (false, None);
         };
-        let Some(carriers) = self.edits.prepare_model(selected, model) else {
-            return false;
+        let Some(carriers) = self.edits.prepare_model(bytes, current) else {
+            return (false, None);
         };
-        OrdinaryBodyEdits::apply_model(model, &carriers);
-        self.edits.apply(selected);
-        true
+        OrdinaryBodyEdits::apply_model(current, &carriers);
+        self.edits.apply(bytes);
+        let accepted = self.drawing.and_then(|(slot, previous)| {
+            Some(RebuiltDrawingRead {
+                previous,
+                selected: std::sync::Arc::downgrade(selected),
+                owner: std::sync::Arc::downgrade(model.body.content.get(slot)?),
+            })
+        });
+        (true, accepted)
+    }
+}
+
+/// Permission to offer the same prior ordinary drawing at its actual successor read.
+#[doc(hidden)]
+#[derive(Clone)]
+pub struct RebuiltDrawingRead {
+    previous: std::sync::Weak<OpenedOrdinaryParagraphs>,
+    selected: std::sync::Weak<Vec<u8>>,
+    owner: LexicalOwner,
+}
+
+impl RebuiltDrawingRead {
+    /// Run the ordinary whole admission and root-aware read. Its single prior
+    /// row still checks the actual frame, source range, owner, root and charge.
+    #[doc(hidden)]
+    pub fn read_current(
+        &self,
+        part: &std::sync::Arc<Vec<u8>>,
+        previous: &std::sync::Arc<OpenedOrdinaryParagraphs>,
+        staged: &[std::sync::Arc<BodyContent>],
+        opening: &[std::sync::Arc<BodyContent>],
+        roots: &ParagraphSourceRoots,
+    ) -> Option<Result<OrdinaryTableOpenState>> {
+        let [row] = previous.rows.as_slice() else {
+            return None;
+        };
+        row.drawing?;
+        let old = opening.get(row.slot)?;
+        if self.previous.as_ptr() != std::sync::Arc::as_ptr(previous)
+            || self.selected.as_ptr() != std::sync::Arc::as_ptr(part)
+            || self.owner.as_ptr() != std::sync::Arc::as_ptr(staged.get(row.slot)?)
+            || row.owner.as_ptr() != std::sync::Arc::as_ptr(old)
+        {
+            return None;
+        }
+        Some(CT_Document::read_ordinary_open_table_state(
+            part,
+            Some((previous, opening, Some(roots))),
+            true,
+            false,
+            None,
+        ))
     }
 }
 
@@ -34283,6 +36149,7 @@ impl CT_Body {
             None,
             None,
             None,
+            None,
         )
     }
 
@@ -34298,6 +36165,7 @@ impl CT_Body {
         mut reference_order: Option<&mut Option<(usize, usize, SectionReferenceOrder)>>,
         tab_positions: Option<&crate::borders::TabPositionFacts>,
         mut tab_position_output: Option<&mut crate::borders::TabPositionFacts>,
+        mut table_extents: Option<&mut PhysicalBodyTableRead>,
     ) -> Result<Self> {
         let capture = context.as_ref().and_then(|context| context.capture);
         let mut pending_reads = Vec::new();
@@ -34320,6 +36188,9 @@ impl CT_Body {
         };
         let mut sect_pr = None;
         let mut buf = Vec::new();
+        if let Some(lexical) = context.as_ref().and_then(|context| context.body_lexicals) {
+            lexical.open_paragraph_frame(reader);
+        }
 
         loop {
             let event_start = reader.buffer_position();
@@ -34337,11 +36208,50 @@ impl CT_Body {
             let mut original_empty_bookmark = false;
             let namespace = context.as_ref().and_then(|context| context.namespace_read);
             let root_start = namespace.map(NamespaceReadCapture::root_count);
+            let mut drawing = None;
             match reader.read_event_into(&mut buf) {
                 Ok(Event::Start(ref e)) => {
                     let name = e.name();
                     let prefixes = word_prefixes_at(e, word_prefixes, None)?;
-                    if is_word_element(name.as_ref(), b"p", &prefixes) {
+                    let paragraph = is_word_element(name.as_ref(), b"p", &prefixes);
+                    if paragraph
+                        && ordinary.is_none()
+                        && read_output.is_none()
+                        && tab_positions.is_none()
+                        && tab_position_output.is_none()
+                        && let Some((cached, previous_drawing)) = lexical.and_then(|lexical| {
+                            lexical.reuse_paragraph(
+                                reader,
+                                original_slot,
+                                event_start,
+                                name,
+                                namespace,
+                            )
+                        })
+                    {
+                        if let Some(capture) = capture {
+                            #[cfg(test)]
+                            let before = capture.namespace_spent();
+                            capture.admit_namespace(
+                                previous_drawing.map_or(0, |read| read.namespace_work),
+                            )?;
+                            #[cfg(test)]
+                            if previous_drawing.is_some() {
+                                FX394_REOPENED_DRAWING_WORK.set(
+                                    before
+                                        .zip(capture.namespace_spent())
+                                        .and_then(|(before, after)| after.checked_sub(before)),
+                                );
+                            }
+                        }
+                        drawing = previous_drawing;
+                        content.push(cached);
+                    } else if paragraph {
+                        let namespace_before = lexical
+                            .and_then(|lexical| lexical.paragraphs)
+                            .filter(|plan| plan.with_namespace_roots)
+                            .and(capture)
+                            .and_then(ParseCaptureWork::namespace_spent);
                         let mut properties = Vec::new();
                         let mut extras = Vec::new();
                         let mut texts = Vec::new();
@@ -34365,9 +36275,11 @@ impl CT_Body {
                                 form_names: names.as_mut(),
                                 tab_positions,
                                 tab_position_output: tab_position_output.as_deref_mut(),
-                                delimiters: namespace
-                                    .is_some_and(NamespaceReadCapture::wants_ordinary_delimiters)
-                                    .then_some(&mut delimiters),
+                                delimiters: (namespace_before.is_some()
+                                    || namespace.is_some_and(
+                                        NamespaceReadCapture::wants_ordinary_delimiters,
+                                    ))
+                                .then_some(&mut delimiters),
                                 ordinary: ordinary.as_ref().map(|_| &mut properties),
                                 extra_maps: read_output.as_ref().map(|_| &mut extras),
                                 text_facts: read_output.as_ref().map(|_| &mut texts),
@@ -34422,7 +36334,24 @@ impl CT_Body {
                             );
                             capture.complete_item(first, content.len());
                         }
-                        content.push(BodyContent::Paragraph(Box::new(paragraph)));
+                        if let Some(before) = namespace_before
+                            && ordinary_retained_drawing_paragraph(&paragraph)
+                            && let Some((_, close)) = delimiters
+                            && let Some(closing_offset) = close
+                                .checked_sub(event_start)
+                                .and_then(|offset| usize::try_from(offset).ok())
+                            && let Some(namespace_work) = capture
+                                .and_then(ParseCaptureWork::namespace_spent)
+                                .and_then(|after| after.checked_sub(before))
+                        {
+                            drawing = Some(OpenedDrawingParagraph {
+                                namespace_work,
+                                closing_offset,
+                            });
+                        }
+                        content.push(std::sync::Arc::new(BodyContent::Paragraph(Box::new(
+                            paragraph,
+                        ))));
                         pending_ordinary.extend(properties);
                     } else if is_word_element(name.as_ref(), b"tbl", &prefixes) {
                         let local_bindings = local_namespace_overrides(e, word_prefixes)?;
@@ -34455,7 +36384,7 @@ impl CT_Body {
                         if let (Some(capture), Some(first)) = (namespace, root_start) {
                             capture.complete_item(first, content.len());
                         }
-                        content.push(BodyContent::Table(Box::new(table)));
+                        content.push(std::sync::Arc::new(BodyContent::Table(Box::new(table))));
                     } else if is_word_element(name.as_ref(), b"sdt", &prefixes) {
                         let mut birth = Ok(None);
                         let cursor = context
@@ -34533,12 +36462,17 @@ impl CT_Body {
                                 parent.accept(child, None);
                                 parent.complete_item(first, content.len());
                             }
-                            content.push(BodyContent::ContentControl(Box::new(sdt)));
+                            content.push(std::sync::Arc::new(BodyContent::ContentControl(
+                                Box::new(sdt),
+                            )));
                         } else {
-                            content.push(BodyContent::RawXml(Box::new(raw)));
+                            content.push(std::sync::Arc::new(BodyContent::RawXml(Box::new(raw))));
                         }
                     } else if is_word_element(name.as_ref(), b"sectPr", &prefixes) {
                         if sect_pr.is_none() {
+                            if let Some(extents) = &mut table_extents {
+                                extents.section = Some(event_start);
+                            }
                             let local_bindings = local_namespace_overrides(e, &[])?;
                             let inherited_bindings = merged_owner_bindings(
                                 &namespace_bindings(word_prefixes),
@@ -34555,16 +36489,18 @@ impl CT_Body {
                                     None,
                                 )?);
                         } else {
-                            content.push(raw_section(capture_element(reader, e)?)?);
+                            content.push(std::sync::Arc::new(raw_section(capture_element(
+                                reader, e,
+                            )?)?));
                         }
                     } else {
                         // Capture unknown elements as raw XML
-                        content.push(BodyContent::RawXml(Box::new(
+                        content.push(std::sync::Arc::new(BodyContent::RawXml(Box::new(
                             crate::text::raw_with_external_bindings(
                                 &capture_element(reader, e)?,
                                 owner_bindings,
                             )?,
-                        )));
+                        ))));
                     }
                 }
                 Ok(Event::Empty(ref e)) => {
@@ -34576,14 +36512,20 @@ impl CT_Body {
                             capture.paragraph(reader, event_start, true, None, &paragraph, None);
                             capture.complete_item(first, content.len());
                         }
-                        content.push(BodyContent::Paragraph(Box::new(paragraph)));
+                        content.push(std::sync::Arc::new(BodyContent::Paragraph(Box::new(
+                            paragraph,
+                        ))));
                     } else if is_word_element(name.as_ref(), b"tbl", &prefixes) {
-                        content.push(BodyContent::Table(Box::default()));
+                        content.push(std::sync::Arc::new(BodyContent::Table(Box::default())));
                     } else if is_word_element(name.as_ref(), b"sectPr", &prefixes) {
                         if sect_pr.is_none() {
+                            if let Some(extents) = &mut table_extents {
+                                extents.section = Some(event_start);
+                            }
                             sect_pr = Some(CT_SectPr::from_empty_root(e, &prefixes)?);
                         } else {
-                            content.push(raw_section(capture_empty_element(e)?)?);
+                            content
+                                .push(std::sync::Arc::new(raw_section(capture_empty_element(e)?)?));
                         }
                     } else {
                         let raw = crate::text::raw_with_external_bindings(
@@ -34593,12 +36535,15 @@ impl CT_Body {
                         original_empty_bookmark =
                             is_word_element(name.as_ref(), b"bookmarkStart", &prefixes)
                                 || is_word_element(name.as_ref(), b"bookmarkEnd", &prefixes);
-                        content.push(BodyContent::RawXml(Box::new(raw)));
+                        content.push(std::sync::Arc::new(BodyContent::RawXml(Box::new(raw))));
                     }
                 }
                 Ok(Event::End(ref e))
                     if is_word_element(e.name().as_ref(), end_local_name, word_prefixes) =>
                 {
+                    if let Some(extents) = &mut table_extents {
+                        extents.end = extents.position(extents.section.unwrap_or(event_start));
+                    }
                     break;
                 }
                 Ok(Event::Eof) => {
@@ -34608,14 +36553,20 @@ impl CT_Body {
                 Err(e) => return Err(e.into()),
                 _ => {}
             }
+            if let Some(extents) = &mut table_extents
+                && let Some(item) = content.get(original_slot)
+            {
+                extents.observe_child(event_start, reader.buffer_position(), original_slot, item);
+            }
             if let Some(lexical) = lexical {
                 lexical.finish_child(
                     reader,
                     event_start,
                     original_slot,
-                    content.len(),
+                    &content,
                     reference_order.as_deref().and_then(|order| *order),
                     original_empty_bookmark,
+                    drawing,
                 );
             }
             buf.clear();
@@ -34630,21 +36581,14 @@ impl CT_Body {
         if let Some(output) = read_output.as_mut() {
             output.body = pending_reads;
         }
+        if let Some(capture) = context.as_ref().and_then(|context| context.namespace_read) {
+            for (index, item) in content.iter().enumerate() {
+                capture.bind(index, item);
+            }
+        }
         Ok(CT_Body {
             root_attributes: None,
-            content: content
-                .into_iter()
-                .enumerate()
-                .map(|(index, item)| {
-                    let item = std::sync::Arc::new(item);
-                    if let Some(capture) =
-                        context.as_ref().and_then(|context| context.namespace_read)
-                    {
-                        capture.bind(index, &item);
-                    }
-                    item
-                })
-                .collect(),
+            content,
             sect_pr,
         })
     }
@@ -34683,7 +36627,7 @@ impl CT_Body {
     pub(crate) fn write_marked<W: std::io::Write>(
         &self,
         writer: &mut Writer<W>,
-        mode: PartWrite,
+        mode: PartWrite<'_>,
         mark: &mut dyn FnMut(&Writer<W>),
         work: Option<&mut crate::text::WordOperationWork>,
         parent: Option<&crate::text::EmittedBindingSnapshot>,
@@ -34761,7 +36705,7 @@ impl CT_Body {
     pub(crate) fn write_contents_marked<W: std::io::Write>(
         &self,
         writer: &mut Writer<W>,
-        mode: PartWrite,
+        mode: PartWrite<'_>,
         mark: &mut dyn FnMut(&Writer<W>),
         work: Option<&mut crate::text::WordOperationWork>,
         context: &crate::text::BodyPublicationContext<'_>,
@@ -34773,7 +36717,7 @@ impl CT_Body {
     fn write_contents_marked_admitted<W: std::io::Write>(
         &self,
         writer: &mut Writer<W>,
-        mode: PartWrite,
+        mode: PartWrite<'_>,
         mark: &mut dyn FnMut(&Writer<W>),
         mut work: Option<&mut crate::text::WordOperationWork>,
         context: &crate::text::BodyPublicationContext<'_>,
@@ -34782,15 +36726,35 @@ impl CT_Body {
         if let Some(capture) = context.capture {
             capture.admit_namespace(0)?;
         }
-        if mode == PartWrite::Whole {
-            for item in &self.content {
-                write_body_content(
-                    item.as_ref().into(),
-                    writer,
-                    work.as_deref_mut(),
-                    context,
-                    delivery,
-                )?;
+        if !mode.is_frame() {
+            for (slot, item) in self.content.iter().enumerate() {
+                if let PartWrite::RemovalSurvivors(previous) = mode
+                    && let Some(bytes) = previous.bytes_for(slot, item)
+                    && let Some(capture) = context.capture
+                {
+                    capture.admit_namespace(0)?;
+                    writer.get_mut().write_all(bytes)?;
+                    #[cfg(test)]
+                    REMOVAL_SURVIVOR_COPIES.set(REMOVAL_SURVIVOR_COPIES.get() + 1);
+                } else {
+                    let observed = matches!(mode, PartWrite::ObserveRemoval(_))
+                        .then(|| context.capture.and_then(ParseCaptureWork::namespace_spent))
+                        .flatten();
+                    write_body_content(
+                        item.as_ref().into(),
+                        writer,
+                        work.as_deref_mut(),
+                        context,
+                        delivery,
+                    )?;
+                    if let PartWrite::ObserveRemoval(children) = mode {
+                        children.borrow_mut().push(
+                            observed.is_some()
+                                && observed
+                                    == context.capture.and_then(ParseCaptureWork::namespace_spent),
+                        );
+                    }
+                }
                 mark(writer);
             }
         }
@@ -34808,10 +36772,18 @@ impl CT_Body {
 /// The two part serializations that exist today. `Whole` writes children and
 /// then the conditional `w14` declaration. `Frame` stops at the child
 /// boundary and leaves `w14` for the caller.
-#[derive(Clone, Copy, PartialEq, Eq)]
-pub(crate) enum PartWrite {
+#[derive(Clone, Copy)]
+pub(crate) enum PartWrite<'a> {
     Whole,
     Frame,
+    ObserveRemoval(&'a std::cell::RefCell<Vec<bool>>),
+    RemovalSurvivors(&'a RemovalSurvivors<'a>),
+}
+
+impl PartWrite<'_> {
+    fn is_frame(self) -> bool {
+        matches!(self, Self::Frame)
+    }
 }
 
 impl Default for CT_Body {
@@ -35202,6 +37174,9 @@ impl CT_Document {
             capture,
             true,
             OrdinaryBodyReadMode::ConfirmCopied(copied),
+            None,
+            None,
+            None,
         )?;
         let mut roots = roots.expect("requested original namespace result");
         if let Ok(OrdinaryBodyReadReceipt::Confirmed(rows)) = observed
@@ -35245,12 +37220,72 @@ impl CT_Document {
         Option<Result<ParagraphSourceRoots>>,
         Result<Vec<OpenedBodyLexicals>>,
     )> {
+        Self::read_ordinary_open_in(xml, reference_order, capture, want_namespace_roots, None)
+    }
+
+    /// Observe the actual capture and weighted admission of an ordinary Main
+    /// document read. This also accepts a Main frame with one closed child.
+    /// The result carries measurements, without source or publication authority.
+    #[doc(hidden)]
+    #[expect(
+        clippy::type_complexity,
+        reason = "The admission measurement joins the model and two original read results"
+    )]
+    pub fn read_ordinary_open_measuring_admission(
+        source: &std::sync::Arc<Vec<u8>>,
+        reference_order: Option<&mut Option<(usize, usize, SectionReferenceOrder)>>,
+        want_namespace_roots: bool,
+    ) -> Result<(
+        Self,
+        Option<Result<ParagraphSourceRoots>>,
+        Result<Vec<OpenedBodyLexicals>>,
+        Option<CompletedOrdinarySourceAdmission>,
+    )> {
+        let admission = std::cell::Cell::default();
+        let (model, roots, opened) = Self::read_ordinary_open_in(
+            source,
+            reference_order,
+            None,
+            want_namespace_roots,
+            Some(&admission),
+        )?;
+        let completed = if opened.is_ok() && roots.as_ref().is_none_or(Result::is_ok) {
+            admission
+                .get()
+                .map(|work| CompletedOrdinarySourceAdmission {
+                    source: std::sync::Arc::downgrade(source),
+                    work,
+                })
+        } else {
+            None
+        };
+        Ok((model, roots, opened, completed))
+    }
+
+    #[expect(
+        clippy::type_complexity,
+        reason = "Both public ordinary open routes return the same independent read results"
+    )]
+    fn read_ordinary_open_in(
+        xml: &[u8],
+        reference_order: Option<&mut Option<(usize, usize, SectionReferenceOrder)>>,
+        capture: Option<&ParseCaptureWork<'_>>,
+        want_namespace_roots: bool,
+        admission: Option<&std::cell::Cell<Option<OrdinarySourceAdmissionWork>>>,
+    ) -> Result<(
+        Self,
+        Option<Result<ParagraphSourceRoots>>,
+        Result<Vec<OpenedBodyLexicals>>,
+    )> {
         let (model, roots, observed) = Self::read_with_ordinary_body_observation(
             xml,
             reference_order,
             capture,
             want_namespace_roots,
             OrdinaryBodyReadMode::Open,
+            None,
+            admission,
+            None,
         )?;
         let opened = observed.and_then(|receipt| match receipt {
             OrdinaryBodyReadReceipt::Opened(children) => Ok(children),
@@ -35259,12 +37294,295 @@ impl CT_Document {
         Ok((model, roots, opened))
     }
 
+    /// Reopen an ordinary Body while offering its prior completed direct reads.
+    #[doc(hidden)]
+    #[allow(clippy::type_complexity)] // The model and its separate namespace and lexical observations.
+    pub fn read_ordinary_open_reusing_paragraphs(
+        source: &std::sync::Arc<Vec<u8>>,
+        reference_order: Option<&mut Option<(usize, usize, SectionReferenceOrder)>>,
+        previous: Option<(
+            &OpenedOrdinaryParagraphs,
+            &[std::sync::Arc<BodyContent>],
+            Option<&ParagraphSourceRoots>,
+        )>,
+        want_namespace_roots: bool,
+    ) -> Result<(
+        Self,
+        Option<Result<ParagraphSourceRoots>>,
+        Result<Vec<OpenedBodyLexicals>>,
+        Option<OpenedOrdinaryParagraphs>,
+    )> {
+        Self::read_ordinary_open_reusing_paragraphs_with_table_extents(
+            source,
+            reference_order,
+            previous,
+            want_namespace_roots,
+            None,
+        )
+    }
+
+    /// Open an ordinary Main part with an optional closed selected-table
+    /// splice. An unavailable bounded read keeps actual whole source admission.
+    #[doc(hidden)]
+    #[allow(clippy::type_complexity)]
+    pub fn read_ordinary_open_table_state(
+        source: &std::sync::Arc<Vec<u8>>,
+        previous: Option<(
+            &OpenedOrdinaryParagraphs,
+            &[std::sync::Arc<BodyContent>],
+            Option<&ParagraphSourceRoots>,
+        )>,
+        want_namespace_roots: bool,
+        retain_table_read: bool,
+        splice: Option<OrdinaryTableSpliceOffer<'_>>,
+    ) -> Result<OrdinaryTableOpenState> {
+        Self::read_ordinary_open_table_state_in(
+            source,
+            previous,
+            want_namespace_roots,
+            retain_table_read,
+            splice,
+            None,
+        )
+    }
+
+    /// Read the actual selected table under its unchanged ordinary Main
+    /// frame. The supplied range observes the real static producer.
+    #[doc(hidden)]
+    pub fn read_ordinary_open_framed_table_state(
+        source: &std::sync::Arc<Vec<u8>>,
+        table: std::ops::Range<usize>,
+    ) -> Result<OrdinaryTableOpenState> {
+        Self::read_ordinary_open_table_state_in(source, None, true, true, None, Some(table))
+    }
+
+    #[allow(clippy::type_complexity)]
+    fn read_ordinary_open_table_state_in(
+        source: &std::sync::Arc<Vec<u8>>,
+        previous: Option<(
+            &OpenedOrdinaryParagraphs,
+            &[std::sync::Arc<BodyContent>],
+            Option<&ParagraphSourceRoots>,
+        )>,
+        want_namespace_roots: bool,
+        retain_table_read: bool,
+        splice: Option<OrdinaryTableSpliceOffer<'_>>,
+        framed: Option<std::ops::Range<usize>>,
+    ) -> Result<OrdinaryTableOpenState> {
+        use std::sync::Arc;
+        #[cfg(debug_assertions)]
+        let observation = enter_word_part_parse(0, source.len());
+        let result = (|| {
+            if let Some(relocated) = splice.and_then(|offer| {
+                offer.relocate_without_whole_admission(source, want_namespace_roots)
+            }) {
+                return Ok(relocated.into_open_state());
+            }
+            let is_framed = framed.is_some();
+            let (value, observed) = if let Some(table) = framed {
+                admit_ordinary_table_source(source, table, true)?
+            } else {
+                (admit_word_source(source, &[], None, None)?, None)
+            };
+            let prepared = splice.and_then(|offer| {
+                let bound = offer
+                    .previous
+                    .namespace_spend_bound
+                    .checked_add(offer.selected.namespace_spend_bound)?;
+                if !value.fits_ordinary_namespace_bound(bound) {
+                    return None;
+                }
+                offer.relocate(
+                    source,
+                    want_namespace_roots,
+                    bound,
+                    OrdinaryTableRelocationAdmission::Whole(&value),
+                )
+            });
+            if let Some(relocated) = prepared {
+                return Ok(relocated.into_open_state());
+            }
+
+            let admitted = OrdinaryMainAdmission {
+                input: source,
+                value,
+            };
+            let mut reference_order = None;
+            let mut extents = None;
+            let measured = retain_table_read.then(std::cell::Cell::default);
+            let (model, roots, lexicals, paragraphs) =
+                Self::read_ordinary_open_reusing_paragraphs_with_table_extents_in(
+                    source,
+                    Some(&mut reference_order),
+                    previous,
+                    want_namespace_roots,
+                    Some(&mut extents),
+                    measured.as_ref(),
+                    Some(admitted),
+                )?;
+            let roots = roots.map(|rows| rows.map(Arc::new));
+            let lexicals = lexicals.map(Arc::new);
+            let paragraphs = paragraphs.map(Arc::new);
+            let extents = extents.map(Arc::new);
+            let completed = measured
+                .as_ref()
+                .and_then(std::cell::Cell::get)
+                .zip(extents.as_ref().filter(|extents| !extents.rows.is_empty()))
+                .and_then(|(work, extents)| {
+                    if roots.as_ref().is_some_and(Result::is_err) {
+                        return None;
+                    }
+                    let table = extents.rows.first()?;
+                    let single = model.body.content.len() == 1;
+                    let observed = if is_framed {
+                        observed.filter(|_| single)
+                    } else {
+                        // A cold whole read learns its first direct table from
+                        // the installed typed extent. Ordinary fallback keeps
+                        // its actual static admission before model construction.
+                        admit_ordinary_table_source(source, table.input.clone(), single)
+                            .ok()
+                            .and_then(|(_, observed)| observed)
+                    };
+                    Some(CompletedOrdinaryTableRead {
+                        source: Arc::downgrade(source),
+                        model: model.clone(),
+                        roots: roots.as_ref().and_then(|rows| rows.as_ref().ok()).cloned(),
+                        lexicals: Arc::clone(lexicals.as_ref().ok()?),
+                        paragraphs: paragraphs.clone(),
+                        extents: Arc::clone(extents),
+                        reference_order,
+                        namespace_spend_bound: work.namespace_spent,
+                        measured: Some(work),
+                        static_admission: observed
+                            .and_then(|observed| observed.complete(table, work)),
+                    })
+                });
+            Ok(OrdinaryTableOpenState {
+                model,
+                roots,
+                lexicals,
+                paragraphs,
+                extents,
+                reference_order,
+                completed,
+            })
+        })();
+        #[cfg(debug_assertions)]
+        leave_word_part_parse(0, observation, result.is_ok());
+        result
+    }
+
+    /// Observe physical direct-table images in the ordinary read.
+    #[doc(hidden)]
+    #[allow(clippy::type_complexity)] // The observations keep their separate owners.
+    pub fn read_ordinary_open_reusing_paragraphs_with_table_extents(
+        source: &std::sync::Arc<Vec<u8>>,
+        reference_order: Option<&mut Option<(usize, usize, SectionReferenceOrder)>>,
+        previous: Option<(
+            &OpenedOrdinaryParagraphs,
+            &[std::sync::Arc<BodyContent>],
+            Option<&ParagraphSourceRoots>,
+        )>,
+        want_namespace_roots: bool,
+        table_extents: Option<&mut Option<OpenedOrdinaryTableExtents>>,
+    ) -> Result<(
+        Self,
+        Option<Result<ParagraphSourceRoots>>,
+        Result<Vec<OpenedBodyLexicals>>,
+        Option<OpenedOrdinaryParagraphs>,
+    )> {
+        Self::read_ordinary_open_reusing_paragraphs_with_table_extents_in(
+            source,
+            reference_order,
+            previous,
+            want_namespace_roots,
+            table_extents,
+            None,
+            None,
+        )
+    }
+
+    #[allow(clippy::type_complexity)]
+    fn read_ordinary_open_reusing_paragraphs_with_table_extents_in(
+        source: &std::sync::Arc<Vec<u8>>,
+        reference_order: Option<&mut Option<(usize, usize, SectionReferenceOrder)>>,
+        previous: Option<(
+            &OpenedOrdinaryParagraphs,
+            &[std::sync::Arc<BodyContent>],
+            Option<&ParagraphSourceRoots>,
+        )>,
+        want_namespace_roots: bool,
+        mut table_extents: Option<&mut Option<OpenedOrdinaryTableExtents>>,
+        measured: Option<&std::cell::Cell<Option<OrdinarySourceAdmissionWork>>>,
+        admitted: Option<OrdinaryMainAdmission<'_>>,
+    ) -> Result<(
+        Self,
+        Option<Result<ParagraphSourceRoots>>,
+        Result<Vec<OpenedBodyLexicals>>,
+        Option<OpenedOrdinaryParagraphs>,
+    )> {
+        let previous_source = previous.and_then(|(previous, _, _)| previous.source.upgrade());
+        if let Some(output) = table_extents.as_deref_mut() {
+            *output = None;
+        }
+        let extent_read = table_extents
+            .is_some()
+            .then(|| std::cell::RefCell::new(None));
+        let plan = OrdinaryParagraphReadPlan {
+            current: source,
+            previous: previous_source
+                .as_ref()
+                .zip(previous)
+                .map(|(bytes, (read, live, roots))| OrdinaryParagraphOffer {
+                    bytes,
+                    read,
+                    live,
+                    roots,
+                }),
+            with_namespace_roots: want_namespace_roots,
+            table_extents: extent_read.as_ref(),
+        };
+        let mut paragraphs = None;
+        let (model, roots, observed) = Self::read_with_ordinary_body_observation(
+            source,
+            reference_order,
+            None,
+            want_namespace_roots,
+            OrdinaryBodyReadMode::Open,
+            Some((plan, &mut paragraphs)),
+            measured,
+            admitted,
+        )?;
+        let opened = observed.and_then(|receipt| match receipt {
+            OrdinaryBodyReadReceipt::Opened(children) => Ok(children),
+            OrdinaryBodyReadReceipt::Confirmed(_) => Err(unavailable_ordinary_body_observation()),
+        });
+        if let Some(output) = table_extents {
+            *output = if opened.is_ok() && roots.as_ref().is_none_or(|roots| roots.is_ok()) {
+                extent_read
+                    .and_then(std::cell::RefCell::into_inner)
+                    .and_then(|read| read.finish(source))
+            } else {
+                None
+            };
+        }
+        Ok((model, roots, opened, paragraphs))
+    }
+
+    #[allow(clippy::too_many_arguments)]
     fn read_with_ordinary_body_observation(
         xml: &[u8],
         reference_order: Option<&mut Option<(usize, usize, SectionReferenceOrder)>>,
         capture: Option<&ParseCaptureWork<'_>>,
         want_namespace_roots: bool,
         mode: OrdinaryBodyReadMode<'_>,
+        paragraphs: Option<(
+            OrdinaryParagraphReadPlan<'_>,
+            &mut Option<OpenedOrdinaryParagraphs>,
+        )>,
+        admission: Option<&std::cell::Cell<Option<OrdinarySourceAdmissionWork>>>,
+        admitted: Option<OrdinaryMainAdmission<'_>>,
     ) -> Result<(
         Self,
         Option<Result<ParagraphSourceRoots>>,
@@ -35276,8 +37594,13 @@ impl CT_Document {
             observer.ordinary_delimiters = matches!(mode, OrdinaryBodyReadMode::ConfirmCopied(_));
             observer
         });
-        let lexical = OrdinaryBodyRead::new(xml, mode);
-        let model = Self::read_with_paragraph_roots(
+        let lexical = OrdinaryBodyRead::new(
+            xml,
+            mode,
+            paragraphs.as_ref().map(|(plan, _)| *plan),
+            admission,
+        );
+        let model = Self::read_with_paragraph_roots_in(
             xml,
             reference_order,
             namespace.as_ref(),
@@ -35285,9 +37608,10 @@ impl CT_Document {
             Some(&lexical),
             None,
             None,
+            admitted,
         )?;
         let namespace = namespace.map(NamespaceReadCapture::finish_roots);
-        let receipt = lexical.finish(&model);
+        let receipt = lexical.finish(&model, paragraphs.map(|(_, output)| output));
         Ok((model, namespace, receipt))
     }
 
@@ -35344,12 +37668,41 @@ impl CT_Document {
         tab_positions: Option<&crate::borders::TabPositionFacts>,
         tab_position_output: Option<&mut crate::borders::TabPositionFacts>,
     ) -> Result<Self> {
+        Self::read_with_paragraph_roots_in(
+            xml,
+            reference_order,
+            namespace,
+            capture,
+            lexical,
+            tab_positions,
+            tab_position_output,
+            None,
+        )
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn read_with_paragraph_roots_in(
+        xml: &[u8],
+        reference_order: Option<&mut Option<(usize, usize, SectionReferenceOrder)>>,
+        namespace: Option<&NamespaceReadCapture<'_>>,
+        capture: Option<&ParseCaptureWork<'_>>,
+        lexical: Option<&OrdinaryBodyRead<'_>>,
+        tab_positions: Option<&crate::borders::TabPositionFacts>,
+        tab_position_output: Option<&mut crate::borders::TabPositionFacts>,
+        admitted: Option<OrdinaryMainAdmission<'_>>,
+    ) -> Result<Self> {
         #[cfg(debug_assertions)]
         let observation_row = 0;
         #[cfg(debug_assertions)]
-        let observation = enter_word_part_parse(observation_row, xml.len());
+        let observation = admitted
+            .is_none()
+            .then(|| enter_word_part_parse(observation_row, xml.len()))
+            .flatten();
         let result = (|| {
-            let admitted = admit_word_source(xml, &[], None, None)?;
+            let admitted = match admitted {
+                Some(admitted) if std::ptr::eq(admitted.input, xml) => admitted.value,
+                _ => admit_word_source(xml, &[], None, None)?,
+            };
             Self::from_xml_admitted_with_properties(
                 xml,
                 admitted,
@@ -35509,6 +37862,28 @@ impl CT_Document {
                             let mut reads = origins.as_ref().map(|origins| {
                                 origins.reads.lock().expect("returned Word facts poisoned")
                             });
+                            let mut extents = lexical
+                                .and_then(|lexical| lexical.paragraphs)
+                                .and_then(|plan| plan.table_extents)
+                                .map(std::cell::RefCell::borrow_mut);
+                            if let Some(output) = &mut extents {
+                                **output = reader_input_origin(
+                                    xml,
+                                    CursorReadPosition::from_slice(&reader),
+                                )
+                                .zip(usize::try_from(reader.buffer_position()).ok())
+                                .and_then(|(origin, position)| {
+                                    Some(PhysicalBodyTableRead {
+                                        origin,
+                                        open_end: origin.checked_add(position)?,
+                                        end: None,
+                                        section: None,
+                                        children: None,
+                                        rows: Vec::new(),
+                                        declined: false,
+                                    })
+                                });
+                            }
                             let mut parsed_body = CT_Body::from_xml_with_read_output(
                                 &mut reader,
                                 &prefixes,
@@ -35520,6 +37895,7 @@ impl CT_Document {
                                 reference_order.as_ref().map(|_| &mut selected_order),
                                 tab_positions,
                                 tab_position_output.as_deref_mut(),
+                                extents.as_deref_mut().and_then(Option::as_mut),
                             )?;
                             parsed_body.root_attributes = pending_root_attributes;
                             body = Some(parsed_body);
@@ -35617,6 +37993,23 @@ impl CT_Document {
             capture.admit_namespace(0)?;
             if let Some(initial) = &initial_capture {
                 initial.finish()?;
+                if let Some(output) = lexical
+                    .filter(|read| std::ptr::eq(read.input, xml))
+                    .and_then(|read| read.admission)
+                    && let Ok(state) = initial.state().lock()
+                    && !state.refused
+                    && let Some(allowance_excluding_input) =
+                        state.capture_limit.checked_sub(xml.len())
+                {
+                    let (weighted_copy_nodes, weighted_copy_bytes) = admitted.work;
+                    output.set(Some(OrdinarySourceAdmissionWork {
+                        capture_baseline: state.capture_baseline,
+                        namespace_spent: state.namespace_spent,
+                        allowance_excluding_input,
+                        weighted_copy_nodes,
+                        weighted_copy_bytes,
+                    }));
+                }
             }
             if let (Some(origins), Some(ordinary)) = (origins, ordinary) {
                 origins
@@ -35662,7 +38055,7 @@ impl CT_Document {
     pub fn to_xml_with_body_spans(
         &self,
     ) -> Result<(Vec<u8>, std::ops::Range<usize>, Vec<std::ops::Range<usize>>)> {
-        self.to_xml_with_body_spans_in(None, None)
+        self.to_xml_with_body_spans_in(PartWrite::Whole, None, None)
     }
 
     #[doc(hidden)]
@@ -35671,19 +38064,20 @@ impl CT_Document {
         &self,
         capture: &ParseCaptureWork<'_>,
     ) -> Result<(Vec<u8>, std::ops::Range<usize>, Vec<std::ops::Range<usize>>)> {
-        self.to_xml_with_body_spans_in(Some(capture), None)
+        self.to_xml_with_body_spans_in(PartWrite::Whole, Some(capture), None)
     }
 
     #[allow(clippy::type_complexity)] // Existing bytes and physical span tuple.
     fn to_xml_with_body_spans_in(
         &self,
+        mode: PartWrite<'_>,
         capture: Option<&ParseCaptureWork<'_>>,
         body_calculations: Option<&BodyCalculationSession>,
     ) -> Result<(Vec<u8>, std::ops::Range<usize>, Vec<std::ops::Range<usize>>)> {
         let mut marks = Vec::with_capacity(self.body.content.len() + 2);
         let xml = self
             .write_part_with_delivery(
-                PartWrite::Whole,
+                mode,
                 Some(&mut marks),
                 capture,
                 None,
@@ -35707,7 +38101,7 @@ impl CT_Document {
     /// any `w14` declaration is added.
     fn write_part(
         &self,
-        mode: PartWrite,
+        mode: PartWrite<'_>,
         marks: Option<&mut Vec<usize>>,
         capture: Option<&ParseCaptureWork<'_>>,
     ) -> Result<(Vec<u8>, Option<Vec<u8>>)> {
@@ -35716,7 +38110,7 @@ impl CT_Document {
 
     fn write_part_with_delivery(
         &self,
-        mode: PartWrite,
+        mode: PartWrite<'_>,
         mut marks: Option<&mut Vec<usize>>,
         capture: Option<&ParseCaptureWork<'_>>,
         delivery: Option<&ParagraphRootDelivery<'_>>,
@@ -35724,13 +38118,13 @@ impl CT_Document {
         body_calculations: Option<&BodyCalculationSession>,
     ) -> Result<(Vec<u8>, Option<Vec<u8>>)> {
         #[cfg(debug_assertions)]
-        let observation_row = usize::from(mode == PartWrite::Frame) * 2
+        let observation_row = usize::from(mode.is_frame()) * 2
             + usize::from(DOCUMENT_WRITER_PAUSED.with(std::cell::Cell::get));
         #[cfg(debug_assertions)]
         let observation = enter_document_writer(observation_row, 0);
         #[cfg(debug_assertions)]
-        let kernel_unit = (mode == PartWrite::Whole && delivery.is_none())
-            .then_some(2 + usize::from(marks.is_some()));
+        let kernel_unit =
+            (!mode.is_frame() && delivery.is_none()).then_some(2 + usize::from(marks.is_some()));
         let result = (|| {
             let mut writer = Writer::new(Vec::new());
             let mut frame_at = None;
@@ -35751,7 +38145,7 @@ impl CT_Document {
                 &mut writer,
                 mode,
                 &mut |writer| {
-                    if mode == PartWrite::Frame {
+                    if mode.is_frame() {
                         frame_at = Some(writer.get_ref().len());
                         if observe_root {
                             word_body = crate::text::emitted_bindings()
@@ -35782,7 +38176,7 @@ impl CT_Document {
                 *output = None;
             }
             let mut xml = writer.into_inner();
-            if mode == PartWrite::Frame {
+            if mode.is_frame() {
                 let at = frame_at.ok_or_else(|| {
                     OxmlError::InvalidValue("frame child boundary was not marked".to_owned())
                 })?;
@@ -35822,7 +38216,7 @@ impl CT_Document {
     fn write_part_contents<W: std::io::Write>(
         &self,
         writer: &mut Writer<W>,
-        mode: PartWrite,
+        mode: PartWrite<'_>,
         mark: &mut dyn FnMut(&Writer<W>),
         work: Option<&mut crate::text::WordOperationWork>,
         capture: Option<&ParseCaptureWork<'_>>,
@@ -35837,7 +38231,7 @@ impl CT_Document {
     fn write_part_contents_with_delivery<W: std::io::Write>(
         &self,
         writer: &mut Writer<W>,
-        mode: PartWrite,
+        mode: PartWrite<'_>,
         mark: &mut dyn FnMut(&Writer<W>),
         work: Option<&mut crate::text::WordOperationWork>,
         capture: Option<&ParseCaptureWork<'_>>,
@@ -35847,7 +38241,7 @@ impl CT_Document {
     ) -> Result<Option<ParseCaptureWork<'static>>> {
         #[cfg(debug_assertions)]
         let observation_row = 4
-            + usize::from(mode == PartWrite::Frame) * 2
+            + usize::from(mode.is_frame()) * 2
             + usize::from(DOCUMENT_WRITER_PAUSED.with(std::cell::Cell::get));
         #[cfg(debug_assertions)]
         let observation = enter_document_writer(observation_row, 0);
@@ -36252,10 +38646,85 @@ impl CT_Document {
             conservative: ConservativeParagraphBytes {
                 bytes: bytes.into_bytes(),
                 raw_copy: None,
+                raw_namespace: None,
             },
             mode: ParagraphSessionMode::Singular(target),
             direct_properties: properties,
+            plain_candidate: None,
         })
+    }
+
+    /// Run the ordinary first writer for a direct original row, optionally
+    /// qualifying its completed zero charge for paired non-echo publication.
+    /// The caller must already have associated the source with the installed
+    /// roster at the real ordinary writer seat.
+    #[doc(hidden)]
+    #[allow(clippy::type_complexity)]
+    pub fn begin_plain_namespace_group_publication<'p>(
+        &'p self,
+        slot: usize,
+        source: &std::sync::Arc<Vec<u8>>,
+        installed: &'p std::sync::Arc<ParagraphSourceRoots>,
+        capture: &'p ParseCaptureWork<'p>,
+        owners: Option<&OrdinaryBodyGroupOwners<'_>>,
+    ) -> Result<(
+        ParagraphRootPublication<'p>,
+        Vec<(
+            &'p ParagraphSourceRoot,
+            ParagraphPublicationTarget<'p>,
+            std::ops::Range<usize>,
+        )>,
+        Vec<(
+            WordNamespacePublicationTarget<'p, 'p>,
+            &'static str,
+            std::ops::Range<usize>,
+        )>,
+    )> {
+        let invalid = || OxmlError::InvalidValue("paragraph namespace row is detached".into());
+        let item = self.body.content.get(slot).ok_or_else(invalid)?;
+        let group = installed
+            .1
+            .binary_search_by_key(&slot, |(current, _)| *current)
+            .map_err(|_| invalid())?;
+        let rows = installed
+            .0
+            .get(installed.1[group].1.clone())
+            .ok_or_else(invalid)?;
+        let reusable = matches!(item.as_ref(), BodyContent::Paragraph(paragraph)
+        if paragraph.content_controls.is_empty()
+            && paragraph.revisions.is_empty()
+            && paragraph.runs.iter().flat_map(|run| &run.content).all(|content| {
+                !matches!(
+                    content,
+                    crate::text::RunContent::Field(_) | crate::text::RunContent::Ruby(_)
+                )
+            }))
+            && matches!(rows, [row] if row.batch == (0, 1) && row.path.is_empty())
+            && matches!(capture.owner, ParseCaptureOwner::Owned(_))
+            && crate::text::ordinary_namespace_writer_context();
+        let before = reusable.then(|| capture.namespace_spent()).flatten();
+        let (mut session, paragraphs, targets) =
+            self.begin_namespace_group(item, rows, &[], capture, None, owners)?;
+        if before.is_some()
+            && before == capture.namespace_spent()
+            && matches!(
+                &session.mode,
+                ParagraphSessionMode::Grouped {
+                    conservative_namespace_clear: true,
+                    ..
+                }
+            )
+            && !ordinary_group_has_private_words(session.conservative_xml())
+        {
+            session.plain_candidate = Some(CompletedPlainNamespaceGroup {
+                source: std::sync::Arc::downgrade(source),
+                roots: std::sync::Arc::downgrade(installed),
+                owner: std::sync::Arc::downgrade(item),
+                slot,
+                echo: false,
+            });
+        }
+        Ok((session, paragraphs, targets))
     }
 
     #[allow(clippy::type_complexity)]
@@ -36278,10 +38747,7 @@ impl CT_Document {
             std::ops::Range<usize>,
         )>,
     )> {
-        let certified = rows
-            .iter()
-            .all(|row| std::ptr::eq(row.owner.as_ptr(), item));
-        self.begin_namespace_group(item, rows, ancestors, capture, certified)
+        self.begin_namespace_group(item, rows, ancestors, capture, None, None)
     }
 
     #[allow(clippy::type_complexity)]
@@ -36291,7 +38757,8 @@ impl CT_Document {
         rows: &'p [ParagraphSourceRoot],
         ancestors: &'p [&'p [(String, String)]],
         capture: &'p ParseCaptureWork<'p>,
-        certified: bool,
+        certified: Option<bool>,
+        owners: Option<&OrdinaryBodyGroupOwners<'_>>,
     ) -> Result<(
         ParagraphRootPublication<'p>,
         Vec<(
@@ -36308,14 +38775,26 @@ impl CT_Document {
         let mut delivery = ParagraphRootDelivery::new();
         delivery.record_nodes = true;
         let mut work = crate::text::WordOperationWork::empty();
+        let certified = certified.unwrap_or_else(|| {
+            rows.iter()
+                .all(|row| std::ptr::eq(row.owner.as_ptr(), item))
+        });
         let mut valid = certified
-            && self
-                .body
-                .content
-                .iter()
-                .filter(|held| std::ptr::eq(held.as_ref(), item))
-                .count()
-                == 1;
+            && owners
+                .and_then(|owners| owners.sole_holder(self, item))
+                .unwrap_or_else(|| {
+                    self.body
+                        .content
+                        .iter()
+                        .filter(|held| {
+                            #[cfg(test)]
+                            FX394_GROUP_OWNER_SCAN_VISITS
+                                .set(FX394_GROUP_OWNER_SCAN_VISITS.get() + 1);
+                            std::ptr::eq(held.as_ref(), item)
+                        })
+                        .count()
+                        == 1
+                });
         for row in rows {
             if let Some((_, _, target)) = row.locate(item) {
                 delivery.select(item.into(), &target, &[]);
@@ -36325,6 +38804,7 @@ impl CT_Document {
         }
         if valid && let BodyContent::Paragraph(paragraph) = item {
             delivery.ordinary_raw_paragraph = Some(paragraph);
+            delivery.observe_raw_namespace = matches!(capture.owner, ParseCaptureOwner::Owned(_));
         }
         let (bytes, links) = self.write_root_session(
             item.into(),
@@ -36338,6 +38818,7 @@ impl CT_Document {
         )?;
         capture.check_refusal()?;
         let conservative_raw = delivery.ordinary_raw_copy.get();
+        let raw_namespace = delivery.ordinary_raw_namespace.borrow_mut().take();
         let ranges = delivery.finish(bytes.as_bytes().len())?;
         if !valid {
             return Err(OxmlError::InvalidValue(
@@ -36425,8 +38906,10 @@ impl CT_Document {
                 conservative: ConservativeParagraphBytes {
                     bytes: bytes.into_bytes(),
                     raw_copy: conservative_raw,
+                    raw_namespace,
                 },
                 direct_properties: None,
+                plain_candidate: None,
                 mode: ParagraphSessionMode::Grouped {
                     item,
                     rows,
@@ -36808,7 +39291,89 @@ impl CT_Document {
         mode: BodyCalculationWrite,
         item: Option<&BodyContent>,
         ancestors: &[&[(String, String)]],
+        calculations: Option<&mut BodyItemCalculationFacts>,
+    ) -> Result<(
+        Vec<u8>,
+        Option<(std::ops::Range<usize>, Vec<std::ops::Range<usize>>)>,
+    )> {
+        self.write_xml_with_body_calculations_in(
+            mode,
+            item,
+            ancestors,
+            calculations,
+            PartWrite::Whole,
+        )
+    }
+
+    /// Run the original pre-removal writer and observe eligible physical children.
+    #[doc(hidden)]
+    pub fn write_body_removal_source(
+        self: &std::sync::Arc<Self>,
+        positioned: bool,
+        calculations: Option<&mut BodyItemCalculationFacts>,
+    ) -> Result<OrdinaryRemovalSource> {
+        use BodyCalculationWrite::{WholeDocument, WholeDocumentWithBodySpans};
+        let mut work_free = Vec::new();
+        let observe = positioned
+            && crate::text::ordinary_namespace_writer_context()
+            && work_free.try_reserve_exact(self.body.content.len()).is_ok();
+        let work_free = std::cell::RefCell::new(work_free);
+        let writer = if observe {
+            PartWrite::ObserveRemoval(&work_free)
+        } else {
+            PartWrite::Whole
+        };
+        let (bytes, ranges) = self.write_xml_with_body_calculations_in(
+            if positioned {
+                WholeDocumentWithBodySpans
+            } else {
+                WholeDocument
+            },
+            None,
+            &[],
+            calculations,
+            writer,
+        )?;
+        let children = ranges.map_or_else(Vec::new, |(_, children)| children);
+        let work_free = work_free.into_inner();
+        let writer = (work_free.len() == children.len() && work_free.iter().any(|free| *free))
+            .then(|| (std::sync::Arc::downgrade(self), work_free));
+        Ok(OrdinaryRemovalSource {
+            bytes,
+            children,
+            writer,
+        })
+    }
+
+    /// Run the original successor writer with exact surviving children offered.
+    #[doc(hidden)]
+    pub fn write_body_removal_successor(
+        &self,
+        previous: &OrdinaryRemovalSource,
+        closed_slot: usize,
+        calculations: Option<&mut BodyItemCalculationFacts>,
+    ) -> Result<Vec<u8>> {
+        let reuse = previous.after(self, closed_slot);
+        self.write_xml_with_body_calculations_in(
+            BodyCalculationWrite::WholeDocument,
+            None,
+            &[],
+            calculations,
+            reuse
+                .as_ref()
+                .map_or(PartWrite::Whole, PartWrite::RemovalSurvivors),
+        )
+        .map(|(bytes, _)| bytes)
+    }
+
+    #[allow(clippy::type_complexity)] // Ordinary output with optional exact body spans.
+    fn write_xml_with_body_calculations_in(
+        &self,
+        mode: BodyCalculationWrite,
+        item: Option<&BodyContent>,
+        ancestors: &[&[(String, String)]],
         mut calculations: Option<&mut BodyItemCalculationFacts>,
+        whole_mode: PartWrite<'_>,
     ) -> Result<(
         Vec<u8>,
         Option<(std::ops::Range<usize>, Vec<std::ops::Range<usize>>)>,
@@ -36846,17 +39411,10 @@ impl CT_Document {
                 .write_standalone_body_item(item, session.as_ref())
                 .map(|xml| (xml, None)),
             (WholeDocument, None) => self
-                .write_part_with_delivery(
-                    PartWrite::Whole,
-                    None,
-                    None,
-                    None,
-                    None,
-                    session.as_ref(),
-                )
+                .write_part_with_delivery(whole_mode, None, None, None, None, session.as_ref())
                 .map(|(xml, _)| (xml, None)),
             (WholeDocumentWithBodySpans, None) => self
-                .to_xml_with_body_spans_in(None, session.as_ref())
+                .to_xml_with_body_spans_in(whole_mode, None, session.as_ref())
                 .map(|(xml, content, children)| (xml, Some((content, children)))),
             _ => unreachable!("body writer inputs validated before constructing a session"),
         };
@@ -37030,6 +39588,7 @@ mod tests {
         let first = ConservativeParagraphBytes {
             bytes: source_bytes.clone(),
             raw_copy: delivery.ordinary_raw_copy.get(),
+            raw_namespace: None,
         };
         let make_final = |bytes, raw_copy| FinalParagraphBytes {
             bytes: NamespaceTranscript::default().with_bytes(bytes),
@@ -37064,6 +39623,1133 @@ mod tests {
             &first,
             &make_final(changed, Some(out_of_image))
         ));
+    }
+
+    #[test]
+    fn fx394_removal_copies_only_the_exact_ordinary_survivor() {
+        use std::sync::Arc;
+
+        let xml = format!(
+            r#"<w:document xmlns:w="{W_NS}"><w:body><w:p><w:r><w:t>A</w:t></w:r></w:p><w:p><w:r><w:t>B</w:t></w:r></w:p><w:p><w:fldSimple w:instr=" PAGE "><w:r><w:t>1</w:t></w:r></w:fldSimple></w:p><w:p><w:bookmarkStart w:id="7" w:name="keep"/><w:bookmarkEnd w:id="7"/></w:p><w:p><w:r><w:delInstrText> PAGE </w:delInstrText></w:r></w:p><w:sectPr/></w:body></w:document>"#
+        );
+        let document = Arc::new(CT_Document::from_xml(xml.as_bytes()).unwrap());
+        let before = document.write_body_removal_source(true, None).unwrap();
+        assert!(
+            before
+                .bytes()
+                .windows(b"delInstrText".len())
+                .any(|token| token == b"delInstrText")
+        );
+        let mut changed = document.as_ref().clone();
+        changed.body.remove(1);
+        let expected = changed.to_xml().unwrap();
+        REMOVAL_SURVIVOR_COPIES.set(0);
+        assert_eq!(
+            changed
+                .write_body_removal_successor(&before, 1, None)
+                .unwrap(),
+            expected,
+        );
+        assert_eq!(REMOVAL_SURVIVOR_COPIES.replace(0), 1);
+        {
+            let _protected = crate::text::protect_non_word_namespace_prefixes(vec!["x".into()]);
+            changed
+                .write_body_removal_successor(&before, 1, None)
+                .unwrap();
+            assert_eq!(REMOVAL_SURVIVOR_COPIES.get(), 0);
+        }
+        Arc::make_mut(&mut changed.body.content[0]);
+        assert_eq!(
+            changed
+                .write_body_removal_successor(&before, 1, None)
+                .unwrap(),
+            expected,
+        );
+        assert_eq!(REMOVAL_SURVIVOR_COPIES.get(), 0);
+    }
+
+    #[test]
+    fn fx394_ordinary_table_state_uses_admitted_splice_and_hands_back_section_order() {
+        use super::*;
+        use std::sync::Arc;
+
+        let relationship_namespace =
+            "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
+        let head =
+            format!(r#"<w:document xmlns:w="{W_NS}" xmlns:r="{relationship_namespace}"><w:body>"#);
+        let tail = "</w:body></w:document>";
+        let paragraph = r#"<w:p><w:r><w:rPr><w:b w:val="0"/></w:rPr><w:t>kept</w:t></w:r></w:p>"#;
+        let control = r#"<w:sdt><w:sdtPr/><w:sdtContent><w:p><w:pPr><w:sectPr><w:footerReference w:type="default" r:id="rF"/><w:headerReference w:type="default" r:id="rH"/></w:sectPr></w:pPr><w:r><w:t>section</w:t></w:r></w:p></w:sdtContent></w:sdt>"#;
+        let cell = format!("<w:tr><w:tc>{paragraph}</w:tc></w:tr>");
+        let table = |rows| format!("<w:tbl>{}</w:tbl>", cell.repeat(rows));
+        let retained = r#"<w:p><w:pPr><fx:pPrChange xmlns:fx="urn:fx394:property" fx:value="kept"/></w:pPr><w:r><w:t>suffix</w:t></w:r></w:p>"#;
+        let whole = |table: &str| {
+            Arc::new(format!("{head}{paragraph}{table}{control}{retained}{tail}").into_bytes())
+        };
+        let framed = |table: &str| Arc::new(format!("{head}{table}{tail}").into_bytes());
+        let read = |xml: &Arc<Vec<u8>>| {
+            CT_Document::read_ordinary_open_table_state(xml, None, true, true, None).unwrap()
+        };
+        let read_framed = |xml: &Arc<Vec<u8>>| {
+            let selected = head.len()..xml.len() - tail.len();
+            CT_Document::read_ordinary_open_framed_table_state(xml, selected).unwrap()
+        };
+
+        let prior = whole(&table(1));
+        let mut retained_source = Arc::clone(&prior);
+        CONSTRUCTOR_QUALIFICATION_EVENTS.set(0);
+        let mut previous = read(&retained_source);
+        assert!(CONSTRUCTOR_QUALIFICATION_EVENTS.get() > 0);
+        let seed = previous.completed.as_ref().unwrap();
+        assert!(seed.static_admission.is_some());
+        assert!(!seed.reused_static_admission());
+        assert_eq!(previous.reference_order.map(|(slot, _, _)| slot), Some(2));
+        assert!(
+            previous
+                .completed
+                .as_ref()
+                .unwrap()
+                .matches_opened_model(&prior, &previous.model)
+        );
+        assert!(
+            !previous
+                .completed
+                .as_ref()
+                .unwrap()
+                .matches_opened_model(&Arc::new(prior.as_ref().clone()), &previous.model,)
+        );
+        let mut detached = previous.model.clone();
+        detached.body.content[1] = Arc::new(detached.body.content[1].as_ref().clone());
+        assert!(
+            !previous
+                .completed
+                .as_ref()
+                .unwrap()
+                .matches_opened_model(&prior, &detached)
+        );
+
+        let unscoped =
+            CT_Document::read_ordinary_open_table_state(&prior, None, false, true, None).unwrap();
+        let local_source = framed(&table(2));
+        CONSTRUCTOR_QUALIFICATION_EVENTS.set(0);
+        admit_word_source(&local_source, &[], None, None).unwrap();
+        let selected_constructor_events = CONSTRUCTOR_QUALIFICATION_EVENTS.get();
+        assert!(selected_constructor_events > 0);
+        CONSTRUCTOR_QUALIFICATION_EVENTS.set(0);
+        let local = read_framed(&local_source);
+        assert_eq!(
+            CONSTRUCTOR_QUALIFICATION_EVENTS.get(),
+            selected_constructor_events,
+            "the framed receipt observes its actual admission once"
+        );
+        let wrong_hint = CT_Document::read_ordinary_open_framed_table_state(
+            &local_source,
+            head.len() + 1..local_source.len() - tail.len(),
+        )
+        .unwrap();
+        assert_eq!(local.model, wrong_hint.model);
+        assert!(
+            wrong_hint
+                .completed
+                .as_ref()
+                .unwrap()
+                .static_admission
+                .is_none()
+        );
+        assert_eq!(
+            local.completed.as_ref().unwrap().measured_work(),
+            wrong_hint.completed.as_ref().unwrap().measured_work()
+        );
+        let framed_receipt = local.completed.as_ref().unwrap();
+        assert!(
+            framed_receipt
+                .static_admission
+                .as_ref()
+                .unwrap()
+                .last_row
+                .is_some()
+        );
+        assert!(!framed_receipt.reused_static_admission());
+        let selected = &local.model.body.content[0];
+        assert!(framed_receipt.matches_opened_body_child(0, selected));
+        assert!(!framed_receipt.matches_opened_body_child(1, selected));
+        assert!(
+            !framed_receipt.matches_opened_body_child(0, &Arc::new(selected.as_ref().clone()),)
+        );
+        assert!(local.roots.as_ref().unwrap().is_ok());
+        let current = whole(&table(2));
+        let mixed = CT_Document::read_ordinary_open_table_state(
+            &current,
+            None,
+            false,
+            true,
+            Some(OrdinaryTableSpliceOffer::new(
+                unscoped.completed.as_ref().unwrap(),
+                framed_receipt,
+                1,
+            )),
+        )
+        .unwrap();
+        let unscoped_cold =
+            CT_Document::read_ordinary_open_table_state(&current, None, false, true, None).unwrap();
+        assert!(mixed.roots.is_none());
+        assert!(mixed.completed.as_ref().unwrap().measured_work().is_none());
+        assert!(mixed.completed.as_ref().unwrap().reused_static_admission());
+        assert_eq!(mixed.model, unscoped_cold.model);
+        assert_eq!(mixed.reference_order, unscoped_cold.reference_order);
+        assert!(Arc::ptr_eq(&mixed.model.body.content[1], selected));
+
+        for rows in [2, 3] {
+            let local_xml = framed(&table(rows));
+            let local = read_framed(&local_xml);
+            let current = whole(&table(rows));
+            let offer = OrdinaryTableSpliceOffer::new(
+                previous.completed.as_ref().unwrap(),
+                local.completed.as_ref().unwrap(),
+                1,
+            );
+            CONSTRUCTOR_QUALIFICATION_EVENTS.set(0);
+            let reopened = CT_Document::read_ordinary_open_table_state(
+                &current,
+                None,
+                true,
+                true,
+                Some(offer),
+            )
+            .unwrap();
+            assert_eq!(CONSTRUCTOR_QUALIFICATION_EVENTS.get(), 0);
+            let cold = read(&current);
+            assert!(CONSTRUCTOR_QUALIFICATION_EVENTS.get() > 0);
+            let actual_receipt = reopened.completed.as_ref().unwrap();
+            assert!(actual_receipt.reused_static_admission());
+            assert!(!cold.completed.as_ref().unwrap().reused_static_admission());
+            assert!(
+                actual_receipt.measured_work().is_none(),
+                "the relocated reader ran"
+            );
+            assert!(cold.completed.as_ref().unwrap().measured_work().is_some());
+            assert!(actual_receipt.matches_opened_model(&current, &reopened.model));
+            assert_eq!(reopened.reference_order, cold.reference_order);
+            assert_eq!(reopened.model, cold.model);
+            assert_eq!(
+                reopened.model.to_xml().unwrap(),
+                cold.model.to_xml().unwrap()
+            );
+            assert!(Arc::ptr_eq(
+                &reopened.model.body.content[0],
+                &previous.model.body.content[0]
+            ));
+            assert!(Arc::ptr_eq(
+                &reopened.model.body.content[1],
+                &local.model.body.content[0]
+            ));
+            assert!(Arc::ptr_eq(
+                &reopened.model.body.content[2],
+                &previous.model.body.content[2]
+            ));
+            let rebased = reopened
+                .extents
+                .as_ref()
+                .unwrap()
+                .table_for(&current, 1, &reopened.model.body.content[1])
+                .unwrap();
+            let expected = cold
+                .extents
+                .as_ref()
+                .unwrap()
+                .table_for(&current, 1, &cold.model.body.content[1])
+                .unwrap();
+            assert_eq!(rebased.table, expected.table);
+            assert_eq!(rebased.children, expected.children);
+            assert_eq!(rebased.body, expected.body);
+            let actual_roots = reopened.roots.as_ref().unwrap().as_ref().unwrap();
+            let cold_roots = cold.roots.as_ref().unwrap().as_ref().unwrap();
+            assert_eq!(actual_roots.1, cold_roots.1);
+            for (reached, expected) in actual_roots.0.iter().zip(&cold_roots.0) {
+                assert_eq!(reached.range, expected.range);
+                assert_eq!(reached.path, expected.path);
+                assert_eq!(reached.batch, expected.batch);
+            }
+            let check_property = |state: &OrdinaryTableOpenState| {
+                let source_roots = state.roots.as_ref().unwrap().as_ref().unwrap();
+                let suffix = state.model.body.content.last().unwrap();
+                let slot = state.model.body.content.len() - 1;
+                let last = source_roots
+                    .1
+                    .iter()
+                    .find(|(body, _)| *body == slot)
+                    .unwrap();
+                let actual_rows = &source_roots.0[last.1.clone()];
+                let [row] = actual_rows else {
+                    panic!("direct suffix row")
+                };
+                let BodyContent::Paragraph(paragraph) = suffix.as_ref() else {
+                    panic!("direct suffix paragraph")
+                };
+                let [property] = row.properties.as_slice() else {
+                    panic!("actual raw property read with its local namespace")
+                };
+                let raw = property
+                    .member(paragraph)
+                    .expect("exact raw property allocation");
+                assert!(
+                    raw.windows(b"fx:value".len())
+                        .any(|bytes| bytes == b"fx:value")
+                );
+                let work =
+                    ParseCaptureWork::for_document(&state.model, None, None, None, &[]).unwrap();
+                let (session, paragraphs, _) = state
+                    .model
+                    .begin_body_item_namespace_publication(suffix, actual_rows, &[], &work)
+                    .unwrap();
+                let requests = paragraphs
+                    .iter()
+                    .map(|(row, ..)| (*row, &[][..]))
+                    .collect::<Vec<_>>();
+                session
+                    .finish_with_namespace_declarations(&requests, &[])
+                    .unwrap()
+                    .into_bytes()
+            };
+            assert_eq!(check_property(&reopened), check_property(&cold));
+            let actual_lexicals = reopened.lexicals.as_ref().unwrap();
+            let expected_lexicals = cold.lexicals.as_ref().unwrap();
+            assert_eq!(actual_lexicals.len(), expected_lexicals.len());
+            for (reached, expected) in actual_lexicals.iter().zip(expected_lexicals.iter()) {
+                assert_eq!(reached.slot, expected.slot);
+                assert_eq!(reached.input, expected.input);
+                assert_eq!(reached.values, expected.values);
+                assert_eq!(reached.section, expected.section);
+                assert!(reached.owns(&reopened.model.body.content[reached.slot]));
+            }
+            // Retain the real current source across the next offering.
+            if rows == 2 {
+                let next_local_source = framed(&table(3));
+                let next_local = read_framed(&next_local_source);
+                let next = whole(&table(3));
+                let cold_next = read(&next);
+                for decline in ["raw floor", "weighted overflow", "different boundary"] {
+                    let mut prior = read(&current).completed.unwrap();
+                    let receipt = prior.static_admission.as_mut().unwrap();
+                    match decline {
+                        "raw floor" => receipt.upper.capture_baseline = next.len() + 1,
+                        "weighted overflow" => receipt.upper.weighted_copy_bytes = usize::MAX,
+                        "different boundary" => receipt.edge.constructors[1].revision_height += 1,
+                        _ => unreachable!(),
+                    }
+                    CONSTRUCTOR_QUALIFICATION_EVENTS.set(0);
+                    let reopened = CT_Document::read_ordinary_open_table_state(
+                        &next,
+                        None,
+                        true,
+                        true,
+                        Some(OrdinaryTableSpliceOffer::new(
+                            &prior,
+                            next_local.completed.as_ref().unwrap(),
+                            1,
+                        )),
+                    )
+                    .unwrap();
+                    assert!(CONSTRUCTOR_QUALIFICATION_EVENTS.get() > 0, "{decline}");
+                    let actual = reopened.completed.as_ref().unwrap();
+                    assert!(!actual.reused_static_admission(), "{decline}");
+                    assert!(actual.measured_work().is_none(), "{decline}");
+                    assert_eq!(reopened.model, cold_next.model, "{decline}");
+                    assert_eq!(
+                        reopened.reference_order, cold_next.reference_order,
+                        "{decline}"
+                    );
+                }
+                let mut inadequate = read(&current).completed.unwrap();
+                let next_limit = admit_word_source(&next, &[], None, None).unwrap();
+                let current_budget = next_limit
+                    .initial_body_capture
+                    .as_ref()
+                    .unwrap()
+                    .lock()
+                    .unwrap();
+                let bound = current_budget
+                    .capture_limit
+                    .checked_sub(current_budget.capture_baseline)
+                    .unwrap()
+                    .checked_add(1)
+                    .unwrap();
+                inadequate.namespace_spend_bound = bound
+                    .checked_sub(next_local.completed.as_ref().unwrap().namespace_spend_bound)
+                    .unwrap();
+                let rejected = CT_Document::read_ordinary_open_table_state(
+                    &next,
+                    None,
+                    true,
+                    true,
+                    Some(OrdinaryTableSpliceOffer::new(
+                        &inadequate,
+                        next_local.completed.as_ref().unwrap(),
+                        1,
+                    )),
+                )
+                .unwrap();
+                assert!(rejected.completed.unwrap().measured_work().is_some());
+                assert!(!Arc::ptr_eq(
+                    &rejected.model.body.content[1],
+                    &next_local.model.body.content[0]
+                ));
+                let malformed = Arc::new(
+                    format!(
+                        r#"<w:document xmlns:w="{W_NS}" xmlns:xml="urn:invalid"><w:body>{}{tail}"#,
+                        table(3),
+                    )
+                    .into_bytes(),
+                );
+                let expected = admit_word_source(&malformed, &[], None, None)
+                    .unwrap_err()
+                    .to_string();
+                #[cfg(debug_assertions)]
+                assert!(begin_word_part_parse_observation());
+                let refusal = CT_Document::read_ordinary_open_table_state(
+                    &malformed,
+                    None,
+                    true,
+                    true,
+                    Some(OrdinaryTableSpliceOffer::new(
+                        actual_receipt,
+                        next_local.completed.as_ref().unwrap(),
+                        1,
+                    )),
+                );
+                #[cfg(debug_assertions)]
+                {
+                    let (work, extent, invalid) = end_word_part_parse_observation().unwrap();
+                    assert_eq!(work[0], [1, 0, 1, 0]);
+                    assert_eq!(work[1], [0, 0, 0, 0]);
+                    assert_eq!(extent[0], malformed.len() as u64);
+                    assert!(!invalid);
+                }
+                assert_eq!(refusal.err().unwrap().to_string(), expected);
+            }
+            retained_source = current;
+            previous = reopened;
+        }
+        assert!(
+            previous
+                .completed
+                .as_ref()
+                .unwrap()
+                .matches_opened_model(&retained_source, &previous.model,)
+        );
+    }
+
+    #[test]
+    fn fx394_ordinary_open_observes_exact_physical_direct_table_extent() {
+        use super::*;
+        use std::sync::Arc;
+
+        let prefix = format!("<?xml version='1.0'?><w:document xmlns:w='{W_NS}'><w:body>");
+        let before = "<w:p><w:r><w:t>kept</w:t></w:r></w:p>";
+        let table = "<w:tbl><w:tr><w:tc><w:p/></w:tc></w:tr></w:tbl>";
+        let after = "<w:p/>";
+        let section = "<w:sectPr/>";
+        let end = "</w:body></w:document>";
+        let source =
+            Arc::new(format!("{prefix} {before}{table}{after} {section}{end}").into_bytes());
+        let mut extents = None;
+        let (model, _, lexicals, _) =
+            CT_Document::read_ordinary_open_reusing_paragraphs_with_table_extents(
+                &source,
+                None,
+                None,
+                true,
+                Some(&mut extents),
+            )
+            .unwrap();
+        lexicals.unwrap();
+        let owner = &model.body.content[1];
+        let extents = extents.expect("completed physical direct table read");
+        let physical = extents.table_for(&source, 1, owner).unwrap();
+        assert_eq!(&source[physical.table], table.as_bytes());
+        assert_eq!(&source[..physical.body.start], prefix.as_bytes());
+        assert_eq!(
+            &source[physical.body.end..],
+            [section, end].concat().as_bytes()
+        );
+        assert_eq!(
+            &source[physical.children],
+            [before, table, after].concat().as_bytes()
+        );
+        assert!(!model.to_xml().unwrap().starts_with(prefix.as_bytes()));
+
+        let equal_source = Arc::new(source.as_ref().clone());
+        let equal_owner = Arc::new(owner.as_ref().clone());
+        assert!(extents.table_for(&equal_source, 1, owner).is_none());
+        assert!(extents.table_for(&source, 1, &equal_owner).is_none());
+        assert!(extents.table_for(&source, 0, owner).is_none());
+    }
+
+    #[test]
+    fn fx394_ordinary_reopen_borrows_only_completed_plain_paragraphs() {
+        use super::*;
+        use std::sync::Arc;
+
+        let source = |root: &str, changed: &str, tail: &str| {
+            Arc::new(
+                format!(
+                    r#"<w:document xmlns:w="{W_NS}" {root}><w:body>
+                <w:p w:rsidR="00A31F2C"><w:r w:rsidRPr="00B7440E"><w:t>kept</w:t></w:r></w:p>
+                <w:p><w:r><w:t>{changed}</w:t></w:r></w:p>
+                <w:p><w:r><w:rPr><w:b w:val="0"/></w:rPr><w:t>marked</w:t></w:r></w:p>{tail}
+                </w:body></w:document>"#
+                )
+                .into_bytes(),
+            )
+        };
+        let original = source("", "old", "");
+        let (opened, _, lexicals, paragraphs) =
+            CT_Document::read_ordinary_open_reusing_paragraphs(&original, None, None, false)
+                .unwrap();
+        let paragraphs = paragraphs.expect("completed original text paragraph reads");
+        assert_eq!(
+            paragraphs
+                .rows
+                .iter()
+                .map(|row| row.slot)
+                .collect::<Vec<_>>(),
+            [0, 1]
+        );
+        assert_eq!(lexicals.unwrap().len(), 1);
+
+        let updated = source("", "new", "");
+        let (fresh, _, fresh_lexicals) =
+            CT_Document::read_ordinary_open(&updated, None, None, false).unwrap();
+        let mut live = fresh.body.content.clone();
+        live[0] = Arc::clone(&opened.body.content[0]);
+        let (reused, _, reused_lexicals, next) =
+            CT_Document::read_ordinary_open_reusing_paragraphs(
+                &updated,
+                None,
+                Some((&paragraphs, &live, None)),
+                false,
+            )
+            .unwrap();
+        assert_eq!(reused, fresh);
+        assert_eq!(
+            reused_lexicals.unwrap().len(),
+            fresh_lexicals.unwrap().len()
+        );
+        assert_eq!(reused.to_xml().unwrap(), fresh.to_xml().unwrap());
+        assert!(Arc::ptr_eq(
+            &reused.body.content[0],
+            &opened.body.content[0]
+        ));
+        assert!(!Arc::ptr_eq(
+            &reused.body.content[1],
+            &opened.body.content[1]
+        ));
+        assert!(!Arc::ptr_eq(
+            &reused.body.content[2],
+            &opened.body.content[2]
+        ));
+        assert_eq!(next.unwrap().rows.len(), 2);
+
+        let (different_owner, _, _, _) = CT_Document::read_ordinary_open_reusing_paragraphs(
+            &updated,
+            None,
+            Some((&paragraphs, &fresh.body.content, None)),
+            false,
+        )
+        .unwrap();
+        assert_eq!(different_owner, fresh);
+        assert!(!Arc::ptr_eq(
+            &different_owner.body.content[0],
+            &opened.body.content[0]
+        ));
+        let other_frame = source(r#"xmlns:x="urn:other""#, "new", "");
+        let (reframed, _, _, _) = CT_Document::read_ordinary_open_reusing_paragraphs(
+            &other_frame,
+            None,
+            Some((&paragraphs, &live, None)),
+            false,
+        )
+        .unwrap();
+        assert!(!Arc::ptr_eq(
+            &reframed.body.content[0],
+            &opened.body.content[0]
+        ));
+        for tail in [
+            "<w:p><w:r></w:p>",
+            r#"<w:p><w:pPr><w:tabs><w:tab w:val="left" w:pos="!invalid!"/></w:tabs></w:pPr></w:p>"#,
+        ] {
+            let invalid = source("", "new", tail);
+            let old_error = CT_Document::read_ordinary_open(&invalid, None, None, false)
+                .err()
+                .unwrap();
+            let reuse_error = CT_Document::read_ordinary_open_reusing_paragraphs(
+                &invalid,
+                None,
+                Some((&paragraphs, &live, None)),
+                false,
+            )
+            .err()
+            .unwrap();
+            assert_eq!(reuse_error.to_string(), old_error.to_string());
+        }
+    }
+
+    #[test]
+    fn fx394_ordinary_reopen_carries_a_drawing_paragraph_and_its_direct_root() {
+        use super::*;
+        use crate::namespace::MC_NS;
+        use std::sync::Arc;
+
+        let source = |gap: &str, after: &str| {
+            Arc::new(format!(
+                r#"<w:document xmlns:w="{W_NS}" xmlns:mc="{MC_NS}" xmlns:q="urn:retained"
+                    xmlns:w14="http://schemas.microsoft.com/office/word/2010/wordml"><w:body>{gap}
+                    <w:p w14:paraId="32F4AE83" w:rsidR="0A312938">
+                    <w:r><mc:AlternateContent xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main">
+                    <mc:Choice Requires="wps"><w:drawing><wp:inline><wp:extent cx="1" cy="1"/>
+                    <wp:docPr id="1" name="drawing"/><q:payload/><a:graphic><a:graphicData uri="urn:drawing"/>
+                    </a:graphic></wp:inline></w:drawing></mc:Choice></mc:AlternateContent></w:r></w:p>
+                    {after}</w:body></w:document>"#,
+            ).into_bytes())
+        };
+        let original = source("", "<w:p><w:r><w:t>before</w:t></w:r></w:p>");
+        let (opened, roots, _, read) =
+            CT_Document::read_ordinary_open_reusing_paragraphs(&original, None, None, true)
+                .unwrap();
+        let roots = roots.unwrap().unwrap();
+        let read = read.expect("ordinary drawing read");
+        assert_eq!(read.rows.len(), 1);
+        assert_eq!(read.rows[0].slot, 0);
+        let drawing = read.rows[0].drawing.expect("drawing namespace work");
+        let namespace_work = drawing.namespace_work;
+        assert!(namespace_work > 0);
+        let (measured, measured_roots, measured_lexical, admission) =
+            CT_Document::read_ordinary_open_measuring_admission(&original, None, true).unwrap();
+        assert_eq!(opened, measured);
+        assert_eq!(roots.1, measured_roots.unwrap().unwrap().1);
+        assert!(measured_lexical.is_ok());
+        let admission = admission.expect("actual completed Main admission");
+        let work = admission.work_for(&original).unwrap();
+        assert!(work.namespace_spent >= namespace_work);
+        assert!(work.weighted_copy_nodes > 0);
+        assert!(work.weighted_copy_bytes > 0);
+        assert!(
+            work.capture_baseline + work.namespace_spent
+                <= work.allowance_excluding_input + original.len()
+        );
+        assert!(
+            admission
+                .work_for(&Arc::new(original.as_ref().clone()))
+                .is_none()
+        );
+        assert!(
+            original[read.rows[0].input.start + drawing.closing_offset..read.rows[0].input.end]
+                .starts_with(b"</w:p")
+        );
+
+        let edited = source("", "<w:p><w:r><w:t>after</w:t></w:r></w:p>");
+        let (fresh, fresh_roots, _) =
+            CT_Document::read_ordinary_open(&edited, None, None, true).unwrap();
+        let mut live = fresh.body.content.clone();
+        live[0] = Arc::clone(&opened.body.content[0]);
+        FX394_REOPENED_DRAWING_WORK.set(None);
+        let (reused, reused_roots, _, previous) =
+            CT_Document::read_ordinary_open_reusing_paragraphs(
+                &edited,
+                None,
+                Some((&read, &live, Some(&roots))),
+                true,
+            )
+            .unwrap();
+        assert!(Arc::ptr_eq(
+            &reused.body.content[0],
+            &opened.body.content[0]
+        ));
+        assert_eq!(
+            FX394_REOPENED_DRAWING_WORK.replace(None),
+            Some(namespace_work)
+        );
+        assert_eq!(reused, fresh);
+        assert_eq!(reused.to_xml().unwrap(), fresh.to_xml().unwrap());
+        let reused_roots = reused_roots.unwrap().unwrap();
+        let fresh_roots = fresh_roots.unwrap().unwrap();
+        assert_eq!(reused_roots.1, fresh_roots.1);
+        let (owner, range, _) = reused_roots.0[0].locate(&reused.body.content[0]).unwrap();
+        assert_eq!(owner.as_ptr(), Arc::as_ptr(&reused.body.content[0]));
+        assert_eq!(range, &fresh_roots.0[0].range);
+        let next = previous.unwrap().rows[0]
+            .drawing
+            .expect("renewed drawing read");
+        assert_eq!(next.namespace_work, drawing.namespace_work);
+        assert_eq!(next.closing_offset, drawing.closing_offset);
+
+        for (bytes, proposed) in [
+            (Arc::clone(&edited), &fresh.body.content),
+            (source(" ", "<w:p><w:r><w:t>after</w:t></w:r></w:p>"), &live),
+        ] {
+            let (detached, _, _, _) = CT_Document::read_ordinary_open_reusing_paragraphs(
+                &bytes,
+                None,
+                Some((&read, proposed, Some(&roots))),
+                true,
+            )
+            .unwrap();
+            assert!(!Arc::ptr_eq(
+                &detached.body.content[0],
+                &opened.body.content[0]
+            ));
+        }
+        for record in ["<?drawing keep?>", "<!-- retained -->"] {
+            let bytes = Arc::new(
+                std::str::from_utf8(&edited)
+                    .unwrap()
+                    .replacen("<q:payload/>", &format!("{record}<q:payload/>"), 1)
+                    .into_bytes(),
+            );
+            let (actual, _, _, offered) =
+                CT_Document::read_ordinary_open_reusing_paragraphs(&bytes, None, None, true)
+                    .unwrap();
+            let (eager, _, _) = CT_Document::read_ordinary_open(&bytes, None, None, true).unwrap();
+            assert!(offered.is_none());
+            assert_eq!(actual, eager);
+            assert_eq!(actual.to_xml().unwrap(), eager.to_xml().unwrap());
+        }
+        let invalid = source("", "<w:p><w:r></w:p>");
+        let expected = CT_Document::read_ordinary_open(&invalid, None, None, true)
+            .err()
+            .unwrap();
+        let actual = CT_Document::read_ordinary_open_reusing_paragraphs(
+            &invalid,
+            None,
+            Some((&read, &live, Some(&roots))),
+            true,
+        )
+        .err()
+        .unwrap();
+        assert_eq!(actual.to_string(), expected.to_string());
+    }
+
+    #[test]
+    fn fx394_grouped_raw_namespace_read_reuses_only_the_same_scopes() {
+        use super::*;
+        use crate::text::FX394_RAW_NAMESPACE_PLAN_REUSE;
+        use std::sync::Arc;
+
+        let source = Arc::new(format!(
+            r#"<w:document xmlns:w="{W_NS}" xmlns:x="urn:raw"><w:body><w:p><w:r><x:foreign><x:nested/></x:foreign><w:t>kept</w:t></w:r></w:p></w:body></w:document>"#
+        ).into_bytes());
+        let (model, roots, _) = CT_Document::read_ordinary_open(&source, None, None, true).unwrap();
+        let (roots, _) = roots.unwrap().unwrap();
+        let current = &model.body.content[0];
+        let work = || ParseCaptureWork::for_document(&model, None, None, None, &[&source]).unwrap();
+        enum Offer {
+            Exact,
+            Absent,
+            Changed { source: bool },
+        }
+        let publish = |offer| {
+            let work = work();
+            let (mut pending, _, _) = model
+                .begin_body_item_namespace_publication(current, &roots, &[], &work)
+                .unwrap();
+            assert!(pending.conservative.raw_copy.is_some());
+            assert!(pending.conservative.raw_namespace.is_some());
+            match offer {
+                Offer::Exact => (),
+                Offer::Absent => pending.conservative.raw_namespace = None,
+                Offer::Changed { source } => pending
+                    .conservative
+                    .raw_namespace
+                    .as_mut()
+                    .unwrap()
+                    .change_binding_for_test(source),
+            }
+            FX394_RAW_NAMESPACE_PLAN_REUSE.set(0);
+            let final_write = pending
+                .finish_with_ordinary_echo(&[], &[], current, 0, None)
+                .unwrap();
+            assert!(final_write.echo.is_some());
+            assert_eq!(
+                FX394_RAW_NAMESPACE_PLAN_REUSE.replace(0),
+                usize::from(matches!(offer, Offer::Exact))
+            );
+            (
+                final_write.output.as_bytes().to_vec(),
+                work.namespace_spent(),
+            )
+        };
+        let eager = publish(Offer::Absent);
+        assert!(eager.1.is_some());
+        assert_eq!(publish(Offer::Exact), eager);
+        assert_eq!(publish(Offer::Changed { source: true }), eager);
+        assert_eq!(publish(Offer::Changed { source: false }), eager);
+
+        let work = work();
+        let (pending, _, _) = model
+            .begin_body_item_namespace_publication(current, &roots, &[], &work)
+            .unwrap();
+        let declarations = [("xmlns:m".to_owned(), "urn:changed-scope".to_owned())];
+        let final_write = pending
+            .finish_with_ordinary_echo(&[(&roots[0], &declarations)], &[], current, 0, None)
+            .unwrap();
+        assert!(final_write.echo.is_none());
+        assert_eq!(FX394_RAW_NAMESPACE_PLAN_REUSE.replace(0), 0);
+        assert!(
+            std::str::from_utf8(final_write.output.as_bytes())
+                .unwrap()
+                .contains(r#"xmlns:m="urn:changed-scope""#)
+        );
+    }
+
+    #[test]
+    fn fx394_ordinary_group_checks_exact_private_words_in_raw_output() {
+        use super::ordinary_group_has_private_words;
+
+        for name in ["fldChar", "fldSimple", "instrText", "ruby"] {
+            let xml = format!("<w:t>é{name}</w:t>");
+            assert!(ordinary_group_has_private_words(xml.as_bytes()));
+            assert!(ordinary_group_has_private_words(
+                &[&[0xff][..], name.as_bytes()].concat()
+            ));
+        }
+        assert!(!ordinary_group_has_private_words(
+            b"<w:t>FldChar fldSimpl instr:Text rub</w:t>"
+        ));
+        assert!(!ordinary_group_has_private_words(b"\xfffld\xfeChar"));
+    }
+
+    #[test]
+    fn fx394_paired_plain_group_requires_current_source_row_owner_and_capture() {
+        use super::*;
+        use std::sync::Arc;
+
+        let source = Arc::new(
+            format!(
+                r#"<w:document xmlns:w="{W_NS}"><w:body><w:p><w:r><w:t>kept</w:t></w:r></w:p><w:p><w:r><w:t>kept</w:t></w:r></w:p></w:body></w:document>"#
+            )
+            .into_bytes(),
+        );
+        let (frame, roots) =
+            CT_Document::from_xml_with_paragraph_source_roots(&source, None, None).unwrap();
+        let roots = Arc::new(roots.unwrap());
+        let new_work =
+            || ParseCaptureWork::for_document(&frame, None, None, None, &[&source]).unwrap();
+        let work = new_work();
+        let before = work.namespace_spent().unwrap();
+        let (first, rows, _) = frame
+            .begin_plain_namespace_group_publication(0, &source, &roots, &work, None)
+            .unwrap();
+        assert!(first.conservative_field_words_absent());
+        let first_xml = first.conservative_xml().to_vec();
+        let (output, proof) = first
+            .finish_with_plain_namespace_group(&[(rows[0].0, &[])], &[])
+            .unwrap();
+        assert_eq!(output.as_bytes(), first_xml);
+        assert_eq!(work.namespace_spent(), Some(before));
+        let proof = proof.expect("both actual ordinary writers qualify");
+
+        let copied_source = Arc::new(source.as_ref().clone());
+        let copied_rows = roots
+            .0
+            .iter()
+            .map(|row| {
+                let mut copied = row.copy_metadata().unwrap();
+                copied.owner = row.owner.clone();
+                copied.delimiters = row.delimiters;
+                copied
+            })
+            .collect();
+        let copied_roots = Arc::new((copied_rows, roots.1.clone()));
+        let (independent_frame, independent_roots) =
+            CT_Document::from_xml_with_paragraph_source_roots(&source, None, None).unwrap();
+        let independent_roots = Arc::new(independent_roots.unwrap());
+
+        // Both real writers can still consume these matching XML images.
+        // Their other source, roster, slot, or owner cannot use the old pair.
+        for (offered_frame, offered_source, offered_roots, slot) in [
+            (&frame, &copied_source, &roots, 0),
+            (&frame, &source, &copied_roots, 0),
+            (&frame, &source, &roots, 1),
+            (&independent_frame, &source, &independent_roots, 0),
+        ] {
+            let work =
+                ParseCaptureWork::for_document(offered_frame, None, None, None, &[offered_source])
+                    .unwrap();
+            let (mut session, rows, _) = offered_frame
+                .begin_plain_namespace_group_publication(
+                    slot,
+                    offered_source,
+                    offered_roots,
+                    &work,
+                    None,
+                )
+                .unwrap();
+            assert!(session.plain_candidate.is_some());
+            assert_eq!(session.conservative_xml(), first_xml);
+            let requests = [(rows[0].0, &[][..])];
+            let address = session.conservative_xml().as_ptr();
+            assert!(
+                session
+                    .take_reused_plain_namespace_group(
+                        &proof,
+                        output.as_bytes(),
+                        &requests,
+                        &[],
+                        None,
+                    )
+                    .is_none()
+            );
+            assert_eq!(session.conservative_xml().as_ptr(), address);
+            assert_eq!(
+                session
+                    .finish_with_namespace_declarations(&requests, &[])
+                    .unwrap()
+                    .as_bytes(),
+                first_xml,
+            );
+        }
+
+        let mut detached = frame.clone();
+        detached.body.content[0] = Arc::new(frame.body.content[0].as_ref().clone());
+        let detached_work =
+            ParseCaptureWork::for_document(&detached, None, None, None, &[&source]).unwrap();
+        let failure = detached
+            .begin_plain_namespace_group_publication(0, &source, &roots, &detached_work, None)
+            .err()
+            .expect("the original roster cannot start with a detached holder");
+        assert!(matches!(
+            failure,
+            OxmlError::InvalidValue(message) if message == "paragraph namespace row is detached"
+        ));
+
+        let sticky = new_work();
+        let (mut session, rows, _) = frame
+            .begin_plain_namespace_group_publication(0, &source, &roots, &sticky, None)
+            .unwrap();
+        assert!(session.plain_candidate.is_some());
+        assert!(sticky.admit_namespace(usize::MAX).is_err());
+        let requests = [(rows[0].0, &[][..])];
+        let address = session.conservative_xml().as_ptr();
+        assert!(
+            session
+                .take_reused_plain_namespace_group(&proof, output.as_bytes(), &requests, &[], None,)
+                .is_none()
+        );
+        assert_eq!(session.conservative_xml().as_ptr(), address);
+        let expected = sticky.check_refusal().unwrap_err().to_string();
+        let failure = session
+            .finish_with_namespace_declarations(&requests, &[])
+            .err()
+            .unwrap();
+        assert_eq!(failure.to_string(), expected);
+
+        let warm = new_work();
+        let (mut next, rows, _) = frame
+            .begin_plain_namespace_group_publication(0, &source, &roots, &warm, None)
+            .unwrap();
+        let address = next.conservative_xml().as_ptr();
+        assert!(
+            next.take_reused_plain_namespace_group(
+                &proof,
+                b"wrong",
+                &[(rows[0].0, &[])],
+                &[],
+                None
+            )
+            .is_none()
+        );
+        assert_eq!(next.conservative_xml().as_ptr(), address);
+        let (next_xml, renewed) = next
+            .take_reused_plain_namespace_group(
+                &proof,
+                output.as_bytes(),
+                &[(rows[0].0, &[])],
+                &[],
+                None,
+            )
+            .unwrap();
+        assert_eq!(next_xml, first_xml);
+        assert_eq!(next_xml.as_ptr(), address);
+        let (mut third, rows, _) = frame
+            .begin_plain_namespace_group_publication(0, &source, &roots, &warm, None)
+            .unwrap();
+        let address = third.conservative_xml().as_ptr();
+        let (third_xml, _) = third
+            .take_reused_plain_namespace_group(&renewed, &next_xml, &[(rows[0].0, &[])], &[], None)
+            .unwrap();
+        assert_eq!(third_xml, first_xml);
+        assert_eq!(third_xml.as_ptr(), address);
+        assert_eq!(warm.namespace_spent(), Some(before));
+
+        let declared = new_work();
+        let (first, rows, _) = frame
+            .begin_plain_namespace_group_publication(0, &source, &roots, &declared, None)
+            .unwrap();
+        let declarations = [("xmlns:example".to_owned(), "urn:example".to_owned())];
+        let (output, proof) = first
+            .finish_with_plain_namespace_group(&[(rows[0].0, &declarations)], &[])
+            .unwrap();
+        assert!(proof.is_none());
+        assert!(
+            std::str::from_utf8(output.as_bytes())
+                .unwrap()
+                .contains(r#"xmlns:example="urn:example""#)
+        );
+    }
+
+    #[test]
+    fn fx394_plain_echo_refuses_other_roles_and_the_actual_opened_boolean_row() {
+        use super::*;
+        use std::sync::Arc;
+
+        let source = Arc::new(format!(
+            r#"<w:document xmlns:w="{W_NS}"><w:body><w:p><w:r><w:rPr><w:b w:val="0"/></w:rPr><w:t>kept</w:t></w:r></w:p></w:body></w:document>"#
+        ).into_bytes());
+        let (frame, roots, lexical) =
+            CT_Document::read_ordinary_open(&source, None, None, true).unwrap();
+        let roots = Arc::new(roots.unwrap().unwrap());
+        let lexical = lexical.unwrap();
+        let item = &frame.body.content[0];
+        let opened = OpenedBodyLexicals::at(&lexical, None, 0, item).unwrap();
+        assert!(opened.has_typed_writer_roles());
+        let work = ParseCaptureWork::for_document(&frame, None, None, None, &[&source]).unwrap();
+
+        let (prior, rows, _) = frame
+            .begin_plain_namespace_group_publication(0, &source, &roots, &work, None)
+            .unwrap();
+        let requests = [(rows[0].0, &[][..])];
+        let (prior, proof) = prior
+            .finish_with_plain_namespace_echo(&requests, &[], item, 0, None)
+            .unwrap();
+        let (xml, observed) = prior.into_value_observations();
+        assert_eq!(observed, Some(Vec::new()));
+        let proof = proof.expect("both actual unmarked echo writers agree");
+
+        let (mut current, _, _) = frame
+            .begin_plain_namespace_group_publication(0, &source, &roots, &work, None)
+            .unwrap();
+        let address = current.conservative_xml().as_ptr();
+        assert!(
+            current
+                .take_reused_plain_namespace_group(&proof, &xml, &requests, &[], None)
+                .is_none()
+        );
+        assert!(
+            current
+                .take_reused_plain_namespace_group(
+                    &proof,
+                    &xml,
+                    &requests,
+                    &[],
+                    Some((item, 0, Some(opened))),
+                )
+                .is_none()
+        );
+        assert_eq!(current.conservative_xml().as_ptr(), address);
+        let (actual, offered) = current
+            .finish_with_plain_namespace_echo(&requests, &[], item, 0, Some(opened))
+            .unwrap();
+        assert!(offered.is_none());
+        let (actual, offsets) = actual.into_value_observations();
+        assert_eq!(actual, xml);
+        assert_eq!(offsets.unwrap().len(), 1);
+
+        let (mut current, _, _) = frame
+            .begin_plain_namespace_group_publication(0, &source, &roots, &work, None)
+            .unwrap();
+        let address = current.conservative_xml().as_ptr();
+        let (actual, renewed) = current
+            .take_reused_plain_namespace_group(&proof, &xml, &requests, &[], Some((item, 0, None)))
+            .unwrap();
+        assert_eq!(actual, xml);
+        assert_eq!(actual.as_ptr(), address);
+        assert!(renewed.echo);
+    }
+
+    #[test]
+    fn fx394_group_owner_roster_uses_the_exact_live_body_and_preserves_refusals() {
+        use super::*;
+        use std::sync::Arc;
+
+        let source = Arc::new(
+            format!(
+                r#"<w:document xmlns:w="{W_NS}"><w:body><w:p><w:r><w:t>kept</w:t></w:r></w:p><w:p><w:r><w:t>other</w:t></w:r></w:p></w:body></w:document>"#,
+            )
+            .into_bytes(),
+        );
+        let (frame, roots) =
+            CT_Document::from_xml_with_paragraph_source_roots(&source, None, None).unwrap();
+        let roots = Arc::new(roots.unwrap());
+        let owner = &frame.body.content[0];
+        let rows = &roots.0[roots.1[0].1.clone()];
+        let lookup = OrdinaryBodyGroupOwners::new(&frame).unwrap();
+        let publish =
+            |frame: &CT_Document, lookup: Option<&OrdinaryBodyGroupOwners<'_>>, refused| {
+                let work = ParseCaptureWork::for_document(frame, None, None, None, &[&source])?;
+                if refused {
+                    assert!(work.admit_namespace(usize::MAX).is_err());
+                }
+                let (started, _, _) = match lookup {
+                    Some(lookup) => lookup.begin_publication(frame, owner, rows, &[], &work),
+                    None => frame.begin_body_item_namespace_publication(owner, rows, &[], &work),
+                }?;
+                let output = started
+                    .finish_with_namespace_declarations(&[], &[])?
+                    .into_bytes();
+                Ok::<_, OxmlError>((output, work.namespace_spent()))
+            };
+        FX394_GROUP_OWNER_SCAN_VISITS.set(0);
+        let expected = publish(&frame, None, false).unwrap();
+        assert_eq!(FX394_GROUP_OWNER_SCAN_VISITS.replace(0), 2);
+        assert_eq!(publish(&frame, Some(&lookup), false).unwrap(), expected);
+        assert_eq!(FX394_GROUP_OWNER_SCAN_VISITS.replace(0), 0);
+
+        let work = ParseCaptureWork::for_document(&frame, None, None, None, &[&source]).unwrap();
+        let (publication, _, _) = frame
+            .begin_plain_namespace_group_publication(0, &source, &roots, &work, Some(&lookup))
+            .unwrap();
+        assert!(publication.plain_candidate.is_some());
+        assert_eq!(
+            publication
+                .finish_with_namespace_declarations(&[], &[])
+                .unwrap()
+                .as_bytes(),
+            expected.0
+        );
+        assert_eq!(FX394_GROUP_OWNER_SCAN_VISITS.replace(0), 0);
+
+        let mut shifted = frame.clone();
+        shifted
+            .body
+            .content
+            .insert(0, Arc::new(BodyContent::Paragraph(Box::default())));
+        assert!(Arc::ptr_eq(owner, &shifted.body.content[1]));
+        let shifted_lookup = OrdinaryBodyGroupOwners::new(&shifted).unwrap();
+        assert_eq!(publish(&shifted, Some(&lookup), false).unwrap(), expected);
+        assert_eq!(FX394_GROUP_OWNER_SCAN_VISITS.replace(0), 3);
+        assert_eq!(
+            publish(&shifted, Some(&shifted_lookup), false).unwrap(),
+            expected
+        );
+        assert_eq!(FX394_GROUP_OWNER_SCAN_VISITS.replace(0), 0);
+
+        let mut duplicate = shifted.clone();
+        duplicate.body.content.push(Arc::clone(owner));
+        let duplicate_lookup = OrdinaryBodyGroupOwners::new(&duplicate).unwrap();
+        for sticky in [false, true] {
+            let old = publish(&duplicate, None, sticky).unwrap_err().to_string();
+            assert_eq!(FX394_GROUP_OWNER_SCAN_VISITS.replace(0), 4);
+            let stale = publish(&duplicate, Some(&lookup), sticky)
+                .unwrap_err()
+                .to_string();
+            assert_eq!(stale, old);
+            assert_eq!(FX394_GROUP_OWNER_SCAN_VISITS.replace(0), 4);
+            let indexed = publish(&duplicate, Some(&duplicate_lookup), sticky)
+                .unwrap_err()
+                .to_string();
+            assert_eq!(indexed, old);
+            assert_eq!(FX394_GROUP_OWNER_SCAN_VISITS.replace(0), 0);
+        }
     }
 
     #[test]

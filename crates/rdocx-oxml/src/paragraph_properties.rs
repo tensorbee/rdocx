@@ -2322,6 +2322,16 @@ impl CT_PPr {
             .map(Vec::as_slice)
     }
 
+    /// Whether retained property children only carry the modeled borders.
+    #[doc(hidden)]
+    pub fn has_only_modeled_border_sources(&self) -> bool {
+        self.borders.is_some()
+            && self.revision_xml.len() == self.revision_xml_positions.len()
+            && self.revision_xml_positions.iter().all(|&position| {
+                position.0 == PPR_BORDER_SLOT && raw_is_modeled_attribute_carrier(position)
+            })
+    }
+
     /// Stage an occurrence-aware tabs source merge before native publication.
     pub fn refresh_tabs_source(&mut self, forced_occurrence: Option<usize>) -> Result<()> {
         let Some(index) = self.modeled_source_index(PPR_TABS_SLOT) else {

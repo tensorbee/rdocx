@@ -5458,6 +5458,83 @@ actual edit is installed. Held owners follow their existing revision and
 first-invalidation rules. Fresh owners and reopened documents observe
 what the installed package publishes.
 
+Direct `Paragraph.add_run` can retain a saved paragraph's Word revision
+attributes and Word 2010 paragraph and text IDs. The local path checks the
+exact opened main part and physical paragraph slot. It accepts the
+canonical attributes on the paragraph and its direct runs, then preserves
+their serialized values. Recognized proofing and last-rendered page-break
+markers keep their positions, as do the writer's retained sources for
+modeled paragraph borders. Successful append rotates the paragraph
+content and run scopes while keeping the paragraph and its properties live.
+The checked owner roster also renews unrelated scopes that ordinary append
+retires, including text-box owners. Foreign attributes, wrapped runs and
+incomplete owner rosters use ordinary publication.
+
+A qualified direct Body text edit runs the ordinary paragraph setter and
+publishes the resulting zero or one run. The paragraph owner and
+properties remain current. Its content and old runs retire, and the
+physical owner indexes follow the selected run range. The selected Body
+piece has no Field or text-box ownership. The complete owner inventory
+lets the binding renew any unrelated hyperlink and text-box scopes that
+ordinary publication retires. A setter that lifts an anchor out of
+retained property XML uses ordinary publication.
+
+For a saved cell with one direct paragraph, an edit that produces the
+same cell model reuses its current physical story identity. The binding
+renews the cell content and descendant scopes in the same order as the
+local table path and keeps unrelated scopes live. A changed model uses
+the existing table or document publication.
+
+When ordinary owner publication aligns a cached prefix or suffix with
+current Body slots, owner qualification uses that alignment directly.
+The original owner eligibility and fresh Field and other private
+owner reads still decide which pieces can be retained.
+Run text, table grid, paragraph XML replacement, paragraph append and
+staged single-child removal can carry a successful inventory for the
+same immutable Body block under exactly the same ordered Body context.
+The prior read and current edit both require the ordinary writer
+context. Link inventories still use the relationship-sensitive path.
+Routes are placed in the current Body and related story order.
+
+An ordinary save comparison prepares its right operand before the
+binding checks publication. A successful revision commit installs that
+exact candidate and may retain its checked package for the next comparison.
+A rejected revision or same-output edit keeps the current input and its
+prior result. Mutable access or independent installation retires the result.
+A direct Body `Run.text` or `Paragraph.replace_xml` setter lookup can
+borrow the successful canonical Main writer image when its exact model,
+opening and namespace context still match. It still enumerates current
+related parts and refreshes the physical owner and story fingerprint.
+Rich replacement keeps its own selected paragraph read and `ElementXml`
+revision publication.
+A direct Body footnote anchor can pass its exact Main locator output
+to the staged Native run-boundary read. The binding still validates
+the reference owner, and installs the note and updated revision only
+after preparation succeeds.
+
+For qualified warm direct-body edits, `PyDocument` publishes owner
+scopes, indexes and cached block or part pieces in place rather than
+rebuilding the full inventory on every call. Direct `Run.text` rebinds
+only unselected non-preserved roots and the snapshot scope while
+updating the parent paragraph read fact and block piece in place. Warm
+`Paragraph.replace_xml` retires and reborns the paragraph content,
+properties, runs and unselected non-preserved roots in exact
+`ElementXml` order while updating the block piece, and any fallback to
+full native replacement refreshes the live Body owner fingerprint first.
+Empty `Table.add_row` computes exact `<w:tc>` fingerprints and `<w:tcPr>`
+offsets for the appended row, shifts later `TableCell` story indexes
+including nested tables, splices the new cell and empty paragraph
+owners, updates `cell_paragraphs` and extends the table block piece.
+Warm locally removable `Document.remove_content` uses `BodySplicePlan`
+and `commit_body_splice`, draining any tail body hyperlinks owned by
+the removed paragraph and decrementing later body hyperlink ordinals.
+Warm direct `Document.add_footnote` inserts the new reference run and
+footnote paragraph plus its runs in exact `ParagraphAppend` scope order
+and splices the new `<w:footnote>` fragment into the cached footnotes
+part piece without re-parsing `word/footnotes.xml`. Debug builds check
+every in-place publication against the full inventory rebuild, and any
+unqualified shape falls back to full `prepare_word_revision`.
+
 The direct Body handle used by `Paragraph.replace_text` resolves the current
 physical occurrence under the binding's mutable document borrow. It may move
 the resulting main writer bytes into the detached candidate, whose independent

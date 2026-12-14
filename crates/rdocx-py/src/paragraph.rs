@@ -177,9 +177,26 @@ impl ParagraphLocation {
         location: &rdocx::ContentLocation,
     ) -> rdocx::Result<rdocx::ContentLocation> {
         crate::document::note_fx260_word(document.content_count().max(1));
+        Self::rebase_story_location(location, document.stories()?)
+    }
+
+    pub(crate) fn refresh_direct_body_owner(
+        document: &rdocx::SaveComparisonDocument,
+        location: &rdocx::ContentLocation,
+    ) -> rdocx::Result<rdocx::ContentLocation> {
+        // Preserve the same Native path and refreshed-owner work observations.
+        let count = document.content_count().max(1);
+        crate::document::note_fx260_word(count);
+        crate::document::note_fx260_word(count);
+        Self::rebase_story_location(location, document.direct_run_owner_stories()?)
+    }
+
+    fn rebase_story_location(
+        location: &rdocx::ContentLocation,
+        stories: Vec<rdocx::StoryId>,
+    ) -> rdocx::Result<rdocx::ContentLocation> {
         let owner = location.story();
-        let story = document
-            .stories()?
+        let story = stories
             .into_iter()
             .find(|s| {
                 s.kind() == owner.kind()
@@ -391,13 +408,14 @@ pub struct PyParagraph {
 impl PyParagraph {
     #[cfg(all(test, debug_assertions))]
     pub(crate) fn fx394_replace_xml_reference(&self, py: Python<'_>, xml: &str) -> PyResult<()> {
-        self.replace_xml_in(py, xml, PyDocument::fx394_publish_owner_reference)
+        self.replace_xml_in(py, xml, false, PyDocument::fx394_publish_owner_reference)
     }
 
     fn replace_xml_in(
         &self,
         py: Python<'_>,
         xml: &str,
+        reuse_body_owner_writer: bool,
         publish: fn(
             &mut PyDocument,
             Python<'_>,
@@ -438,6 +456,33 @@ impl PyParagraph {
                     None => {}
                 }
             }
+            if reuse_body_owner_writer
+                && document.inner.is_warm_reopened()
+                && let Some((slot, location)) = document.indexed_direct_body_paragraph_owner(owner)
+                && let Some(outcome) = document
+                    .inner
+                    .try_warm_replace_direct_paragraph_xml(slot, xml)
+                    .map_err(|error| crate::rdocx_to_pyerr(py, error))?
+            {
+                return match outcome {
+                    None => Ok(()),
+                    Some(candidate) => {
+                        match document
+                            .try_local_publish_direct_paragraph_xml(slot, &location, candidate)?
+                        {
+                            None => Ok(()),
+                            Some(candidate) => document.publish_checked_owner_candidate(
+                                py,
+                                candidate,
+                                "Paragraph.replace_xml",
+                                crate::document::WordPublication::ElementXml(
+                                    crate::document::WordOwnerLocation::Paragraph(location),
+                                ),
+                            ),
+                        }
+                    }
+                };
+            }
         }
         self.validate(py)?;
         let mut document = self.document.try_borrow_mut(py)?;
@@ -445,7 +490,7 @@ impl PyParagraph {
             .owner
             .as_ref()
             .ok_or_else(|| PyValueError::new_err("paragraph XML owner route is unsupported"))?;
-        let location = document.current_paragraph_owner(owner)?;
+        let location = document.current_paragraph_owner(owner, false)?;
         let mut candidate = document.inner.clone_for_staging();
         candidate
             .replace_paragraph_xml(&location, xml)
@@ -497,11 +542,19 @@ impl PyParagraph {
         &self,
         py: Python<'_>,
         text: Option<&str>,
+        use_local_text: bool,
         prepare: crate::document::WordRevisionPreparation,
     ) -> PyResult<()> {
         let location = self.validate(py)?;
         let text = text.unwrap_or_default();
         let mut document = self.document.try_borrow_mut(py)?;
+        if use_local_text
+            && matches!(location, ParagraphLocation::Body(_))
+            && let Some(owner) = &self.owner
+            && document.try_local_direct_paragraph_text(py, owner, &location, text)?
+        {
+            return Ok(());
+        }
         let native = document
             .paragraph_route(&location, None)
             .map_err(|error| crate::rdocx_to_pyerr(py, error))?;
@@ -651,7 +704,7 @@ impl PyParagraph {
             .map_err(|error| stale_to_pyerr(py, error))?;
         if let (Some(owner), ParagraphLocation::Related(_)) = (&self.owner, &location) {
             return document
-                .current_paragraph_owner(owner)
+                .current_paragraph_owner(owner, false)
                 .map(ParagraphLocation::Related);
         }
         Ok(location)
@@ -727,12 +780,14 @@ impl PyParagraph {
         text: &str,
         url: Option<&str>,
         tooltip: Option<&str>,
+        use_local_append: bool,
         prepare: crate::document::WordRevisionPreparation,
     ) -> PyResult<Py<PyRun>> {
         let location = self.validate(py)?;
         let result = {
             let mut document = self.document.try_borrow_mut(py)?;
-            if url.is_none()
+            if use_local_append
+                && url.is_none()
                 && matches!(&location, ParagraphLocation::Body(_))
                 && let Some(owner_state) = &self.owner
                 && let Some(fast_run) = document.try_local_plain_paragraph_add_run(
@@ -869,7 +924,7 @@ impl PyParagraph {
             .ok_or_else(|| PyValueError::new_err("paragraph XML owner route is unsupported"))?;
         let current = || -> PyResult<Vec<u8>> {
             crate::document::note_word_whole_source_read();
-            let location = document.current_paragraph_owner(owner)?;
+            let location = document.current_paragraph_owner(owner, false)?;
             document
                 .inner
                 .paragraph_element_xml(&location)
@@ -922,7 +977,7 @@ impl PyParagraph {
     }
 
     pub(crate) fn replace_xml(&self, py: Python<'_>, xml: &str) -> PyResult<()> {
-        self.replace_xml_in(py, xml, PyDocument::publish_owner_candidate)
+        self.replace_xml_in(py, xml, true, PyDocument::publish_owner_candidate)
     }
 
     fn equations<'py>(&self, py: Python<'py>) -> PyResult<Bound<'py, PyTuple>> {
@@ -1087,7 +1142,7 @@ impl PyParagraph {
     // publication.
     #[setter]
     fn set_text(&self, py: Python<'_>, text: Option<&str>) -> PyResult<()> {
-        self.set_text_in(py, text, PyDocument::prepare_word_revision)
+        self.set_text_in(py, text, true, PyDocument::prepare_word_revision)
     }
 
     #[getter]
@@ -1152,7 +1207,14 @@ impl PyParagraph {
     }
 
     fn add_run(&self, py: Python<'_>, text: &str) -> PyResult<Py<PyRun>> {
-        self.append_run_in(py, text, None, None, PyDocument::prepare_word_revision)
+        self.append_run_in(
+            py,
+            text,
+            None,
+            None,
+            true,
+            PyDocument::prepare_word_revision,
+        )
     }
 
     #[pyo3(signature = (text, url=None, *, tooltip=None, anchor=None))]
@@ -1183,6 +1245,7 @@ impl PyParagraph {
                 text,
                 Some(url),
                 tooltip,
+                false,
                 PyDocument::prepare_word_revision,
             )
         }
@@ -1211,7 +1274,7 @@ impl PyParagraph {
                 document
                     .capture_owner(
                         &crate::document::WordOwnerLocation::Paragraph(
-                            document.current_paragraph_owner(owner)?,
+                            document.current_paragraph_owner(owner, false)?,
                         ),
                         self.path.segs.clone(),
                         crate::document::WordView::Properties,

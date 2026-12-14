@@ -17092,6 +17092,7 @@ def test_repeated_add_run_does_not_reread_every_changed_piece(paragraphs):
     held = [paragraph.runs[0] for paragraph in chosen]
     before = [paragraph.text for paragraph in chosen]
     unchanged = document.paragraphs[4]
+    unchanged_run = unchanged.runs[0]
     unchanged_text = unchanged.text
     unchanged_xml = unchanged.xml
     owned_snapshot = next(
@@ -17114,6 +17115,9 @@ def test_repeated_add_run_does_not_reread_every_changed_piece(paragraphs):
         if piece is not None:
             piece_reads.append(piece())
             whole.append(work())
+        if index == 0:
+            with pytest.raises(rdocx.StaleElementError):
+                unchanged_run.text
     fresh = document.paragraphs[:4]
     for index, (paragraph, old) in enumerate(zip(fresh, before)):
         assert paragraph.runs[-1].text == f" extra {index}"
@@ -17137,6 +17141,212 @@ def test_repeated_add_run_does_not_reread_every_changed_piece(paragraphs):
         return
     assert all(rebuilds == 0 and reads == 0 for rebuilds, reads in whole), whole
     assert piece_reads[-1] <= 2, (paragraphs, piece_reads, whole)
+
+
+def _fx394_saved_direct_paragraph_document(second_run=False, inside_cell=False):
+    import rdocx
+
+    seed = rdocx.Document()
+    if inside_cell:
+        cell = seed.add_table(2, 2).cell(0, 0)
+        cell.text = "authored"
+        selected = cell.paragraphs[0]
+    else:
+        selected = seed.add_paragraph("authored")
+    if second_run:
+        selected.add_run(" second")
+    seed.add_paragraph("neighbor")
+    if inside_cell:
+        seed.add_paragraph().add_hyperlink("held link", "https://example.com/held")
+    encoded = io.BytesIO()
+    with zipfile.ZipFile(io.BytesIO(seed.to_bytes())) as source, zipfile.ZipFile(encoded, "w") as sink:
+        for entry in source.infolist():
+            data = source.read(entry)
+            if entry.filename == "word/document.xml":
+                original = b"<w:p><w:r><w:t>authored</w:t>"
+                retained = (
+                    b'<w:p w:rsidR="00A31F2C" w:rsidRDefault="00A31F2C">'
+                    b'<w:r w:rsidRPr="00B7440E"><w:t>authored</w:t>'
+                )
+                if inside_cell:
+                    retained = retained.replace(
+                        b"<w:p ",
+                        b'<w:p xmlns:w14="http://schemas.microsoft.com/office/word/2010/wordml" '
+                        b'w14:paraId="34C77CE9" ',
+                    )
+                assert data.count(original) == 1
+                data = data.replace(original, retained)
+            sink.writestr(entry, data)
+    return rdocx.Document.from_bytes(encoded.getvalue())
+
+
+def test_fx394_saved_direct_paragraph_append_keeps_owner_scopes():
+    import rdocx
+    from rdocx import _rdocx
+
+    document = _fx394_saved_direct_paragraph_document()
+    selected, neighbor = document.paragraphs
+    old_run, old_neighbor_run = selected.runs[0], neighbor.runs[0]
+    old_xml = selected.xml
+    with pytest.raises(rdocx.XmlError, match="run text"):
+        selected.add_run("\x00")
+    assert selected.xml == old_xml
+    assert old_run.text == "authored"
+    assert old_neighbor_run.text == "neighbor"
+
+    piece_work = getattr(_rdocx, "_word_piece_work", None)
+    if piece_work is not None:
+        piece_work()
+    added = selected.add_run(" more")
+    if piece_work is not None:
+        assert piece_work() == 0
+    assert selected.text == "authored more"
+    assert neighbor.text == "neighbor"
+    assert added.text == " more"
+    for stale_run in (old_run, old_neighbor_run):
+        with pytest.raises(rdocx.StaleElementError, match="Paragraph.add_run"):
+            stale_run.text
+    assert selected.add_run(" again").text == " again"
+    reopened = rdocx.Document.from_bytes(document.to_bytes())
+    assert [p.text for p in reopened.paragraphs] == ["authored more again", "neighbor"]
+    assert 'w:rsidR="00A31F2C"' in reopened.paragraphs[0].xml
+    assert 'w:rsidRPr="00B7440E"' in reopened.paragraphs[0].xml
+
+
+def test_fx394_saved_cell_text_reuses_only_the_current_cell_inventory():
+    import rdocx
+    from rdocx import _rdocx
+
+    document = _fx394_saved_direct_paragraph_document(inside_cell=True)
+    table = document.tables[0]
+    selected = table.cell(0, 0)
+    neighbor = table.cell(0, 1)
+    held = selected.paragraphs[0]
+    with pytest.raises(rdocx.XmlError, match="cell text"):
+        selected.text = "\x00"
+    assert held.text == "authored"
+    selected.text = "updated"
+    with pytest.raises(rdocx.StaleElementError, match="Cell.text"):
+        held.text
+    held = selected.paragraphs[0]
+    held_link = document.hyperlinks[0]
+    piece_work = getattr(_rdocx, "_word_piece_work", None)
+    for text in ("updated", "updated"):
+        if piece_work is not None:
+            piece_work()
+        selected.text = text
+        if piece_work is not None:
+            assert piece_work() == 0
+        assert selected.text == text
+        assert neighbor.text == ""
+        with pytest.raises(rdocx.StaleElementError, match="Cell.text"):
+            held.text
+        held = selected.paragraphs[0]
+    reopened = rdocx.Document.from_bytes(document.to_bytes())
+    cell = reopened.tables[0].cell(0, 0)
+    assert cell.text == "updated"
+    assert 'w:rsidR="00A31F2C"' in cell.paragraphs[0].xml
+    assert 'w14:paraId="34C77CE9"' in cell.paragraphs[0].xml
+    assert reopened.hyperlinks[0].text == "held link"
+    document.remove_hyperlink(held_link)
+    assert not document.hyperlinks
+
+
+def test_fx394_saved_direct_paragraph_text_renews_only_required_scopes():
+    import rdocx
+    from rdocx import _rdocx
+
+    document = _fx394_saved_direct_paragraph_document(second_run=True)
+    selected, neighbor = document.paragraphs
+    format_before = selected.paragraph_format
+    old_runs = (*selected.runs, neighbor.runs[0])
+    with pytest.raises(rdocx.XmlError, match="paragraph text"):
+        selected.text = "\x00"
+    assert [run.text for run in old_runs] == ["authored", " second", "neighbor"]
+
+    piece_work = getattr(_rdocx, "_word_piece_work", None)
+    for value, text, count in [("A\tB\rC", "A\tB\nC", 1), (None, "", 0), ("again", "again", 1)]:
+        old_runs = (*selected.runs, neighbor.runs[0])
+        if piece_work is not None:
+            piece_work()
+        selected.text = value
+        if piece_work is not None:
+            assert piece_work() == 0
+        assert selected.text == text
+        assert neighbor.text == "neighbor"
+        assert len(selected.runs) == count
+        assert format_before.space_before is None
+        for old_run in old_runs:
+            with pytest.raises(rdocx.StaleElementError, match="Paragraph.text"):
+                old_run.text
+        reopened = rdocx.Document.from_bytes(document.to_bytes())
+        assert [paragraph.text for paragraph in reopened.paragraphs] == [text, "neighbor"]
+        assert 'w:rsidR="00A31F2C"' in reopened.paragraphs[0].xml
+
+    document.insert_paragraph(1, "inserted")
+    assert document.remove_content(1)
+    assert [paragraph.text for paragraph in document.paragraphs] == ["again", "neighbor"]
+
+
+def test_fx394_direct_append_retires_an_unrelated_text_box_owner():
+    import rdocx
+    from rdocx import _rdocx
+
+    document = rdocx.Document.from_bytes(_fx261_text_box("vml").to_bytes())
+    selected = document.paragraphs[0]
+    text_box = _story_paragraph(document, "text_box")
+    held_run = text_box.runs[0]
+    held_format = text_box.paragraph_format
+    assert held_run.text == "box NEEDLE"
+    piece_work = getattr(_rdocx, "_word_piece_work", None)
+    if piece_work is not None:
+        piece_work()
+    assert selected.add_run(" more").text == " more"
+    if piece_work is not None:
+        assert piece_work() == 0
+    for handle in (text_box, held_run):
+        with pytest.raises(rdocx.StaleElementError, match="Paragraph.add_run"):
+            handle.text
+    with pytest.raises(rdocx.StaleElementError, match="Paragraph.add_run"):
+        held_format.space_before
+    assert selected.text == "held outside more"
+    assert _story_paragraph(document, "text_box").text == "box NEEDLE"
+    reopened = rdocx.Document.from_bytes(document.to_bytes())
+    assert reopened.paragraphs[0].text == "held outside more"
+    assert _story_paragraph(reopened, "text_box").text == "box NEEDLE"
+
+
+def test_fx394_direct_paragraph_text_retires_unrelated_box_and_link_scopes():
+    import rdocx
+    from rdocx import _rdocx
+
+    seed = _fx261_text_box("vml")
+    seed.add_paragraph().add_hyperlink("held link", "https://example.com/held")
+    document = rdocx.Document.from_bytes(seed.to_bytes())
+    selected = document.paragraphs[0]
+    held_box = _story_paragraph(document, "text_box")
+    held_format = held_box.paragraph_format
+    held_link = document.hyperlinks[0]
+    piece_work = getattr(_rdocx, "_word_piece_work", None)
+    if piece_work is not None:
+        piece_work()
+
+    selected.text = "new outside"
+    if piece_work is not None:
+        assert piece_work() == 0
+    assert selected.text == "new outside"
+    with pytest.raises(rdocx.StaleElementError, match="Paragraph.text"):
+        held_format.space_before
+    with pytest.raises(rdocx.StaleElementError, match="Paragraph.text"):
+        held_box.text
+    with pytest.raises(rdocx.StaleElementError, match="Paragraph.text"):
+        document.remove_hyperlink(held_link)
+    assert _story_paragraph(document, "text_box").text == "box NEEDLE"
+    assert document.hyperlinks[0].text == "held link"
+    reopened = rdocx.Document.from_bytes(document.to_bytes())
+    assert reopened.paragraphs[0].text == "new outside"
+    assert _story_paragraph(reopened, "text_box").text == "box NEEDLE"
+    assert reopened.hyperlinks[0].url == "https://example.com/held"
 
 
 def test_fx268_body_locations_keep_physical_slots():

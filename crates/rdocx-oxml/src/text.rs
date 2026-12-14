@@ -479,6 +479,14 @@ pub fn protect_non_word_namespace_prefixes(
     })
 }
 
+/// Whether the caller has no ambient namespace writer overrides.
+#[doc(hidden)]
+pub fn ordinary_namespace_writer_context() -> bool {
+    ROOT_BINDINGS.with(Cell::get) == 0
+        && EMITTED_BINDINGS.with(|slot| slot.borrow().is_none())
+        && PROTECTED_NON_WORD_PREFIXES.with(|slot| slot.borrow().is_empty())
+}
+
 fn is_protected_non_word_prefix(prefix: &str) -> bool {
     prefix != "w"
         && PROTECTED_NON_WORD_PREFIXES.with(|slot| slot.borrow().iter().any(|p| p == prefix))
@@ -944,6 +952,92 @@ enum RawReplayOwner {
     Run,
 }
 
+pub(crate) struct OrdinaryRawNamespaceRead {
+    run: usize,
+    slot: usize,
+    extent: usize,
+    original: Vec<(String, String)>,
+    destination: Vec<(String, String)>,
+}
+
+struct OrdinaryRawRunWrite<'a, 'p> {
+    delivery: &'a crate::document::ParagraphRootDelivery<'p>,
+    run: usize,
+    slot: usize,
+    exact_copy: &'a mut bool,
+}
+
+impl OrdinaryRawNamespaceRead {
+    fn from_scopes(
+        run: usize,
+        slot: usize,
+        extent: usize,
+        original: &[(&str, &str)],
+        destination: &[(&str, &str)],
+    ) -> Option<Self> {
+        let copy_text = |value: &str| {
+            let mut copy = String::new();
+            copy.try_reserve_exact(value.len()).ok()?;
+            copy.push_str(value);
+            Some(copy)
+        };
+        let copy_scope = |scope: &[(&str, &str)]| {
+            let mut copy = Vec::new();
+            copy.try_reserve_exact(scope.len()).ok()?;
+            for (prefix, uri) in scope {
+                copy.push((copy_text(prefix)?, copy_text(uri)?));
+            }
+            Some(copy)
+        };
+        Some(Self {
+            run,
+            slot,
+            extent,
+            original: copy_scope(original)?,
+            destination: copy_scope(destination)?,
+        })
+    }
+
+    fn matches(
+        &self,
+        current: &OrdinaryRawRunWrite<'_, '_>,
+        extent: usize,
+        original: &[(&str, &str)],
+        destination: &[(&str, &str)],
+    ) -> bool {
+        let scope_matches = |saved: &[(String, String)], scope: &[(&str, &str)]| {
+            saved
+                .iter()
+                .map(|(p, n)| (p.as_str(), n.as_str()))
+                .eq(scope.iter().copied())
+        };
+        self.run == current.run
+            && self.slot == current.slot
+            && self.extent == extent
+            && scope_matches(&self.original, original)
+            && scope_matches(&self.destination, destination)
+    }
+
+    #[cfg(test)]
+    pub(crate) fn change_binding_for_test(&mut self, source: bool) {
+        let scope = if source {
+            &mut self.original
+        } else {
+            &mut self.destination
+        };
+        scope
+            .first_mut()
+            .expect("fixture has a binding")
+            .1
+            .push_str("-changed");
+    }
+}
+
+#[cfg(test)]
+thread_local! {
+    pub(crate) static FX394_RAW_NAMESPACE_PLAN_REUSE: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+
 impl PropertyReplayContext<'_> {
     pub(crate) fn scoped_publication(&self) -> bool {
         self.role == XmlWriteRole::Publication && self.original.is_some()
@@ -1010,7 +1104,7 @@ impl PropertyReplayContext<'_> {
         owner: RawReplayOwner,
         raw_map: Option<&crate::document::WordSourceMap>,
         mut observed: Option<&mut RetainedNamespaceWrite<'_, '_>>,
-        exact_run_copy: Option<&mut bool>,
+        ordinary_run: Option<OrdinaryRawRunWrite<'_, '_>>,
     ) -> Result<()> {
         let (prepared, first_prepaid, first_map, insertion) = prepare_raw_with_word_override_in(
             raw,
@@ -1030,6 +1124,7 @@ impl PropertyReplayContext<'_> {
         // Legacy adapters have no Body parent. Their existing meaning check
         // and foreign preparation remain unchanged, including Some(original).
         // Every active recursive producer forwards its explicit parent.
+        let mut namespace_meaning_checked = false;
         let (produced, final_prepaid, mut final_map) = if self.scoped_publication()
             && self.capture.is_some()
         {
@@ -1050,13 +1145,64 @@ impl PropertyReplayContext<'_> {
             } else {
                 destination.genuine_bindings_for(&prepared)
             };
-            let plan = retained_binding_plan_observed(
-                &prepared,
-                original,
-                &bindings,
-                budget,
-                observed.as_deref_mut(),
-            )?;
+            let stable_run = ordinary_run.as_ref().filter(|_| {
+                owner == RawReplayOwner::Run
+                    && self.foreign_word_namespace.is_none()
+                    && raw_map.is_none()
+                    && first_map.is_none()
+                    && std::ptr::eq(raw, prepared.as_ref())
+            });
+            let reuse = stable_run.is_some_and(|run| {
+                observed.is_none()
+                    && raw.len() <= budget
+                    && run
+                        .delivery
+                        .ordinary_raw_namespace
+                        .borrow()
+                        .as_ref()
+                        .is_some_and(|proof| proof.matches(run, raw.len(), original, &bindings))
+            });
+            let plan = if reuse {
+                #[cfg(test)]
+                FX394_RAW_NAMESPACE_PLAN_REUSE.set(FX394_RAW_NAMESPACE_PLAN_REUSE.get() + 1);
+                RetainedRootPlan {
+                    source: Vec::new(),
+                    roots: Vec::new(),
+                    projected: raw.len(),
+                    same_raw_meaning: true,
+                }
+            } else {
+                let plan = retained_binding_plan_observed(
+                    &prepared,
+                    original,
+                    &bindings,
+                    budget,
+                    observed.as_deref_mut(),
+                )?;
+                if let Some(run) = stable_run
+                    && run.delivery.observe_raw_namespace
+                    && plan.roots.is_empty()
+                    && plan.same_raw_meaning
+                    && observed.as_ref().is_some_and(|seen| {
+                        seen.events.is_empty() && seen.delivery.can_record_namespace()
+                    })
+                {
+                    let mut record = run.delivery.ordinary_raw_namespace.borrow_mut();
+                    if record.as_ref().is_none_or(|proof| proof.extent < raw.len())
+                        && let Some(proof) = OrdinaryRawNamespaceRead::from_scopes(
+                            run.run,
+                            run.slot,
+                            raw.len(),
+                            original,
+                            &bindings,
+                        )
+                    {
+                        *record = Some(proof);
+                    }
+                }
+                plan
+            };
+            let same_meaning = plan.same_raw_meaning;
             let (produced, prepaid, map) = emit_retained_roots_observed_in(
                 &prepared,
                 plan,
@@ -1065,6 +1211,8 @@ impl PropertyReplayContext<'_> {
                 self.capture,
                 observed.as_deref_mut(),
             )?;
+            namespace_meaning_checked =
+                same_meaning && std::ptr::eq(prepared.as_ref(), produced.as_ref());
             let actual_prepaid = if matches!(&produced, Cow::Borrowed(_)) {
                 first_prepaid
             } else {
@@ -1093,7 +1241,7 @@ impl PropertyReplayContext<'_> {
             (Cow::Borrowed(prepared.as_ref()), first_prepaid, first_map)
         };
         if owner == RawReplayOwner::Run {
-            if let Some(original) = self.original {
+            if !namespace_meaning_checked && let Some(original) = self.original {
                 let destination = emitted_bindings();
                 check_raw_namespace_meaning(
                     &produced,
@@ -1136,8 +1284,8 @@ impl PropertyReplayContext<'_> {
         if let Some(mapped) = mapped {
             mapped.finish()?;
         }
-        if let Some(exact_run_copy) = exact_run_copy {
-            *exact_run_copy = std::ptr::eq(raw, stripped.as_ref());
+        if let Some(run) = ordinary_run {
+            *run.exact_copy = std::ptr::eq(raw, stripped.as_ref());
         }
         Ok(())
     }
@@ -18902,7 +19050,12 @@ fn write_run_raw_source<W: std::io::Write>(
             RawReplayOwner::Run,
             map.as_ref(),
             observed.as_mut().map(|(_, _, seen)| seen),
-            raw_copy.map(|_| &mut exact_run_copy),
+            raw_copy.map(|(source, run, slot, _)| OrdinaryRawRunWrite {
+                delivery: source.delivery,
+                run,
+                slot,
+                exact_copy: &mut exact_run_copy,
+            }),
         )?;
         if exact_run_copy
             && let Some((source, run, slot, start)) = raw_copy
@@ -43543,6 +43696,7 @@ impl<'a, 'p> RetainedNamespaceWrite<'a, 'p> {
             source: Vec::new(),
             roots: Vec::new(),
             projected: image.len(),
+            same_raw_meaning: false,
         };
         if external_namespace_uses_observed(image, destination, Some((0, self))).is_err() {
             self.delivery.defer_namespace_geometry();
@@ -43883,6 +44037,9 @@ pub(crate) struct RetainedRootPlan<'a> {
     source: Vec<(&'a str, &'a str)>,
     roots: Vec<(usize, Vec<usize>)>,
     projected: usize,
+    // The exact, complete input has the same external uses in both scopes.
+    // A caller still has to verify that its final bytes are the same input.
+    same_raw_meaning: bool,
 }
 
 impl<'a> RetainedRootPlan<'a> {
@@ -44042,6 +44199,7 @@ pub(crate) fn retained_binding_plan_observed<'a, 'seen: 'a>(
             source,
             roots: Vec::new(),
             projected: raw.len(),
+            same_raw_meaning: false,
         });
     }
     let escaped_len = |value: &str| -> Result<usize> {
@@ -44073,16 +44231,16 @@ pub(crate) fn retained_binding_plan_observed<'a, 'seen: 'a>(
         ));
     }
     let mut roots = Vec::new();
+    let mut same_raw_meaning = false;
     let mut reader = Reader::from_reader(raw);
     reader.config_mut().trim_text(false);
-    let mut buffer = Vec::new();
     loop {
         let start = reader.buffer_position() as usize;
-        let event = reader.read_event_into(&mut buffer)?;
+        let event = reader.read_event()?;
         let (open_end, end, empty) = match event {
             Event::Start(root) => {
                 let open_end = reader.buffer_position() as usize;
-                reader.read_to_end_into(root.name(), &mut Vec::new())?;
+                reader.read_to_end(root.name())?;
                 (open_end, reader.buffer_position() as usize, false)
             }
             Event::Empty(_) => (
@@ -44091,26 +44249,27 @@ pub(crate) fn retained_binding_plan_observed<'a, 'seen: 'a>(
                 true,
             ),
             Event::Eof => break,
-            _ => {
-                buffer.clear();
-                continue;
-            }
+            _ => continue,
         };
         // Namespace-valued attributes must be recognized in their COMPLETE
         // original frame. A matching current mc binding still supplies the
         // namespace that gives Ignorable/PreserveElements their QName semantics.
-        for (prefix, uri) in external_namespace_uses_observed(
+        let uses = external_namespace_uses_observed(
             &raw[start..end],
             &source,
             observation.as_deref_mut().map(|seen| (start, seen)),
-        )? {
-            if uri.is_none() && destination.iter().any(|(known, _)| *known == prefix) {
-                return Err(OxmlError::InvalidValue(
-                    "retained raw XML unbound prefix would acquire a namespace".into(),
-                ));
-            }
+        )?;
+        if uses.iter().any(|(prefix, uri)| {
+            uri.is_none() && destination.iter().any(|(known, _)| known == prefix)
+        }) {
+            return Err(OxmlError::InvalidValue(
+                "retained raw XML unbound prefix would acquire a namespace".into(),
+            ));
         }
-        let mut required = external_binding_indices_used_by_raw(&raw[start..end], &source)?;
+        if start == 0 && end == raw.len() {
+            same_raw_meaning = same_raw_namespace_resolution(&uses, bindings, destination);
+        }
+        let mut required = external_binding_indices(uses, &source);
         required.retain(|index| {
             let binding = source[*index];
             !destination.contains(&binding)
@@ -44128,12 +44287,12 @@ pub(crate) fn retained_binding_plan_observed<'a, 'seen: 'a>(
         if !required.is_empty() {
             roots.push((open_end - if empty { 2 } else { 1 }, required));
         }
-        buffer.clear();
     }
     let mut plan = RetainedRootPlan {
         source,
         roots,
         projected,
+        same_raw_meaning,
     };
     if let Some(seen) = observation {
         plan.apply_observed_declarations(seen, budget)?;
@@ -44226,6 +44385,7 @@ fn emit_retained_roots_partitioned_in<'a>(
         source,
         roots,
         projected,
+        ..
     } = plan;
     validate_retained_root_map_length(raw.len(), source_map)?;
     if roots.is_empty() {
@@ -44271,6 +44431,7 @@ fn emit_retained_roots_partitioned_in<'a>(
         source,
         roots,
         projected,
+        same_raw_meaning: false,
     };
     let mut output = Vec::with_capacity(projected);
     let mut mapped = source_map.map(|_| crate::document::WordSourceMap::generated(0));
@@ -44628,7 +44789,17 @@ fn external_binding_indices_used_by_raw(
     raw: &[u8],
     external_bindings: &[(&str, &str)],
 ) -> Result<Vec<usize>> {
-    let mut indices = external_namespace_uses(raw, external_bindings)?
+    Ok(external_binding_indices(
+        external_namespace_uses(raw, external_bindings)?,
+        external_bindings,
+    ))
+}
+
+fn external_binding_indices(
+    uses: Vec<(String, Option<String>)>,
+    external_bindings: &[(&str, &str)],
+) -> Vec<usize> {
+    let mut indices = uses
         .into_iter()
         .filter_map(|(prefix, uri)| {
             external_bindings
@@ -44638,7 +44809,7 @@ fn external_binding_indices_used_by_raw(
         .collect::<Vec<_>>();
     indices.sort_unstable();
     indices.dedup();
-    Ok(indices)
+    indices
 }
 
 #[inline]
@@ -44657,6 +44828,27 @@ fn raw_namespace_bytes_match(left: &[u8], right: &[u8]) -> bool {
     left == right
 }
 
+// The source read includes every external element and attribute prefix.
+// When each resolves identically, the same attributes carry QName values in
+// both scopes and those value prefixes also agree.
+fn same_raw_namespace_resolution(
+    uses: &[(String, Option<String>)],
+    original: &[(&str, &str)],
+    destination: &[(&str, &str)],
+) -> bool {
+    original == destination
+        || (original.iter().find(|(prefix, _)| *prefix == "xml")
+            == destination.iter().find(|(prefix, _)| *prefix == "xml")
+            && uses.iter().all(|(prefix, namespace)| {
+                let resolved = destination
+                    .iter()
+                    .find(|(candidate, _)| candidate == prefix)
+                    .map(|(_, value)| *value)
+                    .or_else(|| prefix.is_empty().then_some(""));
+                resolved == namespace.as_deref()
+            }))
+}
+
 // Compare actual external uses, including absent named bindings. The identical
 // local declarations in raw govern both domains and are never rewritten here.
 pub(crate) fn check_raw_namespace_meaning(
@@ -44667,13 +44859,21 @@ pub(crate) fn check_raw_namespace_meaning(
     #[cfg(debug_assertions)]
     let kernel_observation = crate::document::enter_body_kernel_work(8);
     let observed_result = (|| {
-        let original = external_namespace_uses(raw, original)?;
-        let destination = external_namespace_uses(raw, destination)?;
+        let expected = external_namespace_uses(raw, original)?;
+        let other;
+        let destination = if same_raw_namespace_resolution(&expected, original, destination) {
+            &expected
+        } else {
+            other = external_namespace_uses(raw, destination)?;
+            &other
+        };
         #[cfg(debug_assertions)]
         let equal = if kernel_observation.is_some() {
-            original.len() == destination.len()
-                && original.iter().zip(&destination).all(
-                    |((name, uri), (other_name, other_uri))| {
+            expected.len() == destination.len()
+                && expected
+                    .iter()
+                    .zip(destination)
+                    .all(|((name, uri), (other_name, other_uri))| {
                         raw_namespace_bytes_match(name.as_bytes(), other_name.as_bytes())
                             && match (uri, other_uri) {
                                 (Some(uri), Some(other_uri)) => {
@@ -44682,13 +44882,12 @@ pub(crate) fn check_raw_namespace_meaning(
                                 (None, None) => true,
                                 _ => false,
                             }
-                    },
-                )
+                    })
         } else {
-            original == destination
+            &expected == destination
         };
         #[cfg(not(debug_assertions))]
-        let equal = original == destination;
+        let equal = &expected == destination;
         if !equal {
             return Err(OxmlError::InvalidValue(
                 "retained raw XML namespace meaning would change".into(),
@@ -44717,12 +44916,25 @@ fn external_namespace_uses_observed(
     reader.config_mut().trim_text(false);
     let mut scopes = Vec::<Vec<(String, String)>>::new();
     let mut required = Vec::new();
-    let mut buffer = Vec::new();
     loop {
         let before = reader.buffer_position() as usize;
-        match reader.read_event_into(&mut buffer)? {
-            Event::Start(element) => {
-                let declarations = raw_namespace_declarations(&element, None)?;
+        let event = reader.read_event()?;
+        let empty = matches!(&event, Event::Empty(_));
+        match event {
+            Event::Start(element) | Event::Empty(element) => {
+                let raw_attributes = element.attributes_raw();
+                // Unprefixed ordinary attributes have only the shared
+                // syntax check. Keep the first pass when a declaration or
+                // QName-valued attribute could have its own error.
+                let declarations = if raw_attributes.contains(&b':')
+                    || raw_attributes
+                        .windows(b"xmlns".len())
+                        .any(|word| word == b"xmlns")
+                {
+                    raw_namespace_declarations(&element, None)?
+                } else {
+                    Vec::new()
+                };
                 record_external_bindings_used(
                     &element,
                     &scopes,
@@ -44738,30 +44950,11 @@ fn external_namespace_uses_observed(
                         &declarations,
                         external_bindings,
                         *base + before..*base + reader.buffer_position() as usize,
-                        false,
+                        empty,
                     );
                 }
-                scopes.push(declarations);
-            }
-            Event::Empty(element) => {
-                let declarations = raw_namespace_declarations(&element, None)?;
-                record_external_bindings_used(
-                    &element,
-                    &scopes,
-                    &declarations,
-                    external_bindings,
-                    &mut required,
-                    None,
-                )?;
-                if let Some((base, seen)) = observation.as_mut() {
-                    seen.opening(
-                        &element,
-                        &scopes,
-                        &declarations,
-                        external_bindings,
-                        *base + before..*base + reader.buffer_position() as usize,
-                        true,
-                    );
+                if !empty {
+                    scopes.push(declarations);
                 }
             }
             Event::End(_) => {
@@ -44773,7 +44966,6 @@ fn external_namespace_uses_observed(
             Event::Eof => break,
             _ => {}
         }
-        buffer.clear();
     }
 
     Ok(required)
@@ -45170,6 +45362,18 @@ pub(crate) fn record_external_bindings_used(
                     &mut section_work,
                     &mut allocation_failed,
                 );
+                let local = name.rsplit(|byte| *byte == b':').next().unwrap_or(name);
+                if !matches!(
+                    local,
+                    b"Ignorable"
+                        | b"MustUnderstand"
+                        | b"ProcessContent"
+                        | b"PreserveAttributes"
+                        | b"PreserveElements"
+                        | b"type"
+                ) {
+                    continue;
+                }
                 let namespace = declarations
                     .iter()
                     .rev()
@@ -45186,7 +45390,6 @@ pub(crate) fn record_external_bindings_used(
                             })
                             .map(|(_, namespace)| *namespace)
                     });
-                let local = name.rsplit(|byte| *byte == b':').next().unwrap_or(name);
                 let namespace_value = namespace == Some(crate::namespace::MC_NS)
                     && matches!(
                         local,
@@ -45272,6 +45475,12 @@ fn record_external_prefix_used(
     if crate::document::observing_body_kernel_work(8) {
         crate::document::note_body_kernel_unit(36, 1);
     }
+    if required
+        .iter()
+        .any(|(known, _)| raw_namespace_bytes_match(known.as_bytes(), prefix.as_bytes()))
+    {
+        return;
+    }
     let internally_bound =
         declarations.iter().rev().any(|(candidate, _)| {
             raw_namespace_bytes_match(candidate.as_bytes(), prefix.as_bytes())
@@ -45280,12 +45489,7 @@ fn record_external_prefix_used(
                 raw_namespace_bytes_match(candidate.as_bytes(), prefix.as_bytes())
             })
         });
-    if !internally_bound
-        && !raw_namespace_bytes_match(prefix.as_bytes(), b"xml")
-        && !required
-            .iter()
-            .any(|(known, _)| raw_namespace_bytes_match(known.as_bytes(), prefix.as_bytes()))
-    {
+    if !internally_bound && !raw_namespace_bytes_match(prefix.as_bytes(), b"xml") {
         if let Some(work) = section_work.as_deref_mut() {
             if *allocation_failed {
                 return;
@@ -46633,9 +46837,9 @@ mod tests {
         let raw = b"<p:item/>";
         let original = [("p", "urn:one")];
         for (destination, expected) in [
-            ([("p", "urn:one")], 10),
-            ([("p", "urn:two")], 8),
-            ([("p", "urn:longer")], 3),
+            ([("p", "urn:one")], [1, 9]),
+            ([("p", "urn:two")], [2, 8]),
+            ([("p", "urn:longer")], [2, 3]),
         ] {
             let ordinary = check_raw_namespace_meaning(raw, &original, &destination);
             assert!(begin_body_kernel_work_observation());
@@ -46648,7 +46852,123 @@ mod tests {
             );
             assert_eq!(rows[8][0], 1);
             assert!(!invalid);
-            assert_eq!(units[36..38], [2, expected]);
+            assert_eq!(units[36..38], expected);
+        }
+    }
+
+    #[test]
+    fn fx394_raw_retention_checks_effective_prefixes_and_first_errors() {
+        let xsi = "http://www.w3.org/2001/XMLSchema-instance";
+        let raw = br#"<w:p xmlns:w="urn:word"><w:r p:type="q:Visible"/>
+            <w:r xmlns:p="urn:local" p:type="q:Opaque"/></w:p>"#;
+        let original = [("p", xsi), ("q", "urn:used"), ("unused", "urn:before")];
+        for destination in [
+            [("unused", "urn:after"), ("q", "urn:used"), ("p", xsi)],
+            [("q", "urn:changed"), ("p", xsi), ("unused", "urn:before")],
+            [
+                ("q", "urn:used"),
+                ("p", "urn:other"),
+                ("unused", "urn:before"),
+            ],
+        ] {
+            let independently_read = external_namespace_uses(raw, &original).unwrap()
+                == external_namespace_uses(raw, &destination).unwrap();
+            assert_eq!(
+                check_raw_namespace_meaning(raw, &original, &destination).is_ok(),
+                independently_read
+            );
+        }
+        let unbound = br#"<w:p xmlns:w="urn:word" p:type="q:Visible"/>"#;
+        let plan = retained_binding_plan(unbound, &original, &[("p", xsi)], usize::MAX).unwrap();
+        assert!(!plan.same_raw_meaning);
+        let written = emit_retained_roots(unbound, plan).unwrap();
+        assert!(
+            std::str::from_utf8(&written)
+                .unwrap()
+                .contains("xmlns:q=\"urn:used\"")
+        );
+        let missing = retained_binding_plan(unbound, &[("p", xsi)], &original, usize::MAX)
+            .err()
+            .expect("unbound QName prefix");
+        assert!(
+            missing
+                .to_string()
+                .contains("unbound prefix would acquire a namespace")
+        );
+        let equivalent = [("q", "urn:used"), ("p", xsi), ("unused", "urn:other")];
+        let plan = retained_binding_plan(raw, &original, &equivalent, usize::MAX).unwrap();
+        assert!(plan.same_raw_meaning);
+        assert!(std::ptr::eq(
+            emit_retained_roots(raw, plan).unwrap().as_ref(),
+            raw
+        ));
+        let padded = [raw.as_slice(), b"<extra/>"].concat();
+        let padded_plan =
+            retained_binding_plan(&padded, &original, &equivalent, usize::MAX).unwrap();
+        assert!(!padded_plan.same_raw_meaning);
+
+        let malformed = br#"<w:p xmlns:w="urn:word" p:type="&bad;"><w:r></w:p>"#;
+        let first = external_namespace_uses(malformed, &original).unwrap_err();
+        let scope = [("p", "urn:other")];
+        let actual = check_raw_namespace_meaning(malformed, &original, &scope).unwrap_err();
+        assert_eq!(actual.to_string(), first.to_string());
+        for raw in [
+            br#"<item a="1" a="2"/>"#.as_slice(),
+            br#"<p:item p:type="&bad;" a="1" a="2"/>"#.as_slice(),
+        ] {
+            let Event::Empty(element) = Reader::from_reader(raw).read_event().unwrap() else {
+                panic!("empty test element");
+            };
+            let declarations = raw_namespace_declarations(&element, None).unwrap_err();
+            let scanned = external_namespace_uses(raw, &original).unwrap_err();
+            assert_eq!(scanned.to_string(), declarations.to_string());
+        }
+    }
+
+    #[cfg(debug_assertions)]
+    #[test]
+    fn fx394_run_raw_meaning_reuses_only_a_complete_unchanged_plan() {
+        use crate::document::{
+            CT_Document, ParseCaptureWork, begin_body_kernel_work_observation,
+            end_body_kernel_work_observation,
+        };
+
+        let document = CT_Document::from_xml(
+            br#"<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">
+            <w:body><w:p><w:r><p:opaque xmlns:p="urn:source"/></w:r></w:p></w:body></w:document>"#,
+        )
+        .unwrap();
+        for (raw, run_scans, expected) in [
+            (
+                br#"<p:opaque xmlns:p="urn:source"/>"#.as_slice(),
+                0,
+                br#"<p:opaque xmlns:p="urn:source"/>"#.as_slice(),
+            ),
+            (
+                br#"<p:opaque/>"#.as_slice(),
+                1,
+                br#"<p:opaque xmlns:p="urn:source"/>"#.as_slice(),
+            ),
+        ] {
+            let capture = ParseCaptureWork::for_document(&document, None, None, None, &[]).unwrap();
+            let original = [("p", "urn:source")];
+            let context = PropertyReplayContext {
+                role: XmlWriteRole::Publication,
+                original: Some(&original),
+                foreign_word_namespace: None,
+                emission: None,
+                capture: Some(&capture),
+            };
+            let mut writer = Writer::new(Vec::new());
+            assert!(begin_body_kernel_work_observation());
+            let result =
+                context.write_raw_in(&mut writer, raw, RawReplayOwner::Run, None, None, None);
+            let (rows, _, invalid) = end_body_kernel_work_observation().unwrap();
+            result.unwrap();
+            capture.check_refusal().unwrap();
+            assert!(!invalid);
+            assert_eq!(rows[8][0], run_scans);
+            assert_eq!(writer.into_inner(), expected);
         }
     }
 

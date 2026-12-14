@@ -69,8 +69,6 @@ pub use content_control::{
 };
 #[cfg(debug_assertions)]
 pub use document::take_reopen_work;
-#[cfg(debug_assertions)]
-pub use document::take_staging_work;
 pub use document::{
     AccessibilityIssue, BodyContentRef, BodyItemContext, BodyItemOwners, BodyItemRef,
     ContentFragment, ContentLocation, ContentMeasurement, Document, DocumentAdmissionLimits,
@@ -92,6 +90,10 @@ pub use document::{
 };
 #[cfg(debug_assertions)]
 pub use document::{BodyReferenceOperation, BodyReferenceOutcome};
+#[doc(hidden)]
+pub use document::{NoteMainStoryRead, SaveComparisonDocument, WarmFootnoteCreated};
+#[cfg(debug_assertions)]
+pub use document::{take_staging_work, without_staging_work};
 pub use embedded::{
     EmbeddedContentInfo, EmbeddedContentKind, EmbeddedMutationPolicy, EmbeddedSignatureState,
 };

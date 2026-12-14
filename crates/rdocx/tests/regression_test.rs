@@ -432825,7 +432825,7 @@ fn fx419_plain_cell_candidate_and_table_facts_match_full_owner_snapshots() {
     assert!(doc.is_plain_direct_body_table_cell(slot, 2, 1));
 
     let candidate = doc
-        .direct_body_plain_cell_candidate(slot, 2, 1, |cell| {
+        .direct_body_plain_cell_candidate(slot, 2, 1, false, |cell| {
             cell.try_set_text("Updated cell")?;
             cell.set_shading_checked("1F4E79")?;
             cell.set_vertical_alignment(rdocx::VerticalAlignment::Center);
@@ -432833,7 +432833,7 @@ fn fx419_plain_cell_candidate_and_table_facts_match_full_owner_snapshots() {
         })
         .unwrap()
         .expect("plain cell candidate");
-    let expected_fp = candidate.fingerprint;
+    let expected_fp = candidate.fingerprint.expect("plain cell fingerprint");
     doc.commit_direct_body_table_cell(slot, 2, 1, candidate.tc);
 
     assert_eq!(

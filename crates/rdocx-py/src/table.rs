@@ -460,29 +460,69 @@ impl PyTable {
         &self,
         py: Python<'_>,
         prepare: crate::document::WordRevisionPreparation,
+        reuse_prepared: bool,
     ) -> PyResult<Py<PyRow>> {
         let index = self.validate(py)?;
         let current_related = self.current_related(py)?;
         let mut document = self.document.try_borrow_mut(py)?;
-        let mut candidate = document.inner.clone_for_staging();
-        let inserted = match &current_related.clone() {
-            None => candidate.add_empty_table_row(index),
+        let (candidate, inserted) = match &current_related {
+            None if reuse_prepared => document
+                .inner
+                .append_table_row_candidate(index)
+                .map_err(|error| rdocx_to_pyerr(py, error))?,
+            None => {
+                let mut candidate = document.inner.clone_for_staging();
+                let inserted = candidate
+                    .add_empty_table_row(index)
+                    .map_err(|error| rdocx_to_pyerr(py, error))?;
+                (candidate.into(), inserted)
+            }
             Some(location) => {
+                let mut candidate = document.inner.clone_for_staging();
                 let location = TableLocation::refreshed(&candidate, location)
                     .map_err(|error| rdocx_to_pyerr(py, error))?;
-                candidate.edit_story_table(&location, |table| {
-                    let index = table.row_count();
-                    table.add_row()?;
-                    Ok(index)
-                })
+                let inserted = candidate
+                    .edit_story_table(&location, |table| {
+                        let index = table.row_count();
+                        table.add_row()?;
+                        Ok(index)
+                    })
+                    .map_err(|error| rdocx_to_pyerr(py, error))?;
+                (candidate.into(), inserted)
             }
-        }
-        .map_err(|error| rdocx_to_pyerr(py, error))?;
+        };
         let publication = crate::document::WordPublication::TableGrid(
-            TableLocation::new(index, &current_related)
-                .native(&document.inner)
+            document
+                .indexed_table_location(index, &current_related, None)
+                .map(Ok)
+                .unwrap_or_else(|| {
+                    TableLocation::new(index, &current_related).native(&document.inner)
+                })
                 .map_err(|error| rdocx_to_pyerr(py, error))?,
         );
+        let candidate = if current_related.is_none()
+            && reuse_prepared
+            && let Some(slot) = document.inner.content_index_of_table(index)
+        {
+            match document.try_local_publish_direct_table_add_row(
+                py,
+                &self.document,
+                index,
+                slot,
+                inserted,
+                &self.path.segs,
+                self.furniture_scope.as_ref(),
+                candidate,
+            )? {
+                Ok(row) => return Ok(row),
+                Err(candidate) => {
+                    document.try_extend_table_piece_for_empty_row(&candidate, slot, inserted);
+                    candidate
+                }
+            }
+        } else {
+            candidate
+        };
         let prepared = prepare(&mut document, py, &candidate, "Table.add_row", publication)?;
         let mut segments = self.path.segs.clone();
         segments.push(PathSeg::Row(inserted));
@@ -1233,7 +1273,7 @@ impl PyTable {
     }
 
     fn add_row(&self, py: Python<'_>) -> PyResult<Py<PyRow>> {
-        self.add_row_in(py, PyDocument::prepare_word_revision)
+        self.add_row_in(py, PyDocument::prepare_word_revision, true)
     }
 
     #[pyo3(signature = (index, *, before = true))]
@@ -1546,7 +1586,7 @@ pub struct PyRow {
 }
 
 impl PyRow {
-    fn new(
+    pub(crate) fn new(
         document: Py<PyDocument>,
         path: ContentPath,
         related: Option<rdocx::ContentLocation>,
@@ -1589,6 +1629,16 @@ impl PyRow {
             }
         }
         Ok(self)
+    }
+
+    pub(crate) fn with_bound_owner(
+        mut self,
+        owner: oxml_py_support::RevisionState,
+        furniture_scope: Option<oxml_py_support::RevisionState>,
+    ) -> Self {
+        self.table_owner = Some(owner);
+        self.furniture_scope = furniture_scope;
+        self
     }
 
     fn bind_prepared(
@@ -1951,6 +2001,7 @@ impl PyCell {
         &self,
         py: Python<'_>,
         value: &str,
+        use_saved_text: bool,
         prepare: crate::document::WordRevisionPreparation,
     ) -> PyResult<()> {
         let (table, row, cell) = self.validate(py)?;
@@ -1967,6 +2018,7 @@ impl PyCell {
                 row,
                 cell,
                 "Cell.text",
+                use_saved_text,
                 Some(crate::document::WordPublication::CellText(
                     location.clone(),
                     row,
@@ -2036,7 +2088,7 @@ impl PyCell {
             .map_err(|error| rdocx_to_pyerr(py, error))
     }
 
-    fn new(
+    pub(crate) fn new(
         document: Py<PyDocument>,
         path: ContentPath,
         related: Option<rdocx::ContentLocation>,
@@ -2171,6 +2223,7 @@ impl PyCell {
                 local_row,
                 local_cell,
                 "Cell property edit",
+                false,
                 None,
                 &edit,
             )? {
@@ -2684,7 +2737,7 @@ impl PyCell {
     }
     #[setter]
     fn set_text(&self, py: Python<'_>, value: &str) -> PyResult<()> {
-        self.set_text_in(py, value, PyDocument::prepare_word_revision)
+        self.set_text_in(py, value, true, PyDocument::prepare_word_revision)
     }
     #[getter]
     fn paragraphs(&self, py: Python<'_>) -> PyResult<Py<PyCellParagraphCollection>> {

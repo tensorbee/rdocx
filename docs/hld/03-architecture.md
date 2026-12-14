@@ -4625,6 +4625,141 @@ bindings used by opaque children at the selected location.
 
 Modeled namespace owner scans use an immutable ordered binding vector per scope. Elements without declarations share it after the actual attribute iterator succeeds. Declaring elements retain the existing decoder and ordered retain-then-append mutation on an owned vector. Every XML token, error, owner, offset, body-entry/exit condition and source quota remains checked. Sharing a binding value supplies no reader or writer authority.
 
+Nested namespace owner discovery reads a peer under the prospective
+declarations once per owner. Exact owner ambiguity, structural matches,
+and namespace-sensitive marker matches retain separate results. An
+unreadable peer retains the same conservative ambiguity disposition.
+Checked paragraph XML replacement uses one physical story source for
+the original paragraph snapshot and its ancestor namespace context.
+It keeps the original namespace-closed snapshot checks and validates
+the incoming paragraph before applying the captured context.
+For a direct paragraph whose complete span matches a child in the
+completed story layout, the direct slot comes from that layout's item
+order and the ancestor context comes from its exact frame and child.
+Namespace readers borrow tokens from the immutable source slice while
+retaining the same attribute decoding and physical offsets.
+An ordinary staged reopen can reuse the final writer's empty namespace
+owner classification when the reread selects the same part allocation
+and the same root and Body declarations. The package reread and the
+document reader still validate the produced part in their original order.
+The partition-based reopen still reaches the chosen block reader for
+every child. It can reuse a live plain paragraph after that reader
+returns the same cached result and the previous opening installed the
+same block and paragraph at that slot without namespace metadata.
+An exact canonical opening writer record can compare the carried story
+scan frame and children directly when the reopened Main allocation and
+model still match. The scanner rechecks the frame and child bytes when
+it next reads the carried facts.
+Within drawing normalization, the completed canonical writer can
+supply unchanged direct paragraph and table blocks to the later image
+writer. That route requires the same live model and exact installed
+Main allocation. The existing normalized opening decision comes first.
+At the same image writer, a completed rich child can also supply its
+bytes under the exact model and ordinary namespace context.
+Field blocks and Body Ruby completion still call the actual writer.
+
+A saved footnote insertion can use the canonical Main image that
+supplied its checked run boundary when the live Body model, installed
+part and namespace scope still match and the writer has no Field or
+Ruby completion work. It discovers the current related stories again
+after creating the note, then checks and inserts the reference through
+the same physical fragment reader and writer. The boundary snapshot
+can use the completed Main roster for an exact direct paragraph. The
+selected fragment still supplies its own namespace declarations and
+can recover its original opening. The insertion and placement use the
+same namespace frames from the immutable paragraph source. Placement
+still checks the new fragment and the writer's root declarations.
+
+Rich Body removal decodes every attribute in the original writer
+output. A value in an opaque attribute counts when it names an internal
+image relationship in the current main part. The second writer still
+emits the changed Body. If its exact output removes one closed child
+between complete tags, the inventory can retain the references already
+read outside that child. A different output takes the complete second
+attribute read.
+Comment removal still flushes both documents and reads the before
+marker inventory. It can reuse those counts when the flushed Main
+parts match the same closed cut, no marker intersects the cut, and
+the selected companion parts and their allocations remain unchanged.
+
+Appending a table row validates the existing grid and merge topology
+before constructing the detached row. The new cells carry no merge
+state, so their coverage of the checked grid is the only additional
+topology check before appending.
+
+Field preparation keeps the paragraph order used by template lineage.
+It skips accepted run path allocation when the paragraph has no modeled
+control or revision wrapper and its direct runs contain no typed Field.
+The drawing pass also lends its already collected modeled relationships
+to the source-order query on the same Body and section. The query keeps
+the actual ordered source check.
+
+The ordinary binding can own a completed save comparison result with
+the exact document input that produced it. The result supplies the next
+left operand only while that input has had no mutable access and the
+writer context has no active outer namespace protection. The right
+operand still runs checked preparation and reread. In the final Main
+writer, a checked direct run edit can replay only the changed text
+element in the prior successful writer bytes. It requires the same
+writer frame, current namespace custody and exact staged owners.
+An opening with modeled namespace owners or installed paragraph
+namespace groups goes through its full writer.
+The result is an owned package view tied to one current input.
+
+A binding table row append can retain the previous publication's
+checked package and table slot. The Native owner establishes this by
+repeating the ordinary preparation on the exact reopened input. A
+later append runs the existing table grid operation, verifies the
+changed table in its original namespace frame and keeps the other
+Main bytes. The ordinary package reopen and the late namespace check
+still run before the binding can publish the candidate.
+The ordinary Main reader can reuse the prior owner-free classification
+when the old part was owner-free and the new row declares no namespace.
+
+For ordinary drawing and image work, the image inventory can read a
+completed Main writer output from the same allocation as its record.
+The image writer keeps its frame and Field child writers. It can reuse
+eligible sibling blocks from the prior writer while the exact live
+Body and owner-free Main match. After a child writer emits identical
+bytes under the same frame, its relationship and drawing consumers can
+carry the earlier successful lexical facts. Direct paragraph and flat
+table value eligibility can inspect their local typed members without
+the general owner walk. Private and unproved shapes keep the existing
+walk.
+
+The unmasked relationship snapshot carries its completed order only
+when that read covered the exact bytes offered to the next query.
+Namespace replay that changes the bytes still leaves the raw snapshot
+available, and the next query reads its own relationship order.
+An ordinary child's lexical drawing census shares namespace resolution
+between outer occurrences and the set of all drawing IDs. Either read
+failing keeps the independent consumer checks.
+
+Raw namespace retention uses the successful lexical read both to check
+unbound prefixes and to select the required declarations. Namespace
+comparison keeps the original scan and can reuse its result when every
+external element, attribute and QName-value prefix keeps its resolution.
+A changed resolution still reaches the destination scan.
+
+After an initial checked edit establishes a clean reopened or run-text
+direct-body state on `SaveComparisonDocument`, subsequent locally closed
+direct-body mutations avoid repeating full-document package flushes and
+staged reopens on every call. Direct run text checks exact scalar span
+geometry and part size limits before replacing the target paragraph slot.
+Empty direct table row append validates the new row's XML, relationship
+and identifier absence under the checked outer table frame and appends
+the parsed row in place. Locally closed direct paragraph removal updates
+the model slot while retaining the reopened placement proof. Direct
+footnote creation splices the single formatted `<w:footnote>` element
+before `</w:footnotes>` when the footnotes part and style are already
+installed, and updates the anchor paragraph slot. Warm direct paragraph
+XML replacement runs the full XML admission, section-property, hyperlink
+relationship and identity checks before replacing the paragraph slot and
+records an anchored base splice so flushing writes only the replaced
+direct-body spans into the clean base main part and preserves untouched
+raw attributes such as authored `<w:b w:val="0"/>`. Any unqualified
+markup, mutable access or failure retires the warm state and falls back
+to the complete staged package path.
 
 Cold finite body facts schedule complete current/opening model comparison, optional staged-model alignment and finite payload work per physical paragraph. Exhaustive root and section metadata and exact body length remain checked. A later opening mismatch discards any temporary equal-prefix facts before resource fallback. Only a completely matching opening can reach the original unsupported-payload resource guard. Optional models are attached after complete alignment, so a late writer mismatch leaves every model absent. No source authority, cache, revision or input budget changes.
 

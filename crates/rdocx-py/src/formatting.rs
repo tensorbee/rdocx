@@ -406,7 +406,9 @@ impl PyFont {
             .map_err(|error| stale_to_pyerr(py, error))?;
         let location = match &self.related {
             Some(location) => match &self.owner {
-                Some(owner) => ParagraphLocation::Related(document.current_run_owner(owner)?.0),
+                Some(owner) => {
+                    ParagraphLocation::Related(document.current_run_owner(owner, false)?.0)
+                }
                 None => ParagraphLocation::Related(location.clone()),
             },
             None => paragraph_location(&self.path)?,
@@ -1217,7 +1219,7 @@ impl PyParagraphFormat {
         match &self.related {
             Some(location) => match &self.owner {
                 Some(owner) => document
-                    .current_paragraph_owner(owner)
+                    .current_paragraph_owner(owner, false)
                     .map(ParagraphLocation::Related),
                 None => Ok(ParagraphLocation::Related(location.clone())),
             },

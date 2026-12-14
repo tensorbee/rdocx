@@ -40,8 +40,8 @@ regenerated, never hand-edited.
 | M22, Word depth | 12 | 12 | 0 | 0 |
 | M23, From-scratch business documents | 24 | 24 | 0 | 0 |
 | M24, Modern DOCX authoring completeness | 54 | 32 | 0 | 22 |
-| X, Cross-cutting | 451 | 430 | 9 | 8 |
-| **Total** | 782 | 712 | 9 | 57 |
+| X, Cross-cutting | 451 | 431 | 8 | 8 |
+| **Total** | 782 | 713 | 8 | 57 |
 <!-- AUTOGEN:backlog-summary END -->
 
 ## All F-IDs
@@ -991,7 +991,7 @@ HLD14 contract before adopting contributor changes.
 | F-X391 | Resolve ordinary tracked note owner removal with actual custody proof | S96.1 | L | done |
 | F-X392 | Make moved footnote reference comparisons safe under exact native identity | S96.1 | L | done |
 | F-X393 | Borrow replay Source bytes without duplicate retained buffers | S96.1 | M | done |
-| F-X394 | Bound saved-body edit work across qualified unchanged blocks | S96.2 | XL | in-progress |
+| F-X394 | Bound saved-body edit work across qualified unchanged blocks | S96.2 | XL | done |
 | F-X395 | Preserve hyperlinks in imported simple field results | S96.1 | M | done |
 | F-X396 | Preserve optional hyphens during RTF import | S96.1 | S | done |
 | F-X397 | Preserve local hyperlink aliases during Native publication | S96.1 | M | done |

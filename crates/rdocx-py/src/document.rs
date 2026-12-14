@@ -5797,6 +5797,7 @@ impl WordIndexProjections {
 #[derive(Clone)]
 struct WordBlockOwners {
     facts: WordOwnerFacts,
+    ordinary_writer_context: bool,
     relationships: Vec<String>,
     body_items: usize,
     cell_stories: usize,
@@ -5884,6 +5885,7 @@ fn word_block_owners(
     Ok(Some(WordBlockOwners {
         local_table_membership: facts.has_complete_table_membership(cell_stories),
         facts,
+        ordinary_writer_context: rdocx_oxml::text::ordinary_namespace_writer_context(),
         relationships,
         body_items,
         cell_stories,
@@ -5913,6 +5915,7 @@ fn plain_paragraph_owners(
     let location =
         rdocx::ContentLocation::new(body.clone(), rdocx::StoryItemKind::Paragraph, vec![0]);
     WordBlockOwners {
+        ordinary_writer_context: rdocx_oxml::text::ordinary_namespace_writer_context(),
         facts: WordOwnerFacts {
             items: vec![(location.clone(), Some(0), WordReadFacts::None)],
             cells: Vec::new(),
@@ -5955,6 +5958,7 @@ fn table_owners(facts: WordOwnerFacts, cells: usize) -> Option<WordBlockOwners> 
         rows.get(*row).and_then(|row| row.get(*cell)) == Some(&locations.len())
     });
     Some(WordBlockOwners {
+        ordinary_writer_context: rdocx_oxml::text::ordinary_namespace_writer_context(),
         local_table_membership: facts.has_complete_table_membership(cells),
         relationships: Vec::new(),
         body_items: 1,
@@ -6010,6 +6014,7 @@ struct WordBlockPiece {
     owners: Option<WordBlockOwners>,
 }
 
+#[derive(Clone)]
 struct WordPartPiece {
     kind: rdocx::StoryKind,
     part_name: String,
@@ -6021,6 +6026,7 @@ struct WordPartPiece {
 #[derive(Clone, Default)]
 pub(crate) struct WordPieces {
     context: Option<rdocx::BodyItemContext>,
+    main_hyperlink_rels: Option<Vec<(String, String, bool)>>,
     blocks: Vec<std::sync::Arc<WordBlockPiece>>,
     parts: Vec<std::sync::Arc<WordPartPiece>>,
 }
@@ -6132,17 +6138,32 @@ fn aligned_block(piece: &WordBlockPiece, block: &std::sync::Arc<rdocx_oxml::Body
     piece.block.as_ref() == block.as_ref()
 }
 
-fn qualified_block(
+/// The prefix or suffix has already established exact block alignment.
+fn aligned_block_has_reusable_owners(
     piece: &WordBlockPiece,
     block: &std::sync::Arc<rdocx_oxml::BodyContent>,
+    exact_live_context: bool,
+    same_main_hyperlink_rels: bool,
 ) -> bool {
-    aligned_block(piece, block)
-        && piece
-            .owners
-            .as_ref()
-            .is_some_and(|owners| !owners.holds_field)
-        && piece.block.owner_facts_reusable_by_value()
-        && block.owner_facts_reusable_by_value()
+    piece.owners.as_ref().is_some_and(|owners| {
+        (exact_live_context
+            && owners.ordinary_writer_context
+            && std::sync::Arc::ptr_eq(&piece.block, block)
+            && (owners.facts.links.is_empty() || same_main_hyperlink_rels))
+            || (!owners.holds_field
+                && piece.block.owner_facts_reusable_by_value()
+                && block.owner_facts_reusable_by_value())
+    })
+}
+
+fn assemble_exact_word_pieces(
+    pieces: &WordPieces,
+    document: &rdocx::Document,
+) -> (
+    WordPieces,
+    Option<(Vec<WordOwnerAddress>, WordIndexProjections)>,
+) {
+    pieces.assemble_in(document, Some(BodyItemCalculationFacts::default), true)
 }
 
 impl WordPieces {
@@ -6150,13 +6171,14 @@ impl WordPieces {
         &self,
         document: &rdocx::Document,
     ) -> (Self, Option<(Vec<WordOwnerAddress>, WordIndexProjections)>) {
-        self.assemble_in(document, Some(BodyItemCalculationFacts::default))
+        self.assemble_in(document, Some(BodyItemCalculationFacts::default), false)
     }
 
     fn assemble_in(
         &self,
         document: &rdocx::Document,
         make_calculations: Option<fn() -> BodyItemCalculationFacts>,
+        reuse_live_owners: bool,
     ) -> (Self, Option<(Vec<WordOwnerAddress>, WordIndexProjections)>) {
         let context = document.body_item_context();
         let blocks = document.body_children();
@@ -6188,6 +6210,12 @@ impl WordPieces {
             .context
             .as_ref()
             .is_some_and(|old| old.read_facts_compatible(&context));
+        let main_hyperlink_rels = document.main_hyperlink_relationships_snapshot();
+        let same_main_hyperlink_rels =
+            self.main_hyperlink_rels.as_deref() == Some(main_hyperlink_rels.as_slice());
+        let exact_live_context = reuse_live_owners
+            && self.context.as_ref() == Some(&context)
+            && rdocx_oxml::text::ordinary_namespace_writer_context();
         let changed_existing_context = self.context.is_some() && !same_context;
         let old = if same_context {
             self.blocks.as_slice()
@@ -6207,11 +6235,17 @@ impl WordPieces {
             .count();
         let mut pieces = Self {
             context: Some(context),
+            main_hyperlink_rels: Some(main_hyperlink_rels),
             blocks: Vec::with_capacity(blocks.len()),
             parts: Vec::new(),
         };
         for (piece, block) in old[..prefix].iter().zip(&blocks[..prefix]) {
-            if qualified_block(piece, block) {
+            if aligned_block_has_reusable_owners(
+                piece,
+                block,
+                exact_live_context,
+                same_main_hyperlink_rels,
+            ) {
                 pieces.blocks.push(std::sync::Arc::clone(piece));
             } else {
                 note_word_piece_read();
@@ -6257,7 +6291,12 @@ impl WordPieces {
             .iter()
             .zip(&blocks[blocks.len() - suffix..])
         {
-            if qualified_block(piece, block) {
+            if aligned_block_has_reusable_owners(
+                piece,
+                block,
+                exact_live_context,
+                same_main_hyperlink_rels,
+            ) {
                 pieces.blocks.push(std::sync::Arc::clone(piece));
             } else {
                 note_word_piece_read();
@@ -6831,6 +6870,8 @@ pub(crate) struct BodySplicePlan {
     blocks: Vec<(usize, Vec<WordOwnerAddress>)>,
     // The current inventory range of the removed paragraphs and their runs.
     removed_owners: std::ops::Range<usize>,
+    // Tail hyperlink owners of a removed direct-body paragraph, in ascending index order.
+    removed_hyperlinks: Vec<usize>,
     // Cell story owners from the first index on move by the second.
     cells: (usize, usize),
     inserted_paragraph: bool,
@@ -6863,13 +6904,18 @@ impl BodySplicePlan {
 
     /// The next inventory index of current owner `index`, unless removed.
     fn next_index(&self, index: usize) -> Option<usize> {
-        if self.removed_owners.contains(&index) {
+        if self.removed_owners.contains(&index) || self.removed_hyperlinks.contains(&index) {
             return None;
         }
         let mut next = index;
         if index >= self.removed_owners.end {
             next -= self.removed_owners.len();
         }
+        next -= self
+            .removed_hyperlinks
+            .iter()
+            .filter(|&&removed| removed < index)
+            .count();
         for (at, block) in &self.blocks {
             note_visited_owner_record();
             if index >= *at {
@@ -6892,7 +6938,10 @@ impl BodySplicePlan {
                     })
                 })
                 .chain(
-                    (index < current && !self.removed_owners.contains(&index)).then(|| {
+                    (index < current
+                        && !self.removed_owners.contains(&index)
+                        && !self.removed_hyperlinks.contains(&index))
+                    .then(|| {
                         note_visited_owner_record();
                         NextWordOwner::Kept(index)
                     }),
@@ -7059,7 +7108,12 @@ impl PyDocument {
             }
         }
         if !tables_indexed
-            || !(splice.slot..end_slot).all(|slot| self.inner.plain_removable_paragraph(slot))
+            || !(splice.slot..end_slot).all(|slot| {
+                self.inner.plain_removable_paragraph(slot)
+                    || (splice.removed == 1
+                        && splice.inserted.is_none()
+                        && self.inner.is_warm_locally_removable_paragraph(slot))
+            })
         {
             return Ok(None);
         }
@@ -7170,6 +7224,7 @@ impl PyDocument {
         };
         let removed_items = first..first + splice.removed;
         let mut removed_owners = None::<std::ops::Range<usize>>;
+        let mut removed_hyperlinks = Vec::<usize>::new();
         let mut paragraph_at = None;
         let mut table_at = None;
         let mut cells_at = None;
@@ -7210,6 +7265,13 @@ impl PyDocument {
                 cells_at = Some(index);
             }
             if item.is_some_and(|item| removed_items.contains(&item)) {
+                if matches!(owner.location, WordOwnerLocation::Hyperlink(..))
+                    && splice.removed == 1
+                    && splice.inserted.is_none()
+                {
+                    removed_hyperlinks.push(index);
+                    continue;
+                }
                 // Only the removed paragraphs and their runs, contiguously.
                 let contiguous = removed_owners
                     .as_ref()
@@ -7288,6 +7350,7 @@ impl PyDocument {
             first,
             blocks: Vec::new(),
             removed_owners: removed_owners.unwrap_or(0..0),
+            removed_hyperlinks,
             cells: (cells_before, 0),
             inserted_paragraph: false,
             inserted_table: false,
@@ -7648,6 +7711,9 @@ impl PyDocument {
                 break;
             }
         }
+        for &removed_link in plan.removed_hyperlinks.iter().rev() {
+            self.owners.remove(removed_link);
+        }
         self.owners.drain(plan.removed_owners.clone());
         let mut inserted = inserted.into_iter();
         let mut spans = Vec::with_capacity(plan.blocks.len());
@@ -7694,6 +7760,17 @@ impl PyDocument {
                         WordOwnerLocation::Paragraph(_) => paragraph_delta,
                         _ => isize::from(plan.inserted_table),
                     };
+                    owner.projection_ordinal = owner
+                        .projection_ordinal
+                        .map(|ordinal| moved_ordinal(ordinal, delta));
+                } else if !plan.removed_hyperlinks.is_empty()
+                    && matches!(
+                        &owner.location,
+                        WordOwnerLocation::Hyperlink(loc, _)
+                            if loc.story().kind() == rdocx::StoryKind::Body
+                    )
+                {
+                    let delta = -(plan.removed_hyperlinks.len() as isize);
                     owner.projection_ordinal = owner
                         .projection_ordinal
                         .map(|ordinal| moved_ordinal(ordinal, delta));
@@ -8090,6 +8167,34 @@ pub(crate) enum WordPublication {
     CellText(rdocx::ContentLocation, usize, usize),
     ElementXml(WordOwnerLocation),
     RunText(WordOwnerLocation),
+}
+
+fn is_direct_body_paragraph(location: &rdocx::ContentLocation) -> bool {
+    location.story().kind() == rdocx::StoryKind::Body
+        && location.story().owner_index() == 0
+        && location.index_path().len() == 1
+}
+
+impl WordPublication {
+    fn preserves_unselected_root(&self, root: &WordOwner) -> bool {
+        match &root.location {
+            WordOwnerLocation::Section(_) => true,
+            WordOwnerLocation::Hyperlink(..) => {
+                matches!(self, Self::ParagraphAppend(_) | Self::HyperlinkRemove(_))
+            }
+            WordOwnerLocation::Paragraph(location) | WordOwnerLocation::Table(location) => {
+                match location.story().kind() {
+                    rdocx::StoryKind::Body => root.body_slot.is_some(),
+                    rdocx::StoryKind::Header
+                    | rdocx::StoryKind::Footer
+                    | rdocx::StoryKind::Footnote
+                    | rdocx::StoryKind::Endnote => true,
+                    _ => false,
+                }
+            }
+            _ => false,
+        }
+    }
 }
 
 fn form_owner_certificates(
@@ -8987,7 +9092,7 @@ type WordAssembly = fn(
 
 #[cfg(all(test, debug_assertions))]
 const FX394_REFERENCE_ASSEMBLY: WordAssembly =
-    |pieces, document| pieces.assemble_in(document, None);
+    |pieces, document| pieces.assemble_in(document, None, false);
 
 fn validate_word_facts_in(
     inner: &rdocx::Document,
@@ -9012,7 +9117,7 @@ fn validate_word_facts_in(
 
 #[pyclass(name = "Document")]
 pub struct PyDocument {
-    pub(crate) inner: rdocx::Document,
+    pub(crate) inner: rdocx::SaveComparisonDocument,
     pub(crate) revisions: RevisionCounter,
     owners: Vec<WordOwner>,
     indexes: WordOwnerIndexes,
@@ -10953,7 +11058,7 @@ impl PyDocument {
             None => None,
             Some(value) if value.is_instance_of::<PyDocument>() => {
                 borrowed = value.extract::<PyRef<'_, Self>>()?;
-                Some(&borrowed.inner)
+                Some(&*borrowed.inner)
             }
             Some(value) => {
                 let path = value.extract::<PathBuf>()?;
@@ -11086,7 +11191,7 @@ impl PyDocument {
         location: &ParagraphLocation,
         prepared: Option<(&PreparedWordRevision, &rdocx::Document)>,
     ) -> rdocx::Result<rdocx::ContentLocation> {
-        let document = prepared.map_or(&self.inner, |(_, candidate)| candidate);
+        let document = prepared.map_or(&*self.inner, |(_, candidate)| candidate);
         match self.indexed_paragraph_location(location, prepared.map(|(prepared, _)| prepared)) {
             Some(indexed) => {
                 #[cfg(debug_assertions)]
@@ -11594,6 +11699,7 @@ impl PyDocument {
     pub(crate) fn current_paragraph_owner(
         &self,
         state: &RevisionState,
+        reuse_body_owner_writer: bool,
     ) -> PyResult<rdocx::ContentLocation> {
         self.owners
             .iter()
@@ -11608,36 +11714,190 @@ impl PyDocument {
             })
             .ok_or_else(|| PyValueError::new_err("paragraph physical owner is no longer current"))
             .and_then(|location| {
-                ParagraphLocation::Related(location)
-                    .native(&self.inner)
-                    .map_err(|error| PyValueError::new_err(error.to_string()))
+                let current = if reuse_body_owner_writer && is_direct_body_paragraph(&location) {
+                    ParagraphLocation::refresh_direct_body_owner(&self.inner, &location)
+                } else {
+                    ParagraphLocation::Related(location).native(&self.inner)
+                };
+                current.map_err(|error| PyValueError::new_err(error.to_string()))
             })
     }
 
     pub(crate) fn current_run_owner(
         &self,
         state: &RevisionState,
+        direct_text: bool,
     ) -> PyResult<(rdocx::ContentLocation, rdocx_oxml::text::AcceptedRunPath)> {
-        self.owners
-            .iter()
-            .find_map(|owner| {
-                if !owner.owner.same_state(state) {
-                    return None;
-                }
-                match &owner.location {
-                    WordOwnerLocation::Run(location, path) => {
-                        Some((location.clone(), path.clone()))
-                    }
-                    _ => None,
-                }
+        let (location, path) = self
+            .indexed_owner(state)
+            .and_then(|(_, owner)| match &owner.location {
+                WordOwnerLocation::Run(location, path) => Some((location, path)),
+                _ => None,
             })
-            .ok_or_else(|| PyValueError::new_err("run physical owner is no longer current"))
-            .and_then(|(location, path)| {
-                ParagraphLocation::Related(location)
-                    .native(&self.inner)
-                    .map(|location| (location, path))
-                    .map_err(|error| PyValueError::new_err(error.to_string()))
-            })
+            .ok_or_else(|| PyValueError::new_err("run physical owner is no longer current"))?;
+        let location = if direct_text
+            && location.story().kind() == rdocx::StoryKind::Body
+            && location.story().owner_index() == 0
+        {
+            if self.inner.can_reuse_direct_body_owner() {
+                location.clone()
+            } else {
+                ParagraphLocation::refresh_direct_body_owner(&self.inner, location)
+                    .map_err(|error| PyValueError::new_err(error.to_string()))?
+            }
+        } else {
+            ParagraphLocation::Related(location.clone())
+                .native(&self.inner)
+                .map_err(|error| PyValueError::new_err(error.to_string()))?
+        };
+        Ok((location, path.clone()))
+    }
+
+    pub(crate) fn indexed_direct_body_paragraph_owner(
+        &self,
+        state: &RevisionState,
+    ) -> Option<(usize, rdocx::ContentLocation)> {
+        let (_, owner) = self.indexed_owner(state)?;
+        let slot = owner.body_slot?;
+        let WordOwnerLocation::Paragraph(location) = &owner.location else {
+            return None;
+        };
+        if is_direct_body_paragraph(location) {
+            Some((slot, location.clone()))
+        } else {
+            None
+        }
+    }
+
+    /// Incrementally extend the cached `WordBlockPiece` of a direct body table
+    /// when a single empty row was appended, avoiding a full-table re-parse.
+    pub(crate) fn try_extend_table_piece_for_empty_row(
+        &mut self,
+        candidate: &rdocx::Document,
+        slot: usize,
+        inserted: usize,
+    ) {
+        let Some(pieces) = self.pieces.as_mut() else {
+            return;
+        };
+        let Some(context) = pieces.context.as_ref() else {
+            return;
+        };
+        if context != &candidate.body_item_context()
+            || !rdocx_oxml::text::ordinary_namespace_writer_context()
+        {
+            return;
+        }
+        let Some(new_block) = candidate.body_children().get(slot) else {
+            return;
+        };
+        let rdocx_oxml::BodyContent::Table(new_table) = new_block.as_ref() else {
+            return;
+        };
+        let Some(new_row) = new_table.rows.get(inserted) else {
+            return;
+        };
+        if new_table.rows.len() != inserted + 1 {
+            return;
+        }
+        let mut cell_ok = true;
+        for cell in &new_row.cells {
+            if cell.content.len() != 1 {
+                cell_ok = false;
+                break;
+            }
+            match &cell.content[0] {
+                rdocx_oxml::table::CellContent::Paragraph(p)
+                    if p.runs.is_empty()
+                        && p.accepted_text().is_empty()
+                        && p.hyperlinks.is_empty()
+                        && p.content_controls.is_empty()
+                        && p.revisions.is_empty()
+                        && p.extra_xml.is_empty() => {}
+                _ => {
+                    cell_ok = false;
+                    break;
+                }
+            }
+        }
+        if !cell_ok {
+            return;
+        }
+        let Some(piece_arc) = pieces.blocks.get_mut(slot) else {
+            return;
+        };
+        let Some(old_owners) = piece_arc.owners.as_ref() else {
+            return;
+        };
+        if old_owners.tables != 1
+            || old_owners.body_items != 1
+            || old_owners.text_boxes != 0
+            || old_owners.holds_field
+            || !old_owners.local_table_membership
+            || !old_owners.ordinary_writer_context
+        {
+            return;
+        }
+        let Some((table_loc, Some(0), WordReadFacts::Table(old_rows))) =
+            old_owners.facts.items.first()
+        else {
+            return;
+        };
+        if old_rows.len() != inserted {
+            return;
+        }
+        let Some((_, exact_routes)) = old_owners.cell_paragraphs.as_ref() else {
+            return;
+        };
+        if !*exact_routes {
+            return;
+        }
+        let Ok(Some(cell_fingerprints)) =
+            candidate.direct_body_table_row_cell_fingerprints(slot, inserted)
+        else {
+            return;
+        };
+        let col_count = new_row.cells.len();
+        if cell_fingerprints.len() != col_count {
+            return;
+        }
+        let table_loc = table_loc.clone();
+        let mut next_owners = old_owners.clone();
+        if let Some((_, _, WordReadFacts::Table(rows))) = next_owners.facts.items.first_mut() {
+            rows.push(vec![1; col_count]);
+        }
+        let base_story = next_owners.cell_stories;
+        let routes = &mut next_owners
+            .cell_paragraphs
+            .as_mut()
+            .expect("checked routes")
+            .0;
+        for (c, &(fingerprint, has_tc_pr)) in cell_fingerprints.iter().enumerate() {
+            let cell_story = candidate.table_cell_story_id(base_story + c, fingerprint);
+            let para_loc = rdocx::ContentLocation::new(
+                cell_story.clone(),
+                rdocx::StoryItemKind::Paragraph,
+                vec![usize::from(has_tc_pr)],
+            );
+            next_owners
+                .facts
+                .cells
+                .push((table_loc.clone(), inserted, c, cell_story));
+            next_owners
+                .facts
+                .items
+                .push((para_loc.clone(), None, WordReadFacts::None));
+            next_owners
+                .facts
+                .paragraphs
+                .push((para_loc.clone(), String::new(), Vec::new()));
+            routes.insert((0, inserted, c), vec![para_loc]);
+        }
+        next_owners.cell_stories += col_count;
+        *piece_arc = std::sync::Arc::new(WordBlockPiece {
+            block: std::sync::Arc::clone(new_block),
+            owners: Some(next_owners),
+        });
     }
 
     pub(crate) fn current_table_owner(
@@ -11857,7 +12117,18 @@ impl PyDocument {
         operation: &'static str,
         publication: WordPublication,
     ) -> PyResult<PreparedWordRevision> {
-        self.prepare_word_revision_in(py, candidate, operation, publication, WordPieces::assemble)
+        let assemble: WordAssembly = if matches!(
+            publication,
+            WordPublication::RunText(_)
+                | WordPublication::TableGrid(_)
+                | WordPublication::ElementXml(WordOwnerLocation::Paragraph(_))
+                | WordPublication::ParagraphAppend(_)
+        ) {
+            assemble_exact_word_pieces
+        } else {
+            WordPieces::assemble
+        };
+        self.prepare_word_revision_in(py, candidate, operation, publication, assemble)
     }
 
     fn prepare_word_revision_in(
@@ -12038,7 +12309,7 @@ impl PyDocument {
                 }
             }
             for (slot, scope) in location.scopes().iter().enumerate() {
-                let route_proved = old.is_some_and(|(before, owner)| {
+                let route_proved = old.is_some_and(|(before, _)| {
                     if matches!(publication, WordPublication::AppendBody) {
                         return true;
                     }
@@ -12059,28 +12330,7 @@ impl PyDocument {
                     while let Some(parent) = self.owners[root].parent {
                         root = parent;
                     }
-                    match &self.owners[root].location {
-                        WordOwnerLocation::Section(_) => true,
-                        WordOwnerLocation::Hyperlink(..) => matches!(
-                            publication,
-                            WordPublication::ParagraphAppend(_)
-                                | WordPublication::HyperlinkRemove(_)
-                        ),
-                        WordOwnerLocation::Paragraph(location)
-                        | WordOwnerLocation::Table(location) => match location.story().kind() {
-                            rdocx::StoryKind::Body => self.owners[root].body_slot.is_some(),
-                            rdocx::StoryKind::TextBox | rdocx::StoryKind::Comment => false,
-                            rdocx::StoryKind::Header
-                            | rdocx::StoryKind::Footer
-                            | rdocx::StoryKind::Footnote
-                            | rdocx::StoryKind::Endnote => true,
-                            _ => false,
-                        },
-                        _ => {
-                            let _ = owner;
-                            false
-                        }
-                    }
+                    publication.preserves_unselected_root(&self.owners[root])
                 });
                 let preserve = old
                     .is_some_and(|(before, _)| form_certificates.contains(&(before, index)))
@@ -12192,6 +12442,17 @@ impl PyDocument {
     }
 
     pub(crate) fn commit_word_revision(&mut self, prepared: PreparedWordRevision) -> PyResult<()> {
+        #[cfg(all(test, debug_assertions))]
+        let prepared = if FX394_REFUSE_SAVE_COMMIT.replace(false) {
+            PreparedWordRevision {
+                revision: RevisionCounter::new()
+                    .prepare_scopes("refused comparison commit", &[], &[])
+                    .map_err(revision_to_pyerr)?,
+                ..prepared
+            }
+        } else {
+            prepared
+        };
         self.revisions
             .commit_scopes(prepared.revision)
             .map_err(revision_to_pyerr)?;
@@ -12202,14 +12463,14 @@ impl PyDocument {
         Ok(())
     }
 
-    pub(crate) fn install_inner(&mut self, candidate: rdocx::Document) {
+    pub(crate) fn install_inner(&mut self, candidate: impl Into<rdocx::SaveComparisonDocument>) {
         self.pieces = if self.snapshot_scope.is_some() {
             Some(self.pending_pieces.take().unwrap_or_default())
         } else {
             self.pending_pieces = None;
             None
         };
-        self.inner = candidate;
+        self.inner = candidate.into();
     }
 
     pub(crate) fn publish_owner_candidate(
@@ -12219,13 +12480,29 @@ impl PyDocument {
         operation: &'static str,
         publication: WordPublication,
     ) -> PyResult<()> {
-        if self
+        let retain_body_owner_writer = operation == "Paragraph.replace_xml"
+            && matches!(
+                &publication,
+                WordPublication::ElementXml(WordOwnerLocation::Paragraph(location))
+                    if is_direct_body_paragraph(location)
+            );
+        let Some(candidate) = self
             .inner
-            .saves_as(&candidate)
+            .compare_candidate(candidate, retain_body_owner_writer)
             .map_err(|error| rdocx_to_pyerr(py, error))?
-        {
+        else {
             return Ok(());
-        }
+        };
+        self.publish_checked_owner_candidate(py, candidate, operation, publication)
+    }
+
+    pub(crate) fn publish_checked_owner_candidate(
+        &mut self,
+        py: Python<'_>,
+        candidate: rdocx::SaveComparisonDocument,
+        operation: &'static str,
+        publication: WordPublication,
+    ) -> PyResult<()> {
         let prepared = self.prepare_word_revision(py, &candidate, operation, publication)?;
         self.commit_word_revision(prepared)?;
         self.install_inner(candidate);
@@ -12242,13 +12519,232 @@ impl PyDocument {
         Some((slot, parent.projection_ordinal?, row, cell))
     }
 
+    fn unselected_word_owner_rebindings(
+        &self,
+        publication: &WordPublication,
+    ) -> Option<Vec<(usize, usize)>> {
+        let mut rebound = Vec::new();
+        let mut kept = Vec::with_capacity(self.owners.len());
+        for (index, owner) in self.owners.iter().enumerate() {
+            note_visited_owner_record();
+            let preserve = match owner.parent {
+                Some(parent) => *kept.get(parent)?,
+                None => publication.preserves_unselected_root(owner),
+            };
+            kept.push(preserve);
+            if !preserve {
+                rebound.push((index, 0));
+            }
+        }
+        Some(rebound)
+    }
+
+    fn prepare_word_owner_rebindings(
+        &self,
+        entries: &mut [(usize, usize)],
+        retired: &mut Vec<RevisionState>,
+        births: &mut Vec<RevisionScope>,
+    ) {
+        for (index, offset) in entries {
+            let owner = &self.owners[*index];
+            *offset = births.len();
+            retired.extend(owner.scope_states().cloned());
+            births.extend_from_slice(owner.location.scopes());
+        }
+    }
+
+    fn commit_word_owner_rebindings(
+        &mut self,
+        entries: Vec<(usize, usize)>,
+        born_states: &[RevisionState],
+    ) {
+        for (index, birth) in entries {
+            let owner = &mut self.owners[index];
+            self.indexes.by_generation.remove(&owner.owner.generation());
+            let mut born_iter = born_states[birth..].iter().cloned();
+            owner.owner = born_iter.next().expect("rebound Word owner");
+            for scope in [&mut owner.content, &mut owner.properties, &mut owner.grid]
+                .into_iter()
+                .flatten()
+            {
+                *scope = born_iter.next().expect("rebound Word owner scope");
+            }
+            self.indexes
+                .by_generation
+                .insert(owner.owner.generation(), index);
+        }
+    }
+
+    pub(crate) fn try_local_direct_paragraph_text(
+        &mut self,
+        py: Python<'_>,
+        state: &RevisionState,
+        physical: &ParagraphLocation,
+        text: &str,
+    ) -> PyResult<bool> {
+        let Some((selected, slot)) = self.plain_paragraph_owner(state) else {
+            return Ok(false);
+        };
+        let Some(location) = self.indexed_paragraph_location(physical, None) else {
+            return Ok(false);
+        };
+        let Some(pieces) = &self.pieces else {
+            return Ok(false);
+        };
+        let publication = WordPublication::ParagraphText(location.clone());
+        if !self.owners[selected]
+            .location
+            .same_route(&WordOwnerLocation::Paragraph(location.clone()))
+            || pieces.parts.iter().any(|part| part.owners.is_none())
+            || pieces.context.as_ref() != Some(&self.inner.body_item_context())
+            || pieces.blocks.len() != self.inner.body_children().len()
+            || pieces.blocks.iter().enumerate().any(|(slot, block)| {
+                block.owners.is_none()
+                    && !self.inner.direct_body_slot_has_opened_empty_bookmark(slot)
+            })
+        {
+            return Ok(false);
+        }
+        let piece = &pieces.blocks[slot];
+        if !aligned_block(piece, &self.inner.body_children()[slot]) {
+            return Ok(false);
+        }
+        let start = selected + 1;
+        let runs = self
+            .indexes
+            .runs_by_parent
+            .get(&selected)
+            .map_or(&[][..], Vec::as_slice);
+        let Some((_, _, cached_runs)) = piece
+            .owners
+            .as_ref()
+            .filter(|owners| {
+                !owners.holds_field && owners.body_items == 1 && owners.text_boxes == 0
+            })
+            .and_then(|owners| owners.facts.paragraphs.first())
+        else {
+            return Ok(false);
+        };
+        if cached_runs.len() != runs.len()
+            || runs
+                .iter()
+                .zip(cached_runs)
+                .enumerate()
+                .any(|(offset, (&index, path))| {
+                    index != start + offset
+                        || path.segments()
+                            != [rdocx_oxml::text::AcceptedRunPathSegment::Run(offset)]
+                })
+        {
+            return Ok(false);
+        }
+        oxml_core::xml::reject_non_xml_characters("paragraph text", text)
+            .map_err(|error| rdocx_to_pyerr(py, rdocx::Error::from(error)))?;
+        let Some(paragraph) = self
+            .inner
+            .direct_body_paragraph_text_candidate(slot, text)
+            .map_err(|error| rdocx_to_pyerr(py, error))?
+        else {
+            return Ok(false);
+        };
+        let accepted = paragraph.accepted_text();
+        let next_runs = paragraph.accepted_run_paths();
+        let removed = runs.len();
+        let added = next_runs.len();
+        debug_assert!(added <= 1);
+        let end = start + removed;
+        let Some(mut rebound) = self.unselected_word_owner_rebindings(&publication) else {
+            return Ok(false);
+        };
+        #[cfg(debug_assertions)]
+        rdocx::without_staging_work(|| {
+            assert_indexed_route(&location, || physical.native(&self.inner), "paragraph")
+        });
+        let mut retired = Vec::new();
+        let mut births = Vec::new();
+        let split = rebound.partition_point(|&(index, _)| index < selected);
+        self.prepare_word_owner_rebindings(&mut rebound[..split], &mut retired, &mut births);
+        let content_birth = births.len();
+        retired.extend(self.owners[selected].content.iter().cloned());
+        retired.extend(
+            runs.iter()
+                .flat_map(|&index| self.owners[index].scope_states().cloned()),
+        );
+        births.push(RevisionScope::Text);
+        let run_birth = births.len();
+        if added == 1 {
+            births.extend([RevisionScope::Owner, RevisionScope::Text]);
+        }
+        self.prepare_word_owner_rebindings(&mut rebound[split..], &mut retired, &mut births);
+        retired.extend(self.snapshot_scope.iter().cloned());
+        births.push(RevisionScope::Text);
+        self.owners
+            .try_reserve(added.saturating_sub(removed))
+            .map_err(|_| {
+                pyo3::exceptions::PyMemoryError::new_err("Word paragraph owner allocation failed")
+            })?;
+        let revision = self
+            .revisions
+            .prepare_scopes("Paragraph.text", &retired, &births)
+            .map_err(revision_to_pyerr)?;
+        let born_states = (0..births.len())
+            .map(|index| revision.born(index).expect("prepared paragraph text scope"))
+            .collect::<Vec<_>>();
+        let content = born_states[content_birth].clone();
+        let snapshot = born_states.last().expect("prepared snapshot").clone();
+        let replacement = next_runs.first().map(|path| WordOwner {
+            location: WordOwnerLocation::Run(location.clone(), path.clone()),
+            parent: Some(selected),
+            body_slot: None,
+            projection_ordinal: None,
+            read_facts: WordReadFacts::None,
+            owner: born_states[run_birth].clone(),
+            content: Some(born_states[run_birth + 1].clone()),
+            properties: None,
+            grid: None,
+        });
+        self.revisions
+            .commit_scopes(revision)
+            .map_err(revision_to_pyerr)?;
+        self.inner
+            .commit_direct_body_paragraph_text(slot, paragraph);
+        let piece = std::sync::Arc::make_mut(&mut self.pieces.as_mut().unwrap().blocks[slot]);
+        piece.block = std::sync::Arc::clone(&self.inner.body_children()[slot]);
+        let (_, piece_text, piece_runs) = &mut piece.owners.as_mut().unwrap().facts.paragraphs[0];
+        *piece_text = accepted.clone();
+        *piece_runs = next_runs;
+        self.owners[selected].content = Some(content);
+        self.owners[selected].read_facts = WordReadFacts::Paragraph(accepted);
+        self.commit_word_owner_rebindings(rebound, &born_states);
+        for owner in &mut self.owners[end..] {
+            if let Some(parent) = &mut owner.parent
+                && *parent >= end
+            {
+                *parent = *parent - removed + added;
+            }
+        }
+        self.owners.splice(start..end, replacement);
+        self.indexes.index_owners_again(&self.owners);
+        self.snapshot_scope = Some(snapshot);
+        #[cfg(debug_assertions)]
+        rdocx::without_staging_work(|| self.assert_word_inventory_rebuilds());
+        #[cfg(all(test, debug_assertions))]
+        FX394_LOCAL_EDIT.set(Some("Paragraph.text"));
+        Ok(true)
+    }
+
     pub(crate) fn try_local_cell_paragraph_text(
         &mut self,
         py: Python<'_>,
         location: &rdocx::ContentLocation,
         text: &str,
     ) -> PyResult<bool> {
-        if location.index_path().len() != 1 {
+        if location.story().kind() != rdocx::StoryKind::TableCell
+            || location.index_path().len() != 1
+            || oxml_core::xml::reject_non_xml_characters("paragraph text", text).is_err()
+        {
+            // The staged cell writer reports invalid characters through its
+            // existing PackageError, before installing the candidate.
             return Ok(false);
         }
         let Some(index) = self.indexes.find(
@@ -12284,6 +12780,7 @@ impl PyDocument {
             row,
             cell,
             "Paragraph.text",
+            false,
             Some(WordPublication::ParagraphText(location.clone())),
             |cell| {
                 cell.paragraph_mut(ordinal)
@@ -12318,8 +12815,8 @@ impl PyDocument {
 
     /// O(1) single-cell edit path for plain direct-body table cells.
     ///
-    /// Checks all table, cell, and owner preconditions before invoking `edit`,
-    /// so returning `Ok(false)` guarantees `edit` was not called.
+    /// Apply the edit to a detached cell, then publish when the resulting
+    /// owner inventory can be updated within the selected table.
     #[allow(clippy::too_many_arguments)]
     pub(crate) fn try_local_plain_cell_edit(
         &mut self,
@@ -12329,6 +12826,7 @@ impl PyDocument {
         row: usize,
         cell: usize,
         operation: &'static str,
+        use_saved_text: bool,
         publication: Option<WordPublication>,
         edit: impl FnOnce(&mut rdocx::Cell<'_>) -> rdocx::Result<()>,
     ) -> PyResult<bool> {
@@ -12336,10 +12834,12 @@ impl PyDocument {
         if FX283_REFUSE_LOCAL_COMMIT.get() {
             return Ok(false);
         }
-        if !self
+        let plain = self
             .inner
-            .is_plain_direct_body_table_cell(body_slot, row, cell)
-        {
+            .is_plain_direct_body_table_cell(body_slot, row, cell);
+        let saved_text =
+            !plain && use_saved_text && matches!(publication, Some(WordPublication::CellText(..)));
+        if !plain && !saved_text {
             return Ok(false);
         }
         let Some(pieces) = &self.pieces else {
@@ -12422,12 +12922,12 @@ impl PyDocument {
         let Some(local_story_index) = selected_story_index.checked_sub(first_story_index) else {
             return Ok(false);
         };
-        if before
-            .facts
-            .cells
-            .get(local_story_index)
-            .is_none_or(|(_, r, c, _)| *r != row || *c != cell)
-        {
+        let Some((_, local_row, local_cell, local_story)) =
+            before.facts.cells.get(local_story_index)
+        else {
+            return Ok(false);
+        };
+        if *local_row != row || *local_cell != cell {
             return Ok(false);
         }
         let target_paragraph_owner = match &publication {
@@ -12474,7 +12974,7 @@ impl PyDocument {
         // Now invoke `edit` exactly once on a clone of only this single cell.
         let Some(candidate) = self
             .inner
-            .direct_body_plain_cell_candidate(body_slot, row, cell, edit)
+            .direct_body_plain_cell_candidate(body_slot, row, cell, saved_text, edit)
             .map_err(|error| rdocx_to_pyerr(py, error))?
         else {
             return Ok(false);
@@ -12496,6 +12996,9 @@ impl PyDocument {
                     }
                 });
         if needs_table_fallback {
+            if saved_text {
+                return Ok(false);
+            }
             // `edit` already ran once on `candidate.tc`; assemble the table
             // from `candidate.tc` and delegate without re-invoking `edit`.
             let Some(rdocx_oxml::BodyContent::Table(source_table)) =
@@ -12517,12 +13020,15 @@ impl PyDocument {
             );
         }
 
-        let new_story = self
-            .inner
-            .table_cell_story_id(selected_story_index, candidate.fingerprint);
-        let local_new_story = self
-            .inner
-            .table_cell_story_id(local_story_index, candidate.fingerprint);
+        let (new_story, local_new_story) = match candidate.fingerprint {
+            Some(fingerprint) => (
+                self.inner
+                    .table_cell_story_id(selected_story_index, fingerprint),
+                self.inner
+                    .table_cell_story_id(local_story_index, fingerprint),
+            ),
+            None => (selected_story.clone(), local_story.clone()),
+        };
         let new_base = usize::from(candidate.has_tc_pr);
         let path_shifted = candidate.had_tc_pr != candidate.has_tc_pr;
 
@@ -12821,7 +13327,15 @@ impl PyDocument {
             );
         }
         #[cfg(debug_assertions)]
-        self.assert_word_inventory_rebuilds();
+        if saved_text {
+            rdocx::without_staging_work(|| self.assert_word_inventory_rebuilds());
+        } else {
+            self.assert_word_inventory_rebuilds();
+        }
+        #[cfg(all(test, debug_assertions))]
+        if saved_text {
+            FX394_LOCAL_EDIT.set(Some(operation));
+        }
         Ok(true)
     }
 
@@ -12945,10 +13459,7 @@ impl PyDocument {
         text: &str,
         furniture_scope: Option<&RevisionState>,
     ) -> PyResult<Option<Py<crate::run::PyRun>>> {
-        let Some(&para_idx) = self.indexes.by_generation.get(&owner_state.generation()) else {
-            return Ok(None);
-        };
-        let Some(body_slot) = self.owners[para_idx].body_slot else {
+        let Some((para_idx, body_slot)) = self.plain_paragraph_owner(owner_state) else {
             return Ok(None);
         };
         let WordOwnerLocation::Paragraph(para_loc) = &self.owners[para_idx].location else {
@@ -12977,34 +13488,69 @@ impl PyDocument {
         {
             return Ok(None);
         }
-        // Check that no block introduces TextBox or non-direct body roots whose
-        // scopes would be retired by ParagraphAppend.
-        if pieces.blocks.iter().any(|block| {
-            block
-                .owners
-                .as_ref()
-                .is_none_or(|o| o.text_boxes != 0 || o.body_items != 1)
-        }) {
+        let Some(rebind_roots) =
+            pieces
+                .blocks
+                .iter()
+                .enumerate()
+                .try_fold(false, |rebind, (slot, block)| match &block.owners {
+                    Some(owners) => {
+                        Some(rebind || owners.text_boxes != 0 || owners.body_items != 1)
+                    }
+                    None if self.inner.direct_body_slot_has_opened_empty_bookmark(slot) => {
+                        Some(rebind)
+                    }
+                    None => None,
+                })
+        else {
             return Ok(None);
-        }
+        };
         let Some(piece) = pieces.blocks.get(body_slot) else {
             return Ok(None);
         };
         if !aligned_block(piece, &self.inner.body_children()[body_slot]) {
             return Ok(None);
         }
-        oxml_core::xml::reject_non_xml_characters("run text", text)
-            .map_err(|error| rdocx_to_pyerr(py, rdocx::Error::from(error)))?;
-
         let old_runs = self
             .indexes
             .runs_by_parent
             .get(&para_idx)
             .cloned()
             .unwrap_or_default();
+        let Some((_, _, cached_runs)) = piece
+            .owners
+            .as_ref()
+            .and_then(|owners| owners.facts.paragraphs.first())
+        else {
+            return Ok(None);
+        };
+        if cached_runs.len() != old_runs.len()
+            || cached_runs
+                .iter()
+                .zip(&old_runs)
+                .enumerate()
+                .any(|(index, (path, &owner))| {
+                    owner != para_idx + 1 + index
+                        || path.segments() != [rdocx_oxml::text::AcceptedRunPathSegment::Run(index)]
+                })
+        {
+            return Ok(None);
+        }
+        oxml_core::xml::reject_non_xml_characters("run text", text)
+            .map_err(|error| rdocx_to_pyerr(py, rdocx::Error::from(error)))?;
+
         let new_run_index = old_runs.len();
         let new_run_path = rdocx::AcceptedRunPath::direct(new_run_index);
         let para_loc = para_loc.clone();
+        let mut rebound = if rebind_roots {
+            let publication = WordPublication::ParagraphAppend(para_loc.clone());
+            let Some(rebound) = self.unselected_word_owner_rebindings(&publication) else {
+                return Ok(None);
+            };
+            rebound
+        } else {
+            Vec::new()
+        };
 
         // Scope retirement matches `WordPublication::ParagraphAppend`:
         // - paragraph slot 0 (owner) and slot 2 (properties) kept; slot 1 (content) rotated
@@ -13013,6 +13559,9 @@ impl PyDocument {
         // - snapshot_scope rotated
         let mut retired = Vec::with_capacity(2 + old_runs.len() * 2);
         let mut births = Vec::with_capacity(4 + old_runs.len() * 2);
+        let split = rebound.partition_point(|&(index, _)| index < para_idx);
+        self.prepare_word_owner_rebindings(&mut rebound[..split], &mut retired, &mut births);
+        let paragraph_content_birth = births.len();
         retired.push(
             self.owners[para_idx]
                 .content
@@ -13025,7 +13574,9 @@ impl PyDocument {
             retired.extend(self.owners[r_idx].states());
             births.extend_from_slice(&[RevisionScope::Owner, RevisionScope::Text]);
         }
-        births.extend_from_slice(&[RevisionScope::Owner, RevisionScope::Text]); // newly appended run
+        let appended_owner_birth = births.len();
+        births.extend_from_slice(&[RevisionScope::Owner, RevisionScope::Text]);
+        self.prepare_word_owner_rebindings(&mut rebound[split..], &mut retired, &mut births);
         retired.push(
             self.snapshot_scope
                 .as_ref()
@@ -13047,8 +13598,8 @@ impl PyDocument {
         let born_states = (0..births.len())
             .map(|i| revision.born(i).expect("prepared run append birth"))
             .collect::<Vec<_>>();
-        let new_para_content_state = born_states[0].clone();
-        let new_run_owner_state = born_states[1 + old_runs.len() * 2].clone();
+        let new_para_content_state = born_states[paragraph_content_birth].clone();
+        let new_run_owner_state = born_states[appended_owner_birth].clone();
 
         let mut segments = para_segments.clone();
         segments.push(PathSeg::Run(new_run_index));
@@ -13098,25 +13649,26 @@ impl PyDocument {
             piece_runs.push(actual_run_path.clone());
         }
 
-        let mut born_iter = born_states.into_iter();
         *self.owners[para_idx].content.as_mut().expect("p content") =
-            born_iter.next().expect("born p content");
+            born_states[paragraph_content_birth].clone();
         self.owners[para_idx].read_facts = WordReadFacts::Paragraph(new_text);
 
-        for &r_idx in &old_runs {
+        for (offset, &r_idx) in old_runs.iter().enumerate() {
             self.indexes
                 .by_generation
                 .remove(&self.owners[r_idx].owner.generation());
-            let next_owner = born_iter.next().expect("born existing run owner");
-            let next_content = born_iter.next().expect("born existing run content");
+            let birth = paragraph_content_birth + 1 + offset * 2;
+            let next_owner = born_states[birth].clone();
+            let next_content = born_states[birth + 1].clone();
             self.indexes
                 .by_generation
                 .insert(next_owner.generation(), r_idx);
             self.owners[r_idx].owner = next_owner;
             self.owners[r_idx].content = Some(next_content);
         }
-        let appended_owner = born_iter.next().expect("born appended run owner");
-        let appended_content = born_iter.next().expect("born appended run content");
+        let appended_owner = born_states[appended_owner_birth].clone();
+        let appended_content = born_states[appended_owner_birth + 1].clone();
+        self.commit_word_owner_rebindings(rebound, &born_states);
         let appended_loc = WordOwnerLocation::Run(para_loc, actual_run_path);
         let appended_record = WordOwner {
             location: appended_loc,
@@ -13131,12 +13683,1027 @@ impl PyDocument {
         };
         let insert_at = old_runs.last().map_or(para_idx + 1, |&last| last + 1);
         self.insert_owners_preserving_indexes(insert_at, vec![appended_record]);
-        self.snapshot_scope = Some(born_iter.next().expect("born snapshot"));
-        debug_assert!(born_iter.next().is_none());
+        self.snapshot_scope = Some(born_states.last().expect("born snapshot").clone());
         #[cfg(debug_assertions)]
-        self.assert_word_inventory_rebuilds();
+        rdocx::without_staging_work(|| self.assert_word_inventory_rebuilds());
+        #[cfg(all(test, debug_assertions))]
+        FX394_LOCAL_EDIT.set(Some("Paragraph.add_run"));
 
         Ok(Some(py_run))
+    }
+
+    /// Publish a direct-body `Run.text` edit in place without rebuilding the
+    /// full owner inventory or index maps.
+    pub(crate) fn try_local_publish_direct_run_text(
+        &mut self,
+        slot: usize,
+        candidate: rdocx::SaveComparisonDocument,
+        publication: &WordPublication,
+    ) -> PyResult<Option<rdocx::SaveComparisonDocument>> {
+        let WordPublication::RunText(run_loc @ WordOwnerLocation::Run(para_loc, _)) = publication
+        else {
+            return Ok(Some(candidate));
+        };
+        if !is_direct_body_paragraph(para_loc) || self.snapshot_scope.is_none() {
+            return Ok(Some(candidate));
+        }
+        let Some(run_idx) = self.indexes.find(&self.owners, run_loc) else {
+            return Ok(Some(candidate));
+        };
+        let Some(para_idx) = self.owners[run_idx].parent else {
+            return Ok(Some(candidate));
+        };
+        if self.owners[para_idx].body_slot != Some(slot) {
+            return Ok(Some(candidate));
+        }
+        let Some(pieces) = self.pieces.as_ref() else {
+            return Ok(Some(candidate));
+        };
+        if pieces.context.as_ref() != Some(&candidate.body_item_context())
+            || pieces.blocks.len() != candidate.body_children().len()
+        {
+            return Ok(Some(candidate));
+        }
+        let Some(piece) = pieces.blocks.get(slot) else {
+            return Ok(Some(candidate));
+        };
+        if !self
+            .inner
+            .body_children()
+            .get(slot)
+            .is_some_and(|block| aligned_block(piece, block))
+        {
+            return Ok(Some(candidate));
+        }
+        let Some(owners) = piece.owners.as_ref().filter(|owners| {
+            !owners.holds_field
+                && owners.body_items == 1
+                && owners.text_boxes == 0
+                && owners.facts.paragraphs.len() == 1
+        }) else {
+            return Ok(Some(candidate));
+        };
+        let Some(rdocx_oxml::BodyContent::Paragraph(new_p)) =
+            candidate.body_children().get(slot).map(AsRef::as_ref)
+        else {
+            return Ok(Some(candidate));
+        };
+        if !new_p.content_controls.is_empty()
+            || new_p.hyperlinks.len() != owners.facts.links.len()
+            || new_p.accepted_run_paths() != owners.facts.paragraphs[0].2
+        {
+            return Ok(Some(candidate));
+        }
+        let new_text = new_p.accepted_text();
+        let Some(mut rebound) = self.unselected_word_owner_rebindings(publication) else {
+            return Ok(Some(candidate));
+        };
+        let mut retired = Vec::with_capacity(rebound.len() * 2 + 1);
+        let mut births = Vec::with_capacity(rebound.len() * 2 + 1);
+        self.prepare_word_owner_rebindings(&mut rebound, &mut retired, &mut births);
+        retired.push(
+            self.snapshot_scope
+                .as_ref()
+                .expect("active Word authority")
+                .clone(),
+        );
+        births.push(RevisionScope::Text);
+        let revision = self
+            .revisions
+            .prepare_local_scopes("Run.text", &retired, &births)
+            .map_err(revision_to_pyerr)?;
+        let born_states = (0..births.len())
+            .map(|i| revision.born(i).expect("prepared run text birth"))
+            .collect::<Vec<_>>();
+        #[cfg(all(test, debug_assertions))]
+        let revision = if FX394_REFUSE_SAVE_COMMIT.replace(false) {
+            RevisionCounter::new()
+                .prepare_scopes("refused comparison commit", &[], &[])
+                .map_err(revision_to_pyerr)?
+        } else {
+            revision
+        };
+        self.revisions
+            .commit_scopes(revision)
+            .map_err(revision_to_pyerr)?;
+        self.commit_word_owner_rebindings(rebound, &born_states);
+        self.owners[para_idx].read_facts = WordReadFacts::Paragraph(new_text.clone());
+        self.snapshot_scope = Some(born_states.last().expect("born snapshot").clone());
+        let piece = std::sync::Arc::make_mut(
+            &mut self.pieces.as_mut().expect("active pieces").blocks[slot],
+        );
+        piece.block = std::sync::Arc::clone(&candidate.body_children()[slot]);
+        piece
+            .owners
+            .as_mut()
+            .expect("block owners")
+            .facts
+            .paragraphs[0]
+            .1 = new_text;
+        self.inner = candidate;
+        #[cfg(debug_assertions)]
+        rdocx::without_staging_work(|| self.assert_word_inventory_rebuilds());
+        Ok(None)
+    }
+
+    /// Publish a warm direct-body `Paragraph.replace_xml` edit in place without
+    /// rebuilding the full owner inventory.
+    pub(crate) fn try_local_publish_direct_paragraph_xml(
+        &mut self,
+        slot: usize,
+        location: &rdocx::ContentLocation,
+        candidate: rdocx::SaveComparisonDocument,
+    ) -> PyResult<Option<rdocx::SaveComparisonDocument>> {
+        if !is_direct_body_paragraph(location) || self.snapshot_scope.is_none() {
+            return Ok(Some(candidate));
+        }
+        let Some(&para_idx) = self.indexes.direct_body_paragraphs.get(&slot) else {
+            return Ok(Some(candidate));
+        };
+        if !self.owners[para_idx]
+            .location
+            .same_route(&WordOwnerLocation::Paragraph(location.clone()))
+        {
+            return Ok(Some(candidate));
+        }
+        let Some(pieces) = self.pieces.as_ref() else {
+            return Ok(Some(candidate));
+        };
+        if pieces.context.as_ref() != Some(&candidate.body_item_context())
+            || pieces.blocks.len() != candidate.body_children().len()
+        {
+            return Ok(Some(candidate));
+        }
+        let Some(piece) = pieces.blocks.get(slot) else {
+            return Ok(Some(candidate));
+        };
+        if !self
+            .inner
+            .body_children()
+            .get(slot)
+            .is_some_and(|block| aligned_block(piece, block))
+        {
+            return Ok(Some(candidate));
+        }
+        let Some(owners) = piece.owners.as_ref().filter(|owners| {
+            !owners.holds_field
+                && owners.body_items == 1
+                && owners.text_boxes == 0
+                && owners.facts.paragraphs.len() == 1
+        }) else {
+            return Ok(Some(candidate));
+        };
+        let Some(rdocx_oxml::BodyContent::Paragraph(new_p)) =
+            candidate.body_children().get(slot).map(AsRef::as_ref)
+        else {
+            return Ok(Some(candidate));
+        };
+        if new_p.hyperlinks.len() != owners.facts.links.len() || !new_p.content_controls.is_empty()
+        {
+            return Ok(Some(candidate));
+        }
+        let old_runs = self
+            .indexes
+            .runs_by_parent
+            .get(&para_idx)
+            .map_or(&[][..], Vec::as_slice);
+        let start = para_idx + 1;
+        if old_runs
+            .iter()
+            .enumerate()
+            .any(|(offset, &idx)| idx != start + offset)
+        {
+            return Ok(Some(candidate));
+        }
+        let new_text = new_p.accepted_text();
+        let new_runs = new_p.accepted_run_paths();
+        let publication =
+            WordPublication::ElementXml(WordOwnerLocation::Paragraph(location.clone()));
+        let Some(mut rebound) = self.unselected_word_owner_rebindings(&publication) else {
+            return Ok(Some(candidate));
+        };
+        let removed = old_runs.len();
+        let added = new_runs.len();
+        let end = start + removed;
+        let mut retired = Vec::with_capacity(rebound.len() * 2 + removed * 2 + 3);
+        let mut births = Vec::with_capacity(rebound.len() * 2 + added * 2 + 3);
+        let split = rebound.partition_point(|&(index, _)| index < para_idx);
+        self.prepare_word_owner_rebindings(&mut rebound[..split], &mut retired, &mut births);
+        let content_birth = births.len();
+        retired.extend(self.owners[para_idx].content.iter().cloned());
+        retired.extend(self.owners[para_idx].properties.iter().cloned());
+        births.extend([RevisionScope::Text, RevisionScope::Text]);
+        let runs_birth = births.len();
+        for &r_idx in old_runs {
+            retired.extend(self.owners[r_idx].states());
+        }
+        for _ in &new_runs {
+            births.extend([RevisionScope::Owner, RevisionScope::Text]);
+        }
+        self.prepare_word_owner_rebindings(&mut rebound[split..], &mut retired, &mut births);
+        retired.push(
+            self.snapshot_scope
+                .as_ref()
+                .expect("active Word authority")
+                .clone(),
+        );
+        births.push(RevisionScope::Text);
+        if added > removed {
+            self.owners.try_reserve(added - removed).map_err(|_| {
+                pyo3::exceptions::PyMemoryError::new_err("Word paragraph owner allocation failed")
+            })?;
+        }
+        let revision = self
+            .revisions
+            .prepare_local_scopes("Paragraph.replace_xml", &retired, &births)
+            .map_err(revision_to_pyerr)?;
+        let born_states = (0..births.len())
+            .map(|i| revision.born(i).expect("prepared paragraph xml birth"))
+            .collect::<Vec<_>>();
+        self.revisions
+            .commit_scopes(revision)
+            .map_err(revision_to_pyerr)?;
+        self.owners[para_idx].content = Some(born_states[content_birth].clone());
+        self.owners[para_idx].properties = Some(born_states[content_birth + 1].clone());
+        self.owners[para_idx].read_facts = WordReadFacts::Paragraph(new_text.clone());
+        self.commit_word_owner_rebindings(rebound, &born_states);
+        if added == removed {
+            for (offset, new_path) in new_runs.iter().enumerate() {
+                let r_idx = start + offset;
+                self.indexes
+                    .by_generation
+                    .remove(&self.owners[r_idx].owner.generation());
+                let old_hash = self.owners[r_idx].location.route_hash();
+                let next_loc = WordOwnerLocation::Run(location.clone(), new_path.clone());
+                let new_hash = next_loc.route_hash();
+                move_route_index(&mut self.indexes.by_route, old_hash, new_hash, r_idx);
+                let next_owner = born_states[runs_birth + offset * 2].clone();
+                let next_content = born_states[runs_birth + offset * 2 + 1].clone();
+                self.indexes
+                    .by_generation
+                    .insert(next_owner.generation(), r_idx);
+                self.owners[r_idx].location = next_loc;
+                self.owners[r_idx].owner = next_owner;
+                self.owners[r_idx].content = Some(next_content);
+            }
+        } else {
+            let replacement = new_runs
+                .iter()
+                .enumerate()
+                .map(|(offset, path)| WordOwner {
+                    location: WordOwnerLocation::Run(location.clone(), path.clone()),
+                    parent: Some(para_idx),
+                    body_slot: None,
+                    projection_ordinal: None,
+                    read_facts: WordReadFacts::None,
+                    owner: born_states[runs_birth + offset * 2].clone(),
+                    content: Some(born_states[runs_birth + offset * 2 + 1].clone()),
+                    properties: None,
+                    grid: None,
+                })
+                .collect::<Vec<_>>();
+            for owner in &mut self.owners[end..] {
+                if let Some(parent) = &mut owner.parent
+                    && *parent >= end
+                {
+                    *parent = *parent - removed + added;
+                }
+            }
+            self.owners.splice(start..end, replacement);
+            self.indexes.index_owners_again(&self.owners);
+        }
+        self.snapshot_scope = Some(born_states.last().expect("born snapshot").clone());
+        let piece = std::sync::Arc::make_mut(
+            &mut self.pieces.as_mut().expect("active pieces").blocks[slot],
+        );
+        piece.block = std::sync::Arc::clone(&candidate.body_children()[slot]);
+        let (_, piece_text, piece_runs) = &mut piece
+            .owners
+            .as_mut()
+            .expect("block owners")
+            .facts
+            .paragraphs[0];
+        *piece_text = new_text;
+        *piece_runs = new_runs;
+        self.inner = candidate;
+        #[cfg(debug_assertions)]
+        rdocx::without_staging_work(|| self.assert_word_inventory_rebuilds());
+        Ok(None)
+    }
+
+    /// Publish an empty-row append on a direct-body table in place without
+    /// rebuilding the full owner inventory or index maps.
+    #[allow(clippy::too_many_arguments)]
+    pub(crate) fn try_local_publish_direct_table_add_row(
+        &mut self,
+        py: Python<'_>,
+        slf: &Py<Self>,
+        table_index: usize,
+        slot: usize,
+        inserted: usize,
+        table_segments: &smallvec::SmallVec<[PathSeg; 5]>,
+        furniture_scope: Option<&RevisionState>,
+        candidate: rdocx::SaveComparisonDocument,
+    ) -> PyResult<Result<Py<crate::table::PyRow>, rdocx::SaveComparisonDocument>> {
+        if self.snapshot_scope.is_none() || furniture_scope.is_some() {
+            return Ok(Err(candidate));
+        }
+        let Some(table_loc) = self.indexed_table_location(table_index, &None, None) else {
+            return Ok(Err(candidate));
+        };
+        let Some(table_idx) = self
+            .indexes
+            .find(&self.owners, &WordOwnerLocation::Table(table_loc.clone()))
+        else {
+            return Ok(Err(candidate));
+        };
+        if self.owners[table_idx].body_slot != Some(slot)
+            || self.owners[table_idx].projection_ordinal != Some(table_index)
+            || self.owners[table_idx].parent.is_some()
+        {
+            return Ok(Err(candidate));
+        }
+        let Some(pieces) = self.pieces.as_ref() else {
+            return Ok(Err(candidate));
+        };
+        let Some(context) = pieces.context.as_ref() else {
+            return Ok(Err(candidate));
+        };
+        if context != &candidate.body_item_context()
+            || !rdocx_oxml::text::ordinary_namespace_writer_context()
+            || pieces.blocks.len() != candidate.body_children().len()
+        {
+            return Ok(Err(candidate));
+        }
+        let Some(piece) = pieces.blocks.get(slot) else {
+            return Ok(Err(candidate));
+        };
+        if !self
+            .inner
+            .body_children()
+            .get(slot)
+            .is_some_and(|block| aligned_block(piece, block))
+        {
+            return Ok(Err(candidate));
+        }
+        let Some(old_owners) = piece.owners.as_ref() else {
+            return Ok(Err(candidate));
+        };
+        if old_owners.tables != 1
+            || old_owners.body_items != 1
+            || old_owners.text_boxes != 0
+            || old_owners.holds_field
+            || !old_owners.local_table_membership
+            || !old_owners.ordinary_writer_context
+            || !matches!(old_owners.cell_paragraphs.as_ref(), Some((_, true)))
+        {
+            return Ok(Err(candidate));
+        }
+        let Some((_, Some(0), WordReadFacts::Table(old_rows))) = old_owners.facts.items.first()
+        else {
+            return Ok(Err(candidate));
+        };
+        if old_rows.len() != inserted {
+            return Ok(Err(candidate));
+        }
+        let Some(rdocx_oxml::BodyContent::Table(new_table)) =
+            candidate.body_children().get(slot).map(AsRef::as_ref)
+        else {
+            return Ok(Err(candidate));
+        };
+        if new_table.rows.len() != inserted + 1 {
+            return Ok(Err(candidate));
+        }
+        let new_row = &new_table.rows[inserted];
+        let col_count = new_row.cells.len();
+        if col_count == 0 {
+            return Ok(Err(candidate));
+        }
+        for cell in &new_row.cells {
+            if cell.content.len() != 1 {
+                return Ok(Err(candidate));
+            }
+            match &cell.content[0] {
+                rdocx_oxml::table::CellContent::Paragraph(p)
+                    if p.runs.is_empty()
+                        && p.accepted_text().is_empty()
+                        && p.hyperlinks.is_empty()
+                        && p.content_controls.is_empty()
+                        && p.revisions.is_empty()
+                        && p.extra_xml.is_empty() => {}
+                _ => return Ok(Err(candidate)),
+            }
+        }
+        let Ok(Some(cell_fingerprints)) =
+            candidate.direct_body_table_row_cell_fingerprints(slot, inserted)
+        else {
+            return Ok(Err(candidate));
+        };
+        if cell_fingerprints.len() != col_count {
+            return Ok(Err(candidate));
+        }
+        let Some(old_cells) = self.indexes.cells_by_parent.get(&table_idx) else {
+            return Ok(Err(candidate));
+        };
+        if old_cells.is_empty()
+            || old_cells.len() != old_owners.cell_stories
+            || old_cells
+                .iter()
+                .enumerate()
+                .any(|(offset, &idx)| idx != table_idx + 1 + offset)
+        {
+            return Ok(Err(candidate));
+        }
+        let last_cell_idx = *old_cells.last().expect("non-empty cells");
+        let cell_insert_at = last_cell_idx + 1;
+        let main_part = context.part_name().to_owned();
+        let WordOwnerLocation::Cell {
+            story: last_cell_story,
+            ..
+        } = &self.owners[last_cell_idx].location
+        else {
+            return Ok(Err(candidate));
+        };
+        if last_cell_story.part_name() != main_part {
+            return Ok(Err(candidate));
+        }
+        let new_cell_story_base = last_cell_story.owner_index() + 1;
+        let Some(last_cell_paras) = self.indexes.paragraphs_by_parent.get(&last_cell_idx) else {
+            return Ok(Err(candidate));
+        };
+        let Some(&last_para_idx) = last_cell_paras.last() else {
+            return Ok(Err(candidate));
+        };
+        let para_insert_at = self
+            .indexes
+            .runs_by_parent
+            .get(&last_para_idx)
+            .and_then(|runs| runs.last())
+            .copied()
+            .unwrap_or(last_para_idx)
+            + 1;
+        if para_insert_at <= cell_insert_at {
+            return Ok(Err(candidate));
+        }
+
+        let publication = WordPublication::TableGrid(table_loc.clone());
+        let mut is_descendant = vec![false; self.owners.len()];
+        let mut root_preserved = vec![false; self.owners.len()];
+        let mut route_broken = vec![false; self.owners.len()];
+        let mut rebound = Vec::<(usize, usize)>::new();
+        let mut shifted_story_owners = Vec::<usize>::new();
+        for (idx, owner) in self.owners.iter().enumerate() {
+            let desc = match owner.parent {
+                Some(parent) => parent == table_idx || *is_descendant.get(parent).unwrap_or(&false),
+                None => false,
+            };
+            is_descendant[idx] = desc;
+            let preserved = match owner.parent {
+                Some(parent) => *root_preserved.get(parent).unwrap_or(&false),
+                None => publication.preserves_unselected_root(owner),
+            };
+            root_preserved[idx] = preserved;
+            let parent_cell = owner
+                .parent
+                .and_then(|parent| self.owners.get(parent))
+                .is_some_and(|parent| matches!(parent.location, WordOwnerLocation::Cell { .. }));
+            let parent_broken = owner
+                .parent
+                .is_some_and(|parent| *route_broken.get(parent).unwrap_or(&false));
+            if idx == table_idx {
+                continue;
+            }
+            let (shifts_story, own_route_breaks) = match &owner.location {
+                WordOwnerLocation::Table(loc) | WordOwnerLocation::Paragraph(loc) => {
+                    let shifted = loc.story().kind() == rdocx::StoryKind::TableCell
+                        && loc.story().part_name() == main_part
+                        && loc.story().owner_index() >= new_cell_story_base;
+                    (shifted, shifted && !parent_cell)
+                }
+                WordOwnerLocation::Cell { table, story, .. } => {
+                    let table_shifted = table.story().kind() == rdocx::StoryKind::TableCell
+                        && table.story().part_name() == main_part
+                        && table.story().owner_index() >= new_cell_story_base;
+                    let story_shifted = story.kind() == rdocx::StoryKind::TableCell
+                        && story.part_name() == main_part
+                        && story.owner_index() >= new_cell_story_base;
+                    (table_shifted || story_shifted, false)
+                }
+                WordOwnerLocation::Run(loc, _) => {
+                    let shifted = loc.story().kind() == rdocx::StoryKind::TableCell
+                        && loc.story().part_name() == main_part
+                        && loc.story().owner_index() >= new_cell_story_base;
+                    (shifted, false)
+                }
+                WordOwnerLocation::Hyperlink(loc, _) => {
+                    let shifted = loc.story().kind() == rdocx::StoryKind::TableCell
+                        && loc.story().part_name() == main_part
+                        && loc.story().owner_index() >= new_cell_story_base;
+                    (shifted, shifted)
+                }
+                WordOwnerLocation::Section(_) => (false, false),
+            };
+            let broken = parent_broken || own_route_breaks;
+            route_broken[idx] = broken;
+            if shifts_story {
+                shifted_story_owners.push(idx);
+            }
+            if desc || !preserved || broken {
+                rebound.push((idx, 0));
+            }
+        }
+
+        let mut retired = Vec::with_capacity(rebound.len() * 2 + 2);
+        let mut births = Vec::with_capacity(rebound.len() * 2 + col_count * 5 + 2);
+        let table_grid_birth = births.len();
+        retired.extend(self.owners[table_idx].grid.iter().cloned());
+        births.push(RevisionScope::Grid);
+        self.prepare_word_owner_rebindings(&mut rebound, &mut retired, &mut births);
+        let cells_birth = births.len();
+        for _ in 0..col_count {
+            births.extend([RevisionScope::Owner, RevisionScope::Text]);
+        }
+        let paras_birth = births.len();
+        for _ in 0..col_count {
+            births.extend([
+                RevisionScope::Owner,
+                RevisionScope::Text,
+                RevisionScope::Text,
+            ]);
+        }
+        retired.push(
+            self.snapshot_scope
+                .as_ref()
+                .expect("active Word authority")
+                .clone(),
+        );
+        births.push(RevisionScope::Text);
+
+        let fail =
+            |_| pyo3::exceptions::PyMemoryError::new_err("local table row allocation failed");
+        self.owners.try_reserve(col_count * 2).map_err(fail)?;
+        self.indexes
+            .by_generation
+            .try_reserve(col_count * 2)
+            .map_err(fail)?;
+        self.indexes
+            .by_route
+            .try_reserve(col_count * 2)
+            .map_err(fail)?;
+
+        let revision = self
+            .revisions
+            .prepare_scopes("Table.add_row", &retired, &births)
+            .map_err(revision_to_pyerr)?;
+        let born_states = (0..births.len())
+            .map(|i| revision.born(i).expect("prepared table row birth"))
+            .collect::<Vec<_>>();
+        let new_grid_state = born_states[table_grid_birth].clone();
+        let table_owner_state = self.owners[table_idx].owner.clone();
+
+        let mut segments = table_segments.clone();
+        segments.push(PathSeg::Row(inserted));
+        let capture_states = [
+            self.removal_scope
+                .as_ref()
+                .expect("active removal scope")
+                .clone(),
+            table_owner_state.clone(),
+            new_grid_state.clone(),
+        ];
+        let mut row_path = self
+            .revisions
+            .capture_scopes(segments, &capture_states)
+            .map_err(revision_to_pyerr)?;
+        row_path.revision = revision.committed_serial();
+        let py_row = Py::new(
+            py,
+            crate::table::PyRow::new(slf.clone_ref(py), row_path, None)
+                .with_bound_owner(table_owner_state, None),
+        )?;
+
+        self.revisions
+            .commit_scopes(revision)
+            .map_err(revision_to_pyerr)?;
+
+        self.owners[table_idx].grid = Some(new_grid_state);
+        if let WordReadFacts::Table(rows) = &mut self.owners[table_idx].read_facts {
+            rows.push(vec![1; col_count]);
+        }
+        self.commit_word_owner_rebindings(rebound, &born_states);
+        for idx in shifted_story_owners {
+            let shift_loc = |loc: &mut rdocx::ContentLocation| {
+                let story = loc.story();
+                if story.kind() == rdocx::StoryKind::TableCell
+                    && story.part_name() == main_part
+                    && story.owner_index() >= new_cell_story_base
+                {
+                    let mut next_story = story.clone();
+                    next_story.set_owner_index(next_story.owner_index() + col_count);
+                    *loc = rdocx::ContentLocation::new(
+                        next_story,
+                        loc.item_kind(),
+                        loc.index_path().to_vec(),
+                    );
+                }
+            };
+            match &mut self.owners[idx].location {
+                WordOwnerLocation::Cell { table, story, .. } => {
+                    shift_loc(table);
+                    if story.kind() == rdocx::StoryKind::TableCell
+                        && story.part_name() == main_part
+                        && story.owner_index() >= new_cell_story_base
+                    {
+                        story.set_owner_index(story.owner_index() + col_count);
+                    }
+                }
+                WordOwnerLocation::Table(loc)
+                | WordOwnerLocation::Paragraph(loc)
+                | WordOwnerLocation::Run(loc, _)
+                | WordOwnerLocation::Hyperlink(loc, _) => shift_loc(loc),
+                WordOwnerLocation::Section(_) => {}
+            }
+        }
+        for (&(t, _, _), locations) in &mut self.indexes.cell_paragraphs {
+            if t > table_index {
+                for loc in locations.iter_mut() {
+                    let story = loc.story();
+                    if story.kind() == rdocx::StoryKind::TableCell
+                        && story.part_name() == main_part
+                        && story.owner_index() >= new_cell_story_base
+                    {
+                        let mut next_story = story.clone();
+                        next_story.set_owner_index(next_story.owner_index() + col_count);
+                        *loc = rdocx::ContentLocation::new(
+                            next_story,
+                            loc.item_kind(),
+                            loc.index_path().to_vec(),
+                        );
+                    }
+                }
+            }
+        }
+
+        let mut new_cell_owners = Vec::with_capacity(col_count);
+        let mut new_para_owners = Vec::with_capacity(col_count);
+        for (c, &(fingerprint, has_tc_pr)) in cell_fingerprints.iter().enumerate() {
+            let cell_story = candidate.table_cell_story_id(new_cell_story_base + c, fingerprint);
+            let para_loc = rdocx::ContentLocation::new(
+                cell_story.clone(),
+                rdocx::StoryItemKind::Paragraph,
+                vec![usize::from(has_tc_pr)],
+            );
+            self.indexes
+                .cell_paragraphs
+                .insert((table_index, inserted, c), vec![para_loc.clone()]);
+            new_cell_owners.push(WordOwner {
+                location: WordOwnerLocation::Cell {
+                    table: table_loc.clone(),
+                    row: inserted,
+                    cell: c,
+                    story: cell_story,
+                },
+                parent: Some(table_idx),
+                body_slot: None,
+                projection_ordinal: None,
+                read_facts: WordReadFacts::None,
+                owner: born_states[cells_birth + c * 2].clone(),
+                content: Some(born_states[cells_birth + c * 2 + 1].clone()),
+                properties: None,
+                grid: None,
+            });
+            new_para_owners.push(WordOwner {
+                location: WordOwnerLocation::Paragraph(para_loc),
+                parent: Some(cell_insert_at + c),
+                body_slot: None,
+                projection_ordinal: Some(0),
+                read_facts: WordReadFacts::Paragraph(String::new()),
+                owner: born_states[paras_birth + c * 3].clone(),
+                content: Some(born_states[paras_birth + c * 3 + 1].clone()),
+                properties: Some(born_states[paras_birth + c * 3 + 2].clone()),
+                grid: None,
+            });
+        }
+        for owner in &mut self.owners {
+            if let Some(parent) = owner.parent.as_mut() {
+                if *parent >= para_insert_at {
+                    *parent += col_count * 2;
+                } else if *parent >= cell_insert_at {
+                    *parent += col_count;
+                }
+            }
+        }
+        self.owners
+            .splice(cell_insert_at..cell_insert_at, new_cell_owners);
+        self.owners.splice(
+            para_insert_at + col_count..para_insert_at + col_count,
+            new_para_owners,
+        );
+        self.indexes.index_owners_again(&self.owners);
+        self.snapshot_scope = Some(born_states.last().expect("born snapshot").clone());
+        self.try_extend_table_piece_for_empty_row(&candidate, slot, inserted);
+        self.inner = candidate;
+        #[cfg(debug_assertions)]
+        rdocx::without_staging_work(|| self.assert_word_inventory_rebuilds());
+        Ok(Ok(py_row))
+    }
+
+    /// Publish a warm direct-body footnote creation in place without rebuilding
+    /// the full owner inventory or re-parsing `word/footnotes.xml`.
+    pub(crate) fn try_local_publish_direct_footnote(
+        &mut self,
+        py: Python<'_>,
+        owner: &Py<Self>,
+        slot: usize,
+        para_loc: &rdocx::ContentLocation,
+        created: rdocx::WarmFootnoteCreated,
+    ) -> PyResult<Result<Py<PyNote>, rdocx::WarmFootnoteCreated>> {
+        if !is_direct_body_paragraph(para_loc) || self.snapshot_scope.is_none() {
+            return Ok(Err(created));
+        }
+        let Some(&para_idx) = self.indexes.direct_body_paragraphs.get(&slot) else {
+            return Ok(Err(created));
+        };
+        if !self.owners[para_idx]
+            .location
+            .same_route(&WordOwnerLocation::Paragraph(para_loc.clone()))
+        {
+            return Ok(Err(created));
+        }
+        let Some(pieces) = self.pieces.as_ref() else {
+            return Ok(Err(created));
+        };
+        if pieces.context.as_ref() != Some(&created.document.body_item_context())
+            || pieces.blocks.len() != created.document.body_children().len()
+        {
+            return Ok(Err(created));
+        }
+        let Some(piece) = pieces.blocks.get(slot) else {
+            return Ok(Err(created));
+        };
+        if !self
+            .inner
+            .body_children()
+            .get(slot)
+            .is_some_and(|block| aligned_block(piece, block))
+        {
+            return Ok(Err(created));
+        }
+        let Some(_owners) = piece.owners.as_ref().filter(|owners| {
+            !owners.holds_field
+                && owners.body_items == 1
+                && owners.text_boxes == 0
+                && owners.facts.paragraphs.len() == 1
+        }) else {
+            return Ok(Err(created));
+        };
+        let Some(footnotes_part_idx) = pieces.parts.iter().position(|part| {
+            part.kind == rdocx::StoryKind::Footnote
+                && part.part_name == created.note_story.part_name()
+        }) else {
+            return Ok(Err(created));
+        };
+        let footnotes_part = &pieces.parts[footnotes_part_idx];
+        let Some((part_facts, _)) = footnotes_part.owners.as_ref() else {
+            return Ok(Err(created));
+        };
+        if footnotes_part.xml.len() < created.insert_at {
+            return Ok(Err(created));
+        }
+        let existing_note_count = part_facts
+            .paragraphs
+            .iter()
+            .filter(|(loc, _, _)| loc.story().kind() == rdocx::StoryKind::Footnote)
+            .map(|(loc, _, _)| loc.story().owner_index() + 1)
+            .max()
+            .unwrap_or(0);
+        if existing_note_count != created.note_story.owner_index() {
+            return Ok(Err(created));
+        }
+        let old_runs = self
+            .indexes
+            .runs_by_parent
+            .get(&para_idx)
+            .cloned()
+            .unwrap_or_default();
+        let start = para_idx + 1;
+        if created.paragraph_runs.len() != old_runs.len() + 1
+            || old_runs
+                .iter()
+                .enumerate()
+                .any(|(offset, &idx)| idx != start + offset)
+        {
+            return Ok(Err(created));
+        }
+        let note_part_name = created.note_story.part_name();
+        let footnote_insert_at = if let Some(last_fn) = self.owners.iter().rposition(|o| {
+            matches!(
+                o.location,
+                WordOwnerLocation::Paragraph(_) | WordOwnerLocation::Run(..)
+            ) && word_owner_story(&o.location).is_some_and(|s| s.part_name() == note_part_name)
+        }) {
+            last_fn + 1
+        } else {
+            let later_parts: Vec<&str> = pieces.parts[footnotes_part_idx + 1..]
+                .iter()
+                .map(|p| p.part_name.as_str())
+                .collect();
+            self.owners
+                .iter()
+                .position(|o| match &o.location {
+                    WordOwnerLocation::Section(_) | WordOwnerLocation::Hyperlink(..) => true,
+                    WordOwnerLocation::Paragraph(loc) | WordOwnerLocation::Run(loc, _) => {
+                        later_parts.contains(&loc.story().part_name())
+                    }
+                    _ => false,
+                })
+                .unwrap_or(self.owners.len())
+        };
+        if footnote_insert_at <= start + old_runs.len() {
+            return Ok(Err(created));
+        }
+
+        let publication = WordPublication::ParagraphAppend(para_loc.clone());
+        let Some(mut rebound) = self.unselected_word_owner_rebindings(&publication) else {
+            return Ok(Err(created));
+        };
+        let mut retired = Vec::with_capacity(rebound.len() * 2 + old_runs.len() * 2 + 2);
+        let mut births = Vec::with_capacity(
+            rebound.len() * 2
+                + created.paragraph_runs.len() * 2
+                + 3
+                + created.note_runs.len() * 2
+                + 2,
+        );
+        let split = rebound.partition_point(|&(index, _)| index < para_idx);
+        self.prepare_word_owner_rebindings(&mut rebound[..split], &mut retired, &mut births);
+        let content_birth = births.len();
+        retired.extend(self.owners[para_idx].content.iter().cloned());
+        births.push(RevisionScope::Text);
+        let para_runs_birth = births.len();
+        for &r_idx in &old_runs {
+            retired.extend(self.owners[r_idx].states());
+        }
+        for _ in &created.paragraph_runs {
+            births.extend([RevisionScope::Owner, RevisionScope::Text]);
+        }
+        self.prepare_word_owner_rebindings(&mut rebound[split..], &mut retired, &mut births);
+        let note_para_birth = births.len();
+        births.extend([
+            RevisionScope::Owner,
+            RevisionScope::Text,
+            RevisionScope::Text,
+        ]);
+        let note_runs_birth = births.len();
+        for _ in &created.note_runs {
+            births.extend([RevisionScope::Owner, RevisionScope::Text]);
+        }
+        retired.push(
+            self.snapshot_scope
+                .as_ref()
+                .expect("active Word authority")
+                .clone(),
+        );
+        births.push(RevisionScope::Text);
+
+        let added_owners = 1 + 1 + created.note_runs.len();
+        let fail = |_| pyo3::exceptions::PyMemoryError::new_err("local footnote allocation failed");
+        self.owners.try_reserve(added_owners).map_err(fail)?;
+        self.indexes
+            .by_generation
+            .try_reserve(added_owners)
+            .map_err(fail)?;
+        self.indexes
+            .by_route
+            .try_reserve(added_owners)
+            .map_err(fail)?;
+
+        let revision = self
+            .revisions
+            .prepare_scopes("Document.add_note", &retired, &births)
+            .map_err(revision_to_pyerr)?;
+        let born_states = (0..births.len())
+            .map(|i| revision.born(i).expect("prepared footnote birth"))
+            .collect::<Vec<_>>();
+        let note_path = self
+            .revisions
+            .capture_prepared(&revision, smallvec![])
+            .map_err(revision_to_pyerr)?;
+        let py_note = Py::new(
+            py,
+            PyNote {
+                document: owner.clone_ref(py),
+                id: created.id,
+                endnote: false,
+                path: note_path,
+            },
+        )?;
+
+        self.revisions
+            .commit_scopes(revision)
+            .map_err(revision_to_pyerr)?;
+
+        self.owners[para_idx].content = Some(born_states[content_birth].clone());
+        self.owners[para_idx].read_facts = WordReadFacts::Paragraph(created.paragraph_text.clone());
+        self.commit_word_owner_rebindings(rebound, &born_states);
+        for (offset, &r_idx) in old_runs.iter().enumerate() {
+            self.indexes
+                .by_generation
+                .remove(&self.owners[r_idx].owner.generation());
+            let old_hash = self.owners[r_idx].location.route_hash();
+            let next_loc =
+                WordOwnerLocation::Run(para_loc.clone(), created.paragraph_runs[offset].clone());
+            let new_hash = next_loc.route_hash();
+            move_route_index(&mut self.indexes.by_route, old_hash, new_hash, r_idx);
+            let next_owner = born_states[para_runs_birth + offset * 2].clone();
+            let next_content = born_states[para_runs_birth + offset * 2 + 1].clone();
+            self.indexes
+                .by_generation
+                .insert(next_owner.generation(), r_idx);
+            self.owners[r_idx].location = next_loc;
+            self.owners[r_idx].owner = next_owner;
+            self.owners[r_idx].content = Some(next_content);
+        }
+        let appended_run_offset = old_runs.len();
+        let appended_run = WordOwner {
+            location: WordOwnerLocation::Run(
+                para_loc.clone(),
+                created.paragraph_runs[appended_run_offset].clone(),
+            ),
+            parent: Some(para_idx),
+            body_slot: None,
+            projection_ordinal: None,
+            read_facts: WordReadFacts::None,
+            owner: born_states[para_runs_birth + appended_run_offset * 2].clone(),
+            content: Some(born_states[para_runs_birth + appended_run_offset * 2 + 1].clone()),
+            properties: None,
+            grid: None,
+        };
+        self.insert_owners_preserving_indexes(start + old_runs.len(), vec![appended_run]);
+
+        let note_para_idx = footnote_insert_at + 1;
+        let note_para_loc = rdocx::ContentLocation::new(
+            created.note_story,
+            rdocx::StoryItemKind::Paragraph,
+            vec![0],
+        );
+        let mut note_owners = Vec::with_capacity(1 + created.note_runs.len());
+        note_owners.push(WordOwner {
+            location: WordOwnerLocation::Paragraph(note_para_loc.clone()),
+            parent: None,
+            body_slot: None,
+            projection_ordinal: Some(0),
+            read_facts: WordReadFacts::Paragraph(created.note_text.clone()),
+            owner: born_states[note_para_birth].clone(),
+            content: Some(born_states[note_para_birth + 1].clone()),
+            properties: Some(born_states[note_para_birth + 2].clone()),
+            grid: None,
+        });
+        for (offset, run_path) in created.note_runs.iter().enumerate() {
+            note_owners.push(WordOwner {
+                location: WordOwnerLocation::Run(note_para_loc.clone(), run_path.clone()),
+                parent: Some(note_para_idx),
+                body_slot: None,
+                projection_ordinal: None,
+                read_facts: WordReadFacts::None,
+                owner: born_states[note_runs_birth + offset * 2].clone(),
+                content: Some(born_states[note_runs_birth + offset * 2 + 1].clone()),
+                properties: None,
+                grid: None,
+            });
+        }
+        self.insert_owners_preserving_indexes(note_para_idx, note_owners);
+        self.snapshot_scope = Some(born_states.last().expect("born snapshot").clone());
+
+        let pieces = self.pieces.as_mut().expect("active pieces");
+        let block_piece = std::sync::Arc::make_mut(&mut pieces.blocks[slot]);
+        block_piece.block = std::sync::Arc::clone(&created.document.body_children()[slot]);
+        let (_, piece_text, piece_runs) = &mut block_piece
+            .owners
+            .as_mut()
+            .expect("block owners")
+            .facts
+            .paragraphs[0];
+        *piece_text = created.paragraph_text;
+        *piece_runs = created.paragraph_runs;
+
+        let part_piece = std::sync::Arc::make_mut(&mut pieces.parts[footnotes_part_idx]);
+        part_piece.xml.splice(
+            created.insert_at..created.insert_at,
+            created.placed_fragment,
+        );
+        let (facts, _) = part_piece.owners.as_mut().expect("part owners");
+        facts
+            .items
+            .push((note_para_loc.clone(), None, WordReadFacts::None));
+        facts
+            .paragraphs
+            .push((note_para_loc, created.note_text, created.note_runs));
+
+        self.inner = created.document;
+        #[cfg(debug_assertions)]
+        rdocx::without_staging_work(|| self.assert_word_inventory_rebuilds());
+        Ok(Ok(py_note))
     }
 
     /// Apply a paragraph or run property mutation while keeping `self.pieces`
@@ -14051,7 +15618,32 @@ impl PyDocument {
         endnote: bool,
     ) -> PyResult<Py<PyNote>> {
         let owner = slf.clone().unbind();
-        let (location, run_index) = if let Ok(reference) = reference.cast::<PyParagraph>() {
+        let resolve_location = |document: &Self, location: ParagraphLocation| {
+            if !endnote && let ParagraphLocation::Body(index) = location {
+                if document.inner.is_warm_reopened()
+                    && let Some(indexed) =
+                        document.indexed_paragraph_location(&ParagraphLocation::Body(index), None)
+                    && let Some(slot) = document.inner.content_index_of_paragraph(index)
+                {
+                    return Ok((indexed, None, Some(slot)));
+                }
+                note_fx260_word(document.inner.content_count().max(1));
+                let (location, main) = document
+                    .inner
+                    .paragraph_story_location_for_footnote(index)?;
+                return location
+                    .map(|location| (location, main, None))
+                    .ok_or_else(|| {
+                        rdocx::Error::Other("paragraph has no checked physical owner".to_owned())
+                    });
+            }
+            location
+                .native(&document.inner)
+                .map(|location| (location, None, None))
+        };
+        let ((location, note_main, warm_slot), run_index) = if let Ok(reference) =
+            reference.cast::<PyParagraph>()
+        {
             let paragraph = reference.borrow();
             if !paragraph.belongs_to(py, &owner) {
                 return Err(PyValueError::new_err(
@@ -14064,9 +15656,7 @@ impl PyDocument {
                 .read(&document.inner, |paragraph| paragraph.run_count())
                 .map_err(|error| rdocx_to_pyerr(py, error))?;
             (
-                location
-                    .native(&document.inner)
-                    .map_err(|error| rdocx_to_pyerr(py, error))?,
+                resolve_location(&document, location).map_err(|error| rdocx_to_pyerr(py, error))?,
                 run_index,
             )
         } else if let Ok(reference) = reference.cast::<crate::run::PyRun>() {
@@ -14079,9 +15669,7 @@ impl PyDocument {
             let (location, index) = run.validate(py)?;
             let document = slf.try_borrow()?;
             (
-                location
-                    .native(&document.inner)
-                    .map_err(|error| rdocx_to_pyerr(py, error))?,
+                resolve_location(&document, location).map_err(|error| rdocx_to_pyerr(py, error))?,
                 index + 1,
             )
         } else {
@@ -14090,17 +15678,41 @@ impl PyDocument {
             ));
         };
         let mut document = slf.try_borrow_mut()?;
-        let mut candidate = document.inner.clone_for_staging();
         let position = rdocx::StoryRunPosition {
             location,
             run_index,
         };
-        let id = if endnote {
-            candidate.create_endnote_at(&position, text)
+        let (candidate, id): (rdocx::SaveComparisonDocument, i32) = if !endnote
+            && let Some(slot) = warm_slot
+            && let Some(created) = document
+                .inner
+                .try_warm_create_direct_footnote(slot, run_index, text)
+                .map_err(|error| rdocx_to_pyerr(py, error))?
+        {
+            match document.try_local_publish_direct_footnote(
+                py,
+                &owner,
+                slot,
+                &position.location,
+                created,
+            )? {
+                Ok(note) => return Ok(note),
+                Err(created) => (created.document, created.id),
+            }
         } else {
-            candidate.create_footnote_at(&position, text)
-        }
-        .map_err(|error| rdocx_to_pyerr(py, error))?;
+            let mut candidate = document.inner.clone_for_staging();
+            let id = if endnote {
+                candidate.create_endnote_at(&position, text)
+            } else {
+                candidate.create_footnote_at_with_main(&position, text, note_main)
+            }
+            .map_err(|error| rdocx_to_pyerr(py, error))?;
+            let mut wrapped = rdocx::SaveComparisonDocument::from(candidate);
+            if !endnote {
+                wrapped.mark_warm_reopened();
+            }
+            (wrapped, id)
+        };
         let prepared = document.prepare_word_revision(
             py,
             &candidate,
@@ -14136,7 +15748,7 @@ impl PyDocument {
 
     fn from_validated_document(inner: rdocx::Document) -> PyResult<Self> {
         Ok(Self {
-            inner,
+            inner: inner.into(),
             revisions: RevisionCounter::new(),
             owners: Vec::new(),
             indexes: WordOwnerIndexes::prepare(
@@ -19524,29 +21136,44 @@ impl PyDocument {
             let publication = crate::document::WordPublication::Conservative;
             let prepared =
                 self.prepare_body_splice(plan, "Document.remove_content", &publication)?;
-            let removed = py
-                .detach(|| self.inner.try_remove_content(index))
-                .map_err(|error| rdocx_to_pyerr(py, error))?;
-            if removed {
-                self.commit_body_splice(prepared, &publication)?;
+            if self.inner.plain_removable_paragraph(index) {
+                let removed = py
+                    .detach(|| self.inner.try_remove_content(index))
+                    .map_err(|error| rdocx_to_pyerr(py, error))?;
+                if removed {
+                    self.commit_body_splice(prepared, &publication)?;
+                }
+                return Ok(removed);
             }
-            return Ok(removed);
+            let candidate = py
+                .detach(|| self.inner.remove_content_candidate(index))
+                .map_err(|error| rdocx_to_pyerr(py, error))?;
+            if let Some(candidate) = candidate {
+                let previous = std::mem::replace(&mut self.inner, candidate);
+                if let Err(error) = self.commit_body_splice(prepared, &publication) {
+                    self.inner = previous;
+                    return Err(error);
+                }
+                return Ok(true);
+            }
+            return Ok(false);
         }
-        let mut candidate = self.inner.clone_for_staging();
-        let removed = py
-            .detach(|| candidate.try_remove_content(index))
+        let candidate = py
+            .detach(|| self.inner.remove_content_candidate(index))
             .map_err(|error| rdocx_to_pyerr(py, error))?;
-        if removed {
-            let prepared = self.prepare_word_revision(
+        if let Some(candidate) = candidate {
+            let prepared = self.prepare_word_revision_in(
                 py,
                 &candidate,
                 "Document.remove_content",
                 crate::document::WordPublication::Conservative,
+                assemble_exact_word_pieces,
             )?;
             self.commit_word_revision(prepared)?;
             self.install_inner(candidate);
+            return Ok(true);
         }
-        Ok(removed)
+        Ok(false)
     }
 
     fn remove_content_range(
@@ -22784,7 +24411,7 @@ fn fx297_body_lookup_keys_keep_direct_fact_context_and_publication_histories() {
             let current = borrowed.revisions.current();
             let bytes = borrowed.inner.to_bytes().unwrap();
             let before = borrowed.inner.body_item_context();
-            borrowed.inner = rdocx::Document::from_bytes(&bytes).unwrap();
+            borrowed.inner = rdocx::Document::from_bytes(&bytes).unwrap().into();
             let after = borrowed.inner.body_item_context();
             assert!(before.read_facts_compatible(&after), "{before:?} {after:?}");
             assert_eq!(borrowed.inner.to_bytes().unwrap(), bytes);
@@ -22889,7 +24516,7 @@ fn fx297_body_lookup_keys_match_across_original_scenarios_and_piece_states() {
                     "changed-context" => {
                         let mut borrowed = document.borrow_mut(py);
                         let before = borrowed.inner.body_item_context();
-                        borrowed.inner = rdocx::Document::from_bytes(&changed_context).unwrap();
+                        borrowed.inner = rdocx::Document::from_bytes(&changed_context).unwrap().into();
                         assert!(!before.read_facts_compatible(&borrowed.inner.body_item_context()));
                     }
                     // Explicit optional-state perturbation, never mandatory state.
@@ -22982,7 +24609,7 @@ fn fx297_body_lookup_keys_match_across_original_scenarios_and_piece_states() {
         checked.push(fx297_assert_stored_body_keys(&document.borrow(py), true));
         let (serial, state, bytes) = {
             let mut borrowed = document.borrow_mut(py);
-            borrowed.inner = malformed;
+            borrowed.inner = malformed.into();
             let bytes = borrowed.inner.to_bytes().unwrap();
             (borrowed.revisions.current(), fx297_stored_word_state(&borrowed), bytes)
         };
@@ -23033,78 +24660,155 @@ fn fx283_cell_properties_do_not_compare_unrelated_body_pieces() {
     .unwrap();
 }
 
-/// F-X298: Native append installs the other document's slot Arcs, so one
-/// part appended twice reaches one payload from two body slots. A cached
-/// Python handle on the second occurrence must edit that occurrence, exactly
-/// as on a reference holding two independently opened equal parts.
 #[cfg(test)]
+const FX298_CACHED_OCCURRENCE_PART: &str = concat!(
+    "<w:p><w:r><w:t>shared</w:t></w:r></w:p>",
+    "<w:sdt><w:sdtContent><w:p><w:r><w:t>controlled</w:t></w:r></w:p></w:sdtContent></w:sdt>",
+    "<w:tbl><w:tblPr/><w:tblGrid><w:gridCol w:w='2000'/></w:tblGrid>",
+    "<w:tr><w:tc><w:p><w:r><w:t>cell</w:t></w:r></w:p></w:tc></w:tr></w:tbl>",
+);
+
+#[cfg(test)]
+const FX298_OCCURRENCE_LEAD: &str = "<w:p><w:r><w:t>lead</w:t></w:r></w:p>";
+
+/// F-X298: appending one source twice creates separate published Body slots.
+/// A cached Python handle must still edit just the second occurrence.
+#[cfg(test)]
+#[test]
+fn fx298_cached_handles_edit_their_own_appended_occurrence() {
+    Python::initialize();
+    Python::attach(|py| -> PyResult<()> {
+        let part = FX298_CACHED_OCCURRENCE_PART;
+        let shared = fx283_native_xml(py, part);
+        let mut repeated = fx283_native_xml(py, FX298_OCCURRENCE_LEAD);
+        repeated.append(&shared);
+        repeated.append(&shared);
+        let mut reference = fx283_native_xml(py, FX298_OCCURRENCE_LEAD);
+        reference.append(&fx283_native_xml(py, part));
+        reference.append(&fx283_native_xml(py, part));
+        let slots = repeated.body_children();
+        let width = shared.body_children().len();
+        assert_eq!(slots.len(), 1 + 2 * width);
+        for (first, second) in slots[1..=width].iter().zip(&slots[width + 1..]) {
+            assert_eq!(first, second);
+            assert!(!std::sync::Arc::ptr_eq(first, second));
+        }
+        fx298_assert_cached_occurrence_edits(py, [repeated, reference])
+    })
+    .unwrap();
+}
+
+#[cfg(all(test, debug_assertions))]
 #[test]
 fn fx298_cached_handles_edit_their_own_aliased_occurrence() {
     Python::initialize();
-    Python::attach(|py| -> PyResult<()> {
-        let part = "<w:p><w:r><w:t>shared</w:t></w:r></w:p><w:sdt><w:sdtContent><w:p><w:r><w:t>controlled</w:t></w:r></w:p></w:sdtContent></w:sdt><w:tbl><w:tblPr/><w:tblGrid><w:gridCol w:w='2000'/></w:tblGrid><w:tr><w:tc><w:p><w:r><w:t>cell</w:t></w:r></w:p></w:tc></w:tr></w:tbl>";
-        let lead = "<w:p><w:r><w:t>lead</w:t></w:r></w:p>";
-        let shared = fx283_native_xml(py, part);
-        let mut aliased = fx283_native_xml(py, lead);
-        aliased.append(&shared);
-        aliased.append(&shared);
-        let mut reference = fx283_native_xml(py, lead);
-        reference.append(&fx283_native_xml(py, part));
-        reference.append(&fx283_native_xml(py, part));
-        let slots = aliased.body_children();
-        let width = shared.body_children().len();
-        assert!((1..=width).all(|slot| std::sync::Arc::ptr_eq(&slots[slot], &slots[slot + width])));
-        let mut outputs = Vec::new();
-        for native in [aliased, reference] {
-            let document = Py::new(py, PyDocument::from_document(native, py)?)?;
-            let paragraphs = document.bind(py).getattr("paragraphs")?;
-            let texts = paragraphs
-                .try_iter()?
-                .map(|paragraph| paragraph?.getattr("text")?.extract::<String>())
-                .collect::<PyResult<Vec<_>>>()?;
-            let second = |text: &str| {
-                texts
-                    .iter()
-                    .enumerate()
-                    .filter(|(_, value)| *value == text)
-                    .nth(1)
-                    .map(|(index, _)| index)
-            };
-            // Capture every handle before any edit, so each edit is made
-            // through a cached projection.
-            let shared_handle = paragraphs.get_item(second("shared").unwrap())?;
-            let controlled_handle = second("controlled")
-                .map(|index| paragraphs.get_item(index))
-                .transpose()?;
-            let cell = document
-                .bind(py)
-                .getattr("tables")?
-                .get_item(1)?
-                .call_method1("cell", (0, 0))?;
-            eprintln!("FX298_BINDING_ALIAS_SEMANTIC_READY");
-            shared_handle.setattr("text", "second shared")?;
-            if let Some(handle) = controlled_handle {
-                handle.setattr("text", "second controlled")?;
-            }
-            cell.setattr("text", "second cell")?;
-            let borrowed = document.borrow(py);
-            let native = &borrowed.inner;
-            let paragraphs = native
+    Python::attach(|py| {
+        let documents = fx298_staged_occurrences(py, FX298_CACHED_OCCURRENCE_PART)?;
+        fx298_assert_cached_occurrence_edits(py, documents)
+    })
+    .unwrap();
+}
+
+#[cfg(all(test, debug_assertions))]
+fn fx298_staged_occurrences(py: Python<'_>, part: &str) -> PyResult<[rdocx::Document; 2]> {
+    let shared = fx283_native_xml(py, part);
+    let width = shared.body_children().len();
+    let mut aliased = fx283_native_xml(py, FX298_OCCURRENCE_LEAD);
+    let mut independent = fx283_native_xml(py, FX298_OCCURRENCE_LEAD);
+    let first = fx283_native_xml(py, part);
+    let second = fx283_native_xml(py, part);
+    for (document, donors) in [
+        (&mut aliased, [&shared, &shared]),
+        (&mut independent, [&first, &second]),
+    ] {
+        for source in donors {
+            let outcome = rdocx::Document::body_reference_composition(
+                rdocx::BodyReferenceOperation::AppendStagedBody {
+                    document: &mut *document,
+                    source,
+                },
+                None,
+            )
+            .map_err(|error| rdocx_to_pyerr(py, error))?;
+            assert_eq!(outcome, rdocx::BodyReferenceOutcome::Completed);
+        }
+    }
+    let slots = aliased.body_children();
+    let independent_slots = independent.body_children();
+    assert_eq!(slots.len(), 1 + 2 * width);
+    assert_eq!(independent_slots.len(), slots.len());
+    for slot in 1..=width {
+        assert!(std::sync::Arc::ptr_eq(&slots[slot], &slots[slot + width]));
+        assert!(!std::sync::Arc::ptr_eq(
+            &independent_slots[slot],
+            &independent_slots[slot + width],
+        ));
+        assert_eq!(slots[slot], independent_slots[slot]);
+        assert_eq!(slots[slot + width], independent_slots[slot + width]);
+    }
+    Ok([aliased, independent])
+}
+
+#[cfg(test)]
+fn fx298_assert_cached_occurrence_edits(
+    py: Python<'_>,
+    documents: [rdocx::Document; 2],
+) -> PyResult<()> {
+    let mut outputs = Vec::new();
+    for native in documents {
+        let document = Py::new(py, PyDocument::from_document(native, py)?)?;
+        let paragraphs = document.bind(py).getattr("paragraphs")?;
+        // Capture both occurrences before editing through the held second handles.
+        let first = paragraphs.get_item(1)?;
+        let first_controlled = paragraphs.get_item(2)?;
+        let second = paragraphs.get_item(3)?;
+        let second_controlled = paragraphs.get_item(4)?;
+        let tables = document.bind(py).getattr("tables")?;
+        let cell = tables.get_item(1)?.call_method1("cell", (0, 0))?;
+        assert_eq!(second.getattr("text")?.extract::<String>()?, "shared");
+        assert_eq!(
+            second_controlled.getattr("text")?.extract::<String>()?,
+            "controlled"
+        );
+        assert_eq!(cell.getattr("text")?.extract::<String>()?, "cell");
+
+        second.setattr("text", "second shared")?;
+        second_controlled.setattr("text", "second controlled")?;
+        cell.setattr("text", "second cell")?;
+        assert_eq!(first.getattr("text")?.extract::<String>()?, "shared");
+        assert_eq!(
+            first_controlled.getattr("text")?.extract::<String>()?,
+            "controlled"
+        );
+        let borrowed = document.borrow(py);
+        let live = &*borrowed.inner;
+        let saved = live.clone_for_staging().to_bytes().unwrap();
+        let reopened = rdocx::Document::from_bytes(&saved).unwrap();
+        for current in [live, &reopened] {
+            let paragraphs = current
                 .paragraphs()
                 .iter()
                 .map(|paragraph| paragraph.text())
                 .collect::<Vec<_>>();
-            let cells = (0..native.table_count())
-                .map(|table| native.table(table).unwrap().cell(0, 0).unwrap().text())
+            assert_eq!(
+                paragraphs,
+                [
+                    "lead",
+                    "shared",
+                    "controlled",
+                    "second shared",
+                    "second controlled"
+                ],
+            );
+            let cells = (0..current.table_count())
+                .map(|table| current.table(table).unwrap().cell(0, 0).unwrap().text())
                 .collect::<Vec<_>>();
-            outputs.push((paragraphs, cells, format!("{:?}", native.body_children())));
+            assert_eq!(cells, ["cell", "second cell"]);
         }
-        assert_eq!(outputs[0].0[1], "shared", "the first occurrence keeps its text");
-        assert_eq!(outputs[0].1, ["cell", "second cell"]);
-        assert_eq!(outputs[0], outputs[1]);
-        Ok(())
-    })
-    .unwrap();
+        outputs.push((format!("{:?}", live.body_children()), saved));
+    }
+    assert_eq!(outputs[0], outputs[1]);
+    Ok(())
 }
 
 /// Alignment comparisons, same-owner pointer hits, pure guard nodes and
@@ -23227,9 +24931,9 @@ fn fx298_same_owner_pure_alignment_skips_payload_equality() {
             assert!(std::sync::Arc::ptr_eq(old, new), "qualified whole piece carry");
         }
         eprintln!("FX298_POINTER_HIT_SEMANTIC_READY work={work:?}");
-        // Prefix and qualification each align three blocks, all by pointer.
-        // The guard visits 3, 7 and 1 nodes per alignment.
-        assert_eq!(work, [6, 6, 22, 0]);
+        // The prefix aligns three blocks by pointer. The guard visits 3, 7
+        // and 1 nodes. Owner qualification consumes that alignment.
+        assert_eq!(work, [3, 3, 11, 0]);
         Ok(())
     })
     .unwrap();
@@ -23262,8 +24966,8 @@ fn fx298_equal_new_slot_misses_pointer_and_keeps_old_piece() {
             assert!(std::sync::Arc::ptr_eq(&next.blocks[0], &previous.blocks[0]));
             assert!(std::sync::Arc::ptr_eq(&next.blocks[0].block, &old));
             assert!(!std::sync::Arc::ptr_eq(&next.blocks[0].block, &current));
-            // Slot 0 runs payload equality twice, the other two hit.
-            assert_eq!(work, [6, 4, 12, 0], "repeat {repeat}");
+            // Slot 0 runs payload equality once, the other two hit.
+            assert_eq!(work, [3, 2, 6, 0], "repeat {repeat}");
             previous = next;
         }
         Ok(())
@@ -23309,7 +25013,7 @@ fn fx298_unsupported_same_owner_values_run_full_equality() {
         assert!(!std::sync::Arc::ptr_eq(&first.blocks[field], &second.blocks[field]));
         eprintln!("FX298_UNSUPPORTED_SEMANTIC_READY field={field} work={work:?}");
         // Every alignment runs payload equality. No pointer hit.
-        assert_eq!(work[..2], [2 * blocks.len(), 0], "{work:?}");
+        assert_eq!(work[..2], [blocks.len(), 0], "{work:?}");
         assert!(work[3] >= 1, "{work:?}");
         // Every piece holds its current slot, including the field holder
         // rebuilt on the prefix branch.
@@ -23333,11 +25037,11 @@ fn fx298_unsupported_same_owner_values_run_full_equality() {
         }
         assert!(!std::sync::Arc::ptr_eq(&first.blocks[field], &third.blocks[field]));
         eprintln!("FX298_UNSUPPORTED_SUFFIX_SEMANTIC_READY work={work:?}");
-        // The prefix stops at slot 0, the suffix aligns the six later blocks
-        // and stops there, and qualification compares the six again. The
-        // same-owner later blocks visit the guard (18 nodes) and decline.
+        // The prefix stops at slot 0 and the suffix aligns the six later
+        // blocks before reaching slot 0. The six same-owner blocks visit
+        // the pointer guard and decline without blocking value alignment.
         // Slot 0 and the field holder are read again.
-        assert_eq!(work, [2 * blocks.len(), 0, 18, 2], "{work:?}");
+        assert_eq!(work, [blocks.len() + 1, 0, 9, 2], "{work:?}");
         for (piece, slot) in third.blocks.iter().zip(slots) {
             assert!(std::sync::Arc::ptr_eq(&piece.block, slot), "suffix piece slot");
         }
@@ -23483,21 +25187,11 @@ fn fx298_selected_owner_lookup_takes_earliest_bucket_member() {
 fn fx298_owner_splice_matches_real_full_inventory() {
     Python::initialize();
     Python::attach(|py| -> PyResult<()> {
-        let lead = "<w:p><w:r><w:t>lead</w:t></w:r></w:p>";
         let part = "<w:p><w:r><w:t>same</w:t></w:r></w:p><w:p><w:r><w:t>same</w:t></w:r></w:p><w:sdt><w:sdtContent><w:p><w:r><w:t>controlled</w:t></w:r></w:p></w:sdtContent></w:sdt><w:tbl><w:tblGrid><w:gridCol w:w='2000'/></w:tblGrid><w:tr><w:tc><w:p><w:r><w:t>cell</w:t></w:r></w:p></w:tc></w:tr></w:tbl>";
         let mut outputs = Vec::new();
         let mut shared_pieces = Vec::new();
-        for aliased in [true, false] {
-            let shared = fx283_native_xml(py, part);
-            let mut native = fx283_native_xml(py, lead);
-            native.append(&shared);
-            native.append(&if aliased { shared } else { fx283_native_xml(py, part) });
-            let slots = native.body_children();
-            assert_eq!(slots.len(), 9);
-            assert_eq!(
-                (1..5).all(|slot| std::sync::Arc::ptr_eq(&slots[slot], &slots[slot + 4])),
-                aliased
-            );
+        for (index, native) in fx298_staged_occurrences(py, part)?.into_iter().enumerate() {
+            let aliased = index == 0;
             let document = Py::new(py, PyDocument::from_document(native, py)?)?;
             let bound = document.bind(py);
             let held = bound.getattr("paragraphs")?.get_item(6)?;
@@ -23580,7 +25274,8 @@ fn fx298_piece_sharing_reduces_real_work_at_two_sizes() {
             let handle = document.bind(py).getattr("paragraphs")?.get_item(middle)?;
             fx298_piece_work();
             word_splice_work();
-            handle.setattr("text", "edited")?;
+            handle.cast::<crate::paragraph::PyParagraph>()?.borrow()
+                .set_text_in(py, Some("edited"), false, PyDocument::prepare_word_revision)?;
             let text_work = fx298_piece_work();
             let text_visits = word_splice_work().0;
             // Prepared body splice, through the real insert consumer.
@@ -23600,10 +25295,10 @@ fn fx298_piece_sharing_reduces_real_work_at_two_sizes() {
             // Every piece, the edited and the inserted one included, holds its
             // current slot, so no piece copies a block model.
             assert_eq!(fx298_pieces_on_current_slots(&borrowed), size + 1);
-            // Every unchanged block aligns by pointer, prefix and suffix and
-            // then qualification. Only the edited block is read again. The
-            // prepared splice aligns and reads nothing.
-            assert_eq!(text_work, [2 * size, 2 * size - 2, 3 * (2 * size - 2), 1]);
+            // Every unchanged block aligns by pointer in the prefix or suffix.
+            // Only the edited block is read again. The prepared splice aligns
+            // and reads nothing.
+            assert_eq!(text_work, [size + 1, size - 1, 3 * (size - 1), 1]);
             assert_eq!(insert_work, [0; 4]);
             visits.push((text_visits, insert_visits));
         }
@@ -24746,6 +26441,7 @@ fn fx268_picture_bridge_preserves_binding_publication_and_refusal() {
     Python::attach(|py| -> PyResult<()> {
         let scope = PyDict::new(py);
         py.run(c"import base64\npng=base64.b64decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVQI12P4z8AAAAIAAeIhvDMAAAAASUVORK5CYII=')", Some(&scope), Some(&scope))?;
+        let mut ordinary_copies = Vec::new();
         for (cell_target, text_edit) in [(false, false), (true, false), (true, true)] {
             let mut native = rdocx::Document::new();
             native.add_paragraph("body");
@@ -24805,17 +26501,19 @@ fn fx268_picture_bridge_preserves_binding_publication_and_refusal() {
             } else {
                 assert_eq!(actual[0].location.story().kind(), rdocx::StoryKind::Body);
             }
-            // Cell debug saves are already a byte fixed point. They skip the two
-            // retained-main source-block writes required by the document's root order.
+            // The picture transaction still produces its comparison and reopen
+            // output. Compare ordinary normalized copies after all semantic
+            // cases have reached their final assertions.
             assert_eq!(
                 actual_outputs["ordinary.assembled_current_writer"][0],
                 18,
                 "actual initial ordinary output reduction after complete semantics: {actual_outputs:?}"
             );
-            assert_eq!(actual_outputs["ordinary.normalized_opening_copy"][0], if cell_target { 5 } else { 7 });
+            ordinary_copies.push(actual_outputs["ordinary.normalized_opening_copy"][0]);
             assert_eq!(actual_outputs["picture.normalized_opening_copy"][0], 1);
             assert_eq!(actual_outputs["picture.canonical_record_copy"][0], 1);
         }
+        assert_eq!(ordinary_copies, [6, 4, 4]);
         Ok(())
     }).unwrap();
 }
@@ -25558,7 +27256,7 @@ impl PyDocument {
                 &candidate,
                 "Document.remove_content",
                 WordPublication::Conservative,
-                |pieces, document| pieces.assemble_in(document, None),
+                |pieces, document| pieces.assemble_in(document, None, false),
             )?;
             self.commit_word_revision(prepared)?;
             self.install_inner(candidate);
@@ -25615,7 +27313,7 @@ impl PyDocument {
             &candidate,
             "Document.add_note",
             WordPublication::ParagraphAppend(position.location),
-            |pieces, document| pieces.assemble_in(document, None),
+            |pieces, document| pieces.assemble_in(document, None, false),
         )?;
         let path = document
             .revisions
@@ -25634,6 +27332,65 @@ impl PyDocument {
         document.install_inner(candidate);
         Ok(result)
     }
+}
+
+#[cfg(all(test, debug_assertions))]
+#[test]
+fn fx394_binding_field_owners_require_exact_live_block_and_writer_context() {
+    Python::initialize();
+    Python::attach(|py| {
+        let content = concat!(
+            "<w:p><w:r><w:t>before</w:t></w:r></w:p>",
+            "<w:p><w:fldSimple w:instr='PAGE'><w:r><w:t>1</w:t></w:r></w:fldSimple></w:p>",
+        );
+        let document = fx283_native_xml(py, content);
+        let (ordinary, _) = WordPieces::default().assemble(&document);
+        assert!(ordinary.blocks[1].owners.as_ref().unwrap().holds_field);
+        let protected = {
+            let _guard = rdocx_oxml::text::protect_non_word_namespace_prefixes(vec!["r".into()]);
+            let (protected, _) = WordPieces::default().assemble(&document);
+            let (rechecked, _) = ordinary.assemble_in(&document, None, true);
+            assert!(!std::sync::Arc::ptr_eq(
+                &ordinary.blocks[1],
+                &rechecked.blocks[1]
+            ));
+            protected
+        };
+        let (rerouted, _) = protected.assemble_in(&document, None, true);
+        assert!(!std::sync::Arc::ptr_eq(
+            &protected.blocks[1],
+            &rerouted.blocks[1]
+        ));
+
+        let mut edited = document.clone_for_staging();
+        edited
+            .paragraph_mut(0)
+            .unwrap()
+            .run_mut(0)
+            .unwrap()
+            .set_text("after");
+        let (warm, rebuilt) = ordinary.assemble_in(&edited, None, true);
+        assert!(std::sync::Arc::ptr_eq(&ordinary.blocks[1], &warm.blocks[1]));
+        let (addresses, projections) = rebuilt.unwrap();
+        assert_word_pieces_rebuild(&edited, &addresses, &projections);
+
+        assert!(edited.try_remove_content(0).unwrap());
+        let (shifted, rebuilt) = warm.assemble_in(&edited, None, true);
+        assert!(std::sync::Arc::ptr_eq(
+            &ordinary.blocks[1],
+            &shifted.blocks[0]
+        ));
+        let (addresses, projections) = rebuilt.unwrap();
+        assert_word_pieces_rebuild(&edited, &addresses, &projections);
+
+        let detached = fx283_native_xml(py, content);
+        assert_eq!(document.body_children()[1], detached.body_children()[1]);
+        let (rechecked, _) = ordinary.assemble_in(&detached, None, true);
+        assert!(!std::sync::Arc::ptr_eq(
+            &ordinary.blocks[1],
+            &rechecked.blocks[1]
+        ));
+    });
 }
 
 #[cfg(all(test, debug_assertions))]
@@ -25657,7 +27414,7 @@ fn fx394_binding_assembly_reuses_only_hyperlink_calculations() {
             lower::end_body_kernel_work_observation().unwrap();
 
         assert!(lower::begin_body_kernel_work_observation());
-        let (_, inactive) = pieces.assemble_in(&document, None);
+        let (_, inactive) = pieces.assemble_in(&document, None, false);
         let (inactive_rows, inactive_units, inactive_invalid) =
             lower::end_body_kernel_work_observation().unwrap();
 
@@ -25680,9 +27437,12 @@ fn fx394_binding_assembly_reuses_only_hyperlink_calculations() {
 #[derive(Debug)]
 struct Fx394BindingWork {
     staging: [usize; 6],
+    local_edit: Option<&'static str>,
     native: [[u64; 4]; 7],
     native_units: [u64; 4],
     comparisons: Vec<[Option<usize>; 2]>,
+    reused_save_comparisons: usize,
+    table_preparation: [usize; 2],
     kernel_units: [u64; 4],
     lower: [[u64; 4]; 18],
     lower_units: [u64; 40],
@@ -25698,12 +27458,15 @@ struct Fx394BindingWork {
 impl Fx394BindingWork {
     fn disclose(&self) -> String {
         format!(
-            "staging={:?} native=({:?}, {:?}) kernel=({:?}, {:?}) lower_kernel=({:?}, {:?}) writer={:?} parse=({:?}, {:?}) clones=({:?}, {:?}) valid={}",
+            "staging={:?} local_edit={:?} native=({:?}, {:?}) kernel=({:?}, {:?}) reused_save_comparisons={} table_preparation={:?} lower_kernel=({:?}, {:?}) writer={:?} parse=({:?}, {:?}) clones=({:?}, {:?}) valid={}",
             self.staging,
+            self.local_edit,
             self.native,
             self.native_units,
             self.kernel_units,
             self.comparisons,
+            self.reused_save_comparisons,
+            self.table_preparation,
             self.lower,
             self.lower_units,
             self.writer,
@@ -25717,6 +27480,85 @@ impl Fx394BindingWork {
 }
 
 #[cfg(all(test, debug_assertions))]
+thread_local! {
+    static FX394_LOCAL_EDIT: std::cell::Cell<Option<&'static str>> = const { std::cell::Cell::new(None) };
+    static FX394_REFUSE_SAVE_COMMIT: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+#[cfg(all(test, debug_assertions))]
+#[test]
+fn fx394_binding_retains_only_a_committed_comparison_input() {
+    use rdocx::Document;
+
+    Python::initialize();
+    Python::attach(|py| -> PyResult<()> {
+        let native = fx283_native_xml(py, "<w:p><w:r><w:t>initial text</w:t></w:r></w:p>");
+        let document = Bound::new(py, PyDocument::from_document(native, py)?)?;
+        let run = document
+            .getattr("paragraphs")?
+            .get_item(0)?
+            .getattr("runs")?
+            .get_item(0)?;
+        let _ = Document::take_reused_save_comparisons();
+        run.setattr("text", "committed")?;
+        assert_eq!(Document::take_reused_save_comparisons(), 0);
+        let before = document
+            .borrow()
+            .inner
+            .clone_for_staging()
+            .to_bytes()
+            .unwrap();
+        let serial = document.borrow().revisions.current();
+
+        FX394_REFUSE_SAVE_COMMIT.set(true);
+        let refused = run.setattr("text", "refused");
+        assert!(
+            !FX394_REFUSE_SAVE_COMMIT.replace(false),
+            "the final commit was reached"
+        );
+        assert!(refused.is_err());
+        assert_eq!(Document::take_reused_save_comparisons(), 1);
+        assert_eq!(document.borrow().revisions.current(), serial);
+        assert_eq!(run.getattr("text")?.extract::<String>()?, "committed");
+        assert_eq!(
+            document
+                .borrow()
+                .inner
+                .clone_for_staging()
+                .to_bytes()
+                .unwrap(),
+            before
+        );
+
+        run.setattr("text", "committed")?;
+        assert_eq!(Document::take_reused_save_comparisons(), 1);
+        assert_eq!(document.borrow().revisions.current(), serial);
+        let independent = Document::from_bytes(&before).unwrap();
+        let other = Bound::new(py, PyDocument::from_document(independent, py)?)?;
+        let other_run = other
+            .getattr("paragraphs")?
+            .get_item(0)?
+            .getattr("runs")?
+            .get_item(0)?;
+        other_run.setattr("text", "next")?;
+        assert_eq!(Document::take_reused_save_comparisons(), 0);
+        run.setattr("text", "next")?;
+        assert_eq!(Document::take_reused_save_comparisons(), 1);
+        assert_eq!(
+            document
+                .borrow()
+                .inner
+                .clone_for_staging()
+                .to_bytes()
+                .unwrap(),
+            other.borrow().inner.clone_for_staging().to_bytes().unwrap()
+        );
+        Ok(())
+    })
+    .unwrap();
+}
+
+#[cfg(all(test, debug_assertions))]
 fn fx394_binding_observe<'py>(
     operation: impl FnOnce() -> PyResult<Bound<'py, PyAny>>,
 ) -> (PyResult<Bound<'py, PyAny>>, Fx394BindingWork) {
@@ -25724,6 +27566,9 @@ fn fx394_binding_observe<'py>(
     use rdocx_oxml::document as lower;
 
     let _ = rdocx::take_staging_work();
+    let _ = Document::take_reused_save_comparisons();
+    let _ = rdocx::SaveComparisonDocument::take_table_preparation_work();
+    FX394_LOCAL_EDIT.set(None);
     assert!(Document::begin_native_work_observation());
     assert!(Document::begin_body_kernel_work_observation());
     assert!(lower::begin_body_kernel_work_observation());
@@ -25744,9 +27589,12 @@ fn fx394_binding_observe<'py>(
         result,
         Fx394BindingWork {
             staging,
+            local_edit: FX394_LOCAL_EDIT.replace(None),
             native: native.0,
             native_units: native.1,
             comparisons: kernel.1,
+            reused_save_comparisons: Document::take_reused_save_comparisons(),
+            table_preparation: rdocx::SaveComparisonDocument::take_table_preparation_work(),
             kernel_units: kernel.0,
             lower: lower_kernel.0,
             lower_units: lower_kernel.1,
@@ -25824,6 +27672,7 @@ fn fx394_binding_edit<'py>(
                 target.cast::<PyParagraph>()?.borrow().set_text_in(
                     py,
                     Some("changed paragraph"),
+                    false,
                     PyDocument::fx394_prepare_reference,
                 )?;
             } else {
@@ -25837,6 +27686,7 @@ fn fx394_binding_edit<'py>(
                     " more",
                     None,
                     None,
+                    false,
                     PyDocument::fx394_prepare_reference,
                 )?;
                 return Ok(run.into_bound(py).into_any());
@@ -25878,7 +27728,7 @@ fn fx394_binding_edit<'py>(
                 target
                     .cast::<crate::table::PyCell>()?
                     .borrow()
-                    .set_text_in(py, "changed", PyDocument::fx394_prepare_reference)?;
+                    .set_text_in(py, "changed", false, PyDocument::fx394_prepare_reference)?;
             } else {
                 target.setattr("text", "changed")?;
             }
@@ -25888,7 +27738,7 @@ fn fx394_binding_edit<'py>(
                 let row = target
                     .cast::<crate::table::PyTable>()?
                     .borrow()
-                    .add_row_in(py, PyDocument::fx394_prepare_reference)?;
+                    .add_row_in(py, PyDocument::fx394_prepare_reference, false)?;
                 return Ok(row.into_bound(py).into_any());
             }
             return target.call_method0("add_row");
@@ -25999,10 +27849,62 @@ fn fx394_assert_work(
         primary.comparisons, reference.comparisons,
         "{case}: initial compare route"
     );
+    assert_eq!(reference.local_edit, None, "{case}: staged reference");
     assert_eq!(
-        primary.staging, reference.staging,
-        "{case}: binding stage schedule"
+        reference.table_preparation,
+        [0, 0],
+        "{case}: fresh table reference"
     );
+    assert_eq!(
+        reference.reused_save_comparisons, 0,
+        "{case}: uncached reference"
+    );
+    assert!(
+        primary.reused_save_comparisons <= comparisons,
+        "{case}: reused compare count"
+    );
+    if let Some(local_edit) = primary.local_edit {
+        assert_eq!(row, local_edit, "{case}: local edit route");
+        assert_eq!(primary.staging, [0; 6], "{case}: local edit staging");
+    } else if primary.table_preparation != [0, 0] {
+        assert_eq!(row, "Table.add_row");
+        assert!(
+            matches!(primary.table_preparation, [0, 1] | [1, 0]),
+            "{case}: one table preparation or reuse"
+        );
+    } else if primary.reused_save_comparisons == 1 {
+        assert_eq!(
+            primary.comparisons,
+            [[None, None]],
+            "{case}: ordinary saved package"
+        );
+        assert!(
+            primary
+                .staging
+                .iter()
+                .zip(reference.staging)
+                .all(|(held, fresh)| *held <= fresh),
+            "{case}: compared work exceeds the uncached reference"
+        );
+    } else if row == "Run.text" {
+        // The earlier ordinary result was unavailable. Both ordered package
+        // preparations run with their own optional writer and binding facts.
+        assert_eq!(
+            primary.staging[..4],
+            reference.staging[..4],
+            "{case}: whole part work"
+        );
+        assert!(
+            primary.staging[4] <= reference.staging[4]
+                && primary.staging[5] <= reference.staging[5],
+            "{case}: bounded child producers"
+        );
+    } else {
+        assert_eq!(
+            primary.staging, reference.staging,
+            "{case}: binding stage schedule"
+        );
+    }
     for work in [primary, reference] {
         for &[entered, completed, failed, ongoing] in work
             .native
@@ -26519,6 +28421,116 @@ fn fx394_b4_independent_binding() {
                 }
             }
         }
+        Ok(())
+    })
+    .unwrap();
+}
+
+#[test]
+fn fx394_warm_binding_publishers_preserve_later_table_handles_and_table_footnotes() {
+    Python::initialize();
+    Python::attach(|py| -> PyResult<()> {
+        let class = py.get_type::<PyDocument>();
+
+        // 1. D2: later-table held Paragraph and Run handles stay live across Table.add_row.
+        let mut two_tables = rdocx::Document::new();
+        two_tables.add_table(1, 2);
+        two_tables.add_table(1, 1);
+        two_tables
+            .table_mut(1)
+            .unwrap()
+            .cell(0, 0)
+            .unwrap()
+            .set_text("later-cell");
+        let two_tables_bytes = two_tables.to_bytes().unwrap();
+        let doc = class
+            .call_method1("from_bytes", (PyBytes::new(py, &two_tables_bytes),))?
+            .cast_into::<PyDocument>()?;
+        let tables = doc.getattr("tables")?;
+        let t0 = tables.get_item(0)?;
+        let t1 = tables.get_item(1)?;
+        let later_cell = t1
+            .getattr("rows")?
+            .get_item(0)?
+            .getattr("cells")?
+            .get_item(0)?;
+        let later_p = later_cell.getattr("paragraphs")?.get_item(0)?;
+        let later_r = later_p.getattr("runs")?.get_item(0)?;
+        // First add_row warms; second uses try_local_publish_direct_table_add_row.
+        t0.call_method0("add_row")?;
+        t0.call_method0("add_row")?;
+        assert_eq!(
+            later_cell.getattr("text")?.extract::<String>()?,
+            "later-cell"
+        );
+        assert_eq!(later_p.getattr("text")?.extract::<String>()?, "later-cell");
+        // Runs capture the conservative document epoch on structural table edits.
+        assert!(later_r.getattr("text").is_err());
+        assert_eq!(
+            later_p
+                .getattr("runs")?
+                .get_item(0)?
+                .getattr("text")?
+                .extract::<String>()?,
+            "later-cell"
+        );
+        doc.borrow().assert_word_inventory_rebuilds();
+
+        // 2. D3: warm Document.add_footnote when an existing footnote contains a table.
+        let mut fn_seed = rdocx::Document::new();
+        fn_seed.add_paragraph("anchor-1");
+        fn_seed.add_paragraph("anchor-2");
+        let loc0 = fn_seed.paragraph_story_location(0).unwrap().unwrap();
+        fn_seed
+            .create_footnote_at(
+                &rdocx::StoryRunPosition {
+                    location: loc0,
+                    run_index: 1,
+                },
+                "note-with-table",
+            )
+            .unwrap();
+        let fn_bytes_initial = fn_seed.to_bytes().unwrap();
+        let locals = pyo3::types::PyDict::new(py);
+        locals.set_item("raw", PyBytes::new(py, &fn_bytes_initial))?;
+        py.run(
+            c"
+import io, zipfile
+buf = io.BytesIO()
+with zipfile.ZipFile(io.BytesIO(raw), 'r') as zin, zipfile.ZipFile(buf, 'w', zipfile.ZIP_DEFLATED) as zout:
+    for item in zin.infolist():
+        data = zin.read(item.filename)
+        if item.filename == 'word/footnotes.xml':
+            text = data.decode('utf-8')
+            needle = '</w:footnote></w:footnotes>'
+            assert needle in text
+            text = text.replace(needle, '<w:tbl><w:tr><w:tc><w:p><w:r><w:t>fn-cell</w:t></w:r></w:p></w:tc></w:tr></w:tbl>' + needle, 1)
+            data = text.encode('utf-8')
+        zout.writestr(item, data)
+patched = buf.getvalue()
+",
+            None,
+            Some(&locals),
+        )?;
+        let patched_bytes = locals
+            .get_item("patched")?
+            .expect("patched bytes")
+            .extract::<Vec<u8>>()?;
+        let fn_doc = class
+            .call_method1("from_bytes", (PyBytes::new(py, &patched_bytes),))?
+            .cast_into::<PyDocument>()?;
+        fn_doc.borrow_mut().inner.mark_warm_reopened();
+        let p1 = fn_doc.getattr("paragraphs")?.get_item(1)?;
+        let note = fn_doc.call_method1("add_footnote", (&p1, "second-note"))?;
+        assert_eq!(
+            note.getattr("paragraphs")?
+                .get_item(0)?
+                .getattr("text")?
+                .extract::<String>()?,
+            " second-note"
+        );
+        fn_doc.borrow().assert_word_inventory_rebuilds();
+
         Ok(())
     })
     .unwrap();

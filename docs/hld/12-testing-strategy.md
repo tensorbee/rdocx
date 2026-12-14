@@ -5332,6 +5332,133 @@ and fresh handles and saves after every edit, then checks that its final
 package equals the original uninterrupted primary sequence. The tests
 also observe rollback and the next edit after reopen.
 
+The direct paragraph cases compare the optimized append and text setters
+with ordinary publication. They check saved revision attributes, modeled
+borders, restored owner scopes and retained property XML that lifts an
+anchor into the result. A saved cell with a Word paragraph identifier
+keeps its physical identity on an unchanged text edit while retiring
+the old paragraph handle. Rich removal checks entity-decoded image
+references in opaque attributes and preserves later attribute errors.
+The removal comparison checks an exact child deletion and the fallback
+when an attribute in the surviving output differs. Both writers run.
+The staged row reopen control compares a reused plain paragraph
+allocation with fresh reads of the adjoining tab and marked Boolean
+paragraphs. A detached equal Main allocation and an edited frame
+exercise the ordinary reader, as does an invalid later child.
+The frozen saved 100 and 400 paragraph row workloads take the partition
+reader. The first reopen records the eligible plain paragraphs, and the
+next two retain their actual allocations. Equal independent block and
+paragraph allocations and a changed frame cannot reuse that prior read.
+The checked archive and reopened model agree with ordinary publication.
+The whole-reader drawing control retains the original paragraph and
+namespace root together, then charges the actual positive debit in
+the current opening. It checks the same model, saved XML and closing
+boundary against a fresh read. A moved paragraph, an independent
+owner and retained processing instructions exercise the eager branch.
+The scan warming control uses a saved tab and bookmark fixture whose
+ordinary writer comparison declines. It checks the actual canonical
+output, child boundaries, and the following staged edit. The footnote
+control compares the saved and reopened results, then introduces a
+missing relationship between the boundary read and insertion to check
+the later discovery error and rollback. A separate control keeps a
+neighboring Field, checks the direct roster against the ordinary
+boundary snapshot, and compares the saved packages.
+The drawing-to-image comparison retains the actual tab and bookmark
+neighbor blocks and observes the Field block writer and its later
+lexical fact reuse. Both routes must produce equal archives.
+The separate unchanged remap control observes a completed writer with
+a real Field and carries its image to the direct Run reader. Changed
+model, source, lexical opening and placement controls decline.
+Independently allocated Main and model inputs exercise the ordinary
+image writer. The relationship scanner controls check independent
+first-seen order for inherited and local bindings and preserve a
+malformed attribute diagnostic outside the collected child.
+The grouped raw namespace control measures one reused plan and compares
+its bytes and charges with eager publication. Adding a declaration
+requires the original scan. The drawing census checks a nested drawing,
+a qualified ID outside its drawing, and a malformed standalone ID.
+The relationship snapshot control compares the observed order with
+eager reads and requires changed namespace replay to retain the raw scan.
+The comment marker control compares Word namespace aliases and default
+elements, exact adjoining reference spans, and the original ID and XML
+errors. Binding prefix and suffix controls count each reached alignment
+once and verify fresh Field owner reads.
+The saved comparison controls compare the actual cached left operand
+with both fresh preparations. A changed related part still reaches the
+right operand. A failed right preparation keeps the earlier result.
+Under ambient namespace protection or after mutable access, both
+operands prepare again. The binding case forces the actual revision
+commit to refuse, then checks that the held handle, saved package,
+revision and prior comparison still agree. An independently opened
+equal input executes a fresh comparison.
+The direct run comparison checks two successive warm publications,
+including a whitespace change. The test compares each current
+package against ordinary preparation and covers a same-output edit
+and a text token that must take the original writer. The original
+Issue 455 documents also compare the carried canonical story input
+with the ordinary owner scan. An independently allocated equal Main
+declines, and a missing current related source still refuses.
+
+The direct table controls compare the physical splice to an actual
+ordinary table append, including both original Issue 455 documents.
+They test a noncanonical physical prefix, a terminal section, an
+equal part or owner with different custody, and a late staged refusal.
+Two successive warm appends on each original must use bounded
+admission. Lower compares its relocated model and read observations
+to the ordinary current reader and retains the ordinary errors when
+a boundary changes or the conservative allowance cannot be paid.
+The row bridge checks both framed identifier sets after both complete
+relationship reads have accepted those exact frames.
+The binding tests an unchanged PAGE field inventory with an edited
+neighbor, a fresh equal opening and namespace protection at each end.
+The staged footnote control measures one saved prefix scan per
+insertion and compares the final package to the original placement
+path. A direct locator can keep the earlier writer for the run
+boundary beside a neighboring Field. The insertion after note
+installation still follows the existing Field restrictions. The
+rich replacement control observes a repeated exact Main equality
+through actual post-setter comment reconciliation and final flush.
+It compares a forced ordinary result and checks a late reopen
+refusal before any commit. The removal control pairs a marker-free
+table cut and a paragraph whose owned comment must be deleted with
+independent full scans and reopened packages. The Lower successor
+writer compares six original fixture cuts byte for byte against
+whole writes. The focused control exercises exact owner reuse
+alongside a live PAGE Field, a bookmark, a retained deleted
+instruction, an equal detached owner and ambient namespace protection.
+The carried comparison control measures one plain paragraph borrow
+from a completed reopen beside a live Field read. It compares the
+saved package with the ordinary comparison and requires a decline
+for each detached equal source or owner and changed namespace scope.
+The marked sibling control keeps the genuine prior drawing owner on
+the qualified corrected reopen and declines an equal detached staged
+owner. On the original Taylor document, both warm edits for paragraph
+replacement and footnote insertion exercised the same single drawing
+reuse and kept all 476 namespace groups.
+The Settings control changes the live Settings before reopen and
+requires the actual parsed package value. It tests both exact part
+hits, a detached equal part, a moved target, expired proof and the
+original Settings-before-WebSettings error order. The direct
+Field locator still records both whole writers while skipping the
+ineligible optional frame attempts when no capture is supplied.
+On both original Issue 455 documents, the direct paragraph replacement
+and footnote controls reach one prior paragraph writer offer each.
+The setter observes actual neighbor reuse and fresh Field reads in
+each call, including rich neighbor reuse in Taylor.
+The original Taylor removal retains its cold identifier scan and
+reuses the exact two warm cuts. For each edit, a fresh package scan
+checks the ordered definitions. A separate physical cut with a real
+bookmark definition requires a fresh scan that retires it.
+
+Warm direct-body fast paths are gated by unit parity tests
+(`fx394_warm_direct_body_paths_match_eager_output_and_guard_negatives`),
+debug full-inventory rebuild assertions in `rdocx-py`, installed
+`crates/rdocx-py/tests/test_core.py` coverage, the 44-case byte-exact
+preservation suite across Creative Industries and Taylor Review, and
+the installed ordinary-release latency gate across all 10 real public
+edit rows on both public documents plus all 8 synthetic 100/400
+scaling rows.
+
 Ordinary debug work checks retain actual staging and Lower lifecycle,
 writer extent, parser, clone, Field, input and Source quantities. The
 two numeric producers expose attempts, successes, retained metadata and

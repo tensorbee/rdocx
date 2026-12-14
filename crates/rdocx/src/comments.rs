@@ -18,7 +18,10 @@ use rdocx_oxml::text::{CT_P, CT_R, RangeAnchor, RunContent};
 #[cfg(test)]
 use rdocx_oxml::text::{CommentRangeMarker, HyperlinkSpan};
 
-use crate::document::{CommentParagraphValue, visit_body_paragraphs_lazy};
+use crate::document::{
+    CommentParagraphValue, MainCommentRemovalCut, PreparedElementCommentSource,
+    SavePartReadReceipts, visit_body_paragraphs_lazy,
+};
 #[cfg(debug_assertions)]
 use crate::document::{
     TemplateCommentWork, note_template_comment_work, template_comment_proof_active,
@@ -34,6 +37,8 @@ pub(crate) struct FragmentCommentImport {
 
 #[cfg(test)]
 thread_local! {
+    pub(crate) static FX394_REMOVAL_COMMENT_REUSES: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+    pub(crate) static FX394_ELEMENT_COMMENT_REUSES: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
     static COMMENT_PARENT_READ_ACTIVE: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
     static COMMENT_PARENT_READ_COUNTS: std::cell::Cell<Option<[usize; 2]>> = const { std::cell::Cell::new(None) };
     // Actual completed accepted_run_paths calls, classified by the input vectors.
@@ -4309,42 +4314,29 @@ pub(crate) fn comment_source_markers_in_scope(
         crate::document::seed_template_comment_namespaces(reader.resolver_mut(), scope)?;
     }
     reader.config_mut().trim_text(false);
-    let mut buffer = Vec::new();
     let mut markers = Vec::new();
-    let mut preceding_run: Option<(usize, usize, &[u8])> = None;
+    let mut preceding_run: Option<(usize, usize, BytesStart<'_>)> = None;
     let result = (|| {
         loop {
             let start = source_displacement + reader.buffer_position() as usize;
             match reader
-                .read_event_into(&mut buffer)
+                .read_event()
                 .map_err(|error| Error::Other(error.to_string()))?
             {
                 Event::Start(element) | Event::Empty(element) => {
                     let preceding = preceding_run.take();
+                    let local = element.local_name();
+                    let family = match local.as_ref() {
+                        b"commentRangeStart" => Some(0),
+                        b"commentRangeEnd" => Some(1),
+                        b"commentReference" => Some(2),
+                        b"r" => None,
+                        _ => continue,
+                    };
                     let end = source_displacement + reader.buffer_position() as usize;
-                    let (namespace, local) = reader.resolver().resolve_element(element.name());
+                    let namespace = reader.resolver().resolve_element(element.name()).0;
                     if matches!(namespace, ResolveResult::Bound(Namespace(uri)) if uri == rdocx_oxml::namespace::W_NS.as_bytes())
                     {
-                        if local.as_ref() == b"r"
-                            && xml.get(end.saturating_sub(2)..end) != Some(b"/>")
-                            && element.attributes().all(|attribute| {
-                                attribute.is_ok_and(|attribute| {
-                                    attribute.key.as_ref() == b"xmlns"
-                                        || attribute.key.as_ref().starts_with(b"xmlns:")
-                                })
-                            })
-                        {
-                            let name_start = start + 1;
-                            let name_end = name_start + element.name().as_ref().len();
-                            preceding_run =
-                                xml.get(name_start..name_end).map(|name| (start, end, name));
-                        }
-                        let family = match local.as_ref() {
-                            b"commentRangeStart" => Some(0),
-                            b"commentRangeEnd" => Some(1),
-                            b"commentReference" => Some(2),
-                            _ => None,
-                        };
                         if let Some(family) = family {
                             let mut ids = 0;
                             for attribute in element.attributes() {
@@ -4371,25 +4363,27 @@ pub(crate) fn comment_source_markers_in_scope(
                                     )
                                 })?;
                             if xml.get(end.saturating_sub(2)..end) != Some(b"/>") {
-                                {
-                                    let mut skipped = Vec::new();
-                                    let outcome = reader
-                                        .read_to_end_into(element.name(), &mut skipped)
-                                        .map_err(|error| Error::Other(error.to_string()));
-                                    #[cfg(debug_assertions)]
-                                    note_template_comment_work(TemplateCommentWork {
-                                        vec_capacity_bytes: skipped.capacity(),
-                                        ..Default::default()
-                                    });
-                                    outcome?;
-                                }
+                                reader
+                                    .read_to_end(element.name())
+                                    .map_err(|error| Error::Other(error.to_string()))?;
                             }
                             let marker_end =
                                 source_displacement + reader.buffer_position() as usize;
-                            let empty_run = preceding.and_then(|(run_start, run_end, name)| {
-                                if family != 2 || run_end != start {
+                            let empty_run = preceding.and_then(|(run_start, run_end, run)| {
+                                if family != 2
+                                    || run_end != start
+                                    || !run.attributes().all(|attribute| {
+                                        attribute.is_ok_and(|attribute| {
+                                            attribute.key.as_ref() == b"xmlns"
+                                                || attribute.key.as_ref().starts_with(b"xmlns:")
+                                        })
+                                    })
+                                {
                                     return None;
                                 }
+                                let name_start = run_start + 1;
+                                let name_end = name_start + run.name().as_ref().len();
+                                let name = xml.get(name_start..name_end)?;
                                 let close_end =
                                     marker_end.checked_add(name.len())?.checked_add(3)?;
                                 let close = xml.get(marker_end..close_end)?;
@@ -4410,13 +4404,16 @@ pub(crate) fn comment_source_markers_in_scope(
                                 span: start..marker_end,
                                 empty_run,
                             });
+                        } else if xml.get(end.saturating_sub(2)..end) != Some(b"/>") {
+                            // Only an immediately following reference needs the
+                            // run's lexical attributes and qualified closing name.
+                            preceding_run = Some((start, end, element));
                         }
                     }
                 }
                 Event::Eof => break,
                 _ => {}
             }
-            buffer.clear();
         }
         Ok(())
     })();
@@ -4424,8 +4421,7 @@ pub(crate) fn comment_source_markers_in_scope(
     {
         let capacity = markers
             .capacity()
-            .checked_mul(std::mem::size_of::<CommentSourceMarker>())
-            .and_then(|bytes| bytes.checked_add(buffer.capacity()));
+            .checked_mul(std::mem::size_of::<CommentSourceMarker>());
         note_template_comment_work(TemplateCommentWork {
             marker_bytes: source_displacement + reader.buffer_position() as usize,
             marker_records: markers.len(),
@@ -5043,10 +5039,17 @@ impl Document {
         owner: &str,
         capture: Option<&rdocx_oxml::document::ParseCaptureWork<'_>>,
     ) -> Result<BTreeMap<String, Vec<CommentSourceMarker>>> {
+        self.read_comment_source_parts(self.comment_source_parts_at_in(owner, capture)?)
+    }
+
+    fn comment_source_parts_at_in(
+        &self,
+        owner: &str,
+        capture: Option<&rdocx_oxml::document::ParseCaptureWork<'_>>,
+    ) -> Result<Vec<String>> {
         if self.package.get_part(&self.doc_part_name).is_none() {
             return Err(Error::Other("main comment source part is missing".into()));
         }
-        let mut markers = BTreeMap::new();
         let local = if owner == self.doc_part_name {
             self.glossary_comment_owner_in(capture)?
         } else {
@@ -5078,6 +5081,14 @@ impl Document {
             }
             parts
         };
+        Ok(parts)
+    }
+
+    fn read_comment_source_parts(
+        &self,
+        parts: Vec<String>,
+    ) -> Result<BTreeMap<String, Vec<CommentSourceMarker>>> {
+        let mut markers = BTreeMap::new();
         for part in parts {
             // Dangling story relationships contain no source to inventory.
             // Package validation diagnoses them independently of comment ownership.
@@ -6931,13 +6942,38 @@ impl Document {
 
     /// Compare one unpublished destructive edit with its frozen source inventory.
     pub(crate) fn reconcile_comment_removal(&mut self, before: &Document) -> Result<()> {
-        self.reconcile_comment_removal_in(before, None)
+        self.reconcile_comment_removal_in(before, None, None)
     }
 
     pub(crate) fn reconcile_comment_removal_in(
         &mut self,
         before: &Document,
+        body_calculations: Option<&mut rdocx_oxml::document::BodyItemCalculationFacts>,
+        cut: Option<&MainCommentRemovalCut>,
+    ) -> Result<()> {
+        self.reconcile_comment_removal_with_source(before, body_calculations, cut, None)
+    }
+
+    pub(crate) fn reconcile_element_comment_removal(
+        &mut self,
+        proof: &PreparedElementCommentSource<'_>,
+        read_receipts: Option<&mut SavePartReadReceipts>,
+    ) -> Result<()> {
+        let (before, flushed) = proof.documents();
+        self.reconcile_comment_removal_with_source(
+            before,
+            None,
+            None,
+            Some((flushed, read_receipts)),
+        )
+    }
+
+    fn reconcile_comment_removal_with_source(
+        &mut self,
+        before: &Document,
         mut body_calculations: Option<&mut rdocx_oxml::document::BodyItemCalculationFacts>,
+        cut: Option<&MainCommentRemovalCut>,
+        mut prepared_main: Option<(&Document, Option<&mut SavePartReadReceipts>)>,
     ) -> Result<()> {
         let mut owners = vec![before.doc_part_name.clone()];
         let local = before.glossary_comment_owner()?;
@@ -6950,7 +6986,14 @@ impl Document {
         for owner in owners {
             #[cfg(debug_assertions)]
             crate::document::note_body_kernel_work(3);
-            self.reconcile_comment_removal_at(before, &owner, body_calculations.as_deref_mut())?;
+            self.reconcile_comment_removal_at(
+                before,
+                &owner,
+                body_calculations.as_deref_mut(),
+                cut.filter(|_| owner == before.doc_part_name && owner == self.doc_part_name),
+                prepared_main
+                    .take_if(|_| owner == before.doc_part_name && owner == self.doc_part_name),
+            )?;
         }
         Ok(())
     }
@@ -6960,14 +7003,64 @@ impl Document {
         before: &Document,
         owner: &str,
         mut body_calculations: Option<&mut rdocx_oxml::document::BodyItemCalculationFacts>,
+        cut: Option<&MainCommentRemovalCut>,
+        prepared_main: Option<(&Document, Option<&mut SavePartReadReceipts>)>,
     ) -> Result<()> {
-        let mut source = before.clone_for_staging();
-        source.flush_to_package_in(None, None, false, None, body_calculations.as_deref_mut())?;
-        self.flush_to_package_in(None, None, false, None, body_calculations)?;
-        let before_counts =
-            CommentOwnership::marker_counts(&source.comment_source_inventory_at(owner)?);
+        let eager;
+        let (source, read_receipts) = if let Some((source, read_receipts)) = prepared_main {
+            #[cfg(test)]
+            FX394_ELEMENT_COMMENT_REUSES.set(FX394_ELEMENT_COMMENT_REUSES.get() + 1);
+            (source, read_receipts)
+        } else {
+            let mut source = before.clone_for_staging();
+            source.flush_to_package_in(
+                None,
+                None,
+                false,
+                None,
+                body_calculations.as_deref_mut(),
+            )?;
+            eager = source;
+            (&eager, None)
+        };
+        self.flush_to_package_in(None, read_receipts, false, None, body_calculations)?;
+        let before_parts = source.comment_source_parts_at_in(owner, None)?;
+        let checked_main_parts = cut.map(|_| before_parts.clone());
+        let before_markers = source.read_comment_source_parts(before_parts)?;
+        let before_counts = CommentOwnership::marker_counts(&before_markers);
+        let after_parts = self.comment_source_parts_at_in(owner, None)?;
+        if let Some((cut, expected_parts)) = cut.zip(checked_main_parts)
+            && expected_parts == after_parts
+            && let Some(range) = source
+                .package
+                .get_part(owner)
+                .zip(self.package.get_part(owner))
+                .and_then(|(before, after)| cut.flushed_cut(before, after))
+            && before_markers.get(owner).is_some_and(|markers| {
+                markers
+                    .iter()
+                    .all(|marker| marker.span.end <= range.start || marker.span.start >= range.end)
+            })
+            && after_parts
+                .iter()
+                .filter(|part| part.as_str() != owner)
+                .all(|part| {
+                    match (
+                        source.package.get_part_shared(part),
+                        self.package.get_part_shared(part),
+                    ) {
+                        (None, None) => true,
+                        (Some(before), Some(after)) => Arc::ptr_eq(before, after),
+                        _ => false,
+                    }
+                })
+        {
+            #[cfg(test)]
+            FX394_REMOVAL_COMMENT_REUSES.set(FX394_REMOVAL_COMMENT_REUSES.get() + 1);
+            return Ok(());
+        }
         let after_counts =
-            CommentOwnership::marker_counts(&self.comment_source_inventory_at(owner)?);
+            CommentOwnership::marker_counts(&self.read_comment_source_parts(after_parts)?);
         // Only source ownership decreases need deletion proof. Unchanged
         // or cloned anchors must not validate or repair unrelated producer
         // definitions. Explicit deletion and CLI validation remain strict.
@@ -13708,6 +13801,45 @@ fn fx309_comment_marker_ranges_use_original_bom_source() {
             "FX309 marker bom={bom} stage=all original slices and nonempty read_to_end verified"
         );
     }
+}
+
+#[cfg(test)]
+#[test]
+fn fx394_comment_marker_scan_keeps_qualified_ids_and_physical_run_ranges() {
+    let word = rdocx_oxml::namespace::W_NS;
+    let source = format!(
+        r#"<root xmlns="{word}" xmlns:q="{word}" xmlns:x="urn:other"><r xmlns:local="urn:local"><commentReference q:id="7"></commentReference></r><q:r x:attribute="kept"><q:commentReference q:id="8"/></q:r><r> <commentReference q:id="9"/></r><x:commentReference x:id="ignored"/></root>"#
+    );
+    let markers = comment_source_markers(source.as_bytes()).unwrap();
+    assert_eq!(
+        markers.iter().map(|marker| marker.id).collect::<Vec<_>>(),
+        [7, 8, 9]
+    );
+    assert_eq!(
+        &source[markers[0].empty_run.clone().unwrap()],
+        r#"<r xmlns:local="urn:local"><commentReference q:id="7"></commentReference></r>"#
+    );
+    assert!(markers[1..].iter().all(|marker| marker.empty_run.is_none()));
+    let misplaced_id = source.replacen(r#"q:id="7""#, r#"x:id="7""#, 1);
+    assert!(
+        comment_source_markers(misplaced_id.as_bytes())
+            .unwrap_err()
+            .to_string()
+            .contains("missing or ambiguous qualified id")
+    );
+    let malformed_id = source.replacen(r#"q:id="7""#, r#"q:id="invalid""#, 1);
+    assert!(
+        comment_source_markers(malformed_id.as_bytes())
+            .unwrap_err()
+            .to_string()
+            .contains("invalid qualified id")
+    );
+    assert!(comment_source_markers(b"<root><child></root>").is_err());
+    assert!(
+        comment_source_markers(b"<root><child/>")
+            .unwrap()
+            .is_empty()
+    );
 }
 
 #[cfg(test)]

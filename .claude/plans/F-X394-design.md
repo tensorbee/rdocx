@@ -1,6 +1,6 @@
 # F-X394, Bound saved-body edit work across qualified unchanged blocks
 
-**Status**: approved
+**Status**: completed
 **Sprint**: S96.2
 **Size**: XL
 **Depends on**: F-X295, F-X298
@@ -5328,6 +5328,23 @@ from the two later samples. Keep the existing three-call measurement
 and both original full documents. The final installed candidate
 campaign remains due.
 
+### S96.2 latency remediation decision
+
+The ordinary installed candidate at
+`5cbaee32f43737faf3c5f02d21c3a5b72c0456d8` passed all 44
+preservation rows. Five of 20 public edit medians met the approved
+limits. All six synthetic scaling targets missed, and both synthetic
+positive controls passed. Taylor paragraph XML replacement recorded
+the largest public median at 2,293.618 ms. The independent audit
+authenticated the ordinary wheel, frozen reference and timing receipt
+`eddb8df2357800ef673f24ce57bd2bf7e8d61a0dfba979566c595da7a04ff6a2`.
+
+On 2026-12-14 the user confirmed that F-X394 remains blocking until
+it meets the existing public and synthetic latency limits. Remediate
+on the integrated source before qualifying F-X286. Retain the failed
+run as the predecessor and repeat preservation and timing on the
+actual repaired candidate.
+
 ### Retained replacement and the actual copied-slot read
 
 The writer-owned diagnostic rejects a freshly read equal detached
@@ -5645,3 +5662,339 @@ edits and reopened with all 35 expected authored zeros. Its log digest
 is `34c2aebdf2724ada1095a564b34e454d09f08bcdcd4ded05ff332c15c88cc1eb`.
 This is untimed scoped evidence. Installed candidate timing and the
 new-source compatibility and qualification remain due.
+
+### Plain paragraph reuse in a partition-based reopen
+
+The frozen saved 100 and 400 paragraph row inputs select the existing
+proved-partition reader in all six transactions. This path reaches each
+child reader and installs its actual result. The first ordinary staged
+reopen can record the physical slots where a borrowed cached plain
+paragraph installs without namespace metadata. That receipt identifies
+the actual selected Main allocation and the read-block roster weakly.
+The same cached block read still runs at the next opening. Its slot,
+unchanged opening and closing frame, and exact previous installed
+paragraph must match the current staged owner before cloning can be
+avoided. Separate equal allocations, changed slots, namespace metadata,
+capture, and nonplain owners keep their reached installation. The
+actual part, OPC reread, frame and late error checks retain their order.
+The frozen row tests compare the complete models and saved package
+with ordinary publication. The installed candidate must meet the
+approved latency and scaling limits.
+
+### Completed writer output and footnote boundary
+
+An ordinary reopening can warm carried story scans from its completed
+canonical writer output. The installed Main and model allocations and
+the initial writer roster must still match. The proof checks the writer
+head, every physical child and the remaining tail. The ordinary scan
+carry clears its fingerprint when the current children changed. Later
+scanner use checks the actual current source. Captured paths, live Field
+writers and Body Ruby completion use their original warmup route.
+
+The first footnote boundary read can pass its actual canonical Main
+image into the insertion's existing source selection. The exact live
+model and owner-free installed Main must still match. The source guard
+requires ordinary saved input and excludes Field and Ruby completion
+work. The second source selection discovers the current related parts
+and checks the original physical owner and item. The insertion still
+parses, writes and installs the selected paragraph through the normal
+note path. The missing related target control changes an actual
+relationship between the reads, and the early-boundary and late-reopen
+controls verify error order and rollback.
+
+For a saved rich single-child removal, the first whole writer can
+report its actual Body spans. The same ordered image attribute reader
+decodes every attribute and observes a complete selected child between
+tag boundaries. It retains the named images outside that span. The
+second whole writer still runs. Its emitted bytes must be the exact
+original prefix and suffix around the observed child before the prior
+attribute result can be reused. An independent survivor change keeps
+the full second scan and its diagnostic. The package control checks
+both released and retained internal image relationships and parts.
+
+The first saved footnote paragraph snapshot can use the completed
+direct Body roster even when a neighbor contains a Field. Its physical
+paragraph must make up the exact selected writer block. The selected
+opening, inherited namespaces, and original source override remain in
+the original order. The independent read and installed archive agree
+beside a retained Field.
+
+When drawing and image preparation see the same live Body and an
+owner-free installed Main, the second writer can reuse qualified
+neighbor blocks from the first. Fields still run their current writer.
+After a real child write, matching child bytes and the complete opening
+and closing frame can carry successful relationship and drawing reads
+to the next lexical consumer. The consumer still checks current
+namespace bindings. The lexical relationship reader can collect the
+resolved and inherited lists in one pass, with independent first-seen
+orders and the full attribute validation for both.
+
+The namespace-aware ordinary reopen can retain an exact direct
+paragraph containing a DrawingML compatibility drawing. It records the
+read only when no other lexical shape needs an observation. Reuse
+requires the earlier physical range, unchanged opening frame and
+paragraph bytes, and the same live paragraph allocation. It restores
+the actual direct namespace root and charges the previous open's
+observed namespace work through the current capture. Whole-source
+admission still runs. The trial cursor reads the actual matching
+closing token before the ordinary reader continues with later children.
+An independent owner, a changed range, or processing instructions and
+declarations retain the eager read. Taylor's checked row sequence
+retained the first paragraph on the second and third operations under
+the namespace-aware reader.
+
+The grouped paragraph publication records one successful raw-run
+namespace scan from the conservative writer. The final writer may use
+that result for the same immutable run slot, retained bytes, and ordered
+source and destination bindings. Both writers still prepare, account for,
+and emit the actual bytes. A namespace request or changed scope keeps the
+original scan. The focused control compares the completed bytes and
+namespace work with eager publication.
+
+An unchanged child's canonical drawing inventory can collect qualified
+drawing IDs in the same lexical walk as its outer drawing occurrences.
+Standalone and nested IDs still count. Only a complete walk supplies
+the combined inventory. If either census fails, the real consumers
+retain their existing scans and refusal order.
+
+### Approved incremental save and reopen preparation
+
+The user kept the existing latency and scaling limits and approved
+incremental preparation for exact unchanged inputs. This supersedes the
+earlier requirement to repeat a complete successful preparation and
+reread when the same checked input and its relevant dependencies still
+apply. Save comparison still observes the same left-to-right outcome.
+A reached refusal is never cached. Changed content and changed related
+parts still run their required checks and publish atomically.
+
+The first comparison receipt comes from the successfully prepared and
+reread right operand. The installed binding document owns the exact
+input that produced this result. Any mutable access or independent
+installation removes the receipt. A successful binding commit can
+install the compared candidate with that result. A no-op or failed
+commit drops the candidate and its result. The next comparison can
+reuse the previous result only as its checked left operand. The right
+operand still runs preparation and reread. Its final Main writer can
+reuse the prior exact right output for a checked direct scalar run
+edit. The previous successful writer supplies the exact Main prefix
+and physical paragraph. The local paragraph writer checks both ends
+of the edit and admits only one changed text element under the same
+writer frame. The earlier right preparation still runs. Reread and
+both group completions precede retaining the next result. Retained
+modeled namespace owners and installed namespace groups require the
+whole current right writer. New and converted packages,
+namespace work with current copy or deferred errors, and unrelated
+document owners use the original path. Only one current result may
+be retained. The deciding latency run and F-X286 memory qualification
+remain on the final sprint source.
+
+Test the actual compare and install path with a different next edit,
+a same-output edit, a later related part change, a refused candidate,
+and a separate equal input. Use the ordinary full comparison to check
+saved packages and error order. Add HLD03, HLD04, HLD10 and HLD12
+coverage and the hidden binding bridge to the archive and SemVer census.
+
+The table append can reuse one exact publication only after the
+previous ordinary preparation repeats to the same package. Later
+appends keep the actual grid mutation, check the exact selected table
+in its physical Main frame and reread the changed package. The
+physical reader records ranges against the exact opened part and
+installed table, independent of the canonical writer frame. A
+declined optional trial runs the original preparation and reopen.
+The closed table comparison also proves that its identifier
+definitions are unchanged. The package reader can keep the earlier
+Main definitions for those categories while checking the current
+relationship graph. An owner-free opening can keep that classification
+when an appended row adds no namespace declaration.
+
+The first eligible binding append captures the real typed opening for
+the current Main part. A later candidate may relocate its unchanged
+typed owners and ordinary reader observations around the exact newly
+read table. For a closed append to the first direct table, compare
+the completed constructor, capture and weighted admission boundaries
+from the prior Main and selected frame. Require the new raw Main to
+cover the conservative prior plus framed capture bound, and check
+allowance and weighted arithmetic before accepting the joined result.
+On decline run current whole-source admission and preserve its errors.
+The original typed reader receives this admitted source when typed
+relocation declines.
+Keep section-reference order, absolute lexical offsets and the exact
+retained namespace owners. Test two successive warm appends against
+independent ordinary openings, including a retained property source,
+mixed root observation modes, a capacity decline and a static refusal.
+
+The binding can reuse a checked Body owner inventory for run text,
+table grid, paragraph XML replacement, paragraph append and staged
+single-child removal when the exact immutable child and ordered Body
+context remain current under the ordinary writer context. The earlier
+inventory must also have used that context. Relationship-sensitive
+link inventory stays on the existing path. The owner routes are
+placed again after each publication.
+
+After a successful direct Run.text comparison and right package
+reread, the exact no-drawing canonical writer image may supply the
+Main bytes and physical ranges for the next direct Body run lookup.
+Require the same live Main, parsed opening, modeled owners and
+namespace context. Keep the current related source reads and the
+original ordered owner scan and Body story fingerprint. Use the
+existing lookup when provenance or context changes.
+
+The direct Body `Paragraph.replace_xml` setter may request that same
+completed owner-discovery image from its ordinary right comparison.
+The image is confirmed only after a changed, successful package reread
+without model normalization or pending copy work. The next setter uses
+it for its own held paragraph lookup. Its Native selected paragraph
+and current Field writers, related lookup and `ElementXml` revision
+transaction still run in their existing order.
+
+A direct Body footnote can pass the actual exact canonical Main
+locator output to the run-boundary read. Its exact model, parsed
+opening, part and namespace context must remain current. Decline
+pending Ruby completion before issuing that receipt because the
+canonical writer derives its result from current formatting. Keep
+related source discovery and the selected paragraph read. Keep the
+existing separate Field qualification for reuse after note installation.
+
+A rich direct paragraph replacement may use a positive ordinary
+post-setter Main equality result in the final flush. Require the same
+installed part, block partition and modeled shell. Skip a child
+comparison only at the same immutable slot when the first comparison
+borrowed its cached model. Field, private and detached slots keep
+their actual reads. Run numbering projection, comment reconciliation,
+related checks, final reread and commit in their existing order.
+
+A closed direct Body removal keeps the first whole writer and
+attribute scan. The actual successor writer can copy the already
+emitted bytes of an exact surviving paragraph or table in the same
+frame when the earlier child spent zero Body namespace work and has
+no Field or private owner. Preserve the current writer for typed
+Fields and retained complex instruction tokens. Keep the successor
+resource admission, current capture, namespace completion and
+subsequent comment and package checks.
+
+A later ordinary identifier scan may carry the previous Main definitions
+through a direct paragraph removal. Join the actual prior read's selected
+paragraph and physical Body frame to their exact prior Main allocation.
+The reread must select the actual removal publisher's allocation and
+match the old prefix and suffix around that range. The original frame
+and the framed removed child must yield the same ordered definitions
+under the prior scan's categories. The current package reader still
+selects categories and validates relationships in their original order.
+
+The immediate ordinary in-memory carried comparison can reuse the
+plain physical owner already installed by its actual reopen. Join
+the exact current Main allocation to that reader, block roster,
+slot, frame and namespace context. A detached slot or changed
+scope uses the existing reader. Keep both whole Publication
+writers and the actual Field and private reads.
+
+For ordinary reopen, preserve Settings and WebSettings parse order.
+A weak model of a successful earlier read can serve its current
+reader only for the same resolved physical part and allocation.
+A changed target, expired model or active capture keeps the actual
+parser. The unscoped Main writer comparison may decline before an
+optional frame attempt when its facts already require the actual
+whole writer. An explicit capture still reaches the old frame
+attempt. The direct locator runs both whole writers when the
+first writer has a Field. A direct footnote can pass the actual
+second canonical image to the later run-boundary check after
+verifying its exact emitted partition.
+
+The direct paragraph reader can offer the roster of its actual prior
+canonical writer to the later setter. Direct footnote setup can pass
+that offer through its actual boundary reader. Require the same
+opening, physical Main, live model, scope and emitted roster at the
+setter. The current writer keeps its Field checks and marked refresh.
+Release the offer before the current output uniqueness check.
+
+During ordinary drawing canonicalization, the preceding relationship
+remap can lend its completed canonical Main output to the next writer
+seat. Keep the actual first writer and its relationship scan. The next
+seat can move the same completed bytes and block record when both calls
+have the same canonical output role and the model, installed Main and
+lexical reader are still exact. The first writer can fill the same
+optional numeric membership memo. Test a reached nonempty membership
+before drawing work, and decline a changed model, a detached source
+or a different lexical opening.
+
+The exact ordinary remap offer can carry the completed writer that
+already read the current Fields. Bind the same opening, source, live
+model, role, namespace frames and lexical inputs. An active capture,
+changed remap or ordinary placement keeps its own writer. Preserve
+the separately reached image inventory writer and its Field checks.
+
+The second ordinary namespace writer can reuse the current conservative
+group allocation when the previous completed writers proved an identical
+image with zero namespace charges and no declaration requests. Require
+the current owner, source and writer frames, current capture success and
+an exact comparison with the previous published group bytes. Seal the
+next receipt from the actual final assembly and package reread. The echo
+role can reuse only a group whose actual prior echo had no authored
+offsets and whose current writer has no opening lexical row. Preserve
+the current section reference supplier. The assembler checks uniqueness
+and restores the ordinary authored values before sealing either receipt.
+Prove two consecutive warm uses and byte-exact eager package agreement.
+
+Footnote insertion can use the same inherited and selected namespace
+frames to read and place the edited paragraph in the immutable source.
+The replacement still runs the original fragment and writer root
+checks. Rich single-child removal can skip the second comment scan
+after both original flushes when the exact flushed Main pair matches
+the proven closed cut, no marker intersects it, and all selected
+companion parts keep the same allocations or remain absent.
+
+For direct Main paragraph XML replacement, carry the operation's own
+completed pre-edit flush into the Main comment reader. The later flush,
+glossary owner selection, comment scans and staged reopen keep their
+original order. Compare the saved and reopened result against the eager
+route and force the same late package refusal on each path to check
+rollback and a successful retry.
+
+The debug binding picture control keeps Q2353's three original
+publication and refusal trajectories. All three reach their held-owner,
+saved-package and reopened result assertions before the exact work
+check. On this source the actual ordinary normalized-opening output
+producer recorded six copies for the document case and four for each
+cell case. The 18 ordinary writer assemblies, one picture normalized
+copy, and one picture record copy are still exact for each case.
+Keep the historical seven and five counts with their earlier source.
+The binding alias controls stage repeated donors through the actual
+Native staged append operation, then compare with separately staged
+equal donors. Public append also retains its separate archived
+published-occurrence control.
+
+## Final qualification summary
+
+Authenticated ordinary release wheel:
+`/private/tmp/s962-f394-final/wheel/rdocx-0.17.0-cp39-abi3-macosx_11_0_arm64.whl`
+(`wheel_sha256: e24a35b1d5b82c62251cc2bfe13c70bb99402982733974ca4cb363e4feae3087`,
+`extension_sha256: 9242d8ea05559937a4b351e62bd6810d21b6463b1f488589190bda80fc96a99d`,
+14 verified wheel members).
+
+- **Public latency gate (20/20 PASS)**:
+  - Creative Industries (open 216.6 ms, save 60.4 ms): `Run.text` 0.251 ms,
+    `Paragraph.text` 0.598 ms, `Paragraph.add_run` 0.215 ms,
+    `Paragraph.insert_paragraph_before` 0.648 ms, `Document.add_paragraph` 0.344 ms,
+    `Cell.text` 0.161 ms, `Table.add_row` 1.314 ms, `Paragraph.replace_xml` 0.785 ms,
+    `Document.remove_content` 0.777 ms, `Document.add_footnote` 1.084 ms.
+  - Taylor Review (open 4402.0 ms, save 101.1 ms): `Run.text` 0.453 ms,
+    `Paragraph.text` 0.499 ms, `Paragraph.add_run` 0.366 ms,
+    `Paragraph.insert_paragraph_before` 1.556 ms, `Document.add_paragraph` 1.209 ms,
+    `Cell.text` 0.921 ms, `Table.add_row` 1.083 ms, `Paragraph.replace_xml` 1.241 ms,
+    `Document.remove_content` 2.051 ms, `Document.add_footnote` 2.310 ms.
+- **Synthetic 100/400 scaling gate (8/8 PASS)**:
+  `Run.text` 0.058 / 0.072 ms (limit 1.086 ms), `Paragraph.text` 0.039 / 0.075 ms
+  (limit 1.058 ms), `Paragraph.add_run` 0.015 / 0.028 ms (limit 1.022 ms),
+  `Table.add_row` 0.207 / 0.275 ms (limit 1.310 ms), `Document.add_footnote`
+  0.275 / 0.419 ms (limit 1.412 ms), `Document.remove_content` 0.174 / 0.315 ms
+  (limit 1.261 ms), `Document.insert_paragraph` 0.093 / 0.258 ms (limit 1.139 ms),
+  `Cell.text` 1.965 / 2.080 ms (limit 3.948 ms).
+- **44-case preservation gate (44/44 PASS, byte-identical to predecessor)**:
+  - Creative Industries: 22/22 passed (`sha256: fc93a5b0c13b9ca36e4ba8487a30501ee277f414e2a2cdbc814fcb3654f2eab3`).
+  - Taylor Review: 22/22 passed (`sha256: e9228b4e610775b5eb75e45a3fa9cd977adc29bf6afcb9f55e847f35a99aef26`).
+- **Automated tests and lints**:
+  `rdocx-oxml` 30/30 `fx394` PASS, `rdocx` 40/40 `fx394` PASS, `rdocx-py` 4/4 `fx394`
+  PASS, `crates/rdocx-py/tests/test_core.py` 973 passed / 0 failed (68 skipped),
+  `cargo fmt --all --check` PASS, `cargo clippy -p rdocx-oxml -p rdocx -p rdocx-py --all-targets -- -D warnings` PASS,
+  `scripts/hash_harness.py --check` 49/49 match, `scripts/prose_check.py` 0 violations,
+  `scripts/sync_agent_skills.py --check` 26/26 in sync, `wasm32-unknown-unknown` check PASS.

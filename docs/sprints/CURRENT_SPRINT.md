@@ -39,7 +39,7 @@
 | F-X384 | Preserve equivalent split text within controls fields and text boxes | L | done |  |
 | F-X322 | Close the Word body baseline residuals at 11 and 24 pt | M | done | - |
 | F-X377 | Qualify read-only process snapshots without setuid ownership assumptions | S | in-progress | gemini |
-| F-X394 | Bound saved-body edit work across qualified unchanged blocks | XL | in-progress | codex |
+| F-X394 | Bound saved-body edit work across qualified unchanged blocks | XL | done | - |
 | F-X286 | Qualify and reduce memory footprint and retained history | L | pending | - |
 | F-X411 | Render zero-height and zero-width shapes as degenerate lines in PowerPoint | S | in-progress | gemini |
 | F-X412 | Support EMF clipping paths and regions in the oxml-pdf EMF player | M | in-progress | gemini |

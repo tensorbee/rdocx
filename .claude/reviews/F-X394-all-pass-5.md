@@ -1,0 +1,41 @@
+# F-X394, all aspects, pass 5
+
+**Reviewed**: Uncommitted working tree diff on `sprint/s96.2` against HEAD `5cbaee32f43737faf3c5f02d21c3a5b72c0456d8`. 21 files changed, 17,061 insertions(+), 1,542 deletions(-). Audited all Pass 4 remediation edits in `crates/rdocx/src/document.rs` and `crates/rdocx-py/src/document.rs`, the updated `.claude/plans/F-X394-design.md`, the refreshed qualification receipts under `/private/tmp/s962-f394-final/`, and disk/worktree hygiene. Status in `docs/sprints/CURRENT_SPRINT.md:42` is `in-progress`.
+
+**Verdict**: 1 defect, 2 smells, 0 nitpicks
+
+## Defects
+
+### D1, try_flush_warm_paragraph_splices ignores background_xml and background_extra_xml, silently dropping Document.set_page_color after warm Paragraph.replace_xml
+`crates/rdocx/src/document.rs:57813-57824`, `crates/rdocx/src/document.rs:50842-50850`, `crates/rdocx/src/document.rs:41342`, `crates/rdocx/src/document.rs:60691-60721`, `crates/rdocx-oxml/src/document.rs:37035-37049`
+
+`CT_Document` (`crates/rdocx-oxml/src/document.rs:37035-37049`) owns five fields (`body`, `extra_namespaces`, `background_xml`, `background_extra_xml`, and `root_attributes`), while `try_flush_warm_paragraph_splices` (`crates/rdocx/src/document.rs:57816-57824`) checks only `body.content`, `body.sect_pr`, `body.root_attributes`, `extra_namespaces`, and `root_attributes`, omitting `background_xml` and `background_extra_xml`.
+
+When a warm `Paragraph.replace_xml` installs `pending_warm_paragraph_splices`, a subsequent `Document.set_page_color("FF0000")` (`crates/rdocx/src/document.rs:60691-60721`, Python `crates/rdocx-py/src/document.rs:18767-18781`) calls `settings_mutation_candidate()` -> `clone_for_staging()` (`:41342`, preserving `pending_warm_paragraph_splices`), updates `candidate.document.background_xml` via `set_background_color("FF0000")`, enables `<w:displayBackgroundShape/>` in `settings`, and calls `prepare_and_reopen_staged()`. Inside `flush_document_to_package_in` (`:50842-50850`), `template`, `capture`, `body_calculations`, and `right_groups` are all `None`, so `try_flush_warm_paragraph_splices()` runs. Every check passes because all body slots and the other checked `CT_Document` fields still match `base_doc`. It splices only the replaced paragraph into `base_part` and emits `word/document.xml` without `<w:background w:color="FF0000"/>`. `prepare_and_reopen_staged()` then reopens from that XML and commits `background_xml = None`, silently erasing the page color from both the live document and saved `.docx` while leaving `<w:displayBackgroundShape/>` orphaned in `word/settings.xml`.
+
+Trigger: warm `Paragraph.replace_xml` on a direct body paragraph followed by `doc.set_page_color("FF0000")`, then inspect `doc.has_document_background()` or save and reopen.
+
+## Smells
+
+### S1, try_warm_replace_direct_paragraph_xml picks model serialization for any plain old slot even when incoming XML would bypass try_replace_plain_body_paragraph
+`crates/rdocx/src/document.rs:14381-14390`, `crates/rdocx/src/document.rs:64696-64699`, `crates/rdocx-py/src/paragraph.rs:440-465`
+
+`try_warm_replace_direct_paragraph_xml` (`:14381-14390`) chooses `splice_bytes = incoming_bytes` (model-serialized `CT_P::to_xml`) whenever `self.document.plain_direct_paragraph(slot)` is true for the pre-edit slot, and calls `strip_inherited_fragment_declarations(&closed_replacement, &warm.body_scope)` only in the `else` branch. In `crates/rdocx-py/src/paragraph.rs:440-465`, plain-to-plain replacements with unchanged run paths are already handled by `try_replace_plain_body_paragraph` before line `459`, so `try_warm_replace_direct_paragraph_xml` is only reached on a plain old slot when `incoming` is non-plain or changes `accepted_run_paths()`. On that input, eager `replace_paragraph_xml` (`:58461`) declines `try_replace_plain_body_paragraph` (`:64696-64699`) and routes to `replace_checked_element_content`, splicing the stripped incoming XML verbatim (retaining raw details such as an unused local `xmlns:custom` declaration or explicit `xml:space="preserve"`), whereas the warm path re-serializes through `incoming_bytes` and drops those bytes. Guard the `incoming_bytes` branch with the same plain-incoming and unchanged-run-path predicate as `try_replace_plain_body_paragraph`, or always use `strip_inherited_fragment_declarations(&closed_replacement, &warm.body_scope)` when falling outside the plain-in-place predicate.
+
+### S3, paragraph_bytes_locally_removable checks raw byte substrings instead of decoded XML attribute values
+`crates/rdocx/src/document.rs:13356-13365`, `crates/rdocx/src/document.rs:9516-9556`
+
+Pass 4 S3 closed literal tag-name needles by adding `paragraph_bytes_locally_removable`, which scans `bytes.windows(needle.len())` for each ID in `internal_main_image_ids()`. Because unmodeled elements stored in `extra_xml` preserve raw XML bytes verbatim, an opaque element whose image relationship attribute uses XML numeric character references (for example `<w:object r:id="rId&#x31;"/>`) does not match `bytes.windows(b"rId1".len())`, passes `paragraph_bytes_locally_removable`, and skips `release_unreferenced_images` on warm removal. Eager `try_remove_content_in` (`:64777`) calls `referenced_image_ids` (`:9516-9556`), which decodes and normalizes attribute values via `decoded_and_normalized_value`. When `!image_ids.is_empty()`, calling `referenced_image_ids(bytes, &image_ids, None).is_ok_and(|refs| refs.is_empty())` on the single paragraph slice matches eager semantics exactly while remaining O(paragraph size).
+
+## Nitpicks
+
+None. Both Pass 4 nitpicks (`crates/rdocx-py/src/document.rs:13730,13840,14041,14444` `.get(slot)` guards and `crates/rdocx/src/document.rs:14182` `checked_add`) were resolved.
+
+## Not found
+
+- **Pass 4 defect closures verified**: D1 (`main_part_clean` tracking and clearing `pending_warm_paragraph_splices` across warm `Run.text`, `Table.add_row`, `remove_content`, and `add_footnote`), D2 (`parent_cell` preservation in `try_local_publish_direct_table_add_row` matching `word_route_key` across later tables, cells, paragraphs, nested tables, runs, and hyperlinks), D3 (`note_part_name` lookup in `try_local_publish_direct_footnote` placing new footnote owners after prior table-bearing or text-box-bearing footnotes), D4 (`xml_relationship_ids_in_order_with_bindings` validation in `try_warm_replace_direct_paragraph_xml`), D5 (`replace_body_slot_preserving_other_roots` in `try_warm_direct_run_text`), and D6 (223 obsolete `/private/tmp/s962-f394-*` paths removed) are all verified closed, with Pass 4 S1 redundant `xmlns:w` stripping on non-plain slots and Pass 4 S2 unit/binding regression tests in `crates/rdocx/src/document.rs:144231-144524` and `crates/rdocx-py/src/document.rs:28430-28537` confirmed.
+- **Panics**: No reachable panic, unwrap on untrusted input, or out-of-bounds indexing found in the reviewed diff.
+- **Structure**: Zero new traits, zero `Box<dyn>`/`Arc<dyn>`, zero new feature flags, and zero new crates, modules, or files in the diff.
+- **Contract and qualification receipts**: All numbers in `.claude/plans/F-X394-design.md:5966-6000` match `/private/tmp/s962-f394-final/{auth.json,timing.json,timing.log,preservation.log,pytest.log}` exactly (`wheel_sha256: f194141933ed588f42ca4ea891d52fed759648bb5668d364448da9d02d37716d`, `extension_sha256: 2785774e866fed086ee6d936f9a282235717e68b36ce9d553720d01f1d997c2e`, 14 members, 20/20 public latency pass, 8/8 synthetic 100/400 scaling pass, 44/44 preservation pass byte-identical to predecessor, 973 passed / 68 skipped in `test_core.py`, and 4/4 non-ignored `fx394` tests in `crates/rdocx-py`).
+- **Prose rules**: `python3 scripts/prose_check.py` reports 0 violations across all gated files including this review.
+- **Hygiene**: Exactly the 5 intentionally preserved F-X394 paths remain under `/private/tmp/s962-f394-*` (`s962-f394-final`, `s962-f394-opened-ordinary.QRIOgOcS`, `s962-f394-reconcile.dSxNphE7`, `s962-f394-final-installed.Y48WAi6b`, `s962-f394-combined.XW2xFGeD`) alongside the active F-X286 handoff directories. The worktree has zero ad hoc untracked files (only `.claude/reviews/F-X394-all-pass-4.md` and `.claude/reviews/F-X394-all-pass-5.md`), `.claude/scratch/` holds only the active `F-X394-progress.md` checkpoint for F-X394, and no new test or helper in the diff writes uncleaned temp files.
