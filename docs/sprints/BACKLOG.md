@@ -40,8 +40,8 @@ regenerated, never hand-edited.
 | M22, Word depth | 12 | 12 | 0 | 0 |
 | M23, From-scratch business documents | 24 | 24 | 0 | 0 |
 | M24, Modern DOCX authoring completeness | 54 | 32 | 0 | 22 |
-| X, Cross-cutting | 451 | 427 | 8 | 12 |
-| **Total** | 782 | 709 | 8 | 61 |
+| X, Cross-cutting | 451 | 428 | 7 | 12 |
+| **Total** | 782 | 710 | 7 | 61 |
 <!-- AUTOGEN:backlog-summary END -->
 
 ## All F-IDs
@@ -915,7 +915,7 @@ HLD14 contract before adopting contributor changes.
 | F-X333 | Credit template range header copies in the scoped Field work ledger | S96.2 | S | done |
 | F-X334 | Write field results without a redundant run-level w namespace | S96.1 | M | done |
 | F-X335 | Keep bold and italic markers next to punctuation working in Markdown conversion | S96.1 | S | done |
-| F-X336 | Render a scalar beside a field in a header or footer template range | S96.2 | S | in-progress |
+| F-X336 | Render a scalar beside a field in a header or footer template range | S96.2 | S | done |
 | F-X337 | Keep adjacent code runs as separate code spans in Markdown conversion | S96.1 | S | done |
 | F-X338 | Expand template ranges owned by a text box | S96.2 | S | in-progress |
 | F-X339 | Evaluate loop variables inside notes and comments of a template range | S96.2 | S | pending |
