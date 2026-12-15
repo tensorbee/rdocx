@@ -40,8 +40,8 @@ regenerated, never hand-edited.
 | M22, Word depth | 12 | 12 | 0 | 0 |
 | M23, From-scratch business documents | 24 | 24 | 0 | 0 |
 | M24, Modern DOCX authoring completeness | 54 | 32 | 0 | 22 |
-| X, Cross-cutting | 451 | 441 | 0 | 6 |
-| **Total** | 782 | 723 | 0 | 55 |
+| X, Cross-cutting | 452 | 441 | 0 | 7 |
+| **Total** | 783 | 723 | 0 | 56 |
 <!-- AUTOGEN:backlog-summary END -->
 
 ## All F-IDs
@@ -1031,8 +1031,11 @@ HLD14 contract before adopting contributor changes.
 | F-X419 | Accelerate Word and PowerPoint document creation, Python editing, read and accept hot paths | S96.2 | L | done |
 | F-X420 | Early-stop prefix pagination for bounded page-range Word rendering | S96.2 | M | done |
 | F-X421 | Support Word comparison across renumbered heading bookmarks and shifted footnote IDs | S96.2 | M | done |
+| F-X422 | Consolidate duplicated Python chart option parsers from rdocx-py and rpptx-py into oxml-py-support | - | S | pending |
 
 <!-- AUTOGEN:backlog-MX END -->
+
+F-X422 registers should-fix finding S2 from `.claude/reviews/S96.2-sprint-review-pass-1.md` on 2026-12-15: consolidate the five duplicated chart option, font, marker, series-style and trendline Python parsers across `crates/rdocx-py/src/document.rs:304-544` and `crates/rpptx-py/src/shape.rs:202-442` into `oxml-py-support`. Pending, undesigned and unclaimed.
 
 F-X318 and F-X319 register two pre-existing rich mail merge defects found during the F-X316 microscope on 2026-11-13: header and footer copies of a merged fragment keep bookmark references the importer never renames, and the region row path renames fragment bookmarks twice. The user chose under Q-S961-INT-32 to fix both in S96.1. F-X320 registers the story editor's redundant namespace declarations, the retained F-X286 P1 302-byte difference, for S97. All three are pending, undesigned and unclaimed.
 

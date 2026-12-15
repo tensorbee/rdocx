@@ -24423,3 +24423,20 @@ Full local verification (`/verify --full`, Steps 1 through 11) passed at `2eaae7
 - Step 11: `cargo deny check` passed (`advisories ok, bans ok, licenses ok, sources ok`).
 
 Outstanding hosted obligations and hard boundaries: hosted Linux and Windows CI jobs plus the three-host `--refresh-registry` SemVer compatibility union remain pending push and CI execution after sprint close. Per-feature developer effort is not recorded. No merge to `main`, sprint tag, release tag, registry publication or external communication occurred in this sprint execution.
+
+### S96.2 review pass 1 addendum, crate attributions and Q-S961-INT-4361 disposition
+
+Addressing `.claude/reviews/S96.2-sprint-review-pass-1.md` (`S1` and `S2`):
+
+- **Crate and binding attribution corrections (`S1`)**:
+  - `F-X416` (`36247a36f`): changes landed in `crates/rdocx/` (Rust facade) only, with zero changes in `crates/rdocx-py/`.
+  - `F-X413d` (`1c96e5878`): comment-balloon and change-bar rendering landed in `crates/rdocx-layout/` and `crates/rdocx/` (`crates/rdocx-pdf/` source was untouched in S96.2).
+  - `F-X420` (`4d918ea99`): early-stop prefix pagination landed in `crates/rdocx-layout/`, `crates/rdocx/`, `crates/rdocx-cli/` and `crates/rdocx-py/` (`crates/oxml-layout/` and `crates/rdocx-pdf/` were untouched).
+  - `F-X322` (`975fed0f1`): baseline layout changes landed in `crates/oxml-layout/src/font.rs` and `crates/rdocx/tests/` (`crates/rdocx-pdf/` was untouched).
+  - `F-X411` (`4dd98163f`): zero-extent PowerPoint shape rendering landed in `crates/rpptx-layout/src/context.rs` and `crates/rpptx/src/lib.rs` (`crates/oxml-drawing/` was untouched).
+- **Complete `Q-S961-INT-4361` 163-rider disposition (`S1`, matching `docs/hld/14-development-backlog.md`)**:
+  - 26 carried memory, RSS and resource checks: discharged on final structural commit `b8f3037ea` by `F-X286` (`0548bc309`, Microscope Pass 3 `0/0/0`).
+  - 3 carried-story composition checks (`F-X321`, `F-X355`, `F-X362`): discharged locally across `96040737c`, `587844028`, `c8f74b3d2` and `dfb370ca9` with `/verify --full` passing at `2eaae734e622`.
+  - 36 release-family, SemVer and hosted multi-host checks (17 `F-X321` release/SemVer checks plus 19 hosted CI checks): all local checks (`0.18.0`/`0.16.0` bump, K10/K14 tests, `readme_doctests.py`, `cargo deny check`, 22-crate `cargo publish --workspace --dry-run`) passed at `2eaae734e622`, while hosted Linux/Windows CI runs, the hosted Windows SemVer row and the three-host `--refresh-registry` SemVer union remain pending push after `/close-sprint S96.2`.
+  - 11 unavailable local-tool checks (9 `cmark-gfm` external checks, 1 `wasm-opt` post-opt check, 1 Python 3.9 `mypy` check), 2 missing private test inputs (`X05` `EXPECTED-GRAPHS.json` SHA `e4a429c6`, `X06` `Q3703` `.tmp` files), and 85 unreproduced specialist and historical campaigns (3 native 0.5 pt render comparisons, 5 standalone non-campaign timing rows, 1 `R11.5` doc-test debt, 1 `P12` external oracle row, and 37 Word, 28 schema and 10 donor-matrix story-specific campaigns): explicitly remain unperformed and outside local S96.2 scope without claiming execution (26 + 3 + 36 + 11 + 2 + 85 = 163).
+- **Follow-up backlog filing (`S2`)**: filed `F-X422` in `docs/sprints/BACKLOG.md` (pending, undesigned) citing `.claude/reviews/S96.2-sprint-review-pass-1.md` (`S2`) to consolidate the five duplicated Python chart-option parsers across `crates/rdocx-py/src/document.rs` and `crates/rpptx-py/src/shape.rs` into `oxml-py-support`.
