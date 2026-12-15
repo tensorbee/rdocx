@@ -1,6 +1,6 @@
 # F-X413b, Close all 15 penalized hostile-input cells on neurotic_docx_bench bombs_2612
 
-**Status**: approved
+**Status**: completed
 **Sprint**: S96.2
 **Size**: L
 **Depends on**: F-X413a

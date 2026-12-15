@@ -1,6 +1,6 @@
 # F-X414, Expose chart axis log scaling, crossing position, rounded corners, fonts and legend placement
 
-**Status**: approved
+**Status**: completed
 **Sprint**: S96.2
 **Size**: M
 **Depends on**: none

@@ -1,6 +1,6 @@
 # F-X419, Accelerate Word and PowerPoint document creation, Python editing, read and accept hot paths
 
-**Status**: approved
+**Status**: completed
 **Sprint**: S96.2
 **Size**: L
 **Depends on**: none

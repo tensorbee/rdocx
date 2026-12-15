@@ -1,6 +1,6 @@
 # F-X411, Render zero-height and zero-width shapes as degenerate lines in PowerPoint
 
-**Status**: approved
+**Status**: completed
 **Sprint**: S96.2
 **Size**: S
 **Depends on**: none

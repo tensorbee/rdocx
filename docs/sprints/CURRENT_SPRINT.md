@@ -23,41 +23,41 @@
 |------|-------|------|--------|-------|
 | F-X355 | Give retained-content publication the final modeled-owner namespace scope | M | done | - |
 | F-X362 | Borrow qualified template inventory Source ranges without duplicate materialization | M | done | - |
-| F-X405 | Preserve current Body ownership through empty nested template results | M | done |  |
+| F-X405 | Preserve current Body ownership through empty nested template results | M | done | - |
 | F-X353 | Align template copy field credits with XML spans and quoted switches | M | done | - |
 | F-X333 | Credit template range header copies in the scoped Field work ledger | S | done | - |
 | F-X336 | Render a scalar beside a field in a header or footer template range | S | done | - |
-| F-X338 | Expand template ranges owned by a text box | S | in-progress | gemini |
+| F-X338 | Expand template ranges owned by a text box | S | done | - |
 | F-X339 | Evaluate loop variables inside notes and comments of a template range | S | done | - |
-| F-X352 | Render nested template ranges whose inner array is empty | S | in-progress | codex |
+| F-X352 | Render nested template ranges whose inner array is empty | S | done | - |
 | F-X346 | Expand template ranges that hold legacy form fields | S | done | - |
-| F-X350 | Render templates that hold argument-free complex and simple fields | S | in-progress | codex |
-| F-X358 | Place ruby under its actual run owner and retain its imported base text | L | done |  |
-| F-X345 | Write ruby text in Markdown conversion | S | done |  |
-| F-X374 | Preserve companion ownership in Native document insertion | L | done |  |
-| F-X387 | Track supported run formatting changes within protected owners | L | done |  |
-| F-X384 | Preserve equivalent split text within controls fields and text boxes | L | done |  |
+| F-X350 | Render templates that hold argument-free complex and simple fields | S | done | - |
+| F-X358 | Place ruby under its actual run owner and retain its imported base text | L | done | - |
+| F-X345 | Write ruby text in Markdown conversion | S | done | - |
+| F-X374 | Preserve companion ownership in Native document insertion | L | done | - |
+| F-X387 | Track supported run formatting changes within protected owners | L | done | - |
+| F-X384 | Preserve equivalent split text within controls fields and text boxes | L | done | - |
 | F-X322 | Close the Word body baseline residuals at 11 and 24 pt | M | done | - |
-| F-X377 | Qualify read-only process snapshots without setuid ownership assumptions | S | in-progress | gemini |
+| F-X377 | Qualify read-only process snapshots without setuid ownership assumptions | S | done | - |
 | F-X394 | Bound saved-body edit work across qualified unchanged blocks | XL | done | - |
 | F-X286 | Qualify and reduce memory footprint and retained history | L | done | - |
-| F-X411 | Render zero-height and zero-width shapes as degenerate lines in PowerPoint | S | in-progress | gemini |
-| F-X412 | Support EMF clipping paths and regions in the oxml-pdf EMF player | M | in-progress | gemini |
-| F-X413a | Reproduce neurotic_docx_bench 2026-12 baseline and fix all 11 conversion failures | M | done |  |
-| F-X413b | Close all 15 penalized hostile-input cells on neurotic_docx_bench bombs_2612 | L | done |  |
-| F-X413c | Close clean-document layout, font-metric and pagination gaps on convert_1000 | XL | done |  |
-| F-X413d | Match Word tracked-changes and comment-balloon PDF rendering on convert_1000 | L | done |  |
-| F-X413e | Qualify rdocx-cli compare, accept and reject on redline_1000 and bombs_2612 | L | done |  |
-| F-X413 | Reach top rank on neurotic_docx_bench 2026-12 across conversion, hostile inputs and redlines | M | done |  |
-| F-X414 | Expose chart axis log scaling, crossing position, rounded corners, fonts and legend placement | M | done |  |
-| F-X415 | Add typed per-series chart styling, markers and native trendlines | L | in-progress | gemini |
-| F-X416 | Expose rich headers and footers, paragraph bookmarks, field-char runs and left borders on the Word facade | M | in-progress | gemini |
-| F-X417 | Reach 100 percent validator detection with zero valid-control false alarms across rdocx and rpptx | M | done |  |
-| F-X418 | Close remaining chart, frame, TOC render and Word thumbnail grid gaps | L | done |  |
-| F-X419 | Accelerate Word and PowerPoint document creation, Python editing, read and accept hot paths | L | done |  |
-| F-X420 | Early-stop prefix pagination for bounded page-range Word rendering | M | done |  |
-| F-X421 | Support Word comparison across renumbered heading bookmarks and shifted footnote IDs | M | done |  |
-| F-X321 | Move the stable family to 0.18.0 and the incubating family to 0.16.0 | S | done | gemini |
+| F-X411 | Render zero-height and zero-width shapes as degenerate lines in PowerPoint | S | done | - |
+| F-X412 | Support EMF clipping paths and regions in the oxml-pdf EMF player | M | done | - |
+| F-X413a | Reproduce neurotic_docx_bench 2026-12 baseline and fix all 11 conversion failures | M | done | - |
+| F-X413b | Close all 15 penalized hostile-input cells on neurotic_docx_bench bombs_2612 | L | done | - |
+| F-X413c | Close clean-document layout, font-metric and pagination gaps on convert_1000 | XL | done | - |
+| F-X413d | Match Word tracked-changes and comment-balloon PDF rendering on convert_1000 | L | done | - |
+| F-X413e | Qualify rdocx-cli compare, accept and reject on redline_1000 and bombs_2612 | L | done | - |
+| F-X413 | Reach top rank on neurotic_docx_bench 2026-12 across conversion, hostile inputs and redlines | M | done | - |
+| F-X414 | Expose chart axis log scaling, crossing position, rounded corners, fonts and legend placement | M | done | - |
+| F-X415 | Add typed per-series chart styling, markers and native trendlines | L | done | - |
+| F-X416 | Expose rich headers and footers, paragraph bookmarks, field-char runs and left borders on the Word facade | M | done | - |
+| F-X417 | Reach 100 percent validator detection with zero valid-control false alarms across rdocx and rpptx | M | done | - |
+| F-X418 | Close remaining chart, frame, TOC render and Word thumbnail grid gaps | L | done | - |
+| F-X419 | Accelerate Word and PowerPoint document creation, Python editing, read and accept hot paths | L | done | - |
+| F-X420 | Early-stop prefix pagination for bounded page-range Word rendering | M | done | - |
+| F-X421 | Support Word comparison across renumbered heading bookmarks and shifted footnote IDs | M | done | - |
+| F-X321 | Move the stable family to 0.18.0 and the incubating family to 0.16.0 | S | done | - |
 
 ## Sequencing note
 

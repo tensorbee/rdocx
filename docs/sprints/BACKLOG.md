@@ -40,8 +40,8 @@ regenerated, never hand-edited.
 | M22, Word depth | 12 | 12 | 0 | 0 |
 | M23, From-scratch business documents | 24 | 24 | 0 | 0 |
 | M24, Modern DOCX authoring completeness | 54 | 32 | 0 | 22 |
-| X, Cross-cutting | 451 | 433 | 8 | 6 |
-| **Total** | 782 | 715 | 8 | 55 |
+| X, Cross-cutting | 451 | 441 | 0 | 6 |
+| **Total** | 782 | 723 | 0 | 55 |
 <!-- AUTOGEN:backlog-summary END -->
 
 ## All F-IDs
@@ -917,7 +917,7 @@ HLD14 contract before adopting contributor changes.
 | F-X335 | Keep bold and italic markers next to punctuation working in Markdown conversion | S96.1 | S | done |
 | F-X336 | Render a scalar beside a field in a header or footer template range | S96.2 | S | done |
 | F-X337 | Keep adjacent code runs as separate code spans in Markdown conversion | S96.1 | S | done |
-| F-X338 | Expand template ranges owned by a text box | S96.2 | S | in-progress |
+| F-X338 | Expand template ranges owned by a text box | S96.2 | S | done |
 | F-X339 | Evaluate loop variables inside notes and comments of a template range | S96.2 | S | done |
 | F-X340 | Write mail merge and bibliography source parts without redundant namespace declarations | S96.1 | S | done |
 | F-X341 | Render templates whose range or condition drops the only section naming a header | S96.1 | S | done |
@@ -929,9 +929,9 @@ HLD14 contract before adopting contributor changes.
 | F-X347 | Keep settings children in the Word namespace under a group that rebinds w | S96.1 | S | done |
 | F-X348 | Leave external hyperlink anchors unrenamed in template ranges and rich merge | S96.1 | S | done |
 | F-X349 | Keep no-break and soft hyphens in field result text | S96.1 | M | done |
-| F-X350 | Render templates that hold argument-free complex and simple fields | S96.2 | S | in-progress |
+| F-X350 | Render templates that hold argument-free complex and simple fields | S96.2 | S | done |
 | F-X351 | Import the line breaks Markdown conversion writes in headings and table cells | S96.1 | S | done |
-| F-X352 | Render nested template ranges whose inner array is empty | S96.2 | S | in-progress |
+| F-X352 | Render nested template ranges whose inner array is empty | S96.2 | S | done |
 | F-X353 | Align template copy field credits with XML spans and quoted switches | S96.2 | M | done |
 | F-X354 | Write generated note items with only destination-missing namespace bindings | S96.1 | S | done |
 | F-X355 | Give retained-content publication the final modeled-owner namespace scope | S96.2 | M | done |
@@ -969,7 +969,7 @@ HLD14 contract before adopting contributor changes.
 
 | F-X376 | Keep semantic paragraph properties when merging table cells | S96.1 | M | done |
 
-| F-X377 | Qualify read-only process snapshots without setuid ownership assumptions | S96.2 | S | in-progress |
+| F-X377 | Qualify read-only process snapshots without setuid ownership assumptions | S96.2 | S | done |
 
 | F-X378 | Remap note and comment references in copied fragment stories | S96.1 | M | done |
 
@@ -1015,8 +1015,8 @@ HLD14 contract before adopting contributor changes.
 | F-X409 | Preserve imported row and cell cnfStyle payload during typed writes | S96.1 | M | done |
 
 | F-X410 | Preserve paragraph cnfStyle scalar identity through attributed replay | S96.1 | S | done |
-| F-X411 | Render zero-height and zero-width shapes as degenerate lines in PowerPoint | S96.2 | S | in-progress |
-| F-X412 | Support EMF clipping paths and regions in the oxml-pdf EMF player | S96.2 | M | in-progress |
+| F-X411 | Render zero-height and zero-width shapes as degenerate lines in PowerPoint | S96.2 | S | done |
+| F-X412 | Support EMF clipping paths and regions in the oxml-pdf EMF player | S96.2 | M | done |
 | F-X413 | Reach top rank on neurotic_docx_bench 2026-12 across conversion, hostile inputs and redlines | S96.2 | M | done |
 | F-X413a | Reproduce neurotic_docx_bench 2026-12 baseline and fix all 11 conversion failures | S96.2 | M | done |
 | F-X413b | Close all 15 penalized hostile-input cells on neurotic_docx_bench bombs_2612 | S96.2 | L | done |
@@ -1024,8 +1024,8 @@ HLD14 contract before adopting contributor changes.
 | F-X413d | Match Word tracked-changes and comment-balloon PDF rendering on convert_1000 | S96.2 | L | done |
 | F-X413e | Qualify rdocx-cli compare, accept and reject on redline_1000 and bombs_2612 | S96.2 | L | done |
 | F-X414 | Expose chart axis log scaling, crossing position, rounded corners, fonts and legend placement | S96.2 | M | done |
-| F-X415 | Add typed per-series chart styling, markers and native trendlines | S96.2 | L | in-progress |
-| F-X416 | Expose rich headers and footers, paragraph bookmarks, field-char runs and left borders on the Word facade | S96.2 | M | in-progress |
+| F-X415 | Add typed per-series chart styling, markers and native trendlines | S96.2 | L | done |
+| F-X416 | Expose rich headers and footers, paragraph bookmarks, field-char runs and left borders on the Word facade | S96.2 | M | done |
 | F-X417 | Reach 100 percent validator detection with zero valid-control false alarms across rdocx and rpptx | S96.2 | M | done |
 | F-X418 | Close remaining chart, frame, TOC render and Word thumbnail grid gaps | S96.2 | L | done |
 | F-X419 | Accelerate Word and PowerPoint document creation, Python editing, read and accept hot paths | S96.2 | L | done |

@@ -1,6 +1,6 @@
 # F-X413a, Reproduce neurotic_docx_bench 2026-12 baseline and fix all 11 conversion failures
 
-**Status**: approved
+**Status**: completed
 **Sprint**: S96.2
 **Size**: M
 **Depends on**: none

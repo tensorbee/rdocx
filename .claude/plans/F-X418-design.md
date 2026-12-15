@@ -1,6 +1,6 @@
 # F-X418, Close remaining chart, frame, TOC render and Word thumbnail grid gaps
 
-**Status**: approved
+**Status**: completed
 **Sprint**: S96.2
 **Size**: L
 **Depends on**: none

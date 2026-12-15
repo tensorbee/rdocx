@@ -1,6 +1,6 @@
 # F-X345, Write ruby base and annotation in Markdown
 
-**Status**: approved
+**Status**: completed
 **Sprint**: S96.2
 **Size**: S
 **Depends on**: F-X337, F-X349, F-X358

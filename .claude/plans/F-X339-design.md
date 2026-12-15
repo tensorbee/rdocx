@@ -1,6 +1,6 @@
 # F-X339, Evaluate loop variables inside notes and comments of a template range
 
-**Status**: approved
+**Status**: completed
 **Sprint**: S96.2
 **Size**: S
 **Depends on**: F-X329, F-X331, F-X333, F-X341

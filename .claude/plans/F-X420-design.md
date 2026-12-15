@@ -1,6 +1,6 @@
 # F-X420, Early-stop prefix pagination for bounded page-range Word rendering
 
-**Status**: approved
+**Status**: completed
 **Sprint**: S96.2
 **Size**: M
 **Depends on**: none

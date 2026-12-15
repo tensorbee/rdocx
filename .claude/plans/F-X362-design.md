@@ -1,6 +1,6 @@
 # F-X362, Borrow qualified template inventory Source ranges
 
-**Status**: approved
+**Status**: completed
 **Sprint**: S96.2
 **Size**: M
 **Depends on**: F-X331, F-X363, F-X393, F-X405

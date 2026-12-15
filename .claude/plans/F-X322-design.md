@@ -1,6 +1,6 @@
 # F-X322, Close the Word body baseline residuals at 11 and 24 pt
 
-**Status**: approved
+**Status**: completed
 **Sprint**: S96.2
 **Size**: M
 **Depends on**: F-X290

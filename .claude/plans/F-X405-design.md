@@ -1,6 +1,6 @@
 # F-X405, Preserve current Body ownership through empty nested template results
 
-**Status**: approved
+**Status**: completed
 **Sprint**: S96.2
 **Size**: M
 **Depends on**: F-X329, F-X331, F-X372

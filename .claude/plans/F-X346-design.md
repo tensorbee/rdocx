@@ -1,6 +1,6 @@
 # F-X346, Expand template ranges that hold legacy form fields
 
-**Status**: approved
+**Status**: completed
 **Sprint**: S96.2
 **Size**: S
 **Depends on**: F-X331, F-X362, F-X355

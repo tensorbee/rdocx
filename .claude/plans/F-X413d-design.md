@@ -1,6 +1,6 @@
 # F-X413d, Match Word tracked-changes and comment-balloon PDF rendering on convert_1000
 
-**Status**: approved
+**Status**: completed
 **Sprint**: S96.2
 **Size**: L
 **Depends on**: F-X413c

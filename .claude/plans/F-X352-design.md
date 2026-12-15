@@ -1,6 +1,6 @@
 # F-X352, Render nested template ranges with an empty inner array
 
-**Status**: approved
+**Status**: completed
 **Sprint**: S96.2
 **Size**: S
 **Depends on**: F-X339, F-X405

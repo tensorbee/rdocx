@@ -1,6 +1,6 @@
 # F-X336, Render a scalar beside a field in a related-part template range
 
-**Status**: approved
+**Status**: completed
 **Sprint**: S96.2
 **Size**: S
 **Depends on**: F-X333

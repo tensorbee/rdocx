@@ -1,6 +1,6 @@
 # F-X413c, Close clean-document layout, font-metric and pagination gaps on convert_1000
 
-**Status**: approved
+**Status**: completed
 **Sprint**: S96.2
 **Size**: XL
 **Depends on**: F-X413a

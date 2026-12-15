@@ -1,6 +1,6 @@
 # F-X387, Track supported run formatting changes within protected owners
 
-**Status**: approved
+**Status**: completed
 **Sprint**: S96.2
 **Size**: L
 **Depends on**: F-X386

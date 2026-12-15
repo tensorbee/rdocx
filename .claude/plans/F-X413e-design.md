@@ -1,6 +1,6 @@
 # F-X413e, Qualify rdocx-cli compare, accept and reject on redline_1000 and bombs_2612
 
-**Status**: approved
+**Status**: completed
 **Sprint**: S96.2
 **Size**: L
 **Depends on**: F-X413a, F-X413b, F-X384, F-X387

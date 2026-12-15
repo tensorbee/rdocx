@@ -1,6 +1,6 @@
 # F-X412, Support EMF clipping paths and regions in the oxml-pdf EMF player
 
-**Status**: approved
+**Status**: completed
 **Sprint**: S96.2
 **Size**: M
 **Depends on**: none

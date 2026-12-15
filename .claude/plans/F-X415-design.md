@@ -1,6 +1,6 @@
 # F-X415, Add typed per-series chart styling, markers and native trendlines
 
-**Status**: approved
+**Status**: completed
 **Sprint**: S96.2
 **Size**: L
 **Depends on**: F-X414

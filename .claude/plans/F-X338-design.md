@@ -1,6 +1,6 @@
 # F-X338, Expand template ranges owned by a text box
 
-**Status**: approved
+**Status**: completed
 **Sprint**: S96.2
 **Size**: S
 **Depends on**: F-X331, F-X372

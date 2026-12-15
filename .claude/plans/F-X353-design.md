@@ -1,6 +1,6 @@
 # F-X353, Align template copy Field credits with XML spans and quoted switches
 
-**Status**: approved
+**Status**: completed
 **Sprint**: S96.2
 **Size**: M
 **Depends on**: F-X331, F-X360, F-X362

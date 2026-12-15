@@ -1,6 +1,6 @@
 # F-X358, Place ruby under its actual run owner and retain its imported base text
 
-**Status**: approved
+**Status**: completed
 **Sprint**: S96.2
 **Size**: L
 **Depends on**: none

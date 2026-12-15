@@ -1,6 +1,6 @@
 # F-X374, Preserve companion ownership in Native document insertion
 
-**Status**: approved
+**Status**: completed
 **Sprint**: S96.2
 **Size**: L
 **Depends on**: F-X378, F-X380

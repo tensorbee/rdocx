@@ -1,6 +1,6 @@
 # F-X421, Support Word comparison across renumbered heading bookmarks and shifted footnote IDs
 
-**Status**: approved
+**Status**: completed
 **Sprint**: S96.2
 **Size**: M
 **Depends on**: none

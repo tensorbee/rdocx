@@ -1,6 +1,6 @@
 # F-X413, Reach top rank on neurotic_docx_bench 2026-12 across conversion, hostile inputs and redlines
 
-**Status**: approved
+**Status**: completed
 **Sprint**: S96.2
 **Size**: M
 **Depends on**: F-X413a, F-X413b, F-X413c, F-X413d, F-X413e

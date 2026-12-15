@@ -1,6 +1,6 @@
 # F-X350, Render templates that hold argument-free complex and simple fields
 
-**Status**: approved
+**Status**: completed
 **Sprint**: S96.2
 **Size**: S
 **Depends on**: F-X346, F-X336

@@ -1,6 +1,6 @@
 # F-X417, Reach 100 percent validator detection with zero valid-control false alarms across rdocx and rpptx
 
-**Status**: approved
+**Status**: completed
 **Sprint**: S96.2
 **Size**: M
 **Depends on**: none

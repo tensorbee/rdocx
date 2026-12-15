@@ -1,6 +1,6 @@
 # F-X416, Expose rich headers and footers, paragraph bookmarks, field-char runs and left borders on the Word facade
 
-**Status**: approved
+**Status**: completed
 **Sprint**: S96.2
 **Size**: M
 **Depends on**: none

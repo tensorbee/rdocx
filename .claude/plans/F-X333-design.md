@@ -1,6 +1,6 @@
 # F-X333, Credit template range header copies in the scoped Field work ledger
 
-**Status**: approved
+**Status**: completed
 **Sprint**: S96.2
 **Size**: S
 **Depends on**: F-X329, F-X353
