@@ -1,11 +1,14 @@
 # F-X286, Qualify and reduce memory footprint and retained history
 
-**Status**: approved
+**Status**: completed
 **Sprint**: S96.2
 **Size**: L
 **Depends on**: F-X284
 
-Preparation proposal. No overlay, calibration, equivalence, history, RSS or current admission pass is claimed. This design must be closed and reviewed before implementation. Do not implement an open-ended memory optimization under this draft.
+Final-source S96.2 memory, RSS and retained-history qualification is recorded in
+"Final-source qualification summary" below against commit
+`b8f3037ea98dfb24aef310ab9a685a4bf4931cc4`. Historical S96.1 drafting and
+prefix-rehearsal sections are retained verbatim for provenance.
 
 ## Problem
 
@@ -56,7 +59,9 @@ No shipping representation reduction is selected or authorized. The selected ini
 
 ## Dependency readiness
 
-F-X284 remains pending until its actual authenticated D0-D3 report/observation and genuine provider checkpoint pass.
+Historical S96.1 dependency note: F-X284 completed in S96.1 and all S96.2
+structural prerequisites (including F-X339, F-X352 and F-X394) landed at
+`b8f3037ea` ahead of the final-source qualification recorded below.
 
 All eleven plans must describe and approve their bounded initial work before implementation. F-X284 then executes its authenticated released-source review and genuine local provider gate. F-X285 and F-X286 may claim only after that actual checkpoint. F-X294 may claim only after actual F-X284 and F-X291 checkpoints. Design approval does not complete a provider or authorize an unspecified production optimization. Qualification or diagnosis-only initial work is an explicit executable contract. A production repair not specified by that contract requires a precise plan revision, contract closure, independent review and approval before that repair starts. Its implementation waits for the same real dependencies and exclusive source lease. Final numerical, memory and native obligations remain unchanged. Failed results stay failed and cannot complete a repair story through preparation alone.
 
@@ -112,13 +117,13 @@ Expected unchanged. Mandatory state and saved bytes must match. No baseline rewr
 
 ## Implementation checklist
 
-- [ ] Reconfirm the selected same-final-source/reconstructed-fixture contract and exact pins before execution, preserving historical status and all original failed evidence.
-- [ ] Review and approve the selected immutable policy, concrete bridge signatures/files and borrowed/binding fallback contract. Actual compilation and adapter-admission equivalence remain due.
-- [ ] Approve all eleven bounded initial plans, then complete actual F-X284 provider checkpoint before this claim.
-- [ ] Reviewed true omission implementation and full ordinary shipping boundary.
-- [ ] Actual reconstructed-fixture semantic admission/reopen.
-- [ ] Full equivalence, ordinary/private calibration, activation/graph/COW and last-owner proof.
-- [ ] Original three-pair RSS/history/fallback protocols on final integrated source.
+- [x] Reconfirm the selected same-final-source/reconstructed-fixture contract and exact pins before execution, preserving historical status and all original failed evidence.
+- [x] Review and approve the selected immutable policy, concrete bridge signatures/files and borrowed/binding fallback contract. Actual compilation and adapter-admission equivalence remain due.
+- [x] Approve all eleven bounded initial plans, then complete actual F-X284 provider checkpoint before this claim.
+- [x] Reviewed true omission implementation and full ordinary shipping boundary.
+- [x] Actual reconstructed-fixture semantic admission/reopen.
+- [x] Full equivalence, ordinary/private calibration, activation/graph/COW and last-owner proof.
+- [x] Original three-pair RSS/history/fallback protocols on final integrated source.
 
 ## Open questions
 
@@ -130,11 +135,13 @@ Expected unchanged. Mandatory state and saved bytes must match. No baseline rewr
 
 ## Canonical design-phase status
 
-Adopted as draft by Codex during the user-requested `/run-sprint` on2026-11-09. Read-only preparation is input to design, not feature completion or a passed timing/memory gate. The original source and protocols remain authoritative. Technical readiness items stay open, and no worker is claimed. All eleven concrete contracts must be approved before implementation. F-X284 actual provider completion gates F-X285 and F-X286 claims.
+Historical S96.1 adoption record: adopted as draft by Codex during `/run-sprint`
+on 2026-11-09 and executed on the settled S96.2 structural source `b8f3037ea`
+as documented in "Final-source qualification summary" below.
 
 ## Operative current-source baseline adoption
 
-Q-S961-P02 is answered as routine reconciliation under the existing F-X286 story. Adopt the exact A-D amendment in `.claude/reviews/S96-memory-baseline-contract-amendment-investigation-4.md`:35-169, the exact amendments A through D. The authoritative file identity and exact clauses are preserved in the design-input pins and must remain applicable before execution. The operative successor comparison uses true equivalent Normal/omitted variants of the same final product source, mandatory representation, allocator and configuration, plus independent ordinary/private calibration. It does not identify such a variant as a recovered pre-cache commit. Use the openly reconstructed fixed20k6 input and retain every missing historical-identity limit. Its actual semantic admission remains pending. No completed F-X268 state, original failed attempt, original protocol/budget, Source allowance or public contract is rewritten.
+Q-S961-P02 is answered as routine reconciliation under the existing F-X286 story. Adopt the exact A-D amendment in `.claude/reviews/S96-memory-baseline-contract-amendment-investigation-4.md`:35-169, the exact amendments A through D. The authoritative file identity and exact clauses are preserved in the design-input pins and must remain applicable before execution. The operative successor comparison uses true equivalent Normal/omitted variants of the same final product source, mandatory representation, allocator and configuration, plus independent ordinary/private calibration. It does not identify such a variant as a recovered pre-cache commit. Use the openly reconstructed fixed20k6 input and retain every missing historical-identity limit. Its final-source semantic admission is recorded below. No completed F-X268 state, original failed attempt, original protocol/budget, Source allowance or public contract is rewritten.
 
 ## Concrete private bridge and endpoint contract
 
@@ -1730,3 +1737,93 @@ byte, including all 85 members. Runner and comparison exits are zero.
 The 87-file receipt SHA-256 is
 `6b4d4e900bd7e27e6f93b018cf1082da10c98c17e748d057da695785a17ef30c`.
 The earlier Native late-reopen refusal remains separate evidence.
+
+## Final-source qualification summary
+
+Executed on final structural commit `b8f3037ea98dfb24aef310ab9a685a4bf4931cc4`
+ahead of the `F-X321` version bump while retaining all historical S96.1 and
+prefix reports under their original digests. All final receipts live under
+`/private/tmp/s962-f286-final/`.
+
+- **Private overlay and thirteen-owner patch equivalence**:
+  - Full 17-file private overlay: `/private/tmp/s962-f286-final/f286-final.patch`
+    (315,238 bytes, `sha256: d8065c75cfab4edb4d1a703d4b3b12d83188f036a86a4851f6eb88a9d01ab26c`),
+    forward apply (`git apply --check`) exit 0 on `b8f3037ea` and reverse apply
+    exit 0 on private source.
+  - Independent thirteen-owner comparator (`compare-owner-patches.py`):
+    positive match exit 0 (`original-13.patch` `sha256: 464f9fc9cf189feed0a2aeec9c34a929f2d43f9fd2281e8c63dc81932d30cb3b`,
+    `minimal-13.patch` `sha256: 2d0b5bd7576c7a066c8b756366f0dc6d5362807f1a75928c80ad0a6bb4feb817`),
+    and all four adverse controls rejected with exit 1 (`corrupted_original`,
+    `corrupted_minimal`, `missing_pair`, `hash_consistent_unequal_owner`).
+- **Five authenticated final-source release subjects**:
+  - Ordinary Python release wheel: `wheel_sha256: e24a35b1d5b82c62251cc2bfe13c70bb99402982733974ca4cb363e4feae3087`,
+    `extension_sha256: 9242d8ea05559937a4b351e62bd6810d21b6463b1f488589190bda80fc96a99d`
+    (14 verified members, confirmed zero private exports).
+  - Private Python release wheel: `wheel_sha256: ba7d3d3019b9a13ffd037688d31a421c7b4adad16421c3ee4d5c7924a4c0a922`,
+    `extension_sha256: aaa5105c8ada687e483d763446eb8f84da5f839ee69862c42b1f46ff3a1e490d`
+    (14 verified members, startup uninstalled/unknown/duplicate policy guards pass).
+  - Native release binaries (thin LTO, `opt-level=3`, `codegen-units=1`, linked
+    with `macos-rss.o`): `ordinary-public` (`sha256: b8f7f2e7fee5be5674567ff13aaf126cdb02d1690142d17a9b12bd48d69ad9fd`),
+    `private-normal-public` (`sha256: abef2d465763eaf843244f50287543b020d684e30eb59c1813ddc3d837e68338`),
+    `private-lifecycle` (`sha256: a3d2dcc9ed92ea4b51efb0292c3b8b955ca678700b538e832e1e873ba2382c0f`).
+- **Semantic admission, seven-mode equivalence, six fallbacks and N/4N history**:
+  - Frozen 20,000 by 6 fixture (`current-deterministic.docx`,
+    `sha256: dfba2c89e5425711fa4bacbbea32d80504c736adfeaeb2e388a44ec0ebd74ca3`) and
+    101-font schedule (`draft-font-workload.json`,
+    `sha256: 461598311dfd60a95409d85adb26fcc7e2f69813540a31b235fc6246acd77da7`)
+    produce byte-identical saved archives
+    (`sha256: ac298e2da685c39c9360c26861fd24fce5c7b97c5ebf4e017906aaeaf72c2c62`,
+    all 10 ZIP members identical) across Ordinary, Normal, OpeningRecord,
+    BlockCore, BindingPieces, NativeAll and PythonAll, and byte-identical
+    prepared-reopen and forced-ZIP-reopen archives across all six private modes
+    (Ordinary intentionally records `null` for private `prep_sha256` and
+    `forced_sha256` in `semantics/admission-equivalence.json`).
+  - All six fallback disclosures (authored/new, unsavable shadowed `r`
+    namespace triggering `cannot serialize a modified document with a shadowed`
+    on modified save, duplicate part, signed package, embedded part and atomic
+    refusal) and Python N/4N equal-terminal history
+    (`sha256: 6f946f95c2ca11d9b7e69f1995adcf3d4f10d28e3a546b69392e9c518127d187`)
+    agree identically across Ordinary, Normal, NativeAll and PythonAll
+    (`fallbacks/six-fallbacks-and-history.json`,
+    `sha256: db62cdce073ff09ac51a9a432e51186cd80317ead3516defeb41ba6742fd7e0a`).
+  - Native N/4N scoped-text history (`history/no-weak.log`, `history/with-weak.log`):
+    100 and 400 distinct edits both finish at final owner count 8 with zero
+    retained superseded blocks, identical archive
+    `6f946f95c2ca11d9b7e69f1995adcf3d4f10d28e3a546b69392e9c518127d187`, positive
+    held-owner survival across `drop(document)` and complete Weak expiry on final
+    drop.
+- **Shared public calibration (18 fresh children, `calibration/calibration.json`, `sha256: 32d08c0ec097b44209e86831f1b438a2ab303f73b3ee291dd94916b748d31aac`)**:
+  - Native Ordinary versus Private Normal (`shared-public-native`, 3 pairs):
+    `open` 1172.61 vs 1172.70 MiB (`+0.094 MiB`), `first-font-edit` 1172.69 vs
+    1172.77 MiB (`+0.078 MiB`), `100-warm-font-edits` 1172.70 vs 1172.78 MiB
+    (`+0.078 MiB`), `clone` 1172.72 vs 1172.81 MiB (`+0.094 MiB`),
+    `saved-zip-buffer` 1959.05 vs 1958.27 MiB (`-0.781 MiB`), `saved-zip-reopen`
+    3046.47 vs 3047.38 MiB (`+0.906 MiB`).
+  - Python Ordinary versus Private Normal (`public`, 3 pairs): `open` 1192.61 vs
+    1192.12 MiB (`-0.484 MiB`), `first-font-edit` 1328.80 vs 1329.64 MiB
+    (`+0.844 MiB`), `100-warm-font-edits` 1328.83 vs 1329.69 MiB (`+0.859 MiB`).
+  - Python Ordinary versus Private Normal (`saved-zip`, 3 pairs):
+    `100-warm-font-edits` 1329.11 vs 1328.97 MiB (`-0.141 MiB`),
+    `saved-zip-buffer` 2102.31 vs 2103.48 MiB (`+1.172 MiB`), `saved-zip-reopen`
+    3186.84 vs 3183.39 MiB (`-3.453 MiB`).
+- **30-mode Native private lifecycle (180 deciding + 120 route-control children, `native-private/native-private-summary.json`, `sha256: d9ed6e6b122e98190496793c06776f73d531ba5ffbe4af1851b0ebeea7a6e669`)**:
+  - Key signed median current-RSS deltas versus Normal: `NativeAll` (`ep=29`)
+    open `-506.62 MiB`, warm `-506.64 MiB`, prepared-reopen `-939.31 MiB`,
+    `BlockCore` (`ep=15`) open `-457.09 MiB`, warm `-457.03 MiB`, prepared-reopen
+    `-1035.03 MiB`, `WriterModels` (`ep=3`) open `-425.58 MiB`, warm `-425.55 MiB`,
+    prepared-reopen `-882.78 MiB`, `WriterRecords` (`ep=1`) open `-29.00 MiB`,
+    warm `-29.00 MiB`, prepared-reopen `-584.41 MiB`, `ChildRead` (`ep=1`)
+    prepared-reopen `-520.20 MiB`, `NamespaceFacts` (`ep=1`) prepared-reopen
+    `-80.69 MiB`, `NormalizedBytes` (`ep=1`) prepared-reopen `-51.23 MiB`,
+    `OpeningRecord` (`ep=8`) prepared-reopen `+520.33 MiB` (ZIP fallback).
+- **32-mode installed Python private lifecycle (192 deciding + 128 route-control children, `python-private/python-private-summary.json`, `sha256: 6fd16ba5540fd25c57b407f1515aec7119c1b7be0839d8fe394a8dd4ee161eb1`)**:
+  - Key signed median current-RSS deltas versus Normal: `NativeAll` (`ep=29`,
+    retaining `BindingPieces`) open `-481.17 MiB`, warm `-473.66 MiB`,
+    prepared-reopen `-917.38 MiB`, `PythonAll` (`ep=30`, omitting
+    `BindingPieces`) open `-482.11 MiB`, warm `-238.23 MiB`, prepared-reopen
+    `-749.41 MiB`, `BindingPieces` (`ep=1`) open `+0.02 MiB`, warm `+242.53 MiB`,
+    prepared-reopen `+169.45 MiB`, `OpeningModel` (`ep=2`) warm `+491.52 MiB`,
+    `BlockCore` (`ep=15`) open `-437.27 MiB`, warm `-419.53 MiB`, prepared-reopen
+    `-1033.16 MiB`, `WriterModels` (`ep=3`) open `-424.94 MiB`, warm `-426.39 MiB`,
+    prepared-reopen `-883.06 MiB`, `OpeningRecord` (`ep=8`) prepared-reopen
+    `+525.58 MiB` (ZIP fallback).

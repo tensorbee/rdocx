@@ -40,8 +40,8 @@ regenerated, never hand-edited.
 | M22, Word depth | 12 | 12 | 0 | 0 |
 | M23, From-scratch business documents | 24 | 24 | 0 | 0 |
 | M24, Modern DOCX authoring completeness | 54 | 32 | 0 | 22 |
-| X, Cross-cutting | 451 | 431 | 8 | 8 |
-| **Total** | 782 | 713 | 8 | 57 |
+| X, Cross-cutting | 451 | 432 | 8 | 7 |
+| **Total** | 782 | 714 | 8 | 56 |
 <!-- AUTOGEN:backlog-summary END -->
 
 ## All F-IDs
@@ -865,7 +865,7 @@ HLD14 contract before adopting contributor changes.
 | F-X283 | Bound whole-cell setters and Python open-replace-save cost | S96 | L | done |
 | F-X284 | Review performance and memory and rank optimization work | S96.1 | M | done |
 | F-X285 | Complete carried numerical performance targets | S96.1 | L | done |
-| F-X286 | Qualify and reduce memory footprint and retained history | S96.2 | L | pending |
+| F-X286 | Qualify and reduce memory footprint and retained history | S96.2 | L | done |
 | F-X287 | Repair note comparison after Word-save normalization | S96.1 | L | done |
 | F-X288 | Repair seven native ordinary furniture-frame differences | S96.1 | L | done |
 | F-X289 | Requalify historical native kerning and right-edge coverage | S96.1 | L | done |

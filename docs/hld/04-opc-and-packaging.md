@@ -4442,3 +4442,14 @@ combined read supersedes that generation. For a qualified root wrap or declarati
 its destination before the Body writer runs and spends Field work only
 when it produces the actual output. The Body writer's own errors remain
 visible at the original boundary.
+
+### Mandatory package and fallback ownership under cache omission
+
+When optional caches (including `OpeningRecord`, `WriterRecords`, `BlockCore`,
+`PackageCompressedEntries` and `IdentifierParts`) are absent, mandatory package
+and Source ownership remains unchanged. Reopen falls back to full ZIP
+serialization and parsing, identifier scans compute all 30 mandatory
+`DocumentIdentifiers` fields without relying on `scanned_parts`, and authored
+new documents, shadowed-namespace refusals, duplicate-part refusals, signed
+packages, embedded parts and atomic invalid-character refusals produce exact
+byte-identical packages and identical error payloads.

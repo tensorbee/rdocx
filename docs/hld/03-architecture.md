@@ -4943,3 +4943,15 @@ cause to the scoped caller, which returns the original error payload.
 Retained shading and nested OfficeMath use the same writer for their opening,
 child content and closing event. A short external writer keeps its original
 I/O error through those same calls.
+
+### Optional Word cache ownership and bounded edit history
+
+Optional Native caches (`Parsed`, `MainBodyScans`, `MainPartBlocks`,
+`DocumentIdentifiers::scanned_parts`, `LocalCellSource`, cached deterministic
+layout, engine media registry, package compressed entries and bundled font
+sources) and Python `WordPieces` are non-mandatory acceleration state with exact
+fallback paths. Repeated edits replace current block and owner records in place without
+accumulating per-edit history across N and 4N equal-terminal sequences, and
+temporary staging clones share immutable `Arc` payloads until the last live
+strong owner drops. Ordinary shipping builds exclude all private memory policy
+storage, selectors and diagnostic bridges.

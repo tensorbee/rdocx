@@ -6813,3 +6813,14 @@ separate physical edits. `enter_template_story` selects which original
 part's Field credit is eligible for a later reservation. The existing
 ordinary Rust calls retain their single error result. The added outcomes
 and proof stay in the lower Rust surface.
+
+### Python binding piece boundary and private qualification isolation
+
+Ordinary shipping `rdocx` Python wheels expose no private memory policy
+selectors, endpoint queries or diagnostic clone/reopen bridges. In `PyParagraph`
+text updates, `ParagraphLocation::Related` handles dispatch once through the
+checked `edit_story_paragraph` continuation rather than the plain-cell fast
+path. When `WordPieces` is omitted in private qualification builds, `PyDocument`
+rebuilds owner inventories on demand with identical owner routes, revision
+scopes, error order and saved package bytes while retaining `BindingPieces` in
+ordinary releases avoids full-inventory rebuild RSS overhead across warm edits.

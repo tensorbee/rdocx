@@ -6953,5 +6953,38 @@ and `Document::validate()` plus `Document::validate_comment_ownership()`.
   empty-source rules and inherited `mc:Ignorable` grants on normal and extended
   comment entries.
 
+### Current-source memory, RSS and retained-history qualification
+
+Memory and retained-history qualification uses a disposable private overlay
+against the settled structural source commit while keeping ordinary shipping
+builds completely free of diagnostic policy storage or exports. Qualification
+verifies:
+
+- **Thirteen-owner patch equivalence and four adverse controls**: independent
+  original and minimal patch encodings apply to identical owner bytes and file
+  modes, while corrupted original, corrupted minimal, missing pair and
+  hash-consistent unequal-owner controls fail.
+- **Reconstructed 20,000 by 6 workload admission and equivalence**: the frozen
+  20,000-paragraph, 120,000-run fixture (48,393,904-byte main XML) and 101-font
+  schedule produce byte-identical saved archives across Ordinary, Normal,
+  OpeningRecord, BlockCore, BindingPieces, NativeAll and PythonAll, and
+  byte-identical prepared-reopen and forced-ZIP-reopen archives across all six
+  private modes (Ordinary has no private reopen bridge), alongside identical
+  outcomes on all six fallback disclosures (authored/new, unsavable shadowed
+  namespace, duplicate part, signed package, embedded part and atomic refusal).
+- **Retained-history N and 4N expiry**: 100-edit and 400-edit distinct-change
+  histories on the three-paragraph `same`/`same`/`marker` topology produce
+  identical terminal archives and identical bounded current-owner counts across
+  both no-Weak and Weak-instrumented lanes, with held strong owners surviving
+  document drop and expiring completely on final release.
+- **Shared public calibration and full private lifecycle RSS**: three fresh
+  alternating pairs calibrate ordinary release against private Normal across
+  matched Native public, Python public and Python saved-ZIP phases, followed by
+  three alternating fresh Normal versus omission pairs across all 30 Native and
+  32 installed Python policies plus separate forced-ZIP and saved-ZIP route
+  controls. Raw current and true high-water RSS samples, timestamps and signed
+  median differences are retained directly without summing overlapping deltas
+  or inventing an arbitrary absolute ceiling.
+
 Final integrated verification riders (schema, Word native qualification, full
 Python binding checks, hash harness and CI) remain separate sprint-level gates.
