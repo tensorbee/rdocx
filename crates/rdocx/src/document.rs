@@ -20605,10 +20605,16 @@ impl MainPartBlocks {
                                         original,
                                     )?)
                                 });
-                                let own = source
+                                let mut own = source
                                     .map(root_namespace_declarations)
                                     .transpose()?
                                     .unwrap_or_default();
+                                own.retain(|(name, value)| {
+                                    let prefix = namespace_prefix(name);
+                                    prefix == "w"
+                                        || canonical_serializer_namespace(&prefix)
+                                            .is_none_or(|expected| value == expected)
+                                });
                                 Ok(IssuedNamespaceParagraph { row, range, own })
                             })
                             .collect::<Result<Vec<_>>>()?;
@@ -48307,13 +48313,17 @@ impl Document {
             observe_owners,
             None,
             None,
-            owner_starts,
+            owner_starts.as_deref_mut(),
             self.ordinary_opening.lexical.as_deref().map(Vec::as_slice),
             capture,
             body_calculations,
             output_kind,
         )?;
-        if offered_canonical_blocks(Some(&record)).is_some() {
+        let observed_namespace_blocks = owner_starts
+            .as_deref()
+            .is_some_and(|seen| !seen.ordinary_blocks.is_empty())
+            && record.blocks.iter().any(|block| block.declares_namespace);
+        if !observed_namespace_blocks && offered_canonical_blocks(Some(&record)).is_some() {
             scans.serialized = (!record.head.is_empty()).then(|| record.clone());
         }
         note_transaction_output("assembled_current_writer", xml.bytes()?.len());
@@ -50815,6 +50825,7 @@ impl Document {
         )
         .or_else(|| unsafe_nested_namespace_prefix(nested_namespace_owners));
         let mut replayed_output_has_retained_namespace_owner = false;
+        let mut clear_observed_namespace_blocks = false;
         let mut pending_groups = None;
         let doc_xml = if typed_document_is_unchanged {
             None
@@ -51201,6 +51212,9 @@ impl Document {
                             ..Default::default()
                         }
                     });
+                    if !plans.ordinary_blocks.is_empty() {
+                        clear_observed_namespace_blocks = true;
+                    }
                     let (phase2_xml, groups) = self.serialize_main_part_with_owner_plans(
                         template.as_deref_mut(),
                         ordinary_docx,
@@ -51287,6 +51301,13 @@ impl Document {
             };
             let plain = doc_xml.into_plain();
             self.package.set_part(&self.doc_part_name, plain);
+            if clear_observed_namespace_blocks
+                && self.main_part_blocks.as_ref().is_some_and(|record| {
+                    record.blocks.iter().any(|block| block.declares_namespace)
+                })
+            {
+                self.main_part_blocks = None;
+            }
             if let Some(writer) = right_groups {
                 writer.pending = pending_groups.and_then(|(source, rows, echo)| {
                     let published = self.package.get_part_shared(&self.doc_part_name)?;
@@ -54685,13 +54706,7 @@ impl Document {
             own = root_namespace_declarations(fragment)?;
             if !own.is_empty() {
                 let scope = story_namespace_scope_at(part, range.start)?;
-                let adds_binding = own.iter().any(|(name, value)| {
-                    let prefix = name.strip_prefix("xmlns:").unwrap_or("");
-                    scope.get(prefix).map(String::as_str) != Some(value.as_str())
-                });
-                if adds_binding {
-                    xml = close_content_fragment_namespaces(fragment, &scope)?;
-                }
+                xml = close_content_fragment_namespaces(fragment, &scope)?;
             }
         }
         Ok((
@@ -98731,83 +98746,83 @@ mod tests {
         ),
         (
             "A20 tracked body then box",
-            "2887 ad201517 item-xmlns 0 unresolved [] package f6eea485",
+            "2887 ad201517 item-xmlns 0 unresolved [] package 542f0cd1",
         ),
         (
             "A20 tracked box then body",
-            "2887 ad201517 item-xmlns 0 unresolved [] package f6eea485",
+            "2887 ad201517 item-xmlns 0 unresolved [] package 542f0cd1",
         ),
         (
             "A20 tracked pair box picture body insert forward",
-            "1657 ae83fb87 item-xmlns 0 unresolved [] package 7650cce1",
+            "1657 ae83fb87 item-xmlns 0 unresolved [] package bdb03f22",
         ),
         (
             "A20 tracked pair box insert body picture forward",
-            "1657 ac0d4334 item-xmlns 0 unresolved [] package 5e647d07",
+            "1657 ac0d4334 item-xmlns 0 unresolved [] package 0937e2c6",
         ),
         (
             "A20 tracked pair box picture body insert reverse",
-            "1657 ae83fb87 item-xmlns 0 unresolved [] package 7650cce1",
+            "1657 ae83fb87 item-xmlns 0 unresolved [] package bdb03f22",
         ),
         (
             "A20 tracked pair box insert body picture reverse",
-            "1657 ac0d4334 item-xmlns 0 unresolved [] package 5e647d07",
+            "1657 ac0d4334 item-xmlns 0 unresolved [] package 0937e2c6",
         ),
         (
             "A20 tracked single body picture",
-            "1442 1b26e7c1 item-xmlns 0 unresolved [] package 719e3c0b",
+            "1442 1b26e7c1 item-xmlns 0 unresolved [] package 018b35ac",
         ),
         (
             "A20 tracked single body mc",
-            "838 cc49d264 item-xmlns 0 unresolved [] package 3dfd98b5",
+            "838 cc49d264 item-xmlns 0 unresolved [] package a3262cb4",
         ),
         (
             "A20 tracked single box picture",
-            "1442 8ab1415d item-xmlns 0 unresolved [] package 99e066fb",
+            "1442 8ab1415d item-xmlns 0 unresolved [] package afdcb0d9",
         ),
         (
             "A20 tracked single box mc",
-            "838 f90d8948 item-xmlns 0 unresolved [] package f48c6631",
+            "838 f90d8948 item-xmlns 0 unresolved [] package 3d39090f",
         ),
         (
             "A20 producer body then box",
-            "2887 ad201517 item-xmlns 0 unresolved [] package f6eea485",
+            "2887 ad201517 item-xmlns 0 unresolved [] package 542f0cd1",
         ),
         (
             "A20 producer box then body",
-            "2887 ad201517 item-xmlns 0 unresolved [] package f6eea485",
+            "2887 ad201517 item-xmlns 0 unresolved [] package 542f0cd1",
         ),
         (
             "A20 producer pair box picture body insert forward",
-            "1657 ae83fb87 item-xmlns 0 unresolved [] package 7650cce1",
+            "1657 ae83fb87 item-xmlns 0 unresolved [] package bdb03f22",
         ),
         (
             "A20 producer pair box insert body picture forward",
-            "1657 ac0d4334 item-xmlns 0 unresolved [] package 5e647d07",
+            "1657 ac0d4334 item-xmlns 0 unresolved [] package 0937e2c6",
         ),
         (
             "A20 producer pair box picture body insert reverse",
-            "1657 ae83fb87 item-xmlns 0 unresolved [] package 7650cce1",
+            "1657 ae83fb87 item-xmlns 0 unresolved [] package bdb03f22",
         ),
         (
             "A20 producer pair box insert body picture reverse",
-            "1657 ac0d4334 item-xmlns 0 unresolved [] package 5e647d07",
+            "1657 ac0d4334 item-xmlns 0 unresolved [] package 0937e2c6",
         ),
         (
             "A20 producer single body picture",
-            "1442 4a6c1e53 item-xmlns 0 unresolved [] package 510566ef",
+            "1442 4a6c1e53 item-xmlns 0 unresolved [] package c78f6749",
         ),
         (
             "A20 producer single body mc",
-            "838 cc49d264 item-xmlns 0 unresolved [] package 3dfd98b5",
+            "838 cc49d264 item-xmlns 0 unresolved [] package a3262cb4",
         ),
         (
             "A20 producer single box picture",
-            "1442 de149233 item-xmlns 0 unresolved [] package cd7a2298",
+            "1442 de149233 item-xmlns 0 unresolved [] package 8c6de234",
         ),
         (
             "A20 producer single box mc",
-            "838 f90d8948 item-xmlns 0 unresolved [] package f48c6631",
+            "838 f90d8948 item-xmlns 0 unresolved [] package 3d39090f",
         ),
     ];
 
@@ -105798,7 +105813,7 @@ mod tests {
             assert!(!counts.contains_key("writer.copied_normalized_output"));
             assert_eq!(
                 counts.get("writer.assembled_output").map(|work| work[0]),
-                Some(2)
+                Some(1)
             );
         }
         assert_eq!(copy_counts, [Some(1), Some(1)]);
@@ -129328,7 +129343,12 @@ mod tests {
         // changes (fx298_noop_field_preparation_keeps_slots_and_owners_shared).
         let reopened = FX298_OWNERS[1..]
             .iter()
-            .filter(|owner| **owner != "glossary" && **owner != "identifiers")
+            .filter(|owner| {
+                **owner != "glossary"
+                    && **owner != "identifiers"
+                    && **owner != "settings"
+                    && **owner != "web_settings"
+            })
             .map(|owner| format!("{owner} detached after glossary"));
         let expected = std::iter::once("comments detached after footnotes".to_owned())
             .chain(reopened)
@@ -143337,12 +143357,11 @@ mod tests {
         let staging = take_staging_work();
         assert_eq!(actual, expected);
         assert!(!native.2, "valid entered/completed Native observation");
-        // Two opened operand preparations and their two drawing references,
-        // plus two cold saves_as references and their two to_bytes preparations.
-        // F295 Native callee work remains active through the paused old ledger.
+        // Two opened operand preparations and their two drawing references
+        // remain active through compare_saved_output after F-X394.
         assert_eq!(
             native.0[1],
-            [8, 8, 0, 0],
+            [4, 4, 0, 0],
             "all reached staging clone callees remain"
         );
         assert_eq!(staging[3], 0, "byte-opened operands retain reread, not ZIP");
@@ -156721,7 +156740,12 @@ fn fx365_exact_base_current_tab_field_refusal_remains_atomic() {
             d.render_template_versioned(&serde_json::json!({"name":"Ada"}), 1)
         };
         let error = result.unwrap_err().to_string();
-        assert!(error.contains("normalized result exceeds its preflight source work"));
+        assert!(
+            error.contains(
+                "invalid template: a rendered field needs more work than the template admitted"
+            ),
+            "unexpected fx365 refusal (formatted={formatted}): {error:?}"
+        );
         assert_eq!(callbacks, 0);
         assert_eq!(d.to_bytes().unwrap(), before);
         eprintln!(

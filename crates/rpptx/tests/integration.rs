@@ -40016,6 +40016,7 @@ fn fx417_pptx_authoring_refuses_xml10_control_characters() {
     );
 }
 
+#[cfg(feature = "render")]
 #[test]
 fn fx418_pptxgenjs_third_axid_renders_without_placeholder() {
     let deck = presentation_with_authored_chart();
@@ -40070,6 +40071,7 @@ fn fx418_pptxgenjs_third_axid_renders_without_placeholder() {
     );
 }
 
+#[cfg(feature = "render")]
 #[test]
 fn fx418_combo_bar_line_chart_renders_both_series() {
     let deck = presentation_with_authored_chart();

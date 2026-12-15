@@ -40036,11 +40036,11 @@ A2 comment bookmark: error Other("invalid template: template publication would o
 A6 plain header: rendered 2 marks ["Loop", "MailMerge1"] stories [] evaluations [] parts ["header1.xml [plain-hdr] docPr [] ids [] marks []"] body-ids [] calls []
 A11 structural P14 header: rendered 2 marks ["Loop", "MailMerge1"] stories ["s0 header1.xml ref Loop own", "s0 header1.xml anchor Loop own", "s1 header1-merge-1.xml ref MailMerge1 own", "s1 header1-merge-1.xml anchor MailMerge1 own", "s2 header1.xml ref Loop other", "s2 header1.xml anchor Loop other"] evaluations ["REF Loop \\h => Resolved(\"one\")", "REF MailMerge1 \\h => Resolved(\"two\")"] parts ["header1-merge-1.xml [loop-hdr|ref|jump|cond] docPr [] ids [] marks []", "header1.xml [loop-hdr|ref|jump|cond] docPr [] ids [] marks []"] body-ids [] calls []
 A11 reference and if: rendered 2 marks ["Title", "Loop", "MailMerge1"] stories ["s0 header1.xml ref Loop own", "s0 header1.xml anchor Loop own", "s1 header1-merge-1.xml ref MailMerge1 own", "s1 header1-merge-1.xml anchor MailMerge1 own", "s2 header1.xml ref Loop other", "s2 header1.xml anchor Loop other"] evaluations ["REF Loop \\h => Resolved(\"one\")", "REF MailMerge1 \\h => Resolved(\"two\")"] parts ["header1-merge-1.xml [ref|jump|gated] docPr [] ids [] marks []", "header1.xml [ref|jump|gated] docPr [] ids [] marks []"] body-ids [] calls []
-A9 Y1 control and if: rendered 2 marks ["Title"] stories [] evaluations [] parts ["header1.xml [hdr control|gated] docPr [] ids [\"9\"] marks []"] body-ids [] calls [] package 3746861f
-A9 Y2 control and scalar: rendered 3 marks ["Title"] stories [] evaluations [] parts ["header1.xml [hdr control|TITLE ] docPr [] ids [\"9\"] marks []"] body-ids [] calls [] package b3097029
-A9 Y6 bookmark and scalar: rendered 3 marks ["Title"] stories [] evaluations [] parts ["header1.xml [TITLE ] docPr [] ids [] marks [\"HdrMark\"]"] body-ids [] calls [] package 035cf92a
-A9 Y3 reference before the range: rendered 2 marks ["Title"] stories ["s0 header1.xml ref Title own", "s0 header1.xml anchor Title own", "s1 header1.xml ref Title other", "s1 header1.xml anchor Title other", "s2 header1.xml ref Title other", "s2 header1.xml anchor Title other"] evaluations ["REF Title \\h => Resolved(\"Title text\")"] parts ["header1.xml [ref|jump] docPr [] ids [] marks []"] body-ids [] calls [] package 759e4534
-A9 Z1 header bookmark referenced from the range: rendered 2 marks ["Title"] stories [] evaluations ["REF HdrMark \\h => Resolved(\"hdr mark\")", "REF HdrMark \\h => Resolved(\"hdr mark\")"] parts ["header1.xml [hdr mark] docPr [] ids [] marks [\"HdrMark\"]"] body-ids [] calls [] package ca9f0987
+A9 Y1 control and if: rendered 2 marks ["Title"] stories [] evaluations [] parts ["header1.xml [hdr control|gated] docPr [] ids [\"9\"] marks []"] body-ids [] calls [] package 612ff48a
+A9 Y2 control and scalar: rendered 3 marks ["Title"] stories [] evaluations [] parts ["header1.xml [hdr control|TITLE ] docPr [] ids [\"9\"] marks []"] body-ids [] calls [] package 3ef39428
+A9 Y6 bookmark and scalar: rendered 3 marks ["Title"] stories [] evaluations [] parts ["header1.xml [TITLE ] docPr [] ids [] marks [\"HdrMark\"]"] body-ids [] calls [] package 263ae3ad
+A9 Y3 reference before the range: rendered 2 marks ["Title"] stories ["s0 header1.xml ref Title own", "s0 header1.xml anchor Title own", "s1 header1.xml ref Title other", "s1 header1.xml anchor Title other", "s2 header1.xml ref Title other", "s2 header1.xml anchor Title other"] evaluations ["REF Title \\h => Resolved(\"Title text\")"] parts ["header1.xml [ref|jump] docPr [] ids [] marks []"] body-ids [] calls [] package db0148ef
+A9 Z1 header bookmark referenced from the range: rendered 2 marks ["Title"] stories [] evaluations ["REF HdrMark \\h => Resolved(\"hdr mark\")", "REF HdrMark \\h => Resolved(\"hdr mark\")"] parts ["header1.xml [hdr mark] docPr [] ids [] marks [\"HdrMark\"]"] body-ids [] calls [] package 1e783490
 A9 X2 control and if with a range bookmark: rendered 2 marks ["Title", "Loop", "MailMerge1"] stories [] evaluations [] parts ["header1.xml [hdr control|gated] docPr [] ids [\"9\"] marks []"] body-ids [] calls []
 A10 X8b v1: rendered 4 marks ["Title", "Loop", "MailMerge1"] stories ["s0 header1.xml ref Loop own", "s0 header1.xml anchor Loop own", "s1 header1-merge-1.xml ref MailMerge1 own", "s1 header1-merge-1.xml anchor MailMerge1 own", "s2 header1.xml ref Loop other", "s2 header1.xml anchor Loop other"] evaluations ["REF Loop \\h => Resolved(\"one\")", "REF MailMerge1 \\h => Resolved(\"two\")"] parts ["header1-merge-1.xml [TITLE |ref|jump] docPr [] ids [] marks []", "header1.xml [TITLE |ref|jump] docPr [] ids [] marks []"] body-ids [] calls []
 A10 X8b legacy: rendered 4 marks ["Title", "Loop", "MailMerge1"] stories ["s0 header1.xml ref Loop own", "s0 header1.xml anchor Loop own", "s1 header1-merge-1.xml ref MailMerge1 own", "s1 header1-merge-1.xml anchor MailMerge1 own", "s2 header1.xml ref Loop other", "s2 header1.xml anchor Loop other"] evaluations ["REF Loop \\h => Resolved(\"one\")", "REF MailMerge1 \\h => Resolved(\"two\")"] parts ["header1-merge-1.xml [TITLE |ref|jump] docPr [] ids [] marks []", "header1.xml [TITLE |ref|jump] docPr [] ids [] marks []"] body-ids [] calls []
@@ -40074,10 +40074,10 @@ A14 X6 even setting off: rendered 2 marks ["Title", "Loop", "MailMerge1"] storie
 A14 X7 even setting on: rendered 2 marks ["Title", "Loop", "MailMerge1"] stories ["s0 header1.xml ref Loop own", "s0 header1.xml anchor Loop own", "s0 headerFirst1.xml ref Loop own", "s0 headerFirst1.xml anchor Loop own", "s1 header1-merge-1.xml ref MailMerge1 own", "s1 header1-merge-1.xml anchor MailMerge1 own", "s1 headerFirst1-merge-1.xml ref MailMerge1 own", "s1 headerFirst1-merge-1.xml anchor MailMerge1 own", "s2 header1.xml ref Loop other", "s2 header1.xml anchor Loop other", "s2 headerFirst1.xml ref Loop other", "s2 headerFirst1.xml anchor Loop other"] evaluations ["REF Loop \\h => Resolved(\"one\")", "REF Loop \\h => Resolved(\"one\")", "REF MailMerge1 \\h => Resolved(\"two\")", "REF MailMerge1 \\h => Resolved(\"two\")"] parts ["header1-merge-1.xml [ref|jump] docPr [] ids [] marks []", "header1.xml [ref|jump] docPr [] ids [] marks []", "headerFirst1-merge-1.xml [ref|jump] docPr [] ids [] marks []", "headerFirst1.xml [ref|jump] docPr [] ids [] marks []"] body-ids [] calls []
 A15 X9 row range: rendered 2 marks ["Row", "MailMerge1"] stories [] evaluations [] parts ["header1.xml [hdr] docPr [] ids [] marks []"] body-ids ["1", "2"] calls []
 A16 X10 two ranges: rendered 4 marks ["A", "MailMerge1", "B", "MailMerge2"] stories [] evaluations [] parts ["header1.xml [hdr] docPr [] ids [] marks []"] body-ids [] calls []
-A19 S1 twin headers run 0: ["s0 default header1.xml", "s0 first headerFirst1.xml", "s1 default header1.xml", "s1 first headerFirst1.xml", "s2 default header1.xml", "s2 first headerFirst1.xml"] package f7603707
-A19 S1 twin headers run 1: ["s0 default header1.xml", "s0 first headerFirst1.xml", "s1 default header1.xml", "s1 first headerFirst1.xml", "s2 default header1.xml", "s2 first headerFirst1.xml"] package f7603707
-A19 S1 twin headers run 2: ["s0 default header1.xml", "s0 first headerFirst1.xml", "s1 default header1.xml", "s1 first headerFirst1.xml", "s2 default header1.xml", "s2 first headerFirst1.xml"] package f7603707
-A19 S1 twin headers run 3: ["s0 default header1.xml", "s0 first headerFirst1.xml", "s1 default header1.xml", "s1 first headerFirst1.xml", "s2 default header1.xml", "s2 first headerFirst1.xml"] package f7603707
+A19 S1 twin headers run 0: ["s0 default header1.xml", "s0 first headerFirst1.xml", "s1 default header1.xml", "s1 first headerFirst1.xml", "s2 default header1.xml", "s2 first headerFirst1.xml"] package a0621316
+A19 S1 twin headers run 1: ["s0 default header1.xml", "s0 first headerFirst1.xml", "s1 default header1.xml", "s1 first headerFirst1.xml", "s2 default header1.xml", "s2 first headerFirst1.xml"] package a0621316
+A19 S1 twin headers run 2: ["s0 default header1.xml", "s0 first headerFirst1.xml", "s1 default header1.xml", "s1 first headerFirst1.xml", "s2 default header1.xml", "s2 first headerFirst1.xml"] package a0621316
+A19 S1 twin headers run 3: ["s0 default header1.xml", "s0 first headerFirst1.xml", "s1 default header1.xml", "s1 first headerFirst1.xml", "s2 default header1.xml", "s2 first headerFirst1.xml"] package a0621316
 A20 S2 header reference to an outside note: rendered 2 marks [] stories ["s0 header1.xml ref NoteMark dangling", "s0 header1.xml anchor NoteMark dangling", "s1 header1.xml ref NoteMark dangling", "s1 header1.xml anchor NoteMark dangling", "s2 header1.xml ref NoteMark dangling", "s2 header1.xml anchor NoteMark dangling"] evaluations ["REF NoteMark \\h => Resolved(\"note text\")"] parts ["header1.xml [HDRSEED|ref|jump] docPr [] ids [] marks []"] body-ids [] calls []"#
     );
 
@@ -48824,7 +48824,7 @@ fn mail_merge_and_source_parts_declare_only_namespaces_their_position_lacks() {
     let expected = r####"LEG M1-merge-external | ok () | reopens
   PART /[Content_Types].xml 1355 44dd32c2 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/document.xml.rels 717 90a5dcf8 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/settings.xml.rels 479 f075b44d redundant=0 [] unresolved=[] keep=[] foreign=0
@@ -48840,7 +48840,7 @@ LEG M2-merge-embedded-full | ok () | reopens
   PART /customXml/_rels/item1.xml.rels 299 03a0169e redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/item1.xml 252 b9e277e7 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/itemProps1.xml 247 49edf0bc redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/document.xml.rels 860 1f30ba5b redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/settings.xml.rels 301 33f90cc7 redundant=0 [] unresolved=[] keep=[] foreign=0
@@ -48853,7 +48853,7 @@ LEG M2-merge-embedded-full | ok () | reopens
 LEG M3-merge-second-call | ok () | reopens
   PART /[Content_Types].xml 1355 44dd32c2 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/document.xml.rels 717 90a5dcf8 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/settings.xml.rels 479 f075b44d redundant=0 [] unresolved=[] keep=[] foreign=0
@@ -48866,7 +48866,7 @@ LEG M3-merge-second-call | ok () | reopens
 LEG M4-merge-settings-ns0 | ok () | reopens
   PART /[Content_Types].xml 1355 44dd32c2 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/document.xml.rels 717 90a5dcf8 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/settings.xml.rels 479 f075b44d redundant=0 [] unresolved=[] keep=[] foreign=0
@@ -48879,7 +48879,7 @@ LEG M4-merge-settings-ns0 | ok () | reopens
 LEG M5-merge-existing-odso-w | ok () | reopens
   PART /[Content_Types].xml 1355 44dd32c2 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/document.xml.rels 717 90a5dcf8 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/settings.xml.rels 479 f075b44d redundant=0 [] unresolved=[] keep=[] foreign=0
@@ -48892,7 +48892,7 @@ LEG M5-merge-existing-odso-w | ok () | reopens
 LEG M5-merge-existing-odso-ns0 | ok () | reopens
   PART /[Content_Types].xml 1355 44dd32c2 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/document.xml.rels 717 90a5dcf8 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/settings.xml.rels 479 f075b44d redundant=0 [] unresolved=[] keep=[] foreign=0
@@ -48905,7 +48905,7 @@ LEG M5-merge-existing-odso-ns0 | ok () | reopens
 LEG M7-merge-existing-odso-binds-r | ok () | reopens
   PART /[Content_Types].xml 1355 44dd32c2 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/document.xml.rels 717 90a5dcf8 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/settings.xml.rels 479 f075b44d redundant=0 [] unresolved=[] keep=[] foreign=0
@@ -48918,7 +48918,7 @@ LEG M7-merge-existing-odso-binds-r | ok () | reopens
 LEG M6-merge-remove | ok true | reopens
   PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/document.xml.rels 717 90a5dcf8 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/settings.xml.rels 157 f2fd5dfb redundant=0 [] unresolved=[] keep=[] foreign=0
@@ -48933,7 +48933,7 @@ LEG S1-sources-add | ok () | reopens
   PART /customXml/_rels/item1.xml.rels 299 03a0169e redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/item1.xml 808 128d8e8c redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/itemProps1.xml 179 d2721027 redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/document.xml.rels 860 1f30ba5b redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/document.xml 564 aa2cc3b6 redundant=0 [] unresolved=[] keep=[] foreign=0
@@ -48947,7 +48947,7 @@ LEG S2-sources-add-ns0 | ok () | reopens
   PART /customXml/_rels/item1.xml.rels 299 03a0169e redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/item1.xml 1001 f39970d7 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/itemProps1.xml 179 d2721027 redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/document.xml.rels 860 1f30ba5b redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/document.xml 564 aa2cc3b6 redundant=0 [] unresolved=[] keep=[] foreign=0
@@ -48961,7 +48961,7 @@ LEG S3-sources-replace | ok () | reopens
   PART /customXml/_rels/item1.xml.rels 299 03a0169e redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/item1.xml 647 60e8f556 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/itemProps1.xml 179 d2721027 redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/document.xml.rels 860 1f30ba5b redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/document.xml 564 aa2cc3b6 redundant=0 [] unresolved=[] keep=[] foreign=0
@@ -48975,7 +48975,7 @@ LEG S4-sources-replace-ns0 | ok () | reopens
   PART /customXml/_rels/item1.xml.rels 299 03a0169e redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/item1.xml 1174 a8cff055 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/itemProps1.xml 179 d2721027 redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/document.xml.rels 860 1f30ba5b redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/document.xml 564 aa2cc3b6 redundant=0 [] unresolved=[] keep=[] foreign=0
@@ -48989,7 +48989,7 @@ LEG S5-sources-remove | ok () | reopens
   PART /customXml/_rels/item1.xml.rels 299 03a0169e redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/item1.xml 454 40a1584d redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/itemProps1.xml 179 d2721027 redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/document.xml.rels 860 1f30ba5b redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/document.xml 564 aa2cc3b6 redundant=0 [] unresolved=[] keep=[] foreign=0
@@ -49003,7 +49003,7 @@ LEG O1-bibliography-options | ok () | reopens
   PART /customXml/_rels/item1.xml.rels 299 03a0169e redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/item1.xml 165 9b2445ce redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/itemProps1.xml 179 d2721027 redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/document.xml.rels 860 1f30ba5b redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/document.xml 564 aa2cc3b6 redundant=0 [] unresolved=[] keep=[] foreign=0
@@ -49014,7 +49014,7 @@ LEG O1-bibliography-options | ok () | reopens
 LEG O2-settings-variables-and-toggles | ok () | reopens
   PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/document.xml.rels 717 90a5dcf8 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/document.xml 564 aa2cc3b6 redundant=0 [] unresolved=[] keep=[] foreign=0
@@ -49025,7 +49025,7 @@ LEG O2-settings-variables-and-toggles | ok () | reopens
 LEG O3-settings-ns0-variables | ok () | reopens
   PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/document.xml.rels 717 90a5dcf8 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/document.xml 564 aa2cc3b6 redundant=0 [] unresolved=[] keep=[] foreign=0
@@ -49039,7 +49039,7 @@ LEG O4-custom-xml-store | ok "{00000000-0000-4000-8000-000000000000}" | reopens
   PART /customXml/_rels/item1.xml.rels 299 03a0169e redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/item1.xml 47 655360e5 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/itemProps1.xml 228 162c29ed redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/document.xml.rels 860 1f30ba5b redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/document.xml 564 aa2cc3b6 redundant=0 [] unresolved=[] keep=[] foreign=0
@@ -49053,7 +49053,7 @@ LEG BS0-bom-read | ok 1 | reopens
   PART /customXml/_rels/item1.xml.rels 299 03a0169e redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/item1.xml 519 13bdb425 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/itemProps1.xml 179 d2721027 redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/document.xml.rels 860 1f30ba5b redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/document.xml 564 aa2cc3b6 redundant=0 [] unresolved=[] keep=[] foreign=0
@@ -49067,7 +49067,7 @@ LEG BS1-bom-add-b | ok () | reopens
   PART /customXml/_rels/item1.xml.rels 299 03a0169e redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/item1.xml 873 f2539bfc redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/itemProps1.xml 179 d2721027 redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/document.xml.rels 860 1f30ba5b redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/document.xml 564 aa2cc3b6 redundant=0 [] unresolved=[] keep=[] foreign=0
@@ -49081,7 +49081,7 @@ LEG BS2-bom-add-ns0 | ok () | reopens
   PART /customXml/_rels/item1.xml.rels 299 03a0169e redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/item1.xml 1004 5ca265eb redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/itemProps1.xml 179 d2721027 redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/document.xml.rels 860 1f30ba5b redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/document.xml 564 aa2cc3b6 redundant=0 [] unresolved=[] keep=[] foreign=0
@@ -49095,7 +49095,7 @@ LEG BS3-bom-replace-ns0 | ok () | reopens
   PART /customXml/_rels/item1.xml.rels 299 03a0169e redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/item1.xml 867 81197881 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/itemProps1.xml 179 d2721027 redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/document.xml.rels 860 1f30ba5b redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/document.xml 564 aa2cc3b6 redundant=0 [] unresolved=[] keep=[] foreign=0
@@ -49109,7 +49109,7 @@ LEG BS4-bom-replace-b | ok () | reopens
   PART /customXml/_rels/item1.xml.rels 299 03a0169e redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/item1.xml 598 dcee8624 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/itemProps1.xml 179 d2721027 redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/document.xml.rels 860 1f30ba5b redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/document.xml 564 aa2cc3b6 redundant=0 [] unresolved=[] keep=[] foreign=0
@@ -49123,7 +49123,7 @@ LEG BS5-replace-b-no-mark | ok () | reopens
   PART /customXml/_rels/item1.xml.rels 299 03a0169e redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/item1.xml 595 473d2b21 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/itemProps1.xml 179 d2721027 redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/document.xml.rels 860 1f30ba5b redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/document.xml 564 aa2cc3b6 redundant=0 [] unresolved=[] keep=[] foreign=0
@@ -49137,7 +49137,7 @@ LEG BS6-bom-remove | ok () | reopens
   PART /customXml/_rels/item1.xml.rels 299 03a0169e redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/item1.xml 207 b257a48d redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/itemProps1.xml 179 d2721027 redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/document.xml.rels 860 1f30ba5b redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/document.xml 564 aa2cc3b6 redundant=0 [] unresolved=[] keep=[] foreign=0
@@ -49151,7 +49151,7 @@ LEG BS7-bom-options | ok () | reopens
   PART /customXml/_rels/item1.xml.rels 299 03a0169e redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/item1.xml 503 0653ef14 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/itemProps1.xml 179 d2721027 redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/document.xml.rels 860 1f30ba5b redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/document.xml 564 aa2cc3b6 redundant=0 [] unresolved=[] keep=[] foreign=0
@@ -49165,7 +49165,7 @@ LEG FB1-foreign-b-root-add | ok () | reopens
   PART /customXml/_rels/item1.xml.rels 299 03a0169e redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/item1.xml 1025 86e00428 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/itemProps1.xml 179 d2721027 redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/document.xml.rels 860 1f30ba5b redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/document.xml 564 aa2cc3b6 redundant=0 [] unresolved=[] keep=[] foreign=0
@@ -49179,7 +49179,7 @@ LEG FB2-foreign-b-root-replace | ok () | reopens
   PART /customXml/_rels/item1.xml.rels 299 03a0169e redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/item1.xml 888 19b7ac86 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/itemProps1.xml 179 d2721027 redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/document.xml.rels 860 1f30ba5b redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/document.xml 564 aa2cc3b6 redundant=0 [] unresolved=[] keep=[] foreign=0
@@ -49193,7 +49193,7 @@ LEG FB3-foreign-b-source-replace | ok () | reopens
   PART /customXml/_rels/item1.xml.rels 299 03a0169e redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/item1.xml 888 4e33b13c redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/itemProps1.xml 179 d2721027 redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/document.xml.rels 860 1f30ba5b redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/document.xml 564 aa2cc3b6 redundant=0 [] unresolved=[] keep=[] foreign=0
@@ -49207,7 +49207,7 @@ LEG DB1-default-namespace-add | ok () | reopens
   PART /customXml/_rels/item1.xml.rels 299 03a0169e redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/item1.xml 893 9050b976 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/itemProps1.xml 179 d2721027 redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/document.xml.rels 860 1f30ba5b redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/document.xml 564 aa2cc3b6 redundant=0 [] unresolved=[] keep=[] foreign=0
@@ -49221,7 +49221,7 @@ LEG DB2-default-namespace-replace | ok () | reopens
   PART /customXml/_rels/item1.xml.rels 299 03a0169e redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/item1.xml 788 47b6bca5 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/itemProps1.xml 179 d2721027 redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/document.xml.rels 860 1f30ba5b redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/document.xml 564 aa2cc3b6 redundant=0 [] unresolved=[] keep=[] foreign=0
@@ -49232,7 +49232,7 @@ LEG DB2-default-namespace-replace | ok () | reopens
 LEG FR1-foreign-r-root | ok () | reopens
   PART /[Content_Types].xml 1355 44dd32c2 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/document.xml.rels 717 90a5dcf8 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/settings.xml.rels 479 f075b44d redundant=0 [] unresolved=[] keep=[] foreign=0
@@ -49245,7 +49245,7 @@ LEG FR1-foreign-r-root | ok () | reopens
 LEG FW1-foreign-w-root | err OXML parsing error: invalid value: settings binds the reserved w prefix to a foreign namespace | reopens
   PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/document.xml.rels 717 90a5dcf8 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/document.xml 564 aa2cc3b6 redundant=0 [] unresolved=[] keep=[] foreign=0
@@ -49256,7 +49256,7 @@ LEG FW1-foreign-w-root | err OXML parsing error: invalid value: settings binds t
 LEG FW2-foreign-w-mailmerge-residual | ok () | reopens
   PART /[Content_Types].xml 1355 44dd32c2 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/document.xml.rels 717 90a5dcf8 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/settings.xml.rels 479 f075b44d redundant=0 [] unresolved=[] keep=[] foreign=0
@@ -49269,7 +49269,7 @@ LEG FW2-foreign-w-mailmerge-residual | ok () | reopens
 LEG FW3-foreign-w-r-odso | ok () | reopens
   PART /[Content_Types].xml 1355 44dd32c2 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/document.xml.rels 717 90a5dcf8 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/settings.xml.rels 479 f075b44d redundant=0 [] unresolved=[] keep=[] foreign=0
@@ -49282,7 +49282,7 @@ LEG FW3-foreign-w-r-odso | ok () | reopens
 LEG FV2-foreign-w-mailmerge-full-residual | ok () | reopens
   PART /[Content_Types].xml 1355 44dd32c2 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/document.xml.rels 717 90a5dcf8 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/settings.xml.rels 479 f075b44d redundant=0 [] unresolved=[] keep=[] foreign=0
@@ -49295,7 +49295,7 @@ LEG FV2-foreign-w-mailmerge-full-residual | ok () | reopens
 LEG BM1-bom-settings-w | ok () | reopens
   PART /[Content_Types].xml 1355 44dd32c2 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/document.xml.rels 717 90a5dcf8 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/settings.xml.rels 479 f075b44d redundant=0 [] unresolved=[] keep=[] foreign=0
@@ -49308,7 +49308,7 @@ LEG BM1-bom-settings-w | ok () | reopens
 LEG BM2-bom-settings-ns0 | ok () | reopens
   PART /[Content_Types].xml 1355 44dd32c2 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/document.xml.rels 717 90a5dcf8 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/settings.xml.rels 479 f075b44d redundant=0 [] unresolved=[] keep=[] foreign=0
@@ -49321,7 +49321,7 @@ LEG BM2-bom-settings-ns0 | ok () | reopens
 LEG BM3-bom-settings-odso | ok () | reopens
   PART /[Content_Types].xml 1355 44dd32c2 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/document.xml.rels 717 90a5dcf8 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/settings.xml.rels 479 f075b44d redundant=0 [] unresolved=[] keep=[] foreign=0
@@ -49334,7 +49334,7 @@ LEG BM3-bom-settings-odso | ok () | reopens
 LEG BM4-bom-settings-odso-binds-r | ok () | reopens
   PART /[Content_Types].xml 1355 44dd32c2 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/document.xml.rels 717 90a5dcf8 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/settings.xml.rels 479 f075b44d redundant=0 [] unresolved=[] keep=[] foreign=0
@@ -49350,7 +49350,7 @@ LEG MM1-mail-merge-output | ok | reopens
   PART /customXml/_rels/item1.xml.rels 299 03a0169e redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/item1.xml 252 b9e277e7 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/itemProps1.xml 247 49edf0bc redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/document.xml.rels 860 1f30ba5b redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/settings.xml.rels 301 33f90cc7 redundant=0 [] unresolved=[] keep=[] foreign=0

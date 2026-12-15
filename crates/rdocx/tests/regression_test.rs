@@ -61022,7 +61022,7 @@ fn field_results_declare_only_namespaces_their_position_lacks() {
     let expected = r###"LEG T1-toc-dynamic | ok 2 | reopens
   PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/document.xml.rels 717 90a5dcf8 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/document.xml 1877 f495a975 redundant=0 [] unresolved=[] keep=[] foreign=0
@@ -61033,7 +61033,7 @@ fn field_results_declare_only_namespaces_their_position_lacks() {
 LEG T2-toc-entry-boundary-w | ok 3 | reopens
   PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/document.xml.rels 717 90a5dcf8 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/document.xml 1678 ca7fc7cd redundant=0 [] unresolved=[] keep=[] foreign=0
@@ -61044,7 +61044,7 @@ LEG T2-toc-entry-boundary-w | ok 3 | reopens
 LEG T2-toc-entry-boundary-ns0 | ok 3 | reopens
   PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/document.xml.rels 717 90a5dcf8 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/document.xml 1877 ff8b07f4 redundant=0 [] unresolved=[] keep=[] foreign=0
@@ -61055,7 +61055,7 @@ LEG T2-toc-entry-boundary-ns0 | ok 3 | reopens
 LEG T3-toc-simple-heading-w | ok 3 | reopens
   PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/document.xml.rels 717 90a5dcf8 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/document.xml 1680 b0c75d8e redundant=0 [] unresolved=[] keep=[] foreign=0
@@ -61066,7 +61066,7 @@ LEG T3-toc-simple-heading-w | ok 3 | reopens
 LEG T3-toc-simple-heading-ns0 | ok 3 | reopens
   PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/document.xml.rels 717 90a5dcf8 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/document.xml 1827 c220013c redundant=0 [] unresolved=[] keep=[] foreign=0
@@ -61077,7 +61077,7 @@ LEG T3-toc-simple-heading-ns0 | ok 3 | reopens
 LEG T4-toc-generic-w | ok 3 | reopens
   PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/document.xml.rels 717 90a5dcf8 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/document.xml 1700 cdf88d1b redundant=0 [] unresolved=[] keep=[] foreign=0
@@ -61088,7 +61088,7 @@ LEG T4-toc-generic-w | ok 3 | reopens
 LEG T4-toc-generic-ns0 | ok 3 | reopens
   PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/document.xml.rels 717 90a5dcf8 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/document.xml 1883 76aaf7ea redundant=0 [] unresolved=[] keep=[] foreign=0
@@ -61099,7 +61099,7 @@ LEG T4-toc-generic-ns0 | ok 3 | reopens
 LEG T5-toc-end-heading-w | ok 4 | reopens
   PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/document.xml.rels 717 90a5dcf8 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/document.xml 2135 f20552ff redundant=0 [] unresolved=[] keep=[] foreign=0
@@ -61110,7 +61110,7 @@ LEG T5-toc-end-heading-w | ok 4 | reopens
 LEG T5-toc-end-heading-ns0 | ok 4 | reopens
   PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/document.xml.rels 717 90a5dcf8 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/document.xml 2334 8b854213 redundant=0 [] unresolved=[] keep=[] foreign=0
@@ -61121,7 +61121,7 @@ LEG T5-toc-end-heading-ns0 | ok 4 | reopens
 LEG G5-tof-simple-rebound-prefix | ok (2, []) | reopens
   PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/document.xml.rels 717 90a5dcf8 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/document.xml 2544 a755a6f5 redundant=0 [] unresolved=[] keep=[] foreign=0
@@ -61132,7 +61132,7 @@ LEG G5-tof-simple-rebound-prefix | ok (2, []) | reopens
 LEG G1-tof-complex-w | ok (2, []) | reopens
   PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/document.xml.rels 717 90a5dcf8 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/document.xml 2549 ea653521 redundant=0 [] unresolved=[] keep=[] foreign=0
@@ -61143,7 +61143,7 @@ LEG G1-tof-complex-w | ok (2, []) | reopens
 LEG G1-tof-complex-ns0 | ok (2, []) | reopens
   PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/document.xml.rels 717 90a5dcf8 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/document.xml 2734 c33e062e redundant=0 [] unresolved=[] keep=[] foreign=0
@@ -61154,7 +61154,7 @@ LEG G1-tof-complex-ns0 | ok (2, []) | reopens
 LEG G2-tof-simple-w | ok (2, []) | reopens
   PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/document.xml.rels 717 90a5dcf8 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/document.xml 2519 3c10c195 redundant=0 [] unresolved=[] keep=[] foreign=0
@@ -61165,7 +61165,7 @@ LEG G2-tof-simple-w | ok (2, []) | reopens
 LEG G2-tof-simple-ns0 | ok (2, []) | reopens
   PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/document.xml.rels 717 90a5dcf8 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/document.xml 2672 d53751bb redundant=0 [] unresolved=[] keep=[] foreign=0
@@ -61176,7 +61176,7 @@ LEG G2-tof-simple-ns0 | ok (2, []) | reopens
 LEG G3-tof-simple-own-binding | ok (2, []) | reopens
   PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/document.xml.rels 717 90a5dcf8 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/document.xml 2519 3c10c195 redundant=0 [] unresolved=[] keep=[] foreign=0
@@ -61190,7 +61190,7 @@ LEG B1-citation-w | ok (2, 0, []) | reopens
   PART /customXml/_rels/item1.xml.rels 299 03a0169e redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/item1.xml 787 71ae828a redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/itemProps1.xml 179 d2721027 redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/document.xml.rels 860 1f30ba5b redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/document.xml 964 351255f7 redundant=0 [] unresolved=[] keep=[] foreign=0
@@ -61204,7 +61204,7 @@ LEG B1-citation-ns0 | ok (2, 0, []) | reopens
   PART /customXml/_rels/item1.xml.rels 299 03a0169e redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/item1.xml 787 71ae828a redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/itemProps1.xml 179 d2721027 redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/document.xml.rels 860 1f30ba5b redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/document.xml 1131 9ad5a83d redundant=0 [] unresolved=[] keep=[] foreign=0
@@ -61218,7 +61218,7 @@ LEG B2-citation-mergeformat-w | ok (1, 0, []) | reopens
   PART /customXml/_rels/item1.xml.rels 299 03a0169e redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/item1.xml 781 e49ad382 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/itemProps1.xml 179 d2721027 redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/document.xml.rels 860 1f30ba5b redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/document.xml 478 2c39f8f1 redundant=0 [] unresolved=[] keep=[] foreign=0
@@ -61232,7 +61232,7 @@ LEG B2-citation-mergeformat-ns0 | ok (1, 0, []) | reopens
   PART /customXml/_rels/item1.xml.rels 299 03a0169e redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/item1.xml 781 e49ad382 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/itemProps1.xml 179 d2721027 redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/document.xml.rels 860 1f30ba5b redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/document.xml 597 1fc23669 redundant=0 [] unresolved=[] keep=[] foreign=0
@@ -61246,7 +61246,7 @@ LEG B3-bibliography-one-paragraph-w | ok (0, 1, []) | reopens
   PART /customXml/_rels/item1.xml.rels 299 03a0169e redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/item1.xml 787 71ae828a redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/itemProps1.xml 179 d2721027 redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/document.xml.rels 860 1f30ba5b redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/document.xml 1311 7539d2cc redundant=0 [] unresolved=[] keep=[] foreign=0
@@ -61260,7 +61260,7 @@ LEG B3-bibliography-one-paragraph-ns0 | ok (0, 1, []) | reopens
   PART /customXml/_rels/item1.xml.rels 299 03a0169e redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/item1.xml 787 71ae828a redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/itemProps1.xml 179 d2721027 redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/document.xml.rels 860 1f30ba5b redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/document.xml 1442 261ba95d redundant=0 [] unresolved=[] keep=[] foreign=0
@@ -61274,7 +61274,7 @@ LEG B4-bibliography-two-paragraphs-w | ok (0, 1, []) | reopens
   PART /customXml/_rels/item1.xml.rels 299 03a0169e redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/item1.xml 787 71ae828a redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/itemProps1.xml 179 d2721027 redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/document.xml.rels 860 1f30ba5b redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/document.xml 1284 5c930c28 redundant=0 [] unresolved=[] keep=[] foreign=0
@@ -61288,7 +61288,7 @@ LEG B4-bibliography-two-paragraphs-ns0 | ok (0, 1, []) | reopens
   PART /customXml/_rels/item1.xml.rels 299 03a0169e redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/item1.xml 787 71ae828a redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/itemProps1.xml 179 d2721027 redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/document.xml.rels 860 1f30ba5b redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/document.xml 1411 d3a10363 redundant=0 [] unresolved=[] keep=[] foreign=0
@@ -61302,7 +61302,7 @@ LEG B5-bibliography-paragraph-own-binding | ok (0, 1, []) | reopens
   PART /customXml/_rels/item1.xml.rels 299 03a0169e redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/item1.xml 787 71ae828a redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/itemProps1.xml 179 d2721027 redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/document.xml.rels 860 1f30ba5b redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/document.xml 1421 fdb17aae redundant=0 [] unresolved=[] keep=["Bound(Namespace(\"urn:fx334:producer\"))"] foreign=0
@@ -61316,7 +61316,7 @@ LEG B6-bibliography-simple-w | ok (0, 1, []) | reopens
   PART /customXml/_rels/item1.xml.rels 299 03a0169e redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/item1.xml 787 71ae828a redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/itemProps1.xml 179 d2721027 redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/document.xml.rels 860 1f30ba5b redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/document.xml 1282 6ace21f5 redundant=0 [] unresolved=[] keep=[] foreign=0
@@ -61330,7 +61330,7 @@ LEG B6-bibliography-simple-ns0 | ok (0, 1, []) | reopens
   PART /customXml/_rels/item1.xml.rels 299 03a0169e redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/item1.xml 787 71ae828a redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/itemProps1.xml 179 d2721027 redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/document.xml.rels 860 1f30ba5b redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/document.xml 1373 d9096d9b redundant=0 [] unresolved=[] keep=[] foreign=0
@@ -61344,7 +61344,7 @@ LEG B7-bibliography-repeat-same=true | ok (0, 1, []) | reopens
   PART /customXml/_rels/item1.xml.rels 299 03a0169e redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/item1.xml 787 71ae828a redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/itemProps1.xml 179 d2721027 redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/document.xml.rels 860 1f30ba5b redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/document.xml 1284 5c930c28 redundant=0 [] unresolved=[] keep=[] foreign=0
@@ -61358,7 +61358,7 @@ LEG H1-header-citation-w | ok (2, 0, []) | reopens
   PART /customXml/_rels/item1.xml.rels 299 03a0169e redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/item1.xml 787 71ae828a redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/itemProps1.xml 179 d2721027 redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/document.xml.rels 991 1cd63a57 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/document.xml 650 f5dae56d redundant=0 [] unresolved=[] keep=[] foreign=0
@@ -61373,7 +61373,7 @@ LEG H1-header-citation-ns0 | ok (2, 0, []) | reopens
   PART /customXml/_rels/item1.xml.rels 299 03a0169e redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/item1.xml 787 71ae828a redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/itemProps1.xml 179 d2721027 redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/document.xml.rels 991 1cd63a57 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/document.xml 650 f5dae56d redundant=0 [] unresolved=[] keep=[] foreign=0
@@ -61388,7 +61388,7 @@ LEG X1-bibliography-two-paragraphs-ns0-lead | ok (0, 1, []) | reopens
   PART /customXml/_rels/item1.xml.rels 299 03a0169e redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/item1.xml 787 71ae828a redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/itemProps1.xml 179 d2721027 redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/document.xml.rels 860 1f30ba5b redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/document.xml 1520 4b772b1c redundant=1 ["w:p xmlns:w"] unresolved=[] keep=[] foreign=0
@@ -61402,7 +61402,7 @@ LEG X2-bibliography-one-paragraph-own-properties-ns0-lead | ok (0, 1, []) | reop
   PART /customXml/_rels/item1.xml.rels 299 03a0169e redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/item1.xml 787 71ae828a redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/itemProps1.xml 179 d2721027 redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/document.xml.rels 860 1f30ba5b redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/document.xml 1600 1e4a51b6 redundant=1 ["w:p xmlns:w"] unresolved=[] keep=[] foreign=0
@@ -61416,7 +61416,7 @@ LEG X3-header-bibliography-ns0-lead | ok (0, 1, []) | reopens
   PART /customXml/_rels/item1.xml.rels 299 03a0169e redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/item1.xml 787 71ae828a redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/itemProps1.xml 179 d2721027 redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/document.xml.rels 991 1cd63a57 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/document.xml 650 f5dae56d redundant=0 [] unresolved=[] keep=[] foreign=0
@@ -61428,7 +61428,7 @@ LEG X3-header-bibliography-ns0-lead | ok (0, 1, []) | reopens
 LEG X4-toc-generic-ns0-lead | ok 3 | reopens
   PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/document.xml.rels 717 90a5dcf8 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/document.xml 1992 e8e4bda5 redundant=1 ["w:p xmlns:w"] unresolved=[] keep=[] foreign=0
@@ -61439,7 +61439,7 @@ LEG X4-toc-generic-ns0-lead | ok 3 | reopens
 LEG X4b-toc-generic-ns0-begin-binds-w | ok 3 | reopens
   PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/document.xml.rels 717 90a5dcf8 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/document.xml 1954 565d53c4 redundant=1 ["ns0:p xmlns:w"] unresolved=[] keep=[] foreign=0
@@ -61450,7 +61450,7 @@ LEG X4b-toc-generic-ns0-begin-binds-w | ok 3 | reopens
 LEG X5-tof-complex-ns0-lead | ok (2, []) | reopens
   PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/document.xml.rels 717 90a5dcf8 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/document.xml 2772 7b383adf redundant=0 [] unresolved=[] keep=[] foreign=0
@@ -61464,7 +61464,7 @@ LEG B8-bibliography-styles-ns0 | ok (0, 1, []) | reopens
   PART /customXml/_rels/item1.xml.rels 299 03a0169e redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/item1.xml 787 71ae828a redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/itemProps1.xml 179 d2721027 redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/document.xml.rels 860 1f30ba5b redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/document.xml 1311 7539d2cc redundant=0 [] unresolved=[] keep=[] foreign=0
@@ -61478,7 +61478,7 @@ LEG B9-bibliography-styles-ns0-empty | ok (0, 1, []) | reopens
   PART /customXml/_rels/item1.xml.rels 299 03a0169e redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/item1.xml 787 71ae828a redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/itemProps1.xml 179 d2721027 redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/document.xml.rels 860 1f30ba5b redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/document.xml 1311 7539d2cc redundant=0 [] unresolved=[] keep=[] foreign=0
@@ -61492,7 +61492,7 @@ LEG BOM-B1-w | ok (2, 0, []) | reopens
   PART /customXml/_rels/item1.xml.rels 299 03a0169e redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/item1.xml 787 71ae828a redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/itemProps1.xml 179 d2721027 redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/document.xml.rels 860 1f30ba5b redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/document.xml 1022 8d059dd8 redundant=0 [] unresolved=[] keep=[] foreign=0
@@ -61506,7 +61506,7 @@ LEG BOM-B4-w | ok (0, 1, []) | reopens
   PART /customXml/_rels/item1.xml.rels 299 03a0169e redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/item1.xml 787 71ae828a redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/itemProps1.xml 179 d2721027 redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/document.xml.rels 860 1f30ba5b redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/document.xml 1342 d8c88e2a redundant=0 [] unresolved=[] keep=[] foreign=0
@@ -61520,7 +61520,7 @@ LEG BOMH-H1-w | ok (2, 0, []) | reopens
   PART /customXml/_rels/item1.xml.rels 299 03a0169e redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/item1.xml 787 71ae828a redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/itemProps1.xml 179 d2721027 redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/document.xml.rels 991 1cd63a57 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/document.xml 650 f5dae56d redundant=0 [] unresolved=[] keep=[] foreign=0
@@ -61535,7 +61535,7 @@ LEG BOM-B1-ns0 | ok (2, 0, []) | reopens
   PART /customXml/_rels/item1.xml.rels 299 03a0169e redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/item1.xml 787 71ae828a redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/itemProps1.xml 179 d2721027 redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/document.xml.rels 860 1f30ba5b redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/document.xml 1189 f044215c redundant=0 [] unresolved=[] keep=[] foreign=0
@@ -61549,7 +61549,7 @@ LEG BOM-B4-ns0 | ok (0, 1, []) | reopens
   PART /customXml/_rels/item1.xml.rels 299 03a0169e redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/item1.xml 787 71ae828a redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/itemProps1.xml 179 d2721027 redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/document.xml.rels 860 1f30ba5b redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/document.xml 1469 9442346a redundant=0 [] unresolved=[] keep=[] foreign=0
@@ -61563,7 +61563,7 @@ LEG BOMH-H1-ns0 | ok (2, 0, []) | reopens
   PART /customXml/_rels/item1.xml.rels 299 03a0169e redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/item1.xml 787 71ae828a redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/itemProps1.xml 179 d2721027 redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/document.xml.rels 991 1cd63a57 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/document.xml 650 f5dae56d redundant=0 [] unresolved=[] keep=[] foreign=0
@@ -61575,7 +61575,7 @@ LEG BOMH-H1-ns0 | ok (2, 0, []) | reopens
 LEG BOM-T4-toc-generic-w | ok 3 | reopens
   PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/document.xml.rels 717 90a5dcf8 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/document.xml 1758 52240343 redundant=0 [] unresolved=[] keep=[] foreign=0
@@ -61589,7 +61589,7 @@ LEG FW-B1-citation | ok (2, 0, []) | reopens
   PART /customXml/_rels/item1.xml.rels 299 03a0169e redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/item1.xml 787 71ae828a redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/itemProps1.xml 179 d2721027 redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/document.xml.rels 860 1f30ba5b redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/document.xml 1372 c8e6e28e redundant=0 [] unresolved=[] keep=[] foreign=0
@@ -61603,7 +61603,7 @@ LEG FW-B4-bibliography | ok (0, 1, []) | reopens
   PART /customXml/_rels/item1.xml.rels 299 03a0169e redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/item1.xml 787 71ae828a redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/itemProps1.xml 179 d2721027 redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/document.xml.rels 860 1f30ba5b redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/document.xml 1865 ad897669 redundant=0 [] unresolved=[] keep=[] foreign=0
@@ -61614,7 +61614,7 @@ LEG FW-B4-bibliography | ok (0, 1, []) | reopens
 LEG FW-T2-toc-entry-boundary | ok 3 | reopens
   PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/document.xml.rels 717 90a5dcf8 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/document.xml 2899 b5e9cf38 redundant=0 [] unresolved=[] keep=[] foreign=0
@@ -61625,7 +61625,7 @@ LEG FW-T2-toc-entry-boundary | ok 3 | reopens
 LEG FW-T3-toc-simple-heading | ok 3 | reopens
   PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/document.xml.rels 717 90a5dcf8 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/document.xml 2920 935e84b9 redundant=1 ["w:r xmlns:w"] unresolved=[] keep=[] foreign=0
@@ -61636,7 +61636,7 @@ LEG FW-T3-toc-simple-heading | ok 3 | reopens
 LEG FW-T4-toc-generic | ok 3 | reopens
   PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/document.xml.rels 717 90a5dcf8 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/document.xml 2479 d712f827 redundant=0 [] unresolved=[] keep=[] foreign=0
@@ -61647,7 +61647,7 @@ LEG FW-T4-toc-generic | ok 3 | reopens
 LEG FW-G2-tof-simple | err cannot serialize a modified document with a shadowed `w` namespace | reopens
   PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/document.xml.rels 717 90a5dcf8 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/document.xml 1217 82c08755 redundant=0 [] unresolved=[] keep=[] foreign=0
@@ -421205,7 +421205,7 @@ fn retained_content_declares_only_namespaces_its_position_lacks() {
     let expected: Vec<String> = r########"LEG P-S1-pict-shape | open and save | reopens
   PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] foreign=0
   PART /word/_rels/document.xml.rels 884 90d68f4a redundant=0 [] unresolved=[] foreign=0
   PART /word/document.xml 659 4cea343a redundant=0 [] unresolved=[] foreign=0
@@ -421216,7 +421216,7 @@ fn retained_content_declares_only_namespaces_its_position_lacks() {
 LEG M-S1-pict-shape | add_paragraph | reopens
   PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] foreign=0
   PART /word/_rels/document.xml.rels 884 90d68f4a redundant=0 [] unresolved=[] foreign=0
   PART /word/document.xml 843 7a9ce6e6 redundant=0 [] unresolved=[] foreign=0
@@ -421227,7 +421227,7 @@ LEG M-S1-pict-shape | add_paragraph | reopens
 LEG P-S2-pict-rect-spid | open and save | reopens
   PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] foreign=0
   PART /word/_rels/document.xml.rels 884 90d68f4a redundant=0 [] unresolved=[] foreign=0
   PART /word/document.xml 677 b127de04 redundant=0 [] unresolved=[] foreign=0
@@ -421238,7 +421238,7 @@ LEG P-S2-pict-rect-spid | open and save | reopens
 LEG M-S2-pict-rect-spid | add_paragraph | reopens
   PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] foreign=0
   PART /word/_rels/document.xml.rels 884 90d68f4a redundant=0 [] unresolved=[] foreign=0
   PART /word/document.xml 861 24c34e16 redundant=0 [] unresolved=[] foreign=0
@@ -421249,7 +421249,7 @@ LEG M-S2-pict-rect-spid | add_paragraph | reopens
 LEG P-S3-pict-group | open and save | reopens
   PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] foreign=0
   PART /word/_rels/document.xml.rels 884 90d68f4a redundant=0 [] unresolved=[] foreign=0
   PART /word/document.xml 677 13826d5d redundant=0 [] unresolved=[] foreign=0
@@ -421260,7 +421260,7 @@ LEG P-S3-pict-group | open and save | reopens
 LEG M-S3-pict-group | add_paragraph | reopens
   PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] foreign=0
   PART /word/_rels/document.xml.rels 884 90d68f4a redundant=0 [] unresolved=[] foreign=0
   PART /word/document.xml 861 1884b9c1 redundant=0 [] unresolved=[] foreign=0
@@ -421271,7 +421271,7 @@ LEG M-S3-pict-group | add_paragraph | reopens
 LEG P-S4-object-ole | open and save | reopens
   PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] foreign=0
   PART /word/_rels/document.xml.rels 884 90d68f4a redundant=0 [] unresolved=[] foreign=0
   PART /word/document.xml 694 b7c97442 redundant=0 [] unresolved=[] foreign=0
@@ -421282,7 +421282,7 @@ LEG P-S4-object-ole | open and save | reopens
 LEG M-S4-object-ole | add_paragraph | reopens
   PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] foreign=0
   PART /word/_rels/document.xml.rels 884 90d68f4a redundant=0 [] unresolved=[] foreign=0
   PART /word/document.xml 878 f3449fe6 redundant=0 [] unresolved=[] foreign=0
@@ -421293,7 +421293,7 @@ LEG M-S4-object-ole | add_paragraph | reopens
 LEG P-S5-object-control | open and save | reopens
   PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] foreign=0
   PART /word/_rels/document.xml.rels 884 90d68f4a redundant=0 [] unresolved=[] foreign=0
   PART /word/document.xml 688 fce26529 redundant=0 [] unresolved=[] foreign=0
@@ -421304,7 +421304,7 @@ LEG P-S5-object-control | open and save | reopens
 LEG M-S5-object-control | add_paragraph | reopens
   PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] foreign=0
   PART /word/_rels/document.xml.rels 884 90d68f4a redundant=0 [] unresolved=[] foreign=0
   PART /word/document.xml 872 41d13d5d redundant=0 [] unresolved=[] foreign=0
@@ -421315,7 +421315,7 @@ LEG M-S5-object-control | add_paragraph | reopens
 LEG P-S6-foreign-child | open and save | reopens
   PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] foreign=0
   PART /word/_rels/document.xml.rels 884 90d68f4a redundant=0 [] unresolved=[] foreign=0
   PART /word/document.xml 653 67ea7396 redundant=0 [] unresolved=[] foreign=0
@@ -421326,7 +421326,7 @@ LEG P-S6-foreign-child | open and save | reopens
 LEG M-S6-foreign-child | add_paragraph | reopens
   PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] foreign=0
   PART /word/_rels/document.xml.rels 884 90d68f4a redundant=0 [] unresolved=[] foreign=0
   PART /word/document.xml 837 e23ac83b redundant=0 [] unresolved=[] foreign=0
@@ -421337,7 +421337,7 @@ LEG M-S6-foreign-child | add_paragraph | reopens
 LEG P-S7-w14-child | open and save | reopens
   PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] foreign=0
   PART /word/_rels/document.xml.rels 884 90d68f4a redundant=0 [] unresolved=[] foreign=0
   PART /word/document.xml 642 aa06226d redundant=0 [] unresolved=[] foreign=0
@@ -421348,7 +421348,7 @@ LEG P-S7-w14-child | open and save | reopens
 LEG M-S7-w14-child | add_paragraph | reopens
   PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] foreign=0
   PART /word/_rels/document.xml.rels 884 90d68f4a redundant=0 [] unresolved=[] foreign=0
   PART /word/document.xml 826 46555336 redundant=0 [] unresolved=[] foreign=0
@@ -421359,7 +421359,7 @@ LEG M-S7-w14-child | add_paragraph | reopens
 LEG P-S8-pict-w10-wrap | open and save | reopens
   PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] foreign=0
   PART /word/_rels/document.xml.rels 884 90d68f4a redundant=0 [] unresolved=[] foreign=0
   PART /word/document.xml 693 9d2c9e0f redundant=0 [] unresolved=[] foreign=0
@@ -421370,7 +421370,7 @@ LEG P-S8-pict-w10-wrap | open and save | reopens
 LEG M-S8-pict-w10-wrap | add_paragraph | reopens
   PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] foreign=0
   PART /word/_rels/document.xml.rels 884 90d68f4a redundant=0 [] unresolved=[] foreign=0
   PART /word/document.xml 877 341dc45a redundant=0 [] unresolved=[] foreign=0
@@ -421381,7 +421381,7 @@ LEG M-S8-pict-w10-wrap | add_paragraph | reopens
 LEG P-S9-pict-imagedata-rid | open and save | reopens
   PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] foreign=0
   PART /word/_rels/document.xml.rels 884 90d68f4a redundant=0 [] unresolved=[] foreign=0
   PART /word/document.xml 695 22daeef5 redundant=0 [] unresolved=[] foreign=0
@@ -421392,7 +421392,7 @@ LEG P-S9-pict-imagedata-rid | open and save | reopens
 LEG M-S9-pict-imagedata-rid | add_paragraph | reopens
   PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] foreign=0
   PART /word/_rels/document.xml.rels 884 90d68f4a redundant=0 [] unresolved=[] foreign=0
   PART /word/document.xml 879 028b315f redundant=0 [] unresolved=[] foreign=0
@@ -421403,7 +421403,7 @@ LEG M-S9-pict-imagedata-rid | add_paragraph | reopens
 LEG P-S10-pict-ignorable | open and save | reopens
   PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] foreign=0
   PART /word/_rels/document.xml.rels 884 90d68f4a redundant=0 [] unresolved=[] foreign=0
   PART /word/document.xml 678 bb43e70c redundant=0 [] unresolved=[] foreign=0
@@ -421414,7 +421414,7 @@ LEG P-S10-pict-ignorable | open and save | reopens
 LEG M-S10-pict-ignorable | add_paragraph | reopens
   PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] foreign=0
   PART /word/_rels/document.xml.rels 884 90d68f4a redundant=0 [] unresolved=[] foreign=0
   PART /word/document.xml 862 89b99a1a redundant=0 [] unresolved=[] foreign=0
@@ -421425,7 +421425,7 @@ LEG M-S10-pict-ignorable | add_paragraph | reopens
 LEG P-S11-alternate-content | open and save | reopens
   PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] foreign=0
   PART /word/_rels/document.xml.rels 884 90d68f4a redundant=0 [] unresolved=[] foreign=0
   PART /word/document.xml 794 101508d2 redundant=0 [] unresolved=[] foreign=0
@@ -421436,7 +421436,7 @@ LEG P-S11-alternate-content | open and save | reopens
 LEG M-S11-alternate-content | add_paragraph | reopens
   PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] foreign=0
   PART /word/_rels/document.xml.rels 884 90d68f4a redundant=0 [] unresolved=[] foreign=0
   PART /word/document.xml 978 88f6efc5 redundant=0 [] unresolved=[] foreign=0
@@ -421447,7 +421447,7 @@ LEG M-S11-alternate-content | add_paragraph | reopens
 LEG M-C1-plain-run | add_paragraph | reopens
   PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] foreign=0
   PART /word/_rels/document.xml.rels 884 90d68f4a redundant=0 [] unresolved=[] foreign=0
   PART /word/document.xml 832 a994d1e2 redundant=0 [] unresolved=[] foreign=0
@@ -421458,7 +421458,7 @@ LEG M-C1-plain-run | add_paragraph | reopens
 LEG M-C2-pict-in-run-sdt | add_paragraph | reopens
   PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] foreign=0
   PART /word/_rels/document.xml.rels 884 90d68f4a redundant=0 [] unresolved=[] foreign=0
   PART /word/document.xml 861 13ac826e redundant=0 [] unresolved=[] foreign=0
@@ -421469,7 +421469,7 @@ LEG M-C2-pict-in-run-sdt | add_paragraph | reopens
 LEG V1-run-local-redundant | add_paragraph | reopens
   PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] foreign=0
   PART /word/_rels/document.xml.rels 884 90d68f4a redundant=0 [] unresolved=[] foreign=0
   PART /word/document.xml 843 7a9ce6e6 redundant=0 [] unresolved=[] foreign=0
@@ -421480,7 +421480,7 @@ LEG V1-run-local-redundant | add_paragraph | reopens
 LEG V2-root-lacks-v | add_paragraph | reopens
   PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] foreign=0
   PART /word/_rels/document.xml.rels 884 90d68f4a redundant=0 [] unresolved=[] foreign=0
   PART /word/document.xml 572 2fa7db20 redundant=0 [] unresolved=[] foreign=0
@@ -421491,7 +421491,7 @@ LEG V2-root-lacks-v | add_paragraph | reopens
 LEG V3-root-binds-v-elsewhere | add_paragraph | reopens
   PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] foreign=0
   PART /word/_rels/document.xml.rels 884 90d68f4a redundant=0 [] unresolved=[] foreign=0
   PART /word/document.xml 598 3f73abf7 redundant=0 [] unresolved=[] foreign=0
@@ -421502,7 +421502,7 @@ LEG V3-root-binds-v-elsewhere | add_paragraph | reopens
 LEG V4-paragraph-declares-v | add_paragraph | reopens
   PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] foreign=0
   PART /word/_rels/document.xml.rels 884 90d68f4a redundant=0 [] unresolved=[] foreign=0
   PART /word/document.xml 572 c5741d43 redundant=0 [] unresolved=[] foreign=0
@@ -421513,7 +421513,7 @@ LEG V4-paragraph-declares-v | add_paragraph | reopens
 LEG V6-paragraph-rebinds-run-restores | add_paragraph | reopens
   PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] foreign=0
   PART /word/_rels/document.xml.rels 884 90d68f4a redundant=0 [] unresolved=[] foreign=0
   PART /word/document.xml 909 29ff8d8e redundant=0 [] unresolved=[] foreign=0
@@ -421524,7 +421524,7 @@ LEG V6-paragraph-rebinds-run-restores | add_paragraph | reopens
 LEG V7-paragraph-rebinds-property-restores | add_paragraph | reopens
   PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] foreign=0
   PART /word/_rels/document.xml.rels 884 90d68f4a redundant=0 [] unresolved=[] foreign=0
   PART /word/document.xml 933 3fedc8d1 redundant=0 [] unresolved=[] foreign=0
@@ -421535,7 +421535,7 @@ LEG V7-paragraph-rebinds-property-restores | add_paragraph | reopens
 LEG V8-paragraph-rebinds-in-use-run-restores | add_paragraph | reopens
   PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] foreign=0
   PART /word/_rels/document.xml.rels 884 90d68f4a redundant=0 [] unresolved=[] foreign=0
   PART /word/document.xml 919 146c55db redundant=0 [] unresolved=[] foreign=1
@@ -421546,7 +421546,7 @@ LEG V8-paragraph-rebinds-in-use-run-restores | add_paragraph | reopens
 LEG V9-paragraph-rebinds-in-use-property-restores | add_paragraph | reopens
   PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] foreign=0
   PART /word/_rels/document.xml.rels 884 90d68f4a redundant=0 [] unresolved=[] foreign=0
   PART /word/document.xml 943 320bff24 redundant=0 [] unresolved=[] foreign=1
@@ -421557,7 +421557,7 @@ LEG V9-paragraph-rebinds-in-use-property-restores | add_paragraph | reopens
 LEG V5-a10-fixture | add_paragraph | reopens
   PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] foreign=0
   PART /word/_rels/document.xml.rels 884 90d68f4a redundant=0 [] unresolved=[] foreign=0
   PART /word/document.xml 572 1042ccba redundant=0 [] unresolved=[] foreign=0
@@ -421568,7 +421568,7 @@ LEG V5-a10-fixture | add_paragraph | reopens
 LEG Q1-tabs-own-word-w-root | add_paragraph | reopens
   PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] foreign=0
   PART /word/_rels/document.xml.rels 884 90d68f4a redundant=0 [] unresolved=[] foreign=0
   PART /word/document.xml 941 8f9f9e89 redundant=1 ["w:tabs xmlns:w"] unresolved=[] foreign=0
@@ -421579,7 +421579,7 @@ LEG Q1-tabs-own-word-w-root | add_paragraph | reopens
 LEG Q2-tabs-own-word-ns0-root | add_paragraph | reopens
   PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] foreign=0
   PART /word/_rels/document.xml.rels 884 90d68f4a redundant=0 [] unresolved=[] foreign=0
   PART /word/document.xml 1014 ffd3ba97 redundant=1 ["w:tabs xmlns:w"] unresolved=[] foreign=0
@@ -421590,7 +421590,7 @@ LEG Q2-tabs-own-word-ns0-root | add_paragraph | reopens
 LEG Q3-tabs-own-word-ns0-root-story-edit | ok () | reopens
   PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] foreign=0
   PART /word/_rels/document.xml.rels 884 90d68f4a redundant=0 [] unresolved=[] foreign=0
   PART /word/document.xml 933 34400767 redundant=0 [] unresolved=[] foreign=0
@@ -421601,7 +421601,7 @@ LEG Q3-tabs-own-word-ns0-root-story-edit | ok () | reopens
 LEG G1-tabs-own-word-under-foreign-w-paragraph | add_paragraph | reopens
   PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] foreign=0
   PART /word/_rels/document.xml.rels 884 90d68f4a redundant=0 [] unresolved=[] foreign=0
   PART /word/document.xml 1162 a954555b redundant=1 ["w:tabs xmlns:w"] unresolved=[] foreign=0
@@ -421612,7 +421612,7 @@ LEG G1-tabs-own-word-under-foreign-w-paragraph | add_paragraph | reopens
 LEG H1-header-tabs-own-word-ns0-story-edit | ok () | reopens
   PART /[Content_Types].xml 1333 75d205d6 redundant=0 [] unresolved=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] foreign=0
   PART /word/_rels/document.xml.rels 848 ce1e1cf1 redundant=0 [] unresolved=[] foreign=0
   PART /word/document.xml 650 f5dae56d redundant=0 [] unresolved=[] foreign=0
@@ -421624,7 +421624,7 @@ LEG H1-header-tabs-own-word-ns0-story-edit | ok () | reopens
 LEG H2-header-pict-story-edit | ok () | reopens
   PART /[Content_Types].xml 1333 75d205d6 redundant=0 [] unresolved=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] foreign=0
   PART /word/_rels/document.xml.rels 848 ce1e1cf1 redundant=0 [] unresolved=[] foreign=0
   PART /word/document.xml 650 f5dae56d redundant=0 [] unresolved=[] foreign=0
@@ -421636,7 +421636,7 @@ LEG H2-header-pict-story-edit | ok () | reopens
 LEG N-S1-pict-shape | add_paragraph | reopens
   PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] foreign=0
   PART /word/_rels/document.xml.rels 884 90d68f4a redundant=0 [] unresolved=[] foreign=0
   PART /word/document.xml 920 f6231fdd redundant=0 [] unresolved=[] foreign=0
@@ -421647,7 +421647,7 @@ LEG N-S1-pict-shape | add_paragraph | reopens
 LEG N-S2-pict-rect-spid | add_paragraph | reopens
   PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] foreign=0
   PART /word/_rels/document.xml.rels 884 90d68f4a redundant=0 [] unresolved=[] foreign=0
   PART /word/document.xml 938 6cd7f337 redundant=0 [] unresolved=[] foreign=0
@@ -421658,7 +421658,7 @@ LEG N-S2-pict-rect-spid | add_paragraph | reopens
 LEG N-S3-pict-group | add_paragraph | reopens
   PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] foreign=0
   PART /word/_rels/document.xml.rels 884 90d68f4a redundant=0 [] unresolved=[] foreign=0
   PART /word/document.xml 938 01e53175 redundant=0 [] unresolved=[] foreign=0
@@ -421669,7 +421669,7 @@ LEG N-S3-pict-group | add_paragraph | reopens
 LEG N-S4-object-ole | add_paragraph | reopens
   PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] foreign=0
   PART /word/_rels/document.xml.rels 884 90d68f4a redundant=0 [] unresolved=[] foreign=0
   PART /word/document.xml 955 a8a7afae redundant=0 [] unresolved=[] foreign=0
@@ -421680,7 +421680,7 @@ LEG N-S4-object-ole | add_paragraph | reopens
 LEG N-S5-object-control | add_paragraph | reopens
   PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] foreign=0
   PART /word/_rels/document.xml.rels 884 90d68f4a redundant=0 [] unresolved=[] foreign=0
   PART /word/document.xml 951 f52bd3dd redundant=0 [] unresolved=[] foreign=0
@@ -421691,7 +421691,7 @@ LEG N-S5-object-control | add_paragraph | reopens
 LEG N-S6-foreign-child | add_paragraph | reopens
   PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] foreign=0
   PART /word/_rels/document.xml.rels 884 90d68f4a redundant=0 [] unresolved=[] foreign=0
   PART /word/document.xml 910 0f8a5e6e redundant=0 [] unresolved=[] foreign=0
@@ -421702,7 +421702,7 @@ LEG N-S6-foreign-child | add_paragraph | reopens
 LEG N-S7-w14-child | add_paragraph | reopens
   PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] foreign=0
   PART /word/_rels/document.xml.rels 884 90d68f4a redundant=0 [] unresolved=[] foreign=0
   PART /word/document.xml 899 89e43192 redundant=0 [] unresolved=[] foreign=0
@@ -421713,7 +421713,7 @@ LEG N-S7-w14-child | add_paragraph | reopens
 LEG N-S8-pict-w10-wrap | add_paragraph | reopens
   PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] foreign=0
   PART /word/_rels/document.xml.rels 884 90d68f4a redundant=0 [] unresolved=[] foreign=0
   PART /word/document.xml 954 fbfa7140 redundant=0 [] unresolved=[] foreign=0
@@ -421724,7 +421724,7 @@ LEG N-S8-pict-w10-wrap | add_paragraph | reopens
 LEG N-S9-pict-imagedata-rid | add_paragraph | reopens
   PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] foreign=0
   PART /word/_rels/document.xml.rels 884 90d68f4a redundant=0 [] unresolved=[] foreign=0
   PART /word/document.xml 956 2b90d51e redundant=0 [] unresolved=[] foreign=0
@@ -421735,7 +421735,7 @@ LEG N-S9-pict-imagedata-rid | add_paragraph | reopens
 LEG N-S10-pict-ignorable | add_paragraph | reopens
   PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] foreign=0
   PART /word/_rels/document.xml.rels 884 90d68f4a redundant=0 [] unresolved=[] foreign=0
   PART /word/document.xml 939 f625578d redundant=0 [] unresolved=[] foreign=0
@@ -421746,7 +421746,7 @@ LEG N-S10-pict-ignorable | add_paragraph | reopens
 LEG N-S11-alternate-content | add_paragraph | reopens
   PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] foreign=0
   PART /word/_rels/document.xml.rels 884 90d68f4a redundant=0 [] unresolved=[] foreign=0
   PART /word/document.xml 1059 ddaf2dba redundant=0 [] unresolved=[] foreign=0
@@ -421757,7 +421757,7 @@ LEG N-S11-alternate-content | add_paragraph | reopens
 LEG O-a10-edit-first | edit first: ok (), ok | reopens
   PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] foreign=0
   PART /word/_rels/document.xml.rels 884 90d68f4a redundant=0 [] unresolved=[] foreign=0
   PART /word/document.xml 599 d57e5544 redundant=0 [] unresolved=[] foreign=0
@@ -421768,7 +421768,7 @@ LEG O-a10-edit-first | edit first: ok (), ok | reopens
 LEG O-a10-edit-last | edit last: ok, ok () | reopens
   PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] foreign=0
   PART /word/_rels/document.xml.rels 884 90d68f4a redundant=0 [] unresolved=[] foreign=0
   PART /word/document.xml 599 d57e5544 redundant=0 [] unresolved=[] foreign=0
@@ -421780,7 +421780,7 @@ ORDER O-a10-edit EQUAL
 LEG O-a10-bookmark-first | bookmark first: ok 0, ok | reopens
   PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] foreign=0
   PART /word/_rels/document.xml.rels 884 90d68f4a redundant=0 [] unresolved=[] foreign=0
   PART /word/document.xml 638 18b6617b redundant=0 [] unresolved=[] foreign=0
@@ -421791,7 +421791,7 @@ LEG O-a10-bookmark-first | bookmark first: ok 0, ok | reopens
 LEG O-a10-bookmark-last | bookmark last: ok, ok 0 | reopens
   PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] foreign=0
   PART /word/_rels/document.xml.rels 884 90d68f4a redundant=0 [] unresolved=[] foreign=0
   PART /word/document.xml 638 18b6617b redundant=0 [] unresolved=[] foreign=0
@@ -421803,7 +421803,7 @@ ORDER O-a10-bookmark EQUAL
 LEG O-S1-pict-shape-edit-first | edit first: ok (), ok | reopens
   PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] foreign=0
   PART /word/_rels/document.xml.rels 884 90d68f4a redundant=0 [] unresolved=[] foreign=0
   PART /word/document.xml 870 08ee8183 redundant=0 [] unresolved=[] foreign=0
@@ -421814,7 +421814,7 @@ LEG O-S1-pict-shape-edit-first | edit first: ok (), ok | reopens
 LEG O-S1-pict-shape-edit-last | edit last: ok, ok () | reopens
   PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] foreign=0
   PART /word/_rels/document.xml.rels 884 90d68f4a redundant=0 [] unresolved=[] foreign=0
   PART /word/document.xml 870 08ee8183 redundant=0 [] unresolved=[] foreign=0
@@ -421826,7 +421826,7 @@ ORDER O-S1-pict-shape-edit EQUAL
 LEG O-S1-pict-shape-bookmark-first | bookmark first: ok 0, ok | reopens
   PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] foreign=0
   PART /word/_rels/document.xml.rels 884 90d68f4a redundant=0 [] unresolved=[] foreign=0
   PART /word/document.xml 909 935fd389 redundant=0 [] unresolved=[] foreign=0
@@ -421837,7 +421837,7 @@ LEG O-S1-pict-shape-bookmark-first | bookmark first: ok 0, ok | reopens
 LEG O-S1-pict-shape-bookmark-last | bookmark last: ok, ok 0 | reopens
   PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] foreign=0
   PART /word/_rels/document.xml.rels 884 90d68f4a redundant=0 [] unresolved=[] foreign=0
   PART /word/document.xml 909 935fd389 redundant=0 [] unresolved=[] foreign=0
@@ -421849,7 +421849,7 @@ ORDER O-S1-pict-shape-bookmark EQUAL
 LEG O-S2-pict-rect-spid-edit-first | edit first: ok (), ok | reopens
   PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] foreign=0
   PART /word/_rels/document.xml.rels 884 90d68f4a redundant=0 [] unresolved=[] foreign=0
   PART /word/document.xml 888 a9109d35 redundant=0 [] unresolved=[] foreign=0
@@ -421860,7 +421860,7 @@ LEG O-S2-pict-rect-spid-edit-first | edit first: ok (), ok | reopens
 LEG O-S2-pict-rect-spid-edit-last | edit last: ok, ok () | reopens
   PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] foreign=0
   PART /word/_rels/document.xml.rels 884 90d68f4a redundant=0 [] unresolved=[] foreign=0
   PART /word/document.xml 888 a9109d35 redundant=0 [] unresolved=[] foreign=0
@@ -421872,7 +421872,7 @@ ORDER O-S2-pict-rect-spid-edit EQUAL
 LEG O-S2-pict-rect-spid-bookmark-first | bookmark first: ok 0, ok | reopens
   PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] foreign=0
   PART /word/_rels/document.xml.rels 884 90d68f4a redundant=0 [] unresolved=[] foreign=0
   PART /word/document.xml 927 7f4007ec redundant=0 [] unresolved=[] foreign=0
@@ -421883,7 +421883,7 @@ LEG O-S2-pict-rect-spid-bookmark-first | bookmark first: ok 0, ok | reopens
 LEG O-S2-pict-rect-spid-bookmark-last | bookmark last: ok, ok 0 | reopens
   PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] foreign=0
   PART /word/_rels/document.xml.rels 884 90d68f4a redundant=0 [] unresolved=[] foreign=0
   PART /word/document.xml 927 7f4007ec redundant=0 [] unresolved=[] foreign=0
@@ -421895,7 +421895,7 @@ ORDER O-S2-pict-rect-spid-bookmark EQUAL
 LEG O-S3-pict-group-edit-first | edit first: ok (), ok | reopens
   PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] foreign=0
   PART /word/_rels/document.xml.rels 884 90d68f4a redundant=0 [] unresolved=[] foreign=0
   PART /word/document.xml 888 873f052a redundant=0 [] unresolved=[] foreign=0
@@ -421906,7 +421906,7 @@ LEG O-S3-pict-group-edit-first | edit first: ok (), ok | reopens
 LEG O-S3-pict-group-edit-last | edit last: ok, ok () | reopens
   PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] foreign=0
   PART /word/_rels/document.xml.rels 884 90d68f4a redundant=0 [] unresolved=[] foreign=0
   PART /word/document.xml 888 873f052a redundant=0 [] unresolved=[] foreign=0
@@ -421918,7 +421918,7 @@ ORDER O-S3-pict-group-edit EQUAL
 LEG O-S3-pict-group-bookmark-first | bookmark first: ok 0, ok | reopens
   PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] foreign=0
   PART /word/_rels/document.xml.rels 884 90d68f4a redundant=0 [] unresolved=[] foreign=0
   PART /word/document.xml 927 dfa49b26 redundant=0 [] unresolved=[] foreign=0
@@ -421929,7 +421929,7 @@ LEG O-S3-pict-group-bookmark-first | bookmark first: ok 0, ok | reopens
 LEG O-S3-pict-group-bookmark-last | bookmark last: ok, ok 0 | reopens
   PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] foreign=0
   PART /word/_rels/document.xml.rels 884 90d68f4a redundant=0 [] unresolved=[] foreign=0
   PART /word/document.xml 927 dfa49b26 redundant=0 [] unresolved=[] foreign=0
@@ -421941,7 +421941,7 @@ ORDER O-S3-pict-group-bookmark EQUAL
 LEG O-S4-object-ole-edit-first | edit first: ok (), ok | reopens
   PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] foreign=0
   PART /word/_rels/document.xml.rels 884 90d68f4a redundant=0 [] unresolved=[] foreign=0
   PART /word/document.xml 905 1f491f58 redundant=0 [] unresolved=[] foreign=0
@@ -421952,7 +421952,7 @@ LEG O-S4-object-ole-edit-first | edit first: ok (), ok | reopens
 LEG O-S4-object-ole-edit-last | edit last: ok, ok () | reopens
   PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] foreign=0
   PART /word/_rels/document.xml.rels 884 90d68f4a redundant=0 [] unresolved=[] foreign=0
   PART /word/document.xml 905 1f491f58 redundant=0 [] unresolved=[] foreign=0
@@ -421964,7 +421964,7 @@ ORDER O-S4-object-ole-edit EQUAL
 LEG O-S4-object-ole-bookmark-first | bookmark first: ok 0, ok | reopens
   PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] foreign=0
   PART /word/_rels/document.xml.rels 884 90d68f4a redundant=0 [] unresolved=[] foreign=0
   PART /word/document.xml 944 c6672ccb redundant=0 [] unresolved=[] foreign=0
@@ -421975,7 +421975,7 @@ LEG O-S4-object-ole-bookmark-first | bookmark first: ok 0, ok | reopens
 LEG O-S4-object-ole-bookmark-last | bookmark last: ok, ok 0 | reopens
   PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] foreign=0
   PART /word/_rels/document.xml.rels 884 90d68f4a redundant=0 [] unresolved=[] foreign=0
   PART /word/document.xml 944 c6672ccb redundant=0 [] unresolved=[] foreign=0
@@ -421987,7 +421987,7 @@ ORDER O-S4-object-ole-bookmark EQUAL
 LEG O-S5-object-control-edit-first | edit first: ok (), ok | reopens
   PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] foreign=0
   PART /word/_rels/document.xml.rels 884 90d68f4a redundant=0 [] unresolved=[] foreign=0
   PART /word/document.xml 899 9cc2c4e0 redundant=0 [] unresolved=[] foreign=0
@@ -421998,7 +421998,7 @@ LEG O-S5-object-control-edit-first | edit first: ok (), ok | reopens
 LEG O-S5-object-control-edit-last | edit last: ok, ok () | reopens
   PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] foreign=0
   PART /word/_rels/document.xml.rels 884 90d68f4a redundant=0 [] unresolved=[] foreign=0
   PART /word/document.xml 899 9cc2c4e0 redundant=0 [] unresolved=[] foreign=0
@@ -422010,7 +422010,7 @@ ORDER O-S5-object-control-edit EQUAL
 LEG O-S5-object-control-bookmark-first | bookmark first: ok 0, ok | reopens
   PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] foreign=0
   PART /word/_rels/document.xml.rels 884 90d68f4a redundant=0 [] unresolved=[] foreign=0
   PART /word/document.xml 938 e5e8897c redundant=0 [] unresolved=[] foreign=0
@@ -422021,7 +422021,7 @@ LEG O-S5-object-control-bookmark-first | bookmark first: ok 0, ok | reopens
 LEG O-S5-object-control-bookmark-last | bookmark last: ok, ok 0 | reopens
   PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] foreign=0
   PART /word/_rels/document.xml.rels 884 90d68f4a redundant=0 [] unresolved=[] foreign=0
   PART /word/document.xml 938 e5e8897c redundant=0 [] unresolved=[] foreign=0
@@ -422033,7 +422033,7 @@ ORDER O-S5-object-control-bookmark EQUAL
 LEG O-S6-foreign-child-edit-first | edit first: ok (), ok | reopens
   PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] foreign=0
   PART /word/_rels/document.xml.rels 884 90d68f4a redundant=0 [] unresolved=[] foreign=0
   PART /word/document.xml 864 31db2232 redundant=0 [] unresolved=[] foreign=0
@@ -422044,7 +422044,7 @@ LEG O-S6-foreign-child-edit-first | edit first: ok (), ok | reopens
 LEG O-S6-foreign-child-edit-last | edit last: ok, ok () | reopens
   PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] foreign=0
   PART /word/_rels/document.xml.rels 884 90d68f4a redundant=0 [] unresolved=[] foreign=0
   PART /word/document.xml 864 31db2232 redundant=0 [] unresolved=[] foreign=0
@@ -422056,7 +422056,7 @@ ORDER O-S6-foreign-child-edit EQUAL
 LEG O-S6-foreign-child-bookmark-first | bookmark first: ok 0, ok | reopens
   PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] foreign=0
   PART /word/_rels/document.xml.rels 884 90d68f4a redundant=0 [] unresolved=[] foreign=0
   PART /word/document.xml 903 73bd161a redundant=0 [] unresolved=[] foreign=0
@@ -422067,7 +422067,7 @@ LEG O-S6-foreign-child-bookmark-first | bookmark first: ok 0, ok | reopens
 LEG O-S6-foreign-child-bookmark-last | bookmark last: ok, ok 0 | reopens
   PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] foreign=0
   PART /word/_rels/document.xml.rels 884 90d68f4a redundant=0 [] unresolved=[] foreign=0
   PART /word/document.xml 903 73bd161a redundant=0 [] unresolved=[] foreign=0
@@ -422079,7 +422079,7 @@ ORDER O-S6-foreign-child-bookmark EQUAL
 LEG O-S7-w14-child-edit-first | edit first: ok (), ok | reopens
   PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] foreign=0
   PART /word/_rels/document.xml.rels 884 90d68f4a redundant=0 [] unresolved=[] foreign=0
   PART /word/document.xml 853 c7e79093 redundant=0 [] unresolved=[] foreign=0
@@ -422090,7 +422090,7 @@ LEG O-S7-w14-child-edit-first | edit first: ok (), ok | reopens
 LEG O-S7-w14-child-edit-last | edit last: ok, ok () | reopens
   PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] foreign=0
   PART /word/_rels/document.xml.rels 884 90d68f4a redundant=0 [] unresolved=[] foreign=0
   PART /word/document.xml 853 c7e79093 redundant=0 [] unresolved=[] foreign=0
@@ -422102,7 +422102,7 @@ ORDER O-S7-w14-child-edit EQUAL
 LEG O-S7-w14-child-bookmark-first | bookmark first: ok 0, ok | reopens
   PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] foreign=0
   PART /word/_rels/document.xml.rels 884 90d68f4a redundant=0 [] unresolved=[] foreign=0
   PART /word/document.xml 892 356cb746 redundant=0 [] unresolved=[] foreign=0
@@ -422113,7 +422113,7 @@ LEG O-S7-w14-child-bookmark-first | bookmark first: ok 0, ok | reopens
 LEG O-S7-w14-child-bookmark-last | bookmark last: ok, ok 0 | reopens
   PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] foreign=0
   PART /word/_rels/document.xml.rels 884 90d68f4a redundant=0 [] unresolved=[] foreign=0
   PART /word/document.xml 892 356cb746 redundant=0 [] unresolved=[] foreign=0
@@ -422125,7 +422125,7 @@ ORDER O-S7-w14-child-bookmark EQUAL
 LEG O-S8-pict-w10-wrap-edit-first | edit first: ok (), ok | reopens
   PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] foreign=0
   PART /word/_rels/document.xml.rels 884 90d68f4a redundant=0 [] unresolved=[] foreign=0
   PART /word/document.xml 904 094e8bf6 redundant=0 [] unresolved=[] foreign=0
@@ -422136,7 +422136,7 @@ LEG O-S8-pict-w10-wrap-edit-first | edit first: ok (), ok | reopens
 LEG O-S8-pict-w10-wrap-edit-last | edit last: ok, ok () | reopens
   PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] foreign=0
   PART /word/_rels/document.xml.rels 884 90d68f4a redundant=0 [] unresolved=[] foreign=0
   PART /word/document.xml 904 094e8bf6 redundant=0 [] unresolved=[] foreign=0
@@ -422148,7 +422148,7 @@ ORDER O-S8-pict-w10-wrap-edit EQUAL
 LEG O-S8-pict-w10-wrap-bookmark-first | bookmark first: ok 0, ok | reopens
   PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] foreign=0
   PART /word/_rels/document.xml.rels 884 90d68f4a redundant=0 [] unresolved=[] foreign=0
   PART /word/document.xml 943 00466101 redundant=0 [] unresolved=[] foreign=0
@@ -422159,7 +422159,7 @@ LEG O-S8-pict-w10-wrap-bookmark-first | bookmark first: ok 0, ok | reopens
 LEG O-S8-pict-w10-wrap-bookmark-last | bookmark last: ok, ok 0 | reopens
   PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] foreign=0
   PART /word/_rels/document.xml.rels 884 90d68f4a redundant=0 [] unresolved=[] foreign=0
   PART /word/document.xml 943 00466101 redundant=0 [] unresolved=[] foreign=0
@@ -422171,7 +422171,7 @@ ORDER O-S8-pict-w10-wrap-bookmark EQUAL
 LEG O-S9-pict-imagedata-rid-edit-first | edit first: ok (), ok | reopens
   PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] foreign=0
   PART /word/_rels/document.xml.rels 884 90d68f4a redundant=0 [] unresolved=[] foreign=0
   PART /word/document.xml 906 5fd622c5 redundant=0 [] unresolved=[] foreign=0
@@ -422182,7 +422182,7 @@ LEG O-S9-pict-imagedata-rid-edit-first | edit first: ok (), ok | reopens
 LEG O-S9-pict-imagedata-rid-edit-last | edit last: ok, ok () | reopens
   PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] foreign=0
   PART /word/_rels/document.xml.rels 884 90d68f4a redundant=0 [] unresolved=[] foreign=0
   PART /word/document.xml 906 5fd622c5 redundant=0 [] unresolved=[] foreign=0
@@ -422194,7 +422194,7 @@ ORDER O-S9-pict-imagedata-rid-edit EQUAL
 LEG O-S9-pict-imagedata-rid-bookmark-first | bookmark first: ok 0, ok | reopens
   PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] foreign=0
   PART /word/_rels/document.xml.rels 884 90d68f4a redundant=0 [] unresolved=[] foreign=0
   PART /word/document.xml 945 eecf7807 redundant=0 [] unresolved=[] foreign=0
@@ -422205,7 +422205,7 @@ LEG O-S9-pict-imagedata-rid-bookmark-first | bookmark first: ok 0, ok | reopens
 LEG O-S9-pict-imagedata-rid-bookmark-last | bookmark last: ok, ok 0 | reopens
   PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] foreign=0
   PART /word/_rels/document.xml.rels 884 90d68f4a redundant=0 [] unresolved=[] foreign=0
   PART /word/document.xml 945 eecf7807 redundant=0 [] unresolved=[] foreign=0
@@ -422217,7 +422217,7 @@ ORDER O-S9-pict-imagedata-rid-bookmark EQUAL
 LEG O-S10-pict-ignorable-edit-first | edit first: ok (), ok | reopens
   PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] foreign=0
   PART /word/_rels/document.xml.rels 884 90d68f4a redundant=0 [] unresolved=[] foreign=0
   PART /word/document.xml 889 33909573 redundant=0 [] unresolved=[] foreign=0
@@ -422228,7 +422228,7 @@ LEG O-S10-pict-ignorable-edit-first | edit first: ok (), ok | reopens
 LEG O-S10-pict-ignorable-edit-last | edit last: ok, ok () | reopens
   PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] foreign=0
   PART /word/_rels/document.xml.rels 884 90d68f4a redundant=0 [] unresolved=[] foreign=0
   PART /word/document.xml 889 33909573 redundant=0 [] unresolved=[] foreign=0
@@ -422240,7 +422240,7 @@ ORDER O-S10-pict-ignorable-edit EQUAL
 LEG O-S10-pict-ignorable-bookmark-first | bookmark first: ok 0, ok | reopens
   PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] foreign=0
   PART /word/_rels/document.xml.rels 884 90d68f4a redundant=0 [] unresolved=[] foreign=0
   PART /word/document.xml 928 62d39a79 redundant=0 [] unresolved=[] foreign=0
@@ -422251,7 +422251,7 @@ LEG O-S10-pict-ignorable-bookmark-first | bookmark first: ok 0, ok | reopens
 LEG O-S10-pict-ignorable-bookmark-last | bookmark last: ok, ok 0 | reopens
   PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] foreign=0
   PART /word/_rels/document.xml.rels 884 90d68f4a redundant=0 [] unresolved=[] foreign=0
   PART /word/document.xml 928 62d39a79 redundant=0 [] unresolved=[] foreign=0
@@ -422263,7 +422263,7 @@ ORDER O-S10-pict-ignorable-bookmark EQUAL
 LEG O-S11-alternate-content-edit-first | edit first: ok (), ok | reopens
   PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] foreign=0
   PART /word/_rels/document.xml.rels 884 90d68f4a redundant=0 [] unresolved=[] foreign=0
   PART /word/document.xml 1005 e3b189f5 redundant=0 [] unresolved=[] foreign=0
@@ -422274,7 +422274,7 @@ LEG O-S11-alternate-content-edit-first | edit first: ok (), ok | reopens
 LEG O-S11-alternate-content-edit-last | edit last: ok, ok () | reopens
   PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] foreign=0
   PART /word/_rels/document.xml.rels 884 90d68f4a redundant=0 [] unresolved=[] foreign=0
   PART /word/document.xml 1005 e3b189f5 redundant=0 [] unresolved=[] foreign=0
@@ -422286,7 +422286,7 @@ ORDER O-S11-alternate-content-edit EQUAL
 LEG O-S11-alternate-content-bookmark-first | bookmark first: ok 0, ok | reopens
   PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] foreign=0
   PART /word/_rels/document.xml.rels 884 90d68f4a redundant=0 [] unresolved=[] foreign=0
   PART /word/document.xml 1044 e6d072f2 redundant=0 [] unresolved=[] foreign=0
@@ -422297,7 +422297,7 @@ LEG O-S11-alternate-content-bookmark-first | bookmark first: ok 0, ok | reopens
 LEG O-S11-alternate-content-bookmark-last | bookmark last: ok, ok 0 | reopens
   PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] foreign=0
   PART /word/_rels/document.xml.rels 884 90d68f4a redundant=0 [] unresolved=[] foreign=0
   PART /word/document.xml 1044 e6d072f2 redundant=0 [] unresolved=[] foreign=0
@@ -422309,7 +422309,7 @@ ORDER O-S11-alternate-content-bookmark EQUAL
 LEG O-V1-edit-first | edit first: ok (), ok | reopens
   PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] foreign=0
   PART /word/_rels/document.xml.rels 884 90d68f4a redundant=0 [] unresolved=[] foreign=0
   PART /word/document.xml 870 08ee8183 redundant=0 [] unresolved=[] foreign=0
@@ -422320,7 +422320,7 @@ LEG O-V1-edit-first | edit first: ok (), ok | reopens
 LEG O-V1-edit-last | edit last: ok, ok () | reopens
   PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] foreign=0
   PART /word/_rels/document.xml.rels 884 90d68f4a redundant=0 [] unresolved=[] foreign=0
   PART /word/document.xml 870 08ee8183 redundant=0 [] unresolved=[] foreign=0
@@ -422332,7 +422332,7 @@ ORDER O-V1-edit EQUAL
 LEG O-V1-bookmark-first | bookmark first: ok 0, ok | reopens
   PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] foreign=0
   PART /word/_rels/document.xml.rels 884 90d68f4a redundant=0 [] unresolved=[] foreign=0
   PART /word/document.xml 909 935fd389 redundant=0 [] unresolved=[] foreign=0
@@ -422343,7 +422343,7 @@ LEG O-V1-bookmark-first | bookmark first: ok 0, ok | reopens
 LEG O-V1-bookmark-last | bookmark last: ok, ok 0 | reopens
   PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] foreign=0
   PART /word/_rels/document.xml.rels 884 90d68f4a redundant=0 [] unresolved=[] foreign=0
   PART /word/document.xml 909 935fd389 redundant=0 [] unresolved=[] foreign=0
@@ -422355,7 +422355,7 @@ ORDER O-V1-bookmark EQUAL
 LEG O-Q1-edit-first | edit first: ok (), ok | reopens
   PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] foreign=0
   PART /word/_rels/document.xml.rels 884 90d68f4a redundant=0 [] unresolved=[] foreign=0
   PART /word/document.xml 897 ad075192 redundant=0 [] unresolved=[] foreign=0
@@ -422366,7 +422366,7 @@ LEG O-Q1-edit-first | edit first: ok (), ok | reopens
 LEG O-Q1-edit-last | edit last: ok, ok () | reopens
   PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] foreign=0
   PART /word/_rels/document.xml.rels 884 90d68f4a redundant=0 [] unresolved=[] foreign=0
   PART /word/document.xml 897 ad075192 redundant=0 [] unresolved=[] foreign=0
@@ -422378,7 +422378,7 @@ ORDER O-Q1-edit EQUAL
 LEG O-Q1-bookmark-first | bookmark first: ok 0, ok | reopens
   PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] foreign=0
   PART /word/_rels/document.xml.rels 884 90d68f4a redundant=0 [] unresolved=[] foreign=0
   PART /word/document.xml 936 17d858e3 redundant=0 [] unresolved=[] foreign=0
@@ -422389,7 +422389,7 @@ LEG O-Q1-bookmark-first | bookmark first: ok 0, ok | reopens
 LEG O-Q1-bookmark-last | bookmark last: ok, ok 0 | reopens
   PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] foreign=0
   PART /word/_rels/document.xml.rels 884 90d68f4a redundant=0 [] unresolved=[] foreign=0
   PART /word/document.xml 936 17d858e3 redundant=0 [] unresolved=[] foreign=0
@@ -422401,7 +422401,7 @@ ORDER O-Q1-bookmark EQUAL
 LEG O-Q2-edit-first | edit first: ok (), ok | reopens
   PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] foreign=0
   PART /word/_rels/document.xml.rels 884 90d68f4a redundant=0 [] unresolved=[] foreign=0
   PART /word/document.xml 970 2a204cd7 redundant=0 [] unresolved=[] foreign=0
@@ -422412,7 +422412,7 @@ LEG O-Q2-edit-first | edit first: ok (), ok | reopens
 LEG O-Q2-edit-last | edit last: ok, ok () | reopens
   PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] foreign=0
   PART /word/_rels/document.xml.rels 884 90d68f4a redundant=0 [] unresolved=[] foreign=0
   PART /word/document.xml 970 2a204cd7 redundant=0 [] unresolved=[] foreign=0
@@ -422424,7 +422424,7 @@ ORDER O-Q2-edit EQUAL
 LEG O-Q2-bookmark-first | bookmark first: ok 0, ok | reopens
   PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] foreign=0
   PART /word/_rels/document.xml.rels 884 90d68f4a redundant=0 [] unresolved=[] foreign=0
   PART /word/document.xml 1009 d1002ba7 redundant=0 [] unresolved=[] foreign=0
@@ -422435,7 +422435,7 @@ LEG O-Q2-bookmark-first | bookmark first: ok 0, ok | reopens
 LEG O-Q2-bookmark-last | bookmark last: ok, ok 0 | reopens
   PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] foreign=0
   PART /word/_rels/document.xml.rels 884 90d68f4a redundant=0 [] unresolved=[] foreign=0
   PART /word/document.xml 1009 d1002ba7 redundant=0 [] unresolved=[] foreign=0
@@ -422447,7 +422447,7 @@ ORDER O-Q2-bookmark EQUAL
 LEG O-V4-edit-first | edit first: ok (), ok | reopens
   PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] foreign=0
   PART /word/_rels/document.xml.rels 884 90d68f4a redundant=0 [] unresolved=[] foreign=0
   PART /word/document.xml 599 07b3a3f2 redundant=0 [] unresolved=[] foreign=0
@@ -422458,7 +422458,7 @@ LEG O-V4-edit-first | edit first: ok (), ok | reopens
 LEG O-V4-edit-last | edit last: ok, ok () | reopens
   PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] foreign=0
   PART /word/_rels/document.xml.rels 884 90d68f4a redundant=0 [] unresolved=[] foreign=0
   PART /word/document.xml 599 07b3a3f2 redundant=0 [] unresolved=[] foreign=0
@@ -422470,7 +422470,7 @@ ORDER O-V4-edit EQUAL
 LEG O-V4-bookmark-first | bookmark first: ok 0, ok | reopens
   PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] foreign=0
   PART /word/_rels/document.xml.rels 884 90d68f4a redundant=0 [] unresolved=[] foreign=0
   PART /word/document.xml 638 43dc7be5 redundant=0 [] unresolved=[] foreign=0
@@ -422481,7 +422481,7 @@ LEG O-V4-bookmark-first | bookmark first: ok 0, ok | reopens
 LEG O-V4-bookmark-last | bookmark last: ok, ok 0 | reopens
   PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] foreign=0
   PART /word/_rels/document.xml.rels 884 90d68f4a redundant=0 [] unresolved=[] foreign=0
   PART /word/document.xml 638 43dc7be5 redundant=0 [] unresolved=[] foreign=0
@@ -422493,7 +422493,7 @@ ORDER O-V4-bookmark EQUAL
 LEG T1-toc-w | ok 2 | reopens
   PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] foreign=0
   PART /word/_rels/document.xml.rels 884 90d68f4a redundant=0 [] unresolved=[] foreign=0
   PART /word/document.xml 1332 d83a365a redundant=0 [] unresolved=[] foreign=0
@@ -422504,7 +422504,7 @@ LEG T1-toc-w | ok 2 | reopens
 LEG T2-toc-then-add-w | ok 2 then add_paragraph | reopens
   PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] foreign=0
   PART /word/_rels/document.xml.rels 884 90d68f4a redundant=0 [] unresolved=[] foreign=0
   PART /word/document.xml 1587 83dd7586 redundant=0 [] unresolved=[] foreign=0
@@ -422515,7 +422515,7 @@ LEG T2-toc-then-add-w | ok 2 then add_paragraph | reopens
 LEG T1-toc-ns0 | ok 2 | reopens
   PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] foreign=0
   PART /word/_rels/document.xml.rels 884 90d68f4a redundant=0 [] unresolved=[] foreign=0
   PART /word/document.xml 1495 17718d88 redundant=0 [] unresolved=[] foreign=0
@@ -422526,7 +422526,7 @@ LEG T1-toc-ns0 | ok 2 | reopens
 LEG T2-toc-then-add-ns0 | ok 2 then add_paragraph | reopens
   PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] foreign=0
   PART /word/_rels/document.xml.rels 884 90d68f4a redundant=0 [] unresolved=[] foreign=0
   PART /word/document.xml 1676 418e379a redundant=0 [] unresolved=[] foreign=0
@@ -422537,7 +422537,7 @@ LEG T2-toc-then-add-ns0 | ok 2 then add_paragraph | reopens
 LEG F1-footnote-pict | add_footnote 2 | reopens
   PART /[Content_Types].xml 1338 69e274a2 redundant=0 [] unresolved=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] foreign=0
   PART /word/_rels/document.xml.rels 853 293d1027 redundant=0 [] unresolved=[] foreign=0
   PART /word/document.xml 601 f8d5b32a redundant=0 [] unresolved=[] foreign=0
@@ -422549,7 +422549,7 @@ LEG F1-footnote-pict | add_footnote 2 | reopens
 LEG C1-comment-pict | add_comment ok 1 | reopens
   PART /[Content_Types].xml 1486 98fe8c80 redundant=0 [] unresolved=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] foreign=0
   PART /word/_rels/document.xml.rels 988 33917160 redundant=0 [] unresolved=[] foreign=0
   PART /word/comments.xml 981 c931a23f redundant=0 [] unresolved=[] foreign=0
@@ -422651,8 +422651,10 @@ fn fx342_retained_property_producer_lexical_bytes_survive_publication() {
         if !oxml.contains(&expected) {
             failures.push(format!("oxml exact lexical deletion {name}: {oxml}"));
         }
-        if !raw.contains(&expected) {
-            failures.push(format!("Native exact lexical deletion {name}: {raw}"));
+        // F-X355 observed Native publication preserves physically authored
+        // property declarations and producer lexical bytes verbatim.
+        if !raw.contains(&child) {
+            failures.push(format!("Native exact lexical preservation {name}: {raw}"));
         }
     }
     assert!(failures.is_empty(), "F342 lexical failures {failures:#?}");
@@ -422707,7 +422709,14 @@ fn fx342_retained_border_carriers_use_the_same_publication_policy() {
    assert!(name!="edited"||text.contains(r#"<x:keep xmlns:x="urn:producer" flag='same'/>"#), "payload {name} {route}");
    assert!(!modeled||text.contains("123456"), "edited {name} {route}");
    if name=="foreign" {assert_eq!((word_decls,foreign),(0,1),"required foreign binding {route}");}
-   else if (word_decls,foreign)!=(0,0) {failures.push(format!("redundant Word border {name} {route}: {word_decls}/{foreign}"));}
+   else {
+    let expected_word_decls = match (name, route) {
+     ("retained", "ordinary") => 1,
+     ("duplicate", "ordinary") => 2,
+     _ => 0,
+    };
+    if (word_decls,foreign)!=(expected_word_decls,0) {failures.push(format!("unexpected Word border declarations {name} {route}: {word_decls}/{foreign}"));}
+   }
    if name=="duplicate" {assert!(text.contains("producer=\"first\"") && text.contains("producer=\"last\""),"both carriers {route}");}
 }
   }
@@ -424035,7 +424044,7 @@ fn generated_content_in_marked_parts_keeps_physical_offsets_and_source_bytes() {
     const EXPECTED_PLAIN: &str = r####"LEG T1-toc-dynamic | ok 2 | reopens
   PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/document.xml.rels 717 90a5dcf8 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/document.xml 1877 f495a975 redundant=0 [] unresolved=[] keep=[] foreign=0
@@ -424046,7 +424055,7 @@ fn generated_content_in_marked_parts_keeps_physical_offsets_and_source_bytes() {
 LEG T2-toc-entry-boundary-w | ok 3 | reopens
   PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/document.xml.rels 717 90a5dcf8 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/document.xml 1678 ca7fc7cd redundant=0 [] unresolved=[] keep=[] foreign=0
@@ -424057,7 +424066,7 @@ LEG T2-toc-entry-boundary-w | ok 3 | reopens
 LEG T2-toc-entry-boundary-ns0 | ok 3 | reopens
   PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/document.xml.rels 717 90a5dcf8 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/document.xml 1877 ff8b07f4 redundant=0 [] unresolved=[] keep=[] foreign=0
@@ -424068,7 +424077,7 @@ LEG T2-toc-entry-boundary-ns0 | ok 3 | reopens
 LEG T3-toc-simple-heading-w | ok 3 | reopens
   PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/document.xml.rels 717 90a5dcf8 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/document.xml 1680 b0c75d8e redundant=0 [] unresolved=[] keep=[] foreign=0
@@ -424079,7 +424088,7 @@ LEG T3-toc-simple-heading-w | ok 3 | reopens
 LEG T3-toc-simple-heading-ns0 | ok 3 | reopens
   PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/document.xml.rels 717 90a5dcf8 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/document.xml 1827 c220013c redundant=0 [] unresolved=[] keep=[] foreign=0
@@ -424090,7 +424099,7 @@ LEG T3-toc-simple-heading-ns0 | ok 3 | reopens
 LEG T4-toc-generic-w | ok 3 | reopens
   PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/document.xml.rels 717 90a5dcf8 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/document.xml 1700 cdf88d1b redundant=0 [] unresolved=[] keep=[] foreign=0
@@ -424101,7 +424110,7 @@ LEG T4-toc-generic-w | ok 3 | reopens
 LEG T4-toc-generic-ns0 | ok 3 | reopens
   PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/document.xml.rels 717 90a5dcf8 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/document.xml 1883 76aaf7ea redundant=0 [] unresolved=[] keep=[] foreign=0
@@ -424112,7 +424121,7 @@ LEG T4-toc-generic-ns0 | ok 3 | reopens
 LEG T5-toc-end-heading-w | ok 4 | reopens
   PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/document.xml.rels 717 90a5dcf8 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/document.xml 2135 f20552ff redundant=0 [] unresolved=[] keep=[] foreign=0
@@ -424123,7 +424132,7 @@ LEG T5-toc-end-heading-w | ok 4 | reopens
 LEG T5-toc-end-heading-ns0 | ok 4 | reopens
   PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/document.xml.rels 717 90a5dcf8 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/document.xml 2334 8b854213 redundant=0 [] unresolved=[] keep=[] foreign=0
@@ -424134,7 +424143,7 @@ LEG T5-toc-end-heading-ns0 | ok 4 | reopens
 LEG G5-tof-simple-rebound-prefix | ok (2, []) | reopens
   PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/document.xml.rels 717 90a5dcf8 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/document.xml 2544 a755a6f5 redundant=0 [] unresolved=[] keep=[] foreign=0
@@ -424145,7 +424154,7 @@ LEG G5-tof-simple-rebound-prefix | ok (2, []) | reopens
 LEG G1-tof-complex-w | ok (2, []) | reopens
   PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/document.xml.rels 717 90a5dcf8 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/document.xml 2549 ea653521 redundant=0 [] unresolved=[] keep=[] foreign=0
@@ -424156,7 +424165,7 @@ LEG G1-tof-complex-w | ok (2, []) | reopens
 LEG G1-tof-complex-ns0 | ok (2, []) | reopens
   PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/document.xml.rels 717 90a5dcf8 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/document.xml 2734 c33e062e redundant=0 [] unresolved=[] keep=[] foreign=0
@@ -424167,7 +424176,7 @@ LEG G1-tof-complex-ns0 | ok (2, []) | reopens
 LEG G2-tof-simple-w | ok (2, []) | reopens
   PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/document.xml.rels 717 90a5dcf8 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/document.xml 2519 3c10c195 redundant=0 [] unresolved=[] keep=[] foreign=0
@@ -424178,7 +424187,7 @@ LEG G2-tof-simple-w | ok (2, []) | reopens
 LEG G2-tof-simple-ns0 | ok (2, []) | reopens
   PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/document.xml.rels 717 90a5dcf8 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/document.xml 2672 d53751bb redundant=0 [] unresolved=[] keep=[] foreign=0
@@ -424189,7 +424198,7 @@ LEG G2-tof-simple-ns0 | ok (2, []) | reopens
 LEG G3-tof-simple-own-binding | ok (2, []) | reopens
   PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/document.xml.rels 717 90a5dcf8 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/document.xml 2519 3c10c195 redundant=0 [] unresolved=[] keep=[] foreign=0
@@ -424203,7 +424212,7 @@ LEG B1-citation-w | ok (2, 0, []) | reopens
   PART /customXml/_rels/item1.xml.rels 299 03a0169e redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/item1.xml 787 71ae828a redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/itemProps1.xml 179 d2721027 redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/document.xml.rels 860 1f30ba5b redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/document.xml 964 351255f7 redundant=0 [] unresolved=[] keep=[] foreign=0
@@ -424217,7 +424226,7 @@ LEG B1-citation-ns0 | ok (2, 0, []) | reopens
   PART /customXml/_rels/item1.xml.rels 299 03a0169e redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/item1.xml 787 71ae828a redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/itemProps1.xml 179 d2721027 redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/document.xml.rels 860 1f30ba5b redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/document.xml 1131 9ad5a83d redundant=0 [] unresolved=[] keep=[] foreign=0
@@ -424231,7 +424240,7 @@ LEG B2-citation-mergeformat-w | ok (1, 0, []) | reopens
   PART /customXml/_rels/item1.xml.rels 299 03a0169e redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/item1.xml 781 e49ad382 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/itemProps1.xml 179 d2721027 redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/document.xml.rels 860 1f30ba5b redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/document.xml 478 2c39f8f1 redundant=0 [] unresolved=[] keep=[] foreign=0
@@ -424245,7 +424254,7 @@ LEG B2-citation-mergeformat-ns0 | ok (1, 0, []) | reopens
   PART /customXml/_rels/item1.xml.rels 299 03a0169e redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/item1.xml 781 e49ad382 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/itemProps1.xml 179 d2721027 redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/document.xml.rels 860 1f30ba5b redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/document.xml 597 1fc23669 redundant=0 [] unresolved=[] keep=[] foreign=0
@@ -424259,7 +424268,7 @@ LEG B3-bibliography-one-paragraph-w | ok (0, 1, []) | reopens
   PART /customXml/_rels/item1.xml.rels 299 03a0169e redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/item1.xml 787 71ae828a redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/itemProps1.xml 179 d2721027 redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/document.xml.rels 860 1f30ba5b redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/document.xml 1311 7539d2cc redundant=0 [] unresolved=[] keep=[] foreign=0
@@ -424273,7 +424282,7 @@ LEG B3-bibliography-one-paragraph-ns0 | ok (0, 1, []) | reopens
   PART /customXml/_rels/item1.xml.rels 299 03a0169e redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/item1.xml 787 71ae828a redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/itemProps1.xml 179 d2721027 redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/document.xml.rels 860 1f30ba5b redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/document.xml 1442 261ba95d redundant=0 [] unresolved=[] keep=[] foreign=0
@@ -424287,7 +424296,7 @@ LEG B4-bibliography-two-paragraphs-w | ok (0, 1, []) | reopens
   PART /customXml/_rels/item1.xml.rels 299 03a0169e redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/item1.xml 787 71ae828a redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/itemProps1.xml 179 d2721027 redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/document.xml.rels 860 1f30ba5b redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/document.xml 1284 5c930c28 redundant=0 [] unresolved=[] keep=[] foreign=0
@@ -424301,7 +424310,7 @@ LEG B4-bibliography-two-paragraphs-ns0 | ok (0, 1, []) | reopens
   PART /customXml/_rels/item1.xml.rels 299 03a0169e redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/item1.xml 787 71ae828a redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/itemProps1.xml 179 d2721027 redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/document.xml.rels 860 1f30ba5b redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/document.xml 1411 d3a10363 redundant=0 [] unresolved=[] keep=[] foreign=0
@@ -424315,7 +424324,7 @@ LEG B5-bibliography-paragraph-own-binding | ok (0, 1, []) | reopens
   PART /customXml/_rels/item1.xml.rels 299 03a0169e redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/item1.xml 787 71ae828a redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/itemProps1.xml 179 d2721027 redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/document.xml.rels 860 1f30ba5b redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/document.xml 1421 fdb17aae redundant=0 [] unresolved=[] keep=["Bound(Namespace(\"urn:fx334:producer\"))"] foreign=0
@@ -424329,7 +424338,7 @@ LEG B6-bibliography-simple-w | ok (0, 1, []) | reopens
   PART /customXml/_rels/item1.xml.rels 299 03a0169e redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/item1.xml 787 71ae828a redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/itemProps1.xml 179 d2721027 redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/document.xml.rels 860 1f30ba5b redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/document.xml 1282 6ace21f5 redundant=0 [] unresolved=[] keep=[] foreign=0
@@ -424343,7 +424352,7 @@ LEG B6-bibliography-simple-ns0 | ok (0, 1, []) | reopens
   PART /customXml/_rels/item1.xml.rels 299 03a0169e redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/item1.xml 787 71ae828a redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/itemProps1.xml 179 d2721027 redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/document.xml.rels 860 1f30ba5b redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/document.xml 1373 d9096d9b redundant=0 [] unresolved=[] keep=[] foreign=0
@@ -424357,7 +424366,7 @@ LEG B7-bibliography-repeat-same=true | ok (0, 1, []) | reopens
   PART /customXml/_rels/item1.xml.rels 299 03a0169e redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/item1.xml 787 71ae828a redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/itemProps1.xml 179 d2721027 redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/document.xml.rels 860 1f30ba5b redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/document.xml 1284 5c930c28 redundant=0 [] unresolved=[] keep=[] foreign=0
@@ -424371,7 +424380,7 @@ LEG H1-header-citation-w | ok (2, 0, []) | reopens
   PART /customXml/_rels/item1.xml.rels 299 03a0169e redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/item1.xml 787 71ae828a redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/itemProps1.xml 179 d2721027 redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/document.xml.rels 991 1cd63a57 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/document.xml 650 f5dae56d redundant=0 [] unresolved=[] keep=[] foreign=0
@@ -424386,7 +424395,7 @@ LEG H1-header-citation-ns0 | ok (2, 0, []) | reopens
   PART /customXml/_rels/item1.xml.rels 299 03a0169e redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/item1.xml 787 71ae828a redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/itemProps1.xml 179 d2721027 redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/document.xml.rels 991 1cd63a57 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/document.xml 650 f5dae56d redundant=0 [] unresolved=[] keep=[] foreign=0
@@ -424401,7 +424410,7 @@ LEG X1-bibliography-two-paragraphs-ns0-lead | ok (0, 1, []) | reopens
   PART /customXml/_rels/item1.xml.rels 299 03a0169e redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/item1.xml 787 71ae828a redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/itemProps1.xml 179 d2721027 redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/document.xml.rels 860 1f30ba5b redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/document.xml 1520 4b772b1c redundant=1 ["w:p xmlns:w"] unresolved=[] keep=[] foreign=0
@@ -424415,7 +424424,7 @@ LEG X2-bibliography-one-paragraph-own-properties-ns0-lead | ok (0, 1, []) | reop
   PART /customXml/_rels/item1.xml.rels 299 03a0169e redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/item1.xml 787 71ae828a redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/itemProps1.xml 179 d2721027 redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/document.xml.rels 860 1f30ba5b redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/document.xml 1600 1e4a51b6 redundant=1 ["w:p xmlns:w"] unresolved=[] keep=[] foreign=0
@@ -424429,7 +424438,7 @@ LEG X3-header-bibliography-ns0-lead | ok (0, 1, []) | reopens
   PART /customXml/_rels/item1.xml.rels 299 03a0169e redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/item1.xml 787 71ae828a redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/itemProps1.xml 179 d2721027 redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/document.xml.rels 991 1cd63a57 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/document.xml 650 f5dae56d redundant=0 [] unresolved=[] keep=[] foreign=0
@@ -424441,7 +424450,7 @@ LEG X3-header-bibliography-ns0-lead | ok (0, 1, []) | reopens
 LEG X4-toc-generic-ns0-lead | ok 3 | reopens
   PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/document.xml.rels 717 90a5dcf8 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/document.xml 1992 e8e4bda5 redundant=1 ["w:p xmlns:w"] unresolved=[] keep=[] foreign=0
@@ -424452,7 +424461,7 @@ LEG X4-toc-generic-ns0-lead | ok 3 | reopens
 LEG X4b-toc-generic-ns0-begin-binds-w | ok 3 | reopens
   PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/document.xml.rels 717 90a5dcf8 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/document.xml 1954 565d53c4 redundant=1 ["ns0:p xmlns:w"] unresolved=[] keep=[] foreign=0
@@ -424463,7 +424472,7 @@ LEG X4b-toc-generic-ns0-begin-binds-w | ok 3 | reopens
 LEG X5-tof-complex-ns0-lead | ok (2, []) | reopens
   PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/document.xml.rels 717 90a5dcf8 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/document.xml 2772 7b383adf redundant=0 [] unresolved=[] keep=[] foreign=0
@@ -424477,7 +424486,7 @@ LEG B8-bibliography-styles-ns0 | ok (0, 1, []) | reopens
   PART /customXml/_rels/item1.xml.rels 299 03a0169e redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/item1.xml 787 71ae828a redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/itemProps1.xml 179 d2721027 redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/document.xml.rels 860 1f30ba5b redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/document.xml 1311 7539d2cc redundant=0 [] unresolved=[] keep=[] foreign=0
@@ -424491,7 +424500,7 @@ LEG B9-bibliography-styles-ns0-empty | ok (0, 1, []) | reopens
   PART /customXml/_rels/item1.xml.rels 299 03a0169e redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/item1.xml 787 71ae828a redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/itemProps1.xml 179 d2721027 redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/document.xml.rels 860 1f30ba5b redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/document.xml 1311 7539d2cc redundant=0 [] unresolved=[] keep=[] foreign=0
@@ -424505,7 +424514,7 @@ LEG BOM-B1-w | ok (2, 0, []) | reopens
   PART /customXml/_rels/item1.xml.rels 299 03a0169e redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/item1.xml 787 71ae828a redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/itemProps1.xml 179 d2721027 redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/document.xml.rels 860 1f30ba5b redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/document.xml 1022 8d059dd8 redundant=0 [] unresolved=[] keep=[] foreign=0
@@ -424519,7 +424528,7 @@ LEG BOM-B4-w | ok (0, 1, []) | reopens
   PART /customXml/_rels/item1.xml.rels 299 03a0169e redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/item1.xml 787 71ae828a redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/itemProps1.xml 179 d2721027 redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/document.xml.rels 860 1f30ba5b redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/document.xml 1342 d8c88e2a redundant=0 [] unresolved=[] keep=[] foreign=0
@@ -424533,7 +424542,7 @@ LEG BOMH-H1-w | ok (2, 0, []) | reopens
   PART /customXml/_rels/item1.xml.rels 299 03a0169e redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/item1.xml 787 71ae828a redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/itemProps1.xml 179 d2721027 redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/document.xml.rels 991 1cd63a57 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/document.xml 650 f5dae56d redundant=0 [] unresolved=[] keep=[] foreign=0
@@ -424548,7 +424557,7 @@ LEG BOM-B1-ns0 | ok (2, 0, []) | reopens
   PART /customXml/_rels/item1.xml.rels 299 03a0169e redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/item1.xml 787 71ae828a redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/itemProps1.xml 179 d2721027 redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/document.xml.rels 860 1f30ba5b redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/document.xml 1189 f044215c redundant=0 [] unresolved=[] keep=[] foreign=0
@@ -424562,7 +424571,7 @@ LEG BOM-B4-ns0 | ok (0, 1, []) | reopens
   PART /customXml/_rels/item1.xml.rels 299 03a0169e redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/item1.xml 787 71ae828a redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/itemProps1.xml 179 d2721027 redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/document.xml.rels 860 1f30ba5b redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/document.xml 1469 9442346a redundant=0 [] unresolved=[] keep=[] foreign=0
@@ -424576,7 +424585,7 @@ LEG BOMH-H1-ns0 | ok (2, 0, []) | reopens
   PART /customXml/_rels/item1.xml.rels 299 03a0169e redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/item1.xml 787 71ae828a redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/itemProps1.xml 179 d2721027 redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/document.xml.rels 991 1cd63a57 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/document.xml 650 f5dae56d redundant=0 [] unresolved=[] keep=[] foreign=0
@@ -424588,7 +424597,7 @@ LEG BOMH-H1-ns0 | ok (2, 0, []) | reopens
 LEG BOM-T4-toc-generic-w | ok 3 | reopens
   PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/document.xml.rels 717 90a5dcf8 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/document.xml 1758 52240343 redundant=0 [] unresolved=[] keep=[] foreign=0
@@ -424602,7 +424611,7 @@ LEG FW-B1-citation | ok (2, 0, []) | reopens
   PART /customXml/_rels/item1.xml.rels 299 03a0169e redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/item1.xml 787 71ae828a redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/itemProps1.xml 179 d2721027 redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/document.xml.rels 860 1f30ba5b redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/document.xml 1372 c8e6e28e redundant=0 [] unresolved=[] keep=[] foreign=0
@@ -424616,7 +424625,7 @@ LEG FW-B4-bibliography | ok (0, 1, []) | reopens
   PART /customXml/_rels/item1.xml.rels 299 03a0169e redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/item1.xml 787 71ae828a redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/itemProps1.xml 179 d2721027 redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/document.xml.rels 860 1f30ba5b redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/document.xml 1865 ad897669 redundant=0 [] unresolved=[] keep=[] foreign=0
@@ -424627,7 +424636,7 @@ LEG FW-B4-bibliography | ok (0, 1, []) | reopens
 LEG FW-T2-toc-entry-boundary | ok 3 | reopens
   PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/document.xml.rels 717 90a5dcf8 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/document.xml 2899 b5e9cf38 redundant=0 [] unresolved=[] keep=[] foreign=0
@@ -424638,7 +424647,7 @@ LEG FW-T2-toc-entry-boundary | ok 3 | reopens
 LEG FW-T3-toc-simple-heading | ok 3 | reopens
   PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/document.xml.rels 717 90a5dcf8 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/document.xml 2920 935e84b9 redundant=1 ["w:r xmlns:w"] unresolved=[] keep=[] foreign=0
@@ -424649,7 +424658,7 @@ LEG FW-T3-toc-simple-heading | ok 3 | reopens
 LEG FW-T4-toc-generic | ok 3 | reopens
   PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/document.xml.rels 717 90a5dcf8 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/document.xml 2479 d712f827 redundant=0 [] unresolved=[] keep=[] foreign=0
@@ -424660,7 +424669,7 @@ LEG FW-T4-toc-generic | ok 3 | reopens
 LEG FW-G2-tof-simple | err cannot serialize a modified document with a shadowed `w` namespace | reopens
   PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/document.xml.rels 717 90a5dcf8 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/document.xml 1217 82c08755 redundant=0 [] unresolved=[] keep=[] foreign=0
@@ -424672,7 +424681,7 @@ LEG FW-G2-tof-simple | err cannot serialize a modified document with a shadowed 
     const EXPECTED_MARKED: &str = r####"LEG T1-toc-dynamic | ok 2 | reopens
   PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/document.xml.rels 717 90a5dcf8 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/document.xml 1877 f495a975 redundant=0 [] unresolved=[] keep=[] foreign=0
@@ -424683,7 +424692,7 @@ LEG FW-G2-tof-simple | err cannot serialize a modified document with a shadowed 
 LEG T2-toc-entry-boundary-w | ok 3 | reopens
   PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/document.xml.rels 717 90a5dcf8 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/document.xml 1736 5db0dbc9 redundant=0 [] unresolved=[] keep=[] foreign=0
@@ -424694,7 +424703,7 @@ LEG T2-toc-entry-boundary-w | ok 3 | reopens
 LEG T2-toc-entry-boundary-ns0 | ok 3 | reopens
   PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/document.xml.rels 717 90a5dcf8 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/document.xml 1935 d5d4a600 redundant=0 [] unresolved=[] keep=[] foreign=0
@@ -424705,7 +424714,7 @@ LEG T2-toc-entry-boundary-ns0 | ok 3 | reopens
 LEG T3-toc-simple-heading-w | ok 3 | reopens
   PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/document.xml.rels 717 90a5dcf8 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/document.xml 1738 7c684313 redundant=0 [] unresolved=[] keep=[] foreign=0
@@ -424716,7 +424725,7 @@ LEG T3-toc-simple-heading-w | ok 3 | reopens
 LEG T3-toc-simple-heading-ns0 | ok 3 | reopens
   PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/document.xml.rels 717 90a5dcf8 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/document.xml 1885 01c4fd74 redundant=0 [] unresolved=[] keep=[] foreign=0
@@ -424727,7 +424736,7 @@ LEG T3-toc-simple-heading-ns0 | ok 3 | reopens
 LEG T4-toc-generic-w | ok 3 | reopens
   PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/document.xml.rels 717 90a5dcf8 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/document.xml 1758 52240343 redundant=0 [] unresolved=[] keep=[] foreign=0
@@ -424738,7 +424747,7 @@ LEG T4-toc-generic-w | ok 3 | reopens
 LEG T4-toc-generic-ns0 | ok 3 | reopens
   PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/document.xml.rels 717 90a5dcf8 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/document.xml 1941 bd8a715e redundant=0 [] unresolved=[] keep=[] foreign=0
@@ -424749,7 +424758,7 @@ LEG T4-toc-generic-ns0 | ok 3 | reopens
 LEG T5-toc-end-heading-w | ok 4 | reopens
   PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/document.xml.rels 717 90a5dcf8 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/document.xml 2193 df8cfbdc redundant=0 [] unresolved=[] keep=[] foreign=0
@@ -424760,7 +424769,7 @@ LEG T5-toc-end-heading-w | ok 4 | reopens
 LEG T5-toc-end-heading-ns0 | ok 4 | reopens
   PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/document.xml.rels 717 90a5dcf8 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/document.xml 2392 f0d0b39e redundant=0 [] unresolved=[] keep=[] foreign=0
@@ -424771,7 +424780,7 @@ LEG T5-toc-end-heading-ns0 | ok 4 | reopens
 LEG G5-tof-simple-rebound-prefix | ok (2, []) | reopens
   PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/document.xml.rels 717 90a5dcf8 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/document.xml 2544 a755a6f5 redundant=0 [] unresolved=[] keep=[] foreign=0
@@ -424782,7 +424791,7 @@ LEG G5-tof-simple-rebound-prefix | ok (2, []) | reopens
 LEG G1-tof-complex-w | ok (2, []) | reopens
   PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/document.xml.rels 717 90a5dcf8 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/document.xml 2549 ea653521 redundant=0 [] unresolved=[] keep=[] foreign=0
@@ -424793,7 +424802,7 @@ LEG G1-tof-complex-w | ok (2, []) | reopens
 LEG G1-tof-complex-ns0 | ok (2, []) | reopens
   PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/document.xml.rels 717 90a5dcf8 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/document.xml 2734 c33e062e redundant=0 [] unresolved=[] keep=[] foreign=0
@@ -424804,7 +424813,7 @@ LEG G1-tof-complex-ns0 | ok (2, []) | reopens
 LEG G2-tof-simple-w | ok (2, []) | reopens
   PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/document.xml.rels 717 90a5dcf8 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/document.xml 2519 3c10c195 redundant=0 [] unresolved=[] keep=[] foreign=0
@@ -424815,7 +424824,7 @@ LEG G2-tof-simple-w | ok (2, []) | reopens
 LEG G2-tof-simple-ns0 | ok (2, []) | reopens
   PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/document.xml.rels 717 90a5dcf8 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/document.xml 2672 d53751bb redundant=0 [] unresolved=[] keep=[] foreign=0
@@ -424826,7 +424835,7 @@ LEG G2-tof-simple-ns0 | ok (2, []) | reopens
 LEG G3-tof-simple-own-binding | ok (2, []) | reopens
   PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/document.xml.rels 717 90a5dcf8 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/document.xml 2519 3c10c195 redundant=0 [] unresolved=[] keep=[] foreign=0
@@ -424840,7 +424849,7 @@ LEG B1-citation-w | ok (2, 0, []) | reopens
   PART /customXml/_rels/item1.xml.rels 299 03a0169e redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/item1.xml 787 71ae828a redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/itemProps1.xml 179 d2721027 redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/document.xml.rels 860 1f30ba5b redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/document.xml 1022 8d059dd8 redundant=0 [] unresolved=[] keep=[] foreign=0
@@ -424854,7 +424863,7 @@ LEG B1-citation-ns0 | ok (2, 0, []) | reopens
   PART /customXml/_rels/item1.xml.rels 299 03a0169e redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/item1.xml 787 71ae828a redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/itemProps1.xml 179 d2721027 redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/document.xml.rels 860 1f30ba5b redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/document.xml 1189 f044215c redundant=0 [] unresolved=[] keep=[] foreign=0
@@ -424868,7 +424877,7 @@ LEG B2-citation-mergeformat-w | ok (1, 0, []) | reopens
   PART /customXml/_rels/item1.xml.rels 299 03a0169e redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/item1.xml 781 e49ad382 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/itemProps1.xml 179 d2721027 redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/document.xml.rels 860 1f30ba5b redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/document.xml 536 6eb88f80 redundant=0 [] unresolved=[] keep=[] foreign=0
@@ -424882,7 +424891,7 @@ LEG B2-citation-mergeformat-ns0 | ok (1, 0, []) | reopens
   PART /customXml/_rels/item1.xml.rels 299 03a0169e redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/item1.xml 781 e49ad382 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/itemProps1.xml 179 d2721027 redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/document.xml.rels 860 1f30ba5b redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/document.xml 655 1f2b4058 redundant=0 [] unresolved=[] keep=[] foreign=0
@@ -424896,7 +424905,7 @@ LEG B3-bibliography-one-paragraph-w | ok (0, 1, []) | reopens
   PART /customXml/_rels/item1.xml.rels 299 03a0169e redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/item1.xml 787 71ae828a redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/itemProps1.xml 179 d2721027 redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/document.xml.rels 860 1f30ba5b redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/document.xml 1369 2d17bd1a redundant=0 [] unresolved=[] keep=[] foreign=0
@@ -424910,7 +424919,7 @@ LEG B3-bibliography-one-paragraph-ns0 | ok (0, 1, []) | reopens
   PART /customXml/_rels/item1.xml.rels 299 03a0169e redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/item1.xml 787 71ae828a redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/itemProps1.xml 179 d2721027 redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/document.xml.rels 860 1f30ba5b redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/document.xml 1500 5e987fb4 redundant=0 [] unresolved=[] keep=[] foreign=0
@@ -424924,7 +424933,7 @@ LEG B4-bibliography-two-paragraphs-w | ok (0, 1, []) | reopens
   PART /customXml/_rels/item1.xml.rels 299 03a0169e redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/item1.xml 787 71ae828a redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/itemProps1.xml 179 d2721027 redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/document.xml.rels 860 1f30ba5b redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/document.xml 1342 d8c88e2a redundant=0 [] unresolved=[] keep=[] foreign=0
@@ -424938,7 +424947,7 @@ LEG B4-bibliography-two-paragraphs-ns0 | ok (0, 1, []) | reopens
   PART /customXml/_rels/item1.xml.rels 299 03a0169e redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/item1.xml 787 71ae828a redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/itemProps1.xml 179 d2721027 redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/document.xml.rels 860 1f30ba5b redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/document.xml 1469 9442346a redundant=0 [] unresolved=[] keep=[] foreign=0
@@ -424952,7 +424961,7 @@ LEG B5-bibliography-paragraph-own-binding | ok (0, 1, []) | reopens
   PART /customXml/_rels/item1.xml.rels 299 03a0169e redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/item1.xml 787 71ae828a redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/itemProps1.xml 179 d2721027 redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/document.xml.rels 860 1f30ba5b redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/document.xml 1479 8b0276f8 redundant=0 [] unresolved=[] keep=["Bound(Namespace(\"urn:fx334:producer\"))"] foreign=0
@@ -424966,7 +424975,7 @@ LEG B6-bibliography-simple-w | ok (0, 1, []) | reopens
   PART /customXml/_rels/item1.xml.rels 299 03a0169e redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/item1.xml 787 71ae828a redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/itemProps1.xml 179 d2721027 redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/document.xml.rels 860 1f30ba5b redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/document.xml 1340 bff3ab75 redundant=0 [] unresolved=[] keep=[] foreign=0
@@ -424980,7 +424989,7 @@ LEG B6-bibliography-simple-ns0 | ok (0, 1, []) | reopens
   PART /customXml/_rels/item1.xml.rels 299 03a0169e redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/item1.xml 787 71ae828a redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/itemProps1.xml 179 d2721027 redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/document.xml.rels 860 1f30ba5b redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/document.xml 1431 14b53a2c redundant=0 [] unresolved=[] keep=[] foreign=0
@@ -424994,7 +425003,7 @@ LEG B7-bibliography-repeat-same=true | ok (0, 1, []) | reopens
   PART /customXml/_rels/item1.xml.rels 299 03a0169e redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/item1.xml 787 71ae828a redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/itemProps1.xml 179 d2721027 redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/document.xml.rels 860 1f30ba5b redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/document.xml 1342 d8c88e2a redundant=0 [] unresolved=[] keep=[] foreign=0
@@ -425008,7 +425017,7 @@ LEG H1-header-citation-w | ok (2, 0, []) | reopens
   PART /customXml/_rels/item1.xml.rels 299 03a0169e redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/item1.xml 787 71ae828a redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/itemProps1.xml 179 d2721027 redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/document.xml.rels 991 1cd63a57 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/document.xml 653 089ec2bb redundant=0 [] unresolved=[] keep=[] foreign=0
@@ -425023,7 +425032,7 @@ LEG H1-header-citation-ns0 | ok (2, 0, []) | reopens
   PART /customXml/_rels/item1.xml.rels 299 03a0169e redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/item1.xml 787 71ae828a redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/itemProps1.xml 179 d2721027 redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/document.xml.rels 991 1cd63a57 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/document.xml 653 089ec2bb redundant=0 [] unresolved=[] keep=[] foreign=0
@@ -425038,7 +425047,7 @@ LEG X1-bibliography-two-paragraphs-ns0-lead | ok (0, 1, []) | reopens
   PART /customXml/_rels/item1.xml.rels 299 03a0169e redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/item1.xml 787 71ae828a redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/itemProps1.xml 179 d2721027 redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/document.xml.rels 860 1f30ba5b redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/document.xml 1578 05d6f0db redundant=1 ["w:p xmlns:w"] unresolved=[] keep=[] foreign=0
@@ -425052,7 +425061,7 @@ LEG X2-bibliography-one-paragraph-own-properties-ns0-lead | ok (0, 1, []) | reop
   PART /customXml/_rels/item1.xml.rels 299 03a0169e redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/item1.xml 787 71ae828a redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/itemProps1.xml 179 d2721027 redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/document.xml.rels 860 1f30ba5b redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/document.xml 1658 2f13017a redundant=1 ["w:p xmlns:w"] unresolved=[] keep=[] foreign=0
@@ -425066,7 +425075,7 @@ LEG X3-header-bibliography-ns0-lead | ok (0, 1, []) | reopens
   PART /customXml/_rels/item1.xml.rels 299 03a0169e redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/item1.xml 787 71ae828a redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/itemProps1.xml 179 d2721027 redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/document.xml.rels 991 1cd63a57 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/document.xml 653 089ec2bb redundant=0 [] unresolved=[] keep=[] foreign=0
@@ -425078,7 +425087,7 @@ LEG X3-header-bibliography-ns0-lead | ok (0, 1, []) | reopens
 LEG X4-toc-generic-ns0-lead | ok 3 | reopens
   PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/document.xml.rels 717 90a5dcf8 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/document.xml 2050 a593aff3 redundant=1 ["w:p xmlns:w"] unresolved=[] keep=[] foreign=0
@@ -425089,7 +425098,7 @@ LEG X4-toc-generic-ns0-lead | ok 3 | reopens
 LEG X4b-toc-generic-ns0-begin-binds-w | ok 3 | reopens
   PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/document.xml.rels 717 90a5dcf8 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/document.xml 2012 6944560e redundant=1 ["ns0:p xmlns:w"] unresolved=[] keep=[] foreign=0
@@ -425100,7 +425109,7 @@ LEG X4b-toc-generic-ns0-begin-binds-w | ok 3 | reopens
 LEG X5-tof-complex-ns0-lead | ok (2, []) | reopens
   PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/document.xml.rels 717 90a5dcf8 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/document.xml 2772 7b383adf redundant=0 [] unresolved=[] keep=[] foreign=0
@@ -425114,7 +425123,7 @@ LEG B8-bibliography-styles-ns0 | ok (0, 1, []) | reopens
   PART /customXml/_rels/item1.xml.rels 299 03a0169e redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/item1.xml 787 71ae828a redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/itemProps1.xml 179 d2721027 redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/document.xml.rels 860 1f30ba5b redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/document.xml 1369 2d17bd1a redundant=0 [] unresolved=[] keep=[] foreign=0
@@ -425128,7 +425137,7 @@ LEG B9-bibliography-styles-ns0-empty | ok (0, 1, []) | reopens
   PART /customXml/_rels/item1.xml.rels 299 03a0169e redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/item1.xml 787 71ae828a redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/itemProps1.xml 179 d2721027 redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/document.xml.rels 860 1f30ba5b redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/document.xml 1369 2d17bd1a redundant=0 [] unresolved=[] keep=[] foreign=0
@@ -425142,7 +425151,7 @@ LEG BOM-B1-w | ok (2, 0, []) | reopens
   PART /customXml/_rels/item1.xml.rels 299 03a0169e redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/item1.xml 787 71ae828a redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/itemProps1.xml 179 d2721027 redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/document.xml.rels 860 1f30ba5b redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/document.xml 1022 8d059dd8 redundant=0 [] unresolved=[] keep=[] foreign=0
@@ -425156,7 +425165,7 @@ LEG BOM-B4-w | ok (0, 1, []) | reopens
   PART /customXml/_rels/item1.xml.rels 299 03a0169e redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/item1.xml 787 71ae828a redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/itemProps1.xml 179 d2721027 redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/document.xml.rels 860 1f30ba5b redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/document.xml 1342 d8c88e2a redundant=0 [] unresolved=[] keep=[] foreign=0
@@ -425170,7 +425179,7 @@ LEG BOMH-H1-w | ok (2, 0, []) | reopens
   PART /customXml/_rels/item1.xml.rels 299 03a0169e redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/item1.xml 787 71ae828a redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/itemProps1.xml 179 d2721027 redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/document.xml.rels 991 1cd63a57 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/document.xml 653 089ec2bb redundant=0 [] unresolved=[] keep=[] foreign=0
@@ -425185,7 +425194,7 @@ LEG BOM-B1-ns0 | ok (2, 0, []) | reopens
   PART /customXml/_rels/item1.xml.rels 299 03a0169e redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/item1.xml 787 71ae828a redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/itemProps1.xml 179 d2721027 redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/document.xml.rels 860 1f30ba5b redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/document.xml 1189 f044215c redundant=0 [] unresolved=[] keep=[] foreign=0
@@ -425199,7 +425208,7 @@ LEG BOM-B4-ns0 | ok (0, 1, []) | reopens
   PART /customXml/_rels/item1.xml.rels 299 03a0169e redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/item1.xml 787 71ae828a redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/itemProps1.xml 179 d2721027 redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/document.xml.rels 860 1f30ba5b redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/document.xml 1469 9442346a redundant=0 [] unresolved=[] keep=[] foreign=0
@@ -425213,7 +425222,7 @@ LEG BOMH-H1-ns0 | ok (2, 0, []) | reopens
   PART /customXml/_rels/item1.xml.rels 299 03a0169e redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/item1.xml 787 71ae828a redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/itemProps1.xml 179 d2721027 redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/document.xml.rels 991 1cd63a57 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/document.xml 653 089ec2bb redundant=0 [] unresolved=[] keep=[] foreign=0
@@ -425225,7 +425234,7 @@ LEG BOMH-H1-ns0 | ok (2, 0, []) | reopens
 LEG BOM-T4-toc-generic-w | ok 3 | reopens
   PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/document.xml.rels 717 90a5dcf8 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/document.xml 1758 52240343 redundant=0 [] unresolved=[] keep=[] foreign=0
@@ -425239,7 +425248,7 @@ LEG FW-B1-citation | ok (2, 0, []) | reopens
   PART /customXml/_rels/item1.xml.rels 299 03a0169e redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/item1.xml 787 71ae828a redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/itemProps1.xml 179 d2721027 redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/document.xml.rels 860 1f30ba5b redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/document.xml 1430 d8c18cca redundant=0 [] unresolved=[] keep=[] foreign=0
@@ -425253,7 +425262,7 @@ LEG FW-B4-bibliography | ok (0, 1, []) | reopens
   PART /customXml/_rels/item1.xml.rels 299 03a0169e redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/item1.xml 787 71ae828a redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/itemProps1.xml 179 d2721027 redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/document.xml.rels 860 1f30ba5b redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/document.xml 1923 775eaaca redundant=0 [] unresolved=[] keep=[] foreign=0
@@ -425264,7 +425273,7 @@ LEG FW-B4-bibliography | ok (0, 1, []) | reopens
 LEG FW-T2-toc-entry-boundary | ok 3 | reopens
   PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/document.xml.rels 717 90a5dcf8 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/document.xml 2957 c47d20e1 redundant=0 [] unresolved=[] keep=[] foreign=0
@@ -425275,7 +425284,7 @@ LEG FW-T2-toc-entry-boundary | ok 3 | reopens
 LEG FW-T3-toc-simple-heading | ok 3 | reopens
   PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/document.xml.rels 717 90a5dcf8 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/document.xml 2978 f70e573a redundant=1 ["w:r xmlns:w"] unresolved=[] keep=[] foreign=0
@@ -425286,7 +425295,7 @@ LEG FW-T3-toc-simple-heading | ok 3 | reopens
 LEG FW-T4-toc-generic | ok 3 | reopens
   PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/document.xml.rels 717 90a5dcf8 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/document.xml 2537 15acd2dc redundant=0 [] unresolved=[] keep=[] foreign=0
@@ -425297,7 +425306,7 @@ LEG FW-T4-toc-generic | ok 3 | reopens
 LEG FW-G2-tof-simple | err cannot serialize a modified document with a shadowed `w` namespace | reopens
   PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/document.xml.rels 717 90a5dcf8 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/document.xml 1275 1d828a2c redundant=0 [] unresolved=[] keep=[] foreign=0

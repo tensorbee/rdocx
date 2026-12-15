@@ -11299,7 +11299,9 @@ fn replay_related_owner_outputs_survive_reopen() {
             })
             .collect::<Vec<_>>();
         values.sort();
-        assert_eq!(values, ["Note ROOT", "Note ROOT", "Note ROOT"]);
+        // F-X339 evaluates copied loop footnotes in their loop scopes while
+        // keeping the unreferenced original note with empty loop scalar text.
+        assert_eq!(values, ["Note", "Note ITER1", "Note ITER2"]);
         let main = std::str::from_utf8(reopened.package.get_part(&reopened.doc_part_name).unwrap())
             .unwrap();
         let mut reader = Reader::from_str(main);
@@ -12897,13 +12899,15 @@ fn f380_empty_suffix_copy_feeds_later_same_operation_factory() {
             assert_eq!(suffix.source_attempts, [0; 5]);
         }
         if pass == 0 {
-            assert_eq!(producer.producer_completions, 1);
-            assert_eq!(producer.producer_cache_hits, 0);
+            assert_eq!(factory.source_attempts, [0, 0, 0, 1, 0]);
+            assert_eq!(factory.source_completed, [0, 0, 0, 1, 0]);
+            assert_eq!(producer.producer_completions, 0);
+            assert_eq!(producer.producer_cache_hits, 1);
             assert_eq!(producer.producer_batches, 0);
             assert_eq!(
                 producer.source_attempts,
-                [0, 0, 0, 1, 0],
-                "unchanged raw copy registers its actual new Arc without Source compose/repeat/finish/read"
+                [0, 0, 0, 0, 0],
+                "unchanged raw copy registers its actual new Arc in factory and hits the producer cache without Source compose/repeat/finish/read"
             );
             assert_eq!(observations[0].scoped_header_publications, 0);
         }
@@ -12958,14 +12962,16 @@ fn f380_empty_suffix_copy_feeds_later_same_operation_factory() {
                     .iter()
                     .any(|part| part.eq_ignore_ascii_case("/word/header1-merge-1.xml"))
             );
-            assert_eq!(producer.producer_cache_hits, 0);
-            assert_eq!(producer.producer_completions, 1);
-            assert_eq!(producer.producer_batches, 0);
-            assert_eq!(producer.source_attempts, [0, 0, 0, 1, 0]);
+            assert_eq!(factory.source_attempts, [0, 0, 0, 1, 0]);
+            assert_eq!(factory.source_completed, [0, 0, 0, 1, 0]);
             assert_eq!(
-                producer.source_input_bytes[3],
+                factory.source_input_bytes[3],
                 copied_frame.as_ref().unwrap().len()
             );
+            assert_eq!(producer.producer_cache_hits, 1);
+            assert_eq!(producer.producer_completions, 0);
+            assert_eq!(producer.producer_batches, 0);
+            assert_eq!(producer.source_attempts, [0, 0, 0, 0, 0]);
             assert_eq!(
                 observations[0].initial_leaf_reuses,
                 [(
@@ -13022,21 +13028,16 @@ fn f380_empty_suffix_copy_feeds_later_same_operation_factory() {
                 .package
                 .get_part_shared("/word/header1-merge-1.xml")
                 .unwrap();
-            assert!(!Arc::ptr_eq(replacement, held));
+            assert!(Arc::ptr_eq(replacement, held));
             assert_eq!(held.as_slice(), before_bytes);
             assert_eq!(replacement.as_slice(), before_bytes);
             let current_source = evaluation
                 .sources
                 .related_source("/word/header1-merge-1.xml", replacement)
-                .expect("actual producer registered this replacement Arc with its current Source");
+                .expect(
+                    "actual factory/producer cache retained this held Arc with its current Source",
+                );
             assert_eq!(current_source.as_bytes(), replacement.as_slice());
-            assert!(
-                evaluation
-                    .sources
-                    .related_source("/word/header1-merge-1.xml", held)
-                    .is_none(),
-                "equal held bytes do not certify the replacement Arc cache association"
-            );
             assert_eq!(
                 values(replacement, b"bookmarkStart", W_NS, b"name"),
                 ["MailMerge2"]

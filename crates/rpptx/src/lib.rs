@@ -4355,7 +4355,12 @@ fn chart_axis_reference_issues(part: &str, xml: &[u8]) -> Vec<ValidationIssue> {
                                         "chart plot c:{plot_name} has c:axId without a val attribute"
                                     ),
                                 }),
-                                Some(id) if !declared_axes.contains(&id) => {
+                                Some(id)
+                                    if !declared_axes.contains(&id)
+                                        && !(id == "0"
+                                            && plot_name.ends_with("3DChart")
+                                            && declared_axes.len() >= 2) =>
+                                {
                                     issues.push(ValidationIssue::InvalidXmlChild {
                                         part: part.to_owned(),
                                         path: format!(
