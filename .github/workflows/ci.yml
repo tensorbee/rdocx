@@ -710,7 +710,7 @@ jobs:
           NODE
           }
 
-          verify_package "$package_root/rdocx-wasm" "@tensorbee/rdocx-wasm" "0.17.0" "rdocx_wasm"
+          verify_package "$package_root/rdocx-wasm" "@tensorbee/rdocx-wasm" "0.18.0" "rdocx_wasm"
           verify_package "$package_root/rpptx-wasm" "@tensorbee/rpptx-wasm" "0.12.1" "rpptx_wasm"
           assert_exports "$package_root/rdocx-wasm" "rdocx_wasm" "constructor,fromBytes,addParagraph,addHeading,addBoldParagraph,addTable,getText,paragraphCount,toDocxBytes,toPdf,toHtml,toHtmlFragment,toMarkdown,replacePlaceholder"
           assert_exports "$package_root/rpptx-wasm" "rpptx_wasm" "constructor,fromBytes,toBytes,slideCount,addSlide"

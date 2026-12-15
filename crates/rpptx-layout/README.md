@@ -19,7 +19,7 @@ The archive row uses `cargo package --locked --allow-dirty --no-verify` with all
 
 | Measurement | Value | Version | Platform | Build mode | Input | Command | Statistic | Measured on |
 |---|---|---|---|---|---|---|---|---|
-| Crates.io archive: rpptx-layout | 105,955 compressed bytes, 604,103 member bytes, 11 members | 0.15.0 | macOS 27.2.1, arm64 | `cargo package --locked --allow-dirty --no-verify` | Tracked `rpptx-layout` package inventory | `python3 scripts/readme_doctests.py --record-measurements` | gzip archive bytes, tar member bytes, tar member count | 2026-12-10 |
+| Crates.io archive: rpptx-layout | 105,970 compressed bytes, 604,154 member bytes, 11 members | 0.16.0 | macOS 27.2.1, arm64 | `cargo package --locked --allow-dirty --no-verify` | Tracked `rpptx-layout` package inventory | `python3 scripts/readme_doctests.py --record-measurements` | gzip archive bytes, tar member bytes, tar member count | 2026-12-15 |
 
 ## Use it when
 
@@ -39,4 +39,4 @@ let media = ScopedMediaIds::default();
 assert_eq!(media.get(FlattenedSource::Slide, "rId1"), None);
 ```
 
-Add `rpptx-layout = "0.15.0"` to your dependencies. See the [resolver API](https://docs.rs/rpptx-layout) for the resolved-slide contract.
+Add `rpptx-layout = "0.16.0"` to your dependencies. See the [resolver API](https://docs.rs/rpptx-layout) for the resolved-slide contract.

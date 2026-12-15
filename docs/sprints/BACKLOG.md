@@ -40,8 +40,8 @@ regenerated, never hand-edited.
 | M22, Word depth | 12 | 12 | 0 | 0 |
 | M23, From-scratch business documents | 24 | 24 | 0 | 0 |
 | M24, Modern DOCX authoring completeness | 54 | 32 | 0 | 22 |
-| X, Cross-cutting | 451 | 432 | 8 | 7 |
-| **Total** | 782 | 714 | 8 | 56 |
+| X, Cross-cutting | 451 | 433 | 8 | 6 |
+| **Total** | 782 | 715 | 8 | 55 |
 <!-- AUTOGEN:backlog-summary END -->
 
 ## All F-IDs
@@ -900,7 +900,7 @@ HLD14 contract before adopting contributor changes.
 | F-X318 | Give rich mail merge header and footer copies fresh identities and keep imported bookmark ids distinct | S96.1 | L | done |
 | F-X319 | Keep region row fragment note and comment references in rich mail merge | S96.1 | S | done |
 | F-X320 | Write story editor items without redundant namespace declarations | S96.1 | M | done |
-| F-X321 | Move the stable family to 0.18.0 and the incubating family to 0.16.0 | S96.2 | S | pending |
+| F-X321 | Move the stable family to 0.18.0 and the incubating family to 0.16.0 | S96.2 | S | done |
 | F-X322 | Close the Word body baseline residuals at 11 and 24 pt | S96.2 | M | done |
 | F-X323 | Return the current layout after an owned text replacement | S96.1 | S | done |
 | F-X324 | Escape story text and part names in CLI Markdown conversion | S96.1 | S | done |

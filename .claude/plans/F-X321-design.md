@@ -1,6 +1,6 @@
 # F-X321, Move the stable family to 0.18.0 and the incubating family to 0.16.0
 
-**Status**: approved
+**Status**: completed
 **Sprint**: S96.2
 **Size**: S
 **Depends on**: F-X298, F-X301
@@ -356,14 +356,14 @@ Unchanged. The harness hashes `word/document.xml`, `word/styles.xml`, `word/numb
 
 ## Implementation checklist
 
-- [ ] Confirm the Q-F321-1 claim gate, every story in it done or checkpointed, and that the landed commit "F-X298, migrate the rdocx-oxml README body example to shared content" is an ancestor of the claim Base, then the re-pin grep of Dependency readiness
-- [ ] Predecessor RED with only the K14 test edits
-- [ ] K1 to K4, K7, K8, K10 to K12, K14 and the `CLAUDE.md` edits of K17, exact and counted, then `cargo update --workspace --offline`
-- [ ] A2 to A5 and A7 GREEN, the whole policy module GREEN
-- [ ] `k13_record.sh` to a fixed point and A6. It removes only `target/package`. Hand off to the INT only on a dependency resolution failure
-- [ ] HLD 10 and HLD 15 text, including the `oxml-layout` sentence from the final K13 row
-- [ ] Independent `/microscope` review of the full diff
-- [ ] Labelled commit `F-X321, move the stable family to 0.18.0 and the incubating family to 0.16.0`, with `Tests,` and `Harness, unchanged` trailer lines, and a body line for the `docProps/app.xml` AppVersion change
+- [x] Confirm the Q-F321-1 claim gate, every story in it done or checkpointed, and that the landed commit "F-X298, migrate the rdocx-oxml README body example to shared content" is an ancestor of the claim Base, then the re-pin grep of Dependency readiness
+- [x] Predecessor RED with only the K14 test edits
+- [x] K1 to K4, K7, K8, K10 to K12, K14 and the `CLAUDE.md` edits of K17, exact and counted, then `cargo update --workspace --offline`
+- [x] A2 to A5 and A7 GREEN, the whole policy module GREEN
+- [x] `k13_record.sh` to a fixed point and A6. It removes only `target/package`. Hand off to the INT only on a dependency resolution failure
+- [x] HLD 10 and HLD 15 text, including the `oxml-layout` sentence from the final K13 row
+- [x] Independent `/microscope` review of the full diff
+- [x] Labelled commit `F-X321, move the stable family to 0.18.0 and the incubating family to 0.16.0`, with `Tests,` and `Harness, unchanged` trailer lines, and a body line for the `docProps/app.xml` AppVersion change
 
 ## Contract closure
 

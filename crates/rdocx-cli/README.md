@@ -48,7 +48,7 @@ The archive row uses `cargo package --locked --allow-dirty --no-verify` with all
 
 | Measurement | Value | Version | Platform | Build mode | Input | Command | Statistic | Measured on |
 |---|---|---|---|---|---|---|---|---|
-| Crates.io archive: rdocx-cli | 146,181 compressed bytes, 711,450 member bytes, 8 members | 0.17.0 | macOS 27.2.1, arm64 | `cargo package --locked --allow-dirty --no-verify` | Tracked `rdocx-cli` package inventory | `python3 scripts/readme_doctests.py --record-measurements` | gzip archive bytes, tar member bytes, tar member count | 2026-12-10 |
+| Crates.io archive: rdocx-cli | 148,638 compressed bytes, 727,952 member bytes, 8 members | 0.18.0 | macOS 27.2.1, arm64 | `cargo package --locked --allow-dirty --no-verify` | Tracked `rdocx-cli` package inventory | `python3 scripts/readme_doctests.py --record-measurements` | gzip archive bytes, tar member bytes, tar member count | 2026-12-15 |
 
 ## Use it when
 
@@ -64,7 +64,7 @@ conventions with `rpptx-cli` through `oxml-cli-support`.
 ## Example
 
 ```sh
-cargo install rdocx-cli --version '^0.17.0'
+cargo install rdocx-cli --version '^0.18.0'
 
 rdocx inspect report.docx
 rdocx text report.docx

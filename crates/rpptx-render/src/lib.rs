@@ -5503,7 +5503,7 @@ mod tests {
         ] {
             assert!(!oxml_manifest.contains("rpptx-render"));
         }
-        assert!(manifest.contains("version = \"0.15.0\""));
+        assert!(manifest.contains("version = \"0.16.0\""));
         assert!(manifest.contains("publish = true"));
     }
     #[test]

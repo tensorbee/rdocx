@@ -12,11 +12,10 @@ A Rust workspace for Office Open XML. Three families of crates:
 - **`oxml-*`**, format-neutral OOXML infrastructure. The OPC container, units,
   DrawingML, image handling, layout primitives, the PDF backend.
 - **`rdocx-*`**, WordprocessingML. A shipped port of `python-docx`, prepared at
-  0.17.0 across the exact seven-package stable family and Python distribution.
-  Both `v0.17.0` and `rpptx-v0.15.0` are already published at `eb980e94c`, and
-  manifests remain at 0.17.0 and 0.15.0 while carried F-X321 (the 0.18.0 and
-  0.16.0 bump) waits for S96.2. F-X321 must land before any `/release`. The
-  immutable v0.11.0 attempt published only `rdocx-opc` and `rdocx-oxml`.
+  0.18.0 across the exact seven-package stable family and Python distribution.
+  The incubating family is prepared at 0.16.0. The published `v0.17.0` and
+  `rpptx-v0.15.0` releases remain available at `eb980e94c`. The immutable
+  v0.11.0 attempt published only `rdocx-opc` and `rdocx-oxml`.
   Historical releases remain available.
 - **`rpptx-*`**, PresentationML. A port of `python-pptx`, under construction.
 

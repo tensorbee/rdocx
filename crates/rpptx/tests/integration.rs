@@ -22140,10 +22140,10 @@ fn rpptx_is_an_explicit_publication_candidate() {
     let manifest = include_str!("../Cargo.toml");
     assert!(workspace.contains("\"crates/rpptx\""));
     assert!(workspace.contains(
-        "rpptx = { path = \"crates/rpptx\", version = \"0.15.0\", default-features = false }"
+        "rpptx = { path = \"crates/rpptx\", version = \"0.16.0\", default-features = false }"
     ));
     assert!(manifest.contains("name = \"rpptx\""));
-    assert!(manifest.contains("version = \"0.15.0\""));
+    assert!(manifest.contains("version = \"0.16.0\""));
     assert!(manifest.contains("publish = true"));
     assert!(manifest.contains(
         "default = [\"default-template\", \"html-import\", \"render\", \"system-fonts\"]"
