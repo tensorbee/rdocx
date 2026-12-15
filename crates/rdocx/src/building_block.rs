@@ -41,6 +41,7 @@ pub struct BuildingBlockInfo {
 pub(crate) fn load_glossary(
     package: &OpcPackage,
     document_part: &str,
+    capture: Option<&rdocx_oxml::document::ParseCaptureWork<'_>>,
 ) -> Result<Option<(String, CT_GlossaryDocument)>> {
     let Some(relationships) = package.get_part_rels(document_part) else {
         return Ok(None);
@@ -84,7 +85,13 @@ pub(crate) fn load_glossary(
             "the glossary relationship target has the wrong content type".to_owned(),
         ));
     }
-    Ok(Some((part_name, CT_GlossaryDocument::from_xml(xml)?)))
+    Ok(Some((
+        part_name,
+        (match capture {
+            Some(capture) => CT_GlossaryDocument::from_xml_with_body_work(xml, capture),
+            None => CT_GlossaryDocument::from_xml(xml),
+        })?,
+    )))
 }
 
 pub(crate) fn validate_internal_target(source_part: &str, target: &str) -> Result<()> {
@@ -369,18 +376,27 @@ impl Document {
             let mut writer = quick_xml::Writer::new(Vec::new());
             block.body.to_xml(&mut writer)?;
             let xml = writer.into_inner();
-            let scoped = String::from_utf8(xml)
-                .map_err(|_| Error::Other("invalid glossary body encoding".into()))?
-                .replacen(
-                    "<w:body>",
-                    &format!("<w:body xmlns:w=\"{}\">", rdocx_oxml::namespace::W_NS),
-                    1,
-                );
+            let mut scoped = String::from_utf8(xml)
+                .map_err(|_| Error::Other("invalid glossary body encoding".into()))?;
+            let binding = format!(" xmlns:w=\"{}\"", rdocx_oxml::namespace::W_NS);
+            if scoped.starts_with("<w:body>")
+                || !crate::document::story_namespace_scope_at(scoped.as_bytes(), 0)?
+                    .contains_key("w")
+            {
+                scoped.insert_str("<w:body".len(), &binding);
+            }
             let omitted = Document::omit_comment_markers(scoped.as_bytes())?;
             let body = glossary_body_as_document(&omitted)?;
-            block.body = rdocx_oxml::document::CT_Document::from_xml(&body)?.body;
+            let stripped = rdocx_oxml::document::CT_Document::from_xml(&body)?.body;
+            // Marker removal edits the children. The standalone reader's
+            // namespace declaration belongs to its wrapper.
+            block.body.content = stripped.content;
+            block.body.sect_pr = stripped.sect_pr;
         }
         apply_block(part, block.clone())?;
+        // The glossary owns the physical docPartBody opening. The supplied
+        // main Body opening provides context only while writing its children.
+        block.body.root_attributes = None;
         candidate.glossary_dirty = true;
         candidate.preserve_glossary_drawing_ids_staged()?;
         candidate.reconcile_comment_removal(self)?;
@@ -432,7 +448,7 @@ impl Document {
                 "unsafe or duplicate glossary relationship".to_owned(),
             ));
         }
-        let loaded = load_glossary(&self.package, &self.doc_part_name)?;
+        let loaded = load_glossary(&self.package, &self.doc_part_name, None)?;
         if let Some((part, _)) = loaded {
             return Ok(part);
         }
@@ -659,7 +675,7 @@ impl Document {
             false,
             &std::collections::BTreeMap::new(),
         )?;
-        DocumentFragment::from_part_content(&candidate, &entry.glossary_part, content)
+        DocumentFragment::from_part_content(&candidate, &entry.glossary_part, content, None)
     }
 
     /// Insert an entry through the shared dependency import transaction.

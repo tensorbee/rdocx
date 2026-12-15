@@ -1,6 +1,6 @@
 # F-X394, Bound saved-body edit work across qualified unchanged blocks
 
-**Status**: draft
+**Status**: completed
 **Sprint**: S96.2
 **Size**: XL
 **Depends on**: F-X295, F-X298
@@ -11,7 +11,12 @@ plan, not approval, a claim or implementation authority. Five bounded phases
 below retain the complete Issue455 contract. Their unresolved factual closure
 items block approval. The author is recused from the future independent
 contract review. No product, test, shared status, issue comment, remote,
-baseline or held worktree was changed during drafting.
+baseline or held worktree was changed during the original drafting.
+
+The current readiness, reference and timing sections incorporate the
+authenticated S96.2 qualification below. The earlier Q records retain
+their historical scope and source identities. This revision remains
+draft for independent canonical contract review.
 
 Revision2 consumes Root's separately retrieved and inspected public-input
 packet, then deepens the existing text-publisher source trace. It does not
@@ -57,6 +62,9 @@ Weak or strong current-model edge is selected. These are design decisions,
 not created APIs, completed semantic closure or SemVer gate results. B1,
 scalar transport/storage/current-host eligibility, full reference-observation
 qualification, B3 fan-out and ordinary baseline/threshold remain blocking.
+The later current contract retains the existing opening validator under
+its exact name and branch sequence.
+
 
 Revision9 identifies the existing pure tab-position signed-i32 calculation
 and its actual conditional saved-comparison consumer. Revision10 selects only
@@ -167,15 +175,14 @@ The requested live gh CLI refresh found12true openissues,6openPRs and237all-stat
 
 Use one current block-local fact mechanism with separate qualifications for
 binding read facts, writer bytes and operation-owned Source/private work.
-Extend the existing concrete records and publishers only after closing the
-fact table below. Revision8 selects only the bounded Native validation and
-debug interfaces and source-host metadata storage specified below. No new
-module, file, crate, trait, generic, feature flag, historical registry or
-alternate AST is selected. The plan file itself is explicitly authorized.
-Selected interfaces still require their actual compatibility gates before
-implementation acceptance. Revision10 additionally selects only its opaque tab-i32 facts and substantive
-conditional document-reader entry. Other proposed shipping constructs remain
-unselected. These selections create no API or implementation authority.
+Extend the existing concrete records and publishers after closing their
+facts. Revisions 8 and 10 describe the initial bounded debug, numeric and
+reader selections. The later ordinary custody section selects the
+specific child trait and concrete source-holding generic interfaces
+used by the actual publishers. Preserve the earlier exclusions for new
+modules, files, crates, feature flags, registries and alternative trees.
+The ordinary and debug interfaces require their actual compatibility
+gates before implementation acceptance.
 
 ### Phase 1, measure actual sites and close the source contract
 
@@ -1957,12 +1964,16 @@ integrated at `fb62fc2fbef085958196976a4f07c579eea81fda`. Its actual source is
 an ancestor of this inspection Base. That ancestry was checked. Complete
 catalogue functionality, original timings and final riders remain pending.
 
-F298 is approved and formally in-progress in CURRENT_SPRINT and BACKLOG.
-The shared representation is present, but presence is not dependency completion.
-Before F394 claim, Root must record an actual approved genuine LOCAL completion
-for F298, applicable scoped evidence, zero-finding implementation microscope
-and integration that is an ancestor of the F394 claim Base. No such completion
-is manufactured here. F298 final memory and every original acceptance remain.
+F298 is done at the genuine LOCAL provider checkpoint
+`21c38114253643dc91ed4c0444528204c984c5b2`. The checkpoint and
+the F295 and F297 integrations are ancestors of the currently inspected
+sprint Base. The F350 claim at `993c0b2fffdf86356232e68c06fabaa9080e12d0`
+changed design and sprint records only. It left all crate sources and
+Cargo inputs byte-identical to `08451b60cdf080ae6e49512c41ef2bc981aa7faf`.
+The non-writing patch applicability check passed on that source.
+Recheck actual provider ancestry and any intervening crate changes at
+claim and integration. F298 final memory and every original acceptance
+remain due.
 
 F297's genuine LOCAL provider is already done at
 `cbccc10ed9e620cef8667a10599c3b82cf016faf`, supplying its existing finite
@@ -2187,15 +2198,16 @@ Each must compile and reach its intended asserting semantic/work frontier.
 Record equivalent or unreachable mutants honestly. No fixed kill count is
 claimed from source inspection.
 
-Default iteration is scoped check with the pinned Rust1.97.1 toolchain first
-on PATH, Cargo --locked --offline --jobs2 and RUST_MIN_STACK8388608. Actual
-commands use correctly separated flags and environment assignments. Each
-tree has its own target. Long work uses background logs under Root's grants.
-No Cargo or tests ran in this drafting task. Later scoped verification and
-independent microscope repeat until0defects,0smellsand0nitpicks. Final full
-verification, Word16.115, quiet final-source F286NativeAll/PythonAll/RSS,
-the single authorized hosted CI push/dispatch, three-host SemVer, F321,
-sprint review and close remain Root's ordered final gates.
+Default iteration uses a scoped check with the pinned Rust 1.97.1
+toolchain, offline locked Cargo, the shared sprint target directory and
+`RUST_MIN_STACK=16777216` for debug rdocx tests. Apply the sprint's
+concurrent worker and aggregate build-job cap. Keep deciding integrated
+checks for the final sprint gate. The worker runs the affected scoped
+tests and independent microscope with the hygiene lens until it reaches
+zero defects, smells and nitpicks. Final full verification, Word 16.115,
+quiet final-source F286 NativeAll/PythonAll/RSS, three-host SemVer, F321,
+sprint review and the separately authorized close and release remain the
+integrator's ordered gates.
 
 ## HLD impact
 
@@ -2260,8 +2272,9 @@ blocks integration. Original F285/F286 and prior issue criteria remain exact.
 - [x] Inspect current critical Native/binding/lower paths, providers, physical occurrence and actual counter domains.
 - [ ] Close all five phase contracts, exact pure/live payload cuts, current custody and receipt signatures. Obtain explicit Root selection before any public/doc-hidden bridge.
 - [x] Authenticate both public input bytes and retained official source/license evidence, with exceptions and XML-only selection facts explicit.
-- [ ] Qualify the actual public local routes and freeze the concrete target before design approval.
-- [ ] Freeze source-derived per-route work caps and every fact dependency, including bookmark/tab/Field cases.
+- [x] Retain the measured ordinary-release local reference controls and freeze the absolute and same-file targets before candidate timing.
+- [ ] Confirm the source-derived per-route work caps and all live dependencies in the full canonical contract review, including bookmark, tab and Field cases.
+- [x] Qualify the exact B4 own-buffer fixture roster and preserve its precedents and current-source applicability boundaries.
 - [ ] Obtain different-agent full contract review and revise to zero findings.
 - [ ] Approve bounded scope, then establish actual F295/F298 completion and integrated ancestry before claim.
 - [ ] Implement actual Base/fixed semantic and work discriminators, meaningful mutants and exact restoration.
@@ -2276,15 +2289,15 @@ under the standing ruling. No user question is requested during this draft.
 
 | Closure item | Affected rows | Recommendation and precise remaining work | Status |
 |---|---|---|---|
-| Ordinary text mechanism | Phase2, A5/A11 | Preserve actual saves_as and self-before-other exact comparison, then reduce repeated pure block kernels. Paragraph.text/add_run stay direct and the same candidate is published once | Direction selected by Root under Q282 in revision3, not implementation or approval. No replacement setter certificate required |
-| Pure/live payload cuts | Phases1/2/4/5, A4-A11 | Revision7 traces ordinary None separately from template Some and specifies the exact in-place hyperlink/tab calculation points. Existing finite payloads stay proposed. Q291 makes lookup effect-free and actual consumers exactly once, including a missing optional result | B1 still blocks complete child writer reuse, including ordinary Field/positioned output. Finite leaf calculations do not prove whole-emission or latency acceptance. Q291 and revision7 need independent assessment |
-| Installation and cold first edit | A2/A5/A8/A11/A12 | Revision8 selects validate_opening_story_owners returning unit, current same-entry source/host join, optional geometry-only slot and exact old error/drop order. Added persistent model-origin edges are rejected. No second CT_P, reader or mandatory walk | Revision10 selects only the invocation-local opaque numeric memo and exact conditional reader path. B2 persistent/cold scalar storage, current-host eligibility and first-edit bounds remain blocking. Selected Vec comparison/copy/capacity, Send/Sync, allocation/lifetime and RSS qualification remain due |
-| Cross-crate interfaces | Phases4/5 and A7/A14 | Revision8 selects the substantive Native opening validation method and debug-only inherent/accessor/pause design. No four-family return, public seed constructor or Python product API is added by that selected handoff | Lower emission and Native owners-with-facts bridges remain unselected. Revision10 selects the separate opaque lower numeric type and substantive document entry with no Python exposure. Revision11 selects only its inherent crate-internal empty initializer for the sibling reader, not external construction or population. All selected interfaces still require SemVer/HLD/package/compatibility gates. pub(crate) does not cross crates |
-| Full dependency key | Phases4/5, A4/A6-A9 | Keep exact current host/frame/role/category keys and separate physical occurrence joins. Revision5 tab decimals carry no source_occurrence and actual Field/bookmark/tab readers remain live | Whole-child and typed-reader authority remain B1/B2. No marker, pointer or value-only certificate replaces them |
-| Work visibility and caps | Phase1, A5/A9/A10 | Revision5 freezes binding-shell Q/F/P/S bounds, H hyperlink insertions and reached T decimal extents, exposes receipt search L*K and names unresolved nested Native callers. Revision8 selects exact debug producer rows, origin/commit sites and nested RAII reference pause | B3 complete structural/raw/note fan-out and B4 full reference-observation qualification remain blocking. Selected debug design is not a created/qualified export or measured maximum. No ceiling adopted |
-| Public few-ms policy | A12/A13 | Input bytes and official source/OGL provenance are authenticated. Qualify actual public local controls next. Recommend5.0ms median absolute candidate plus a separately justified same-file local comparison. Freeze exact rule before measuring repaired final source | Actual installed routes and ordinary measurement remain blocking before approval. No ceiling adopted or favorable retry |
+| Ordinary text mechanism | Phase2, A5/A11 | Preserve actual saves_as and self-before-other exact comparison. Paragraph.text and add_run keep their direct routes and publish the actual candidate once | Root selected the direction under Q282. The exact implementation and complete old-provider behavior remain subject to formal review |
+| Pure/live payload cuts | Phases1/2/4/5, A4-A11 | Keep the complete B1 fresh producer, the styles-aware B3 reader numeric memo and the complete ordered hyperlink-range key for A5. Reuse the qualified pure data through its actual consumers | Preserve Source/private/Field work, whole writer and late-decline fallback. Review actual caller coverage, absence and required work in the final candidate |
+| Installation and cold first edit | A2/A5/A8/A11/A12 | Preserve the original standalone opening snapshot, ordered reads and current-owner checks. Under Q2372, omit the proposed geometry collector, storage and current-slot join | Keep actual opening work and separate cold-edit, open and save observations. Whole-route allocation and RSS remain due |
+| Cross-crate interfaces | Phases4/5 and A7/A14 | Retain the selected Native and Lower publication operands and the independent debug request, lifecycle and Cursor observations. The scoped Lower agreement pause is debug only and restores the previous state | Review the complete concrete source census, ordinary external caller, release export surface, HLD and SemVer on the formal source |
+| Full dependency key | Phases4/5, A4/A6-A9 | Keep the exact current context keys and separate physical occurrence checks. Tab and hyperlink reusable values reach only their selected pure numeric seat. Actual Field, bookmark, namespace, writer and model checks remain live | Qualify per-route source, private state, order and fallback through the complete A1 to A14 evidence |
+| Work visibility and caps | Phase1, A5/A9/A10 | Retain the source-derived binding-shell and comparison schedules, original mandatory visits and the separate numeric producer, writer, parse and ownership extents | Exact B4 reference-observation fixtures passed. The work audit separately discloses successful tab decodes, insertion attempts, overwrites, gets, reserve attempts and declines, and cumulative metadata capacity. Confirm the complete per-route limits and qualification on the formal candidate |
+| Public few-ms policy | A12/A13 | Retain the approved 5.0 ms absolute median cap, approved fixed same-file comparison and separate original synthetic rule | The reference controls and exact rule are recorded below. Same-edit reference medians and final installed candidate evidence remain required for the measurement campaign |
 | Parent boundedness | All phases and A14 | Keep one XL parent only if reviewed phase contracts remain bounded. Otherwise Root registers explicit children preserving every row, then ordinary dependency lifecycle | Pending independent closure, no unregistered child claim |
-| Provider readiness | A14 | Require actual F298 approved LOCAL completion, clean microscope and integrated ancestry, consume F295 actual done prefix | Blocks claim, separate from design approval |
+| Provider readiness | A14 | Recheck the completed F295 and F298 local provider checkpoints and the existing F297 provider at the actual claim Base | Current ancestry is authenticated. Formal canonical design approval and an available independent worker claim remain due |
 
 Revision8 retains the comparison-preserving direction. Actual saves_as
 remains the complete ordinary save/no-op/error producer. Q291 corrects the
@@ -3608,9 +3621,18 @@ impl Document {
 
 The two concrete caller families are Native's existing document test module at D62036 and binding's existing document test module in Y, using the ordinary debug rdocx dependency. Re-export both enums under cfg(debug_assertions) from existing Native lib.rs alongside its existing debug exports. Native cfg(test) is NOT required by the binding. Do not add Python methods, stubs or exports, a release reference API, a public populated memo constructor or a separately mutable model flag. The enum is a borrowed operation request with nine real variants, not stored in Document, a model or a TLS bank. The outcome preserves heterogeneous real return values without integer opcodes, erased data or new closure/generic machinery. Compare can borrow the same Document twice, preserving the actual self-comparison control at Y1937 without a conflicting mutable receiver borrow. No request or outcome is Clone, Default or serialized.
 
-The exact request-to-core mapping is Compare -> the complete reference body below, ValidateOpening -> the SAME selected public validate_opening_story_owners() with its complete original opening work and no collector operand, ReplaceStory -> replace_story_content_in at D40897, CreateFootnote -> create_footnote_at_in at D43879, CreateEndnote -> create_endnote_at_in at D43988, the two Remove variants -> remove_note_in with hardcoded existing Footnote/Endnote at D45032, RemoveContent -> try_remove_content_in at D46652, and RemoveContentRange -> remove_content_range_in at D46680. These six private transaction definitions contain the complete existing bodies, not a reconstructed test algorithm. Keep their guards, clone/admission, initial flush, style/boundary/id work, source install, comment reconciliation, common prepare/reopen and commit at their existing seats. The reference supplies calculations=None and tab_positions=None where the adopted substantive chain has those operands. Production wrappers supply their selected local owners only at the existing admitted seats. No invalid StoryKind is newly accepted: separate note variants select exactly the two existing public callers. The dispatcher immediately moves owned fragment data into the same original by-value core, retaining argument evaluation and first-error/drop order.
+The exact request-to-core mapping is Compare -> the complete reference body below, ValidateOpening -> the SAME selected public validate_open_document_stories() with its complete original opening work and no collector operand, ReplaceStory -> replace_story_content_in at D40897, CreateFootnote -> create_footnote_at_in at D43879, CreateEndnote -> create_endnote_at_in at D43988, the two Remove variants -> remove_note_in with hardcoded existing Footnote/Endnote at D45032, RemoveContent -> try_remove_content_in at D46652, and RemoveContentRange -> remove_content_range_in at D46680. These six private transaction definitions contain the complete existing bodies, not a reconstructed test algorithm. Keep their guards, clone/admission, initial flush, style/boundary/id work, source install, comment reconciliation, common prepare/reopen and commit at their existing seats. The reference supplies calculations=None and tab_positions=None where the adopted substantive chain has those operands. Production wrappers supply their selected local owners only at the existing admitted seats. No invalid StoryKind is newly accepted: separate note variants select exactly the two existing public callers. The dispatcher immediately moves owned fragment data into the same original by-value core, retaining argument evaluation and first-error/drop order.
 
-For ValidateOpening, call the selected public validate_opening_story_owners(&self) -> Result<()> directly. That substantive method preserves the complete original opening snapshot/destructure/ordered paragraph-read/drop sequence currently in Y12678-12685. It calls story_owner_snapshots once, drops unused families at the same destructuring boundary, reads each returned paragraph exactly once and converts its OxmlError through the same Native Error then binding conversion. No new collector, private opening core, None geometry parameter, paragraph zip, retention, extra read or installation is selected. It returns no parsed model. A failure remains the same Error with no fictitious completed outcome.
+For ValidateOpening, call the existing substantive
+`Document::validate_open_document_stories(&self) -> Result<()>` directly.
+The producer completes the related story snapshot and ordered paragraph
+reads before it checks Main. A clean Main checks resource limits and
+hyperlink targets against the parsed current model. A non-clean Main
+uses its spanned source path and reads the actual selected paragraphs
+in order. Successful temporary paragraph models drop on their existing
+iteration boundary. The primary binding and the reference use the same
+Native error and binding conversion. Existing public
+`story_owner_snapshots` retains its signature and callers.
 
 The mutation arms return Completed only for actual unit Ok, NoteCreated with the real returned id, ContentRemoved with the real bool and RangeRemoved with the real count. An original Err remains Err, not an outcome variant, ignored refusal or comparison false. A no-op/absent bool or count is preserved exactly. No comparison, assembly or publication is automatically appended to a mutation request: only the real binding/Native caller schedules those operations. This is essential for create_note and removal paths that have no saves_as. There is no hidden clone or new commit in the dispatcher.
 
@@ -3637,7 +3659,7 @@ INACTIVE-OFFER-INVENTORY.json lists every selected factory and its concrete inac
 3. Binding WordPieces: retain existing assemble signature as the production factory entry. Its SAME complete body at Y5815 moves to substantive private assemble_in. Select one exact private constructor operand, make_calculations: Option<fn() -> BodyItemCalculationFacts>. Production assemble supplies Some(BodyItemCalculationFacts::default), reference tests supply None. Invoke that existing Default factory ONLY after the original context/body/source acquisition and duplicate-name admission have succeeded, immediately before the old opened_paragraphs/context/block-loop work. The local Option<BodyItemCalculationFacts> supplies as_mut reborrows to the three real word_block_owners arms. None supplies no calculation owner and disables only A5 calculation reuse. Some never enables a geometry join. This explicit private, concrete zero-argument factory preserves the exact post-admission creation seat without an ambient flag or hoisted owner. It introduces no new generic or public callback. There are exactly two actual call-site choices: the existing Default and absence. The core owns all original source/name checks, opened-paragraph path, prefix/suffix handling, three block loops, related parts, final inventory and old clone/None fallback. It never repeats source admission or direct_body_paragraph_facts. No calculation owner enters returned WordPieces.
 4. Native selected structural/note transactions: factor the COMPLETE actual transaction bodies of replace_story_content D40897, create_footnote_at D43879, create_endnote_at D43988, remove_note D45032, try_remove_content D46652 and remove_content_range D46677 into private *_in entries with a final calculations: Option<&mut BodyItemCalculationFacts>. Existing public/private compatibility entries create the operation-local empty selected owner at their old admitted transaction boundary and call the substantive body. Reference tests call the SAME body with None. Move no error/admission/clone/write before its old seat. Old add_footnote D43790 does not acquire a new route merely to fit this list: retain its actual typed/flush path and only forward an owner if it truly reaches an adopted selected endpoint.
 5. Binding reference composition calls Document::body_reference_composition through its ordinary debug dependency for a selected Native transaction, and the same dispatcher Compare variant at each ACTUAL comparison seat. It calls private assemble_in(document, None) for the real publication inventory. Native cannot read binding WordPieces and binding never calls private Native helpers. The complete binding composition and Result/prepare/commit/install/returned-owner schedule below is mandatory, not a pair of isolated component tests. No Python API or public reference mode is added. All ten actual installed public calls remain separate empirical acceptance, and no private composition is relabelled their installed timing or full public-method execution.
-6. Opening validation: primary and reference both call the SAME selected substantive public validate_opening_story_owners() with no geometry operand. OpeningBlockFacts, OpeningParagraphSpans, their slot, collector transport, install/reset and all new B2 joins are UNSELECTED. Existing snapshot/read/private work and F298 eligibility still execute identically. No new geometry disable switch exists.
+6. Opening validation: primary and reference both call the SAME selected substantive public validate_open_document_stories() with no geometry operand. OpeningBlockFacts, OpeningParagraphSpans, their slot, collector transport, install/reset and all new B2 joins are UNSELECTED. Existing snapshot/read/private work and F298 eligibility still execute identically. No new geometry disable switch exists.
 
 body_item_owners_in retains its exact A5 signature with only item and optional numeric calculations. Both Some and None run the COMPLETE original D42159 owner producer, including clone/admission, substantive standalone emission, snapshots, owner/items/cells/paragraphs/links/routes and old first errors. Only the exact ordered numeric hyperlink-range calculation can reuse A5 DATA. No ptr census, serialized-host lookup, geometry/context/window join, extra host lock or B2 postlude is selected. The old public body_item_owners remains the no-calculations compatibility entry.
 
@@ -3658,7 +3680,7 @@ The existing entry supplies WordPieces::assemble, retaining its old signature. T
 
 The full binding reference helper executes the exact actual caller prefix and then the real preparation core with the inactive assembly operand. It may live under cfg(test) because only the binding's own tests call it. It owns this full composition, not a forwarding call or an inferred equality check:
 
-1. Independently construct the reference PyDocument from the SAME fixture/edits, with the real opening validation through ValidateOpening and the same ordinary owner/index initialization. Old opening snapshots/reads still execute once. Do not clone a seeded primary PyDocument or turn off F298 retained WordPieces providers. No new F394 opening collector exists on either side.
+1. Independently construct the reference PyDocument from the SAME fixture/edits, with the real opening validation through ValidateOpening and the same ordinary owner/index initialization. Each reached existing opening snapshot and reader executes once. Do not clone a seeded primary PyDocument or turn off F298 retained WordPieces providers. No new F394 opening collector exists on either side.
 2. Run the same real argument/owner/handle validation and original local/direct/general route choice. Resolve concrete native locations and create the actual staging candidate at the original seat, never before an old validation error. Selected six-core Native transactions use the typed dispatcher request. An old mutation that has no F394 factory remains the SAME old public Native call with its original arguments, not a new substitute. In particular legacy low-level add_footnote does not become selected merely to populate a test matrix. Actual PyDocument.add_footnote goes through create_note Y12599 and create_footnote_at Y12649, already supported by the real request.
 3. Preserve each route's actual comparison schedule. General Run.text reaches publish_owner_candidate Y11827: Compare uses left=&self.inner, right=&candidate exactly once and BEFORE preparation. True returns with no revision preparation/commit/install. False invokes the same preparation core, commit_word_revision and install_inner. publish_api_candidate Y12521 and publish_form_candidate Y12544 have their own same ordering/publication arguments and retain them. Y1937's actual candidate-self comparison remains left=right=&candidate in its separate page-border control, not reversed or converted to receiver/candidate. Do not invent a comparison for a route lacking one.
 4. Actual create_note Y12652 invokes preparation directly, captures the real prepared path, constructs its PyNote before commit, then commits/installs. It has NO comparison. Actual general remove_content Y17984 mutates candidate, prepares/commits/installs ONLY if the real removed bool is true. Its direct/tail/splice routes retain their original route and publication sequence. remove_content_range Y18033 preserves old prevalidation, empty return and splice/general schedules. add_run, add_row, paragraph insertion/text, Cell.text, replace_xml and add_paragraph similarly retain their real existing direct/local/general control flow, preparation/publication kind, captured/bound returned handles and original first errors. No common helper forces all ten edits through one invented save/publish sequence.
@@ -3671,6 +3693,27 @@ The final diff census must show all four actual production saves_as expressions 
 ## Exact reference assertions before work
 
 Check the actual Ok/Err/refusal shape and first error, actual emitted package/bytes under the selected form, rollback and receiver revision, held/fresh/save-reopen/next-mutation observations, source/namespace/raw properties, current Field IDs and private/related owners. The reference never derives expected facts from a rewritten model, observed memo map or returned primary bytes. Equal output alone cannot excuse omitted private state or a changed earlier failure.
+
+Start the ordinary and independent reference documents from the exact
+same authenticated original fixture. Run each row's three original
+edits on each side. Independently serialize both resulting documents,
+compare their complete archives, then pass each actual emitted buffer to
+its own reopening route. Observe rollback, revision and the subsequent
+successful edit on those actual reopened documents. A separate companion
+trajectory obtains held and fresh handles and exact package bytes after
+each original edit. It begins again from the original fixture and
+independently serializes each side. Its final primary package must equal
+the original primary sequence's package. This checks that the companion
+observations leave the original three-edit sequence and its work
+windows untouched.
+
+The public Native debug agreement still executes its actual archive
+comparison. Count that agreement separately from the primary work.
+The doc-hidden debug Lower function
+`replace_body_agreement_observation_paused(bool) -> bool` returns the
+previous agreement-observation state for restoration by Native's
+private `without_body_agreement_observations` guard. The selected Native comparison entry points and
+ordinary release behavior retain their existing contracts.
 
 Use genuine cases for both reread and ZIP branches, failure before the first write, first-operand failure blocking the second, later operand failure, fresh and retained sources, no-op versus actual edit, related changes, aliased/equal-new/moved children and nested Field/control/table cases. Record all original issue roster members, not a selected easier subset. A body reference alone cannot replace Word, hash49, independent microscope or F286's full ordinary/private union.
 
@@ -3694,9 +3737,21 @@ pub fn begin_body_kernel_work_observation() -> bool;
 #[doc(hidden)]
 pub fn end_body_kernel_work_observation()
     -> Option<([[u64; 4]; 18], [u64; 40], bool)>;
+#[cfg(debug_assertions)]
+#[doc(hidden)]
+pub fn replace_body_agreement_observation_paused(paused: bool) -> bool;
 ```
 
-They actually acquire/end the new fields with checked generation, no nested reset, checked integer updates and invalidity for unfinished entries. This additive doc-hidden public DEBUG API is a real cross-crate API/layout obligation, not private by spelling. Include it in the HLD/API/SemVer/client assessment. Release builds contain neither fields nor functions. Native same-module tests call them through the ordinary debug lower dependency. Binding release latency does not use them. No observer activation changes WordOperationWork.field_output_metric, resource admission, output quota, storage or old semantic behavior.
+The two window functions acquire and end the new fields with checked
+generation, no nested reset, checked integer updates and invalidity for
+unfinished entries. The separate pause callable replaces only the
+`agreement_paused` field in the existing Lower observer TLS and returns
+the previous value. Native's private
+`without_body_agreement_observations` guard restores that value on
+normal exit and unwind. It keeps the real public debug agreement
+outside the primary Lower writer, parser, clone and kernel windows.
+A separate window measures the agreement itself. These three Lower
+callables are doc-hidden and available only with debug assertions. This additive doc-hidden public DEBUG API is a real cross-crate API/layout obligation, not private by spelling. Include it in the HLD/API/SemVer/client assessment. Release builds contain neither fields nor functions. Native same-module tests call them through the ordinary debug lower dependency. Binding release latency does not use them. No observer activation changes WordOperationWork.field_output_metric, resource admission, output quota, storage or old semantic behavior.
 
 Private existing-file entry/exit/update functions update this state with short RefCell borrows. Never hold a borrow across an old reader/writer/Field/namespace/style callback or memo lock. Use the old actual Result to classify normal exit after all old cleanup. A panic can leave in-flight nonzero and invalidate the window, rather than fabricating a completed scope or catching an old panic. Existing RootBindingScope gets a debug-only generation token and records its real Drop, preserving its two old semantic members and actual drop order. All inactive observation updates return immediately and allocate nothing.
 
@@ -3772,11 +3827,31 @@ The original comparison Result is held before closing its real observation token
 
 Generation/index/count overflow or reserve decline marks this observation invalid without changing an old Result, retrying a writer or inventing a row/length. An inactive update returns immediately and allocates nothing. No RefCell borrow crosses read_package, admission, saved_package, ZIP, style/Field/current callbacks or the next operand. The final resource disclosure includes actual row Vec `capacity*size_of::<[Option<usize>;2]>` with checked arithmetic, debug request/outcome inline sizes and the existing state's added fields. These observation allocations are reported separately from slot29's selected memo allocations, not silently charged as absent. No RSS claim follows. Completed explicit output remains caller-owned numeric data across Err. No borrowed Cursor or source/model escapes.
 
-This adds exactly three Native debug associated functions and two Native debug enum exports, plus the two already selected lower debug window functions. They are genuine ordinary-debug API/HLD/SemVer/external-client obligations. Release APIs, production Document/model layout, Python runtime/stubs and old generic ZIP behavior remain unchanged. Debug state layout changes are explicit. Required existing files are Native document.rs and lib.rs, binding document.rs, and the lower producer files already enumerated for the18/40 units. The same selected HLD03/04/10/12/14, maintained ordinary-debug external Rust client and three-host SemVer union must name these symbols. The maintained client must compile calls to Compare and each existing-operand operation variant, verify typed outcomes and Some/None/Err-prefix completion output, and acquire/end both real Native windows. Release API assessment separately confirms debug items are absent. No artifact/client success is claimed here.
+Ordinary debug exposes five Native associated functions and two Native
+enum exports. The body kernel begin and end functions and
+`body_reference_composition` are new. The existing
+`Document::begin_native_work_observation() -> bool` and
+`Document::end_native_work_observation() -> Option<([[u64; 4]; 7], [u64; 4], bool)>`
+now also compile for ordinary debug callers. Lower exposes its own
+kernel begin and end plus the scoped agreement pause and restore.
+The maintained external ordinary-debug client must acquire and close
+both Native windows, exercise all three Lower callables, and verify
+the nine operation variants, typed outcomes and Some, None and
+later-error completion receipts. The release client checks absence
+of all ten debug symbols. HLD03, HLD04, HLD10, HLD12 and HLD14
+carry the separated ordinary and debug contracts.
 
 ## Visibility proof for live work beyond aggregate rows
 
-Every final changed source function gets a finite change census: original body beforeimage, final body, actual caller routes and exact allowed substitution. Outside the two selected pure cuts, all old live expressions and call order must be identical modulo debug observation and the mechanically forwarded owner. In particular compare whole old Field writer/normalizer/clone bodies, source identity, current/full/private predicates, namespace scopes/raw handling, PPr/RPr writer/reader bodies and styles callbacks. No whole-model Eq plus an accounting traversal replaces them. Keep the exact existing first-error branches in that census.
+Every final changed source function gets a finite change census with its
+beforeimage, final body, actual callers and allowed substitution.
+Preserve the old semantic work and error order around the two pure
+calculation cuts. Count the ordinary lexical custody reader, writer,
+copy, coordinate and handback work at each newly reached producer.
+Compare underlying Field, source, namespace, paragraph, run, styles
+and private-policy operations with their actual beforeimages.
+A whole-model equality check or extra bookkeeping traversal does
+not replace the required work.
 
 Rows and unit31/34/35 prove actual visits, while frozen-body/caller preservation proves why current/private/source work remains required and actually reachable. For any changed inner private predicate not covered by this preservation proof, add a counter at its EXISTING real loop to the existing private Native extent family before qualification, or keep the bound explicitly unavailable and FAIL B4 work acceptance. Do not label unknown work0, infer its completion from one outer entry or add a new optional early return. This is a finite implementation acceptance condition, not permission to declare a hidden effect preserved by intention.
 
@@ -3793,7 +3868,7 @@ Let N be actual body slots, P actual opening paragraphs, H the sum of positive h
 |Ordinary saves_as|At most2 reached saved_package operations, at most2 rereads OR2 fresh-buffer ZIP writes in their exact old sequential order. At most1 selected original drawing fallback reader per ordinary drawing dispatch, hence at most2 for this comparison, not a cap on all document readers. Debug agreement is additional real work.|
 |B3 numeric lookup|Binary search pending then offered, each comparison scans only actual raw UTF-8. Numeric decode count is actual misses reached after original admission. Optional decline can cause later repeated misses and is counted, not called a qualified reduction. Insert shifts actual retained entries. No success/error cache for invalid numeric operands.|
 |A5 calculation|A miss performs exactly H original inserts once, with overwrites preserved. A hit avoids ONLY that loop. All original per-run map gets remain. Sorted full-key comparison costs actual pair visits in O(log(K+J)) searched entries. Final merge/insertion moves bounded by J*K+J*J tuple moves for this straightforward sorted representation, with checked implementation arithmetic. No second calculation after retention/merge decline.|
-|Opening validation after Q2372|The original complete snapshot and ordered paragraph reads remain mandatory. No new geometry collector, host storage, join sweep, context Arc or capacity is selected. Count old actual work at existing producers.|
+|Opening validation after Q2372|Complete the original related snapshot and ordered related paragraph reads first. Non-clean Main completes its spanned source read and ordered selected paragraphs. Clean Main uses its current model resource and hyperlink checks. Count the actual existing branch work. Geometry remains unselected.|
 |Cold owner request after Q2372|Complete original standalone owner producer and old warm-provider eligibility remain. No new N-slot ptr/partition census is selected. Actual existing owner/context/full-value/source/physical checks remain charged and preserved. No O(1) or zero-work claim follows.|
 |One MainPartBlocks::serialize_in|At most2 reached child-loop attempts and2 frame attempts due the single kept=None retry, plus at most1 explicit terminal whole fallback. Count the actual changed/reused prefix of each attempt and W for actual outputs. writer_bytes_match may add its own real frame write. Nested effects are additional.|
 |One opaque query|Retained-source empty shortcut only after all its old source/model checks. Otherwise current canonical source+inventory. Nonempty modeled set also creates/verifies the real masked model and runs masked canonical source+inventory. Each current/masked raw_writer closure can have one failed optional result plus one authoritative full writer. Current and masked authority stay distinct. There are3 actual production callers at D31067/31216/52066.|
@@ -3901,19 +3976,19 @@ Normal design remediation support for independent assessment. This is one bounde
 
 ## One exact selection
 
-Remove ALL new F394 opening geometry collection, storage, transport, installation/reset and current-slot/host join. Preserve the complete original opening snapshot and ordered paragraph reads, standalone owner producer, current context/full-value/physical-owner eligibility, Field/source/private operations and F298 providers. Keep B1's complete fresh producer, B3's styles-aware numeric tab memo and A5's ordered numeric hyperlink calculation transport. Select exactly FOUR narrow old-work Native kernel units below, plus the already selected real completed-Cursor rows. They replace the proposed sixteen-slot family completely. They are not geometry observers or dummy geometry consumers.
+Remove ALL new F394 opening geometry collection, storage, transport, installation/reset and current-slot/host join. Preserve the existing related-first opening validation and the reached clean or non-clean Main branch, standalone owner producer, current context/full-value/physical-owner eligibility, Field/source/private operations and F298 providers. Keep B1's complete fresh producer, B3's styles-aware numeric tab memo and A5's ordered numeric hyperlink calculation transport. Select exactly FOUR narrow old-work Native kernel units below, plus the already selected real completed-Cursor rows. They replace the proposed sixteen-slot family completely. They are not geometry observers or dummy geometry consumers.
 
-OpeningBlockFacts, OpeningParagraphSpans, opening_paragraph_spans: OnceLock<...>, Arc<BodyItemContext> added solely for geometry, all parallel opening joins, per-host local ranges, occupied-slot/conflict policy, host reset obligations, ptr unique-slot census, retained-record snapshot for that census, partition/rebase sweep, byte-window/role join and geometry-specific optional reserves are UNSELECTED. There is no opening metadata payload, populated certificate, history, global index, model Arc/Weak or replacement geometry instrumentation. Existing source/model/context/host fields and F298 resets are retained unchanged.
+OpeningBlockFacts, OpeningParagraphSpans, opening_paragraph_spans: OnceLock<...>, Arc<BodyItemContext> added solely for geometry, all parallel opening joins, per-host local ranges, occupied-slot/conflict policy, host reset obligations, ptr unique-slot census, retained-record snapshot for that census, partition/rebase sweep, byte-window/role join and geometry-specific optional reserves are UNSELECTED. B2 adds no geometry opening payload, slot, scan, history, global index or model Arc/Weak. It preserves existing F298 resets. The separate ordinary lexical evidence remains limited to its existing actual operation and current installed owner lifetime.
 
 This does not remove actual source spans used by existing snapshot/paragraph/owner producers, lower WholeDocumentWithBodySpans emission, or MainPartBlocks. Those are real old source operations and A5's actual fallback consumer, not the unused new geometry mechanism. D34148-34177 still produces canonical_source and, where necessary, its full-span fallback. D42159-42196 still performs complete standalone ownership production.
 
 ## Exact signatures and callers
 
-The following surviving public signatures are the already selected future interfaces. No geometry parameter is added to any of them:
+The signatures below show the existing opening method and the selected body-item endpoint. Their signatures carry no new geometry parameter.
 
 ```rust
 #[doc(hidden)]
-pub fn validate_opening_story_owners(&self) -> Result<()>;
+pub fn validate_open_document_stories(&self) -> Result<()>;
 #[doc(hidden)]
 pub fn body_item_owners_in(
     &self,
@@ -3922,7 +3997,13 @@ pub fn body_item_owners_in(
 ) -> Result<BodyItemOwners>;
 ```
 
-validate_opening_story_owners is the substantive relocation of the actual original Y12678-12685 sequence, not an effect-free forwarder. It calls story_owner_snapshots once, destructures (_,_,paragraphs,_) at the old point, reads CT_P::from_xml_fragment once per actual paragraph in order, drops each successful parsed value immediately and releases each XML at the original iteration boundary. Preserve Native Error conversion and the binding's rdocx_to_pyerr conversion/priority. There is NO optional collector argument, extracted *_in opening method, None geometry parameter, successful-read payload or post-read installation. Primary opening and BodyReferenceOperation::ValidateOpening both call this SAME public substantive method directly. Existing public story_owner_snapshots keeps its exact signature and returned four families.
+The existing substantive `validate_open_document_stories` follows the
+related-first, clean and non-clean Main branches above. The binding
+primary and `BodyReferenceOperation::ValidateOpening` call that
+same producer and then the common binding initializer where
+applicable. There is no added opening method or geometry operand.
+Ordered reads, resource checks, and error conversion retain their
+existing order.
 
 Do not add proposed opening operands to main_part_with_body_spans, spanned_story_sources, story_sources or owner_snapshots_of. Keep their original actual signatures and all original caller arguments, including comparison.rs, field.rs, old public wrappers and tests. The collector-specific caller migration and CALLERS rows are unselected. This leaves every old snapshot/source/paragraph/error operation intact, rather than returning early because no collector exists.
 
@@ -3953,7 +4034,7 @@ Existing Native scan/read/clone rows and extents, lower18 enter/exit units and l
 
 ## Exact debug signatures and ZIP custody
 
-Retain exactly THREE new ordinary-debug associated functions and TWO debug enum exports from B4 revision2. Nine borrowed request variants and five typed outcomes are unchanged. The only signature change from that proposal is the extent dimension16 to4:
+Retain exactly three new Native ordinary-debug associated functions and two Native debug enum exports from B4 revision2. Nine borrowed request variants and five typed outcomes are unchanged. The only signature change from that proposal is the extent dimension16 to4:
 
 ```rust
 #[cfg(debug_assertions)]
@@ -3981,9 +4062,58 @@ Remove all NEW geometry OnceLock/header/storage layout and collector temporary c
 
 Debug deterministic disclosure now uses four u64 units, actual added lifecycle/generation/in-flight fields, actual completed-row Vec `capacity*size_of::<[Option<usize>;2]>` with checked arithmetic and actual request/outcome inline layouts. No fabricated48/96-byte allocation saving is asserted for padded structures. A5 map/Arc/Mutex/session, keys, container capacity and lower slot29 cumulative metadata charges remain exact. No new numerical Source allowance, quota, retry, parser receipt or allocation-success assumption is selected. Debug observation allocations remain separate from memo allocations and release latency/RSS.
 
-API/SemVer/package/maintained-client union still includes substantive validate_opening_story_owners, body_item_owners_in and lower A5 endpoint/container/mode, B3 numeric interfaces, exactly three Native debug functions, two exported debug enums and two lower debug window functions. Ordinary debug external client must use end's FOUR-element array, all nine operation variants/five outcome types and real Some/None/later-Err ZIP output, and acquire/end BOTH actual Native windows. Release assessment confirms debug absence. Public Python methods/stubs, original Rust wrapper signatures and installed ten-row acceptance are unchanged. Do not add a client geometry method or a Native-public binding-private bridge. No client compile success is claimed.
+The maintained API, package, external client and SemVer union includes
+the existing opening validator, the selected body-item and numeric
+endpoints, and the ordinary Lower preservation interfaces described
+below. Keep the five Native functions, two Native enums and three
+Lower functions in the ordinary-debug client. Review all ten
+debug symbols for zero release exposure. Public Python methods and
+stubs, existing Rust wrapper signatures and the ten installed edit
+rows remain unchanged.
 
-The existing HLD03/04/10/12/14 list at canonical2200 remains. Its implementation content must describe numeric substitutions, full fresh/live work, geometry UNSELECTED, actual four-unit and completed-ZIP debug custody and original publisher/private/error/fallback boundaries. No HLD15, module, crate, trait, generic, feature or product file is newly selected. Native comments.rs is an EXISTING required producer file for the single slot3 update, alongside existing Native document.rs/lib.rs, binding document.rs and selected lower files. This is a concrete additional old-producer instrumentation seat, not a helper/module or comments algorithm change.
+The approved HLD file list remains HLD03, HLD04, HLD10, HLD12
+and HLD14. The ordinary Lower-to-Native preservation interface
+retains these concrete ownership boundaries.
+
+- `CT_Document::read_ordinary_open` returns the actual model read and
+  an independent optional observation. `OpenedBodyLexicals` rows belong
+  only to eligible observed owners with an authored mark, section order
+  or original empty bookmark of the required shape. The observation
+  may decline. `OrdinaryBodyPlacements` transfers admitted receipts
+  through actual insertion and removal.
+- `ParagraphRootPublication::finish_with_ordinary_echo`,
+  `FinalOrdinaryEchoChild`, `OrdinaryBodyItem`, `OrdinaryBodyFrame`,
+  `OrdinaryBodyPart<S>`, `OrdinaryBodyReplay` and `OrdinaryClosedBodyCopy`
+  carry the exact accepted model and canonical comparison through the
+  existing publication paths.
+- `NamespacePartitionChild::xml_bytes(&self) -> &[u8]` is used by the
+  Native `BodyBlockScan` and by the independently exercised Lower
+  `Source` and `Vec<u8>` implementations. The same physical child
+  type binds `NamespaceSpanFrame<S>`, `NamespaceSpanRead<'a, S>`
+  and `VerifiedNamespacePartition<'a, S>` to the current owner.
+  `NamespaceCopyEvents<'a>`, `read_plain_body_child` and
+  `read_plain_body_child_observed` use the actual ordered reader.
+- `CT_Document::read_ordinary_retained_body`,
+  `RetainedOrdinaryBodyPart<S>`, `FrozenOrdinaryBodyPart<S>` and
+  `RetainedCopiedReader<'a, S>` consume the actual retained setter owner.
+  `CompletedOrdinaryChildRead<S>`,
+  `RebuiltOrdinaryChildRead<'reader, S>`, `RetainedRebuiltPartition`,
+  `OrdinaryRebuiltReceipts` and `PreparedOrdinaryRebuiltEdits`
+  hold exact current, copied, rebuilt and applied source evidence.
+  `OrdinaryRootBinding`, `OrdinaryNoteSplice` and
+  `FrozenOrdinaryNoteSplice` carry the actual writer declaration
+  and Note splice. Existing Section API names retain their signatures
+  and are checked separately for changed behavior.
+
+The pass-one `official-lower-shipping-api.tsv`, SHA-256
+`7bb86047ace8cd90ae6cdbc9576351797a6b894210c6585e5c7f127784215d7c`,
+records the initial exact declaration census and distinguishes existing
+names. The final census rechecks actual signatures, source identities
+and reached consumers after remediation. The ordinary external client
+and SemVer checks include these shipping interfaces apart from the
+debug-only exports. Preserve the actual denied-owner fallbacks and
+known visibility for all existing callers. Native comments work
+continues at the existing slot-three instrumentation producer.
 
 Unselect ONLY tests specific to the removed geometry mechanism: collector partial-install/occupied-slot/reset, new unique ptr join and new geometry reserve/containment/rebase sensitivities. Preserve all ORIGINAL alias/equal-new/moved children, context/namespace/relationship/private/source mismatch, first/middle/last opening parse error, raw preservation, cold first-edit, held/fresh/native/reopen/next-mutation, no-extra-read and actual resource controls. They now exercise genuine old owners/providers and selected numeric data, never deleted metadata. Numeric equal-key sharing confers no source/current authority.
 
@@ -4083,3 +4213,1788 @@ INT selects the complete bounded verifier contract in .claude/scratch/F-X394-cur
 Use the actual same-document direct-owner API plus a unique complete canonical original raw P/table occurrence join, retaining distinct facade q, modeled m and raw r coordinates. Original ordinals, integer removal calls and all ten operations remain unchanged. Insert/remove/duplicate/fresh/reopen expectations use the independently predicted ledgers and source-proven splice laws. Append uses the qualified unique last direct P/table anchor and the independently proved zero/three-subtree suffix for the two fixed complete inputs. Do not derive an expected result from the returned API value, retarget an original call, discard unknown nodes or weaken preservation and held-handle checks. Missing or ambiguous joins remain qualification failures.
 
 The two leading-space note-oracle literals in preparation3 are separately source-reviewed by Root at .claude/reviews/F-X394-A12-marker-space-Root-pass1-20261205.md. They reflect the real marker then space then supplied-text constructor and introduce no general whitespace exception. The executable subject successor must preserve every other original input, call, control, strict raw oracle, first-error and timing obligation. Actual coherent release-artifact qualification, owner/removal availability, current rebasing, save/reopen, held lifetimes and both genuine control results remain required. The five-millisecond and relative latency rule remain unadopted until the existing genuine baseline protocol completes. The sole plan remains draft and no claim or product-source grant follows.
+
+## A12 held Python handles on insertion, removal and append
+
+Use the published operation's revision contract when checking a handle held
+across an edit. `Paragraph.insert_paragraph_before` resolves its actual
+body owner and delegates to `Document.insert_paragraph`. Both the local
+splice and the full candidate path publish a conservative revision. A
+successful insertion retires preexisting paragraph, run and table handles.
+This includes the target, its unaffected neighbor and the handle returned by
+a previous successful insertion. On the next use, assert the typed
+`StaleElementError` and the name of the first committing operation that
+invalidated that handle. The current insertion's returned paragraph is
+live. Removal likewise retires a previously held owner under the published
+`Document.remove_content` revision. A failed or out-of-range mutation must
+preserve the old handle and document at its existing contract boundary.
+The tracked controls are `test_conservative_retires_all_scopes` and
+`test_failed_splice_publishes_nothing` in the binding's `test_core.py`.
+
+Check fresh and reopened paragraphs, tables, effects and direct physical
+coordinates independently against the precomputed occurrence ledger. Checking
+a fresh owner does not discharge any assertion on a preexisting handle. The
+older diagnostic's demand that a pre-insertion neighbor remain live failed
+on both issue files. The causal stale assertions above preserve the existing
+user-facing operation on each file and supersede only that contradictory
+lifetime expectation. Apply the corresponding conservative rule to the
+existing removal control. Preserve all other effect and ownership checks.
+
+For append, retain the positive promise in `test_append_keeps_eligible_owners`.
+Check the actual returned paragraph and the eligible held paragraph and
+table, then obtain the run again from the held paragraph and read its XML.
+Keep a separately held run from before append and check its own causal
+revision under the original contract for that owner. On these two inputs the
+retained first run reported the first `Document.add_paragraph` revision,
+while the new run obtained from the held paragraph remained readable. Keep
+both observations. A successful getter is insufficient to identify which
+publication path ran. The untimed debug comparison must observe the actual
+local splice or fallback and its work for each of the three original calls.
+
+The unchanged raw subtrees, the ten unmodified reporter calls and their
+original arguments, distinct facade, model and physical coordinates, three
+successive calls per row, no-edit comparison, separate open and save, and
+both full inputs remain required. Keep every observed unrelated raw change
+as a failed preservation case. Record the source and artifact for every
+result. The current design still needs a qualified release artifact, both
+local controls and the pre-repair latency policy. No elapsed measurements
+or threshold follow from this lifetime decision.
+
+## Draft A12 preservation prerequisite for the pre-performance reference
+
+Issue 455 asks for the public edits to cost a few milliseconds alongside the
+local routes on the same files. Q2380 requires unchanged original subtrees
+to survive a successful edit. The two authenticated inputs are the 109655-byte
+Creative Industries report and the 1668963-byte Taylor Review report in
+the public inputs table above. The Taylor insert and append controls changed
+35 original bold attribute values across nine untouched body children in the
+cached binding and integrated Native diagnostics. The cached binding also
+reordered the section at child 9 on four other edits. Both original no-edit
+controls preserved the main part. These observations identify failures to
+reproduce on the current ordinary release. Each retains its own build identity.
+
+First freeze the current integrated source before any F394 performance work.
+Build and authenticate its ordinary release wheel and isolated installation
+using the existing artifact protocol. Recheck both original input hashes.
+Run the entire public subject untimed on each file, including opening, all
+ten original edit rows, both insert-before and append controls, and saving.
+Apply the reviewed held, fresh, reopened and physical-owner checks and compare
+each untouched subtree directly to the original. Keep the independent no-edit
+save. Record the actual result of each row, including errors or differences.
+A passing source can proceed directly to local-control qualification. A
+subject, artifact or owner failure keeps that reference pending.
+
+If this ordinary release reproduces a preservation failure, keep its
+original result and identify the old producer before changing source. Obtain
+independent review of a bounded Q2380 correctness repair and its expected
+effects in this plan. Before applying it, record the two local dispatches on
+each input across all three calls and declare the writer sites, input bytes
+and additional work the repair requires. Use the existing counters in debug
+builds bound to the respective release sources to compare packet preparation
+and consumption,
+owner classifications, reindex visits, general publication and Native
+transaction work on both sides. Keep the original eligibility predicates,
+visits and publication route. Review the actual source diff for any change
+to F394 reuse, cache, bypass or other work reduction, including work outside
+those counters. An inseparable performance change or an unexplained work
+difference leaves the pre-performance reference unqualified.
+
+Pin the separately reviewed preservation-correct source and ordinary release
+artifact. Repeat the complete untimed subject, all original owner, error and
+output comparisons, and both dispatch controls. All ten rows on each file
+must preserve every unrelated original subtree, including exact attribute
+values and child order. Keep the earlier failures and the correction's source
+identity alongside the results. Treat only this qualified source, or the
+initial source if it passed, as the pre-performance reference. Either source
+must demonstrate both actual local dispatches in a matching untimed build.
+
+In a compiler-free, quiet baseline window use the qualified ordinary
+installation and the original
+reporter clock and row order. Open one document per row, perform the three
+original successive calls with lookup outside each timed call, and retain all
+samples and medians, with open and save reported separately. Keep debug work
+and semantic diagnostics outside that timing process. Use both public control
+medians on each file to review the existing 5.0 ms proposal and a concrete
+same-file comparison before any F394 performance implementation or candidate
+measurement. If the evidence cannot support both rules, keep approval pending.
+This draft selects neither a ceiling nor a multiplier.
+
+Final integrated qualification still requires all A1 through A14 gates. The
+original synthetic six failing edits and two passing controls use the same
+saved-100 and saved-400 medians and the unmodified inequality, with unsaved-400
+reported. Both full public files retain all ten edits, their controls and
+separate open and save. The existing quiet F285 and F286 rules apply to
+deciding measurements. The historical failures and the pre-performance
+reference each remain identifiable in final reporting.
+
+### Ordinary release observations and proposed preservation controls
+
+On sprint prefix `47ba01602`, all ten original edits completed on both
+Issue 455 files using the isolated release wheel. Its SHA256 is
+`2065db5e679ba9996778f53240612364526bfb6e5d7ae893879fc0770f395219`.
+The 20 edited outputs and both no-edit saves were compared against the
+corresponding input. Creative preserved every unrelated subtree. Each
+Taylor edit changed the original bold value `0` to `false` on 18 runs
+and 17 paragraph marks across nine untouched body children. Four edits
+also reordered the section in body child 9. The affected calls were
+`Table.add_row`, `Paragraph.replace_xml`, `Document.remove_content`
+and `Document.add_footnote`. The change moved header rId12 ahead of
+footer rId11. Both no-edit saves retained the original values and order.
+The existing progress note records the complete comparison and digest.
+
+Qualify the two producer repairs independently before considering timings.
+
+- At the run-property reader, distinguish the winning Word bold attribute
+  from an earlier duplicate or a foreign attribute. Exercise an unchanged
+  imported run, an imported paragraph mark, a new run authored with false,
+  a changed value and a cleared value. Use a new run created by
+  `Paragraph::add_run_inheriting_mark` as a negative custody control.
+  Its output follows the existing typed writer. The unchanged direct
+  paragraph supplies the positive mark control. Verify emitted ranges on
+  retained Field and Styles paths,
+  aliases, and additional authored attributes. Preserve the current Field
+  result replacement behavior for opaque properties. Keep the public
+  `CT_RPr` construction and mutation surfaces compatible.
+- On both XML-splice routes, identify the section in an actual copied
+  prefix or suffix and its physical owner after the staged read. On the
+  other two routes, check the staging clone's owner and its final installed
+  package. Inspect the staged bytes and the subsequent ordinary save. A
+  successful getter after reopening cannot demonstrate preserved ordering.
+  Keep the existing canonical order in proofs, including the ordinary
+  record refusal in `q3974_ordinary_record_is_refused_by_canonical_proofs`.
+  Cover stale, moved, duplicate and equal-but-replaced owners.
+
+Before implementing either repair, establish the actual dispatch and work
+for the insert and append controls on both inputs. The source review must
+identify how the proposed writer recognizes the physical owner, how edits
+and copies retire its eligibility, and the exact extra work on each route.
+The draft's pre-performance reference and latency decisions remain open.
+
+### Local dispatch and physical ownership observations on 975fed0f1
+
+An isolated installed binding with existing debug counters ran the 12
+original local control calls. Every call prepared and consumed one local
+packet, returned a paragraph and visited zero general publication index
+records. The first append scanned 287 Body blocks and read 293 binding
+pieces on Creative, and scanned 489 blocks and read 499 pieces on
+Taylor. Later appends scanned one block and read zero pieces. The insert
+control starts after the reporter's target lookup, which can warm
+authority. Keep that boundary in the corresponding post-repair comparison.
+The diagnostic measured work without executing the reporter timer.
+
+An independent Native release probe kept the original owner allocations
+live through each public call and observed ten real children in the
+Taylor report. All ten retained their supplier allocations across insert
+and append. All ten received new allocations across each actual row add,
+XML replacement, removal and footnote call. An open-time pointer can
+authenticate its live original owner. The staged routes require a copied
+source range or a producer handback tied to the actual reread occurrence.
+An equal value in a fresh model supplies no such evidence.
+
+Use this design direction for a bounded prototype. Record the authored
+bold spelling on ordinary open at the selected word-processing attribute
+and its physical run or paragraph mark. Carry it to the actual writer
+only while its owner is proved current. Keep the typed equality and
+opaque property rules in CT_RPr, Field and Styles. A fresh run inheriting
+mark formatting follows the typed writer. The changed direct child uses
+its existing writer behavior. The unchanged direct-child contract covers
+35 value substitutions on nine untouched Taylor children. Every
+other byte of those modeled producers remains subject to the original
+preservation comparison. Source roles and the writer's actual ranges
+must prove each substitution.
+
+The section witness uses the existing ordinary publication policy. The
+actual copied child and actual parser result must carry that witness
+across each of the four staged routes. Inspect the package installed at
+the end of the operation as well as the later save. Review negative
+controls for stale, moved, duplicate and equal-but-replaced owners.
+Canonical proof keeps the established grouped ordering and rejects
+ordinary-only records as evidence.
+
+The draft has scope for the actual capture, emitted range and staged
+handoff work. It still needs precise bounds from the prototype and
+independent review, followed by the complete paired dispatch and raw
+output checks. The debug totals do not qualify a release timing reference.
+
+### First paired prototype on the current staged paths
+
+Use one original Taylor paragraph XML replacement and one original
+table-row append. The former edits body slots 215 through 217 and the
+latter edits table slot 1. Both leave the reference owner at slot 9
+untouched. Authenticate that owner and the nine bold suppliers from
+the opening bytes and current model. Bind only actual source ranges.
+
+In the XML-splice case, identify the copied prefix or suffix and its
+physical returned child. Earlier canonical preparation can have grouped
+the intermediate XML. Keep the original lexical facts from ordinary
+open and use the splice only to prove the copied occurrence. In the
+model-staged case, establish the original live supplier in the staging
+clone before the real writer. Carry its proof to the actual output.
+Then test the exact existing main-part install after the final namespace
+replay and before the published scope facts are derived. Retain the
+existing validations, package/signature order and real staged reopen.
+Also check the retained-part route where the writer offers no new main
+XML. The XML setter can already have installed the part on that route.
+
+Compare the installed main part and a fresh subsequent save. Repair
+only the verified original lexical slots, and confirm the ordinary
+result still has no authority as a canonical proof. Check stale,
+moved, duplicate and equal-but-replaced owners. Record input bytes
+visited, actual output ranges and extra work for both operations before
+extending to the other original subjects. These are untimed design
+checks. The release reference and the performance threshold remain
+pending.
+
+### Actual two-path preservation experiment
+
+The disposable Taylor experiment executed the real Native row-add and
+XML replacement entry points. Both installed the corrected main part,
+preserved all 35 authored bold zeros and the original section reference
+sequence, and retained every unrelated subtree across save and reopen.
+The independent canonical proof test passed. The selected canonical
+section still emits its original grouped sequence.
+
+The row case held the ten opening suppliers through the actual final
+writer. Comparing the disabled output with the corrected output
+reconstructed every byte from 35 value edits and one adjacent swap.
+The disabled writer accounts for the remaining serialization differences
+from the input. In this case an in-place replay compacted approximately
+168 KB at the end of the actual output and rotated 98 adjacent bytes.
+The XML replacement copied all ten source children outside its real
+splice and matched them to the actual setter result. The proof tracks
+9 bold suppliers in the suffix and the section supplier in the prefix.
+
+The experimental instrumentation read approximately 8.6 MB across
+opening and eventual row publication, and 21.6 MB across the replacement
+lane and its repeated checks. It also took temporary copies of 111,023
+bytes for the replacement handback and rescanned the typed owner list
+per assertion. These are observed debug costs. The production proposal
+needs to recover the same proof through events and owner enumeration
+already reached in the trusted parser, writer and setter, with separately
+observed added work. Keep exact ownership and stale, moved, duplicate
+and equal-replaced controls. Record the existing publication work
+before and after once the bounded implementation is available.
+
+Keep the paired lab receipts distinct from the final required ordinary
+release wheel, the ten unchanged reporter calls on both original inputs,
+and the quiet pre-performance timing reference. No latency threshold
+follows from this experiment.
+
+Both disabled outputs later completed on the same binary. Applying only
+the 35 value edits and the section-reference swap reconstructs every
+byte of each corrected main part. Two subsequent ordinary saves retain
+the corrected part exactly after reopening. In both variants the
+compaction moved 168,038 existing bytes, wrote 35 zero digits and
+retained the same underlying output allocation. The section swap
+rotated 98 bytes in each part at its own actual output position.
+The 23 untouched row-path children with remaining literal spelling
+differences trace to the disabled writer. They match the deciding
+unchanged-subtree control.
+
+### Draft parser and writer handback for the bounded repair
+
+Keep the ordinary opening signatures and the current section-order and
+namespace observations available. A proposed opt-in ordinary read would
+return the same model and selected existing observations, plus an opaque
+inventory of authored bold values and their physical direct-child owners.
+Collect it only from byte-opened Word documents while the actual run or
+paragraph-mark reader assigns the selected property. Carry the current
+selected slot independently of the existing Field work metadata, styles,
+numbering and optional namespace behavior.
+
+Use the actual final run or mark emitter, including any retained scalar
+attribute replay, to observe the value span that reaches the real child
+output. The existing section writer can identify the actual emitted
+reference ranges. Preserve the canonical write and grouped order. Pass
+only the necessary child-relative ranges through the actual item or
+whole-part writer, final namespace replay, current physical block and
+ordinary package installation. Existing immutable owner identity,
+splice correspondence or a real checked writer handback can establish
+current custody. A stale, equal replacement or unproved slot supplies
+no ordinary lexical evidence.
+
+Choose the narrow lower write entry after qualifying the actual
+item, grouped and whole fallback paths of the two original subjects.
+Preserve their existing read and writer decisions. The temporary
+experiment's whole XML scans, comparisons and temporary buffer copies
+were diagnostic only. Its output edits and measured compaction provide
+controls for the final emitted coordinates. The original full installed
+release subject and added work evidence remain due.
+
+### Observed dispatch and the narrow two-path successor
+
+The Taylor row install and the writer serving the actual XML splice
+both selected the same eight cached child blocks, at body slots 411,
+429, 433, 437, 441, 446, 450 and 456. The section at slot 9 and the
+last bold supplier at slot 474 came from the plain item writer.
+The ordinary opening had produced all ten through that writer. Capture
+and store their real emitted spans there for later exact cache hits.
+
+The replacement copied the original prefix and suffix around its
+actual byte splice. The root-declaration step retained the whole
+post-splice part. Its actual setter used the existing full-input read
+fallback and installed the returned model. The final flush retained
+that part. The row path installed the winning assembled writer output
+with no later namespace rewrite. Neither subject reached a grouped
+item or whole fallback writer for these ten suppliers.
+
+The bounded successor uses one opt-in read with two actual modes.
+An original byte-opened Word document records opaque current body
+source observations through the existing parse and preserves its
+independently requested namespace and section-order outcomes.
+The copied-range mode confirms exact accepted direct-child positions
+through the actual retained setter fallback, after its existing root
+binding, declaration and scope steps. It supplies current occurrences
+for handback and grants no new original lexical source facts.
+Both modes preserve the old outer error and observation order.
+
+Use one observed plain item writer. Keep its emitted bytes and
+separate optional output result. Return a position for each actual
+surviving value with its original supplier identity. Identify section
+reference positions from their actual family and index, independently
+of the canonical order decision. Carry those positions through the
+existing block cache, physical assembly and winning namespace replay
+or retained copy. Wrong, relocated, stale, or equal replacement
+owners provide no evidence. A real optional failure stops observation
+and preserves the established mandatory error path. Its incomplete
+evidence explicitly fails the bounded prototype qualification.
+
+The next disposable proof implements only those two read modes and
+the plain item writer receipt. Verify the actual cached/retained
+handoff and both unrelated-package comparisons. Keep the earlier
+two independent publication axes, exact emitted positions, and
+additional work measurements. Broader writer routes and the ordinary
+installed release subject retain their own remaining qualification.
+
+### Captured supplier and retained namespace proof
+
+The successor prototype qualified both original Taylor operations on
+the real selected writer and retained setter routes. The opened
+capture identifies each typed run/mark assignment through the
+existing captured reader, then follows the actual assigned physical
+role. It reached the original section and all 35 authored values
+with no additional XML read. The plain writer measured its actual
+emitted values. The retained setter bound all ten original copied
+intervals to the current owners after the full read.
+
+Each corrected first and reopened save matched all 85 independently
+qualified corrected package parts. Same-binary disabled runs matched
+all 85 disabled parts on both saves. The canonical writer retained
+its grouped references. The deliberately wrong final image in the
+actual replacement restored the original bytes and allocation and
+produced the 85 disabled parts. The compact verifier is
+`namespace-rebase-final-proof.json`, SHA256
+`32642e33177ebe160f050d423c793a62c4b9536e7bab96a96578ccc7f777aeed`,
+in the existing evidence recorded in the progress note.
+
+The opening accessed 6,333 existing capture views and compared 4,844
+selected capture bytes. The retained setter checked 478 unchanged
+tag spans across 239 paragraph envelopes, totaling 27,117 tag bytes
+per digest pass. The real retained variant supplied zero hyperlink
+opening rows. These counts describe the probe. The eventual receipt
+must bind the actual input, current owner, namespace result and
+output allocation to one operation. Retain the old mandatory errors,
+checked optional failure, actual copied hyperlink and empty group
+controls. The broader ordinary release, structural work and timing
+qualification remain open.
+
+### Ordinary opening record and staged ownership
+
+For the correctness-only preparation, extend the existing
+document-owned ordinary opening record. Keep the original section
+order and attach the optional opaque original lexical inventory to
+that same opening lifecycle. Use the accepted direct-child slot and
+weak current Body owner. Carry it through the existing candidate
+clone only when the same owner remains at its unique current slot.
+Do not attach original evidence to all parsed documents or make it
+part of general model equality.
+
+Each actually observed plain item writer binds its child-relative
+output receipt to the exact existing BodyBlockScan allocation.
+The old cache-hit path can use only that block's receipt. The
+per-publication handback is private and bound to the actual final
+owned buffer. Transfer it through the actual write, replay or
+splice, and retain only whole original children that the real
+setter read confirms at their returned current owners. The setter
+keeps its existing ordinary parse, root and namespace choices.
+
+Complete each correction atomically with the independent namespace
+observation tied to that actual read and winning output. Use an
+operation-private handback so preparation and application cannot
+be combined across allocations or returned root sets. Establish
+old successful work and result order, and stage the actual
+optional range work before applying the correction. Unsupported
+or unproved evidence must leave the original bytes, model and
+namespace outcome available. The deciding correctness run must
+report that absence when it loses an expected original owner.
+
+Keep the selected section family and index on the actual emitted
+references. Preserve existing canonical grouping and proof rules.
+Do not add grouped, scoped or whole writer entry points to the
+first bounded preparation. Use the two resolved publication paths,
+a real copied or intersected hyperlink opening, a true empty
+namespace observation, forced optional failure and the existing
+mandatory error controls. Record actual added work and both complete
+output comparisons. The installed ordinary release qualification of
+the full original subject and the later acceptance timing remain due.
+
+### Checked ordinary row and retained splice paths
+
+The debug correctness candidate on product source `96040737c` ran the
+actual Native Taylor row-add and XML replacement. Both the first save and
+the reopened save matched all 85 independently qualified corrected package
+parts for each operation. The canonical section writer retained its grouped
+references. Each correction moved 168,038 existing bytes and rotated 98.
+The row path handled zero retained namespace records. The replacement
+relocated 239 records from its actual retained read. The checked candidate
+patch is `dd109d2bf54bfbdde1711e55940429caa113349bd2fcd912e983e9ced2fe942b`.
+The existing progress record identifies both package receipts and subjects.
+
+The row takes the existing unobserved canonical item writer and the real
+plain namespace replay with zero targets and zero shell targets. The
+replacement takes the existing retained setter fallback with the actual
+copied prefix and suffix. The first row run reached an earlier pass with
+no correction and the known incorrect main part. The corrected row carried
+the writer output through the separate plain replay branch.
+
+For the next correctness candidate, bind each lower emitted item receipt
+to the same opaque immutable item bytes. The Native block cache checks its
+current weak child owner, live slot and exact block allocation before the
+existing assembler copies that item. The actual owned part keeps the copied
+item facts through the existing zero-target copy or the retained splice.
+The actual root-declaration producers may forward checked insertion
+positions inside the assembled root. A substituted writer image or
+unqualified position ends the optional evidence. The final retained cut
+uses its own successful existing read and namespace result. Observe the
+paragraph delimiter positions at the existing parser events and stage
+all required range checks before changing the output.
+
+The production transport still requires exact interface selection and
+independent contract review. The debug candidate's editable coordinate
+interface and extra paragraph opening reads are prototype artifacts.
+Finish the original installed release operations and record bounded work
+before the quiet timing reference and latency policy.
+
+### Opaque candidate and frame custody
+
+The opaque correctness candidate passed four focused lower controls
+and both complete Taylor archive comparisons on first save and reopen.
+The exact package and source manifest SHA-256 is
+`d3c81efe31438fab93a2baff3991520e0199badea2de6da06ed15c2169c697b8`.
+The same existing paragraph reader supplied the delimiter positions.
+The retained path relocated 239 namespace records. Initial save and
+reopen applied zero corrections in both runs.
+
+The winning assembly has 488 direct children. Its ten selected
+contributors cover 111,023 bytes. Eight hits reuse the receipts on
+91,829 bytes of exact cached blocks and two fresh plain writes supply
+the remaining contributors. Twelve actual raw bookmark direct children
+also pass through this assembly.
+
+Both foreign-envelope controls reached the candidate's raw public
+operands. One supplied a foreign document frame. The other used a
+genuine Word frame with an unclosed foreign namespace envelope from a
+raw child. Both changed the expanded foreign bold attribute. These
+outcomes require a stronger construction boundary before this transport
+can be approved for shipping.
+
+Mint the opaque head, tail and opener marks in the actually reached
+canonical frame writer. Carry checked closed-child authority from
+actual writer output or the installed raw child. For the Taylor raw
+bookmarks, derive that authority from the accepted direct Empty event
+and the existing namespace closure, tied to the exact current owner
+and slot. The root correction uses the actual fixed declaration
+producer and its checked insertion. The retained splice consumes the
+assembled state into the setter-only path. Qualify both full Taylor
+outputs and foreign-envelope controls through the stronger interface.
+
+### Installed ordinary rehearsal and reached save route
+
+The reconciled preservation source built in the ordinary release profile
+on `660122469` plus the authenticated 18-file rehearsal patch. All
+ten original edit calls and the no-edit save ran three times on both
+complete pinned files. The established causal handle checks and parsed
+subtree preservation passed on Creative. On Taylor the no-edit save
+passed and all ten edits still changed nine untouched bold-bearing
+subtrees. Four also changed the mixed section-reference order. The
+installed artifact cannot serve as the preservation-correct timing
+reference.
+
+These are distinct from the earlier one-edit Native row and replacement
+proofs. In the installed Run.text route the actual binding checks the
+candidate through public `saves_as` and eventually calls public
+`to_bytes`. The ordinary DOCX writer selects the generic owned-buffer
+path in `flush_document_to_package_in` and supplies no pending lexical
+ownership to `main_part_xml_in` or namespace replay. The earlier Native
+row and checked XML-splice routes can enter different internal
+publication boundaries. The first writer that rewrites each Taylor row after repeated public
+calls remains unobserved. Trace the exact first unaffected
+writer and current owner before widening the preservation path.
+
+The next probe uses the actual installed Run.text subject and records
+the selected ordinary writer, active section-order route, carried
+child evidence and resulting namespace replay variant. Enable no new
+policy by setting a diagnostic option. Keep proof comparisons confined
+to canonical records. The ordinary-order section may already have its
+authored ordering, but it must still present current copied-child
+evidence when a sibling's correction depends on whole-body coverage.
+Reuse actual reached scans and keep unqualified fallback and first-error
+behavior. Deciding timing, threshold selection and production approval
+remain pending.
+
+A separate byte-level audit also observed presentational XML spelling
+changes, such as a paired empty paragraph in place of a self-closing
+paragraph or reordered attributes on known font and border properties.
+These occur on the previous release as well. Retain the audit separately
+from the existing parsed subtree and targeted literal preservation
+checks. The installed Taylor bold and order failures remain changes in
+the original suite even under its existing comparison.
+
+### Paired ordinary grouped writers
+
+One installed public Taylor Run.text call reached the first
+`saves_as` comparison and the actual final `to_bytes` save. Each ran
+both grouped writers. The per-write pairing records 473 direct child
+images with identical phase-1 and phase-2 bytes across 4,293,792 bytes.
+The writers recorded 791 paragraph envelopes per write. No paragraph
+or other node requested a declaration, neither writer reported a
+namespace transcript row, and the replay had no scoped, direct,
+refresh, remaining or shell plan. There were 473 final grouped plans.
+The original 35 bold attribute spelling changes still appeared in nine
+untouched children. Eight of those children are tables. The requested
+edit and all 85 package members passed the existing checks.
+
+The evidence is in the disposable `s962-f394-public-route.uyC71FSH`
+run. The summary SHA-256 is
+`6c8b8789c69699fbbd7ef9170cde1b164211712acc610e9d10b948fc91e4fb5a`.
+Physical child positions and paired image hashes are in
+`group-image-pairs.json`, SHA-256
+`1b3b4a22ea88efc674be092c46125c67e8e7de8d78777e707791e14a99aa1578`.
+
+Prototype the narrow case on the existing final grouped writer.
+Derive the direct-child closure from the existing phase-1 scan.
+Require the live group receiver and exact physical slot, unchanged
+namespace frame and exact bytes from both writers in the same
+operation. Observe only the offered modeled property on the real
+final writer. Its owned result can consume a correction after the
+assembler verifies the full child partition. Preserve actual namespace
+replay, unqualified output and error order on decline. Recheck original
+source spelling, wrong live owner, wrong frame, changed group bytes
+and active namespace replay before repeating all untimed installed
+subject cases. This diagnostic neither approves the design nor provides
+timing evidence.
+
+### Ordinary release preservation and namespace classification
+
+The exact grouped-writer candidate built in the ordinary optimized
+release profile. Its wheel SHA-256 is
+`ae2c10e135631d8c1ca200e9b0d424ab820cc5d81d8b775fa44fd9973834a4e7`.
+The source manifest stayed at
+`24fcb4af9371192b3c32d338173cd59d32d3fb46df489c5d56ef576666a37163`.
+All 22 Creative rows passed. All 11 Taylor calls succeeded and reopened
+with the expected owner behavior. Five Taylor preservation rows passed,
+including Run.text, Paragraph.text, Paragraph.add_run,
+Document.add_paragraph and no-edit save. Positional paragraph insertion
+and Cell.text changed nine untouched children. Row addition, XML
+replacement, removal and note insertion changed ten. Their exact census
+contains 35 authored bold value spelling changes in nine children and
+six coordinate changes from one header/footer swap in the section
+inside the unchanged SDT. The census SHA-256 is
+`e7e5d84a7045bc7aa072919e2c00df16e9102266e799983bf8d6e4fbb9f99c3c`.
+
+A separate installed diagnostic carries the empty namespace
+classification only when the previous actual writer produced a complete
+closed span partition with no declaring spans, the final frame matches
+after its existing W14 step, and the final owned assembly has the exact
+qualified lexical corrections. The actual Taylor comparison and final
+save each reported 6,312 spans and zero declaring spans. In each writer
+the carried result avoided the 4,316,230-byte fallback scan. Dropping
+only the classification handoff restored that scan and produced the
+same complete 85-member package. Correctly rejected controls cover
+missing lexical evidence, late W14 frame insertion and an active
+namespace declaration. Evidence SHA-256 is
+`3cf047e8f558bcffdc02c87b370bd2bd727dc95d4e707244478a0c44396d2fbc`.
+
+The full release preservation gate still fails. Trace the first
+failing publication for each distinct path. Prove unchanged moved
+owners at their actual emitted positions and preserve the installed
+section order through the real staged reopens. Bounded work still
+requires eliminating repeated marked-property search and qualifying
+the actual comparison and movement extents independently of the
+namespace classification. No deciding timing or threshold selection
+follows from the installed artifacts above.
+
+### Plain Cell and positional insert writers
+
+The first public Taylor save after each original edit uses the
+existing plain writer. Both retain the real opening lexical rows.
+The observed pre-fix writer offered no lexical assembly. Its actual
+namespace replay had zero targets and zero shells.
+
+The same-slot Cell.text prototype keeps the old plain writer and
+requires the exact opening package Arc. Its actual wrapped-child
+namespace pass confirms the completed opaque partition. The existing
+zero-target copy preserves the selected untouched values. One and
+three original Cell calls produce the same verified package with no
+untouched subtree differences, correct held and reopened owners and
+an exact re-save. All other 84 member images match the first failed
+package. The three-call receipt SHA-256 is
+`5d5b9084cac37ecb28d27b307bfd044e3f51909115ad51ab027eaf46b38df57f`.
+
+The separate positional prototype records the actual changed slot at
+each insert while keeping the admitted opening owner and coordinates.
+Its final writer checks the current position, exact receiver and
+actual unchanged namespace frame. Both one and three original Taylor
+inserts pass the saved subtree, section order, held handle and
+reopened owner checks. The reached plain writer confirms 489 and 491
+child copies respectively. The focused real controls decline a
+duplicate owner allocation, unwitnessed swap and late frame change.
+The first-call package differs from its prior failed package only in
+the 35 restored value ranges, with all other members exact.
+
+The four staged paths still need their first-publication and reopen
+proofs. Keep actual comment reconciliation, checked replacements,
+note allocation and first-error order. The profiles above provide
+scope and preservation evidence only. Deciding timing remains due.
+
+### Removal reconciliation and staged save
+
+The public Taylor removal initially changed the untouched subtree
+during comment reconciliation. Once that writer restored the original
+positions, the next preparation write still normalized the same
+values. Its namespace cache hit proved scope facts but had no witness
+that the existing reader closed the full direct child. The later
+ordinary writer consequently declined the corrected image.
+
+The removal diagnostic borrows the existing predecessor backing
+during the second actual write. The first writer closed and confirmed
+487 children and installed its corrected output. The second acquired
+that same 4,315,270-byte backing through a weak reference. It checked
+391 unchanged predecessor children against their current slots and
+frame as they were copied. Its own namespace replay confirmed all
+487 children. The borrow count returned to its starting value before
+the corrected successor was installed. The final save reused the
+corrected package.
+
+The actual installed comparator passed held and reopened owner
+checks, including expected stale handles. All 84 other member images
+match the first failed package. The changed main part restores the
+35 original value spellings and the original section reference order.
+The source manifest SHA-256 is
+`6e66f7eb3b0605308391ad6423506df1d86cbe808a763b072f134c90231c37fd`.
+The two-write trace SHA-256 is
+`37bf224e9562dddbc0e55899ef0fcca0ba2fffb962cbcee05f3a540721b64c22`.
+The complete installed comparison SHA-256 is
+`c2489e140e7ff9bda1e715be70f6453ca661b97f8544ef97bd6b74186f96a6e7`.
+The independent member comparison SHA-256 is
+`9639a45bbdf5965db46fdf25af6edae386d1630d275af07d7f5f433c126625d6`.
+
+A delayed reopen and an equal-byte foreign package must receive
+no authority from this operation. Keep that check at the actual
+lower append. The cross-operation row path must establish its own
+complete reader closure. The removal result is one installed
+correctness diagnostic. The combined preservation and work gates
+remain due.
+
+### Row addition after a staged reopen
+
+The third public Taylor row addition uses the current opening's raw
+bookmark owner and refreshes eight stale typed claims from the actual
+current reader. The earlier cached direct-child bit admits namespace
+span checks even when that reader has no complete closure proof.
+The prototype adds the reader's complete closure result to the
+existing optional namespace memo. The actual append still verifies
+the immutable block identity, extent and current slot. Its Native
+caller verifies the exact partition and namespace frame.
+
+Both installed modes completed all three original calls and passed
+the held and reopened owner comparisons. The third retained writer
+confirmed all 488 copies using 384 warm namespace bindings and 104
+current reads. With retention disabled, the same writer confirmed
+all 488 using the live read results of 488 current reads. The two
+saved packages and complete semantic reports match byte for byte.
+All 84 other member images match the original failed package. The
+corrected main retains the 35 original value spellings and the
+original section reference order.
+
+The exact source manifest SHA-256 is
+`653064cf580cc366b036af95f53998ba8c7442bdc5c0339f04570a7bd191f8f6`.
+The installed wheel SHA-256 is
+`1d16746bb5c5bf930e8f060c59f3fd1fd246e4e88c4f8d5f3f14d85f4feceda6`.
+The paired reopened comparison and writer census SHA-256 are
+`fb205e4468ff394c6e9fdb9eabca7f4d6bfd7b2b7d285a72b61e8705c0fd50eb`
+and `5859ad98540360e19484dbd28f8ca5395c309d8b357fdc5c145bbc133ba1793c`.
+The focused lower result SHA-256 is
+`c91b3b6fe81bfecfe3f06de0fff1a9af0d8c2d626b17f8dfb0c0f6583c15eb8d`.
+It rejects an otherwise closed child when the reader stops before EOF,
+a moved extent or slot, and an equal-byte foreign source.
+
+Quantify the retained metadata and actual work across the combined
+candidate. The independent authority audit, XML replacement,
+note publication and complete untimed release gate remain due.
+
+The initial independent audit found two gaps in this diagnostic.
+The omit switch runs after existing cache reads and failed-read
+writes, so the final omission must guard both from entry. The
+lower append currently records a raw address and extent. Its exact
+source owner stays live in the observed Native path, but the
+confirmation interface itself must also protect against reused
+addresses. Bind the actual append to the live immutable source
+through confirmation. Add warm omitted, failed omitted, changed
+frame and foreign source controls to the exact existing bank.
+
+### Repeated removal and the rebuilt setter
+
+The exact three-call removal also retains a reached negative. The
+first call confirmed both changed publications at 487 children each.
+The second confirmed 486 on its first changed write and kept the
+existing later unchanged flush. The third enters the changed
+reconciliation writer with actual inverse placement active. It
+reaches neither the opaque replay nor the corrected successor.
+The final raw preservation gate rejects the saved file before its
+reopen checks. The traced output and the saved archive SHA-256 are
+`29a844416f57c8f6e0fd5e50b97fcc5f62b49501878cef04598fc5b5f5d8ef78`
+and `fe2202a803c79e74f10b76ef92073dd8cc10d23af74446e048a56910234c7baf`.
+The first-call Weak result remains independently qualified.
+
+The separate three-call XML replacement runs the exact original
+replacement. The second writer reaches complete ordinary custody
+with the current raw bookmarks and eight fresh typed writers. The
+actual namespace frame matches. The setter's existing piece reader
+returns the rebuilt record, after which the old plain conversion
+commits the normalized input on the same allocation. It loses the
+35 original value spellings and original section reference order.
+The third call then starts without authored rows. The actual image
+trace SHA-256 is
+`52f6750032348f14ada6310597df98e317d1d7c389ceb7cd972d3caf2de49fc8`.
+The installed output and the complete negative log SHA-256 are
+`e3afe6bb4f5851941304804c8c990c380ea6724caf146c826c072a671019a519`
+and `bca82acc7f57925d70c42e58e56d7bf925125bb4e2ec93485754dbf102be9962`.
+
+The note independently reaches the existing rebuilt plain setter.
+Its exact original target paragraph is present before the real
+splice, despite the unrelated saved body changes already introduced
+by canonical source construction. The actual source and setter
+images all keep the same 29 root bindings, no Body declarations
+and the same effective Body bindings. Check any final correction
+against the actual rebuilt model, exact physical partition and
+unchanged frame. Preserve its real lookup, selected reader,
+namespace and first-error order. The note route and any corrected
+replacement are still unqualified.
+
+The observation-only note trace confirms the winning canonical
+rebuilder carries 22 ordinary writer views with exact current
+pre-edit owners. That actual writer supplies all 35 typed Boolean
+emissions and the mixed section reference receipt. It reemits two
+of those views after the earlier story lookup. The old reader then
+carries 487 exact unchanged partitions and independently reads
+the changed note child. Both the note and replacement traces close
+all 488 children. Their arriving package allocation has two strong
+references and zero weak references. One strong reference is the
+rebuilt record's exact part. No child view points into that
+allocation before correction, and no installed namespace-root
+row claims it.
+
+The selected note writer proof SHA-256 is
+`254a80cba60bedfed0228bee2d8af995c325708cd30511e208b00e81b8558ac1`.
+The observed note and replacement reader traces SHA-256 are
+`0fc56b08d5ea4f9a7ba25af64861b05d0b4854a29569bd19e9c7939f3fc0beca`
+and `9c1e96e94d7e76e22395d448049fe925ba2e3c1036abc44d839d09540c054dd5`.
+Carry only the winner's emitted evidence through the original
+reader's unchanged placement. Require exact direct extent and final
+frame before editing. Maintain the existing cold and warm reader
+error order. Confirm how the affected record views keep their bytes
+without retaining earlier complete packages across repeated edits.
+
+### Original three-call note and replacement reruns
+
+The disposable rebuilt correction passes the complete original
+three-call note and XML replacement rows, including held, reacquired
+and reopened owners. There are no changed untouched subtrees.
+All five repaired rebuilt writes prove 487 unchanged direct child
+extents and correct the same incoming allocation. Each copies
+110,883 bytes into ten updated owned child views. The first
+replacement uses its existing full reader. The installed pair
+manifest SHA-256 is
+`21bf3345275ffc55489f53ac2408fcb4ad36dccb1e7a2d180f45871811657e4c`.
+The note and replacement semantic receipts SHA-256 are
+`f3164cf9355350ab452af3e01f441ff1feb1718548d16e99e5d99daf428ecadf`
+and `ce9d1b066c19adb1e1e58d059ea4d5722b18565d757e1d509b82ade8c6c055e3`.
+
+The replacement keeps its actual late missing-comment error on a
+corrected candidate. Both enabled and declined runs keep the
+original package and handle state. The note's actual prepared
+reopen refuses after correction and keeps the original part Arc,
+bytes and held owners. An independent disjoint-slot sequence
+shows the earlier whole backing is released after the next reopen.
+The exact late replacement comparison and focused Native log
+SHA-256 are
+`6c6c540ae0a60a5b89d8eafeb624752d5ac40fd3c05fead95f0c7b136e49f959`
+and `c12723c2a5c3e47121b7eb5c4493562e0faa1a98c2b25a5e02182785ce4677f1`.
+
+Repeat removal still needs the first changed reconciliation writer
+qualified on its third call. Merge the candidate paths only after
+the remaining selected boundaries and controls hold. Measure the
+copy cost and whole-package retention on the combined code.
+
+The exact third-removal trace identifies the first stale receipt
+at slot 4 before the original W14 decision. Its current opening
+owns the unchanged 55-byte raw bookmarkEnd and the cached block
+has the same bytes. The cached typed receipt still names the
+earlier owner. The disposable raw and typed refresh accepts all
+12 real raw placements and rejects eight separate stale typed
+entries before the existing writer. It keeps assembly custody
+through the original W14 decision. The later old reader still
+confirms only 104 of the 485 actual copies. Both installed
+three-call preservation comparisons still reach the same failed
+archive. The first two positive removal calls survive.
+
+The earliest owner trace SHA-256 is
+`2806f391cc3e9dce5d99b66018ed2eda39a28a25f066f5595a74fca77caf1c01`.
+The focused current raw-owner and reader control SHA-256 is
+`b343c8dc79d76f4bc1f262ab1a040f028655e3d49e0c4a92420cf6881142b26c`.
+The next trial lends the existing reader's completion only from the
+live unchanged block. It must keep the original result if optional
+typed refresh fails.
+
+The isolated complete warm-reader trial passes the original
+installed three-removal sequence. All held, stale, reacquired
+and reopened owner checks pass. All 35 values and the original
+mixed section order remain exact. The third call confirms all
+485 copies. With the optional warm witness disabled the same
+writer confirms 104 and produces the exact earlier failed
+archive. The actual 381 warm selections cover 3,953,668 bytes
+on the existing copy. This diagnostic adds 931,926 bytes of
+frame comparisons. It uses no additional payload comparison
+or reader pass.
+
+The three-call installed semantic receipt SHA-256 is
+`ebb0b13f8a0c2f9e4ada972eda79d64164975465a18d2db7ae968035586687c5`.
+The exact ON trace SHA-256 is
+`e9f48fc80dd41760151a32cc61f9ec2ad28d995ca5397e4369295bea5279249d`.
+The focused ARM64 layout and actual old reader controls SHA-256
+are recorded together as
+`af78a08fa2ff61d00e89a28cbb75f160e79da22697bbf91446a3afe38cda03fe`.
+The block, lock slot and span proof measure 896, 128 and 120
+bytes respectively in this cut. The combined writer must bind its
+closure witness to the exact current child and frame without the
+diagnostic's freely paired input or repeated frame comparisons.
+
+### Reconciled untimed preservation
+
+The optimized diagnostic reconciliation passed all 44 original
+Taylor and Creative rows in two installed processes. Taylor and
+Creative report SHA-256 values are
+`e9228b4e610775b5eb75e45a3fa9cd977adc29bf6afcb9f55e847f35a99aef26`
+and `fc93a5b0c13b9ca36e4ba8487a30501ee277f414e2a2cdbc814fcb3654f2eab3`.
+The independent sealed checkout runs the mandatory actual
+partition check through the ordinary append lease. Its scoped
+Native and Python check passes. The focused actual-reader
+controls reject an equal-byte foreign child and a late wrong
+tail, and retire the evidence after a real root insertion.
+The source manifest SHA-256 is
+`7581eb8ba3ceea7695ec4ce5898cd4fbe1054439d4908e7a163b6b443c88c53d`.
+
+The standard release matrix and actual grouped work bounds still
+require execution. The diagnostic run supplies no timing or
+release acceptance.
+
+### Standard release preservation and the internal row gate
+
+The first standard release completed the original checks at
+43 of 44. Creative passed all 22 rows. Taylor passed the call
+checks and all semantic rows except `Table.add_row`. That row
+changed 41 values in the original section and nine original
+Boolean subtrees. It preserved the modeled reopen results.
+The exact Taylor report SHA-256 is
+`6c52aaa859ca9fd348d0cec20986bbdb05239d17088e0cc12b4619ee931e398a`.
+
+The same-artifact row test isolates the internal, ungrouped
+current opening. Without the existing scoped writer lease it
+confirms 104 of 488 rows and reproduces the failure. The internal
+opening already verifies the live child placement. Letting this
+path use the same leased comparison confirms the remaining 384
+rows. The original three-call held and reopened comparison then
+passes. The exact positive report SHA-256 is
+`fb205e4468ff394c6e9fdb9eabca7f4d6bfd7b2b7d285a72b61e8705c0fd50eb`.
+
+Five focused checks pass for the grouped writer's sorted borrowed
+property lookup. The lookup keeps each live property tied to its
+authored output position, including duplicate, missing and wrong
+QName controls. The Native control confirms an actual authored
+namespace declaration with an empty transcript. The old declaration
+check still sees that declaration. The full grouped image comparison
+remains. The exact focused log SHA-256 is
+`ac043cdb0366d7ff298d99c75e8765474995cba7172cb4be8bf8c60a44d00812`.
+A second standard release is being checked with both changes.
+Deciding work and timing measurements have yet to run.
+
+The row-fixed standard release with the borrowed property index
+passes the complete original matrix. Both installed processes
+exit zero. Taylor and Creative report hashes exactly match the
+previously complete diagnostic reports. The standard wheel
+SHA-256 is
+`81d5fe32328c41230b94a8489f6623f5746df904884ef7d649e380ce326c4fe0`.
+
+The indexed artifact reduces property lookup work. A timing
+reference still needs a separate preservation source with the
+linear observer, legacy saved-output owner classification and
+the original eligible partition work. Keep the required authored
+Boolean correction and run the same complete untimed suite. The
+historical local dispatch receipt pins an earlier source. Compare
+exact matched local dispatches on the eventual reference before
+using either pair for timing. No timing threshold is adopted.
+
+The separate grouped writer diagnostic finds the same original
+immutable raw run operand at output interval 194 through
+3,585,974 of the complete 3,585,986-byte Taylor paragraph.
+Both real phases use the same raw source and exact extent.
+Any future use must prove complete image equality through the
+successful enclosing writer and compare the remaining 206
+bytes. Keep the original full check for other sources and
+namespace-active or lexical cases. No implementation or timing
+follows from the diagnostic result alone.
+
+### Exact pre-repair control and reference run
+
+The uninstrumented standard build at `4426a7e52` passes the
+22 Creative checks and 12 of 22 Taylor checks. All ten Taylor
+edits execute successfully. All ten preservation checks fail,
+with 35 changed Boolean values and section order differences
+in the four staged edits. The original no-edit save and all
+reopened owner checks pass. The exact comparison SHA-256 is
+`33430a60d31ddd5945b077d408b1b9b1142ee3e3c60e10283ed07c9022027eac`.
+
+The conservative successor passes all 44 original checks. It
+keeps the linear property observer and runs the legacy output
+classifier. It restores the old complete-part prerequisite
+before the existing physical join. The matched debug pair
+reports the same local route and physical slot at every one of
+the 12 original control calls. Each prepares and consumes one
+local packet with no general publication visits. Every recorded
+classification, index, native transaction, staging, reopen
+and named output work counter matches. The matched counter
+comparison SHA-256 is
+`ce7e2a11ce07695c816b2824f740459836a1df313010f1b02d7db2ebff74f7ac`.
+
+The one conservative reference run retains all 68 intervals.
+Creative insert and append medians are 0.380 and 0.200 ms.
+Taylor insert and append medians are 0.969 and 0.458 ms.
+The first append costs 158.018 ms on Creative and 612.173 ms
+on Taylor. The next two append samples are 0.200 and 0.184 ms
+on Creative and 0.458 and 0.423 ms on Taylor. Taylor Cell.text
+has a 0.621 ms median. Creative's other eight edits range from
+6.884 to 293.029 ms and Taylor's other seven edits from
+156.141 to 2,240.911 ms. Open takes 150.565 and 3,197.442 ms.
+The separate save medians are 53.278 and 77.466 ms.
+
+The exact Creative and Taylor timing reports SHA-256 are
+`451b44265a210f35b7fdf584fc40733dba38c16aff381671a5128bfbe6c523ba`
+and `f189dcc3f2c0e8876463b14c0df092b23bd837c973ca5c02202e52d1aa522186`.
+The passive host observation SHA-256 is
+`b23a4021fbce5ba4f6dacc3806e1dc4f9e7a72641cf36d956f495d35db724308`.
+It records 89.76 percent mean host idle before the children and
+79.10 percent after them, with no active project compiler during
+the reference. The timing report retains that host load for
+interpretation. Candidate timing and the formal absolute and
+relative acceptance decision remain pending.
+
+### Actual primary writer attribution
+
+The original Taylor routes run with exact source, receiver and
+phase markers. For Run.text, the primary path assembles 11
+complete images and copies seven writer records. Its Native
+debug references assemble 14 and copy 14. The binding debug
+reference assembles four with no record copy. The six earlier
+Paragraph.text images all belong to the debug reference paths.
+Its primary indexed route assembles and copies zero. Footnote
+creation assembles 11 and copies five on the primary path.
+Its Native debug reference assembles and copies eight. Its
+binding debug reference assembles four without a record copy.
+The complete attribution SHA-256 is
+`6bedc7171fa3ef40eabfd501a562a84445362dfe604cde3f110015d00c2b6e8e`.
+
+The initial staged Run.text pair reaches the same unchanged
+main comparison twice on the same live clone, roster and scope.
+Footnote creation first reacquires the main image inside one
+immutable paragraph-location lookup. A separate actual note
+writer observes the canonical placement. Drawing and relationship
+queries after the reference splice have distinct protection and
+mutation boundaries. The next untimed controls target the two
+initial pairs and preserve the existing owner and error checks.
+
+The two narrow paired controls each remove one primary whole
+writer on the actual Taylor route. The footnote control also
+passes after insertion moves its receiver from slot 215 to 216.
+Each paired save has identical bytes across all 85 members. The
+foreign note receiver and malformed run keep the same first
+error, held receiver and original archive. The paired receipt
+SHA-256 is
+`cd134f87158f0cc0bac58571c0962dd8eb6ed06ecfbd5b614a650f10d3fa1f25`.
+The environment-free raw-copy release passes the original
+44-case preservation suite under wheel SHA-256
+`5ed664a554fe3a14a358ec9d6daf2c6a0a182ad795ebc27be57edf8703f99a0d`.
+
+The four original Taylor staged edits reach two distinct
+drawing and image writer seats after the old related work.
+The trace observes the same live receiver and model roster,
+installed main allocation, relationship graph and actual
+namespace guard at those two seats within each operation.
+The protection source varies across operations. The two
+existing writers emit identical canonical images, while the
+installed raw part can be different. This evidence permits
+an untimed local borrow experiment using the actual emitted
+record. The acceptance decision pending at that checkpoint is recorded below.
+
+The separate tail-borrow control passes its seven exact pairs.
+The four original staged edits and the moved note each save
+identical bytes and remove one primary assembly, one writer
+record copy and 96 child serializers. The existing reopen work
+and both debug references agree. The malformed Run.text still
+returns the same first error after entering its candidate path
+and keeps the original package and hold. The exact paired
+receipt SHA-256 is
+`4623a89015316649fdd9f0c9d51797caf595e60806b87a2a357983d980088f9d`.
+
+The current combined untimed candidate uses the raw and two
+initial reader changes. The tail needs separate qualification
+under external and nested namespace scopes, using the existing
+same-call guard and the actual early writer selection. This
+preserves the old cached writer path before the fresh-assembly
+candidate. The combined preservation patch still needs its
+complete cross-crate API reconciliation.
+
+### Optimized diagnostic preservation and writer scope
+
+The first combined wheel linked a private dependency through
+the shared Cargo cache. Its first actual open failed. The
+fresh ordinary release from the exact pinned diagnostic source
+passed installed package admission and the original 44-case
+matrix. Both original harnesses exited zero. All 44 full
+reports and all 22 separately saved DOCX archives match the
+authenticated raw-copy reference byte for byte. The row and
+archive receipts are
+`2b58649fcf8e026e58a0082680b92c3f57d9d6cc718e49fc09a2c02446895781`
+and `22b7a08bc95372063b7f0492f1823ff6cca7e9fc467bf928e73aceb27c642eaa`.
+
+Independent review found that the tail experiment could omit a
+live Field writer. A separate guarded diagnostic retains the
+old writer for typed Field, opaque Field and private bookmark
+controls. It matches exact archives and the actual late staged
+reopen refusal. The original package and Body owner stay live.
+The 13 focused tests pass with log SHA-256
+`1c1856da5cab83f91c648f0c2549c8644c3b08fc2e1d28d5012c00373c3dfe28`.
+The safe tail diagnostic supplies no required bounded-work
+result for the original large cases. The proposed product path
+keeps the original tail writer and the independently observed
+raw and paired-reader reductions.
+
+The Lower observer and publication declarations all originate in
+the conservative preservation experiment. The raw and paired
+reader changes add no Lower declarations. Reconcile the actual
+cross-crate callers and keep parsing and evidence inside their
+existing owners. The completed writer may authorize only its
+actual full roster and physical destination. The absolute and
+same-file acceptance decision is recorded below.
+
+### Approved public edit latency decision
+
+On 2026-12-13 the user approved a 5.0 ms median cap for each of the
+ten edits on each complete supplied document. The user also approved
+deriving a separate same-file comparison from the measured reference
+controls and recording the rule before any candidate timing. Retain
+the exact reference intervals, document identities, separate open
+and save measurements, and the existing independent synthetic
+scaling gate. The following comparison is fixed before repaired
+candidate timing.
+
+Use the geometric mean of the qualified insert and append reference
+medians as the same-file scale. Normalize that scale to the approved
+5.0 ms cap on Taylor, the larger original document. For each edit,
+require its candidate median divided by the same-file scale to be at
+most `5.0 / sqrt(0.9687920100986958 * 0.45849999878555536)` in addition
+to the absolute cap. The Creative reference medians are
+`0.3797910176217556` and `0.2002089750021696` ms. The resulting
+comparison limits are approximately 2.069 ms for Creative and
+5.0 ms for Taylor. Compute the rule from the unrounded medians.
+Report the ratio to each individual control and the same-edit
+reference. Before deciding candidate timing, authenticate a positive,
+finite ordinary installed release reference median for each of the
+ten matching edits on each exact original document. Require the
+complete 20 medians in the measurement receipt and report every
+same-edit ratio. These measurements supplement the two approved
+acceptance limits. Retain the first append sample even when it differs
+from the two later samples. Keep the existing three-call measurement
+and both original full documents. The final installed candidate
+campaign remains due.
+
+### S96.2 latency remediation decision
+
+The ordinary installed candidate at
+`5cbaee32f43737faf3c5f02d21c3a5b72c0456d8` passed all 44
+preservation rows. Five of 20 public edit medians met the approved
+limits. All six synthetic scaling targets missed, and both synthetic
+positive controls passed. Taylor paragraph XML replacement recorded
+the largest public median at 2,293.618 ms. The independent audit
+authenticated the ordinary wheel, frozen reference and timing receipt
+`eddb8df2357800ef673f24ce57bd2bf7e8d61a0dfba979566c595da7a04ff6a2`.
+
+On 2026-12-14 the user confirmed that F-X394 remains blocking until
+it meets the existing public and synthetic latency limits. Remediate
+on the integrated source before qualifying F-X286. Retain the failed
+run as the predecessor and repeat preservation and timing on the
+actual repaired candidate.
+
+### Retained replacement and the actual copied-slot read
+
+The writer-owned diagnostic rejects a freshly read equal detached
+owner, a changed Body opening and an independently allocated
+reader frame. The actual Taylor canonical rebuild serializes the
+bookmark-bearing table in slot one into a new block and byte
+allocation. Its required fresh reader accepts that block. The real
+final walk confirms the same exact bytes, extent and frame, while
+the old writer-owned receipt declines the different owner. The
+trace-only fallback preserves the original package and held owner
+after the late entry-count error and passes the normal save and
+reopen comparison. Its log digest starts `7de94daf`.
+
+The next bounded probe uses the existing reader of the actual
+emitted copied slot for the same mandatory fresh read. It still
+requires the live bookmark writer, the exact copied bytes and
+frame, and the unchanged old first-error and installation order.
+A warm result does not issue a new observation. Unchanged owners
+outside that actual path retain their original reader. The checked
+reader proposal SHA-256 is
+`94a0f0e2190bf4c0a0b254f0953aa0352bdd170d7d692427550c622a7ce49ab2`.
+The production crossing and numerical acceptance remain open.
+
+### Corrected actual Taylor save and reopen
+
+The later operation-local probe admits the real copied-slot reads
+and compares two distinct live equal frames once each during the
+existing final partition walk. Its focused wrong-slot and changed
+frame controls preserve the ordinary result. The actual Taylor
+three-replacement Native test retains all 35 authored values and
+the physical section order. Its final archive is byte-identical to
+the earlier reference. The real package reopen and all three
+selected paragraph XML comparisons pass. The genuine late error
+still keeps the original package and held Body owner. The full
+Native package receipt SHA-256 is
+`1f5880526fabbb5b9f5faa3a801475154b6b696fe1d5ba27afb0b95776cc3f67`.
+
+The copied-reader controls keep the warm receipt at 32 bytes and
+hold the larger observation only for the operation. Taylor's first
+canonical audition still performs its optional frame and child-byte
+comparisons without applying a correction. No earlier existing
+writer fact proves that the later correction is unnecessary. Keep
+that cost in qualification. The grouped full-roster handoff, combined
+installed preservation and the pending timing decision remain open.
+
+### Grouped Native writer with exact child closure
+
+Lower returns the existing bytes with validated Boolean value
+ranges and answers whether the exact child read closed. Native
+uses its existing enclosing replay and checks all prior child
+closures before editing the current owned group buffers in place.
+The actual Taylor `Run.text` edit saves and reopens successfully.
+The archive matches the earlier installed reference byte for
+byte, with all 35 authored zero values and the physical section
+order preserved. Each of the three reached writer calls qualifies
+473 grouped results in 488 slots and corrects 35 values across
+nine groups. The Native, Lower and archive receipt SHA-256 is
+`15460af1838674007177c56188578d507cb96b86984b5ad992a42bc5d3236f1d`.
+
+The independent review requires a check that an expected group
+cannot enter the unchanged-child branch. The focused control
+uses the actual phase-one groups and final replay, with one
+marked sibling presented only as its prior exact owner. Its
+result and the combined installed suite remain pending.
+
+The omitted expected group, moved emitter slot and nonunique
+buffer now decline the complete optional correction. On original
+Taylor all three reached writers have 473 issued and 473 planned
+groups. The existing Native save and reopen result still matches
+the reference archive exactly.
+
+The first clean installed combined rehearsal passes 43 of 44
+original rows. Creative passes all 22. Taylor's one failing row
+is `Document.add_footnote`. Each of the three note edits and
+reopens succeeds, while ten unchanged subtrees lose authored
+Boolean spelling or the original section reference order. The
+combined rehearsal receipt is
+`b636dac6e865d837edeb5d35c186cbdef0ed0b42ff158ee5aa216fb9c5f474a6`.
+The actual Note writer takes a separate accepted direct Body
+splice. Its next probe keeps the original installed opening, the
+current canonical writer's exact append, and the actual accepted
+final partition together through its own setter. Its local route
+uses the existing Note read and preserves the replacement route's
+separate copied-reader authority. Numerical acceptance remains open.
+
+The separate Note probe now qualifies each actual Taylor note
+edit at physical slots 215, 216 and 217. Each publication accepts
+487 unchanged child closures. Its final ordinary save and reopen
+preserve all 35 authored zero values, the physical section order,
+all three references and their note bodies. The saved archive
+matches the earlier reference byte for byte. A distinct equal-byte
+OPC opening declines the optional receipt, then succeeds through
+the original Note writer. The original late entry-count failure
+still rolls back after successful local qualification. The exact
+Native receipt SHA-256 is
+`8934bc51eff8168565a4b55d154856d309e8abefbc177a4f24c460de9f92c05e`.
+The new clean installed rehearsal and the retained production
+interface remain open.
+
+On the exact Note-restored source, both fresh standard installed
+harnesses exit zero. Taylor and Creative each produce 22 results
+identical to their authenticated earlier reference reports. All
+44 rows pass, including the three Taylor Note edits and separate
+saved result. The installed receipt SHA-256 is
+`0f9394f9f2e6706e7081a2f9acb35db412d67ded37d78566f40c2f7205958cd3`.
+The retained production interface and numerical acceptance remain
+open.
+
+A later disposable build invocation overwrote the original Cargo
+log for this rehearsal. The original receipt was preserved and
+14 of its 15 entries still authenticate. Those include the exact
+source, installed wheel and extension, both harness exits, and
+all 44 results. The original Cargo log is unavailable. The
+successor build now checks its source and evidence destinations
+before writing any output.
+
+The next installed rehearsal gives the retained writer roster a
+concrete type and ties every copied-child observation to its
+actual reader instance. Both standard installed harnesses exit
+zero. All 44 results match the earlier green reports byte for byte.
+All 15 entries in this installed receipt authenticate. Its SHA-256
+is `7662d92206d680085a7c37786138a0646f928950f05a3451cb28aba401754cc4`.
+
+One distinct negative uses a single current allocation for two
+equal-byte physical slots. Both real reads accept and the complete
+mandatory partition succeeds. The original optional correction
+incorrectly accepts the alias. The isolated fix declines only the
+optional correction and still accepts two distinct equal-byte
+allocations. Its focused red and green receipt SHA-256 is
+`5b0dc4dc7743da90b4c33c577d0ed9549cc8cd0eba4b6b6156a811056099a759`.
+The installed rehearsal predates that isolated fix. The finite
+append and Note-splice interfaces are still under qualification.
+
+The finite append, Note splice and receiving-alias rehearsal
+passes all 44 original installed rows with both reports identical
+to the earlier green references. Both harnesses exit zero and all
+15 entries in the new receipt authenticate. The receipt SHA-256 is
+`547b99fb7d5886e1ac41fa807170b5c466ae23673923587e2e637ef07f7ef1cd`.
+
+A separate adverse control changes three bytes in the exact
+overwritten paragraph without changing its width. The two splices
+produce identical final bytes and both pass the mandatory final
+partition. The old optional Note receipt incorrectly accepted the
+changed prior paragraph. The exact RED receipt SHA-256 is
+`242c2b82f3b5d6e287bea3307b2f2bc104c4fa7f55b7bb458a60d4462d3c9eb1`.
+The focused repair checks actual removed bytes at the prior writer
+range. The complete final partition remains successful with the
+changed input and the optional receipt declines. The prior positive,
+inner range, namespace insertion and receiving-alias controls pass.
+The focused GREEN receipt SHA-256 is
+`d68b52ef9505179143ad120313bae11e08f9a2221f0e6a97acbabc222f81961d`.
+The three actual Taylor edits with that repair each match their
+prior writer range before one optional correction. They retain
+875, 1,495 and 1,159 bytes respectively for the one changed
+paragraph. The final package saves and reopens with all 35
+authored Boolean values, section order and note content. The full
+ZIP matches the prior reference byte for byte. The native trace
+receipt SHA-256 is
+`e57a2962d00628c0cde13b4fe6be2b4bc0089b402ec0bfb63ea9f5914415b77b`.
+The preceding sealed build retains its separate installed receipt.
+The standard installed release build from the exact beforeimage
+source then passed all 44 preservation cases. Both unreduced inputs
+each passed 11 original rows and 11 semantic rows. Both result files
+match the preceding sealed references byte for byte. The two child
+exits and the independent strict comparison all recorded zero.
+The 50-file receipt SHA-256 is
+`59d2a76a59d0cc11c1e3cd6e3f16f5337d07674fcad44f39778871b60515a4f2`.
+The outer shell status capture stopped after both children completed.
+The child receipts and separate comparison retain their exact exits.
+This run supplies installed preservation evidence for the current
+beforeimage source. The latency decision and full qualification are due.
+
+### Current comparison and work-count entry points
+
+The production comparison uses the `saves_as` staging closure and
+`staged_current_output`. The named `saved_package` helper is now
+test-only. Each comparison side keeps its own `RootGroupCopyCarry`.
+The authored-model reparse still occurs only in the existing full
+drawing-ID fallback, after the original parse-byte charge. The
+direct Body paragraph reads captured properties through
+`parse_scoped_ppr_with_property_sources` and then
+`from_xml_with_property_sources`. The numeric input and handback
+must follow that path to the existing Started and Empty tab reads.
+The draft's earlier Styles-only entry points do not reach it.
+
+The ordinary debug Native, Lower, writer, parse and clone windows
+are qualified on their sealed diagnostic source. The external Native
+client recorded independent left and right ZIP Cursor completions at
+5,768 bytes apiece on the actual fresh-buffer route. On the later
+failure it recorded 5,768 bytes for the completed operand and no
+completion for the unreached operand. The receipt digest is
+`fde486d06b44bd357cac414b31611097cb6ff94c0321a19baab8fde55345e1b6`.
+
+One sealed binding test artifact with debug assertions and overflow
+checks enabled passed all ten rows on both full fixtures. The 60
+original edit pairs include both separately emitted reopen operands,
+rollback, next mutation and the three companion checkpoints per row.
+The Creative launcher and both disjoint Taylor launchers completed
+successfully. The consolidated verdict, process exits and work receipts
+are authenticated by
+`ef697c68aec97ae43d96e1e42eb9653ba37d471980f96dea824f82a96bb458ca`.
+The matching ordinary-profile Creative controls also verify the
+optimized test profile's paired results and measured work. The test
+artifact is scoped to untimed B4 qualification.
+
+All measured common binding, Native, Lower lifecycle, emitted writer,
+parser, clone and mandatory Field/Source/property records matched on
+all 60 pairs. Creative counted 4,077 active and 4,369 independent
+reference hyperlink map insertion attempts and 316,036 gets per side.
+Taylor counted 61,950 active and 71,890 reference insertion attempts
+and 2,272,589 gets per side. Successful numeric tab decodes matched
+at 10,365 and 16,656 per side respectively. Both files recorded zero
+map overwrites and optional metadata declines. Cumulative active
+memo metadata capacity was 421,424 bytes for Creative and 761,040
+bytes for Taylor, with zero reference capacity. Keep these units
+separate. Whole staged work qualification and the final installed
+release timing remain required.
+
+The private reconciliation on the later scoped-template Base has a
+separately staged tree `bff776210bbb5f3fab5eb004bd5d43a4f84f5d6d`.
+The same tree passed the Native and binding all-targets check, all nine
+focused Native F333/B4 tests and both exact F336 related-template
+integration tests. The full B4 binding inputs and assertions are
+unchanged in the reconciliation. The Native and Lower source changes
+retain their own applicability decision, scoped qualification and
+formal implementation review on the actual claim Base. Preserve the
+untimed and installed evidence roles and the latency decision above.
+
+The typed Native run also passes all three actual Taylor
+paragraph replacements and the real late failure. Every saved
+stage retains all 35 authored zero values and the physical
+section-reference order. The final archive matches the reference
+byte for byte and reopens with the three exact selected XML values.
+At the observed successful replacement calls, the existing `Arc::make_mut`
+copies 488 handles, or 3,904 pointer bytes, while both sampled old
+child allocations keep their identities. The rebuilt roster is unique
+at the subsequent in-place edit check. The Native replacement
+receipt SHA-256 is
+`a62f8ac1f933b8aebbfd6ae8a3ea5c6bc8aa79466693d893713657e01c1795e0`.
+
+## Current rebuilt model origin
+
+The existing tracked contract on a867ace77 uses physically checked retained
+children and an operation-local package/model handback. The prior candidate
+paired an exact incoming byte allocation with whichever model the caller
+supplied to the proof. The pass 2 follow-up requires proof of the model's
+origin at that initial seal as well as exact model identity at application.
+
+Preserve the existing actual accepted direct and copied child reads. Each
+creates a private nonzero numeric identity after the existing read and
+exact roundtrip checks succeed. A relaxed atomic checked increment assigns
+this identity without retaining the parsed allocation. Exhaustion declines
+the optional receipt. The existing parser's ordinary value handback moves
+or clones its value under the same rules. The numeric identity accompanies
+the privately returned item and its completed read proof. Their existing
+cached clones carry that same identity.
+The published unobserved installation interface retains its signature.
+
+The new substantive hidden ordinary Lower consumer is
+`RebuiltOrdinaryChildRead::into_rebuilt_installed(self, item: NamespaceReadBodyItem, slot: usize)
+-> (Arc<BodyContent>, Result<ParagraphSourceRoots>, Option<Self>)`.
+It performs the reached original child installation. It yields the optional
+proof only when that item was actually produced by the paired completed
+read. The proof records the returned child allocation and physical slot.
+An unrelated item follows its ordinary installation and receives no
+correction authority. The existing Native `proved_document_from_context`
+child assembly calls this method at the exact point it consumes each
+actual parsed item. The cached child value still uses its existing copy
+when the old caller reaches that route.
+
+Both `verified_rebuilt_partition` and `verified_rebuilt_note_partition`
+receive the actual scoped `&Arc<CT_Document>` from the reached Native
+partition. Their existing byte, frame, receiving owner, extents and
+first-error checks remain authoritative. The model Body child count must
+match the partition. Each covered retained slot also checks its exact
+installed model child allocation and physical index.
+A child-count or protected-slot mismatch preserves the successful
+mandatory byte partition and declines the optional correction. The
+Lower proof covers the retained physical correction owners. The exact
+Native assembled model also contains the changed physical slot from
+the original mandatory parse, source and resource checks.
+It carries no retained correction proof. The ordinary Note splice
+checks its actual removed original bytes and likewise excludes its
+changed slot.
+
+Only the model and byte allocations presented at the successful seal
+can consume the optional proof. The handback holds them with Weak
+references until application. The selected package writer
+requires exclusive access to both allocations before any edit.
+`PreparedOrdinaryRebuiltEdits::apply(self, selected: &mut Arc<Vec<u8>>,
+model: &mut Arc<CT_Document>) -> bool` checks both exact identities, then
+releases only its own weak references before taking unique access.
+The corrected retained carrier owners must be single-strong before any
+edit. A different shell sharing such an owner declines without modifying
+that shell, the shared model owner or the selected package bytes. The
+existing prepared model and byte changes complete together. Other
+Native paths continue through the existing inline model. The selected
+scoped model unwraps into the existing Native installation. The actual
+earlier parses and scope checks supply all proof.
+
+HLD04 records which installed owner and selected package are authoritative.
+HLD10 includes the hidden consumer and exact model/byte application
+interface. HLD12 covers equal and unrelated models at both seal and apply,
+mandatory old byte partition success on refusal, actual received child
+and model plus reopened output on success. The package and SemVer census
+records the one new consumed helper on the already selected Lower proof
+type. Review all actual incoming and Note producer seats as one shared
+ordinary behavior. Account for the larger read records and operation-local proof storage.
+Qualify current memory and latency on the final integrated artifact
+under the existing scheduled gates.
+
+The exact current source passed 18 Lower cases and 18 scoped Native
+cases. The separately sealed Taylor run performed the three authored
+edits and reopened with all 35 expected authored zeros. Its log digest
+is `34c2aebdf2724ada1095a564b34e454d09f08bcdcd4ded05ff332c15c88cc1eb`.
+This is untimed scoped evidence. Installed candidate timing and the
+new-source compatibility and qualification remain due.
+
+### Plain paragraph reuse in a partition-based reopen
+
+The frozen saved 100 and 400 paragraph row inputs select the existing
+proved-partition reader in all six transactions. This path reaches each
+child reader and installs its actual result. The first ordinary staged
+reopen can record the physical slots where a borrowed cached plain
+paragraph installs without namespace metadata. That receipt identifies
+the actual selected Main allocation and the read-block roster weakly.
+The same cached block read still runs at the next opening. Its slot,
+unchanged opening and closing frame, and exact previous installed
+paragraph must match the current staged owner before cloning can be
+avoided. Separate equal allocations, changed slots, namespace metadata,
+capture, and nonplain owners keep their reached installation. The
+actual part, OPC reread, frame and late error checks retain their order.
+The frozen row tests compare the complete models and saved package
+with ordinary publication. The installed candidate must meet the
+approved latency and scaling limits.
+
+### Completed writer output and footnote boundary
+
+An ordinary reopening can warm carried story scans from its completed
+canonical writer output. The installed Main and model allocations and
+the initial writer roster must still match. The proof checks the writer
+head, every physical child and the remaining tail. The ordinary scan
+carry clears its fingerprint when the current children changed. Later
+scanner use checks the actual current source. Captured paths, live Field
+writers and Body Ruby completion use their original warmup route.
+
+The first footnote boundary read can pass its actual canonical Main
+image into the insertion's existing source selection. The exact live
+model and owner-free installed Main must still match. The source guard
+requires ordinary saved input and excludes Field and Ruby completion
+work. The second source selection discovers the current related parts
+and checks the original physical owner and item. The insertion still
+parses, writes and installs the selected paragraph through the normal
+note path. The missing related target control changes an actual
+relationship between the reads, and the early-boundary and late-reopen
+controls verify error order and rollback.
+
+For a saved rich single-child removal, the first whole writer can
+report its actual Body spans. The same ordered image attribute reader
+decodes every attribute and observes a complete selected child between
+tag boundaries. It retains the named images outside that span. The
+second whole writer still runs. Its emitted bytes must be the exact
+original prefix and suffix around the observed child before the prior
+attribute result can be reused. An independent survivor change keeps
+the full second scan and its diagnostic. The package control checks
+both released and retained internal image relationships and parts.
+
+The first saved footnote paragraph snapshot can use the completed
+direct Body roster even when a neighbor contains a Field. Its physical
+paragraph must make up the exact selected writer block. The selected
+opening, inherited namespaces, and original source override remain in
+the original order. The independent read and installed archive agree
+beside a retained Field.
+
+When drawing and image preparation see the same live Body and an
+owner-free installed Main, the second writer can reuse qualified
+neighbor blocks from the first. Fields still run their current writer.
+After a real child write, matching child bytes and the complete opening
+and closing frame can carry successful relationship and drawing reads
+to the next lexical consumer. The consumer still checks current
+namespace bindings. The lexical relationship reader can collect the
+resolved and inherited lists in one pass, with independent first-seen
+orders and the full attribute validation for both.
+
+The namespace-aware ordinary reopen can retain an exact direct
+paragraph containing a DrawingML compatibility drawing. It records the
+read only when no other lexical shape needs an observation. Reuse
+requires the earlier physical range, unchanged opening frame and
+paragraph bytes, and the same live paragraph allocation. It restores
+the actual direct namespace root and charges the previous open's
+observed namespace work through the current capture. Whole-source
+admission still runs. The trial cursor reads the actual matching
+closing token before the ordinary reader continues with later children.
+An independent owner, a changed range, or processing instructions and
+declarations retain the eager read. Taylor's checked row sequence
+retained the first paragraph on the second and third operations under
+the namespace-aware reader.
+
+The grouped paragraph publication records one successful raw-run
+namespace scan from the conservative writer. The final writer may use
+that result for the same immutable run slot, retained bytes, and ordered
+source and destination bindings. Both writers still prepare, account for,
+and emit the actual bytes. A namespace request or changed scope keeps the
+original scan. The focused control compares the completed bytes and
+namespace work with eager publication.
+
+An unchanged child's canonical drawing inventory can collect qualified
+drawing IDs in the same lexical walk as its outer drawing occurrences.
+Standalone and nested IDs still count. Only a complete walk supplies
+the combined inventory. If either census fails, the real consumers
+retain their existing scans and refusal order.
+
+### Approved incremental save and reopen preparation
+
+The user kept the existing latency and scaling limits and approved
+incremental preparation for exact unchanged inputs. This supersedes the
+earlier requirement to repeat a complete successful preparation and
+reread when the same checked input and its relevant dependencies still
+apply. Save comparison still observes the same left-to-right outcome.
+A reached refusal is never cached. Changed content and changed related
+parts still run their required checks and publish atomically.
+
+The first comparison receipt comes from the successfully prepared and
+reread right operand. The installed binding document owns the exact
+input that produced this result. Any mutable access or independent
+installation removes the receipt. A successful binding commit can
+install the compared candidate with that result. A no-op or failed
+commit drops the candidate and its result. The next comparison can
+reuse the previous result only as its checked left operand. The right
+operand still runs preparation and reread. Its final Main writer can
+reuse the prior exact right output for a checked direct scalar run
+edit. The previous successful writer supplies the exact Main prefix
+and physical paragraph. The local paragraph writer checks both ends
+of the edit and admits only one changed text element under the same
+writer frame. The earlier right preparation still runs. Reread and
+both group completions precede retaining the next result. Retained
+modeled namespace owners and installed namespace groups require the
+whole current right writer. New and converted packages,
+namespace work with current copy or deferred errors, and unrelated
+document owners use the original path. Only one current result may
+be retained. The deciding latency run and F-X286 memory qualification
+remain on the final sprint source.
+
+Test the actual compare and install path with a different next edit,
+a same-output edit, a later related part change, a refused candidate,
+and a separate equal input. Use the ordinary full comparison to check
+saved packages and error order. Add HLD03, HLD04, HLD10 and HLD12
+coverage and the hidden binding bridge to the archive and SemVer census.
+
+The table append can reuse one exact publication only after the
+previous ordinary preparation repeats to the same package. Later
+appends keep the actual grid mutation, check the exact selected table
+in its physical Main frame and reread the changed package. The
+physical reader records ranges against the exact opened part and
+installed table, independent of the canonical writer frame. A
+declined optional trial runs the original preparation and reopen.
+The closed table comparison also proves that its identifier
+definitions are unchanged. The package reader can keep the earlier
+Main definitions for those categories while checking the current
+relationship graph. An owner-free opening can keep that classification
+when an appended row adds no namespace declaration.
+
+The first eligible binding append captures the real typed opening for
+the current Main part. A later candidate may relocate its unchanged
+typed owners and ordinary reader observations around the exact newly
+read table. For a closed append to the first direct table, compare
+the completed constructor, capture and weighted admission boundaries
+from the prior Main and selected frame. Require the new raw Main to
+cover the conservative prior plus framed capture bound, and check
+allowance and weighted arithmetic before accepting the joined result.
+On decline run current whole-source admission and preserve its errors.
+The original typed reader receives this admitted source when typed
+relocation declines.
+Keep section-reference order, absolute lexical offsets and the exact
+retained namespace owners. Test two successive warm appends against
+independent ordinary openings, including a retained property source,
+mixed root observation modes, a capacity decline and a static refusal.
+
+The binding can reuse a checked Body owner inventory for run text,
+table grid, paragraph XML replacement, paragraph append and staged
+single-child removal when the exact immutable child and ordered Body
+context remain current under the ordinary writer context. The earlier
+inventory must also have used that context. Relationship-sensitive
+link inventory stays on the existing path. The owner routes are
+placed again after each publication.
+
+After a successful direct Run.text comparison and right package
+reread, the exact no-drawing canonical writer image may supply the
+Main bytes and physical ranges for the next direct Body run lookup.
+Require the same live Main, parsed opening, modeled owners and
+namespace context. Keep the current related source reads and the
+original ordered owner scan and Body story fingerprint. Use the
+existing lookup when provenance or context changes.
+
+The direct Body `Paragraph.replace_xml` setter may request that same
+completed owner-discovery image from its ordinary right comparison.
+The image is confirmed only after a changed, successful package reread
+without model normalization or pending copy work. The next setter uses
+it for its own held paragraph lookup. Its Native selected paragraph
+and current Field writers, related lookup and `ElementXml` revision
+transaction still run in their existing order.
+
+A direct Body footnote can pass the actual exact canonical Main
+locator output to the run-boundary read. Its exact model, parsed
+opening, part and namespace context must remain current. Decline
+pending Ruby completion before issuing that receipt because the
+canonical writer derives its result from current formatting. Keep
+related source discovery and the selected paragraph read. Keep the
+existing separate Field qualification for reuse after note installation.
+
+A rich direct paragraph replacement may use a positive ordinary
+post-setter Main equality result in the final flush. Require the same
+installed part, block partition and modeled shell. Skip a child
+comparison only at the same immutable slot when the first comparison
+borrowed its cached model. Field, private and detached slots keep
+their actual reads. Run numbering projection, comment reconciliation,
+related checks, final reread and commit in their existing order.
+
+A closed direct Body removal keeps the first whole writer and
+attribute scan. The actual successor writer can copy the already
+emitted bytes of an exact surviving paragraph or table in the same
+frame when the earlier child spent zero Body namespace work and has
+no Field or private owner. Preserve the current writer for typed
+Fields and retained complex instruction tokens. Keep the successor
+resource admission, current capture, namespace completion and
+subsequent comment and package checks.
+
+A later ordinary identifier scan may carry the previous Main definitions
+through a direct paragraph removal. Join the actual prior read's selected
+paragraph and physical Body frame to their exact prior Main allocation.
+The reread must select the actual removal publisher's allocation and
+match the old prefix and suffix around that range. The original frame
+and the framed removed child must yield the same ordered definitions
+under the prior scan's categories. The current package reader still
+selects categories and validates relationships in their original order.
+
+The immediate ordinary in-memory carried comparison can reuse the
+plain physical owner already installed by its actual reopen. Join
+the exact current Main allocation to that reader, block roster,
+slot, frame and namespace context. A detached slot or changed
+scope uses the existing reader. Keep both whole Publication
+writers and the actual Field and private reads.
+
+For ordinary reopen, preserve Settings and WebSettings parse order.
+A weak model of a successful earlier read can serve its current
+reader only for the same resolved physical part and allocation.
+A changed target, expired model or active capture keeps the actual
+parser. The unscoped Main writer comparison may decline before an
+optional frame attempt when its facts already require the actual
+whole writer. An explicit capture still reaches the old frame
+attempt. The direct locator runs both whole writers when the
+first writer has a Field. A direct footnote can pass the actual
+second canonical image to the later run-boundary check after
+verifying its exact emitted partition.
+
+The direct paragraph reader can offer the roster of its actual prior
+canonical writer to the later setter. Direct footnote setup can pass
+that offer through its actual boundary reader. Require the same
+opening, physical Main, live model, scope and emitted roster at the
+setter. The current writer keeps its Field checks and marked refresh.
+Release the offer before the current output uniqueness check.
+
+During ordinary drawing canonicalization, the preceding relationship
+remap can lend its completed canonical Main output to the next writer
+seat. Keep the actual first writer and its relationship scan. The next
+seat can move the same completed bytes and block record when both calls
+have the same canonical output role and the model, installed Main and
+lexical reader are still exact. The first writer can fill the same
+optional numeric membership memo. Test a reached nonempty membership
+before drawing work, and decline a changed model, a detached source
+or a different lexical opening.
+
+The exact ordinary remap offer can carry the completed writer that
+already read the current Fields. Bind the same opening, source, live
+model, role, namespace frames and lexical inputs. An active capture,
+changed remap or ordinary placement keeps its own writer. Preserve
+the separately reached image inventory writer and its Field checks.
+
+The second ordinary namespace writer can reuse the current conservative
+group allocation when the previous completed writers proved an identical
+image with zero namespace charges and no declaration requests. Require
+the current owner, source and writer frames, current capture success and
+an exact comparison with the previous published group bytes. Seal the
+next receipt from the actual final assembly and package reread. The echo
+role can reuse only a group whose actual prior echo had no authored
+offsets and whose current writer has no opening lexical row. Preserve
+the current section reference supplier. The assembler checks uniqueness
+and restores the ordinary authored values before sealing either receipt.
+Prove two consecutive warm uses and byte-exact eager package agreement.
+
+Footnote insertion can use the same inherited and selected namespace
+frames to read and place the edited paragraph in the immutable source.
+The replacement still runs the original fragment and writer root
+checks. Rich single-child removal can skip the second comment scan
+after both original flushes when the exact flushed Main pair matches
+the proven closed cut, no marker intersects it, and all selected
+companion parts keep the same allocations or remain absent.
+
+For direct Main paragraph XML replacement, carry the operation's own
+completed pre-edit flush into the Main comment reader. The later flush,
+glossary owner selection, comment scans and staged reopen keep their
+original order. Compare the saved and reopened result against the eager
+route and force the same late package refusal on each path to check
+rollback and a successful retry.
+
+The debug binding picture control keeps Q2353's three original
+publication and refusal trajectories. All three reach their held-owner,
+saved-package and reopened result assertions before the exact work
+check. On this source the actual ordinary normalized-opening output
+producer recorded six copies for the document case and four for each
+cell case. The 18 ordinary writer assemblies, one picture normalized
+copy, and one picture record copy are still exact for each case.
+Keep the historical seven and five counts with their earlier source.
+The binding alias controls stage repeated donors through the actual
+Native staged append operation, then compare with separately staged
+equal donors. Public append also retains its separate archived
+published-occurrence control.
+
+## Final qualification summary
+
+Authenticated ordinary release wheel:
+`/private/tmp/s962-f394-final/wheel/rdocx-0.17.0-cp39-abi3-macosx_11_0_arm64.whl`
+(`wheel_sha256: e24a35b1d5b82c62251cc2bfe13c70bb99402982733974ca4cb363e4feae3087`,
+`extension_sha256: 9242d8ea05559937a4b351e62bd6810d21b6463b1f488589190bda80fc96a99d`,
+14 verified wheel members).
+
+- **Public latency gate (20/20 PASS)**:
+  - Creative Industries (open 216.6 ms, save 60.4 ms): `Run.text` 0.251 ms,
+    `Paragraph.text` 0.598 ms, `Paragraph.add_run` 0.215 ms,
+    `Paragraph.insert_paragraph_before` 0.648 ms, `Document.add_paragraph` 0.344 ms,
+    `Cell.text` 0.161 ms, `Table.add_row` 1.314 ms, `Paragraph.replace_xml` 0.785 ms,
+    `Document.remove_content` 0.777 ms, `Document.add_footnote` 1.084 ms.
+  - Taylor Review (open 4402.0 ms, save 101.1 ms): `Run.text` 0.453 ms,
+    `Paragraph.text` 0.499 ms, `Paragraph.add_run` 0.366 ms,
+    `Paragraph.insert_paragraph_before` 1.556 ms, `Document.add_paragraph` 1.209 ms,
+    `Cell.text` 0.921 ms, `Table.add_row` 1.083 ms, `Paragraph.replace_xml` 1.241 ms,
+    `Document.remove_content` 2.051 ms, `Document.add_footnote` 2.310 ms.
+- **Synthetic 100/400 scaling gate (8/8 PASS)**:
+  `Run.text` 0.058 / 0.072 ms (limit 1.086 ms), `Paragraph.text` 0.039 / 0.075 ms
+  (limit 1.058 ms), `Paragraph.add_run` 0.015 / 0.028 ms (limit 1.022 ms),
+  `Table.add_row` 0.207 / 0.275 ms (limit 1.310 ms), `Document.add_footnote`
+  0.275 / 0.419 ms (limit 1.412 ms), `Document.remove_content` 0.174 / 0.315 ms
+  (limit 1.261 ms), `Document.insert_paragraph` 0.093 / 0.258 ms (limit 1.139 ms),
+  `Cell.text` 1.965 / 2.080 ms (limit 3.948 ms).
+- **44-case preservation gate (44/44 PASS, byte-identical to predecessor)**:
+  - Creative Industries: 22/22 passed (`sha256: fc93a5b0c13b9ca36e4ba8487a30501ee277f414e2a2cdbc814fcb3654f2eab3`).
+  - Taylor Review: 22/22 passed (`sha256: e9228b4e610775b5eb75e45a3fa9cd977adc29bf6afcb9f55e847f35a99aef26`).
+- **Automated tests and lints**:
+  `rdocx-oxml` 30/30 `fx394` PASS, `rdocx` 40/40 `fx394` PASS, `rdocx-py` 4/4 `fx394`
+  PASS, `crates/rdocx-py/tests/test_core.py` 973 passed / 0 failed (68 skipped),
+  `cargo fmt --all --check` PASS, `cargo clippy -p rdocx-oxml -p rdocx -p rdocx-py --all-targets -- -D warnings` PASS,
+  `scripts/hash_harness.py --check` 49/49 match, `scripts/prose_check.py` 0 violations,
+  `scripts/sync_agent_skills.py --check` 26/26 in sync, `wasm32-unknown-unknown` check PASS.

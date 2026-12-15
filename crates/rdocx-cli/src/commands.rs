@@ -4,17 +4,13 @@ use std::collections::HashMap;
 use std::io::{self, Write};
 use std::ops::Range;
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, Ordering};
 
 use oxml_cli_support::{
     StagedOutputSet, default_output_path, ensure_output_paths_allowed,
     ensure_output_paths_available, json_envelope, parse_range,
 };
-use oxml_opc::relationship::rel_types;
-use quick_xml::XmlVersion;
 use quick_xml::escape::escape;
-use quick_xml::events::{BytesStart, Event};
-use quick_xml::name::{Namespace, ResolveResult};
-use quick_xml::reader::NsReader;
 use rdocx::{
     BodyItemRef, ComparisonGranularity, ComparisonOptions, ComparisonStoryKind, CoreProperties,
     CustomProperty, CustomPropertyValue, Document, FieldDateTime, FieldEvaluationContext,
@@ -24,12 +20,25 @@ use rdocx::{
 };
 use rdocx_oxml::content_control::{CT_Sdt, SdtContent};
 use rdocx_oxml::document::{BodyContent, CT_Document};
-use rdocx_oxml::namespace::{MC_NS, W_NS};
 use rdocx_oxml::table::{CT_Row, CT_Tbl, CT_Tc, CellContent};
 use rdocx_oxml::text::{CT_P, CT_R};
 use serde_json::{Value, json};
 
 type Result<T> = std::result::Result<T, Box<dyn std::error::Error>>;
+
+static CLI_UNBOUNDED: AtomicBool = AtomicBool::new(false);
+
+pub fn set_cli_unbounded(unbounded: bool) {
+    CLI_UNBOUNDED.store(unbounded, Ordering::Relaxed);
+}
+
+fn open_cli_document(path: &Path) -> rdocx::Result<Document> {
+    if CLI_UNBOUNDED.load(Ordering::Relaxed) {
+        Document::open(path)
+    } else {
+        Document::open_with_admission_limits(path, rdocx::DocumentAdmissionLimits::CLI_DEFAULT)
+    }
+}
 
 pub struct ImageOptions<'a> {
     pub pages: Option<&'a str>,
@@ -47,6 +56,7 @@ pub struct RenderOptions<'a> {
     pub transparent: bool,
     pub revision_view: RevisionView,
     pub revision_style: RevisionStyle,
+    pub grid: Option<&'a str>,
 }
 
 #[derive(Clone, Copy)]
@@ -64,7 +74,7 @@ pub struct RevisionSelector<'a> {
 
 /// Inspect a DOCX file and print structure information.
 pub fn inspect(file: &Path, json: bool) -> Result<()> {
-    let doc = Document::open(file)?;
+    let doc = open_cli_document(file)?;
 
     let paragraph_count = doc.paragraph_count();
     let table_count = doc.table_count();
@@ -167,9 +177,9 @@ fn inspect_json(file: &Path, doc: &Document, style_ids: Vec<String>) -> Result<V
 /// Every other story follows the body: text boxes, headers, footers,
 /// footnotes, endnotes, and comments.
 pub fn text(file: &Path, json_output: bool) -> Result<()> {
-    let doc = Document::open(file)?;
+    let doc = open_cli_document(file)?;
     if json_output {
-        let document = parsed_main_document(file)?;
+        let document = doc.raw_ct_document();
         let mut paragraphs = Vec::new();
         let mut joining = Vec::new();
         for (body_index, content) in document.body.content.iter().enumerate() {
@@ -246,88 +256,33 @@ struct StoryText {
 /// relationship to a missing part, does not cost the body. The view prints
 /// one warning on stderr, naming the part when it can, and lists no other
 /// story. `validate` reports the same part as an error.
-fn readable_stories(file: &Path, doc: &Document) -> Option<Vec<StoryText>> {
-    let error = match other_stories(doc) {
-        Ok(stories) => return Some(stories),
-        Err(error) => error,
-    };
-    let malformed = oxml_opc::OpcPackage::open(file)
-        .ok()
-        .and_then(|package| malformed_story_part(&package));
-    eprintln!(
-        "Warning: other stories left out: {}",
-        malformed.unwrap_or_else(|| error.to_string())
-    );
-    None
-}
-
-/// Name the first story part of the main document that is not well-formed
-/// XML, with the reason.
-fn malformed_story_part(package: &oxml_opc::OpcPackage) -> Option<String> {
-    let doc_part = package.main_document_part()?;
-    let rels = package.get_part_rels(&doc_part)?;
-    rels.items
-        .iter()
-        .filter(|rel| {
-            rel.target_mode.as_deref() != Some("External")
-                && STORY_RELATIONSHIPS.contains(&rel.rel_type.as_str())
-        })
-        .find_map(|rel| {
-            let part_name = oxml_opc::OpcPackage::resolve_rel_target(&doc_part, &rel.target);
-            let detail = xml_style_references(package.get_part(&part_name)?).err()?;
-            Some(format!("part {part_name} is not well-formed XML: {detail}"))
-        })
-}
-
-/// The relationships from the main document to its other story parts.
-const STORY_RELATIONSHIPS: [&str; 5] = [
-    rel_types::HEADER,
-    rel_types::FOOTER,
-    rel_types::FOOTNOTES,
-    rel_types::ENDNOTES,
-    rel_types::COMMENTS,
-];
-
-/// Read every story but the main body and its table cells, which the body
-/// view already covers, in [`Document::stories`] order.
-///
-/// Only the direct items of a story are read, so the text of an inline
-/// control or a field is not repeated after its paragraph. A table is left
-/// out because each of its cells is a table-cell story of its own.
-fn other_stories(doc: &Document) -> Result<Vec<StoryText>> {
-    let mut main_part = None;
-    let mut stories: Vec<StoryText> = Vec::new();
-    for item in doc.story_item_snapshots()? {
-        let story = item.location().story();
-        if story.kind() == StoryKind::Body {
-            main_part = Some(story.part_name().to_owned());
-            continue;
-        }
-        if story.kind() == StoryKind::TableCell && main_part.as_deref() == Some(story.part_name()) {
-            continue;
-        }
-        if stories.last().is_none_or(|last| &last.story != story) {
-            stories.push(StoryText {
-                story: story.clone(),
-                items: Vec::new(),
-            });
-        }
-        let kind = match item.location().item_kind() {
-            StoryItemKind::Paragraph => "paragraph",
-            StoryItemKind::ContentControl => "content_control",
-            _ => continue,
-        };
-        if item.is_direct_child()
-            && let Some(last) = stories.last_mut()
-        {
-            last.items.push((
-                item.location().index_path().to_vec(),
-                kind,
-                item.text().unwrap_or_default().to_owned(),
-            ));
+fn readable_stories(_file: &Path, doc: &Document) -> Option<Vec<StoryText>> {
+    match doc.other_story_texts() {
+        Ok(stories) => Some(
+            stories
+                .into_iter()
+                .map(|story| StoryText {
+                    story: story.story,
+                    items: story
+                        .items
+                        .into_iter()
+                        .filter_map(|item| {
+                            let kind = match item.kind {
+                                StoryItemKind::Paragraph => "paragraph",
+                                StoryItemKind::ContentControl => "content_control",
+                                _ => return None,
+                            };
+                            Some((item.index_path, kind, item.text))
+                        })
+                        .collect(),
+                })
+                .collect(),
+        ),
+        Err(reason) => {
+            eprintln!("Warning: other stories left out: {reason}");
+            None
         }
     }
-    Ok(stories)
 }
 
 /// Group the texts of the stories by package part, each part labelled with
@@ -437,7 +392,7 @@ pub fn layout(
     font_dir: Option<&Path>,
     system_fonts: bool,
 ) -> Result<()> {
-    let doc = Document::open(file)?;
+    let doc = open_cli_document(file)?;
     let fonts = font_dir
         .map(oxml_layout::FontFile::from_dir)
         .transpose()?
@@ -780,7 +735,7 @@ pub fn convert_input(
     }
     let destination = output.map_or_else(|| default_output_path(file, "docx"), Path::to_path_buf);
     ensure_output_paths_allowed(std::slice::from_ref(&destination), file, force)?;
-    let loaded = template.map(Document::open).transpose()?;
+    let loaded = template.map(open_cli_document).transpose()?;
     if let Some(path) = template {
         ensure_output_paths_allowed(std::slice::from_ref(&destination), path, force)?;
     }
@@ -820,7 +775,7 @@ pub fn convert(
     image: ImageOptions<'_>,
 ) -> Result<()> {
     check_revision_style(revision_view, revision_style)?;
-    let doc = Document::open(file)?;
+    let doc = open_cli_document(file)?;
     let render_options = rdocx::RenderOptions {
         revision_view,
         revision_style,
@@ -1007,8 +962,8 @@ pub fn convert(
 /// paragraph is located by its story. `diff_status` is set before anything is
 /// printed, so the verdict survives a reader that closes standard output.
 pub fn diff(file_a: &Path, file_b: &Path, json_output: bool, diff_status: &mut i32) -> Result<()> {
-    let doc_a = Document::open(file_a)?;
-    let doc_b = Document::open(file_b)?;
+    let doc_a = open_cli_document(file_a)?;
+    let doc_b = open_cli_document(file_b)?;
     let (streams_a, mut not_compared) = diff_streams(file_a, &doc_a)?;
     let (streams_b, not_compared_b) = diff_streams(file_b, &doc_b)?;
     for entry in not_compared_b {
@@ -1576,7 +1531,7 @@ fn comment_position_json(
 
 /// List Word comments in their package order.
 pub fn comment_list(file: &Path, json_output: bool) -> Result<()> {
-    let doc = Document::open(file)?;
+    let doc = open_cli_document(file)?;
     let comments = doc.comments();
     let mut anchors = if json_output {
         doc.comment_anchor_snapshot_results()?
@@ -1675,7 +1630,7 @@ pub fn comment_add(
     output: &Path,
     json_output: bool,
 ) -> Result<()> {
-    let mut doc = Document::open(file)?;
+    let mut doc = open_cli_document(file)?;
     let id = match anchor {
         CommentAnchor::Range(range) => {
             doc.add_comment_with_date(range, author, initials, text, date)?
@@ -1704,7 +1659,7 @@ pub fn comment_move(
     output: &Path,
     json_output: bool,
 ) -> Result<()> {
-    let mut doc = Document::open(file)?;
+    let mut doc = open_cli_document(file)?;
     doc.move_comment_to_text(id, text, occurrence)?;
     publish_document(&mut doc, output)?;
     mutation_record(
@@ -1728,7 +1683,7 @@ pub fn comment_reply(
     output: &Path,
     json_output: bool,
 ) -> Result<()> {
-    let mut doc = Document::open(file)?;
+    let mut doc = open_cli_document(file)?;
     let id = doc.reply_to_with_initials(parent_id, author, initials, text, date)?;
     publish_document(&mut doc, output)?;
     mutation_record(
@@ -1742,7 +1697,7 @@ pub fn comment_reply(
 
 /// Resolve one comment thread and publish the complete document atomically.
 pub fn comment_resolve(file: &Path, id: i32, output: &Path, json_output: bool) -> Result<()> {
-    let mut doc = Document::open(file)?;
+    let mut doc = open_cli_document(file)?;
     if !doc.resolve_comment(id, true)? {
         return Err(format!("comment id {id} does not exist").into());
     }
@@ -1758,7 +1713,7 @@ pub fn comment_resolve(file: &Path, id: i32, output: &Path, json_output: bool) -
 
 /// Remove one comment thread and publish the complete document atomically.
 pub fn comment_remove(file: &Path, id: i32, output: &Path, json_output: bool) -> Result<()> {
-    let mut doc = Document::open(file)?;
+    let mut doc = open_cli_document(file)?;
     if !doc.remove_comment(id)? {
         return Err(format!("comment id {id} does not exist").into());
     }
@@ -1774,7 +1729,7 @@ pub fn comment_remove(file: &Path, id: i32, output: &Path, json_output: bool) ->
 
 /// List modeled revisions from every supported story.
 pub fn revision_list(file: &Path, json_output: bool) -> Result<()> {
-    let doc = Document::open(file)?;
+    let doc = open_cli_document(file)?;
     let revisions = doc.story_revisions()?;
     let records = revisions
         .iter()
@@ -1824,7 +1779,7 @@ pub fn resolve_revisions(
     json_output: bool,
 ) -> Result<()> {
     validate_revision_selector(&selector)?;
-    let mut doc = Document::open(file)?;
+    let mut doc = open_cli_document(file)?;
     let count = match (
         action,
         selector.id,
@@ -1992,17 +1947,19 @@ fn without_existing<T, K: Eq + std::hash::Hash>(
 }
 
 /// Create a tracked-changes document from an original and edited input.
+#[allow(clippy::too_many_arguments)]
 pub fn compare(
     original: &Path,
     edited: &Path,
     author: &str,
     timestamp: &str,
     options: &ComparisonOptions,
+    best_effort: bool,
     output: &Path,
     json_output: bool,
 ) -> Result<()> {
-    let mut original_doc = Document::open(original)?;
-    let edited_doc = Document::open(edited)?;
+    let mut original_doc = open_cli_document(original)?;
+    let edited_doc = open_cli_document(edited)?;
     // The counts name the revisions this comparison created. The original
     // may already hold revisions, which the result keeps as they are.
     let main_keys = |document: &Document| {
@@ -2029,15 +1986,27 @@ pub fn compare(
         )
     };
     let existing_main = main_keys(&original_doc);
-    let existing_stories = original_doc
-        .story_revisions()?
-        .iter()
-        .map(story_key)
-        .collect::<Vec<_>>();
-    let diagnostics = original_doc.compare_with_options(&edited_doc, author, timestamp, options)?;
+    let existing_stories = if best_effort {
+        original_doc.story_revisions().unwrap_or_default()
+    } else {
+        original_doc.story_revisions()?
+    }
+    .iter()
+    .map(story_key)
+    .collect::<Vec<_>>();
+    let diagnostics = if best_effort {
+        original_doc.compare_best_effort(&edited_doc, author, timestamp, options)?
+    } else {
+        original_doc.compare_with_options(&edited_doc, author, timestamp, options)?
+    };
     let main_story_revisions =
         without_existing(existing_main, main_keys(&original_doc), Clone::clone).len();
-    let revisions = without_existing(existing_stories, original_doc.story_revisions()?, story_key);
+    let current_stories = if best_effort {
+        original_doc.story_revisions().unwrap_or_default()
+    } else {
+        original_doc.story_revisions()?
+    };
+    let revisions = without_existing(existing_stories, current_stories, story_key);
     let mut stories = Vec::<(&StoryId, usize)>::new();
     for revision in &revisions {
         match stories
@@ -2101,7 +2070,7 @@ pub fn compare(
 
 /// Rebuild supported existing table-of-contents fields.
 pub fn toc_rebuild(file: &Path, output: &Path, json_output: bool) -> Result<()> {
-    let mut doc = Document::open(file)?;
+    let mut doc = open_cli_document(file)?;
     let report = doc.rebuild_toc()?;
     publish_document(&mut doc, output)?;
     if json_output {
@@ -2264,7 +2233,7 @@ pub fn replace(
         .iter()
         .map(|pair| (pair.placeholder.as_str(), pair.value.as_str(), pair.expect))
         .collect::<Vec<_>>();
-    let mut doc = Document::open(file)?;
+    let mut doc = open_cli_document(file)?;
     let counts = if input.regex {
         doc.try_replace_all_regex_expected(&borrowed)?
     } else {
@@ -2318,7 +2287,7 @@ pub fn render(
 ) -> Result<()> {
     validate_dpi(dpi)?;
     check_revision_style(options.revision_view, options.revision_style)?;
-    let doc = Document::open(file)?;
+    let doc = open_cli_document(file)?;
     let out_dir = output_dir.unwrap_or_else(|| Path::new("."));
     let (format, extension) =
         parse_image_format(options.format, options.quality, options.transparent)?;
@@ -2336,29 +2305,60 @@ pub fn render(
         revision_style: options.revision_style,
         use_system_fonts: options.system_fonts,
     };
-    let layout = if font_refs.is_empty() {
-        if options.system_fonts {
-            doc.layout_with_options(render_options)?
-        } else {
-            doc.layout_deterministic_with_options(render_options)?
-        }
-    } else if options.system_fonts {
-        // An explicit system request must refuse on a feature-off build before
-        // the normal engine runs, including for a nonempty caller font list.
-        doc.layout_with_options(render_options)?;
-        std::sync::Arc::new(
-            doc.layout_with_additional_fonts_and_options(&font_refs, render_options)?,
-        )
-    } else {
-        std::sync::Arc::new(
-            doc.layout_with_fonts_and_bundled_fallback_and_options(&font_refs, render_options)?,
-        )
-    };
+    let max_pages = requested_max_pages(options.page, options.pages)?;
+    let layout = doc.layout_for_page_prefix(&font_refs, render_options, max_pages)?;
     let selected = selected_render_pages(layout.layout.pages.len(), options.page, options.pages)?;
     let stem = file.file_stem().unwrap_or_default().to_string_lossy();
     let legacy_single_page = options.page.is_some();
 
     let mut stdout = io::stdout().lock();
+    if let Some(grid_spec) = options.grid {
+        if !matches!(format, RasterFormat::Png { .. }) {
+            return Err("--grid contact-sheet rendering only supports png format".into());
+        }
+        let (cols, rows) = parse_grid_spec(grid_spec)?;
+        let sheets = rdocx::Document::render_thumbnail_grid_from_layout(
+            &layout.layout,
+            Some(&selected),
+            cols,
+            rows,
+            dpi,
+        )?;
+        let output_paths: Vec<PathBuf> = sheets
+            .iter()
+            .enumerate()
+            .map(|(idx, _)| {
+                if sheets.len() == 1 {
+                    out_dir.join(format!("{stem}_grid.png"))
+                } else {
+                    out_dir.join(format!("{stem}_grid{}.png", idx + 1))
+                }
+            })
+            .collect();
+        ensure_output_paths_allowed(&output_paths, file, force)?;
+        std::fs::create_dir_all(out_dir)?;
+        let pairs: Vec<(PathBuf, Vec<u8>)> = output_paths.iter().cloned().zip(sheets).collect();
+        stage_and_publish(&pairs, force)?;
+        for (idx, (path, bytes)) in pairs.iter().enumerate() {
+            writeln!(
+                stdout,
+                "Sheet {} -> {} ({} bytes)",
+                idx + 1,
+                path.display(),
+                bytes.len()
+            )?;
+        }
+        writeln!(
+            stdout,
+            "Rendered {} page(s) into {} {cols}x{rows} contact sheet(s) at {dpi} DPI",
+            selected.len(),
+            pairs.len()
+        )?;
+        for diagnostic in &layout.layout.diagnostics {
+            eprintln!("{}", diagnostic.message);
+        }
+        return Ok(());
+    }
     // Writing into a directory the user named but has not created should not
     // fail with a bare "No such file or directory". Do it after validation and
     // encoding so invalid options leave no partial output.
@@ -2429,6 +2429,129 @@ pub fn render(
     Ok(())
 }
 
+fn parse_grid_spec(spec: &str) -> Result<(usize, usize)> {
+    let trimmed = spec.trim();
+    let (cols_str, rows_str) = trimmed
+        .split_once('x')
+        .or_else(|| trimmed.split_once('X'))
+        .ok_or_else(|| format!("invalid --grid value {spec:?}; expected COLSxROWS such as 3x3"))?;
+    let cols = cols_str
+        .trim()
+        .parse::<usize>()
+        .map_err(|_| format!("invalid --grid columns in {spec:?}; expected positive integer"))?;
+    let rows = rows_str
+        .trim()
+        .parse::<usize>()
+        .map_err(|_| format!("invalid --grid rows in {spec:?}; expected positive integer"))?;
+    if cols == 0 || rows == 0 {
+        return Err(format!("invalid --grid value {spec:?}; columns and rows must be >= 1").into());
+    }
+    Ok((cols, rows))
+}
+
+/// Render a contact-sheet thumbnail grid of document pages to PNG.
+#[allow(clippy::too_many_arguments)]
+pub fn thumbnail(
+    file: &Path,
+    output: Option<&Path>,
+    grid: &str,
+    dpi: f64,
+    pages: Option<&str>,
+    font_dir: Option<&Path>,
+    system_fonts: bool,
+    revision_view: RevisionView,
+    revision_style: RevisionStyle,
+    force: bool,
+) -> Result<()> {
+    validate_dpi(dpi)?;
+    check_revision_style(revision_view, revision_style)?;
+    let (cols, rows) = parse_grid_spec(grid)?;
+    let doc = open_cli_document(file)?;
+    let fonts = font_dir
+        .map(oxml_layout::FontFile::from_dir)
+        .transpose()?
+        .unwrap_or_default();
+    let font_refs = fonts
+        .iter()
+        .map(|font| (font.family.as_str(), &*font.data))
+        .collect::<Vec<_>>();
+    let render_options = rdocx::RenderOptions {
+        revision_view,
+        revision_style,
+        use_system_fonts: system_fonts,
+    };
+    let max_pages = requested_max_pages(None, pages)?;
+    let layout = doc.layout_for_page_prefix(&font_refs, render_options, max_pages)?;
+    let selected = selected_zero_based_pages(layout.layout.pages.len(), pages)?;
+    let sheets = rdocx::Document::render_thumbnail_grid_from_layout(
+        &layout.layout,
+        Some(&selected),
+        cols,
+        rows,
+        dpi,
+    )?;
+
+    let stem = file.file_stem().unwrap_or_default().to_string_lossy();
+    let output_paths: Vec<PathBuf> = match output {
+        Some(path) if path.is_dir() => {
+            if sheets.len() == 1 {
+                vec![path.join(format!("{stem}_grid.png"))]
+            } else {
+                (1..=sheets.len())
+                    .map(|idx| path.join(format!("{stem}_grid{idx}.png")))
+                    .collect()
+            }
+        }
+        Some(path) => {
+            if sheets.len() == 1 {
+                vec![path.to_path_buf()]
+            } else {
+                let parent = path.parent().unwrap_or_else(|| Path::new("."));
+                let out_stem = path.file_stem().unwrap_or_default().to_string_lossy();
+                let ext = path.extension().and_then(|e| e.to_str()).unwrap_or("png");
+                (1..=sheets.len())
+                    .map(|idx| parent.join(format!("{out_stem}_{idx}.{ext}")))
+                    .collect()
+            }
+        }
+        None => {
+            let parent = file.parent().unwrap_or_else(|| Path::new("."));
+            if sheets.len() == 1 {
+                vec![parent.join(format!("{stem}_grid.png"))]
+            } else {
+                (1..=sheets.len())
+                    .map(|idx| parent.join(format!("{stem}_grid{idx}.png")))
+                    .collect()
+            }
+        }
+    };
+
+    ensure_output_paths_allowed(&output_paths, file, force)?;
+    for path in &output_paths {
+        if let Some(parent) = path.parent()
+            && !parent.as_os_str().is_empty()
+        {
+            std::fs::create_dir_all(parent)?;
+        }
+    }
+    let pairs: Vec<(PathBuf, Vec<u8>)> = output_paths.into_iter().zip(sheets).collect();
+    stage_and_publish(&pairs, force)?;
+    let mut stdout = io::stdout().lock();
+    for (idx, (path, bytes)) in pairs.iter().enumerate() {
+        writeln!(
+            stdout,
+            "Sheet {} -> {} ({} bytes)",
+            idx + 1,
+            path.display(),
+            bytes.len()
+        )?;
+    }
+    for diagnostic in &layout.layout.diagnostics {
+        eprintln!("{}", diagnostic.message);
+    }
+    Ok(())
+}
+
 fn parse_image_format(
     format: &str,
     quality: u8,
@@ -2449,6 +2572,15 @@ fn parse_image_format(
         }
         "tif" | "tiff" => Ok((RasterFormat::Tiff, "tiff")),
         other => Err(format!("Unknown image format: {other}. Supported: png, jpeg, tiff").into()),
+    }
+}
+
+fn requested_max_pages(page: Option<usize>, pages: Option<&str>) -> Result<Option<usize>> {
+    match (page, pages) {
+        (Some(_), Some(_)) => Err("--page and --pages cannot be used together".into()),
+        (Some(page), None) => Ok(page.checked_add(1)),
+        (None, Some(pages)) => Ok(parse_range(pages)?.into_iter().max()),
+        (None, None) => Ok(None),
     }
 }
 
@@ -2544,10 +2676,9 @@ fn validate_dpi(dpi: f64) -> Result<()> {
 ///
 /// Returns `Ok(false)` when a structural error was found, so the caller can
 /// exit non-zero — a validator that always succeeds cannot gate anything in CI.
-/// A related part that is not well-formed XML and a paragraph, character, or
-/// table style id that no style defines are structural errors too.
-/// Advisory findings (empty paragraphs, missing metadata) are reported but do
-/// not affect the exit status.
+/// A related part that is not well-formed XML is a structural error.
+/// Advisory findings (undefined style ids, empty paragraphs, missing metadata)
+/// are reported as warnings and do not affect the exit status.
 pub fn validate(file: &Path) -> Result<bool> {
     let report = rdocx::validate_document_file(file)?;
     let mut errors = Vec::new();
@@ -2592,98 +2723,6 @@ fn print_validation_report(file: &Path, errors: &[String], warnings: &[String]) 
         }
     }
     Ok(())
-}
-
-/// Read `xml` as one well-formed element tree and return the paragraph,
-/// character, and table style ids it names. The ids inside a tracked property
-/// change are left out, because they record the formatting before the change,
-/// and so are those inside `mc:Fallback`, which Word does not read. An empty
-/// id names no style.
-fn xml_style_references(xml: &[u8]) -> std::result::Result<Vec<(&'static str, String)>, String> {
-    let mut reader = NsReader::from_reader(xml);
-    // One entry per open element: whether its style ids are left out.
-    let mut open = Vec::new();
-    let mut roots = 0usize;
-    let mut references = Vec::new();
-    let mut buffer = Vec::new();
-    loop {
-        let (namespace, event) = match reader.read_resolved_event_into(&mut buffer) {
-            Ok(read) => read,
-            Err(error) => return Err(format!("{error} at byte {}", reader.error_position())),
-        };
-        let is_word =
-            matches!(namespace, ResolveResult::Bound(Namespace(uri)) if uri == W_NS.as_bytes());
-        let is_compatibility =
-            matches!(namespace, ResolveResult::Bound(Namespace(uri)) if uri == MC_NS.as_bytes());
-        match event {
-            Event::Start(ref element) | Event::Empty(ref element) => {
-                if open.is_empty() {
-                    roots += 1;
-                    if roots > 1 {
-                        return Err("the part has more than one root element".to_owned());
-                    }
-                }
-                let local_name = element.local_name();
-                let kind = match local_name.as_ref() {
-                    b"pStyle" => Some("paragraph"),
-                    b"rStyle" => Some("character"),
-                    b"tblStyle" => Some("table"),
-                    _ => None,
-                };
-                if let Some(kind) = kind.filter(|_| is_word && !open.contains(&true))
-                    && let Some(style_id) = word_value(&reader, element)?
-                    && !style_id.is_empty()
-                {
-                    references.push((kind, style_id));
-                }
-                if matches!(event, Event::Start(_)) {
-                    open.push(
-                        (is_word && local_name.as_ref().ends_with(b"PrChange"))
-                            || (is_compatibility && local_name.as_ref() == b"Fallback"),
-                    );
-                }
-            }
-            Event::End(_) => {
-                open.pop();
-            }
-            Event::Text(text) if open.is_empty() && !text.iter().all(u8::is_ascii_whitespace) => {
-                return Err("the part has text outside its root element".to_owned());
-            }
-            Event::CData(_) if open.is_empty() => {
-                return Err("the part has CDATA outside its root element".to_owned());
-            }
-            Event::Eof if roots == 0 => return Err("the part has no root element".to_owned()),
-            Event::Eof if !open.is_empty() => {
-                return Err(format!(
-                    "the part ends inside {} unclosed element(s)",
-                    open.len()
-                ));
-            }
-            Event::Eof => return Ok(references),
-            _ => {}
-        }
-        buffer.clear();
-    }
-}
-
-/// Return the `w:val` attribute of a WordprocessingML element.
-fn word_value(
-    reader: &NsReader<&[u8]>,
-    element: &BytesStart<'_>,
-) -> std::result::Result<Option<String>, String> {
-    for attribute in element.attributes() {
-        let attribute = attribute.map_err(|error| error.to_string())?;
-        let (namespace, local_name) = reader.resolver().resolve_attribute(attribute.key);
-        if matches!(namespace, ResolveResult::Bound(Namespace(uri)) if uri == W_NS.as_bytes())
-            && local_name.as_ref() == b"val"
-        {
-            let value = attribute
-                .decoded_and_normalized_value(XmlVersion::Implicit1_0, reader.decoder())
-                .map_err(|error| error.to_string())?;
-            return Ok(Some(value.into_owned()));
-        }
-    }
-    Ok(None)
 }
 
 /// Parse a `NAME=VALUE` assignment, splitting at the first `=`.
@@ -2844,7 +2883,7 @@ pub fn fields_update(
         .to_str()
         .ok_or("field input path must be valid Unicode")?
         .to_owned();
-    let mut doc = Document::open(file)?;
+    let mut doc = open_cli_document(file)?;
     let report = doc.update_all_fields(&FieldEvaluationContext {
         now,
         file_name: Some(file_name),
@@ -3088,7 +3127,7 @@ pub fn fill_values(
     ensure_output_paths_allowed(&[output.to_path_buf()], file, false)?;
     ensure_output_paths_available(&[output.to_path_buf()])?;
     let values = parse_form_values(values_path)?;
-    let document = Document::open(file)?;
+    let document = open_cli_document(file)?;
     let controls = fill_control_inventory(&document);
     let fields = document.legacy_form_fields()?;
     let targets = select_form_targets(&values, &controls, &fields)?;
@@ -3200,7 +3239,7 @@ pub fn fill(
         .iter()
         .map(|(tag, value)| (tag.as_str(), value.as_str()))
         .collect::<Vec<_>>();
-    let mut doc = Document::open(file)?;
+    let mut doc = open_cli_document(file)?;
     let counts = doc.fill_content_control_tags(&borrowed)?;
     publish_document(&mut doc, output)?;
     mutation_record(
@@ -3251,7 +3290,7 @@ fn custom_property_json(property: &CustomProperty) -> Value {
 
 /// Print the core and custom properties.
 pub fn meta_get(file: &Path, json_output: bool) -> Result<()> {
-    let doc = Document::open(file)?;
+    let doc = open_cli_document(file)?;
     let core = core_properties_json(doc.core_properties());
     let custom = doc
         .custom_properties()
@@ -3335,7 +3374,7 @@ pub fn meta_set(
         .iter()
         .map(|(name, text)| Ok((name, parse_custom_value(text)?)))
         .collect::<Result<Vec<_>>>()?;
-    let mut doc = Document::open(file)?;
+    let mut doc = open_cli_document(file)?;
     if values.iter().any(|v| v.is_some()) {
         let mut core = doc.core_properties().cloned().unwrap_or_default();
         let slots = [
@@ -3497,7 +3536,7 @@ fn picture_json(picture: &PictureOccurrence, file: Option<&str>) -> Value {
 
 /// Extract each internal media part once using generated safe names and rollback-capable publication.
 pub fn images_extract(file: &Path, dir: &Path, json_output: bool) -> Result<()> {
-    let doc = Document::open(file)?;
+    let doc = open_cli_document(file)?;
     let pictures = doc.pictures()?;
     let mut outputs = Vec::new();
     let mut names = HashMap::new();
@@ -3642,7 +3681,7 @@ pub fn font_embed(file: &Path, options: &FontEmbedOptions<'_>) -> Result<()> {
     }
     let data = read_font_file(options.font)?;
     let kind = font_kind(options.kind)?;
-    let mut document = Document::open(file)?;
+    let mut document = open_cli_document(file)?;
     let key = match options.font_key {
         Some(key) => key.to_owned(),
         None => rdocx::derive_font_key(&data)?,
@@ -3673,7 +3712,7 @@ pub fn font_remove(
 ) -> Result<()> {
     ensure_output_paths_allowed(&[output.to_path_buf()], file, true)?;
     ensure_output_paths_available(&[output.to_path_buf()])?;
-    let mut document = Document::open(file)?;
+    let mut document = open_cli_document(file)?;
     let removed = if let Some(kind) = kind {
         document
             .remove_embedded_font(name, font_kind(kind)?)?
@@ -3725,7 +3764,7 @@ pub fn font_settings(
         ensure_output_paths_allowed(&[output.to_path_buf()], file, true)?;
         ensure_output_paths_available(&[output.to_path_buf()])?;
     }
-    let mut document = Document::open(file)?;
+    let mut document = open_cli_document(file)?;
     if let Some(value) = embed {
         document.set_embed_true_type_fonts(value)?;
     }
@@ -3752,7 +3791,7 @@ pub fn font_settings(
 }
 
 pub fn font_list(file: &Path, as_json: bool) -> Result<()> {
-    let document = Document::open(file)?;
+    let document = open_cli_document(file)?;
     let fonts = document
         .try_fonts()?
         .iter()
@@ -3804,7 +3843,7 @@ pub fn sign(file: &Path, key: &Path, cert: &Path, output: &Path, as_json: bool) 
     oxml_cli_support::ensure_output_paths_allowed(&[output.to_owned()], file, false)?;
     let key = signing_material_file(key)?;
     let cert = signing_material_file(cert)?;
-    let mut candidate = rdocx::Document::open(file)?;
+    let mut candidate = open_cli_document(file)?;
     let report = candidate.sign(&key, &cert)?;
     if !report.cryptographically_valid || !report.coverage_complete {
         return Err("new signature did not authenticate complete current content".into());
@@ -3828,7 +3867,7 @@ pub fn sign(file: &Path, key: &Path, cert: &Path, output: &Path, as_json: bool) 
 
 /// Return true only for at least one signature, all valid with complete coverage.
 pub fn verify_signatures(file: &Path, as_json: bool) -> Result<bool> {
-    let mut current = rdocx::Document::open(file)?;
+    let mut current = open_cli_document(file)?;
     let bytes = current.to_bytes()?;
     let reports = rdocx::Document::from_bytes(&bytes)?.verify_signatures()?;
     let valid = !reports.is_empty()

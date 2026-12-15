@@ -617,6 +617,24 @@ pub fn resolve_run_properties(
     effective
 }
 
+/// Merge one run's character style chain (if any) and direct run properties
+/// onto an already-resolved base `CT_RPr`.
+pub(crate) fn apply_run_properties(effective: &mut CT_RPr, direct: &CT_RPr, styles: &CT_Styles) {
+    if let Some(sid) = direct
+        .style_id
+        .as_deref()
+        .and_then(|style_id| character_style_id(style_id, styles))
+    {
+        let chain = collect_style_chain(sid, styles);
+        for style in chain.iter().rev() {
+            if let Some(ref rpr) = style.rpr {
+                effective.merge_from(rpr);
+            }
+        }
+    }
+    effective.merge_from(direct);
+}
+
 /// Generated section labels use named Word roles, independently of body defaults.
 pub(crate) fn line_number_properties(
     styles: &CT_Styles,

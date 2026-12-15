@@ -1,5 +1,7 @@
 //! Python bindings for the rdocx facade.
 
+#![recursion_limit = "256"]
+
 mod document;
 mod formatting;
 mod paragraph;

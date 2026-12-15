@@ -18,7 +18,10 @@ use rdocx_oxml::text::{CT_P, CT_R, RangeAnchor, RunContent};
 #[cfg(test)]
 use rdocx_oxml::text::{CommentRangeMarker, HyperlinkSpan};
 
-use crate::document::{CommentParagraphValue, visit_body_paragraphs_lazy};
+use crate::document::{
+    CommentParagraphValue, MainCommentRemovalCut, PreparedElementCommentSource,
+    SavePartReadReceipts, visit_body_paragraphs_lazy,
+};
 #[cfg(debug_assertions)]
 use crate::document::{
     TemplateCommentWork, note_template_comment_work, template_comment_proof_active,
@@ -34,6 +37,8 @@ pub(crate) struct FragmentCommentImport {
 
 #[cfg(test)]
 thread_local! {
+    pub(crate) static FX394_REMOVAL_COMMENT_REUSES: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+    pub(crate) static FX394_ELEMENT_COMMENT_REUSES: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
     static COMMENT_PARENT_READ_ACTIVE: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
     static COMMENT_PARENT_READ_COUNTS: std::cell::Cell<Option<[usize; 2]>> = const { std::cell::Cell::new(None) };
     // Actual completed accepted_run_paths calls, classified by the input vectors.
@@ -1214,6 +1219,7 @@ impl Document {
         source: Option<&CT_Comments>,
         source_extended: Option<&CT_CommentsEx>,
         ids: &[String],
+        capture: Option<&rdocx_oxml::document::ParseCaptureWork<'_>>,
     ) -> Result<Option<Vec<u8>>> {
         if ids.is_empty() {
             return Ok(None);
@@ -1227,7 +1233,12 @@ impl Document {
             .comments
             .retain(|comment| included_ids.contains(&comment.id));
         selected.extra_xml.clear();
-        Ok(Some(selected.to_xml()?))
+        Ok(Some(
+            (match capture {
+                Some(capture) => selected.to_xml_with_body_work(capture),
+                None => selected.to_xml(),
+            })?,
+        ))
     }
 
     pub(crate) fn import_fragment_comments_staged(
@@ -1303,6 +1314,7 @@ impl Document {
         &self,
         source: &Document,
         imported: &FragmentCommentImport,
+        capture: Option<&rdocx_oxml::document::ParseCaptureWork<'_>>,
     ) -> Result<Vec<FragmentModernCommentPart>> {
         if imported.selected_comment_ids.is_empty() {
             return Ok(Vec::new());
@@ -1354,6 +1366,7 @@ impl Document {
             None,
             Some(&selected),
             true,
+            capture,
         )?;
         if !source_parts
             .iter()
@@ -1372,8 +1385,10 @@ impl Document {
                     .into_iter()
                     .flat_map(|relations| &relations.items)
                     .find(|relationship| {
-                        relationship.rel_type == kind
-                            && crate::document::relationship_is_internal(relationship)
+                        oxml_opc::relationship::rel_types::is_same_relationship_type(
+                            &relationship.rel_type,
+                            kind,
+                        ) && crate::document::relationship_is_internal(relationship)
                     })
                     .map(|relationship| {
                         OpcPackage::resolve_rel_target(owner, &relationship.target)
@@ -1386,8 +1401,10 @@ impl Document {
                             continue;
                         }
                         if relationships.items.iter().any(|relationship| {
-                            relationship.rel_type == kind
-                                && crate::document::relationship_is_internal(relationship)
+                            oxml_opc::relationship::rel_types::is_same_relationship_type(
+                                &relationship.rel_type,
+                                kind,
+                            ) && crate::document::relationship_is_internal(relationship)
                                 && crate::document::part_name_identity(
                                     &OpcPackage::resolve_rel_target(
                                         other_owner,
@@ -1548,7 +1565,6 @@ impl Document {
                     Error::Other("document fragment comment remap is incomplete".to_owned())
                 })?;
             let mut imported = source_comment.clone();
-            inherit_fragment_comment_namespace_declarations(&mut imported, &source.root_attributes);
             imported.id = new_id;
             for para_id in imported.paragraph_ids.iter_mut().flatten() {
                 *para_id = paragraph_remap.get(para_id).cloned().ok_or_else(|| {
@@ -1557,15 +1573,8 @@ impl Document {
             }
             imported_comments.push(imported);
         }
-        self.comments
-            .as_mut()
-            .map(Arc::make_mut)
-            .expect("fragment comment models were initialized")
-            .comments
-            .extend(imported_comments);
-
+        let mut imported_extended = Vec::new();
         if let Some(source_extended) = source_extended {
-            let mut imported_extended = Vec::new();
             let new_paragraph_ids = source
                 .comments
                 .iter()
@@ -1599,6 +1608,32 @@ impl Document {
                 imported.para_id_parent = para_id_parent;
                 imported_extended.push(imported);
             }
+        }
+        // Keep all fallible mapping and parent checks ahead of context closure.
+        for imported in &mut imported_comments {
+            inherit_fragment_comment_entry_context(
+                &mut imported.extra_attributes,
+                &source.root_attributes,
+                "w",
+            );
+        }
+        if let Some(source_extended) = source_extended {
+            for imported in &mut imported_extended {
+                inherit_fragment_comment_entry_context(
+                    &mut imported.extra_attributes,
+                    &source_extended.root_attributes,
+                    "w15",
+                );
+            }
+        }
+        self.comments
+            .as_mut()
+            .map(Arc::make_mut)
+            .expect("fragment comment models were initialized")
+            .comments
+            .extend(imported_comments);
+
+        if !imported_extended.is_empty() {
             self.comments_extended
                 .as_mut()
                 .map(Arc::make_mut)
@@ -2128,12 +2163,18 @@ impl Document {
         anchor: &str,
         occurrence: usize,
     ) -> Result<()> {
-        self.anchor_comment_in_body(id, anchor, occurrence)?;
+        let fast_source = self.anchor_comment_in_body(id, anchor, occurrence)?;
         // Read actual namespace scopes after the mutable walk releases its borrow.
         // Preserved field results count, while tabs and breaks have zero width.
-        // This guard republishes the main story from its namespace-restored
-        // source, so every body slot holds a newly parsed payload afterwards.
-        let shown = self.comment_literal_range_text(id)?.unwrap_or_default();
+        // For a clean plain paragraph with no custom namespaces, check the
+        // anchored paragraph fragment directly instead of round-tripping the
+        // entire main story.
+        let shown = match fast_source {
+            Some(paragraph_source) => {
+                CT_P::comment_range_text_from_source(&paragraph_source, id)?.unwrap_or_default()
+            }
+            None => self.comment_literal_range_text(id)?.unwrap_or_default(),
+        };
         if shown != anchor {
             return Err(Error::Other(format!(
                 "comment anchor text {anchor:?} occurrence {occurrence} cannot be anchored exactly: its range would show {shown:?}"
@@ -2145,12 +2186,24 @@ impl Document {
 
     /// Split and anchor comment `id` on the selected literal occurrence. Each
     /// paragraph is searched borrowed, so only the anchored slot detaches.
-    fn anchor_comment_in_body(&mut self, id: i32, anchor: &str, occurrence: usize) -> Result<()> {
+    ///
+    /// Returns a standalone single-paragraph document XML envelope when the
+    /// anchored paragraph is clean and the document carries no custom root or
+    /// body namespace declarations, letting the literal guard avoid a full
+    /// main-story serialization and re-parse.
+    fn anchor_comment_in_body(
+        &mut self,
+        id: i32,
+        anchor: &str,
+        occurrence: usize,
+    ) -> Result<Option<Vec<u8>>> {
         if anchor.is_empty() {
             return Err(Error::Other("comment anchor text must not be empty".into()));
         }
+        let allow_fast_guard = self.has_clean_main_namespaces();
         let mut remaining = occurrence;
         let mut anchored = None;
+        let mut fast_source = None;
         // Search each paragraph borrowed, so only the anchored slot detaches.
         visit_body_paragraphs_lazy(&mut self.document.body.content, &mut |paragraph| {
             if anchored.is_some() {
@@ -2168,22 +2221,70 @@ impl Document {
             let start = literal[..*byte].chars().count();
             let end = start + anchor.chars().count();
             let paragraph = paragraph.get_mut();
-            anchored = Some(
-                paragraph
-                    .split_accepted_literal_span(start, end)
-                    .map_err(|error| {
-                        Error::Other(format!("comment anchor text cannot be split: {error}"))
-                    })
-                    .and_then(|(start, end)| {
-                        anchor_paragraph_range(
-                            paragraph,
-                            Some(start),
-                            Some(end),
-                            RangeAnchor::Comment(id),
-                            "comment",
-                        )
-                    }),
-            );
+            let result = paragraph
+                .split_accepted_literal_span(start, end)
+                .map_err(|error| {
+                    Error::Other(format!("comment anchor text cannot be split: {error}"))
+                })
+                .and_then(|(start, end)| {
+                    anchor_paragraph_range(
+                        paragraph,
+                        Some(start),
+                        Some(end),
+                        RangeAnchor::Comment(id),
+                        "comment",
+                    )
+                });
+            if result.is_ok()
+                && allow_fast_guard
+                && paragraph.content_controls.is_empty()
+                && paragraph.hyperlinks.is_empty()
+                && paragraph.revisions.is_empty()
+                && paragraph.equations.is_empty()
+                && paragraph.extra_xml.is_empty()
+                && paragraph.properties.as_ref().is_none_or(|props| {
+                    props.num_pr_extra_attributes.is_empty()
+                        && props.num_pr_extra_xml.is_empty()
+                        && props.numbering_revision.is_none()
+                        && props.numbering_revision_xml.is_empty()
+                        && props.change.is_none()
+                        && props.revision_xml.is_empty()
+                })
+                && paragraph.runs.iter().all(|run| {
+                    run.extra_xml.is_empty()
+                        && run.alt_drawings.is_empty()
+                        && run.properties.as_ref().is_none_or(|props| {
+                            props.font_extra_attributes.is_empty()
+                                && props.color_extra_attributes.is_empty()
+                                && props.language_extra_attributes.is_empty()
+                                && props.revision_markers.is_empty()
+                                && props.change.is_none()
+                                && props.revision_xml.is_empty()
+                        })
+                        && run.content.iter().all(|content| {
+                            matches!(
+                                content,
+                                RunContent::Text(_)
+                                    | RunContent::Tab
+                                    | RunContent::Break(_)
+                                    | RunContent::Symbol { .. }
+                                    | RunContent::SpecialCharacter(_)
+                                    | RunContent::CommentReference { .. }
+                            )
+                        })
+                })
+            {
+                let mut xml = Vec::with_capacity(256);
+                xml.extend_from_slice(
+                    b"<w:document xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\"><w:body>",
+                );
+                let mut writer = quick_xml::Writer::new(&mut xml);
+                if paragraph.to_xml(&mut writer).is_ok() {
+                    xml.extend_from_slice(b"</w:body></w:document>");
+                    fast_source = Some(xml);
+                }
+            }
+            anchored = Some(result);
         });
         anchored.ok_or_else(|| {
             // Every paragraph was searched, so `remaining` counts past them all.
@@ -2192,7 +2293,8 @@ impl Document {
             Error::Other(format!(
                 "comment anchor text {anchor:?} has no occurrence {occurrence}: it occurs {found} {times} in the main story"
             ))
-        })?
+        })??;
+        Ok(fast_source)
     }
 
     /// Append comment `id`, holding one paragraph per line of `text`, and its
@@ -2828,29 +2930,124 @@ fn validate_comment_date(date: Option<&str>) -> Result<()> {
     Ok(())
 }
 
-fn inherit_fragment_comment_namespace_declarations(
-    comment: &mut CT_Comment,
+fn inherit_fragment_comment_entry_context(
+    entry_attributes: &mut Vec<(String, String)>,
     root_attributes: &[(String, String)],
+    modeled_prefix: &str,
 ) {
+    const MC: &str = "http://schemas.openxmlformats.org/markup-compatibility/2006";
+    let scope = |attributes: &[(String, String)], mut bindings: BTreeMap<String, String>| {
+        for (name, value) in attributes {
+            if let Some(prefix) = name.strip_prefix("xmlns:") {
+                bindings.insert(prefix.to_owned(), value.clone());
+            } else if name == "xmlns" {
+                bindings.insert(String::new(), value.clone());
+            }
+        }
+        bindings
+    };
+    let modeled_uri = if modeled_prefix == "w" {
+        "http://schemas.openxmlformats.org/wordprocessingml/2006/main"
+    } else {
+        "http://schemas.microsoft.com/office/word/2012/wordml"
+    };
+    let modeled_scope = BTreeMap::from([(modeled_prefix.to_owned(), modeled_uri.to_owned())]);
+    let root_scope = scope(root_attributes, modeled_scope.clone());
+    // Resolve ancestor grants before own declarations can rebind their tokens.
+    let mut inherited_uris = Vec::new();
+    for (name, tokens) in root_attributes {
+        if name.split_once(':').is_some_and(|(prefix, local)| {
+            local == "Ignorable" && root_scope.get(prefix).is_some_and(|uri| uri == MC)
+        }) {
+            for token in tokens.split_whitespace() {
+                if let Some(uri) = root_scope.get(token).filter(|uri| !uri.is_empty())
+                    && !inherited_uris.contains(uri)
+                {
+                    inherited_uris.push(uri.clone());
+                }
+            }
+        }
+    }
     for (name, value) in root_attributes {
         if (name == "xmlns" || name.starts_with("xmlns:"))
             && name != "xmlns:xml"
-            && !comment
-                .extra_attributes
-                .iter()
-                .any(|(local, _)| local == name)
+            && !(name == &format!("xmlns:{modeled_prefix}") && value != modeled_uri)
+            && !entry_attributes.iter().any(|(own, _)| own == name)
         {
-            comment.extra_attributes.push((name.clone(), value.clone()));
+            entry_attributes.push((name.clone(), value.clone()));
         }
     }
-    if !comment
-        .extra_attributes
-        .iter()
-        .any(|(name, _)| name == "xmlns")
-    {
-        comment
-            .extra_attributes
-            .push(("xmlns".into(), String::new()));
+    if !entry_attributes.iter().any(|(name, _)| name == "xmlns") {
+        entry_attributes.push(("xmlns".into(), String::new()));
+    }
+    let mut bindings = scope(entry_attributes, modeled_scope);
+    let existing = entry_attributes.iter().position(|(name, _)| {
+        name.split_once(':').is_some_and(|(prefix, local)| {
+            local == "Ignorable" && bindings.get(prefix).is_some_and(|uri| uri == MC)
+        })
+    });
+    let mut represented = Vec::new();
+    if let Some(index) = existing {
+        for token in entry_attributes[index].1.split_whitespace() {
+            if let Some(uri) = bindings.get(token) {
+                represented.push(uri.clone());
+            }
+        }
+    }
+    let mut additions = Vec::new();
+    for uri in inherited_uris {
+        if represented.contains(&uri) {
+            continue;
+        }
+        let alias = bindings
+            .iter()
+            .find_map(|(prefix, actual)| {
+                (!prefix.is_empty() && actual == &uri).then(|| prefix.clone())
+            })
+            .unwrap_or_else(|| {
+                let prefix = (0usize..)
+                    .map(|index| format!("ns{index}"))
+                    .find(|prefix| !bindings.contains_key(prefix))
+                    .expect("finite namespace scope");
+                entry_attributes.push((format!("xmlns:{prefix}"), uri.clone()));
+                bindings.insert(prefix.clone(), uri.clone());
+                prefix
+            });
+        additions.push(alias);
+        represented.push(uri);
+    }
+    if additions.is_empty() {
+        return;
+    }
+    let index = if let Some(index) = existing {
+        index
+    } else {
+        let alias = bindings
+            .iter()
+            .find_map(|(prefix, uri)| (!prefix.is_empty() && uri == MC).then(|| prefix.clone()))
+            .unwrap_or_else(|| {
+                let prefix = (0usize..)
+                    .map(|index| {
+                        if index == 0 {
+                            "mc".to_owned()
+                        } else {
+                            format!("mc{index}")
+                        }
+                    })
+                    .find(|prefix| !bindings.contains_key(prefix))
+                    .expect("finite namespace scope");
+                entry_attributes.push((format!("xmlns:{prefix}"), MC.to_owned()));
+                prefix
+            });
+        entry_attributes.push((format!("{alias}:Ignorable"), String::new()));
+        entry_attributes.len() - 1
+    };
+    for token in additions {
+        let tokens = &mut entry_attributes[index].1;
+        if !tokens.is_empty() {
+            tokens.push(' ');
+        }
+        tokens.push_str(&token);
     }
 }
 
@@ -2901,6 +3098,36 @@ pub(crate) fn selected_fragment_comment_ids(
         }
     }
     Ok(included_ids)
+}
+
+pub(crate) fn template_comment_reply_edges(
+    source: &CT_Comments,
+    extended: Option<&CT_CommentsEx>,
+) -> Vec<(i32, i32, usize)> {
+    let mut edges = Vec::new();
+    if let Some(extended) = extended {
+        for (ordinal, extension) in extended.comments.iter().enumerate() {
+            let Some(parent) = extension.para_id_parent.as_deref() else {
+                continue;
+            };
+            let Some(parent) = source
+                .comments
+                .iter()
+                .find(|comment| para_ids(comment).any(|id| id == parent))
+            else {
+                continue;
+            };
+            let Some(reply) = source
+                .comments
+                .iter()
+                .find(|comment| para_ids(comment).any(|id| id == extension.para_id))
+            else {
+                continue;
+            };
+            edges.push((parent.id, reply.id, ordinal));
+        }
+    }
+    edges
 }
 
 /// The `w14:paraId` of the comment's last paragraph, which keys its
@@ -3450,8 +3677,10 @@ fn remove_owned_part(document: &mut Document, part: &str, relationship_type: &st
     let mut removed_relationship_ids = Vec::new();
     if let Some(relationships) = document.package.get_part_rels_mut(&owner) {
         relationships.items.retain(|relationship| {
-            let targets_part = relationship.rel_type == relationship_type
-                && crate::document::relationship_is_internal(relationship)
+            let targets_part = oxml_opc::relationship::rel_types::is_same_relationship_type(
+                &relationship.rel_type,
+                relationship_type,
+            ) && crate::document::relationship_is_internal(relationship)
                 && OpcPackage::resolve_rel_target(&owner, &relationship.target) == part;
             let remove = targets_part
                 && !document
@@ -3781,7 +4010,7 @@ impl CommentAnchorRead {
             AnchorReadScope::Parent(id) => (Some(id), Some(id)),
         };
         let ownership =
-            source.comment_owned_graph_at(&source.doc_part_name, None, None, None, false)?;
+            source.comment_owned_graph_at(&source.doc_part_name, None, None, None, false, None)?;
         if let Some(id) = selected
             && !ownership.parents.contains_key(&id)
         {
@@ -4085,42 +4314,29 @@ pub(crate) fn comment_source_markers_in_scope(
         crate::document::seed_template_comment_namespaces(reader.resolver_mut(), scope)?;
     }
     reader.config_mut().trim_text(false);
-    let mut buffer = Vec::new();
     let mut markers = Vec::new();
-    let mut preceding_run: Option<(usize, usize, &[u8])> = None;
+    let mut preceding_run: Option<(usize, usize, BytesStart<'_>)> = None;
     let result = (|| {
         loop {
             let start = source_displacement + reader.buffer_position() as usize;
             match reader
-                .read_event_into(&mut buffer)
+                .read_event()
                 .map_err(|error| Error::Other(error.to_string()))?
             {
                 Event::Start(element) | Event::Empty(element) => {
                     let preceding = preceding_run.take();
+                    let local = element.local_name();
+                    let family = match local.as_ref() {
+                        b"commentRangeStart" => Some(0),
+                        b"commentRangeEnd" => Some(1),
+                        b"commentReference" => Some(2),
+                        b"r" => None,
+                        _ => continue,
+                    };
                     let end = source_displacement + reader.buffer_position() as usize;
-                    let (namespace, local) = reader.resolver().resolve_element(element.name());
+                    let namespace = reader.resolver().resolve_element(element.name()).0;
                     if matches!(namespace, ResolveResult::Bound(Namespace(uri)) if uri == rdocx_oxml::namespace::W_NS.as_bytes())
                     {
-                        if local.as_ref() == b"r"
-                            && xml.get(end.saturating_sub(2)..end) != Some(b"/>")
-                            && element.attributes().all(|attribute| {
-                                attribute.is_ok_and(|attribute| {
-                                    attribute.key.as_ref() == b"xmlns"
-                                        || attribute.key.as_ref().starts_with(b"xmlns:")
-                                })
-                            })
-                        {
-                            let name_start = start + 1;
-                            let name_end = name_start + element.name().as_ref().len();
-                            preceding_run =
-                                xml.get(name_start..name_end).map(|name| (start, end, name));
-                        }
-                        let family = match local.as_ref() {
-                            b"commentRangeStart" => Some(0),
-                            b"commentRangeEnd" => Some(1),
-                            b"commentReference" => Some(2),
-                            _ => None,
-                        };
                         if let Some(family) = family {
                             let mut ids = 0;
                             for attribute in element.attributes() {
@@ -4147,25 +4363,27 @@ pub(crate) fn comment_source_markers_in_scope(
                                     )
                                 })?;
                             if xml.get(end.saturating_sub(2)..end) != Some(b"/>") {
-                                {
-                                    let mut skipped = Vec::new();
-                                    let outcome = reader
-                                        .read_to_end_into(element.name(), &mut skipped)
-                                        .map_err(|error| Error::Other(error.to_string()));
-                                    #[cfg(debug_assertions)]
-                                    note_template_comment_work(TemplateCommentWork {
-                                        vec_capacity_bytes: skipped.capacity(),
-                                        ..Default::default()
-                                    });
-                                    outcome?;
-                                }
+                                reader
+                                    .read_to_end(element.name())
+                                    .map_err(|error| Error::Other(error.to_string()))?;
                             }
                             let marker_end =
                                 source_displacement + reader.buffer_position() as usize;
-                            let empty_run = preceding.and_then(|(run_start, run_end, name)| {
-                                if family != 2 || run_end != start {
+                            let empty_run = preceding.and_then(|(run_start, run_end, run)| {
+                                if family != 2
+                                    || run_end != start
+                                    || !run.attributes().all(|attribute| {
+                                        attribute.is_ok_and(|attribute| {
+                                            attribute.key.as_ref() == b"xmlns"
+                                                || attribute.key.as_ref().starts_with(b"xmlns:")
+                                        })
+                                    })
+                                {
                                     return None;
                                 }
+                                let name_start = run_start + 1;
+                                let name_end = name_start + run.name().as_ref().len();
+                                let name = xml.get(name_start..name_end)?;
                                 let close_end =
                                     marker_end.checked_add(name.len())?.checked_add(3)?;
                                 let close = xml.get(marker_end..close_end)?;
@@ -4186,13 +4404,16 @@ pub(crate) fn comment_source_markers_in_scope(
                                 span: start..marker_end,
                                 empty_run,
                             });
+                        } else if xml.get(end.saturating_sub(2)..end) != Some(b"/>") {
+                            // Only an immediately following reference needs the
+                            // run's lexical attributes and qualified closing name.
+                            preceding_run = Some((start, end, element));
                         }
                     }
                 }
                 Event::Eof => break,
                 _ => {}
             }
-            buffer.clear();
         }
         Ok(())
     })();
@@ -4200,8 +4421,7 @@ pub(crate) fn comment_source_markers_in_scope(
     {
         let capacity = markers
             .capacity()
-            .checked_mul(std::mem::size_of::<CommentSourceMarker>())
-            .and_then(|bytes| bytes.checked_add(buffer.capacity()));
+            .checked_mul(std::mem::size_of::<CommentSourceMarker>());
         note_template_comment_work(TemplateCommentWork {
             marker_bytes: source_displacement + reader.buffer_position() as usize,
             marker_records: markers.len(),
@@ -4631,6 +4851,13 @@ impl Document {
 
     /// Classify glossary review ownership from one actual internal relationship.
     pub(crate) fn glossary_comment_owner(&self) -> Result<Option<String>> {
+        self.glossary_comment_owner_in(None)
+    }
+
+    pub(crate) fn glossary_comment_owner_in(
+        &self,
+        capture: Option<&rdocx_oxml::document::ParseCaptureWork<'_>>,
+    ) -> Result<Option<String>> {
         let Some(owner) = self.glossary_part_name.as_deref() else {
             return Ok(None);
         };
@@ -4647,7 +4874,7 @@ impl Document {
             return Ok(None);
         };
         self.comment_definition_entries_at(owner, None)?;
-        self.comment_owned_graph_at(owner, None, None, None, false)?;
+        self.comment_owned_graph_at(owner, None, None, None, false, capture)?;
         // Two review graphs cannot claim the same physical part.
         for local in self
             .package
@@ -4776,7 +5003,10 @@ impl Document {
                     comment_owner_edges: 1,
                     ..Default::default()
                 });
-                relationship.rel_type == relationship_type
+                oxml_opc::relationship::rel_types::is_same_relationship_type(
+                    &relationship.rel_type,
+                    relationship_type,
+                )
             })
         {
             if !crate::document::relationship_is_internal(relationship) || target.is_some() {
@@ -4801,12 +5031,27 @@ impl Document {
         &self,
         owner: &str,
     ) -> Result<BTreeMap<String, Vec<CommentSourceMarker>>> {
+        self.comment_source_inventory_at_in(owner, None)
+    }
+
+    fn comment_source_inventory_at_in(
+        &self,
+        owner: &str,
+        capture: Option<&rdocx_oxml::document::ParseCaptureWork<'_>>,
+    ) -> Result<BTreeMap<String, Vec<CommentSourceMarker>>> {
+        self.read_comment_source_parts(self.comment_source_parts_at_in(owner, capture)?)
+    }
+
+    fn comment_source_parts_at_in(
+        &self,
+        owner: &str,
+        capture: Option<&rdocx_oxml::document::ParseCaptureWork<'_>>,
+    ) -> Result<Vec<String>> {
         if self.package.get_part(&self.doc_part_name).is_none() {
             return Err(Error::Other("main comment source part is missing".into()));
         }
-        let mut markers = BTreeMap::new();
         let local = if owner == self.doc_part_name {
-            self.glossary_comment_owner()?
+            self.glossary_comment_owner_in(capture)?
         } else {
             None
         };
@@ -4836,6 +5081,14 @@ impl Document {
             }
             parts
         };
+        Ok(parts)
+    }
+
+    fn read_comment_source_parts(
+        &self,
+        parts: Vec<String>,
+    ) -> Result<BTreeMap<String, Vec<CommentSourceMarker>>> {
+        let mut markers = BTreeMap::new();
         for part in parts {
             // Dangling story relationships contain no source to inventory.
             // Package validation diagnoses them independently of comment ownership.
@@ -5184,6 +5437,7 @@ impl Document {
     pub(crate) fn reconcile_comment_paragraph_publication(
         &mut self,
         next: &mut CT_Comments,
+        capture: Option<&rdocx_oxml::document::ParseCaptureWork<'_>>,
     ) -> Result<bool> {
         let Some(old) = self.comments.as_deref() else {
             return Ok(false);
@@ -5202,7 +5456,7 @@ impl Document {
         if !needs_publication {
             return Ok(false);
         }
-        self.comment_owned_graph_at(&self.doc_part_name, Some(old), None, None, false)?;
+        self.comment_owned_graph_at(&self.doc_part_name, Some(old), None, None, false, capture)?;
         let next_ids = next
             .comments
             .iter()
@@ -5289,7 +5543,14 @@ impl Document {
         // Preserve the existing last-paragraph-only law. In particular a
         // present imported commentsIds part is never rewritten. If its old
         // target cannot remain valid, this staged publication refuses here.
-        self.comment_owned_graph_at(&self.doc_part_name, Some(next), Some(&updates), None, false)?;
+        self.comment_owned_graph_at(
+            &self.doc_part_name,
+            Some(next),
+            Some(&updates),
+            None,
+            false,
+            capture,
+        )?;
         for (part, xml) in updates {
             self.package.set_part(&part, xml);
         }
@@ -5306,6 +5567,7 @@ impl Document {
         companion_overrides: Option<&BTreeMap<String, Vec<u8>>>,
         selected: Option<&HashSet<i32>>,
         require_proven_unselected: bool,
+        capture: Option<&rdocx_oxml::document::ParseCaptureWork<'_>>,
     ) -> Result<CommentOwnership> {
         if selected.is_some_and(HashSet::is_empty) {
             return Ok(CommentOwnership {
@@ -5323,7 +5585,7 @@ impl Document {
             markers: if selected.is_some() {
                 BTreeMap::new()
             } else {
-                self.comment_source_inventory_at(owner)?
+                self.comment_source_inventory_at_in(owner, capture)?
             },
             parents: BTreeMap::new(),
             entries: BTreeMap::new(),
@@ -5341,9 +5603,17 @@ impl Document {
                     let xml = self.package.get_part(part).expect("checked part");
                     if let Some(selected) = selected {
                         let projected = Self::comment_definition_projection(xml, selected)?;
-                        CT_Comments::from_xml(&projected)?
+                        match capture {
+                            Some(capture) => {
+                                CT_Comments::from_xml_with_body_work(&projected, capture)?
+                            }
+                            None => CT_Comments::from_xml(&projected)?,
+                        }
                     } else {
-                        CT_Comments::from_xml(xml)?
+                        match capture {
+                            Some(capture) => CT_Comments::from_xml_with_body_work(xml, capture)?,
+                            None => CT_Comments::from_xml(xml)?,
+                        }
                     }
                 } else {
                     CT_Comments::new()
@@ -5800,7 +6070,7 @@ impl Document {
     }
 
     fn comment_ownership_at(&self, owner: &str) -> Result<CommentOwnership> {
-        let ownership = self.comment_owned_graph_at(owner, None, None, None, false)?;
+        let ownership = self.comment_owned_graph_at(owner, None, None, None, false, None)?;
         let counts = CommentOwnership::marker_counts(&ownership.markers);
         if !counts.is_empty()
             && self
@@ -5819,6 +6089,264 @@ impl Document {
             }
         }
         Ok(ownership)
+    }
+
+    /// Prove Native transport against the actual selected physical source union.
+    pub(crate) fn validate_native_document_fragment_comments(
+        &self,
+        selected_sources: &[(crate::StoryId, Vec<u8>)],
+    ) -> Result<()> {
+        let selected_markers = selected_sources
+            .iter()
+            .map(|(_, xml)| comment_source_markers(xml))
+            .collect::<Result<Vec<_>>>()?;
+        let seeds = selected_markers
+            .iter()
+            .flatten()
+            .map(|marker| marker.id)
+            .collect::<HashSet<_>>();
+        if seeds.is_empty() {
+            return Ok(());
+        }
+        let ownership = self.comment_ownership_at(&self.doc_part_name)?;
+        let mut selected_ids = HashSet::new();
+        for id in seeds {
+            if !ownership.parents.contains_key(&id) {
+                return Err(Error::Other(format!(
+                    "comment {id} has markers but no definition"
+                )));
+            }
+            selected_ids.extend(ownership.descendants(id));
+        }
+        let counts = CommentOwnership::marker_counts(&ownership.markers);
+        for id in &selected_ids {
+            let parent = ownership.parents[id];
+            if parent.is_some_and(|parent| !selected_ids.contains(&parent)) {
+                return Err(Error::Other(
+                    "document fragment comment parent is outside the selected closure".into(),
+                ));
+            }
+            let count = counts.get(id).copied().unwrap_or_default();
+            if !matches!(count, [0, 0, 0] | [0, 0, 1] | [1, 1, 0] | [1, 1, 1])
+                || (parent.is_none() && count == [0, 0, 0])
+            {
+                return Err(Error::Other(format!(
+                    "comment {id} has duplicate, unmatched or orphan source markers"
+                )));
+            }
+            let start = ownership.markers.iter().find_map(|(part, markers)| {
+                markers
+                    .iter()
+                    .find(|marker| marker.id == *id && marker.family == 0)
+                    .map(|marker| (part, marker.span.start))
+            });
+            let end = ownership.markers.iter().find_map(|(part, markers)| {
+                markers
+                    .iter()
+                    .find(|marker| marker.id == *id && marker.family == 1)
+                    .map(|marker| (part, marker.span.start))
+            });
+            if let (Some((start_part, start)), Some((end_part, end))) = (start, end)
+                && (start_part != end_part || start >= end)
+            {
+                return Err(Error::Other(format!(
+                    "comment {id} has reversed or cross-part source markers"
+                )));
+            }
+        }
+        let definition_part = self
+            .comment_relationship_part_at(
+                &self.doc_part_name,
+                oxml_opc::relationship::rel_types::COMMENTS,
+            )?
+            .ok_or_else(|| Error::Other("comment markers have no owned definitions part".into()))?;
+        let definitions = ownership
+            .entries
+            .get(&definition_part)
+            .into_iter()
+            .flatten()
+            .map(|(id, range)| ((range.start, range.end), *id))
+            .collect::<HashMap<_, _>>();
+        let mut inventories = HashMap::new();
+        let mut seen_owners = HashSet::new();
+        let mut projected_markers = HashSet::new();
+        let mut projected_definitions = HashSet::new();
+        for ((story, xml), observed) in selected_sources.iter().zip(&selected_markers) {
+            if !seen_owners.insert(story.clone()) {
+                return Err(Error::Other(
+                    "Native comment source owner is repeated".into(),
+                ));
+            }
+            let storage = self
+                .package
+                .get_part_shared(story.part_name())
+                .ok_or_else(|| Error::Other("Native comment source part is missing".into()))?;
+            let inventory = match inventories.entry((story.part_name().to_owned(), story.kind())) {
+                std::collections::hash_map::Entry::Occupied(entry) => entry.into_mut(),
+                std::collections::hash_map::Entry::Vacant(entry) => entry.insert(
+                    Self::fragment_original_part_owners(story.part_name(), storage, story.kind())?,
+                ),
+            };
+            let (_, range, scope) = inventory
+                .iter()
+                .find(|(actual, _, _)| actual == story)
+                .ok_or_else(|| {
+                    Error::Other(
+                        "Native comment source owner does not match its original physical story"
+                            .into(),
+                    )
+                })?;
+            let original =
+                crate::document::close_content_fragment_namespaces(&storage[range.clone()], scope)?;
+            if &original != xml {
+                return Err(Error::Other(
+                    "Native comment source projection differs from its original physical owner"
+                        .into(),
+                ));
+            }
+            let markers = ownership
+                .markers
+                .get(story.part_name())
+                .map(Vec::as_slice)
+                .unwrap_or_default();
+            let first = markers.partition_point(|marker| marker.span.start < range.start);
+            let last = markers.partition_point(|marker| marker.span.start < range.end);
+            let physical = &markers[first..last];
+            if physical.iter().any(|marker| marker.span.end > range.end)
+                || !physical
+                    .iter()
+                    .map(|marker| (marker.id, marker.family))
+                    .eq(observed.iter().map(|marker| (marker.id, marker.family)))
+            {
+                return Err(Error::Other(
+                    "Native comment projection changed its physical marker sequence".into(),
+                ));
+            }
+            for marker in physical {
+                if !projected_markers.insert((
+                    story.part_name().to_owned(),
+                    marker.span.start,
+                    marker.span.end,
+                )) {
+                    return Err(Error::Other(
+                        "Native comment physical marker is projected twice".into(),
+                    ));
+                }
+            }
+            if story.kind() == crate::StoryKind::Comment {
+                if story.part_name() != definition_part {
+                    return Err(Error::Other(
+                        "Native selected comment has a different physical definition owner".into(),
+                    ));
+                }
+                let id = definitions.get(&(range.start, range.end)).ok_or_else(|| {
+                    Error::Other(
+                        "Native selected comment has no matching qualified definition".into(),
+                    )
+                })?;
+                if !projected_definitions.insert(*id) {
+                    return Err(Error::Other(
+                        "Native selected comment definition is repeated".into(),
+                    ));
+                }
+            }
+        }
+        if projected_definitions != selected_ids {
+            return Err(Error::Other(
+                "Native comment definitions do not equal the complete selected thread closure"
+                    .into(),
+            ));
+        }
+        for (part, markers) in &ownership.markers {
+            for marker in markers
+                .iter()
+                .filter(|marker| selected_ids.contains(&marker.id))
+            {
+                if !projected_markers.contains(&(part.clone(), marker.span.start, marker.span.end))
+                {
+                    return Err(Error::Other(
+                        "Native selected comment has physical markers outside the transported owner union"
+                            .into(),
+                    ));
+                }
+            }
+        }
+        for relationship in [
+            "http://schemas.microsoft.com/office/2016/09/relationships/commentsIds",
+            "http://schemas.microsoft.com/office/2018/08/relationships/commentsExtensible",
+        ] {
+            if let Some(part) =
+                self.comment_relationship_part_at(&self.doc_part_name, relationship)?
+                && ownership
+                    .entries
+                    .get(&part)
+                    .into_iter()
+                    .flatten()
+                    .any(|(id, _)| selected_ids.contains(id))
+            {
+                return Err(Error::Other(format!(
+                    "native document fragment selected comment companion is unsupported: {relationship}"
+                )));
+            }
+        }
+        // Root opaque payload cannot be assigned to one selected definition.
+        // Declarations and the disclosed MC directive domain remain context,
+        // while other wrapper attributes are not transported onto entries.
+        let opaque_root_attributes = |attributes: &[(String, String)]| {
+            attributes.iter().any(|(name, _)| {
+                if name == "xmlns" || name.starts_with("xmlns:") {
+                    return false;
+                }
+                let Some((prefix, local)) = name.split_once(':') else {
+                    return true;
+                };
+                !matches!(
+                    local,
+                    "Ignorable"
+                        | "MustUnderstand"
+                        | "ProcessContent"
+                        | "PreserveAttributes"
+                        | "PreserveElements"
+                ) || !attributes.iter().any(|(binding, uri)| {
+                    binding.strip_prefix("xmlns:") == Some(prefix)
+                        && uri == "http://schemas.openxmlformats.org/markup-compatibility/2006"
+                })
+            })
+        };
+        let selected_uses_extended = self
+            .comment_relationship_part_at(&self.doc_part_name, COMMENTS_EXTENDED_REL_TYPE)?
+            .is_some_and(|part| {
+                ownership
+                    .entries
+                    .get(&part)
+                    .into_iter()
+                    .flatten()
+                    .any(|(id, _)| selected_ids.contains(id))
+            });
+        for (relationship, has_root_payload) in [
+            (
+                oxml_opc::relationship::rel_types::COMMENTS,
+                self.comments.as_ref().is_some_and(|comments| {
+                    !comments.extra_xml.is_empty()
+                        || opaque_root_attributes(&comments.root_attributes)
+                }),
+            ),
+            (
+                COMMENTS_EXTENDED_REL_TYPE,
+                selected_uses_extended
+                    && self.comments_extended.as_ref().is_some_and(|extended| {
+                        !extended.extra_xml.is_empty()
+                            || opaque_root_attributes(&extended.root_attributes)
+                    }),
+            ),
+        ] {
+            if has_root_payload {
+                return Err(Error::Other(format!(
+                    "native document fragment selected comment companion is unsupported: {relationship}"
+                )));
+            }
+        }
+        Ok(())
     }
 
     /// Check raw comment presence and thread ownership across relationship-resolved stories.
@@ -5890,9 +6418,10 @@ impl Document {
             set_capacity_entries: selected.capacity(),
             ..Default::default()
         });
-        let mut before = self.comment_owned_graph_at(owner, None, None, Some(&selected), false)?;
+        let mut before =
+            self.comment_owned_graph_at(owner, None, None, Some(&selected), false, None)?;
         let mut after =
-            fragment.comment_owned_graph_at(owner, None, None, Some(&selected), false)?;
+            fragment.comment_owned_graph_at(owner, None, None, Some(&selected), false, None)?;
         if before.parents.get(&id) != Some(&None) || after.parents.get(&id) != Some(&None) {
             return Ok(false);
         }
@@ -6024,7 +6553,11 @@ impl Document {
     /// Prove only original defined marker decreases after the old whole
     /// candidate preparation. This does not mutate or globally validate either
     /// package, and graph projection is separate from physical marker counts.
-    pub(crate) fn validate_template_comment_publication(&self, before: &Document) -> Result<()> {
+    pub(crate) fn validate_template_comment_publication(
+        &self,
+        before: &Document,
+        capture: Option<&rdocx_oxml::document::ParseCaptureWork<'_>>,
+    ) -> Result<()> {
         #[cfg(debug_assertions)]
         template_comment_proof_active(true);
         #[cfg(debug_assertions)]
@@ -6035,7 +6568,7 @@ impl Document {
         });
         let result = (|| {
             let mut source = before.clone_for_staging();
-            source.flush_to_package(None)?;
+            source.flush_to_package_in(None, None, false, capture, None)?;
             #[cfg(debug_assertions)]
             {
                 let original = source
@@ -6208,10 +6741,10 @@ impl Document {
                         });
                     }
                     let original = source
-                        .comment_owned_graph_at(&owner, None, None, Some(&selected), false)
+                        .comment_owned_graph_at(&owner, None, None, Some(&selected), false, capture)
                         .map_err(template_comment_graph_error)?;
                     let remaining = self
-                        .comment_owned_graph_at(&owner, None, None, Some(&selected), false)
+                        .comment_owned_graph_at(&owner, None, None, Some(&selected), false, capture)
                         .map_err(template_comment_graph_error)?;
                     for id in old_ids
                         .ids
@@ -6409,6 +6942,39 @@ impl Document {
 
     /// Compare one unpublished destructive edit with its frozen source inventory.
     pub(crate) fn reconcile_comment_removal(&mut self, before: &Document) -> Result<()> {
+        self.reconcile_comment_removal_in(before, None, None)
+    }
+
+    pub(crate) fn reconcile_comment_removal_in(
+        &mut self,
+        before: &Document,
+        body_calculations: Option<&mut rdocx_oxml::document::BodyItemCalculationFacts>,
+        cut: Option<&MainCommentRemovalCut>,
+    ) -> Result<()> {
+        self.reconcile_comment_removal_with_source(before, body_calculations, cut, None)
+    }
+
+    pub(crate) fn reconcile_element_comment_removal(
+        &mut self,
+        proof: &PreparedElementCommentSource<'_>,
+        read_receipts: Option<&mut SavePartReadReceipts>,
+    ) -> Result<()> {
+        let (before, flushed) = proof.documents();
+        self.reconcile_comment_removal_with_source(
+            before,
+            None,
+            None,
+            Some((flushed, read_receipts)),
+        )
+    }
+
+    fn reconcile_comment_removal_with_source(
+        &mut self,
+        before: &Document,
+        mut body_calculations: Option<&mut rdocx_oxml::document::BodyItemCalculationFacts>,
+        cut: Option<&MainCommentRemovalCut>,
+        mut prepared_main: Option<(&Document, Option<&mut SavePartReadReceipts>)>,
+    ) -> Result<()> {
         let mut owners = vec![before.doc_part_name.clone()];
         let local = before.glossary_comment_owner()?;
         if local != self.glossary_comment_owner()? {
@@ -6418,19 +6984,83 @@ impl Document {
         }
         owners.extend(local);
         for owner in owners {
-            self.reconcile_comment_removal_at(before, &owner)?;
+            #[cfg(debug_assertions)]
+            crate::document::note_body_kernel_work(3);
+            self.reconcile_comment_removal_at(
+                before,
+                &owner,
+                body_calculations.as_deref_mut(),
+                cut.filter(|_| owner == before.doc_part_name && owner == self.doc_part_name),
+                prepared_main
+                    .take_if(|_| owner == before.doc_part_name && owner == self.doc_part_name),
+            )?;
         }
         Ok(())
     }
 
-    fn reconcile_comment_removal_at(&mut self, before: &Document, owner: &str) -> Result<()> {
-        let mut source = before.clone_for_staging();
-        source.flush_to_package(None)?;
-        self.flush_to_package(None)?;
-        let before_counts =
-            CommentOwnership::marker_counts(&source.comment_source_inventory_at(owner)?);
+    fn reconcile_comment_removal_at(
+        &mut self,
+        before: &Document,
+        owner: &str,
+        mut body_calculations: Option<&mut rdocx_oxml::document::BodyItemCalculationFacts>,
+        cut: Option<&MainCommentRemovalCut>,
+        prepared_main: Option<(&Document, Option<&mut SavePartReadReceipts>)>,
+    ) -> Result<()> {
+        let eager;
+        let (source, read_receipts) = if let Some((source, read_receipts)) = prepared_main {
+            #[cfg(test)]
+            FX394_ELEMENT_COMMENT_REUSES.set(FX394_ELEMENT_COMMENT_REUSES.get() + 1);
+            (source, read_receipts)
+        } else {
+            let mut source = before.clone_for_staging();
+            source.flush_to_package_in(
+                None,
+                None,
+                false,
+                None,
+                body_calculations.as_deref_mut(),
+            )?;
+            eager = source;
+            (&eager, None)
+        };
+        self.flush_to_package_in(None, read_receipts, false, None, body_calculations)?;
+        let before_parts = source.comment_source_parts_at_in(owner, None)?;
+        let checked_main_parts = cut.map(|_| before_parts.clone());
+        let before_markers = source.read_comment_source_parts(before_parts)?;
+        let before_counts = CommentOwnership::marker_counts(&before_markers);
+        let after_parts = self.comment_source_parts_at_in(owner, None)?;
+        if let Some((cut, expected_parts)) = cut.zip(checked_main_parts)
+            && expected_parts == after_parts
+            && let Some(range) = source
+                .package
+                .get_part(owner)
+                .zip(self.package.get_part(owner))
+                .and_then(|(before, after)| cut.flushed_cut(before, after))
+            && before_markers.get(owner).is_some_and(|markers| {
+                markers
+                    .iter()
+                    .all(|marker| marker.span.end <= range.start || marker.span.start >= range.end)
+            })
+            && after_parts
+                .iter()
+                .filter(|part| part.as_str() != owner)
+                .all(|part| {
+                    match (
+                        source.package.get_part_shared(part),
+                        self.package.get_part_shared(part),
+                    ) {
+                        (None, None) => true,
+                        (Some(before), Some(after)) => Arc::ptr_eq(before, after),
+                        _ => false,
+                    }
+                })
+        {
+            #[cfg(test)]
+            FX394_REMOVAL_COMMENT_REUSES.set(FX394_REMOVAL_COMMENT_REUSES.get() + 1);
+            return Ok(());
+        }
         let after_counts =
-            CommentOwnership::marker_counts(&self.comment_source_inventory_at(owner)?);
+            CommentOwnership::marker_counts(&self.read_comment_source_parts(after_parts)?);
         // Only source ownership decreases need deletion proof. Unchanged
         // or cloned anchors must not validate or repair unrelated producer
         // definitions. Explicit deletion and CLI validation remain strict.
@@ -6747,17 +7377,23 @@ mod tests {
             ],
             "only the anchored slot changes and detaches"
         );
-        // Base behaviour, pinned (INT clarification for stage 2f): both
-        // public routes end in the exact-anchor guard, which republishes the
-        // main story, and moving also reopens. Every slot is newly parsed.
+        // The clean literal guard reads the selected paragraph. Moving an
+        // existing comment still publishes and reopens the complete document.
         let mut added = opened.clone_for_staging();
         let id = added
             .add_comment_on_text("five", 0, "Reviewer", None, "noted", None)
             .unwrap();
         let (before, after) = (slots(&opened), slots(&added));
-        assert!(
-            (0..before.len()).all(|slot| before[slot] != after[slot]),
-            "add_comment_on_text republishes every slot"
+        assert_eq!(
+            (0..before.len())
+                .filter(|&slot| before[slot] != after[slot])
+                .collect::<Vec<_>>(),
+            [5],
+            "the clean public add detaches only its anchored paragraph"
+        );
+        assert_eq!(
+            added.comment_anchor_text(id).unwrap().as_deref(),
+            Some("five")
         );
         let mut moved = added.clone_for_staging();
         let before = slots(&moved);
@@ -11350,6 +11986,7 @@ mod tests {
         let mut paragraph = document.add_paragraph("");
         paragraph.add_run("Review ");
         paragraph.add_run("this sentence.");
+        drop(paragraph);
         let root = document
             .add_comment(
                 RunRange {
@@ -11384,6 +12021,7 @@ mod tests {
         let mut paragraph = document.add_paragraph("");
         paragraph.add_run("left");
         paragraph.add_run("right");
+        drop(paragraph);
         let id = document
             .add_comment(
                 RunRange {
@@ -11727,6 +12365,7 @@ mod tests {
         let mut paragraph = document.add_paragraph("");
         paragraph.add_run("left");
         paragraph.add_run("right");
+        drop(paragraph);
         let BodyContent::Paragraph(paragraph) =
             std::sync::Arc::make_mut(&mut document.document.body.content[0])
         else {
@@ -11826,6 +12465,7 @@ mod tests {
                 run_index: 1,
             },
         };
+        drop(paragraph);
         let ids = COMMENTS
             .iter()
             .map(|(author, _)| document.add_comment(range, author, None, "x").unwrap())
@@ -12614,7 +13254,7 @@ mod tests {
         let owner = source.doc_part_name.clone();
         let selected = HashSet::from([0, 1]);
         let strict = source
-            .comment_owned_graph_at(&owner, None, None, None, false)
+            .comment_owned_graph_at(&owner, None, None, None, false, None)
             .unwrap();
         assert_eq!(strict.parents.len(), 5);
         assert!(
@@ -12622,7 +13262,7 @@ mod tests {
             "None retains its actual physical inventory"
         );
         let projected = source
-            .comment_owned_graph_at(&owner, None, None, Some(&selected), false)
+            .comment_owned_graph_at(&owner, None, None, Some(&selected), false, None)
             .unwrap();
         assert!(
             projected.markers.is_empty(),
@@ -12653,17 +13293,17 @@ mod tests {
                 .into_bytes(),
         );
         assert!(
-            matches!(unrelated.comment_owned_graph_at(&owner, None, None, None, false), Err(Error::Other(message)) if message == "comment 3 has unknown parent FFFFFFFF")
+            matches!(unrelated.comment_owned_graph_at(&owner, None, None, None, false, None), Err(Error::Other(message)) if message == "comment 3 has unknown parent FFFFFFFF")
         );
         assert_eq!(
             unrelated
-                .comment_owned_graph_at(&owner, None, None, Some(&selected), false)
+                .comment_owned_graph_at(&owner, None, None, Some(&selected), false, None)
                 .unwrap()
                 .parents,
             projected.parents
         );
         let empty = unrelated
-            .comment_owned_graph_at(&owner, None, None, Some(&HashSet::new()), false)
+            .comment_owned_graph_at(&owner, None, None, Some(&HashSet::new()), false, None)
             .unwrap();
         assert!(empty.parents.is_empty() && empty.entries.is_empty() && empty.markers.is_empty());
         assert!(
@@ -12688,12 +13328,12 @@ mod tests {
                 original.replace("3A000002", collision).into_bytes(),
             );
             assert!(
-                matches!(ambiguous.comment_owned_graph_at(&owner, None, None, Some(&selected), false), Err(Error::Other(message)) if message == "comment paragraph identity is ambiguous"),
+                matches!(ambiguous.comment_owned_graph_at(&owner, None, None, Some(&selected), false, None), Err(Error::Other(message)) if message == "comment paragraph identity is ambiguous"),
                 "selected terminal or nonterminal parent key must be compared with unselected owners"
             );
             assert!(
                 ambiguous
-                    .comment_owned_graph_at(&owner, None, None, None, false)
+                    .comment_owned_graph_at(&owner, None, None, None, false, None)
                     .is_err()
             );
         }
@@ -12711,12 +13351,12 @@ mod tests {
                 .into_bytes(),
         );
         assert!(
-            matches!(nonterminal.comment_owned_graph_at(&owner, None, None, Some(&selected), false), Err(Error::Other(message)) if message == "comment companion paraId 1B000001 has unprovable linkage"),
+            matches!(nonterminal.comment_owned_graph_at(&owner, None, None, Some(&selected), false, None), Err(Error::Other(message)) if message == "comment companion paraId 1B000001 has unprovable linkage"),
             "a known selected nonterminal cannot be skipped as an unrelated row"
         );
         assert!(
             nonterminal
-                .comment_owned_graph_at(&owner, None, None, None, false)
+                .comment_owned_graph_at(&owner, None, None, None, false, None)
                 .is_err()
         );
 
@@ -12730,7 +13370,7 @@ mod tests {
             path,
         );
         assert!(
-            matches!(durable.comment_owned_graph_at(&owner, None, None, Some(&selected), false), Err(Error::Other(message)) if message == "comment has invalid or duplicate durable identity")
+            matches!(durable.comment_owned_graph_at(&owner, None, None, Some(&selected), false, None), Err(Error::Other(message)) if message == "comment has invalid or duplicate durable identity")
         );
         durable.package.set_part(
             path,
@@ -12739,7 +13379,7 @@ mod tests {
         );
         assert_eq!(
             durable
-                .comment_owned_graph_at(&owner, None, None, Some(&selected), false)
+                .comment_owned_graph_at(&owner, None, None, Some(&selected), false, None)
                 .unwrap()
                 .parents,
             projected.parents
@@ -12752,7 +13392,7 @@ mod tests {
         );
         assert_eq!(
             durable
-                .comment_owned_graph_at(&owner, None, None, Some(&selected), false)
+                .comment_owned_graph_at(&owner, None, None, Some(&selected), false, None)
                 .unwrap()
                 .parents,
             projected.parents,
@@ -12760,7 +13400,7 @@ mod tests {
         );
         assert!(
             durable
-                .comment_owned_graph_at(&owner, None, None, None, false)
+                .comment_owned_graph_at(&owner, None, None, None, false, None)
                 .is_err()
         );
     }
@@ -12833,7 +13473,7 @@ mod tests {
         let selected = HashSet::from([0, 1]);
         for mode in [false, true] {
             let graph = source
-                .comment_owned_graph_at(&owner, None, None, Some(&selected), mode)
+                .comment_owned_graph_at(&owner, None, None, Some(&selected), mode, None)
                 .unwrap();
             assert_eq!(graph.parents, BTreeMap::from([(0, None), (1, Some(0))]));
             assert!(graph.markers.is_empty());
@@ -12847,17 +13487,17 @@ mod tests {
                 );
             }
             let empty = source
-                .comment_owned_graph_at(&owner, None, None, Some(&HashSet::new()), mode)
+                .comment_owned_graph_at(&owner, None, None, Some(&HashSet::new()), mode, None)
                 .unwrap();
             assert!(
                 empty.parents.is_empty() && empty.entries.is_empty() && empty.markers.is_empty()
             );
         }
         let strict = source
-            .comment_owned_graph_at(&owner, None, None, None, false)
+            .comment_owned_graph_at(&owner, None, None, None, false, None)
             .unwrap();
         let ignored_flag = source
-            .comment_owned_graph_at(&owner, None, None, None, true)
+            .comment_owned_graph_at(&owner, None, None, None, true, None)
             .unwrap();
         assert_eq!(strict.parents, ignored_flag.parents);
         assert_eq!(strict.entries, ignored_flag.entries);
@@ -12903,7 +13543,7 @@ mod tests {
         );
         for mode in [false, true] {
             assert!(
-                matches!(duplicate.comment_owned_graph_at(&owner,None,None,Some(&selected),mode),Err(Error::Other(ref message)) if message=="comment 1 has invalid or duplicate durable identity")
+                matches!(duplicate.comment_owned_graph_at(&owner,None,None,Some(&selected),mode, None),Err(Error::Other(ref message)) if message=="comment 1 has invalid or duplicate durable identity")
             );
         }
         let mut invalid_first = duplicate.clone_for_staging();
@@ -12921,7 +13561,7 @@ mod tests {
                 .into_bytes(),
         );
         assert!(
-            matches!(invalid_first.comment_owned_graph_at(&owner,None,None,Some(&selected),true),Err(Error::Other(ref message)) if message=="comment 0 has invalid or duplicate durable identity")
+            matches!(invalid_first.comment_owned_graph_at(&owner,None,None,Some(&selected),true, None),Err(Error::Other(ref message)) if message=="comment 0 has invalid or duplicate durable identity")
         );
 
         let mut terminal = source.clone_for_staging();
@@ -12939,7 +13579,7 @@ mod tests {
                 .into_bytes(),
         );
         let logical = terminal
-            .comment_owned_graph_at(&owner, None, None, Some(&selected), false)
+            .comment_owned_graph_at(&owner, None, None, Some(&selected), false, None)
             .unwrap();
         assert_eq!(
             logical.entries["/word/F381-mode-ids.xml"]
@@ -12949,7 +13589,7 @@ mod tests {
             [1]
         );
         assert!(
-            matches!(terminal.comment_owned_graph_at(&owner,None,None,Some(&selected),true),Err(Error::Other(ref message)) if message=="comment companion paraId DEADBEEF has unprovable linkage")
+            matches!(terminal.comment_owned_graph_at(&owner,None,None,Some(&selected),true, None),Err(Error::Other(ref message)) if message=="comment companion paraId DEADBEEF has unprovable linkage")
         );
 
         let mut missing = source.clone_for_staging();
@@ -12978,18 +13618,18 @@ mod tests {
                 .is_none()
         );
         let logical = missing
-            .comment_owned_graph_at(&owner, None, None, Some(&selected), false)
+            .comment_owned_graph_at(&owner, None, None, Some(&selected), false, None)
             .unwrap();
         assert!(logical.entries["/word/F381-mode-cex.xml"].is_empty());
         assert!(
-            matches!(missing.comment_owned_graph_at(&owner,None,None,Some(&selected),true),Err(Error::Other(ref message)) if message=="comment companion durableId AA000001 has unprovable linkage")
+            matches!(missing.comment_owned_graph_at(&owner,None,None,Some(&selected),true, None),Err(Error::Other(ref message)) if message=="comment companion durableId AA000001 has unprovable linkage")
         );
 
         let mut ids_only = source.clone_for_staging();
         ids_only.package.get_or_create_part_rels(&owner).items.retain(|edge|edge.rel_type!="http://schemas.microsoft.com/office/2018/08/relationships/commentsExtensible");
         assert_eq!(
             ids_only
-                .comment_owned_graph_at(&owner, None, None, Some(&selected), true)
+                .comment_owned_graph_at(&owner, None, None, Some(&selected), true, None)
                 .unwrap()
                 .entries["/word/F381-mode-ids.xml"]
                 .len(),
@@ -12999,7 +13639,7 @@ mod tests {
         empty_parts.package.set_part("/word/F381-mode-ids.xml",b"<m:commentsIds xmlns:m=\"http://schemas.microsoft.com/office/word/2016/wordml/cid\"/>".to_vec());
         empty_parts.package.set_part("/word/F381-mode-cex.xml",b"<m:commentsExtensible xmlns:m=\"http://schemas.microsoft.com/office/word/2018/wordml/cex\"/>".to_vec());
         let graph = empty_parts
-            .comment_owned_graph_at(&owner, None, None, Some(&selected), true)
+            .comment_owned_graph_at(&owner, None, None, Some(&selected), true, None)
             .unwrap();
         assert!(
             graph.entries["/word/F381-mode-ids.xml"].is_empty()
@@ -13022,6 +13662,7 @@ mod tests {
                 None,
                 Some(&selected),
                 mode,
+                None,
             );
             template_comment_proof_active(false);
             let work = take_template_comment_work();
@@ -13115,6 +13756,7 @@ mod tests {
             None,
             Some(&HashSet::new()),
             true,
+            None,
         );
         template_comment_proof_active(false);
         assert!(empty.is_ok());
@@ -13163,6 +13805,45 @@ fn fx309_comment_marker_ranges_use_original_bom_source() {
 
 #[cfg(test)]
 #[test]
+fn fx394_comment_marker_scan_keeps_qualified_ids_and_physical_run_ranges() {
+    let word = rdocx_oxml::namespace::W_NS;
+    let source = format!(
+        r#"<root xmlns="{word}" xmlns:q="{word}" xmlns:x="urn:other"><r xmlns:local="urn:local"><commentReference q:id="7"></commentReference></r><q:r x:attribute="kept"><q:commentReference q:id="8"/></q:r><r> <commentReference q:id="9"/></r><x:commentReference x:id="ignored"/></root>"#
+    );
+    let markers = comment_source_markers(source.as_bytes()).unwrap();
+    assert_eq!(
+        markers.iter().map(|marker| marker.id).collect::<Vec<_>>(),
+        [7, 8, 9]
+    );
+    assert_eq!(
+        &source[markers[0].empty_run.clone().unwrap()],
+        r#"<r xmlns:local="urn:local"><commentReference q:id="7"></commentReference></r>"#
+    );
+    assert!(markers[1..].iter().all(|marker| marker.empty_run.is_none()));
+    let misplaced_id = source.replacen(r#"q:id="7""#, r#"x:id="7""#, 1);
+    assert!(
+        comment_source_markers(misplaced_id.as_bytes())
+            .unwrap_err()
+            .to_string()
+            .contains("missing or ambiguous qualified id")
+    );
+    let malformed_id = source.replacen(r#"q:id="7""#, r#"q:id="invalid""#, 1);
+    assert!(
+        comment_source_markers(malformed_id.as_bytes())
+            .unwrap_err()
+            .to_string()
+            .contains("invalid qualified id")
+    );
+    assert!(comment_source_markers(b"<root><child></root>").is_err());
+    assert!(
+        comment_source_markers(b"<root><child/>")
+            .unwrap()
+            .is_empty()
+    );
+}
+
+#[cfg(test)]
+#[test]
 fn fx309_comment_entries_use_original_bom_source() {
     let raw = br#"<w:comments xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:comment w:id="7" w:author="A"><w:p><w:r><w:t>note</w:t></w:r></w:p></w:comment></w:comments>"#;
     for bom in [false, true] {
@@ -13192,5 +13873,168 @@ fn fx309_comment_entries_use_original_bom_source() {
             Some("7")
         );
         eprintln!("FX309 entries bom={bom} stage=original entry and metadata verified");
+    }
+}
+
+#[cfg(test)]
+#[test]
+fn fx374_shared_comment_entry_context_preserves_resolved_grants() {
+    const W: &str = "http://schemas.openxmlformats.org/wordprocessingml/2006/main";
+    const W14: &str = "http://schemas.microsoft.com/office/word/2010/wordml";
+    const W15: &str = "http://schemas.microsoft.com/office/word/2012/wordml";
+    const MC: &str = "http://schemas.openxmlformats.org/markup-compatibility/2006";
+    let grants = |root: &[(String, String)], own: &[(String, String)]| {
+        let mut namespaces = BTreeMap::new();
+        for (name, uri) in root.iter().chain(own) {
+            if let Some(prefix) = name.strip_prefix("xmlns:") {
+                namespaces.insert(prefix.to_owned(), uri.to_owned());
+            }
+        }
+        own.iter()
+            .filter_map(|(name, tokens)| {
+                let (prefix, local) = name.split_once(':')?;
+                (local == "Ignorable" && namespaces.get(prefix).is_some_and(|uri| uri == MC))
+                    .then_some(tokens)
+            })
+            .flat_map(|tokens| tokens.split_whitespace())
+            .filter_map(|token| namespaces.get(token).cloned())
+            .collect::<HashSet<_>>()
+    };
+    for (label, own, extra, root_alias, tokens) in [
+        ("inherited", "", None, "mc", "x"),
+        ("blank", " mc:Ignorable=\"\"", None, "mc", "x"),
+        (
+            "additional",
+            " xmlns:y=\"urn:F374-own\" mc:Ignorable=\"y\"",
+            Some("urn:F374-own"),
+            "mc",
+            "x",
+        ),
+        (
+            "rebound",
+            " xmlns:x=\"urn:F374-own\" mc:Ignorable=\"x\"",
+            Some("urn:F374-own"),
+            "mc",
+            "x",
+        ),
+        (
+            "foreign-mc",
+            " xmlns:mc=\"urn:F374-foreign-mc\"",
+            None,
+            "mc",
+            "x",
+        ),
+        ("actual-alias", "", None, "compat", "x"),
+        ("unresolved-legacy", "", None, "mc", "x missing"),
+    ] {
+        let source = CT_Comments::from_xml(
+            format!(
+                r#"<w:comments xmlns:w="{W}" xmlns:w14="{W14}" xmlns:x="urn:F374-root" xmlns:{root_alias}="{MC}" {root_alias}:Ignorable="{tokens}" {root_alias}:ProcessContent="x:keep"><w:comment w:id="8" w:author="synthetic"{own}><w:p w14:paraId="00112233"><w:r><w:t>context</w:t></w:r><x:keep x:role="exact"/></w:p></w:comment></w:comments>"#
+            )
+            .as_bytes(),
+        )
+        .unwrap();
+        let extended = CT_CommentsEx::from_xml(
+            format!(
+                r#"<w15:commentsEx xmlns:w15="{W15}" xmlns:x="urn:F374-root" xmlns:{root_alias}="{MC}" {root_alias}:Ignorable="{tokens}"><w15:commentEx w15:paraId="00112233" x:keep="exact"{own}/></w15:commentsEx>"#
+            )
+            .as_bytes(),
+        )
+        .unwrap();
+        let mut destination = Document::new();
+        destination.add_paragraph("existing");
+        destination
+            .add_comment_on_text("existing", 0, "Host", None, "host comment", None)
+            .unwrap();
+        let mut destination = Document::from_bytes(&destination.to_bytes().unwrap()).unwrap();
+        let old_comments = destination.comments.as_ref().unwrap().as_ref().clone();
+        let old_extended = destination
+            .comments_extended
+            .as_ref()
+            .unwrap()
+            .as_ref()
+            .clone();
+        let mut completed = destination
+            .import_fragment_comments_staged(
+                Some(&source),
+                Some(&extended),
+                &["8".to_owned()],
+                Some("/word/comments.xml"),
+            )
+            .unwrap();
+        let id = completed.comment_ids["8"].parse::<i32>().unwrap();
+        let check = |document: &Document| {
+            let comments = document.comments.as_ref().unwrap();
+            let extensions = document.comments_extended.as_ref().unwrap();
+            assert_eq!(
+                comments.root_attributes, old_comments.root_attributes,
+                "{label}"
+            );
+            assert_eq!(
+                extensions.root_attributes, old_extended.root_attributes,
+                "{label}"
+            );
+            assert_eq!(
+                &comments.comments[..old_comments.comments.len()],
+                &old_comments.comments
+            );
+            assert_eq!(
+                &extensions.comments[..old_extended.comments.len()],
+                &old_extended.comments
+            );
+            let imported = comments
+                .comments
+                .iter()
+                .find(|comment| comment.id == id)
+                .unwrap();
+            let para = imported.paragraph_ids[0].as_ref().unwrap();
+            let extension = extensions
+                .comments
+                .iter()
+                .find(|entry| &entry.para_id == para)
+                .unwrap();
+            let expected = std::iter::once("urn:F374-root".to_owned())
+                .chain(extra.map(str::to_owned))
+                .collect::<HashSet<_>>();
+            assert_eq!(
+                grants(&comments.root_attributes, &imported.extra_attributes),
+                expected,
+                "{label}"
+            );
+            assert_eq!(
+                grants(&extensions.root_attributes, &extension.extra_attributes),
+                expected,
+                "{label}"
+            );
+            assert!(
+                !imported
+                    .extra_attributes
+                    .iter()
+                    .any(|(name, _)| name.ends_with(":ProcessContent"))
+            );
+            assert!(
+                extension
+                    .extra_attributes
+                    .contains(&("x:keep".into(), "exact".into()))
+            );
+        };
+        check(&destination);
+        let first = destination.comments.as_ref().unwrap().clone();
+        destination
+            .extend_fragment_comment_import_staged(
+                &source,
+                Some(&extended),
+                &["8".to_owned()],
+                "/word/comments.xml",
+                &mut completed,
+            )
+            .unwrap();
+        assert_eq!(
+            destination.comments.as_deref(),
+            Some(first.as_ref()),
+            "repeat unchanged {label}"
+        );
+        let reopened = Document::from_bytes(&destination.to_bytes().unwrap()).unwrap();
+        check(&reopened);
     }
 }

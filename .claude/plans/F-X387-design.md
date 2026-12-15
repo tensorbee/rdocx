@@ -1,6 +1,6 @@
 # F-X387, Track supported run formatting changes within protected owners
 
-**Status**: approved
+**Status**: completed
 **Sprint**: S96.2
 **Size**: L
 **Depends on**: F-X386
@@ -303,12 +303,12 @@ Expected existing 49 baselines unchanged. The feature intentionally changes newl
 
 - [x] Independent full product contract pass2 reached zero defects, smells and nitpicks. Root registered the genuine F386 LOCAL edge.
 - [x] Root adopted the revised Q194 emitted-interval contract after independent pass5 reached zero defects, smells and nitpicks. Actual capture remains diagnostic evidence, not support qualification.
-- [ ] F386 completed and integrated provider proven before claim, exact source and signature rechecked.
-- [ ] Current RED and old ordinary/granular characterization frozen with actual receipts.
-- [ ] Two non-Field shortcut changes and the Field-owned outer census partition implemented with single-pass child checks, original authority and transactional leaf publication.
-- [ ] Actual per-mode owner cardinalities and both destinations verified, including pending reopen and source shape.
-- [ ] Mutants and scoped gates passed with source identity, independent microscope repeated to zero defects, smells and nitpicks.
-- [ ] HLD impact implemented and progress checkpoint/handoff prepared under workflow.
+- [x] F386 completed and integrated provider proven before claim, exact source and signature rechecked.
+- [x] Current RED and old ordinary/granular characterization frozen with actual receipts.
+- [x] Two non-Field shortcut changes and the Field-owned outer census partition implemented with single-pass child checks, original authority and transactional leaf publication.
+- [x] Actual per-mode owner cardinalities and both destinations verified, including pending reopen and source shape.
+- [x] Mutants and scoped gates passed with source identity, independent microscope repeated to zero defects, smells and nitpicks.
+- [x] HLD impact implemented and progress checkpoint/handoff prepared under workflow.
 - [ ] Final integrated Word/schema/installed/resource/SemVer/CI debts remain explicit until actual INT acceptance.
 
 ## Open questions

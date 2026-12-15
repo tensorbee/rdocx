@@ -1,6 +1,6 @@
 # F-X322, Close the Word body baseline residuals at 11 and 24 pt
 
-**Status**: approved
+**Status**: completed
 **Sprint**: S96.2
 **Size**: M
 **Depends on**: F-X290
@@ -527,3 +527,156 @@ The claude INT approves revision 4 (sha256 11e12617) after design contract passe
 ## INT clarification, F-X320 step 10, 2026-11-14
 
 Recorded by the claude INT at the F-X320 approval (`.claude/plans/F-X320-design.md`, INT approval). Item 10 and its three outputs are added to the optional extras, and item 9 records the F-X331 A11 fact. `extras.py` is now sha256 639dcdaa and `session.py` 7e97b012, which counts the extras from `extras.OUTPUTS`. `SESSION_PINS.json` is 9a7a9427 and `MANIFEST.sha256` d93a1cc5. The earlier pins are kept in the package under `rev4/` and `rev5/`. The F-X322 fixtures, analysis and decision are unchanged, and none of the extras gates F-X322.
+
+## Installed Word capture and Q-F322-2 ruling, 2026-12-12
+
+The sprint owner approved qualifying R6 on the installed Microsoft Word
+16.115.3 build 16.115.26112915 and accepted both saved-line controls below.
+This ruling updates A1, the Word build for A2 through A5 and the input for
+A4. The historical build pin, the failed decision and its tolerances remain
+recorded above. The accepted evidence bundle is
+`.claude/scratch/S96.2-F-X322-Word-16.115.3`. Its `SHA256SUMS` digest is
+`28dee8578102df76bea687287d7a71cbc3b757b7a59db198a4d2bac6578b8c46`.
+
+Word exported five hash-matched original DOCX inputs with Save As, PDF and
+Best for printing on macOS 27.2.1 build 26B131. The 119 pages include four
+fixture families and K1. The historical measurement programs, identified
+by the recovered SESSION_PINS.json, used Poppler 26.01.0 and the actual
+installed font inventory. All 80 decisive pages have identified faces.
+Calibri at 48 pt passed D1 at 45.60 pt. Carlito at 48 pt measured 46.56 pt.
+A5 uses every Carlito size and the original em-adjusted tolerances.
+
+The primary decision selected no rule. D3 failed on 16 stack rows, D4
+failed for Candara at 24 pt and D5 failed on all four mixed rows under
+the prescribed R0 probe. Four report-only Stencil pages paint uppercase
+HXGP. The original analyzer searches for mixed-case Hxgp. The complete
+measurements, including those four pages, are retained. The primary
+decision SHA256 is
+`3ff0b739d0c679e0daf425cbfb26a63ed713d5343d10c56997b3e1fb7c429ac1`.
+The original all-face result is evidence of the scope of the fallback.
+
+A1 now accepts this capture and the owner's express selection of the
+preregistered R6 fallback. R6 computes the hhea ascender plus its line gap
+only on the eligible own-face Windows branch when the hhea total equals
+the Windows total. Every other request follows the existing ownership,
+substitution and metric rules above. No font-name special case or agreement
+on other physical fonts is inferred. Qualify the synthetic equality
+boundary, mixed-line maximum ascent and descent, and all A2 through A16
+checks with unchanged tolerances. The 11 original mutants, 49 hash entries
+and seven golden page buffers remain required.
+
+K1 measured 82.80 pt at 11.04 pt em. R0 missed by 0.32637 pt.
+The R6 prediction is 82.677734375 pt. For A4, use the exact predecessor
+DOCX with SHA256
+`8225a58c1dcde64e6c0a5ea8eca7ef3e37a65e402fd893828fbef55874428a64`
+and its Word 16.115.3 Save As copy with SHA256
+`4a8de1b8cb33ba27f5cc026aede7eed4845c1337565e1700676f602ddca5dcc5`.
+The original historical saved ZIP with digest beginning 49931a43 remains
+missing. Its recovered main XML and the new main XML differ only in
+paragraph identifiers and revision identifiers. Both controls independently
+gave body baselines 59.28, 101.28 and 143.04 pt and label lower edges
+62.68896, 104.68896 and 146.44896 pt for labels 2, 3 and 4. Compare the product's Word-saved source against both independent Word
+measurements at the unchanged 0.5 pt bound, alongside the in-code A4 case.
+The diagnostic measurements have SHA256
+`a0a3eef2813dc8214c7f3aea20036521be0dfc2a82cfa5745b43b33cf54b42cc`.
+
+The integrated F-X290 withdrawal at 414035651db0184765b710978c0334317ffd4c72
+is an ancestor of the current sprint base 8693b2b57. The shared backlog
+lists F-X290 as done. Its transferred A3 and A4 obligations belong to
+F-X322. This records the dependency checkpoint for claim.
+
+### S7 route and document identity for the two accepted controls
+
+On each of the three actual producers, Native, installed Python and CLI,
+export the four generated fixture packages, K1 and both D6 packages.
+Before each export verify the DOCX digest by its role. For the four
+generated fixtures and K1 use the existing deterministic profile. For D6
+use the original caller-supplied Carlito regular and Arial bold italic file
+digests from F-X290, respectively b4ff23ba and 399f00fe, with bundled
+fallback. Use each producer's actual public font-input entry point.
+
+Run the recovered measure_pdf.py on every actual output with Poppler
+26.01.0. Keep the source role, route, source digest and resulting PDF
+digest with each result. Read D6 shows by role and exact PDF digest.
+Require one page, all three BODY_MARK texts in order, one each of labels
+2, 3 and 4 in order, the labels on their corresponding body baselines,
+and a real Poppler lower edge for each. Keep predecessor and saved results
+separate. File names are display labels and never choose a D6 role.
+
+Use the existing analyze.py and compare.py logic on the 78 specified
+pages and K1. Require exactly the original 78 distinct page keys and a
+passing K1. For each accepted Word PDF in turn, populate a fresh
+`word.retained.saved_line.labels` from its three measured labels. Populate
+a fresh `rdocx.retained.saved_line.labels` from that producer's actual
+output for the Word-saved DOCX. Invoke the unchanged compare function
+twice per producer. Require both independent `ok` values, 78 passing
+pages and three passing labels in each. A missing, duplicated, unjoined
+or swapped control is a failure. This keeps the 0.5 pt saved-label gate
+and both physical Word observations without merging results by filename.
+
+The predecessor omits paragraph spacing defaults. F-X290 already measured
+the resulting direct-input pitch difference. R6 is a baseline split and
+preserves the pitch. On the integrated pre-change Native library the
+direct-input body baselines are 58.851562, 88.14844 and 117.44531 pt,
+whereas the saved input gives 58.851562, 100.78711 and 142.72266 pt.
+Record both direct routes on every producer. On the predecessor require
+the same line pitch as before within 0.001 pt and the same R6 shift of
+each body baseline and each label lower edge, 38 * 24 / 2048 pt within
+0.001 pt. Report all three absolute differences to its Word export.
+The saved-source product comparison above owns A4 and enforces its three
+absolute edge bounds against both Word controls. The predecessor's omitted
+defaults do not become part of F-X322's spacing implementation.
+
+The pre-change Native library failed 36 of the 78 prescribed pages on
+this installed Word comparison. The four mixed Word pages all agree with
+the R6 prediction for both first baseline and pitch. Their first values
+are 23.28 and 46.56 pt. Their measured pitches are 29.747368 and 59.493333
+pt against 29.7421875 and 59.484375 pt. This separate R6 check preserves
+the original D5 failure on its R0 probe.
+
+### Signed extents and an omitted family, 2026-12-12
+
+R6 redistributes a fixed line height. Apply its equality result only when
+the resulting above-baseline extent (hhea ascender plus signed line gap)
+and the resulting below-baseline extent (negated hhea descender, as in the
+existing producer) are both at least zero. Keep the original Windows split
+when either final extent is negative. The existing Word line builder takes
+nonnegative maxima separately. Feeding it a negative extent changes
+pitch. The public producer continues to accept the same font bytes.
+
+The three-paragraph Native render of checksum-correct caller fonts
+exercised this boundary with the real Word line builder. Windows
+(850, 350) and hhea (1000, -300, -100) have realizable extents. The
+signed gap moves the first baseline from 81.96094 to 82.546875 pt and
+preserves the 14.0625 pt pitch. Windows (900, 300) and hhea
+(500, 100, 800) gave a negative descent. Windows (950, 400) and hhea
+(500, -1500, -650) gave a negative ascent. Unconditional R6 increased
+the respective pitches from 14.0625 to 15.234375 pt and from 15.820315
+to 17.578125 pt. Require the old pitch and Windows split on those two
+controls, and the R6 baseline and old pitch on the first control.
+The input DOCX has SHA256
+`3dda9225531c7e2a9b0fd0942e52bb130a57082c7c9a1362fcac78104cc72950`.
+This feasibility check preserves the signed-gap case and the A6 pitch
+contract. It changes none of the 80 measured Word decision pages.
+
+For A8 preserve the distinction between an omitted family and an explicit
+Arial request through the resolution cache. With document-embedded Carlito
+registered as Arial, the explicit request qualifies for the embedded
+face's split. The omitted request keeps the Windows split. Exercise both
+request orders and ceiling reuse. Preserve existing explicit-family aliases
+and caller-byte rules. No public API change is needed for either boundary.
+
+## Hosted oracle fixture correction
+
+S96.2 run `49523837537`, Rust 1.93 job `152470860451`, reached the pinned
+LibreOffice 26.2.5.2 round trip and retained `word/fonts/font1.odttf` on
+Linux. The same test with the same LibreOffice version passed the original
+absence assertions on macOS. Q-F322-7's observed macOS export behavior is
+therefore platform-specific. For the A9 absent-family row, remove the embedded
+regular face and the alternate name from the authored input and disable font
+embedding before converting it. Require the package and direct font-table
+assertions after conversion and compare its deterministic PNG with the explicit
+absent-family reference. Keep the embedded input comparison against a Carlito
+request and require the two
+reference images to differ. This preserves the renderer acceptance criteria
+without making the absent-family fixture depend on exporter font retention.

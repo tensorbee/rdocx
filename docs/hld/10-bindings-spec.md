@@ -279,10 +279,20 @@ literals also provide `note_reference_source`. Exhaustive shared `FieldKind`
 matches cover `Section`, `SectionPages`, `SequenceContext` and `SequenceRepeat`.
 The established layout entrypoints retain their call shapes.
 
-The shared native `ChartData` input includes optional category-axis and
-value-axis titles plus a typed `Vec<RgbColor>` palette. `oxml-chart`, `rdocx`,
-and `rpptx` re-export the same `RgbColor`. `ChartData::default()` supplies empty
-optional styling fields for callers using update syntax. Checked chart authoring
+The shared native `ChartData` input carries `Vec<ChartSeries>` (with
+`ChartSeries::new(name, values)`, optional `SeriesStyle`, `MarkerStyle`,
+`MarkerSymbol`, `LineDash` and `Trendline`), optional category-axis and
+value-axis titles, a typed `Vec<RgbColor>` palette, `x_log_base`, `y_log_base`,
+`crosses_x_axis` (`Crosses`), `rounded_corners`, `axis_title_font`,
+`tick_label_font`, `legend_font` (`ChartFont`) and `legend_position`
+(`LegendPosition`). `oxml-chart`, `rdocx`, and `rpptx` re-export `RgbColor`,
+`Crosses`, `ChartFont`, `ChartSeries`, `SeriesStyle`, `MarkerStyle`,
+`MarkerSymbol`, `Trendline` and `LegendPosition` (`rpptx` re-exports
+`oxml_chart::LineDash` as `ChartLineDash` to preserve `rpptx::LineDash`).
+`ChartData::default()` supplies empty optional styling fields for callers using
+update syntax. Python `CategoryChartData` and `XyChartData` accept matching
+keyword arguments on both chart data and `add_series`, and export `ChartFont`,
+`MarkerStyle` and `SeriesStyle`. Checked chart authoring
 and data replacement reject an explicitly empty number-format code before
 publication. Imported stored empty codes remain retained and use the documented
 General draw fallback while their numeric projection refuses. The added fields
@@ -3164,6 +3174,12 @@ The same placeholder carrier exposes doc-hidden
 outside checked physical text-box ranges and does not admit an unknown
 structural owner.
 
+The legacy, versioned and formatter renderers share the same read-only owner inventory. A main part with one unchanged, directly parsed scalar simple Field can complete text-box discovery using its original physical bytes. The document retains its paragraph and section properties. The check still uses the current Body namespace account and propagates earlier refusal. Formatters receive the original physical item locations across repeated inventory passes.
+
+The Rust module `rdocx_oxml::document` exposes four doc-hidden operations. `source_document_with_read_identity` returns the parsed model and a cloneable `ScopedDocumentReadIdentity` together. `document_read_identity_is_current` checks the exact source installation and operation. It returns false after replacement and propagates a foreign-source error. Native also checks ownership of the model before reusing that read.
+
+`prepare_template_field_from_read_with_preservation` returns the prepared Field and an optional `ScopedFieldReadPreservation`. The caller consumes this non-cloneable observation during the same slot visit. `discover_original_template_textboxes_from_read` returns the actual discovered texts on a qualifying read, `None` when the existing writer must run, and the original error if a reached check refuses. Neither opaque type offers a public constructor or extends the copy allowance.
+
 Native Word callers render templates with
 `Document::render_template(&serde_json::Value)`. Scalar tags use
 `{{ path.to.value }}` syntax and may cross ordinary Word run boundaries.
@@ -3173,13 +3189,22 @@ container. Loops require arrays and introduce lexical variables. Conditions
 treat false, null, zero, empty strings, empty arrays, and empty objects as
 false. Other JSON values are true. Grammar 1 pairs structural controls inside
 one physical owner. That owner may be the main body, a table cell, a header, a
-footer, one normal note, or one checked text box. Markers do not pair across
+footer, one normal note, or one checked text box. Checked text boxes are
+precisely the qualified `w:txbxContent` owners admitted by story discovery and
+template compilation across body, header, footer, and note parts, including
+admitted VML, DrawingML, `mc:AlternateContent`, and object carriers. Validated
+alternate Word copies expand to equal typed content while markers pair only
+within one admitted physical owner. Markers do not pair across
 those boundaries. Chart labels stay scalar. Missing paths, malformed markers,
 invalid scalar leaves, invalid numbering references, and crossed container
 boundaries fail without mutation. A header or footer copied with a repeated
-range fails without mutation when one of its paragraphs holds both a scalar tag
-and a field instruction or simple field. A range with no items or a false
-condition may drop the only section break naming a header or footer. The render
+range can render a scalar beside a qualified simple or complex Field in an
+accepted physical owner. The copied Field retains its cache and follows the
+actual bookmark allocation through the shared target-slot rule. Publication
+uses the scoped Field work account and reports a named template error for its
+normalized-work refusal. Other producer errors and formatter callback errors
+keep their established behavior. A range with no items or a false condition
+may drop the only section break naming a header or footer. The render
 still succeeds, and that part, like any header or footer no section names, is
 removed after expansion when it holds template syntax. One row loop may own
 several adjacent template rows. Each iteration retains table banding, grid and merge properties,
@@ -3187,6 +3212,36 @@ and preserved row and cell XML. Repeated list items retain one source numbering
 identity and level, so their sequence continues across iterations.
 A bookmark in a repeated range stays with the first iteration, so references
 from outside the range resolve to it, and later iterations receive fresh names.
+A repeated legacy Text, Checkbox or Dropdown field carries its cached
+value, default, choices and metadata into every copy. The original form
+keeps its qualified owned bookmark name on the first eligible copy, and
+later copies use the actual new bookmark names. Existing duplicate
+bookmark groups keep the same per-iteration grouping. Independent
+nonempty names use the document's existing name allocator, which
+reserves names in admitted outside forms and related parts. Missing
+and empty names stay as imported. Saving and reopening exposes each
+copy at its actual part and ordinal. The existing setter can edit that
+copy independently. Returned render counts still count scalar
+substitutions, and formatter callbacks keep their original locations.
+
+Local ranges in default, first-page and even-page Header and Footer
+parts can repeat a scalar beside an admitted Field in the original
+part. The legacy, versioned and formatter calls keep their existing
+signatures and scalar counts. A loop that emits Fields alone contributes
+zero scalar substitutions. Callbacks retain the original physical
+paragraph location even when they run for successive iterations.
+Saving preserves each Field instruction and cache in the section's
+related part. A classified work refusal from the local copy names that
+physical part. Other errors keep their existing classes.
+
+The existing template routes preserve argument-free PAGE, NUMPAGES,
+DATE and SECTION fields in simple and complex form in Main and admitted
+local Header and Footer ranges. Each retained or repeated field keeps
+its prepared instruction and cached result, including the cached run's
+formatting. An empty iteration removes its selected fields. Copied
+fields do not change the scalar substitution count or trigger field
+evaluation, and formatter callbacks retain their original locations.
+
 A qualified Word hyperlink without a qualified relationship id follows its
 copied local bookmark. With that id present, its Word anchor remains unchanged.
 The rule applies to legacy, grammar1 and formatter rendering, independently of
@@ -3210,12 +3265,39 @@ including a retained leading UTF8 signature. Existing admitted body and related
 table templates agree with qualified owner and namespace readers. Grammar,
 original callback identity, counts/order, atomic errors and binding signatures
 remain unchanged. Correct coordinates grant no new Source authority or work.
+
+An exact current table preview borrows the checked model. Replay retains
+the physical Cell or content-control owner and keeps mandatory cell
+validation, including the minimum empty paragraph. An unchanged original
+Footnote or Endnote still reserves its admitted names and keeps the
+existing installed bytes. Inline controls in Main and related parts
+reserve accepted Form names without changing the outside field or its
+control. Later copy names still follow the existing allocator.
 Native replay borrows byte views from one private scoped-or-unscoped carrier
 without adding a public binding type or changing template methods. Legacy,
 grammar1 and formatter consumers retain the same original physical callback
 identity, namespace closure and staged package publication. Comments and
 glossary entries keep their existing preservation domains rather than gaining
-formatter admission through model preparation.
+formatter admission through model preparation. A nested template loop whose
+inner expansion produces zero selected items succeeds across `render_template`,
+`render_template_versioned` and `render_template_with_formatter` without
+emitting dummy paragraphs or triggering spurious empty-body errors, invoking
+zero formatter callbacks for empty iterations and one callback for a present
+empty scalar while preserving current `w:document` and `w:body` attributes,
+section geometry, table-cell minimum paragraph policy and atomic refusal on
+direct selected `w:sectPr` or callback errors. Adding
+`#[doc(hidden)] pub root_attributes: Option<Vec<u8>>` to `rdocx_oxml::CT_Body`
+is a real Rust source-breaking change for exhaustive downstream `CT_Body` struct
+literals and patterns, which must supply `root_attributes: None` (for synthetic
+or wrapper bodies) or propagate the actual owner record.
+
+Rust template callers carrying validated model work use
+`ScopedWordOperation::with_template_word_inputs_with_body_work`.
+Its `TemplateBodyInput` moves the owned account alongside the borrowed JSON
+root. The operation's `body_capture_work()` returns a handle to that same
+account for the duration of a writer call. A checked table fragment read accepts
+that handle through `CT_Tbl::from_xml_fragment_checked_with_work`.
+The ordinary checked table reader still owns its source admission.
 
 `Document::render_template_versioned(&Value, u32)` admits only grammar 1.
 `Document::render_template` keeps the legacy grammar.
@@ -3228,14 +3310,54 @@ allocation provenance. Internal Source and edit coordinates stay unchanged.
 Checked missing correspondence refuses before publication. Projection collects
 once before callbacks, and each delivery uses the map without rescanning XML.
 The metadata view grants no Source authority or additional Field work. Callback
-text and run properties are validated before commit. Chart text and unqualified raw text
-boxes have no original paragraph location, so formatter mode refuses those
+text and run properties are validated before commit. Checked text-box scalars
+across body, header, footer, and note parts supply their original `TextBox`
+paragraph location once per logical occurrence, without duplicating callbacks
+across paired alternate copies. When a formatted paragraph returns to its
+original text box, its opening keeps authored declarations and omits temporary
+standalone declarations already supplied by that physical text box and its
+ancestors. Each alternate copy uses the bindings in scope at its own paragraph.
+Chart text and unqualified raw text boxes have no original paragraph location, so formatter mode refuses those
 active scalars before any callback. Built-in chart and raw text-box
 substitution remains available without the formatter. The existing Python
 `render_template` method takes optional `grammar_version`. `None` keeps the
 legacy grammar and `1` selects grammar 1. Other versions and malformed values
 refuse without publishing. Python has no formatter callback. WASM and CLI gain
 no template surface.
+
+A normal footnote or endnote copy evaluates in the bound lexical scope of its
+actual source reference. Only deeper unexpanded loop variables are deferred.
+A retained original uses its own closest original reference, comparing
+lexical loop depth and then complete physical source order. An outside
+reference supplies root scope, where an ordinary missing path still refuses.
+Each copy derives deferral from the references in its own import. When
+several references within one import reach
+the same note, the reference requiring the fewest remaining loop bindings
+wins. Ties follow the earliest complete physical reference route. Transitive
+resolution never repeats an actual note identity along a selected route, so
+static cycles terminate. Original and unreferenced intermediate notes remain
+in the package. Their emitted scalars remain in the occurrence count and
+formatter order, including empty text for deferred values. Available root
+properties still evaluate with the ordinary rules, and a missing path in an
+active copy still refuses before publication. Successful renders can change
+from root values to values selected for each copy.
+
+Comments copied with a template range retain their original text and template
+tag spelling. A normal note reached through a copied comment resolves through
+its actual importing comment anchor. The comment itself supplies no formatter
+callback. Copied normal notes use the existing physical original paragraph
+location. Expanded owner and location correspondence is checked before the
+first callback, including when a later Footer contains the invalid location.
+
+An empty inner iteration contributes no visible block or formatter
+callback. Actual normal notes allocated earlier by its outer import
+remain in the package and contribute their emitted scalar occurrences.
+A copied Header or Footer selected again inside a nested range keeps
+its own template root and actual remapped references. Formatter
+locations resolve to the original paragraph. Reopened sections and
+references identify the actual generated related parts. When every
+inner iteration is empty, retain the final section and any actual note
+allocations already reached by the outer imports.
 
 Native Word callers can also inspect content controls through
 `Document::content_controls` and the tag or alias lookup methods.
@@ -3592,6 +3714,24 @@ formatting, textual whitespace, fields, comments, and any public
 `ComparisonStoryKind`. The non-exhaustive story enum names the main, header,
 footer, comment, text-box, footnote, and endnote categories. The comparison
 surface covers relationship-resolved stories, fields, and nested text boxes.
+Supported direct run-property deltas inside hyperlinks, bookmarks, inline
+content controls and cached Field results emit actual `RunPropertyChange`
+revisions in `Run`, `Word` and `Character` modes with no formatting-only
+diagnostic when the delta is wholly supported. Unsupported or opaque-only
+deltas retain their original source and existing residual diagnostics,
+top-level `ignore_formatting` continues to suppress ordinary and protected
+non-Field formatting revisions while cached Field results keep their forced
+inner formatting policy, and public Rust, Python and CLI signatures remain
+unchanged.
+Equivalent split runs inside inline content controls, Complex and Simple Field
+results, VML textboxes and DrawingML textboxes compare with zero revisions and
+byte-identical original owner XML across `Run`, `Word` and `Character`
+granularities, while real text edits, direct/effective style mismatches,
+distinct empty-`rPr` shapes and opaque metadata continue to produce revisions
+or retain existing refusals under independent destination guards.
+Ignoring whitespace removes the characters from the comparison. A whitespace-only
+run retains its formatting and source attributes. Equal adjacent text with the same
+format can coalesce. Explicit empty text, tabs, breaks and raw boundaries remain distinct.
 
 Drawing identity and relationship normalization used by comparison signatures is analysis-only. A drawing sharing a complex Field boundary retains its physical source model and owner graph for both mandatory checked reads. Native, Python and CLI public signatures, granularities, ignore policies, actual revision listing/resolution and atomic errors remain unchanged. Successful signature correlation alone does not prove later publication or both saved/reopened destinations. Analysis identifiers never replace authored source identities.
 Supported paragraph insertion, deletion, merge and split inside a retained
@@ -3963,7 +4103,10 @@ paths. The existing methods keep their accepted default. Python `to_pdf`,
 `revision_view` of `"accepted"` or `"tracked"`, with `"accepted"` as the
 default. Any other value raises `ValueError`. CLI `convert` for PDF and image
 formats and `render` take `--revision-view accepted` or
-`--revision-view tracked`, with `accepted` as the default. An unknown value is
+`--revision-view tracked`, with `accepted` retained as the default for
+backwards compatibility (`Q-S962-09`) while `--revision-view tracked` enables
+both tracked-change markup and Word-style comment balloons when active comments
+are present. An unknown value is
 a usage error. Python `to_pdf`, `render_page_to_png`, `render_all_pages` and
 `render_pages`, including their diagnostic counterparts, accept keyword-only
 `revision_style="plain"` or `"legal"`. SVG selected through `render_pages`
@@ -4648,18 +4791,16 @@ flag, system codec, subprocess, or binary asset.
 Python package signatures are unchanged. Debug `_inventory_work` and
 `_commit_work` exist only on debug builds and are not stable exports.
 
-Both `v0.17.0` (the exact seven-package Word Rust family, `rdocx` Python
-distribution, `rdocx-wasm` and inherited support carriers) and `rpptx-v0.15.0`
-(the exact fifteen-package shared OOXML and PowerPoint family plus `rpptx-py`
-and its Python distribution) are already published at reviewed main
-`eb980e94c`. Workspace manifests remain at `0.17.0` and `0.15.0` during S96.1
-because `F-X321` (the `0.18.0` stable and `0.16.0` incubating version bump) is
-carried to S96.2, and `F-X321` must land before any `/release`. The separate
-unpublished `rpptx-wasm` npm carrier remains `0.12.1`. Word's current
-dependency pins require shared `0.15.0`, so the shared family precedes Word
-publication. Preparation is local metadata and artifact verification, without
-registry publication or tag authority. Earlier unified `v0.16.4` and
-`rpptx-v0.14.4` releases remain immutable at reviewed main
+The exact seven-package Word Rust family, `rdocx` Python distribution,
+`rdocx-wasm` and inherited support carriers are prepared at `0.18.0`. The
+exact fifteen-package shared OOXML and PowerPoint family plus `rpptx-py`
+and its Python distribution are prepared at `0.16.0`. The separate
+unpublished `rpptx-wasm` npm carrier remains at `0.12.1`. Word's current
+dependency pins and OPC API calls require shared `0.16.0`, so the shared
+family precedes Word publication. Preparation covers local metadata and
+artifact verification, without registry publication or tag authority. The previous `v0.17.0` and `rpptx-v0.15.0` releases
+remain immutable at reviewed main `eb980e94c`. Earlier unified `v0.16.4`
+and `rpptx-v0.14.4` releases remain immutable at reviewed main
 `24af95d3d94c25e95f61a75e7e21f18fa95b6363`.
 
 The existing release workflow consumes authenticated native compatibility and
@@ -5306,6 +5447,92 @@ ordered report payload.
 
 ## Python Word document operations
 
+The checked binding text and body operations retain their existing direct,
+local and staged publication routes. A general run edit reaches one Native
+saved-package comparison before successful publication. Other routes keep
+their existing comparison schedule. Current owner facts are refreshed from
+the qualified Native source or the complete binding inventory before the
+actual edit is installed. Held owners follow their existing revision and
+first-invalidation rules. Fresh owners and reopened documents observe
+what the installed package publishes.
+
+Direct `Paragraph.add_run` can retain a saved paragraph's Word revision
+attributes and Word 2010 paragraph and text IDs. The local path checks the
+exact opened main part and physical paragraph slot. It accepts the
+canonical attributes on the paragraph and its direct runs, then preserves
+their serialized values. Recognized proofing and last-rendered page-break
+markers keep their positions, as do the writer's retained sources for
+modeled paragraph borders. Successful append rotates the paragraph
+content and run scopes while keeping the paragraph and its properties live.
+The checked owner roster also renews unrelated scopes that ordinary append
+retires, including text-box owners. Foreign attributes, wrapped runs and
+incomplete owner rosters use ordinary publication.
+
+A qualified direct Body text edit runs the ordinary paragraph setter and
+publishes the resulting zero or one run. The paragraph owner and
+properties remain current. Its content and old runs retire, and the
+physical owner indexes follow the selected run range. The selected Body
+piece has no Field or text-box ownership. The complete owner inventory
+lets the binding renew any unrelated hyperlink and text-box scopes that
+ordinary publication retires. A setter that lifts an anchor out of
+retained property XML uses ordinary publication.
+
+For a saved cell with one direct paragraph, an edit that produces the
+same cell model reuses its current physical story identity. The binding
+renews the cell content and descendant scopes in the same order as the
+local table path and keeps unrelated scopes live. A changed model uses
+the existing table or document publication.
+
+When ordinary owner publication aligns a cached prefix or suffix with
+current Body slots, owner qualification uses that alignment directly.
+The original owner eligibility and fresh Field and other private
+owner reads still decide which pieces can be retained.
+Run text, table grid, paragraph XML replacement, paragraph append and
+staged single-child removal can carry a successful inventory for the
+same immutable Body block under exactly the same ordered Body context.
+The prior read and current edit both require the ordinary writer
+context. Link inventories still use the relationship-sensitive path.
+Routes are placed in the current Body and related story order.
+
+An ordinary save comparison prepares its right operand before the
+binding checks publication. A successful revision commit installs that
+exact candidate and may retain its checked package for the next comparison.
+A rejected revision or same-output edit keeps the current input and its
+prior result. Mutable access or independent installation retires the result.
+A direct Body `Run.text` or `Paragraph.replace_xml` setter lookup can
+borrow the successful canonical Main writer image when its exact model,
+opening and namespace context still match. It still enumerates current
+related parts and refreshes the physical owner and story fingerprint.
+Rich replacement keeps its own selected paragraph read and `ElementXml`
+revision publication.
+A direct Body footnote anchor can pass its exact Main locator output
+to the staged Native run-boundary read. The binding still validates
+the reference owner, and installs the note and updated revision only
+after preparation succeeds.
+
+For qualified warm direct-body edits, `PyDocument` publishes owner
+scopes, indexes and cached block or part pieces in place rather than
+rebuilding the full inventory on every call. Direct `Run.text` rebinds
+only unselected non-preserved roots and the snapshot scope while
+updating the parent paragraph read fact and block piece in place. Warm
+`Paragraph.replace_xml` retires and reborns the paragraph content,
+properties, runs and unselected non-preserved roots in exact
+`ElementXml` order while updating the block piece, and any fallback to
+full native replacement refreshes the live Body owner fingerprint first.
+Empty `Table.add_row` computes exact `<w:tc>` fingerprints and `<w:tcPr>`
+offsets for the appended row, shifts later `TableCell` story indexes
+including nested tables, splices the new cell and empty paragraph
+owners, updates `cell_paragraphs` and extends the table block piece.
+Warm locally removable `Document.remove_content` uses `BodySplicePlan`
+and `commit_body_splice`, draining any tail body hyperlinks owned by
+the removed paragraph and decrementing later body hyperlink ordinals.
+Warm direct `Document.add_footnote` inserts the new reference run and
+footnote paragraph plus its runs in exact `ParagraphAppend` scope order
+and splices the new `<w:footnote>` fragment into the cached footnotes
+part piece without re-parsing `word/footnotes.xml`. Debug builds check
+every in-place publication against the full inventory rebuild, and any
+unqualified shape falls back to full `prepare_word_revision`.
+
 The direct Body handle used by `Paragraph.replace_text` resolves the current
 physical occurrence under the binding's mutable document borrow. It may move
 the resulting main writer bytes into the detached candidate, whose independent
@@ -5394,9 +5621,15 @@ Document.remove_footnote(id) and remove_endnote(id) use current checked native
 removal, independent of retired note handles. Non-bool signed32 ids are admitted
 before publication. Missing or reserved ids retain native refusal behavior.
 Public Word signatures are unchanged. Direct body XML and plain body splices
-are hidden native providers. `None` from a direct reader means the slot is
-absent or the child has the wrong kind. An invalid run or cell path inside a
-present table or paragraph is an error and does not fall back to success.
+are hidden native providers. A direct paragraph read uses an authenticated
+original opening when the paragraph bears source namespace declarations.
+Without such an opening, a paragraph containing an equation uses the complete
+story writer. Other direct paragraphs, including section breaks, use the
+standalone writer. A reordered root namespace declaration does not change the
+retained child XML. `None` from a direct reader means the slot is absent, the
+child has the wrong kind, or the paragraph requires the complete story writer.
+An invalid run or cell path inside a present table or paragraph is an error
+and does not fall back to success.
 Debug-only `_word_whole_body_work`, `_word_splice_work` and `_word_piece_work` reset on read and
 are not stable or release exports. Debug-only `_staging_work` returns parsed bytes, scanned bytes, canonicalized bytes, ZIP bytes written, serialized children and children read. Debug-only `_reopen_work` returns ZIP writes, main parses and identifier input bytes. Both reset on read and are not stable or release exports. Python `body_locations` resolves checked body slots for `pop_content`, `insert_content`, `clone_content`, `move_content` and `insert_document`. The body arm of `TableLocation::native` is the other consumer. An end index resolves the body story and then refuses before an edit when the caller cannot remove that boundary. Debug-only `_main_body_block_scans` is cumulative and does not reset on read. It counts actual address-scan attempts and whole-fallback children, including failed attempts. It is not a stable or release export. Frame scans, whole serialization, hashes, copies and other validation remain separate costs. The counter is not a constant-time claim for the public call. Python has no `PackageReadLimits` parameter. Native read limits stay on the Rust reopen. `Document.set_story_text` is the existing Python path that reopens a changed story part. `_word_piece_work` counts actual piece read attempts. Metadata traversal, native index preparation and serialization are separate work. The splice visit count includes each ordinary owner,
 plan, prepare, commit, index and projection record on the qualified path.
@@ -5618,11 +5851,27 @@ Scoped companion work carries the same actual operation and lineage through
 production and publication. Genuine original Source is required for its
 Source branch, while actual ordinary None retains its separate caller mode.
 A forced missing source is not evidence for a public None ingress. Native
-`Document::insert_document`, `append` and `append_with_break` use selected
-companion closure with their existing infallible signatures and staged panic
-boundaries. Selected modern comment metadata is unsupported in these Native
-caller modes, while General, Python and rich admission remains separate.
-General import, Python insert_document and rich merge preserve selected modern
+`Document::insert_document`, `Document::append` and `Document::append_with_break`
+keep their exact infallible signatures and staged panic boundaries (`document
+insertion preflight failed`, `document append preflight failed` and `document
+append-with-break preflight failed`) while routing nonempty content through the
+shared selected-body companion closure. On any refusal, the source document and
+live destination package, model, identifiers and layout state remain unchanged,
+and `append_with_break` leaks no section break. `insert_document` preserves
+source-effective body defaults, renames conflicting same-ID styles, clamps
+out-of-range indices and treats an empty source as a no-op. `append` and
+`append_with_break` preserve their mandatory dependency-bundle and style-graph
+validation prefix ahead of companion work, apply destination-wins same-ID style
+merging, allocate distinct list instances, prune unused numbering on nonempty
+sources and retain their existing empty-source handling (including adding the
+requested break on empty `append_with_break`). Native caller modes accept
+supported imported comment thread cardinalities (`[0,0,0]`, `[0,0,1]`, `[1,1,0]`,
+`[1,1,1]`) when proved against the complete selected physical source union and
+intentionally refuse selected modern comment metadata (`commentsIds` and
+`commentsExtensible`) or opaque comment root payload. General `import_fragment`,
+Python `Document.insert_document` and rich merge retain their separate strict
+cardinality and modern-comment policies.
+General import, Python `insert_document` and rich merge preserve selected modern
 comment rows using the same actual comment, paragraph and durable maps. They
 resolve implicit modern parts through the physical main owner, including
 relocated targets. Legacy absence remains absence. Incomplete or ambiguous
@@ -5844,8 +6093,25 @@ gap between text cores closes their spans before its bytes and opens new spans
 after them. Whitespace inside one text core or code span retains its existing
 content and formatting. Native Markdown import recognizes only these exact paired inline forms under its container and failure-priority rules. It also reads exact lowercase inline `<br>` in headings and body or chart table cells, outside image alternate text, as a native line break. Other raw spellings, body paragraphs, chart titles and block HTML retain their existing diagnostics. Original budgets, source ranges, paired-tag stack and cut priority, image handling and template atomicity still apply. A heading keeps a `#` run it ends
 with, and a list item drops a page break it starts with, so it stays a list
-item. Dollar math, bare autolinks, definition lists and superscript are
-outside the target dialect.
+item. Supported run-owned ruby annotations are written in literal reading
+notation as base text followed by one ASCII space and parenthesized annotation
+text, `BASE (READING)`. Empty emitted annotation omits the space and
+parentheses, empty emitted base with nonempty annotation writes `(READING)`
+without a leading space, both empty emit nothing, and annotation whitespace is
+not trimmed by ruby projection before existing container normalization. Ruby
+base and annotation runs preserve inherited outer marks and explicit child
+overrides, with delimiters inheriting the containing run marks and obeying the
+existing nonempty-gap, flanking and escaping rules. Physical code-run
+boundaries, outer code spans, entity reference lookahead and hyperlink
+containment observe the same emitted reading form without generating raw ruby
+HTML or reviving superseded cached ruby text. Admitted fields inside ruby or
+ruby inside field results share the current field-display preparation and
+effective semantic fallback policy. Preformatted and quoted preformatted
+paragraphs write raw ruby reading text before fencing while preserving existing
+raw block source kinds and unrelated no-ruby field visibility. Unsupported raw
+ruby subtrees, plain text extraction, HTML ruby representation and layout
+geometry remain outside this Markdown projection. Dollar math, bare autolinks,
+definition lists and superscript are outside the target dialect.
 
 The ordinary Rust-only `rdocx_html::ChartTable` owns optional title, category
 strings and named numeric series. `rows` returns an empty-corner header and rows
@@ -6184,6 +6450,24 @@ cache edits before rebuilding the model, preserving retained opaque namespace
 owners through save. The detached checked-field source-pair route remains the
 public mechanism for arbitrary cache authoring through paragraph replacement.
 
+A scoped final request checks its conservative source, registered reader and
+live body slot even with an empty generic target slice. It then writes under
+the supplied current frame and ancestor bindings. A generic target carries
+the frame and ancestor loans from its issuing call and requires both. Each
+paragraph request independently matches the paragraph visited by the writer.
+
+The Native Rust story paragraph snapshot returns standalone paragraph XML.
+Its selected root carries the namespace inputs needed to read retained
+descendants in their original scope during a subsequent paragraph edit.
+
+Rust callers can borrow the conservative output from a paragraph publication
+session. A singular session with empty declarations transfers that buffer to
+its caller. A grouped session borrows the installed body item, its paragraph
+records and the continuing Body account. Its matching finish emits the whole
+item using the Word work already retained by the session. The two session
+modes reject a finish for the other mode. Scoped methods return their actual
+operation-produced Source and require the successful reader for that model.
+
 The native doc-hidden CT_Document.body_item_xml_with_ancestor_declarations
 method coordinates exact current-source field-cache publication across actual
 table, cell and control namespace ancestors. It adds no Python or WASM method.
@@ -6349,3 +6633,198 @@ The shared unpublished binding support allocator exposes concrete Global, Local 
 The private debug transaction provenance map reports actual ScopeGeneration creations as allphase.scope_generation_allocations and their actual non-document-entry owner-successor subset as allphase.scope_owner_successor_allocations. Each row records calls and exact value payload bytes, excluding Arc headers and allocator overhead. The subset excludes retired index zero, regardless of scope kind. Existing six-slot staging and eight-slot splice units are unchanged. Shipping builds carry neither diagnostic.
 
 Debug transaction output rows allphase.modeled_namespace_scope_copies count actual deep vector copies and the UTF8 name/URI payload bytes copied, excluding allocator/container overhead. They follow the existing staging reference pause and introduce no pause. It is a diagnostic only. The former allphase.word_piece_model_clones row is retired, because a body piece now holds its current slot and copies no block model. Modeled owner scanning shares immutable namespace vectors without skipping attributes, declarations or any parser/source/resource check. No stable Python export or stub changes.
+
+The Word facade exposes `HeaderFooterBuilder` alongside `Document::set_header_paragraphs`, `set_first_page_header_paragraphs`, `set_footer_paragraphs` and `set_first_page_footer_paragraphs` for multi-run and field-bearing headers and footers, `Paragraph::add_bookmark_start`, `add_bookmark_end`, `add_field_char_begin`, `add_field_instr`, `add_field_char_separate` and `add_field_char_end` for low-level bookmark and complex-field construction, `Paragraph::border_left`, `border_left_with_space`, `set_border_left` and `set_border_left_with_space` preserving sibling border edges, `Paragraph::section_landscape_with_size` and `set_section_landscape_with_size` alongside US Letter `section_landscape`, `Document::set_doc_defaults_font` and `set_doc_defaults_spacing` for `styles.xml` `docDefaults`, an opt-in `Document::ensure_hyperlink_style` helper, and a `set_style` hint when `Document::add_style` rejects an existing style ID.
+
+## CLI and Python thumbnail grid surfaces
+
+`rdocx thumbnail <FILE> [--grid COLSxROWS] [--dpi DPI] [--pages RANGE] [-o OUTPUT]`
+and `rdocx render --grid COLSxROWS` render Word documents into one or more
+labelled PNG contact sheets using deterministic bundled fonts by default. The
+Python binding exposes `Document.render_thumbnail_grid(cols=3, rows=3, dpi=150.0, *, pages=None, fonts=None, font_dir=None, font_dirs=None, system_fonts=False, revision_view="accepted", revision_style="plain") -> list[bytes]`
+with matching typing stubs in `_rdocx.pyi`.
+
+## Word ruby model and export policy
+
+`RunContent` includes the exhaustive `Ruby(CT_Ruby)` variant, `CT_P` no longer
+carries a `rubies` side vector, `CT_Ruby` removes `base_start`, `base_end` and
+`base_range` in favor of private copy-on-write state accessed via `properties`,
+`ruby_text`, `base_runs`, `properties_mut`, `ruby_text_mut`, `base_runs_mut`
+and doc-hidden `raw_xml` and `raw_xml_mut`, and `CT_RubyPr.hps_raise` changes
+from `Option<HalfPoint>` to signed `Option<i64>`. Existing `Paragraph::add_ruby`,
+`rubies`, `ruby`, `ruby_mut` and `ParagraphRef::rubies` and `ruby` keep their
+signatures over direct physical run-owned ruby items.
+
+Descriptive base coordinates and editing expose `RubyPosition { run_path, content_index }`,
+`Paragraph::ruby_position`, `ParagraphRef::ruby_position`,
+`RunRef::ruby_base_run`, `Run::ruby_base_run_mut`,
+`Paragraph::split_ruby_base_run` and `RunItemRef::Ruby { content_index, ruby }`.
+Contextual ruby property updates and field-cached ruby authoring expose
+`Document::set_ruby_properties`, doc-hidden `Field::set_cached_ruby_properties`,
+`Document::insert_field_with_cached_runs` and doc-hidden
+`rdocx_layout::engine::complete_ruby_properties`. HTML export emits semantic
+`<ruby>` with escaped base runs and `<rt>` annotation runs preserving child
+formatting. Markdown, RTF, ODT, EPUB and ordinary text extraction remain
+base-only in reading order, leaving CommonMark `BASE (ANNOTATION)` notation to
+F-X345. Python, WASM and CLI expose no new ruby classes or methods and
+delegate through the updated native facade.
+
+The doc-hidden Rust reader `CT_Document::from_xml_with_paragraph_source_roots`
+accepts XML, the optional section-reference order observer, and the optional
+existing Body work account. All four operand combinations run the same parser
+once. A successful parse returns the installed document and its fallible
+paragraph-root observations. A refused account or malformed source returns
+the parser error. Python, CLI, and WASM retain their existing entry points.
+
+### Word namespace publication APIs
+
+The Rust API in `rdocx_oxml::document` adds 59 inherent methods. The public
+types introduced for these calls are `ParagraphPublicationTarget`,
+`ParagraphRootPublication`, `ParagraphSourceRoot`,
+`WordNamespacePublicationTarget`, `WordNamespacePublicationBytes`,
+`ParagraphNamespaceTransform`, `WordNamespacePublicationPart`,
+`NamespaceDocumentRead`, `NamespaceReadBodyItem`, `ParagraphCowGroup`,
+`ParagraphCowEdit` and `NamespaceEditedParagraph`. The immutable part
+and the owned body item also implement `Clone`.
+
+| Receiver | Added methods |
+| --- | --- |
+| `CT_Document` | `begin_paragraph_root_publication`, `from_xml_with_paragraph_source_roots`, `begin_body_item_namespace_publication` |
+| `ParagraphRootPublication` | `conservative_xml`, `finish`, `finish_with_namespace_declarations` |
+| `ScopedWordOperation` | `source_model_paragraph_with_root_declarations`, `source_model_paragraph_from_read_with_root_declarations`, `source_document_with_paragraph_source_roots`, `source_document_with_read_identity_and_paragraph_source_roots`, `source_model_body_item_from_read_with_namespace_declarations`, `compose_sources_with_namespace_publication`, `finish_source_with_namespace_publication` |
+| `ParagraphSourceRoot` | `locate` |
+| `WordNamespacePublicationBytes` | `untracked`, `as_bytes`, `into_bytes`, `append_pieces`, `append`, `replace_range`, `close_namespaces`, `append_source_range`, `freeze`, `read_document`, `declare_w14_on_root` |
+| `ParagraphNamespaceTransform` | `from_fragment`, `replace_prepared_occurrences`, `finish` |
+| `WordNamespacePublicationPart` | `part`, `into_part`, `copy_range`, `finish`, `read_document` |
+| `NamespaceDocumentRead` | `document`, `pop_body_item`, `into_document` |
+| `NamespaceReadBodyItem` | `untracked`, `as_item`, `into_installed` |
+| `ParagraphCowGroup` | `copy_for_staging`, `edit`, `begin_publication` |
+| `ParagraphCowEdit` | `paragraph`, `untracked_paragraph_mut`, `set_alignment_value`, `replace_accepted_run`, `remove_accepted_run`, `insert_bookmark_start`, `insert_bookmark_end` |
+| `NamespaceEditedParagraph` | `read`, `paragraph`, `untracked_paragraph_mut`, `runs_mut`, `replace_content_preserving_properties`, `set_alignment_value`, `borders_mut`, `replace_tabs`, `finish_with_own`, `finish_document` |
+
+The scoped read-backed emitter returns the actual owned Word source, borrowed
+paragraph envelopes and current-owner targets with their output ranges. An
+explicit generic plan borrows its target and declaration slice for the call.
+Creating or using a plan retains the operation's existing Field and Body work
+accounts. The model, reader source and declaration borrows have independent
+lifetimes. The ordinary grouped writer lends its first output until the
+session is consumed.
+
+### Raw XML capture with deferred namespace metadata
+
+The hidden Rust helper `oxml_core::raw_xml::capture_element_with_deferred_source_ranges` takes the live reader, its actual start event, the original input and the physical opening range. The outer result carries the original XML read and byte writer errors. A successful capture returns the original bytes and an inner I/O result for copy ranges. An unsupported transport returns an absent range transcript. An allocation refusal while recording ranges remains pending for the consuming namespace reader. That reader selects the refusal only for a retained typed result after its original parse succeeds. A declined typed control keeps its original raw fallback.
+
+The existing module re-export also exposes this function as `rdocx_oxml::raw_xml::capture_element_with_deferred_source_ranges`. Both Rust paths name the same additive core function. The original core plain and mapped capture signatures remain available. No language binding exposes a new operation.
+
+The combined scoped reader returns the current physical document, its read
+identity and a separate result for namespace roots from that same parse.
+It issues the identity after the mandatory reader succeeds. Optional capture
+or retention failure leaves that identity current and returns its error in
+the third tuple member. Model-only, identity-only and roots-only consumers
+retain their existing entry points.
+
+Mutable native Rust paragraph handles now implement Drop. The handler
+returns the eligible control group after the last descendant loan. Existing
+Rust clients that borrow the parent document again must end the paragraph
+handle's scope or call drop first. This applies to an Option holding the
+handle and to detached constructors. The lower ParagraphCowGroup implements
+fallible copy_for_staging. Its edit and publication methods check distinct
+birth and current owners. An explicitly observed scoped reader retains a Weak
+per otherwise unrepresented body slot so empty-row publication can verify
+the same physical receiver.
+
+The checked paragraph operations distinguish failed edits, pure boundary
+splits and a revision refresh that commits bytes.
+
+The native rich paragraph callback uses an owned NamespaceEditedParagraph.
+Its reader returns the original paragraph and records each retained property
+child's physical occurrence plus the interval the closure writer inserted.
+The two finish methods return the writer's bytes and a separate optional
+metadata result. For each inserted declaration the final writer checks the
+actual parent binding. Original local declarations survive an identical
+binding on the parent. The runs loan preserves disjoint paragraph properties.
+The unchecked paragraph loan retires the occurrence records. The alignment,
+border and tab methods retain or transfer the original property occurrences
+at the successful mutation. Content replacement moves the original paragraph
+properties with their records. These additions are hidden Rust APIs.
+
+### Lower Rust bookmark and scoped publication calls
+
+The doc-hidden Native `body_item_owners_in` takes an optional
+`BodyItemCalculationFacts` and performs the ordinary standalone Body
+writer and owner checks. The Lower `write_xml_with_body_calculations`
+selects canonical Source, standalone publication, complete document or
+complete document with paired Body spans. It validates each mode's actual
+item and ancestor inputs. `from_xml_with_tab_position_facts` reads the
+actual document and returns the reached numeric facts only on a successful
+read. These are Rust composition interfaces. The public Python methods
+and stubs continue to use the existing checked operations.
+
+The ordinary Python constructor and independent Native reference use
+`validate_open_document_stories` before initializing binding owners
+and indexes. Related story snapshots and ordered paragraph reads precede
+the clean Main model checks or the original Main snapshot and reads.
+The existing Python error conversion governs both routes.
+
+The ordinary Lower Rust preservation interfaces connect the actual
+opening model and `OpenedBodyLexicals` to the current Body writer,
+placements, retained setter and Note splice. `NamespacePartitionChild`
+ties namespace frame reading and copied or rebuilt receipts to the
+actual child type. `RebuiltOrdinaryChildRead::into_rebuilt_installed`
+pairs the actual received item with its completed read and records the
+installed owner at the current slot. The checked rebuilt partition
+verifies those retained children before binding the live parsed model and
+selected output. `PreparedOrdinaryRebuiltEdits::apply` requires
+those same allocations and exclusive access before the retained Boolean
+correction. These Lower interfaces are available in ordinary release
+builds.
+
+The Native debug reference API exports `BodyReferenceOperation` and
+`BodyReferenceOutcome` with `body_reference_composition`, the old
+`begin_native_work_observation` and `end_native_work_observation`
+window, and the separate `begin_body_kernel_work_observation` and
+`end_body_kernel_work_observation` window. Lower debug exposes its
+independent kernel begin and end plus
+`replace_body_agreement_observation_paused`. The scoped Native guard
+restores the prior Lower agreement state on exit. The external Rust
+client exercises the five Native functions, two Native enums and three
+Lower debug functions. Release API verification checks their absence.
+
+The hidden Rust function `bookmark_reference_instruction_target` returns the
+original byte range and decoded bookmark name. `bookmark_reference_edits`
+returns the names in occurrence order and the edits to their physical XML.
+On scoped producer methods ending in `with_work_outcome`, an outer error
+reports the ordinary failure, including registry refusal. An inner error
+reports the normalized Field work refusal. A successful note read with
+producer metadata returns the parsed notes and a separate result for that
+metadata. A copied Header paragraph can render a scalar beside a direct simple REF
+when the original grammar read qualified that Field and the copied Source
+carries its paid Field extent. The same physical receipt governs the guard for
+the versioned, legacy and formatter routes. An otherwise unsupported Field
+at the copied paragraph's guard retains the existing refusal and rollback.
+The Native template path carries a normalized Field work refusal
+from the producer that actually reaches it. The render entry reports
+`invalid template: a rendered field needs more work than the template admitted`
+for that cause. Formatter errors and ordinary parser or writer failures keep
+their own payloads. Deferred note metadata errors surface only after the
+existing checks at successful completion, before live publication. The same
+Native rules apply through the existing Python template methods.
+
+`compose_sources_with_retained_note_fields` can issue scoped output proof
+when its actual copy completes. `rewrite_reference_source` consumes the
+current Source and applies the shared bookmark recipe and the caller's
+separate physical edits. `enter_template_story` selects which original
+part's Field credit is eligible for a later reservation. The existing
+ordinary Rust calls retain their single error result. The added outcomes
+and proof stay in the lower Rust surface.
+
+### Python binding piece boundary and private qualification isolation
+
+Ordinary shipping `rdocx` Python wheels expose no private memory policy
+selectors, endpoint queries or diagnostic clone/reopen bridges. In `PyParagraph`
+text updates, `ParagraphLocation::Related` handles dispatch once through the
+checked `edit_story_paragraph` continuation rather than the plain-cell fast
+path. When `WordPieces` is omitted in private qualification builds, `PyDocument`
+rebuilds owner inventories on demand with identical owner routes, revision
+scopes, error order and saved package bytes while retaining `BindingPieces` in
+ordinary releases avoids full-inventory rebuild RSS overhead across warm edits.

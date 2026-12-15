@@ -1,0 +1,30 @@
+# F-X286, all, pass 2
+
+**Reviewed**: working-tree diff against `b8f3037ea98dfb24aef310ab9a685a4bf4931cc4` (5 files changed, 175 insertions, 11 deletions across `.claude/plans/F-X286-design.md` and `docs/hld/{03-architecture,04-opc-and-packaging,10-bindings-spec,12-testing-strategy}.md`), plus closure audit of every Pass 1 finding (D1, D2, D3, N1, N2), live wheel verification of shadowed `r` namespace refusal, receipt digest and median checks under `/private/tmp/s962-f286-final/`, tracker state in `docs/sprints/{CURRENT_SPRINT,BACKLOG}.md` and `.claude/scratch/S96.2-run.json`, and repository hygiene
+**Verdict**: 1 defects, 0 smells, 0 nitpicks
+
+## Defects
+
+### D2, `F-X286` remains `pending` in `CURRENT_SPRINT.md` and `BACKLOG.md` while `.claude/scratch/S96.2-run.json` marks it `running`
+`docs/sprints/CURRENT_SPRINT.md:43`, `docs/sprints/BACKLOG.md:868`, `docs/sprints/BACKLOG.md:43-44`, `.claude/scratch/S96.2-run.json:3-8`, `.claude/commands/microscope.md:160`, `.claude/commands/complete-feature.md:17`
+
+Pass 1 D2 required keeping `.claude/plans/F-X286-design.md:3` at `approved`, reconciling active top-level readiness prose, and setting `F-X286` to `in-progress` during remediation and re-review. Three parts of D2 are now closed: `.claude/plans/F-X286-design.md:3` is back at `**Status**: approved`, active readiness paragraphs at `.claude/plans/F-X286-design.md:8-11, 62-64, 138-140, 144` are reconciled, and `.claude/scratch/S96.2-run.json:3-8` sets `F-X286` to `"state": "running"` with `"owner": "gemini"`.
+
+However, the live delivery trackers were left unmodified: `docs/sprints/CURRENT_SPRINT.md:43` still records `| F-X286 | Qualify and reduce memory footprint and retained history | L | pending | - |` and `docs/sprints/BACKLOG.md:868` still records `| F-X286 | Qualify and reduce memory footprint and retained history | S96.2 | L | pending |` (with AUTOGEN counts at `docs/sprints/BACKLOG.md:43-44` unchanged at 8 in-progress and 8 / 57 pending). Under `.claude/commands/microscope.md:160`, reviewing an F-ID that is not `in-progress` is a refused situation, under `.claude/commands/complete-feature.md:17`, step 1 requires `The F-ID is in-progress`, and under `.claude/commands/start-feature.md:52-54`, starting a feature on the canonical sprint branch sets `in-progress` in both `docs/sprints/BACKLOG.md` and `docs/sprints/CURRENT_SPRINT.md` and regenerates the AUTOGEN counts. Set `F-X286` to `in-progress` (owner `gemini`) in `docs/sprints/CURRENT_SPRINT.md:43`, set `in-progress` in `docs/sprints/BACKLOG.md:868`, and update the `AUTOGEN:backlog-summary` counts in `docs/sprints/BACKLOG.md:43-44` before the next microscope pass.
+
+## Smells
+
+None.
+
+## Nitpicks
+
+None.
+
+## Not found
+
+- `correctness` (Pass 1 D1 closure): `/private/tmp/s962-f286-final/fallbacks/six-fallbacks-and-history.json` (`sha256: db62cdce073ff09ac51a9a432e51186cd80317ead3516defeb41ba6742fd7e0a`, matching `.claude/plans/F-X286-design.md:1788`) now records `RdocxError: cannot serialize a modified document with a shadowed \`r\` namespace` on `unsavable_namespace` identically across `Ordinary`, `Normal`, `NativeAll` (`endpoints: 29`) and `PythonAll` (`endpoints: 30`), alongside identical outcomes on all other five fallback cases and identical N/4N history (`6f946f95c2ca11d9b7e69f1995adcf3d4f10d28e3a546b69392e9c518127d187`). Independently verified in memory against both installed wheels (`ordinary-py` and `private-py` under `PythonAll`) that a shadowed `r` namespace document opens cleanly, refuses `add_paragraph` (exercising `unsavable_body_edit` and `compute_unsavable_body_edit` under `UnsavableMemo` omission while preserving existing paragraphs atomically), and refuses modified `save()` with the exact shadowed `r` diagnostic.
+- `contract` (Pass 1 N1 and N2 closure, plus receipt verification): `.claude/plans/F-X286-design.md:1774-1780` and `docs/hld/12-testing-strategy.md:6967-6972` now explicitly distinguish Ordinary saved-archive parity (`prep_sha256` and `forced_sha256` intentionally `null` because ordinary builds exclude the private reopen bridge) from six-mode private prepared-reopen and forced-ZIP-reopen parity. `docs/hld/03-architecture.md:4949-4952` now separates concrete Rust type and field names (`Parsed`, `MainBodyScans`, `MainPartBlocks`, `DocumentIdentifiers::scanned_parts`, `LocalCellSource`, `WordPieces`) from prose descriptions of the other optional caches. Every SHA-256 digest, patch size (`315,238` bytes), forward `git apply --check` against `b8f3037ea`, 13-owner positive and 4 adverse comparator receipts, 14-member wheel archives, calibration medians and Native/Python private lifecycle signed median deltas in `.claude/plans/F-X286-design.md:1741-1829` matched the JSON receipts and on-disk files.
+- `panics`: `git diff -- crates/` is empty and zero Rust or Python source files in the tracked repository changed.
+- `ooxml`: all four updated HLD files match `.claude/plans/F-X286-design.md:105-108` (`03-architecture.md`, `04-opc-and-packaging.md`, `10-bindings-spec.md`, `12-testing-strategy.md`), every referenced Rust symbol exists in `crates/`, and `crates/rdocx-py/src/paragraph.rs:565` retains the `!matches!(&location, ParagraphLocation::Related(_))` guard.
+- `structure`: no new crates, modules, traits, generics, feature flags or tracked source files were added, zero `memory_policy_install`, `_memory_policy_install` or `MemoryPolicy` symbols exist in `crates/` or the ordinary wheel public module, `python3 scripts/prose_check.py` passes with 0 violations, `python3 scripts/sync_agent_skills.py --check` passes with 26 skills in sync, and `python3 -m unittest scripts.test_sprint_workflow` passes.
+- `hygiene` (Pass 1 D3 closure): all 16 stale `.rcgu.o` files in `/private/tmp/s962-f286-final/native-bins/` and the duplicate `/private/tmp/s962-f286-final/private-py-wheel/` directory have been removed, leaving only the referenced evidence set under `/private/tmp/s962-f286-final/` plus the tracked preflight/handoff directories listed in `.claude/scratch/S96.2-cleanup.json`.

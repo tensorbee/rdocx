@@ -2579,17 +2579,40 @@ mod theme_and_embedded_font_tests {
             oracle.render_page_to_png_deterministic(0, 150.0).unwrap()
         );
 
+        // The pinned Linux LibreOffice exporter keeps the embedded part that
+        // its macOS build drops. Set up the absent-family input explicitly.
+        assert!(
+            authored
+                .remove_embedded_font("Corpus Sans", EmbeddedFontKind::Regular)
+                .unwrap()
+                .is_some()
+        );
+        let mut absent_font = corpus_font();
+        absent_font.alternate_name = None;
+        authored.set_font(absent_font).unwrap();
+        authored.set_embed_true_type_fonts(Some(false)).unwrap();
+
+        struct OracleDirectory(std::path::PathBuf);
+        impl Drop for OracleDirectory {
+            fn drop(&mut self) {
+                let _ = std::fs::remove_dir_all(&self.0);
+            }
+        }
+        let nonce = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap()
+            .as_nanos();
         let root = std::env::temp_dir().join(format!(
-            "rdocx-theme-font-oracle-{}-{}",
-            std::process::id(),
-            std::thread::current().name().unwrap_or("test")
+            "rdocx-theme-font-oracle-{}-{nonce}",
+            std::process::id()
         ));
-        let _ = std::fs::remove_dir_all(&root);
-        let output = root.join("output");
-        let profile = root.join("profile");
+        std::fs::create_dir(&root).unwrap();
+        let directory = OracleDirectory(root);
+        let output = directory.0.join("output");
+        let profile = directory.0.join("profile");
         std::fs::create_dir_all(&output).unwrap();
         std::fs::create_dir_all(&profile).unwrap();
-        let source = root.join("source.docx");
+        let source = directory.0.join("source.docx");
         std::fs::write(&source, authored.to_bytes().unwrap()).unwrap();
         let status = std::process::Command::new("soffice")
             .args(["--headless", "--norestore", "--nodefault", "--nologo"])
@@ -2605,14 +2628,50 @@ mod theme_and_embedded_font_tests {
             .status()
             .expect("LibreOffice conversion starts");
         assert!(status.success());
-        let normalized = Document::open(output.join("source.docx")).unwrap();
+        let round_trip = std::fs::read(output.join("source.docx")).unwrap();
+        let package = OpcPackage::from_reader(std::io::Cursor::new(&round_trip)).unwrap();
+        assert!(package.get_part("/word/fonts/font1.odttf").is_none());
+        let table = std::str::from_utf8(package.get_part("/word/fontTable.xml").unwrap()).unwrap();
+        let corpus_sources = |xml: &str| {
+            let tree = resvg::usvg::roxmltree::Document::parse(xml).unwrap();
+            let font = tree
+                .root_element()
+                .children()
+                .find(|node| {
+                    node.has_tag_name((WORD_NS, "font"))
+                        && node.attribute((WORD_NS, "name")) == Some("Corpus Sans")
+                })
+                .unwrap();
+            let embedded = font
+                .children()
+                .any(|node| node.has_tag_name((WORD_NS, "embedRegular")));
+            let alternate = font.children().any(|node| {
+                node.has_tag_name((WORD_NS, "altName"))
+                    && node.attribute((WORD_NS, "val")) == Some("Carlito")
+            });
+            (embedded, alternate)
+        };
+        let renamed = format!(
+            r#"<j:fonts xmlns:j="{WORD_NS}"><j:font j:name="Corpus Sans"><j:embedRegular/><j:altName j:val="Carlito"/></j:font></j:fonts>"#
+        );
+        assert_eq!(corpus_sources(&renamed), (true, true));
+        assert_eq!(corpus_sources(table), (false, false));
+        let mut absent = Document::new();
+        absent
+            .add_paragraph("")
+            .add_run("Pinned theme and font resolution")
+            .font("Corpus Sans")
+            .size(18.)
+            .set_kern_value(Some(0.0));
+        let normalized = Document::from_bytes(&round_trip).unwrap();
+        let absent_render = absent.render_page_to_png_deterministic(0, 150.0).unwrap();
+        assert_ne!(authored_render, absent_render);
         assert_eq!(
-            authored_render,
+            absent_render,
             normalized
                 .render_page_to_png_deterministic(0, 150.0)
                 .unwrap()
         );
-        let _ = std::fs::remove_dir_all(&root);
     }
 
     #[test]
@@ -4383,7 +4442,10 @@ fn encoded_drawing_relationship_ids_reopen_extract_and_render() {
             Length::inches(2.0),
             &oxml_chart::ChartData {
                 categories: vec!["North".to_owned(), "South".to_owned()],
-                series: vec![("Revenue".to_owned(), vec![12.0, 18.0])],
+                series: vec![rdocx::ChartSeries::new(
+                    "Revenue".to_owned(),
+                    vec![12.0, 18.0],
+                )],
                 number_format: Some("0".to_owned()),
                 ..oxml_chart::ChartData::default()
             },
@@ -4857,6 +4919,7 @@ fn issue432_public_equation_radicals_keep_authored_degree() {
             let mut paragraph = document.add_paragraph("before");
             paragraph.add_equation(equation).unwrap();
             paragraph.add_run("after");
+            drop(paragraph);
             let bytes = document.to_bytes().unwrap();
             let reopened = Document::from_bytes(&bytes).unwrap();
             let paragraph = reopened.paragraph(0).unwrap();
@@ -4931,6 +4994,7 @@ fn public_equation_authoring_saves_reopens_and_remains_mutable() {
     let mut defaults = rdocx::MathProperties::new();
     defaults.math_font = Some("Cambria Math".to_owned());
     defaults.justification = Some(rdocx::MathJustification::CenterGroup);
+    drop(paragraph);
     document.set_math_properties(defaults).unwrap();
 
     let bytes = document.to_bytes().unwrap();
@@ -4961,6 +5025,7 @@ fn public_equation_authoring_saves_reopens_and_remains_mutable() {
         panic!("display math run")
     };
     run.text = "changed display".to_owned();
+    drop(paragraph);
     let mutated = reopened.to_bytes().unwrap();
     let final_document = Document::from_bytes(&mutated).unwrap();
     let rdocx::OfficeMath::Inline(equation) =
@@ -5531,6 +5596,7 @@ fn odt_writer_round_trip_preserves_supported_document_content() {
         .italic(true)
         .subscript();
 
+    drop(paragraph);
     let list_id = document.add_list_definition(&[ListLevel::bullet(), ListLevel::decimal()]);
     document.add_paragraph("top item").set_numbering(list_id, 0);
     document
@@ -5558,6 +5624,7 @@ fn odt_writer_round_trip_preserves_supported_document_content() {
             .size(10.0)
             .underline(true)
             .highlight("FEDCBA");
+        drop(cell_list);
         table.cell(1, 0).unwrap().set_v_merge_continue();
         table.cell(1, 1).unwrap().set_text("bottom right");
     }
@@ -6575,6 +6642,7 @@ fn rtf_writer_emits_stable_header_tables_before_body() {
         .font("Arial")
         .color("123456")
         .highlight("ABCDEF");
+    drop(first);
     document
         .add_paragraph("list item")
         .set_numbering(list_id, 2);
@@ -6618,6 +6686,7 @@ fn rtf_writer_round_trip_preserves_supported_document_content() {
     paragraph.add_run(" trip").italic(true).underline(true);
     paragraph.add_run(" strike").strike(true);
     paragraph.add_run("\tline\nend");
+    drop(paragraph);
     document
         .add_paragraph("nested item")
         .set_numbering(list_id, 1);
@@ -6758,8 +6827,10 @@ fn rtf_writer_resets_table_cell_paragraph_state() {
         let mut first_cell = table.cell(0, 0).unwrap();
         let mut first = first_cell.add_paragraph("center");
         first.set_alignment(Alignment::Center);
+        drop(first);
         let mut second = first_cell.add_paragraph("list");
         second.set_numbering(list_id, 0);
+        drop(second);
         first_cell.remove_first_empty_paragraph();
         table.cell(0, 1).unwrap().set_text("default");
     }
@@ -6858,6 +6929,7 @@ fn rtf_writer_reports_public_unsupported_paragraph_properties_once() {
     paragraph.set_shading("FFFF00");
     paragraph.set_section_break(SectionBreak::Continuous);
 
+    drop(paragraph);
     let messages = document
         .to_rtf_bytes()
         .unwrap()
@@ -7358,6 +7430,7 @@ fn rtf_writer_reports_run_properties_individually_without_false_supported_diagno
         .small_caps(true)
         .hidden(true)
         .superscript();
+    drop(paragraph);
     assert!(supported.to_rtf_bytes().unwrap().diagnostics.is_empty());
 
     let mut lossy = Document::new();
@@ -7370,6 +7443,7 @@ fn rtf_writer_reports_run_properties_individually_without_false_supported_diagno
     run.set_width_scale(80);
     run.set_position(4);
 
+    drop(paragraph);
     let messages = lossy
         .to_rtf_bytes()
         .unwrap()
@@ -9348,6 +9422,7 @@ fn content_measurement_preserves_layout_diagnostic_order() {
             .add_equation(rdocx::OfficeMath::Inline(equation))
             .unwrap();
     }
+    drop(paragraph);
     let body = document
         .stories()
         .unwrap()
@@ -9479,10 +9554,10 @@ fn independent_nested_tables_measure_to_one_final_height() {
     assert_eq!(first.len(), 1);
     assert_eq!(second.len(), 1);
     assert!((first[0].height - second[0].height).abs() < 0.001);
-    // A minimum row height excludes the horizontal border bands, as in Word,
-    // so each table keeps its 1 point bottom border below that minimum.
+    // Each measured row also includes the authored cell margins and 1 point bottom border.
+    let outer_height = Length::twips(final_height_twips).to_pt() + 2.0 * margin.to_pt() + 1.0;
     assert!(
-        (first[0].height - (f64::from(final_height_twips) / 20.0 + 1.0)).abs() < 0.001,
+        (first[0].height - outer_height).abs() < 0.001,
         "measured {final_height}, rounded to {final_height_twips} twips, laid out {}",
         first[0].height
     );
@@ -10118,6 +10193,7 @@ fn create_and_round_trip_formatted_document() {
     para.add_run("italic").italic(true).font("Arial").size(11.0);
     para.add_run(".").font("Arial").size(11.0);
 
+    drop(para);
     // Justified paragraph with indentation
     doc.add_paragraph("This paragraph has special formatting.")
         .alignment(Alignment::Justify)
@@ -10226,6 +10302,7 @@ fn run_color_and_font_round_trip() {
         .font("Times New Roman")
         .size(16.0);
 
+    drop(para);
     let bytes = doc.to_bytes().unwrap();
     let doc2 = Document::from_bytes(&bytes).unwrap();
 
@@ -10417,6 +10494,7 @@ fn run_underline_styles_round_trip() {
     para.add_run("Wave underline")
         .underline_style(UnderlineStyle::Wave);
 
+    drop(para);
     let bytes = doc.to_bytes().unwrap();
     let doc2 = Document::from_bytes(&bytes).unwrap();
 
@@ -10439,6 +10517,7 @@ fn run_advanced_formatting_round_trip() {
     para.add_run("Wide").width_scale(150);
     para.add_run("Raised").position(6);
 
+    drop(para);
     let bytes = doc.to_bytes().unwrap();
     let doc2 = Document::from_bytes(&bytes).unwrap();
 
@@ -10456,6 +10535,7 @@ fn run_style_assignment_round_trip() {
     let mut para = doc.add_paragraph("");
     para.add_run("Styled run").style("Heading1Char");
 
+    drop(para);
     let bytes = doc.to_bytes().unwrap();
     let doc2 = Document::from_bytes(&bytes).unwrap();
 
@@ -11387,6 +11467,7 @@ fn comprehensive_document_round_trip() {
         .size(11.0);
     para.add_run(".").font("Calibri").size(11.0);
 
+    drop(para);
     // Block quote with indentation and shading
     doc.add_paragraph("This is a block quote.")
         .style("BlockQuote")
@@ -11809,6 +11890,7 @@ fn table_cell_multiple_paragraphs() {
     let mut para = cell.add_paragraph("");
     para.add_run("Second line").bold(true);
 
+    drop(para);
     let bytes = doc.to_bytes().unwrap();
     let doc2 = Document::from_bytes(&bytes).unwrap();
 
@@ -12098,6 +12180,7 @@ fn paragraph_numbering_value_can_be_cleared() {
     para.set_numbering(num_id, 0);
     para.set_numbering_value(None);
 
+    drop(para);
     let bytes = doc.to_bytes().unwrap();
     let doc2 = Document::from_bytes(&bytes).unwrap();
     assert_eq!(doc2.paragraphs()[0].numbering(), None);
@@ -12275,6 +12358,7 @@ fn split_run_lets_a_bookmark_and_a_comment_cover_part_of_a_run() {
     assert_eq!(paragraph.split_run(1, 5).unwrap(), 2);
     let error = paragraph.split_run(1, 6).unwrap_err();
     assert!(error.to_string().contains("literal text length"), "{error}");
+    drop(paragraph);
     let texts: Vec<String> = doc
         .paragraph(0)
         .unwrap()
@@ -13057,6 +13141,7 @@ fn run_formatting_all_caps_small_caps() {
     para.add_run("UPPERCASE").all_caps(true);
     para.add_run("SmallCaps").small_caps(true);
 
+    drop(para);
     let bytes = doc.to_bytes().unwrap();
     let doc2 = Document::from_bytes(&bytes).unwrap();
     let paras = doc2.paragraphs();
@@ -13072,6 +13157,7 @@ fn run_formatting_double_strike_and_spacing() {
     para.add_run("Super").superscript();
     para.add_run("Sub").subscript();
 
+    drop(para);
     let bytes = doc.to_bytes().unwrap();
     let doc2 = Document::from_bytes(&bytes).unwrap();
     let paras = doc2.paragraphs();
@@ -13539,6 +13625,7 @@ fn direct_facade_accessors_are_total() {
     paragraph.run_mut(1).unwrap().set_text(" changed");
     assert!(paragraph.run_mut(2).is_none());
 
+    drop(paragraph);
     assert_eq!(doc.paragraph(0).unwrap().text(), "first changed");
 }
 
@@ -21579,6 +21666,7 @@ for image in (first, second):
         }));
         paragraph.mark().set_bold(true);
 
+        drop(paragraph);
         let package =
             OpcPackage::from_reader(std::io::Cursor::new(document.to_bytes().unwrap())).unwrap();
         let body =
@@ -21841,6 +21929,7 @@ for image in (first, second):
             last_row_first_column: true,
             ..TableConditionalFormatting::default()
         }));
+        drop(paragraph);
         let mut package =
             OpcPackage::from_reader(std::io::Cursor::new(document.to_bytes().unwrap())).unwrap();
         let body =
@@ -21892,6 +21981,7 @@ for image in (first, second):
             first_row: true,
             ..TableConditionalFormatting::default()
         }));
+        drop(paragraph);
         let mut package =
             OpcPackage::from_reader(std::io::Cursor::new(document.to_bytes().unwrap())).unwrap();
         let body =
@@ -22133,6 +22223,7 @@ mod advanced_table_authoring_and_geometry {
             body: rdocx_oxml::document::CT_Body {
                 content: Vec::new(),
                 sect_pr: None,
+                root_attributes: None,
             },
             extra_namespaces: Vec::new(),
             background_xml: None,
@@ -22634,7 +22725,7 @@ mod f266a_mixed_script_typography {
     /// applied to a value whose sign of zero has been normalised, because
     /// `format!("{:.4}", -0.0)` renders `-0.0000`.
     pub(super) const MIXED_SCRIPT_GEOMETRY_DIGEST: &str =
-        "76a56930a97629b22c773a4e373ac7b86a00561bf1d90a0ad64b4e1a1e0cea6f";
+        "9843dd6ea08c8818e3826cca70a9762a00e32a82a3259afa14b05251b64847fb";
 
     /// One page holding all five scripts, authored through the public facade.
     ///
@@ -22652,6 +22743,7 @@ mod f266a_mixed_script_typography {
         latin.add_run(LATIN).font("Carlito").language("en-US");
         latin.run_mut(0).unwrap().set_kern_value(Some(0.0));
 
+        drop(latin);
         let mut arabic = document.add_paragraph("").right_to_left(true);
         {
             let mut run = arabic.add_run(ARABIC);
@@ -22662,6 +22754,7 @@ mod f266a_mixed_script_typography {
             run.set_kern_value(Some(0.0));
         }
 
+        drop(arabic);
         let mut hebrew = document.add_paragraph("").right_to_left(true);
         {
             let mut run = hebrew.add_run(HEBREW);
@@ -22672,6 +22765,7 @@ mod f266a_mixed_script_typography {
             run.set_kern_value(Some(0.0));
         }
 
+        drop(hebrew);
         let mut korean = document.add_paragraph("");
         {
             let mut run = korean.add_run(KOREAN);
@@ -22680,6 +22774,7 @@ mod f266a_mixed_script_typography {
             run.set_kern_value(Some(0.0));
         }
 
+        drop(korean);
         let mut japanese = document.add_paragraph("");
         {
             let mut run = japanese.add_run(JAPANESE);
@@ -22688,6 +22783,7 @@ mod f266a_mixed_script_typography {
             run.set_kern_value(Some(0.0));
         }
 
+        drop(japanese);
         let mut kanji = document.add_paragraph("");
         {
             let mut run = kanji.add_run(KANJI);
@@ -22697,6 +22793,7 @@ mod f266a_mixed_script_typography {
             run.set_kern_value(Some(0.0));
         }
 
+        drop(kanji);
         document
     }
 
@@ -23008,7 +23105,7 @@ mod f266b_ruby_and_emphasis_typography {
     /// rather than the top level. The serialisation is the one F-266a
     /// documents, and it is host-stable for the same reasons.
     pub(super) const RUBY_AND_EMPHASIS_GEOMETRY_DIGEST: &str =
-        "c2d4266e76d20d8d2260d55071384d89b3eac1034851437628dd4764eed80373";
+        "7ef398708c3fb89f6870a05268b8c03b15c1a2b843ca43892e28f033ba9ba448";
 
     /// Wrap producer body XML in a package a `Document` can open.
     fn producer_document(body: &str) -> Vec<u8> {
@@ -23078,23 +23175,25 @@ mod f266b_ruby_and_emphasis_typography {
             .language("en-US");
         latin.run_mut(0).unwrap().set_kern_value(Some(0.0));
 
+        drop(latin);
         let mut annotated = document.add_paragraph("");
         {
             let index = annotated.add_ruby(RUBY_BASE, RUBY_TEXT);
-            {
-                let mut base = annotated
-                    .run_mut(0)
-                    .expect("the base run is a paragraph run");
-                base.set_slot_font(RunFontSlot::EastAsia, Some("Noto Sans JP"));
-                base.set_language_east_asia_value(Some("ja-JP"));
-                base.set_kern_value(Some(0.0));
-            }
             let ruby = annotated.ruby_mut(index).expect("the ruby was just added");
-            east_asian_run(&mut ruby.ruby_text[0].properties, "Noto Sans JP", "ja-JP");
-            ruby.properties = Some(rdocx::CT_RubyPr {
+            east_asian_run(
+                &mut ruby.base_runs_mut()[0].properties,
+                "Noto Sans JP",
+                "ja-JP",
+            );
+            east_asian_run(
+                &mut ruby.ruby_text_mut()[0].properties,
+                "Noto Sans JP",
+                "ja-JP",
+            );
+            *ruby.properties_mut() = Some(rdocx::CT_RubyPr {
                 align: Some(ST_RubyAlign::DistributeSpace),
                 hps: Some(HalfPoint(10)),
-                hps_raise: Some(HalfPoint(24)),
+                hps_raise: Some(24),
                 hps_base_text: Some(HalfPoint(22)),
                 language: Some("ja-JP".to_owned()),
                 dirty: None,
@@ -23102,6 +23201,7 @@ mod f266b_ruby_and_emphasis_typography {
             });
         }
 
+        drop(annotated);
         for (text, family, language, mark) in [
             (EMPHASIS_JAPANESE, "Noto Sans JP", "ja-JP", ST_Em::Dot),
             (EMPHASIS_KOREAN, "Noto Sans KR", "ko-KR", ST_Em::Circle),
@@ -23122,6 +23222,7 @@ mod f266b_ruby_and_emphasis_typography {
             run.set_kern_value(Some(0.0));
         }
 
+        drop(latin_marked);
         document
     }
 
@@ -23314,10 +23415,10 @@ mod f266b_ruby_and_emphasis_typography {
             let mut paragraph = document.add_paragraph("");
             paragraph.add_run("before ");
             let index = paragraph.add_ruby(RUBY_BASE, RUBY_TEXT);
-            paragraph.ruby_mut(index).unwrap().properties = Some(rdocx::CT_RubyPr {
+            *paragraph.ruby_mut(index).unwrap().properties_mut() = Some(rdocx::CT_RubyPr {
                 align: Some(ST_RubyAlign::Center),
                 hps: Some(HalfPoint(10)),
-                hps_raise: Some(HalfPoint(22)),
+                hps_raise: Some(22),
                 hps_base_text: Some(HalfPoint(21)),
                 language: Some("ja-JP".to_owned()),
                 dirty: Some(false),
@@ -23329,44 +23430,62 @@ mod f266b_ruby_and_emphasis_typography {
         let xml = saved_document_xml(&saved);
         assert!(
             xml.contains(concat!(
-                r#"<w:ruby><w:rubyPr><w:rubyAlign w:val="center"/><w:hps w:val="10"/>"#,
+                r#"<w:r><w:ruby><w:rubyPr><w:rubyAlign w:val="center"/><w:hps w:val="10"/>"#,
                 r#"<w:hpsRaise w:val="22"/><w:hpsBaseText w:val="21"/><w:lid w:val="ja-JP"/>"#,
                 r#"<w:dirty w:val="false"/></w:rubyPr><w:rt><w:r><w:t>かんじ</w:t></w:r></w:rt>"#,
-                r#"<w:rubyBase><w:r><w:t>漢字</w:t></w:r></w:rubyBase></w:ruby>"#,
+                r#"<w:rubyBase><w:r><w:t>漢字</w:t></w:r></w:rubyBase></w:ruby></w:r>"#,
             )),
-            "the ruby writes in schema order with the fixed prefix: {xml}"
+            "the ruby writes under w:r in schema order with the fixed prefix: {xml}"
         );
 
         let reopened = Document::from_bytes(&saved).unwrap();
         let paragraphs = reopened.paragraphs();
         let ruby = paragraphs[0].ruby(0).expect("the ruby reopens typed");
-        assert_eq!(ruby.ruby_text.len(), 1);
-        assert_eq!(ruby.ruby_text[0].text(), RUBY_TEXT);
-        assert_eq!(ruby.base_range(), 1..2);
+        assert_eq!(ruby.ruby_text().len(), 1);
+        assert_eq!(ruby.ruby_text()[0].text(), RUBY_TEXT);
+        assert_eq!(ruby.base_runs().len(), 1);
+        assert_eq!(ruby.base_runs()[0].text(), RUBY_BASE);
+        let position = paragraphs[0].ruby_position(0).expect("ruby position");
         assert_eq!(
-            ruby.properties.as_ref().and_then(|p| p.hps_raise),
-            Some(HalfPoint(22))
+            position.run_path.segments(),
+            &[rdocx_oxml::text::AcceptedRunPathSegment::Run(1)]
         );
+        assert_eq!(position.content_index, 0);
+        assert_eq!(ruby.properties().and_then(|p| p.hps_raise), Some(22));
         assert_eq!(paragraphs[0].text(), format!("before {RUBY_BASE} after"));
 
-        // The same ruby behind a producer alias reads through that alias. A
-        // typed main-part edit then writes it back with the fixed `w:` prefix.
+        // The same ruby behind a producer alias reads through that alias under
+        // its actual Word run parent. A typed edit then writes it back with the
+        // fixed `w:` prefix.
         let aliased = producer_document(concat!(
-            r#"<w:p><q:ruby xmlns:q="http://schemas.openxmlformats.org/wordprocessingml/2006/main">"#,
+            r#"<w:p><w:r><q:ruby xmlns:q="http://schemas.openxmlformats.org/wordprocessingml/2006/main">"#,
+            r#"<q:rubyPr><q:rubyAlign w:val="center"/><q:hps w:val="10"/>"#,
+            r#"<q:hpsRaise w:val="22"/><q:hpsBaseText w:val="21"/><q:lid w:val="ja-JP"/></q:rubyPr>"#,
             r#"<q:rt><q:r><q:t>かんじ</q:t></q:r></q:rt>"#,
-            r#"<q:rubyBase><q:r><q:t>漢字</q:t></q:r></q:rubyBase></q:ruby></w:p>"#,
+            r#"<q:rubyBase><q:r><q:t>漢字</q:t></q:r></q:rubyBase></q:ruby></w:r></w:p>"#,
         ));
         let mut document = Document::from_bytes(&aliased).unwrap();
-        document
-            .paragraph_mut(0)
-            .expect("aliased ruby paragraph")
-            .add_run(" edited");
+        assert_eq!(document.paragraphs()[0].text(), RUBY_BASE);
+        {
+            let mut paragraph = document.paragraph_mut(0).expect("aliased ruby paragraph");
+            paragraph
+                .ruby_mut(0)
+                .expect("aliased ruby")
+                .properties_mut()
+                .as_mut()
+                .unwrap()
+                .align = Some(ST_RubyAlign::Left);
+            paragraph.add_run(" edited");
+        }
         let xml = saved_document_xml(&document.to_bytes().unwrap());
         assert!(
-            xml.contains(
-                r#"<w:ruby><w:rt><w:r><w:t>かんじ</w:t></w:r></w:rt><w:rubyBase><w:r><w:t>漢字</w:t></w:r></w:rubyBase></w:ruby>"#
-            ),
-            "an aliased producer ruby writes back with the fixed prefix: {xml}"
+            xml.contains(concat!(
+                r#"<w:r><w:ruby><w:rubyPr><w:rubyAlign w:val="left"/><w:hps w:val="10"/>"#,
+                r#"<w:hpsRaise w:val="22"/><w:hpsBaseText w:val="21"/><w:lid w:val="ja-JP"/></w:rubyPr>"#,
+                r#"<w:rt><w:r><w:t>かんじ</w:t></w:r></w:rt>"#,
+                r#"<w:rubyBase><w:r><w:t>漢字</w:t></w:r></w:rubyBase></w:ruby></w:r>"#,
+            )),
+            "an edited aliased producer ruby writes back with the fixed prefix under w:r: {xml}"
         );
     }
 
@@ -23374,12 +23493,13 @@ mod f266b_ruby_and_emphasis_typography {
     #[test]
     fn unmodelled_ruby_properties_survive_a_noop_save() {
         let source = producer_document(concat!(
-            r#"<w:p><w:ruby><w:rubyPr><w:hps w:val="10"/>"#,
+            r#"<w:p><w:r><w:ruby><w:rubyPr><w:hps w:val="10"/>"#,
             r#"<w:producerOnly w:val="1"/></w:rubyPr>"#,
-            r#"<w:rt><w:r><w:t>かんじ</w:t></w:r></w:rt>"#,
-            r#"<w:rubyBase><w:r><w:t>漢字</w:t></w:r></w:rubyBase></w:ruby></w:p>"#,
+            r#"<w:rt><w:r><q:t xmlns:q="http://schemas.openxmlformats.org/wordprocessingml/2006/main">かんじ</q:t></w:r></w:rt>"#,
+            r#"<w:rubyBase><w:r><w:t>漢字</w:t></w:r></w:rubyBase></w:ruby></w:r></w:p>"#,
         ));
         let mut document = Document::from_bytes(&source).unwrap();
+        assert_eq!(document.paragraphs()[0].text(), RUBY_BASE);
         let xml = saved_document_xml(&document.to_bytes().unwrap());
         assert!(
             xml.contains(r#"<w:producerOnly w:val="1"/>"#),
@@ -23397,9 +23517,9 @@ mod f266b_ruby_and_emphasis_typography {
                 let mut paragraph = document.add_paragraph("");
                 if with_ruby {
                     let index = paragraph.add_ruby(RUBY_BASE, RUBY_TEXT);
-                    paragraph.ruby_mut(index).unwrap().properties = Some(rdocx::CT_RubyPr {
+                    *paragraph.ruby_mut(index).unwrap().properties_mut() = Some(rdocx::CT_RubyPr {
                         hps: Some(HalfPoint(22)),
-                        hps_raise: Some(HalfPoint(120)),
+                        hps_raise: Some(120),
                         ..Default::default()
                     });
                 } else {
@@ -23796,7 +23916,7 @@ mod f266c_character_grid_and_vertical_text {
     /// and the six coefficients of the transform that maps the run into page
     /// space, which is what makes a lost or altered rotation fail here.
     const GRID_AND_VERTICAL_GEOMETRY_DIGEST: &str =
-        "2002409b412388ad17b7f85e170d36b8c3658e6c7e4cff84098220772c006b76";
+        "78fd2eba71ed9977fab5eeb0c42fc97527238913025b3fe8be39170ce81925be";
 
     /// One coordinate, with the sign of zero normalised, as F-266a documents.
     fn number(value: f64) -> String {
@@ -23935,6 +24055,7 @@ mod f266c_character_grid_and_vertical_text {
             .language("en-US");
         latin.run_mut(0).unwrap().set_kern_value(Some(0.0));
 
+        drop(latin);
         let mut japanese = document.add_paragraph("");
         {
             let mut run = japanese.add_run(GRIDDED_JAPANESE);
@@ -23943,6 +24064,7 @@ mod f266c_character_grid_and_vertical_text {
             run.set_kern_value(Some(0.0));
         }
 
+        drop(japanese);
         let mut combined = document.add_paragraph("");
         {
             let mut run = combined.add_run(COMBINED);
@@ -23956,6 +24078,7 @@ mod f266c_character_grid_and_vertical_text {
             }));
         }
 
+        drop(combined);
         {
             let mut table = document.add_table(1, 3);
             for (column, direction, text) in [
@@ -28086,8 +28209,8 @@ fn fx246_word_legend_roundtrip_noops_and_shared_owners() {
     let data = ChartData {
         categories: vec!["Q1".into(), "Q2".into()],
         series: vec![
-            ("North".into(), vec![12.0, 14.0]),
-            ("South".into(), vec![9.0, 11.0]),
+            rdocx::ChartSeries::new("North", vec![12.0, 14.0]),
+            rdocx::ChartSeries::new("South", vec![9.0, 11.0]),
         ],
         ..Default::default()
     };
@@ -28151,9 +28274,9 @@ fn fx246_both_formats_render_three_distinct_legend_positions() {
     let data = ChartData {
         categories: vec!["Q1".into(), "Q2".into(), "Q3".into()],
         series: vec![
-            ("North".into(), vec![12.0, 14.0, 15.0]),
-            ("South".into(), vec![9.0, 11.0, 10.0]),
-            ("West".into(), vec![7.0, 8.0, 13.0]),
+            rdocx::ChartSeries::new("North", vec![12.0, 14.0, 15.0]),
+            rdocx::ChartSeries::new("South", vec![9.0, 11.0, 10.0]),
+            rdocx::ChartSeries::new("West", vec![7.0, 8.0, 13.0]),
         ],
         ..Default::default()
     };
@@ -31126,7 +31249,10 @@ fn staged_ids_keep_targets() {
             Length::inches(2.0),
             &rdocx::ChartData {
                 categories: vec!["North".to_owned(), "South".to_owned()],
-                series: vec![("Revenue".to_owned(), vec![12.0, 18.0])],
+                series: vec![rdocx::ChartSeries::new(
+                    "Revenue".to_owned(),
+                    vec![12.0, 18.0],
+                )],
                 ..rdocx::ChartData::default()
             },
         )
@@ -31189,6 +31315,7 @@ fn staged_ids_keep_targets() {
     let mut paragraph = document.add_paragraph("");
     paragraph.add_hyperlink("b", &b);
     paragraph.add_hyperlink("a", &a);
+    drop(paragraph);
     let package =
         OpcPackage::from_reader(std::io::Cursor::new(document.to_bytes().unwrap())).unwrap();
     let relationships = package.get_part_rels("/word/document.xml").unwrap();
@@ -31241,6 +31368,7 @@ fn staged_ids_keep_targets() {
     let mut paragraph = document.add_paragraph("");
     paragraph.add_hyperlink("story-b", &story_b);
     paragraph.add_hyperlink("story-a", &story_a);
+    drop(paragraph);
     let mut reopened = fx265_save_reopen(&mut document);
     let package =
         OpcPackage::from_reader(std::io::Cursor::new(reopened.to_bytes().unwrap())).unwrap();
@@ -31301,6 +31429,7 @@ fn staged_ids_keep_targets() {
             .add_picture(id, Length::inches(1.0), Length::inches(1.0));
     }
     let colours = [("red", red.as_slice()), ("blue", blue.as_slice())];
+    drop(paragraph);
     assert_eq!(
         fx265_shown_colours(&mut document, 9, &colours),
         ["red", "blue"]
@@ -31644,6 +31773,7 @@ fn template_merge_and_typed_insert_follow_the_same_rule() {
         body: rdocx_oxml::document::CT_Body {
             content: Vec::new(),
             sect_pr: None,
+            root_attributes: None,
         },
     };
     let info = host
@@ -31799,7 +31929,7 @@ fn rich_section_merge_keeps_each_record_part_and_identity() {
                     Length::inches(2.0),
                     &rdocx::ChartData {
                         categories: vec!["North".to_owned()],
-                        series: vec![(format!("S-{colour}"), vec![value])],
+                        series: vec![rdocx::ChartSeries::new(format!("S-{colour}"), vec![value])],
                         ..rdocx::ChartData::default()
                     },
                 )
@@ -35403,13 +35533,11 @@ fn template_range_first_copy_keeps_its_bookmark_names() {
                 }
             })
             .collect::<Vec<_>>();
-        for tail in xml.split("<w:instrText").skip(1) {
-            let text = &tail[tail.find('>').unwrap() + 1..tail.find("</w:instrText>").unwrap()];
-            if text.trim_start().starts_with("REF") {
-                out.push((
-                    "cref",
-                    text.split_whitespace().nth(1).unwrap_or("").to_owned(),
-                ));
+        for spans in complex_instruction_spans(xml) {
+            let text = spans.concat();
+            let mut words = text.split_whitespace();
+            if words.next() == Some("REF") {
+                out.push(("cref", words.next().unwrap_or("").to_owned()));
             }
         }
         out.extend(
@@ -35418,6 +35546,22 @@ fn template_range_first_copy_keeps_its_bookmark_names() {
                 .map(|name| ("anchor", name)),
         );
         out
+    }
+
+    fn complex_instruction_spans(xml: &str) -> impl Iterator<Item = Vec<&str>> {
+        xml.split("<w:fldChar").skip(1).filter_map(|instruction| {
+            let (marker, body) = instruction.split_once('>')?;
+            marker.contains(r#"w:fldCharType="begin""#).then(|| {
+                body.split("<w:instrText")
+                    .skip(1)
+                    .filter_map(|span| {
+                        let (_, text) = span.split_once('>')?;
+                        let (text, _) = text.split_once("</w:instrText>")?;
+                        Some(text)
+                    })
+                    .collect()
+            })
+        })
     }
 
     fn reference_ids(slice: &str, element: &str) -> Vec<String> {
@@ -35445,9 +35589,32 @@ fn template_range_first_copy_keeps_its_bookmark_names() {
     /// Marks in document order with the text each bookmark encloses, body
     /// references with own or dangling state, header and footer references per
     /// section, every REF and PAGEREF evaluation and each story part's text.
-    fn report(document: &mut Document) -> String {
+    fn report(document: &mut Document, split_targets: bool) -> String {
         let bytes = document.to_bytes().unwrap();
         let package = package_of(bytes.clone());
+        if split_targets {
+            let mut targets = Vec::new();
+            for (name, story) in &package.parts {
+                if !name.starts_with("/word/header") || !name.ends_with(".xml") {
+                    continue;
+                }
+                let story = std::str::from_utf8(story).unwrap();
+                for spans in complex_instruction_spans(story) {
+                    assert_eq!(spans.len(), 2, "{name} changed the instruction carriers");
+                    assert_eq!(spans[0], " REF ", "{name} changed the REF carrier");
+                    let target = spans[1]
+                        .strip_suffix(r" \h ")
+                        .expect("unchanged REF switch and spaces");
+                    assert!(
+                        target == "Loop" || target.starts_with("MailMerge"),
+                        "{name}"
+                    );
+                    targets.push(target);
+                }
+            }
+            assert!(targets.contains(&"Loop"));
+            assert!(targets.contains(&"MailMerge1"));
+        }
         let main = part(&package, "/word/document.xml");
         let rels = package
             .get_part_rels("/word/document.xml")
@@ -35605,7 +35772,7 @@ fn template_range_first_copy_keeps_its_bookmark_names() {
         actual.push(match result {
             Ok(count) => format!(
                 "LEG {label} {route} rendered {count} {} calls {calls:?}",
-                report(&mut rendered)
+                report(&mut rendered, label.starts_with("PSPLIT"))
             ),
             Err(error) => format!(
                 "LEG {label} {route} error {error:?} unchanged {} calls {calls:?}",
@@ -35842,7 +36009,7 @@ fn template_range_first_copy_keeps_its_bookmark_names() {
         match o10.mail_merge_sections_rich(&data, None) {
             Ok(mut output) => actual.push(format!(
                 "LEG O10-mail-merge-sections rich {}",
-                report(&mut output)
+                report(&mut output, false)
             )),
             Err(error) => actual.push(format!("LEG O10-mail-merge-sections rich error {error:?}")),
         }
@@ -36220,6 +36387,51 @@ fn template_range_first_copy_keeps_its_bookmark_names() {
             "v1",
             hdata.clone(),
         );
+        // An unqualified Header Field cannot spend the copied Footer's proof.
+        let unqualified = authored(
+            &header_range.replace(" PAGE ", " CUSTOM "),
+            Some(&format!(
+                "<w:p>{title}{page}</w:p><w:p>{}</w:p>",
+                simple("Loop")
+            )),
+            body("Loop"),
+        );
+        let mut document = unqualified;
+        let before = document.to_bytes().unwrap();
+        let data = serde_json::json!({
+            "items": ["one", "two"],
+            "hitems": vec!["selected"; 20],
+            "title": "TITLE",
+        });
+        let error = document.render_template_versioned(&data, 1).unwrap_err();
+        assert!(matches!(error, rdocx::Error::Other(message) if message ==
+            "invalid template: a rendered field needs more work than the template admitted (part /word/header1.xml)"));
+        assert_eq!(document.to_bytes().unwrap(), before);
+        let retry = serde_json::json!({
+            "items": ["one", "two"],
+            "hitems": [],
+            "title": "TITLE",
+        });
+        assert_eq!(document.render_template_versioned(&retry, 1).unwrap(), 4);
+        let reopened = Document::from_bytes(&document.to_bytes().unwrap()).unwrap();
+        let first = reopened
+            .section_story(
+                0,
+                rdocx::HeaderFooterKind::Footer,
+                rdocx::HdrFtrType::Default,
+            )
+            .unwrap()
+            .unwrap();
+        let copied = reopened
+            .section_story(
+                1,
+                rdocx::HeaderFooterKind::Footer,
+                rdocx::HdrFtrType::Default,
+            )
+            .unwrap()
+            .unwrap();
+        assert_ne!(first.story().part_name(), copied.story().part_name());
+
         // F1b: F1's header, plus a footer copy with a scalar beside PAGE.
         let f1b = authored(
             &format!(
@@ -36341,7 +36553,7 @@ fn template_range_first_copy_keeps_its_bookmark_names() {
         match k2.mail_merge_sections_rich(&data, None) {
             Ok(mut output) => actual.push(format!(
                 "LEG K2-rich-merge-noteref rich {}",
-                report(&mut output)
+                report(&mut output, false)
             )),
             Err(error) => actual.push(format!("LEG K2-rich-merge-noteref rich error {error:?}")),
         }
@@ -36666,10 +36878,10 @@ fn template_range_first_copy_keeps_its_bookmark_names() {
     actual.sort();
     assert_eq!(actual.len(), 126, "every reviewed case must execute");
     let expected = vec![
-        r###"LEG C1-complex-ref formatter error Other("invalid template: a copied header or footer paragraph holds a scalar beside a field") unchanged true calls []"###.to_owned(),
-        r###"LEG C1-complex-ref legacy error Other("invalid template: a copied header or footer paragraph holds a scalar beside a field") unchanged true calls []"###.to_owned(),
-        r###"LEG C1-complex-ref v1 error Other("invalid template: a copied header or footer paragraph holds a scalar beside a field") unchanged true calls []"###.to_owned(),
-        r###"LEG C2-two-fields v1 error Other("invalid template: a copied header or footer paragraph holds a scalar beside a field") unchanged true calls []"###.to_owned(),
+        r###"LEG C1-complex-ref formatter rendered 4 marks ["Loop=[one]", "MailMerge1=[two]"] part-marks {} duplicate-names 0 body-refs [] sections ["s0 header1.xml cref Loop own", "s1 header1-merge-1.xml cref MailMerge1 own", "s2 header1.xml cref Loop other"] parts ["header1-merge-1.xml [TITLE |cref]", "header1.xml [TITLE |cref]"] evaluations ["REF Loop \\h => Resolved(\"one\")", "REF MailMerge1 \\h => Resolved(\"two\")"] calls ["Body:/word/document.xml item #0", "Body:/word/document.xml item #1", "Header:/word/header1.xml title #2", "Header:/word/header1.xml title #3"]"###.to_owned(),
+        r###"LEG C1-complex-ref legacy rendered 4 marks ["Loop=[one]", "MailMerge1=[two]"] part-marks {} duplicate-names 0 body-refs [] sections ["s0 header1.xml cref Loop own", "s1 header1-merge-1.xml cref MailMerge1 own", "s2 header1.xml cref Loop other"] parts ["header1-merge-1.xml [TITLE |cref]", "header1.xml [TITLE |cref]"] evaluations ["REF Loop \\h => Resolved(\"one\")", "REF MailMerge1 \\h => Resolved(\"two\")"] calls []"###.to_owned(),
+        r###"LEG C1-complex-ref v1 rendered 4 marks ["Loop=[one]", "MailMerge1=[two]"] part-marks {} duplicate-names 0 body-refs [] sections ["s0 header1.xml cref Loop own", "s1 header1-merge-1.xml cref MailMerge1 own", "s2 header1.xml cref Loop other"] parts ["header1-merge-1.xml [TITLE |cref]", "header1.xml [TITLE |cref]"] evaluations ["REF Loop \\h => Resolved(\"one\")", "REF MailMerge1 \\h => Resolved(\"two\")"] calls []"###.to_owned(),
+        r###"LEG C2-two-fields v1 rendered 4 marks ["Loop=[one]", "MailMerge1=[two]"] part-marks {} duplicate-names 0 body-refs [] sections ["s0 header1.xml ref Loop own", "s0 header1.xml anchor Loop own", "s1 header1-merge-1.xml ref MailMerge1 own", "s1 header1-merge-1.xml anchor MailMerge1 own", "s2 header1.xml ref Loop other", "s2 header1.xml anchor Loop other"] parts ["header1-merge-1.xml [TITLE |1|ref|jump]", "header1.xml [TITLE |1|ref|jump]"] evaluations ["REF Loop \\h => Resolved(\"one\")", "REF MailMerge1 \\h => Resolved(\"two\")"] calls []"###.to_owned(),
         r###"LEG E2-false-first-whole v1 rendered 1 marks ["Loop=[two]"] part-marks {} duplicate-names 0 body-refs ["ref Loop own", "anchor Loop own"] sections [] parts [] evaluations ["REF Loop \\h => Resolved(\"two\")"] calls []"###.to_owned(),
         r###"LEG E2b-false-first-partial v1 rendered 3 marks ["MailMerge1=[two]"] part-marks {} duplicate-names 0 body-refs ["ref Loop dangling", "anchor Loop dangling"] sections [] parts [] evaluations ["REF Loop \\h => KeepStored { diagnostic: \"REF target Loop was not found, stored display retained\" }"] calls []"###.to_owned(),
         r###"LEG E3-field-kinds legacy rendered 2 marks ["Loop=[one]", "MailMerge1=[two]"] part-marks {} duplicate-names 0 body-refs ["noteref Loop own", "hyperlink-l Loop own", "hyperlink-l Loop own", "gotobutton Loop own", "ref Loop own", "noteref MailMerge1 own", "hyperlink-l MailMerge1 own", "hyperlink-l MailMerge1 own", "gotobutton MailMerge1 own", "ref MailMerge1 own", "noteref Loop own", "hyperlink-l Loop own", "hyperlink-l Loop own", "gotobutton Loop own", "ref Loop own"] sections [] parts [] evaluations ["NOTEREF Loop \\h => KeepStored { diagnostic: \"field NOTEREF is unsupported, stored display retained\" }", "HYPERLINK \\l Loop => KeepStored { diagnostic: \"field HYPERLINK is unsupported, stored display retained\" }", "HYPERLINK \\l \"Loop\" => KeepStored { diagnostic: \"field HYPERLINK is unsupported, stored display retained\" }", "GOTOBUTTON Loop press => KeepStored { diagnostic: \"field GOTOBUTTON is unsupported, stored display retained\" }", "REF Loop \\h => Resolved(\"one\")", "NOTEREF MailMerge1 \\h => KeepStored { diagnostic: \"field NOTEREF is unsupported, stored display retained\" }", "HYPERLINK \\l MailMerge1 => KeepStored { diagnostic: \"field HYPERLINK is unsupported, stored display retained\" }", "HYPERLINK \\l \"MailMerge1\" => KeepStored { diagnostic: \"field HYPERLINK is unsupported, stored display retained\" }", "GOTOBUTTON MailMerge1 press => KeepStored { diagnostic: \"field GOTOBUTTON is unsupported, stored display retained\" }", "REF MailMerge1 \\h => Resolved(\"two\")", "NOTEREF Loop \\h => KeepStored { diagnostic: \"field NOTEREF is unsupported, stored display retained\" }", "HYPERLINK \\l Loop => KeepStored { diagnostic: \"field HYPERLINK is unsupported, stored display retained\" }", "HYPERLINK \\l \"Loop\" => KeepStored { diagnostic: \"field HYPERLINK is unsupported, stored display retained\" }", "GOTOBUTTON Loop press => KeepStored { diagnostic: \"field GOTOBUTTON is unsupported, stored display retained\" }", "REF Loop \\h => Resolved(\"one\")"] calls []"###.to_owned(),
@@ -36677,22 +36889,22 @@ fn template_range_first_copy_keeps_its_bookmark_names() {
         r###"LEG E6-header-owner-range v1 rendered 2 marks [] part-marks {"header1.xml:HB", "header1.xml:MailMerge1"} duplicate-names 0 body-refs ["ref HB dangling", "anchor HB dangling"] sections ["s0 header1.xml", "s1 header1.xml"] parts ["header1.xml [one|two]"] evaluations ["REF HB \\h => Resolved(\"one\")"] calls []"###.to_owned(),
         r###"LEG E7-toc-entry v1 rendered 2 marks ["_Toc1=[one]", "MailMerge1=[two]"] part-marks {} duplicate-names 0 body-refs ["pageref _Toc1 own", "anchor _Toc1 own"] sections [] parts [] evaluations [] calls []"###.to_owned(),
         r###"LEG E8-note-owner-range v1 rendered 2 marks [] part-marks {"footnotes.xml:MailMerge1", "footnotes.xml:NB"} duplicate-names 0 body-refs ["ref NB dangling", "anchor NB dangling"] sections [] parts ["footnotes.xml [one|two]"] evaluations ["REF NB \\h => Resolved(\"one\")"] calls []"###.to_owned(),
-        r###"LEG E9-text-box-owner-range v1 error Other("invalid template: structural or unmatched delimiter in scalar text") unchanged true calls []"###.to_owned(),
-        r###"LEG E9b-drawing-text-box-owner-range v1 error Other("invalid template: structural or unmatched delimiter in scalar text") unchanged true calls []"###.to_owned(),
-        r###"LEG F1-cached-name formatter error Other("invalid template: a copied header or footer paragraph holds a scalar beside a field") unchanged true calls []"###.to_owned(),
-        r###"LEG F1-cached-name legacy error Other("invalid template: a copied header or footer paragraph holds a scalar beside a field") unchanged true calls []"###.to_owned(),
-        r###"LEG F1-cached-name v1 error Other("invalid template: a copied header or footer paragraph holds a scalar beside a field") unchanged true calls []"###.to_owned(),
-        r###"LEG F1-cached-name-items-3 v1 error Other("invalid template: a copied header or footer paragraph holds a scalar beside a field") unchanged true calls []"###.to_owned(),
-        r###"LEG F1b-cached-name-and-footer v1 error Other("invalid template: a copied header or footer paragraph holds a scalar beside a field") unchanged true calls []"###.to_owned(),
-        r###"LEG F4-header-range-copied v1 error Oxml(InvalidValue("normalized result exceeds its preflight source work")) unchanged true calls []"###.to_owned(),
-        r###"LEG F4c-header-range-no-copy v1 error Oxml(InvalidValue("normalized result exceeds its preflight source work")) unchanged true calls []"###.to_owned(),
-        r###"LEG F4d-footer-copied-header-range v1 error Oxml(InvalidValue("normalized result exceeds its preflight source work")) unchanged true calls []"###.to_owned(),
-        r###"LEG FF-form-field-in-range v1 error Oxml(InvalidValue("normalized result exceeds its preflight source work")) unchanged true calls []"###.to_owned(),
+        r###"LEG E9-text-box-owner-range v1 rendered 2 marks ["TB=[one]", "MailMerge1=[two]"] part-marks {} duplicate-names 0 body-refs ["ref TB own", "anchor TB own"] sections [] parts [] evaluations ["REF TB \\h => Resolved(\"one\")"] calls []"###.to_owned(),
+        r###"LEG E9b-drawing-text-box-owner-range v1 rendered 2 marks ["TB=[one]", "MailMerge1=[two]"] part-marks {} duplicate-names 0 body-refs ["ref TB own", "anchor TB own"] sections [] parts [] evaluations ["REF TB \\h => Resolved(\"one\")"] calls []"###.to_owned(),
+        r###"LEG F1-cached-name formatter rendered 4 marks ["Loop=[one]", "MailMerge1=[two]"] part-marks {} duplicate-names 0 body-refs [] sections ["s0 header1.xml ref Loop own", "s1 header1-merge-1.xml ref MailMerge1 own", "s2 header1.xml ref Loop other"] parts ["header1-merge-1.xml [TITLE |Loop]", "header1.xml [TITLE |Loop]"] evaluations ["REF Loop \\h => Resolved(\"one\")", "REF MailMerge1 \\h => Resolved(\"two\")"] calls ["Body:/word/document.xml item #0", "Body:/word/document.xml item #1", "Header:/word/header1.xml title #2", "Header:/word/header1.xml title #3"]"###.to_owned(),
+        r###"LEG F1-cached-name legacy rendered 4 marks ["Loop=[one]", "MailMerge1=[two]"] part-marks {} duplicate-names 0 body-refs [] sections ["s0 header1.xml ref Loop own", "s1 header1-merge-1.xml ref MailMerge1 own", "s2 header1.xml ref Loop other"] parts ["header1-merge-1.xml [TITLE |Loop]", "header1.xml [TITLE |Loop]"] evaluations ["REF Loop \\h => Resolved(\"one\")", "REF MailMerge1 \\h => Resolved(\"two\")"] calls []"###.to_owned(),
+        r###"LEG F1-cached-name v1 rendered 4 marks ["Loop=[one]", "MailMerge1=[two]"] part-marks {} duplicate-names 0 body-refs [] sections ["s0 header1.xml ref Loop own", "s1 header1-merge-1.xml ref MailMerge1 own", "s2 header1.xml ref Loop other"] parts ["header1-merge-1.xml [TITLE |Loop]", "header1.xml [TITLE |Loop]"] evaluations ["REF Loop \\h => Resolved(\"one\")", "REF MailMerge1 \\h => Resolved(\"two\")"] calls []"###.to_owned(),
+        r###"LEG F1-cached-name-items-3 v1 rendered 6 marks ["Loop=[one]", "MailMerge1=[two]", "MailMerge2=[three]"] part-marks {} duplicate-names 0 body-refs [] sections ["s0 header1.xml ref Loop own", "s1 header1-merge-1.xml ref MailMerge1 own", "s2 header1-merge-2.xml ref MailMerge2 own", "s3 header1.xml ref Loop other"] parts ["header1-merge-1.xml [TITLE |Loop]", "header1-merge-2.xml [TITLE |Loop]", "header1.xml [TITLE |Loop]"] evaluations ["REF Loop \\h => Resolved(\"one\")", "REF MailMerge1 \\h => Resolved(\"two\")", "REF MailMerge2 \\h => Resolved(\"three\")"] calls []"###.to_owned(),
+        r###"LEG F1b-cached-name-and-footer v1 rendered 6 marks ["Loop=[one]", "MailMerge1=[two]"] part-marks {} duplicate-names 0 body-refs [] sections ["s0 header1.xml ref Loop own", "s0 footer1.xml ref Loop own", "s0 footer1.xml anchor Loop own", "s1 header1-merge-1.xml ref MailMerge1 own", "s1 footer1-merge-1.xml ref MailMerge1 own", "s1 footer1-merge-1.xml anchor MailMerge1 own", "s2 header1.xml ref Loop other", "s2 footer1.xml ref Loop other", "s2 footer1.xml anchor Loop other"] parts ["footer1-merge-1.xml [TITLE |1|ref|jump]", "footer1.xml [TITLE |1|ref|jump]", "header1-merge-1.xml [TITLE |Loop]", "header1.xml [TITLE |Loop]"] evaluations ["REF Loop \\h => Resolved(\"one\")", "REF MailMerge1 \\h => Resolved(\"two\")", "REF Loop \\h => Resolved(\"one\")", "REF MailMerge1 \\h => Resolved(\"two\")"] calls []"###.to_owned(),
+        r###"LEG F4-header-range-copied v1 rendered 6 marks ["Loop=[one]", "MailMerge1=[two]"] part-marks {} duplicate-names 0 body-refs [] sections ["s0 header1.xml ref Loop own", "s0 header1.xml anchor Loop own", "s1 header1-merge-1.xml ref MailMerge1 own", "s1 header1-merge-1.xml anchor MailMerge1 own", "s2 header1.xml ref Loop other", "s2 header1.xml anchor Loop other"] parts ["header1-merge-1.xml [h0 |1|h1 |1|ref|jump]", "header1.xml [h0 |1|h1 |1|ref|jump]"] evaluations ["REF Loop \\h => Resolved(\"one\")", "REF MailMerge1 \\h => Resolved(\"two\")"] calls []"###.to_owned(),
+        r###"LEG F4c-header-range-no-copy v1 rendered 4 marks ["Loop=[one]", "MailMerge1=[two]"] part-marks {} duplicate-names 0 body-refs [] sections ["s0 header1.xml"] parts ["header1.xml [h0 |1|h1 |1]"] evaluations [] calls []"###.to_owned(),
+        r###"LEG F4d-footer-copied-header-range v1 rendered 6 marks ["Loop=[one]", "MailMerge1=[two]"] part-marks {} duplicate-names 0 body-refs [] sections ["s0 header1.xml", "s0 footer1.xml ref Loop own", "s0 footer1.xml anchor Loop own", "s1 header1.xml", "s1 footer1-merge-1.xml ref MailMerge1 own", "s1 footer1-merge-1.xml anchor MailMerge1 own", "s2 header1.xml", "s2 footer1.xml ref Loop other", "s2 footer1.xml anchor Loop other"] parts ["footer1-merge-1.xml [TITLE |1|ref|jump]", "footer1.xml [TITLE |1|ref|jump]", "header1.xml [h0 |1|h1 |1]"] evaluations ["REF Loop \\h => Resolved(\"one\")", "REF MailMerge1 \\h => Resolved(\"two\")"] calls []"###.to_owned(),
+        r###"LEG FF-form-field-in-range v1 rendered 2 marks ["Loop=[one]", "MailMerge1=[two]"] part-marks {} duplicate-names 0 body-refs [] sections [] parts [] evaluations [] calls []"###.to_owned(),
         r###"LEG G2-literal-names v1 rendered 4 marks ["Loop=[one]", "MailMerge1=[two]"] part-marks {} duplicate-names 0 body-refs [] sections ["s0 header1.xml ref Loop own", "s0 header1.xml anchor Loop own", "s1 header1-merge-1.xml ref MailMerge1 own", "s1 header1-merge-1.xml anchor MailMerge1 own", "s2 header1.xml ref Loop other", "s2 header1.xml anchor Loop other"] parts ["header1-merge-1.xml [TITLE |instrText fldSimple|ref|jump]", "header1.xml [TITLE |instrText fldSimple|ref|jump]"] evaluations ["REF Loop \\h => Resolved(\"one\")", "REF MailMerge1 \\h => Resolved(\"two\")"] calls []"###.to_owned(),
-        r###"LEG G4-footer-scalar-beside-page formatter error Other("invalid template: a copied header or footer paragraph holds a scalar beside a field") unchanged true calls []"###.to_owned(),
-        r###"LEG G4-footer-scalar-beside-page legacy error Other("invalid template: a copied header or footer paragraph holds a scalar beside a field") unchanged true calls []"###.to_owned(),
-        r###"LEG G4-footer-scalar-beside-page v1 error Other("invalid template: a copied header or footer paragraph holds a scalar beside a field") unchanged true calls []"###.to_owned(),
-        r###"LEG H1-header-and-footer formatter error Other("invalid template: a copied header or footer paragraph holds a scalar beside a field") unchanged true calls []"###.to_owned(),
+        r###"LEG G4-footer-scalar-beside-page formatter rendered 4 marks ["Loop=[one]", "MailMerge1=[two]"] part-marks {} duplicate-names 0 body-refs [] sections ["s0 header1.xml", "s0 footer1.xml ref Loop own", "s0 footer1.xml anchor Loop own", "s1 header1.xml", "s1 footer1-merge-1.xml ref MailMerge1 own", "s1 footer1-merge-1.xml anchor MailMerge1 own", "s2 header1.xml", "s2 footer1.xml ref Loop other", "s2 footer1.xml anchor Loop other"] parts ["footer1-merge-1.xml [TITLE |1|ref|jump]", "footer1.xml [TITLE |1|ref|jump]", "header1.xml [hdr]"] evaluations ["REF Loop \\h => Resolved(\"one\")", "REF MailMerge1 \\h => Resolved(\"two\")"] calls ["Body:/word/document.xml item #0", "Body:/word/document.xml item #1", "Footer:/word/footer1.xml title #2", "Footer:/word/footer1.xml title #3"]"###.to_owned(),
+        r###"LEG G4-footer-scalar-beside-page legacy rendered 4 marks ["Loop=[one]", "MailMerge1=[two]"] part-marks {} duplicate-names 0 body-refs [] sections ["s0 header1.xml", "s0 footer1.xml ref Loop own", "s0 footer1.xml anchor Loop own", "s1 header1.xml", "s1 footer1-merge-1.xml ref MailMerge1 own", "s1 footer1-merge-1.xml anchor MailMerge1 own", "s2 header1.xml", "s2 footer1.xml ref Loop other", "s2 footer1.xml anchor Loop other"] parts ["footer1-merge-1.xml [TITLE |1|ref|jump]", "footer1.xml [TITLE |1|ref|jump]", "header1.xml [hdr]"] evaluations ["REF Loop \\h => Resolved(\"one\")", "REF MailMerge1 \\h => Resolved(\"two\")"] calls []"###.to_owned(),
+        r###"LEG G4-footer-scalar-beside-page v1 rendered 4 marks ["Loop=[one]", "MailMerge1=[two]"] part-marks {} duplicate-names 0 body-refs [] sections ["s0 header1.xml", "s0 footer1.xml ref Loop own", "s0 footer1.xml anchor Loop own", "s1 header1.xml", "s1 footer1-merge-1.xml ref MailMerge1 own", "s1 footer1-merge-1.xml anchor MailMerge1 own", "s2 header1.xml", "s2 footer1.xml ref Loop other", "s2 footer1.xml anchor Loop other"] parts ["footer1-merge-1.xml [TITLE |1|ref|jump]", "footer1.xml [TITLE |1|ref|jump]", "header1.xml [hdr]"] evaluations ["REF Loop \\h => Resolved(\"one\")", "REF MailMerge1 \\h => Resolved(\"two\")"] calls []"###.to_owned(),
+        r###"LEG H1-header-and-footer formatter rendered 6 marks ["Loop=[one]", "MailMerge1=[two]"] part-marks {} duplicate-names 0 body-refs [] sections ["s0 header1.xml ref Loop own", "s0 header1.xml anchor Loop own", "s0 footer1.xml ref Loop own", "s0 footer1.xml anchor Loop own", "s1 header1-merge-1.xml ref MailMerge1 own", "s1 header1-merge-1.xml anchor MailMerge1 own", "s1 footer1-merge-1.xml ref MailMerge1 own", "s1 footer1-merge-1.xml anchor MailMerge1 own", "s2 header1.xml ref Loop other", "s2 header1.xml anchor Loop other", "s2 footer1.xml ref Loop other", "s2 footer1.xml anchor Loop other"] parts ["footer1-merge-1.xml [TITLE |1|ref|jump]", "footer1.xml [TITLE |1|ref|jump]", "header1-merge-1.xml [TITLE |ref|jump]", "header1.xml [TITLE |ref|jump]"] evaluations ["REF Loop \\h => Resolved(\"one\")", "REF MailMerge1 \\h => Resolved(\"two\")", "REF Loop \\h => Resolved(\"one\")", "REF MailMerge1 \\h => Resolved(\"two\")"] calls ["Body:/word/document.xml item #0", "Body:/word/document.xml item #1", "Header:/word/header1.xml title #2", "Footer:/word/footer1.xml title #3", "Header:/word/header1.xml title #4", "Footer:/word/footer1.xml title #5"]"###.to_owned(),
         r###"LEG HX-hyperlink-to-another-document legacy rendered 2 marks ["Loop=[one]", "MailMerge1=[two]"] part-marks {} duplicate-names 0 body-refs ["hyperlink-l Loop own", "hyperlink-l Loop own", "hyperlink-l Loop own"] sections [] parts [] evaluations ["HYPERLINK \"appendix.docx\" \\l \"Loop\" => KeepStored { diagnostic: \"field HYPERLINK is unsupported, stored display retained\" }", "HYPERLINK \"appendix.docx\" \\l \"Loop\" => KeepStored { diagnostic: \"field HYPERLINK is unsupported, stored display retained\" }", "HYPERLINK \"appendix.docx\" \\l \"Loop\" => KeepStored { diagnostic: \"field HYPERLINK is unsupported, stored display retained\" }"] calls []"###.to_owned(),
         r###"LEG HX-hyperlink-to-another-document v1 rendered 2 marks ["Loop=[one]", "MailMerge1=[two]"] part-marks {} duplicate-names 0 body-refs ["hyperlink-l Loop own", "hyperlink-l Loop own", "hyperlink-l Loop own"] sections [] parts [] evaluations ["HYPERLINK \"appendix.docx\" \\l \"Loop\" => KeepStored { diagnostic: \"field HYPERLINK is unsupported, stored display retained\" }", "HYPERLINK \"appendix.docx\" \\l \"Loop\" => KeepStored { diagnostic: \"field HYPERLINK is unsupported, stored display retained\" }", "HYPERLINK \"appendix.docx\" \\l \"Loop\" => KeepStored { diagnostic: \"field HYPERLINK is unsupported, stored display retained\" }"] calls []"###.to_owned(),
         r###"LEG HX2-backslash-l-in-a-path legacy rendered 2 marks ["Loop=[one]", "MailMerge1=[two]"] part-marks {} duplicate-names 0 body-refs ["hyperlink-l Loop own", "hyperlink-l Loop own", "hyperlink-l Loop own"] sections [] parts [] evaluations ["HYPERLINK \"C:\\library\\Loop.docx\" \\l \"Loop\" => KeepStored { diagnostic: \"field HYPERLINK is unsupported, stored display retained\" }", "HYPERLINK \"C:\\library\\Loop.docx\" \\l \"Loop\" => KeepStored { diagnostic: \"field HYPERLINK is unsupported, stored display retained\" }", "HYPERLINK \"C:\\library\\Loop.docx\" \\l \"Loop\" => KeepStored { diagnostic: \"field HYPERLINK is unsupported, stored display retained\" }"] calls []"###.to_owned(),
@@ -36703,23 +36915,23 @@ fn template_range_first_copy_keeps_its_bookmark_names() {
         r###"LEG K1-switch-kinds legacy rendered 2 marks ["Loop=[one]", "MailMerge1=[two]"] part-marks {} duplicate-names 0 body-refs ["toc-b Loop own", "index-b Loop own", "xe-r Loop own", "xe-r Loop own", "toc-b MailMerge1 own", "index-b MailMerge1 own", "xe-r MailMerge1 own", "xe-r MailMerge1 own", "toc-b Loop own", "index-b Loop own", "xe-r Loop own", "xe-r Loop own"] sections [] parts [] evaluations [] calls []"###.to_owned(),
         r###"LEG K1-switch-kinds v1 rendered 2 marks ["Loop=[one]", "MailMerge1=[two]"] part-marks {} duplicate-names 0 body-refs ["toc-b Loop own", "index-b Loop own", "xe-r Loop own", "xe-r Loop own", "toc-b MailMerge1 own", "index-b MailMerge1 own", "xe-r MailMerge1 own", "xe-r MailMerge1 own", "toc-b Loop own", "index-b Loop own", "xe-r Loop own", "xe-r Loop own"] sections [] parts [] evaluations [] calls []"###.to_owned(),
         r###"LEG K2-rich-merge-noteref rich marks ["Loop=[body]", "MailMerge1=[body]"] part-marks {} duplicate-names 0 body-refs ["noteref Loop own", "noteref MailMerge1 own"] sections ["s0 header1.xml noteref Loop own", "s0 header1.xml hyperlink-l Loop own", "s1 header1.xml noteref Loop other", "s1 header1.xml hyperlink-l Loop other", "s2 header1.xml noteref Loop other", "s2 header1.xml hyperlink-l Loop other", "s3 header1.xml noteref Loop other", "s3 header1.xml hyperlink-l Loop other"] parts ["header1.xml [1|go]"] evaluations ["NOTEREF Loop \\h => KeepStored { diagnostic: \"field NOTEREF is unsupported, stored display retained\" }", "NOTEREF MailMerge1 \\h => KeepStored { diagnostic: \"field NOTEREF is unsupported, stored display retained\" }", "NOTEREF Loop \\h => KeepStored { diagnostic: \"field NOTEREF is unsupported, stored display retained\" }", "HYPERLINK \\l Loop => KeepStored { diagnostic: \"field HYPERLINK is unsupported, stored display retained\" }"]"###.to_owned(),
-        r###"LEG L40-X8 formatter error Other("invalid template: a copied header or footer paragraph holds a scalar beside a field") unchanged true calls []"###.to_owned(),
-        r###"LEG L40-X8 legacy error Other("invalid template: a copied header or footer paragraph holds a scalar beside a field") unchanged true calls []"###.to_owned(),
-        r###"LEG L40-X8 v1 error Other("invalid template: a copied header or footer paragraph holds a scalar beside a field") unchanged true calls []"###.to_owned(),
-        r###"LEG L40-X8-loop-only v1 error Other("invalid template: a copied header or footer paragraph holds a scalar beside a field") unchanged true calls []"###.to_owned(),
+        r###"LEG L40-X8 formatter rendered 80 marks ["Loop=[i0]", "MailMerge1=[i1]", "MailMerge2=[i2]", "MailMerge3=[i3]", "MailMerge4=[i4]", "MailMerge5=[i5]", "MailMerge6=[i6]", "MailMerge7=[i7]", "MailMerge8=[i8]", "MailMerge9=[i9]", "MailMerge10=[i10]", "MailMerge11=[i11]", "MailMerge12=[i12]", "MailMerge13=[i13]", "MailMerge14=[i14]", "MailMerge15=[i15]", "MailMerge16=[i16]", "MailMerge17=[i17]", "MailMerge18=[i18]", "MailMerge19=[i19]", "MailMerge20=[i20]", "MailMerge21=[i21]", "MailMerge22=[i22]", "MailMerge23=[i23]", "MailMerge24=[i24]", "MailMerge25=[i25]", "MailMerge26=[i26]", "MailMerge27=[i27]", "MailMerge28=[i28]", "MailMerge29=[i29]", "MailMerge30=[i30]", "MailMerge31=[i31]", "MailMerge32=[i32]", "MailMerge33=[i33]", "MailMerge34=[i34]", "MailMerge35=[i35]", "MailMerge36=[i36]", "MailMerge37=[i37]", "MailMerge38=[i38]", "MailMerge39=[i39]"] part-marks {} duplicate-names 0 body-refs [] sections ["s0 header1.xml ref Loop own", "s0 header1.xml anchor Loop own", "s1 header1-merge-1.xml ref MailMerge1 own", "s1 header1-merge-1.xml anchor MailMerge1 own", "s2 header1-merge-2.xml ref MailMerge2 own", "s2 header1-merge-2.xml anchor MailMerge2 own", "s3 header1-merge-3.xml ref MailMerge3 own", "s3 header1-merge-3.xml anchor MailMerge3 own", "s4 header1-merge-4.xml ref MailMerge4 own", "s4 header1-merge-4.xml anchor MailMerge4 own", "s5 header1-merge-5.xml ref MailMerge5 own", "s5 header1-merge-5.xml anchor MailMerge5 own", "s6 header1-merge-6.xml ref MailMerge6 own", "s6 header1-merge-6.xml anchor MailMerge6 own", "s7 header1-merge-7.xml ref MailMerge7 own", "s7 header1-merge-7.xml anchor MailMerge7 own", "s8 header1-merge-8.xml ref MailMerge8 own", "s8 header1-merge-8.xml anchor MailMerge8 own", "s9 header1-merge-9.xml ref MailMerge9 own", "s9 header1-merge-9.xml anchor MailMerge9 own", "s10 header1-merge-10.xml ref MailMerge10 own", "s10 header1-merge-10.xml anchor MailMerge10 own", "s11 header1-merge-11.xml ref MailMerge11 own", "s11 header1-merge-11.xml anchor MailMerge11 own", "s12 header1-merge-12.xml ref MailMerge12 own", "s12 header1-merge-12.xml anchor MailMerge12 own", "s13 header1-merge-13.xml ref MailMerge13 own", "s13 header1-merge-13.xml anchor MailMerge13 own", "s14 header1-merge-14.xml ref MailMerge14 own", "s14 header1-merge-14.xml anchor MailMerge14 own", "s15 header1-merge-15.xml ref MailMerge15 own", "s15 header1-merge-15.xml anchor MailMerge15 own", "s16 header1-merge-16.xml ref MailMerge16 own", "s16 header1-merge-16.xml anchor MailMerge16 own", "s17 header1-merge-17.xml ref MailMerge17 own", "s17 header1-merge-17.xml anchor MailMerge17 own", "s18 header1-merge-18.xml ref MailMerge18 own", "s18 header1-merge-18.xml anchor MailMerge18 own", "s19 header1-merge-19.xml ref MailMerge19 own", "s19 header1-merge-19.xml anchor MailMerge19 own", "s20 header1-merge-20.xml ref MailMerge20 own", "s20 header1-merge-20.xml anchor MailMerge20 own", "s21 header1-merge-21.xml ref MailMerge21 own", "s21 header1-merge-21.xml anchor MailMerge21 own", "s22 header1-merge-22.xml ref MailMerge22 own", "s22 header1-merge-22.xml anchor MailMerge22 own", "s23 header1-merge-23.xml ref MailMerge23 own", "s23 header1-merge-23.xml anchor MailMerge23 own", "s24 header1-merge-24.xml ref MailMerge24 own", "s24 header1-merge-24.xml anchor MailMerge24 own", "s25 header1-merge-25.xml ref MailMerge25 own", "s25 header1-merge-25.xml anchor MailMerge25 own", "s26 header1-merge-26.xml ref MailMerge26 own", "s26 header1-merge-26.xml anchor MailMerge26 own", "s27 header1-merge-27.xml ref MailMerge27 own", "s27 header1-merge-27.xml anchor MailMerge27 own", "s28 header1-merge-28.xml ref MailMerge28 own", "s28 header1-merge-28.xml anchor MailMerge28 own", "s29 header1-merge-29.xml ref MailMerge29 own", "s29 header1-merge-29.xml anchor MailMerge29 own", "s30 header1-merge-30.xml ref MailMerge30 own", "s30 header1-merge-30.xml anchor MailMerge30 own", "s31 header1-merge-31.xml ref MailMerge31 own", "s31 header1-merge-31.xml anchor MailMerge31 own", "s32 header1-merge-32.xml ref MailMerge32 own", "s32 header1-merge-32.xml anchor MailMerge32 own", "s33 header1-merge-33.xml ref MailMerge33 own", "s33 header1-merge-33.xml anchor MailMerge33 own", "s34 header1-merge-34.xml ref MailMerge34 own", "s34 header1-merge-34.xml anchor MailMerge34 own", "s35 header1-merge-35.xml ref MailMerge35 own", "s35 header1-merge-35.xml anchor MailMerge35 own", "s36 header1-merge-36.xml ref MailMerge36 own", "s36 header1-merge-36.xml anchor MailMerge36 own", "s37 header1-merge-37.xml ref MailMerge37 own", "s37 header1-merge-37.xml anchor MailMerge37 own", "s38 header1-merge-38.xml ref MailMerge38 own", "s38 header1-merge-38.xml anchor MailMerge38 own", "s39 header1-merge-39.xml ref MailMerge39 own", "s39 header1-merge-39.xml anchor MailMerge39 own", "s40 header1.xml ref Loop other", "s40 header1.xml anchor Loop other"] parts ["header1-merge-1.xml [TITLE |ref|jump]", "header1-merge-10.xml [TITLE |ref|jump]", "header1-merge-11.xml [TITLE |ref|jump]", "header1-merge-12.xml [TITLE |ref|jump]", "header1-merge-13.xml [TITLE |ref|jump]", "header1-merge-14.xml [TITLE |ref|jump]", "header1-merge-15.xml [TITLE |ref|jump]", "header1-merge-16.xml [TITLE |ref|jump]", "header1-merge-17.xml [TITLE |ref|jump]", "header1-merge-18.xml [TITLE |ref|jump]", "header1-merge-19.xml [TITLE |ref|jump]", "header1-merge-2.xml [TITLE |ref|jump]", "header1-merge-20.xml [TITLE |ref|jump]", "header1-merge-21.xml [TITLE |ref|jump]", "header1-merge-22.xml [TITLE |ref|jump]", "header1-merge-23.xml [TITLE |ref|jump]", "header1-merge-24.xml [TITLE |ref|jump]", "header1-merge-25.xml [TITLE |ref|jump]", "header1-merge-26.xml [TITLE |ref|jump]", "header1-merge-27.xml [TITLE |ref|jump]", "header1-merge-28.xml [TITLE |ref|jump]", "header1-merge-29.xml [TITLE |ref|jump]", "header1-merge-3.xml [TITLE |ref|jump]", "header1-merge-30.xml [TITLE |ref|jump]", "header1-merge-31.xml [TITLE |ref|jump]", "header1-merge-32.xml [TITLE |ref|jump]", "header1-merge-33.xml [TITLE |ref|jump]", "header1-merge-34.xml [TITLE |ref|jump]", "header1-merge-35.xml [TITLE |ref|jump]", "header1-merge-36.xml [TITLE |ref|jump]", "header1-merge-37.xml [TITLE |ref|jump]", "header1-merge-38.xml [TITLE |ref|jump]", "header1-merge-39.xml [TITLE |ref|jump]", "header1-merge-4.xml [TITLE |ref|jump]", "header1-merge-5.xml [TITLE |ref|jump]", "header1-merge-6.xml [TITLE |ref|jump]", "header1-merge-7.xml [TITLE |ref|jump]", "header1-merge-8.xml [TITLE |ref|jump]", "header1-merge-9.xml [TITLE |ref|jump]", "header1.xml [TITLE |ref|jump]"] evaluations ["REF Loop \\h => Resolved(\"i0\")", "REF MailMerge1 \\h => Resolved(\"i1\")", "REF MailMerge2 \\h => Resolved(\"i2\")", "REF MailMerge3 \\h => Resolved(\"i3\")", "REF MailMerge4 \\h => Resolved(\"i4\")", "REF MailMerge5 \\h => Resolved(\"i5\")", "REF MailMerge6 \\h => Resolved(\"i6\")", "REF MailMerge7 \\h => Resolved(\"i7\")", "REF MailMerge8 \\h => Resolved(\"i8\")", "REF MailMerge9 \\h => Resolved(\"i9\")", "REF MailMerge10 \\h => Resolved(\"i10\")", "REF MailMerge11 \\h => Resolved(\"i11\")", "REF MailMerge12 \\h => Resolved(\"i12\")", "REF MailMerge13 \\h => Resolved(\"i13\")", "REF MailMerge14 \\h => Resolved(\"i14\")", "REF MailMerge15 \\h => Resolved(\"i15\")", "REF MailMerge16 \\h => Resolved(\"i16\")", "REF MailMerge17 \\h => Resolved(\"i17\")", "REF MailMerge18 \\h => Resolved(\"i18\")", "REF MailMerge19 \\h => Resolved(\"i19\")", "REF MailMerge20 \\h => Resolved(\"i20\")", "REF MailMerge21 \\h => Resolved(\"i21\")", "REF MailMerge22 \\h => Resolved(\"i22\")", "REF MailMerge23 \\h => Resolved(\"i23\")", "REF MailMerge24 \\h => Resolved(\"i24\")", "REF MailMerge25 \\h => Resolved(\"i25\")", "REF MailMerge26 \\h => Resolved(\"i26\")", "REF MailMerge27 \\h => Resolved(\"i27\")", "REF MailMerge28 \\h => Resolved(\"i28\")", "REF MailMerge29 \\h => Resolved(\"i29\")", "REF MailMerge30 \\h => Resolved(\"i30\")", "REF MailMerge31 \\h => Resolved(\"i31\")", "REF MailMerge32 \\h => Resolved(\"i32\")", "REF MailMerge33 \\h => Resolved(\"i33\")", "REF MailMerge34 \\h => Resolved(\"i34\")", "REF MailMerge35 \\h => Resolved(\"i35\")", "REF MailMerge36 \\h => Resolved(\"i36\")", "REF MailMerge37 \\h => Resolved(\"i37\")", "REF MailMerge38 \\h => Resolved(\"i38\")", "REF MailMerge39 \\h => Resolved(\"i39\")"] calls ["Body:/word/document.xml item #0", "Body:/word/document.xml item #1", "Body:/word/document.xml item #2", "Body:/word/document.xml item #3", "Body:/word/document.xml item #4", "Body:/word/document.xml item #5", "Body:/word/document.xml item #6", "Body:/word/document.xml item #7", "Body:/word/document.xml item #8", "Body:/word/document.xml item #9", "Body:/word/document.xml item #10", "Body:/word/document.xml item #11", "Body:/word/document.xml item #12", "Body:/word/document.xml item #13", "Body:/word/document.xml item #14", "Body:/word/document.xml item #15", "Body:/word/document.xml item #16", "Body:/word/document.xml item #17", "Body:/word/document.xml item #18", "Body:/word/document.xml item #19", "Body:/word/document.xml item #20", "Body:/word/document.xml item #21", "Body:/word/document.xml item #22", "Body:/word/document.xml item #23", "Body:/word/document.xml item #24", "Body:/word/document.xml item #25", "Body:/word/document.xml item #26", "Body:/word/document.xml item #27", "Body:/word/document.xml item #28", "Body:/word/document.xml item #29", "Body:/word/document.xml item #30", "Body:/word/document.xml item #31", "Body:/word/document.xml item #32", "Body:/word/document.xml item #33", "Body:/word/document.xml item #34", "Body:/word/document.xml item #35", "Body:/word/document.xml item #36", "Body:/word/document.xml item #37", "Body:/word/document.xml item #38", "Body:/word/document.xml item #39", "Header:/word/header1.xml title #40", "Header:/word/header1.xml title #41", "Header:/word/header1.xml title #42", "Header:/word/header1.xml title #43", "Header:/word/header1.xml title #44", "Header:/word/header1.xml title #45", "Header:/word/header1.xml title #46", "Header:/word/header1.xml title #47", "Header:/word/header1.xml title #48", "Header:/word/header1.xml title #49", "Header:/word/header1.xml title #50", "Header:/word/header1.xml title #51", "Header:/word/header1.xml title #52", "Header:/word/header1.xml title #53", "Header:/word/header1.xml title #54", "Header:/word/header1.xml title #55", "Header:/word/header1.xml title #56", "Header:/word/header1.xml title #57", "Header:/word/header1.xml title #58", "Header:/word/header1.xml title #59", "Header:/word/header1.xml title #60", "Header:/word/header1.xml title #61", "Header:/word/header1.xml title #62", "Header:/word/header1.xml title #63", "Header:/word/header1.xml title #64", "Header:/word/header1.xml title #65", "Header:/word/header1.xml title #66", "Header:/word/header1.xml title #67", "Header:/word/header1.xml title #68", "Header:/word/header1.xml title #69", "Header:/word/header1.xml title #70", "Header:/word/header1.xml title #71", "Header:/word/header1.xml title #72", "Header:/word/header1.xml title #73", "Header:/word/header1.xml title #74", "Header:/word/header1.xml title #75", "Header:/word/header1.xml title #76", "Header:/word/header1.xml title #77", "Header:/word/header1.xml title #78", "Header:/word/header1.xml title #79"]"###.to_owned(),
+        r###"LEG L40-X8 legacy rendered 80 marks ["Loop=[i0]", "MailMerge1=[i1]", "MailMerge2=[i2]", "MailMerge3=[i3]", "MailMerge4=[i4]", "MailMerge5=[i5]", "MailMerge6=[i6]", "MailMerge7=[i7]", "MailMerge8=[i8]", "MailMerge9=[i9]", "MailMerge10=[i10]", "MailMerge11=[i11]", "MailMerge12=[i12]", "MailMerge13=[i13]", "MailMerge14=[i14]", "MailMerge15=[i15]", "MailMerge16=[i16]", "MailMerge17=[i17]", "MailMerge18=[i18]", "MailMerge19=[i19]", "MailMerge20=[i20]", "MailMerge21=[i21]", "MailMerge22=[i22]", "MailMerge23=[i23]", "MailMerge24=[i24]", "MailMerge25=[i25]", "MailMerge26=[i26]", "MailMerge27=[i27]", "MailMerge28=[i28]", "MailMerge29=[i29]", "MailMerge30=[i30]", "MailMerge31=[i31]", "MailMerge32=[i32]", "MailMerge33=[i33]", "MailMerge34=[i34]", "MailMerge35=[i35]", "MailMerge36=[i36]", "MailMerge37=[i37]", "MailMerge38=[i38]", "MailMerge39=[i39]"] part-marks {} duplicate-names 0 body-refs [] sections ["s0 header1.xml ref Loop own", "s0 header1.xml anchor Loop own", "s1 header1-merge-1.xml ref MailMerge1 own", "s1 header1-merge-1.xml anchor MailMerge1 own", "s2 header1-merge-2.xml ref MailMerge2 own", "s2 header1-merge-2.xml anchor MailMerge2 own", "s3 header1-merge-3.xml ref MailMerge3 own", "s3 header1-merge-3.xml anchor MailMerge3 own", "s4 header1-merge-4.xml ref MailMerge4 own", "s4 header1-merge-4.xml anchor MailMerge4 own", "s5 header1-merge-5.xml ref MailMerge5 own", "s5 header1-merge-5.xml anchor MailMerge5 own", "s6 header1-merge-6.xml ref MailMerge6 own", "s6 header1-merge-6.xml anchor MailMerge6 own", "s7 header1-merge-7.xml ref MailMerge7 own", "s7 header1-merge-7.xml anchor MailMerge7 own", "s8 header1-merge-8.xml ref MailMerge8 own", "s8 header1-merge-8.xml anchor MailMerge8 own", "s9 header1-merge-9.xml ref MailMerge9 own", "s9 header1-merge-9.xml anchor MailMerge9 own", "s10 header1-merge-10.xml ref MailMerge10 own", "s10 header1-merge-10.xml anchor MailMerge10 own", "s11 header1-merge-11.xml ref MailMerge11 own", "s11 header1-merge-11.xml anchor MailMerge11 own", "s12 header1-merge-12.xml ref MailMerge12 own", "s12 header1-merge-12.xml anchor MailMerge12 own", "s13 header1-merge-13.xml ref MailMerge13 own", "s13 header1-merge-13.xml anchor MailMerge13 own", "s14 header1-merge-14.xml ref MailMerge14 own", "s14 header1-merge-14.xml anchor MailMerge14 own", "s15 header1-merge-15.xml ref MailMerge15 own", "s15 header1-merge-15.xml anchor MailMerge15 own", "s16 header1-merge-16.xml ref MailMerge16 own", "s16 header1-merge-16.xml anchor MailMerge16 own", "s17 header1-merge-17.xml ref MailMerge17 own", "s17 header1-merge-17.xml anchor MailMerge17 own", "s18 header1-merge-18.xml ref MailMerge18 own", "s18 header1-merge-18.xml anchor MailMerge18 own", "s19 header1-merge-19.xml ref MailMerge19 own", "s19 header1-merge-19.xml anchor MailMerge19 own", "s20 header1-merge-20.xml ref MailMerge20 own", "s20 header1-merge-20.xml anchor MailMerge20 own", "s21 header1-merge-21.xml ref MailMerge21 own", "s21 header1-merge-21.xml anchor MailMerge21 own", "s22 header1-merge-22.xml ref MailMerge22 own", "s22 header1-merge-22.xml anchor MailMerge22 own", "s23 header1-merge-23.xml ref MailMerge23 own", "s23 header1-merge-23.xml anchor MailMerge23 own", "s24 header1-merge-24.xml ref MailMerge24 own", "s24 header1-merge-24.xml anchor MailMerge24 own", "s25 header1-merge-25.xml ref MailMerge25 own", "s25 header1-merge-25.xml anchor MailMerge25 own", "s26 header1-merge-26.xml ref MailMerge26 own", "s26 header1-merge-26.xml anchor MailMerge26 own", "s27 header1-merge-27.xml ref MailMerge27 own", "s27 header1-merge-27.xml anchor MailMerge27 own", "s28 header1-merge-28.xml ref MailMerge28 own", "s28 header1-merge-28.xml anchor MailMerge28 own", "s29 header1-merge-29.xml ref MailMerge29 own", "s29 header1-merge-29.xml anchor MailMerge29 own", "s30 header1-merge-30.xml ref MailMerge30 own", "s30 header1-merge-30.xml anchor MailMerge30 own", "s31 header1-merge-31.xml ref MailMerge31 own", "s31 header1-merge-31.xml anchor MailMerge31 own", "s32 header1-merge-32.xml ref MailMerge32 own", "s32 header1-merge-32.xml anchor MailMerge32 own", "s33 header1-merge-33.xml ref MailMerge33 own", "s33 header1-merge-33.xml anchor MailMerge33 own", "s34 header1-merge-34.xml ref MailMerge34 own", "s34 header1-merge-34.xml anchor MailMerge34 own", "s35 header1-merge-35.xml ref MailMerge35 own", "s35 header1-merge-35.xml anchor MailMerge35 own", "s36 header1-merge-36.xml ref MailMerge36 own", "s36 header1-merge-36.xml anchor MailMerge36 own", "s37 header1-merge-37.xml ref MailMerge37 own", "s37 header1-merge-37.xml anchor MailMerge37 own", "s38 header1-merge-38.xml ref MailMerge38 own", "s38 header1-merge-38.xml anchor MailMerge38 own", "s39 header1-merge-39.xml ref MailMerge39 own", "s39 header1-merge-39.xml anchor MailMerge39 own", "s40 header1.xml ref Loop other", "s40 header1.xml anchor Loop other"] parts ["header1-merge-1.xml [TITLE |ref|jump]", "header1-merge-10.xml [TITLE |ref|jump]", "header1-merge-11.xml [TITLE |ref|jump]", "header1-merge-12.xml [TITLE |ref|jump]", "header1-merge-13.xml [TITLE |ref|jump]", "header1-merge-14.xml [TITLE |ref|jump]", "header1-merge-15.xml [TITLE |ref|jump]", "header1-merge-16.xml [TITLE |ref|jump]", "header1-merge-17.xml [TITLE |ref|jump]", "header1-merge-18.xml [TITLE |ref|jump]", "header1-merge-19.xml [TITLE |ref|jump]", "header1-merge-2.xml [TITLE |ref|jump]", "header1-merge-20.xml [TITLE |ref|jump]", "header1-merge-21.xml [TITLE |ref|jump]", "header1-merge-22.xml [TITLE |ref|jump]", "header1-merge-23.xml [TITLE |ref|jump]", "header1-merge-24.xml [TITLE |ref|jump]", "header1-merge-25.xml [TITLE |ref|jump]", "header1-merge-26.xml [TITLE |ref|jump]", "header1-merge-27.xml [TITLE |ref|jump]", "header1-merge-28.xml [TITLE |ref|jump]", "header1-merge-29.xml [TITLE |ref|jump]", "header1-merge-3.xml [TITLE |ref|jump]", "header1-merge-30.xml [TITLE |ref|jump]", "header1-merge-31.xml [TITLE |ref|jump]", "header1-merge-32.xml [TITLE |ref|jump]", "header1-merge-33.xml [TITLE |ref|jump]", "header1-merge-34.xml [TITLE |ref|jump]", "header1-merge-35.xml [TITLE |ref|jump]", "header1-merge-36.xml [TITLE |ref|jump]", "header1-merge-37.xml [TITLE |ref|jump]", "header1-merge-38.xml [TITLE |ref|jump]", "header1-merge-39.xml [TITLE |ref|jump]", "header1-merge-4.xml [TITLE |ref|jump]", "header1-merge-5.xml [TITLE |ref|jump]", "header1-merge-6.xml [TITLE |ref|jump]", "header1-merge-7.xml [TITLE |ref|jump]", "header1-merge-8.xml [TITLE |ref|jump]", "header1-merge-9.xml [TITLE |ref|jump]", "header1.xml [TITLE |ref|jump]"] evaluations ["REF Loop \\h => Resolved(\"i0\")", "REF MailMerge1 \\h => Resolved(\"i1\")", "REF MailMerge2 \\h => Resolved(\"i2\")", "REF MailMerge3 \\h => Resolved(\"i3\")", "REF MailMerge4 \\h => Resolved(\"i4\")", "REF MailMerge5 \\h => Resolved(\"i5\")", "REF MailMerge6 \\h => Resolved(\"i6\")", "REF MailMerge7 \\h => Resolved(\"i7\")", "REF MailMerge8 \\h => Resolved(\"i8\")", "REF MailMerge9 \\h => Resolved(\"i9\")", "REF MailMerge10 \\h => Resolved(\"i10\")", "REF MailMerge11 \\h => Resolved(\"i11\")", "REF MailMerge12 \\h => Resolved(\"i12\")", "REF MailMerge13 \\h => Resolved(\"i13\")", "REF MailMerge14 \\h => Resolved(\"i14\")", "REF MailMerge15 \\h => Resolved(\"i15\")", "REF MailMerge16 \\h => Resolved(\"i16\")", "REF MailMerge17 \\h => Resolved(\"i17\")", "REF MailMerge18 \\h => Resolved(\"i18\")", "REF MailMerge19 \\h => Resolved(\"i19\")", "REF MailMerge20 \\h => Resolved(\"i20\")", "REF MailMerge21 \\h => Resolved(\"i21\")", "REF MailMerge22 \\h => Resolved(\"i22\")", "REF MailMerge23 \\h => Resolved(\"i23\")", "REF MailMerge24 \\h => Resolved(\"i24\")", "REF MailMerge25 \\h => Resolved(\"i25\")", "REF MailMerge26 \\h => Resolved(\"i26\")", "REF MailMerge27 \\h => Resolved(\"i27\")", "REF MailMerge28 \\h => Resolved(\"i28\")", "REF MailMerge29 \\h => Resolved(\"i29\")", "REF MailMerge30 \\h => Resolved(\"i30\")", "REF MailMerge31 \\h => Resolved(\"i31\")", "REF MailMerge32 \\h => Resolved(\"i32\")", "REF MailMerge33 \\h => Resolved(\"i33\")", "REF MailMerge34 \\h => Resolved(\"i34\")", "REF MailMerge35 \\h => Resolved(\"i35\")", "REF MailMerge36 \\h => Resolved(\"i36\")", "REF MailMerge37 \\h => Resolved(\"i37\")", "REF MailMerge38 \\h => Resolved(\"i38\")", "REF MailMerge39 \\h => Resolved(\"i39\")"] calls []"###.to_owned(),
+        r###"LEG L40-X8 v1 rendered 80 marks ["Loop=[i0]", "MailMerge1=[i1]", "MailMerge2=[i2]", "MailMerge3=[i3]", "MailMerge4=[i4]", "MailMerge5=[i5]", "MailMerge6=[i6]", "MailMerge7=[i7]", "MailMerge8=[i8]", "MailMerge9=[i9]", "MailMerge10=[i10]", "MailMerge11=[i11]", "MailMerge12=[i12]", "MailMerge13=[i13]", "MailMerge14=[i14]", "MailMerge15=[i15]", "MailMerge16=[i16]", "MailMerge17=[i17]", "MailMerge18=[i18]", "MailMerge19=[i19]", "MailMerge20=[i20]", "MailMerge21=[i21]", "MailMerge22=[i22]", "MailMerge23=[i23]", "MailMerge24=[i24]", "MailMerge25=[i25]", "MailMerge26=[i26]", "MailMerge27=[i27]", "MailMerge28=[i28]", "MailMerge29=[i29]", "MailMerge30=[i30]", "MailMerge31=[i31]", "MailMerge32=[i32]", "MailMerge33=[i33]", "MailMerge34=[i34]", "MailMerge35=[i35]", "MailMerge36=[i36]", "MailMerge37=[i37]", "MailMerge38=[i38]", "MailMerge39=[i39]"] part-marks {} duplicate-names 0 body-refs [] sections ["s0 header1.xml ref Loop own", "s0 header1.xml anchor Loop own", "s1 header1-merge-1.xml ref MailMerge1 own", "s1 header1-merge-1.xml anchor MailMerge1 own", "s2 header1-merge-2.xml ref MailMerge2 own", "s2 header1-merge-2.xml anchor MailMerge2 own", "s3 header1-merge-3.xml ref MailMerge3 own", "s3 header1-merge-3.xml anchor MailMerge3 own", "s4 header1-merge-4.xml ref MailMerge4 own", "s4 header1-merge-4.xml anchor MailMerge4 own", "s5 header1-merge-5.xml ref MailMerge5 own", "s5 header1-merge-5.xml anchor MailMerge5 own", "s6 header1-merge-6.xml ref MailMerge6 own", "s6 header1-merge-6.xml anchor MailMerge6 own", "s7 header1-merge-7.xml ref MailMerge7 own", "s7 header1-merge-7.xml anchor MailMerge7 own", "s8 header1-merge-8.xml ref MailMerge8 own", "s8 header1-merge-8.xml anchor MailMerge8 own", "s9 header1-merge-9.xml ref MailMerge9 own", "s9 header1-merge-9.xml anchor MailMerge9 own", "s10 header1-merge-10.xml ref MailMerge10 own", "s10 header1-merge-10.xml anchor MailMerge10 own", "s11 header1-merge-11.xml ref MailMerge11 own", "s11 header1-merge-11.xml anchor MailMerge11 own", "s12 header1-merge-12.xml ref MailMerge12 own", "s12 header1-merge-12.xml anchor MailMerge12 own", "s13 header1-merge-13.xml ref MailMerge13 own", "s13 header1-merge-13.xml anchor MailMerge13 own", "s14 header1-merge-14.xml ref MailMerge14 own", "s14 header1-merge-14.xml anchor MailMerge14 own", "s15 header1-merge-15.xml ref MailMerge15 own", "s15 header1-merge-15.xml anchor MailMerge15 own", "s16 header1-merge-16.xml ref MailMerge16 own", "s16 header1-merge-16.xml anchor MailMerge16 own", "s17 header1-merge-17.xml ref MailMerge17 own", "s17 header1-merge-17.xml anchor MailMerge17 own", "s18 header1-merge-18.xml ref MailMerge18 own", "s18 header1-merge-18.xml anchor MailMerge18 own", "s19 header1-merge-19.xml ref MailMerge19 own", "s19 header1-merge-19.xml anchor MailMerge19 own", "s20 header1-merge-20.xml ref MailMerge20 own", "s20 header1-merge-20.xml anchor MailMerge20 own", "s21 header1-merge-21.xml ref MailMerge21 own", "s21 header1-merge-21.xml anchor MailMerge21 own", "s22 header1-merge-22.xml ref MailMerge22 own", "s22 header1-merge-22.xml anchor MailMerge22 own", "s23 header1-merge-23.xml ref MailMerge23 own", "s23 header1-merge-23.xml anchor MailMerge23 own", "s24 header1-merge-24.xml ref MailMerge24 own", "s24 header1-merge-24.xml anchor MailMerge24 own", "s25 header1-merge-25.xml ref MailMerge25 own", "s25 header1-merge-25.xml anchor MailMerge25 own", "s26 header1-merge-26.xml ref MailMerge26 own", "s26 header1-merge-26.xml anchor MailMerge26 own", "s27 header1-merge-27.xml ref MailMerge27 own", "s27 header1-merge-27.xml anchor MailMerge27 own", "s28 header1-merge-28.xml ref MailMerge28 own", "s28 header1-merge-28.xml anchor MailMerge28 own", "s29 header1-merge-29.xml ref MailMerge29 own", "s29 header1-merge-29.xml anchor MailMerge29 own", "s30 header1-merge-30.xml ref MailMerge30 own", "s30 header1-merge-30.xml anchor MailMerge30 own", "s31 header1-merge-31.xml ref MailMerge31 own", "s31 header1-merge-31.xml anchor MailMerge31 own", "s32 header1-merge-32.xml ref MailMerge32 own", "s32 header1-merge-32.xml anchor MailMerge32 own", "s33 header1-merge-33.xml ref MailMerge33 own", "s33 header1-merge-33.xml anchor MailMerge33 own", "s34 header1-merge-34.xml ref MailMerge34 own", "s34 header1-merge-34.xml anchor MailMerge34 own", "s35 header1-merge-35.xml ref MailMerge35 own", "s35 header1-merge-35.xml anchor MailMerge35 own", "s36 header1-merge-36.xml ref MailMerge36 own", "s36 header1-merge-36.xml anchor MailMerge36 own", "s37 header1-merge-37.xml ref MailMerge37 own", "s37 header1-merge-37.xml anchor MailMerge37 own", "s38 header1-merge-38.xml ref MailMerge38 own", "s38 header1-merge-38.xml anchor MailMerge38 own", "s39 header1-merge-39.xml ref MailMerge39 own", "s39 header1-merge-39.xml anchor MailMerge39 own", "s40 header1.xml ref Loop other", "s40 header1.xml anchor Loop other"] parts ["header1-merge-1.xml [TITLE |ref|jump]", "header1-merge-10.xml [TITLE |ref|jump]", "header1-merge-11.xml [TITLE |ref|jump]", "header1-merge-12.xml [TITLE |ref|jump]", "header1-merge-13.xml [TITLE |ref|jump]", "header1-merge-14.xml [TITLE |ref|jump]", "header1-merge-15.xml [TITLE |ref|jump]", "header1-merge-16.xml [TITLE |ref|jump]", "header1-merge-17.xml [TITLE |ref|jump]", "header1-merge-18.xml [TITLE |ref|jump]", "header1-merge-19.xml [TITLE |ref|jump]", "header1-merge-2.xml [TITLE |ref|jump]", "header1-merge-20.xml [TITLE |ref|jump]", "header1-merge-21.xml [TITLE |ref|jump]", "header1-merge-22.xml [TITLE |ref|jump]", "header1-merge-23.xml [TITLE |ref|jump]", "header1-merge-24.xml [TITLE |ref|jump]", "header1-merge-25.xml [TITLE |ref|jump]", "header1-merge-26.xml [TITLE |ref|jump]", "header1-merge-27.xml [TITLE |ref|jump]", "header1-merge-28.xml [TITLE |ref|jump]", "header1-merge-29.xml [TITLE |ref|jump]", "header1-merge-3.xml [TITLE |ref|jump]", "header1-merge-30.xml [TITLE |ref|jump]", "header1-merge-31.xml [TITLE |ref|jump]", "header1-merge-32.xml [TITLE |ref|jump]", "header1-merge-33.xml [TITLE |ref|jump]", "header1-merge-34.xml [TITLE |ref|jump]", "header1-merge-35.xml [TITLE |ref|jump]", "header1-merge-36.xml [TITLE |ref|jump]", "header1-merge-37.xml [TITLE |ref|jump]", "header1-merge-38.xml [TITLE |ref|jump]", "header1-merge-39.xml [TITLE |ref|jump]", "header1-merge-4.xml [TITLE |ref|jump]", "header1-merge-5.xml [TITLE |ref|jump]", "header1-merge-6.xml [TITLE |ref|jump]", "header1-merge-7.xml [TITLE |ref|jump]", "header1-merge-8.xml [TITLE |ref|jump]", "header1-merge-9.xml [TITLE |ref|jump]", "header1.xml [TITLE |ref|jump]"] evaluations ["REF Loop \\h => Resolved(\"i0\")", "REF MailMerge1 \\h => Resolved(\"i1\")", "REF MailMerge2 \\h => Resolved(\"i2\")", "REF MailMerge3 \\h => Resolved(\"i3\")", "REF MailMerge4 \\h => Resolved(\"i4\")", "REF MailMerge5 \\h => Resolved(\"i5\")", "REF MailMerge6 \\h => Resolved(\"i6\")", "REF MailMerge7 \\h => Resolved(\"i7\")", "REF MailMerge8 \\h => Resolved(\"i8\")", "REF MailMerge9 \\h => Resolved(\"i9\")", "REF MailMerge10 \\h => Resolved(\"i10\")", "REF MailMerge11 \\h => Resolved(\"i11\")", "REF MailMerge12 \\h => Resolved(\"i12\")", "REF MailMerge13 \\h => Resolved(\"i13\")", "REF MailMerge14 \\h => Resolved(\"i14\")", "REF MailMerge15 \\h => Resolved(\"i15\")", "REF MailMerge16 \\h => Resolved(\"i16\")", "REF MailMerge17 \\h => Resolved(\"i17\")", "REF MailMerge18 \\h => Resolved(\"i18\")", "REF MailMerge19 \\h => Resolved(\"i19\")", "REF MailMerge20 \\h => Resolved(\"i20\")", "REF MailMerge21 \\h => Resolved(\"i21\")", "REF MailMerge22 \\h => Resolved(\"i22\")", "REF MailMerge23 \\h => Resolved(\"i23\")", "REF MailMerge24 \\h => Resolved(\"i24\")", "REF MailMerge25 \\h => Resolved(\"i25\")", "REF MailMerge26 \\h => Resolved(\"i26\")", "REF MailMerge27 \\h => Resolved(\"i27\")", "REF MailMerge28 \\h => Resolved(\"i28\")", "REF MailMerge29 \\h => Resolved(\"i29\")", "REF MailMerge30 \\h => Resolved(\"i30\")", "REF MailMerge31 \\h => Resolved(\"i31\")", "REF MailMerge32 \\h => Resolved(\"i32\")", "REF MailMerge33 \\h => Resolved(\"i33\")", "REF MailMerge34 \\h => Resolved(\"i34\")", "REF MailMerge35 \\h => Resolved(\"i35\")", "REF MailMerge36 \\h => Resolved(\"i36\")", "REF MailMerge37 \\h => Resolved(\"i37\")", "REF MailMerge38 \\h => Resolved(\"i38\")", "REF MailMerge39 \\h => Resolved(\"i39\")"] calls []"###.to_owned(),
+        r###"LEG L40-X8-loop-only v1 rendered 80 marks ["Loop=[i0]", "MailMerge1=[i1]", "MailMerge2=[i2]", "MailMerge3=[i3]", "MailMerge4=[i4]", "MailMerge5=[i5]", "MailMerge6=[i6]", "MailMerge7=[i7]", "MailMerge8=[i8]", "MailMerge9=[i9]", "MailMerge10=[i10]", "MailMerge11=[i11]", "MailMerge12=[i12]", "MailMerge13=[i13]", "MailMerge14=[i14]", "MailMerge15=[i15]", "MailMerge16=[i16]", "MailMerge17=[i17]", "MailMerge18=[i18]", "MailMerge19=[i19]", "MailMerge20=[i20]", "MailMerge21=[i21]", "MailMerge22=[i22]", "MailMerge23=[i23]", "MailMerge24=[i24]", "MailMerge25=[i25]", "MailMerge26=[i26]", "MailMerge27=[i27]", "MailMerge28=[i28]", "MailMerge29=[i29]", "MailMerge30=[i30]", "MailMerge31=[i31]", "MailMerge32=[i32]", "MailMerge33=[i33]", "MailMerge34=[i34]", "MailMerge35=[i35]", "MailMerge36=[i36]", "MailMerge37=[i37]", "MailMerge38=[i38]", "MailMerge39=[i39]"] part-marks {} duplicate-names 0 body-refs [] sections ["s0 header1.xml ref Loop own", "s0 header1.xml anchor Loop own", "s1 header1-merge-1.xml ref MailMerge1 own", "s1 header1-merge-1.xml anchor MailMerge1 own", "s2 header1-merge-2.xml ref MailMerge2 own", "s2 header1-merge-2.xml anchor MailMerge2 own", "s3 header1-merge-3.xml ref MailMerge3 own", "s3 header1-merge-3.xml anchor MailMerge3 own", "s4 header1-merge-4.xml ref MailMerge4 own", "s4 header1-merge-4.xml anchor MailMerge4 own", "s5 header1-merge-5.xml ref MailMerge5 own", "s5 header1-merge-5.xml anchor MailMerge5 own", "s6 header1-merge-6.xml ref MailMerge6 own", "s6 header1-merge-6.xml anchor MailMerge6 own", "s7 header1-merge-7.xml ref MailMerge7 own", "s7 header1-merge-7.xml anchor MailMerge7 own", "s8 header1-merge-8.xml ref MailMerge8 own", "s8 header1-merge-8.xml anchor MailMerge8 own", "s9 header1-merge-9.xml ref MailMerge9 own", "s9 header1-merge-9.xml anchor MailMerge9 own", "s10 header1-merge-10.xml ref MailMerge10 own", "s10 header1-merge-10.xml anchor MailMerge10 own", "s11 header1-merge-11.xml ref MailMerge11 own", "s11 header1-merge-11.xml anchor MailMerge11 own", "s12 header1-merge-12.xml ref MailMerge12 own", "s12 header1-merge-12.xml anchor MailMerge12 own", "s13 header1-merge-13.xml ref MailMerge13 own", "s13 header1-merge-13.xml anchor MailMerge13 own", "s14 header1-merge-14.xml ref MailMerge14 own", "s14 header1-merge-14.xml anchor MailMerge14 own", "s15 header1-merge-15.xml ref MailMerge15 own", "s15 header1-merge-15.xml anchor MailMerge15 own", "s16 header1-merge-16.xml ref MailMerge16 own", "s16 header1-merge-16.xml anchor MailMerge16 own", "s17 header1-merge-17.xml ref MailMerge17 own", "s17 header1-merge-17.xml anchor MailMerge17 own", "s18 header1-merge-18.xml ref MailMerge18 own", "s18 header1-merge-18.xml anchor MailMerge18 own", "s19 header1-merge-19.xml ref MailMerge19 own", "s19 header1-merge-19.xml anchor MailMerge19 own", "s20 header1-merge-20.xml ref MailMerge20 own", "s20 header1-merge-20.xml anchor MailMerge20 own", "s21 header1-merge-21.xml ref MailMerge21 own", "s21 header1-merge-21.xml anchor MailMerge21 own", "s22 header1-merge-22.xml ref MailMerge22 own", "s22 header1-merge-22.xml anchor MailMerge22 own", "s23 header1-merge-23.xml ref MailMerge23 own", "s23 header1-merge-23.xml anchor MailMerge23 own", "s24 header1-merge-24.xml ref MailMerge24 own", "s24 header1-merge-24.xml anchor MailMerge24 own", "s25 header1-merge-25.xml ref MailMerge25 own", "s25 header1-merge-25.xml anchor MailMerge25 own", "s26 header1-merge-26.xml ref MailMerge26 own", "s26 header1-merge-26.xml anchor MailMerge26 own", "s27 header1-merge-27.xml ref MailMerge27 own", "s27 header1-merge-27.xml anchor MailMerge27 own", "s28 header1-merge-28.xml ref MailMerge28 own", "s28 header1-merge-28.xml anchor MailMerge28 own", "s29 header1-merge-29.xml ref MailMerge29 own", "s29 header1-merge-29.xml anchor MailMerge29 own", "s30 header1-merge-30.xml ref MailMerge30 own", "s30 header1-merge-30.xml anchor MailMerge30 own", "s31 header1-merge-31.xml ref MailMerge31 own", "s31 header1-merge-31.xml anchor MailMerge31 own", "s32 header1-merge-32.xml ref MailMerge32 own", "s32 header1-merge-32.xml anchor MailMerge32 own", "s33 header1-merge-33.xml ref MailMerge33 own", "s33 header1-merge-33.xml anchor MailMerge33 own", "s34 header1-merge-34.xml ref MailMerge34 own", "s34 header1-merge-34.xml anchor MailMerge34 own", "s35 header1-merge-35.xml ref MailMerge35 own", "s35 header1-merge-35.xml anchor MailMerge35 own", "s36 header1-merge-36.xml ref MailMerge36 own", "s36 header1-merge-36.xml anchor MailMerge36 own", "s37 header1-merge-37.xml ref MailMerge37 own", "s37 header1-merge-37.xml anchor MailMerge37 own", "s38 header1-merge-38.xml ref MailMerge38 own", "s38 header1-merge-38.xml anchor MailMerge38 own", "s39 header1-merge-39.xml ref MailMerge39 own", "s39 header1-merge-39.xml anchor MailMerge39 own"] parts ["header1-merge-1.xml [TITLE |ref|jump]", "header1-merge-10.xml [TITLE |ref|jump]", "header1-merge-11.xml [TITLE |ref|jump]", "header1-merge-12.xml [TITLE |ref|jump]", "header1-merge-13.xml [TITLE |ref|jump]", "header1-merge-14.xml [TITLE |ref|jump]", "header1-merge-15.xml [TITLE |ref|jump]", "header1-merge-16.xml [TITLE |ref|jump]", "header1-merge-17.xml [TITLE |ref|jump]", "header1-merge-18.xml [TITLE |ref|jump]", "header1-merge-19.xml [TITLE |ref|jump]", "header1-merge-2.xml [TITLE |ref|jump]", "header1-merge-20.xml [TITLE |ref|jump]", "header1-merge-21.xml [TITLE |ref|jump]", "header1-merge-22.xml [TITLE |ref|jump]", "header1-merge-23.xml [TITLE |ref|jump]", "header1-merge-24.xml [TITLE |ref|jump]", "header1-merge-25.xml [TITLE |ref|jump]", "header1-merge-26.xml [TITLE |ref|jump]", "header1-merge-27.xml [TITLE |ref|jump]", "header1-merge-28.xml [TITLE |ref|jump]", "header1-merge-29.xml [TITLE |ref|jump]", "header1-merge-3.xml [TITLE |ref|jump]", "header1-merge-30.xml [TITLE |ref|jump]", "header1-merge-31.xml [TITLE |ref|jump]", "header1-merge-32.xml [TITLE |ref|jump]", "header1-merge-33.xml [TITLE |ref|jump]", "header1-merge-34.xml [TITLE |ref|jump]", "header1-merge-35.xml [TITLE |ref|jump]", "header1-merge-36.xml [TITLE |ref|jump]", "header1-merge-37.xml [TITLE |ref|jump]", "header1-merge-38.xml [TITLE |ref|jump]", "header1-merge-39.xml [TITLE |ref|jump]", "header1-merge-4.xml [TITLE |ref|jump]", "header1-merge-5.xml [TITLE |ref|jump]", "header1-merge-6.xml [TITLE |ref|jump]", "header1-merge-7.xml [TITLE |ref|jump]", "header1-merge-8.xml [TITLE |ref|jump]", "header1-merge-9.xml [TITLE |ref|jump]", "header1.xml [TITLE |ref|jump]"] evaluations ["REF Loop \\h => Resolved(\"i0\")", "REF MailMerge1 \\h => Resolved(\"i1\")", "REF MailMerge2 \\h => Resolved(\"i2\")", "REF MailMerge3 \\h => Resolved(\"i3\")", "REF MailMerge4 \\h => Resolved(\"i4\")", "REF MailMerge5 \\h => Resolved(\"i5\")", "REF MailMerge6 \\h => Resolved(\"i6\")", "REF MailMerge7 \\h => Resolved(\"i7\")", "REF MailMerge8 \\h => Resolved(\"i8\")", "REF MailMerge9 \\h => Resolved(\"i9\")", "REF MailMerge10 \\h => Resolved(\"i10\")", "REF MailMerge11 \\h => Resolved(\"i11\")", "REF MailMerge12 \\h => Resolved(\"i12\")", "REF MailMerge13 \\h => Resolved(\"i13\")", "REF MailMerge14 \\h => Resolved(\"i14\")", "REF MailMerge15 \\h => Resolved(\"i15\")", "REF MailMerge16 \\h => Resolved(\"i16\")", "REF MailMerge17 \\h => Resolved(\"i17\")", "REF MailMerge18 \\h => Resolved(\"i18\")", "REF MailMerge19 \\h => Resolved(\"i19\")", "REF MailMerge20 \\h => Resolved(\"i20\")", "REF MailMerge21 \\h => Resolved(\"i21\")", "REF MailMerge22 \\h => Resolved(\"i22\")", "REF MailMerge23 \\h => Resolved(\"i23\")", "REF MailMerge24 \\h => Resolved(\"i24\")", "REF MailMerge25 \\h => Resolved(\"i25\")", "REF MailMerge26 \\h => Resolved(\"i26\")", "REF MailMerge27 \\h => Resolved(\"i27\")", "REF MailMerge28 \\h => Resolved(\"i28\")", "REF MailMerge29 \\h => Resolved(\"i29\")", "REF MailMerge30 \\h => Resolved(\"i30\")", "REF MailMerge31 \\h => Resolved(\"i31\")", "REF MailMerge32 \\h => Resolved(\"i32\")", "REF MailMerge33 \\h => Resolved(\"i33\")", "REF MailMerge34 \\h => Resolved(\"i34\")", "REF MailMerge35 \\h => Resolved(\"i35\")", "REF MailMerge36 \\h => Resolved(\"i36\")", "REF MailMerge37 \\h => Resolved(\"i37\")", "REF MailMerge38 \\h => Resolved(\"i38\")", "REF MailMerge39 \\h => Resolved(\"i39\")"] calls []"###.to_owned(),
         r###"LEG L40-X8b formatter rendered 80 marks ["Loop=[i0]", "MailMerge1=[i1]", "MailMerge2=[i2]", "MailMerge3=[i3]", "MailMerge4=[i4]", "MailMerge5=[i5]", "MailMerge6=[i6]", "MailMerge7=[i7]", "MailMerge8=[i8]", "MailMerge9=[i9]", "MailMerge10=[i10]", "MailMerge11=[i11]", "MailMerge12=[i12]", "MailMerge13=[i13]", "MailMerge14=[i14]", "MailMerge15=[i15]", "MailMerge16=[i16]", "MailMerge17=[i17]", "MailMerge18=[i18]", "MailMerge19=[i19]", "MailMerge20=[i20]", "MailMerge21=[i21]", "MailMerge22=[i22]", "MailMerge23=[i23]", "MailMerge24=[i24]", "MailMerge25=[i25]", "MailMerge26=[i26]", "MailMerge27=[i27]", "MailMerge28=[i28]", "MailMerge29=[i29]", "MailMerge30=[i30]", "MailMerge31=[i31]", "MailMerge32=[i32]", "MailMerge33=[i33]", "MailMerge34=[i34]", "MailMerge35=[i35]", "MailMerge36=[i36]", "MailMerge37=[i37]", "MailMerge38=[i38]", "MailMerge39=[i39]"] part-marks {} duplicate-names 0 body-refs [] sections ["s0 header1.xml ref Loop own", "s0 header1.xml anchor Loop own", "s1 header1-merge-1.xml ref MailMerge1 own", "s1 header1-merge-1.xml anchor MailMerge1 own", "s2 header1-merge-2.xml ref MailMerge2 own", "s2 header1-merge-2.xml anchor MailMerge2 own", "s3 header1-merge-3.xml ref MailMerge3 own", "s3 header1-merge-3.xml anchor MailMerge3 own", "s4 header1-merge-4.xml ref MailMerge4 own", "s4 header1-merge-4.xml anchor MailMerge4 own", "s5 header1-merge-5.xml ref MailMerge5 own", "s5 header1-merge-5.xml anchor MailMerge5 own", "s6 header1-merge-6.xml ref MailMerge6 own", "s6 header1-merge-6.xml anchor MailMerge6 own", "s7 header1-merge-7.xml ref MailMerge7 own", "s7 header1-merge-7.xml anchor MailMerge7 own", "s8 header1-merge-8.xml ref MailMerge8 own", "s8 header1-merge-8.xml anchor MailMerge8 own", "s9 header1-merge-9.xml ref MailMerge9 own", "s9 header1-merge-9.xml anchor MailMerge9 own", "s10 header1-merge-10.xml ref MailMerge10 own", "s10 header1-merge-10.xml anchor MailMerge10 own", "s11 header1-merge-11.xml ref MailMerge11 own", "s11 header1-merge-11.xml anchor MailMerge11 own", "s12 header1-merge-12.xml ref MailMerge12 own", "s12 header1-merge-12.xml anchor MailMerge12 own", "s13 header1-merge-13.xml ref MailMerge13 own", "s13 header1-merge-13.xml anchor MailMerge13 own", "s14 header1-merge-14.xml ref MailMerge14 own", "s14 header1-merge-14.xml anchor MailMerge14 own", "s15 header1-merge-15.xml ref MailMerge15 own", "s15 header1-merge-15.xml anchor MailMerge15 own", "s16 header1-merge-16.xml ref MailMerge16 own", "s16 header1-merge-16.xml anchor MailMerge16 own", "s17 header1-merge-17.xml ref MailMerge17 own", "s17 header1-merge-17.xml anchor MailMerge17 own", "s18 header1-merge-18.xml ref MailMerge18 own", "s18 header1-merge-18.xml anchor MailMerge18 own", "s19 header1-merge-19.xml ref MailMerge19 own", "s19 header1-merge-19.xml anchor MailMerge19 own", "s20 header1-merge-20.xml ref MailMerge20 own", "s20 header1-merge-20.xml anchor MailMerge20 own", "s21 header1-merge-21.xml ref MailMerge21 own", "s21 header1-merge-21.xml anchor MailMerge21 own", "s22 header1-merge-22.xml ref MailMerge22 own", "s22 header1-merge-22.xml anchor MailMerge22 own", "s23 header1-merge-23.xml ref MailMerge23 own", "s23 header1-merge-23.xml anchor MailMerge23 own", "s24 header1-merge-24.xml ref MailMerge24 own", "s24 header1-merge-24.xml anchor MailMerge24 own", "s25 header1-merge-25.xml ref MailMerge25 own", "s25 header1-merge-25.xml anchor MailMerge25 own", "s26 header1-merge-26.xml ref MailMerge26 own", "s26 header1-merge-26.xml anchor MailMerge26 own", "s27 header1-merge-27.xml ref MailMerge27 own", "s27 header1-merge-27.xml anchor MailMerge27 own", "s28 header1-merge-28.xml ref MailMerge28 own", "s28 header1-merge-28.xml anchor MailMerge28 own", "s29 header1-merge-29.xml ref MailMerge29 own", "s29 header1-merge-29.xml anchor MailMerge29 own", "s30 header1-merge-30.xml ref MailMerge30 own", "s30 header1-merge-30.xml anchor MailMerge30 own", "s31 header1-merge-31.xml ref MailMerge31 own", "s31 header1-merge-31.xml anchor MailMerge31 own", "s32 header1-merge-32.xml ref MailMerge32 own", "s32 header1-merge-32.xml anchor MailMerge32 own", "s33 header1-merge-33.xml ref MailMerge33 own", "s33 header1-merge-33.xml anchor MailMerge33 own", "s34 header1-merge-34.xml ref MailMerge34 own", "s34 header1-merge-34.xml anchor MailMerge34 own", "s35 header1-merge-35.xml ref MailMerge35 own", "s35 header1-merge-35.xml anchor MailMerge35 own", "s36 header1-merge-36.xml ref MailMerge36 own", "s36 header1-merge-36.xml anchor MailMerge36 own", "s37 header1-merge-37.xml ref MailMerge37 own", "s37 header1-merge-37.xml anchor MailMerge37 own", "s38 header1-merge-38.xml ref MailMerge38 own", "s38 header1-merge-38.xml anchor MailMerge38 own", "s39 header1-merge-39.xml ref MailMerge39 own", "s39 header1-merge-39.xml anchor MailMerge39 own", "s40 header1.xml ref Loop other", "s40 header1.xml anchor Loop other"] parts ["header1-merge-1.xml [TITLE |ref|jump]", "header1-merge-10.xml [TITLE |ref|jump]", "header1-merge-11.xml [TITLE |ref|jump]", "header1-merge-12.xml [TITLE |ref|jump]", "header1-merge-13.xml [TITLE |ref|jump]", "header1-merge-14.xml [TITLE |ref|jump]", "header1-merge-15.xml [TITLE |ref|jump]", "header1-merge-16.xml [TITLE |ref|jump]", "header1-merge-17.xml [TITLE |ref|jump]", "header1-merge-18.xml [TITLE |ref|jump]", "header1-merge-19.xml [TITLE |ref|jump]", "header1-merge-2.xml [TITLE |ref|jump]", "header1-merge-20.xml [TITLE |ref|jump]", "header1-merge-21.xml [TITLE |ref|jump]", "header1-merge-22.xml [TITLE |ref|jump]", "header1-merge-23.xml [TITLE |ref|jump]", "header1-merge-24.xml [TITLE |ref|jump]", "header1-merge-25.xml [TITLE |ref|jump]", "header1-merge-26.xml [TITLE |ref|jump]", "header1-merge-27.xml [TITLE |ref|jump]", "header1-merge-28.xml [TITLE |ref|jump]", "header1-merge-29.xml [TITLE |ref|jump]", "header1-merge-3.xml [TITLE |ref|jump]", "header1-merge-30.xml [TITLE |ref|jump]", "header1-merge-31.xml [TITLE |ref|jump]", "header1-merge-32.xml [TITLE |ref|jump]", "header1-merge-33.xml [TITLE |ref|jump]", "header1-merge-34.xml [TITLE |ref|jump]", "header1-merge-35.xml [TITLE |ref|jump]", "header1-merge-36.xml [TITLE |ref|jump]", "header1-merge-37.xml [TITLE |ref|jump]", "header1-merge-38.xml [TITLE |ref|jump]", "header1-merge-39.xml [TITLE |ref|jump]", "header1-merge-4.xml [TITLE |ref|jump]", "header1-merge-5.xml [TITLE |ref|jump]", "header1-merge-6.xml [TITLE |ref|jump]", "header1-merge-7.xml [TITLE |ref|jump]", "header1-merge-8.xml [TITLE |ref|jump]", "header1-merge-9.xml [TITLE |ref|jump]", "header1.xml [TITLE |ref|jump]"] evaluations ["REF Loop \\h => Resolved(\"i0\")", "REF MailMerge1 \\h => Resolved(\"i1\")", "REF MailMerge2 \\h => Resolved(\"i2\")", "REF MailMerge3 \\h => Resolved(\"i3\")", "REF MailMerge4 \\h => Resolved(\"i4\")", "REF MailMerge5 \\h => Resolved(\"i5\")", "REF MailMerge6 \\h => Resolved(\"i6\")", "REF MailMerge7 \\h => Resolved(\"i7\")", "REF MailMerge8 \\h => Resolved(\"i8\")", "REF MailMerge9 \\h => Resolved(\"i9\")", "REF MailMerge10 \\h => Resolved(\"i10\")", "REF MailMerge11 \\h => Resolved(\"i11\")", "REF MailMerge12 \\h => Resolved(\"i12\")", "REF MailMerge13 \\h => Resolved(\"i13\")", "REF MailMerge14 \\h => Resolved(\"i14\")", "REF MailMerge15 \\h => Resolved(\"i15\")", "REF MailMerge16 \\h => Resolved(\"i16\")", "REF MailMerge17 \\h => Resolved(\"i17\")", "REF MailMerge18 \\h => Resolved(\"i18\")", "REF MailMerge19 \\h => Resolved(\"i19\")", "REF MailMerge20 \\h => Resolved(\"i20\")", "REF MailMerge21 \\h => Resolved(\"i21\")", "REF MailMerge22 \\h => Resolved(\"i22\")", "REF MailMerge23 \\h => Resolved(\"i23\")", "REF MailMerge24 \\h => Resolved(\"i24\")", "REF MailMerge25 \\h => Resolved(\"i25\")", "REF MailMerge26 \\h => Resolved(\"i26\")", "REF MailMerge27 \\h => Resolved(\"i27\")", "REF MailMerge28 \\h => Resolved(\"i28\")", "REF MailMerge29 \\h => Resolved(\"i29\")", "REF MailMerge30 \\h => Resolved(\"i30\")", "REF MailMerge31 \\h => Resolved(\"i31\")", "REF MailMerge32 \\h => Resolved(\"i32\")", "REF MailMerge33 \\h => Resolved(\"i33\")", "REF MailMerge34 \\h => Resolved(\"i34\")", "REF MailMerge35 \\h => Resolved(\"i35\")", "REF MailMerge36 \\h => Resolved(\"i36\")", "REF MailMerge37 \\h => Resolved(\"i37\")", "REF MailMerge38 \\h => Resolved(\"i38\")", "REF MailMerge39 \\h => Resolved(\"i39\")"] calls ["Body:/word/document.xml item #0", "Body:/word/document.xml item #1", "Body:/word/document.xml item #2", "Body:/word/document.xml item #3", "Body:/word/document.xml item #4", "Body:/word/document.xml item #5", "Body:/word/document.xml item #6", "Body:/word/document.xml item #7", "Body:/word/document.xml item #8", "Body:/word/document.xml item #9", "Body:/word/document.xml item #10", "Body:/word/document.xml item #11", "Body:/word/document.xml item #12", "Body:/word/document.xml item #13", "Body:/word/document.xml item #14", "Body:/word/document.xml item #15", "Body:/word/document.xml item #16", "Body:/word/document.xml item #17", "Body:/word/document.xml item #18", "Body:/word/document.xml item #19", "Body:/word/document.xml item #20", "Body:/word/document.xml item #21", "Body:/word/document.xml item #22", "Body:/word/document.xml item #23", "Body:/word/document.xml item #24", "Body:/word/document.xml item #25", "Body:/word/document.xml item #26", "Body:/word/document.xml item #27", "Body:/word/document.xml item #28", "Body:/word/document.xml item #29", "Body:/word/document.xml item #30", "Body:/word/document.xml item #31", "Body:/word/document.xml item #32", "Body:/word/document.xml item #33", "Body:/word/document.xml item #34", "Body:/word/document.xml item #35", "Body:/word/document.xml item #36", "Body:/word/document.xml item #37", "Body:/word/document.xml item #38", "Body:/word/document.xml item #39", "Header:/word/header1.xml title #40", "Header:/word/header1.xml title #41", "Header:/word/header1.xml title #42", "Header:/word/header1.xml title #43", "Header:/word/header1.xml title #44", "Header:/word/header1.xml title #45", "Header:/word/header1.xml title #46", "Header:/word/header1.xml title #47", "Header:/word/header1.xml title #48", "Header:/word/header1.xml title #49", "Header:/word/header1.xml title #50", "Header:/word/header1.xml title #51", "Header:/word/header1.xml title #52", "Header:/word/header1.xml title #53", "Header:/word/header1.xml title #54", "Header:/word/header1.xml title #55", "Header:/word/header1.xml title #56", "Header:/word/header1.xml title #57", "Header:/word/header1.xml title #58", "Header:/word/header1.xml title #59", "Header:/word/header1.xml title #60", "Header:/word/header1.xml title #61", "Header:/word/header1.xml title #62", "Header:/word/header1.xml title #63", "Header:/word/header1.xml title #64", "Header:/word/header1.xml title #65", "Header:/word/header1.xml title #66", "Header:/word/header1.xml title #67", "Header:/word/header1.xml title #68", "Header:/word/header1.xml title #69", "Header:/word/header1.xml title #70", "Header:/word/header1.xml title #71", "Header:/word/header1.xml title #72", "Header:/word/header1.xml title #73", "Header:/word/header1.xml title #74", "Header:/word/header1.xml title #75", "Header:/word/header1.xml title #76", "Header:/word/header1.xml title #77", "Header:/word/header1.xml title #78", "Header:/word/header1.xml title #79"]"###.to_owned(),
         r###"LEG L40-plain-header formatter rendered 40 marks ["Loop=[i0]", "MailMerge1=[i1]", "MailMerge2=[i2]", "MailMerge3=[i3]", "MailMerge4=[i4]", "MailMerge5=[i5]", "MailMerge6=[i6]", "MailMerge7=[i7]", "MailMerge8=[i8]", "MailMerge9=[i9]", "MailMerge10=[i10]", "MailMerge11=[i11]", "MailMerge12=[i12]", "MailMerge13=[i13]", "MailMerge14=[i14]", "MailMerge15=[i15]", "MailMerge16=[i16]", "MailMerge17=[i17]", "MailMerge18=[i18]", "MailMerge19=[i19]", "MailMerge20=[i20]", "MailMerge21=[i21]", "MailMerge22=[i22]", "MailMerge23=[i23]", "MailMerge24=[i24]", "MailMerge25=[i25]", "MailMerge26=[i26]", "MailMerge27=[i27]", "MailMerge28=[i28]", "MailMerge29=[i29]", "MailMerge30=[i30]", "MailMerge31=[i31]", "MailMerge32=[i32]", "MailMerge33=[i33]", "MailMerge34=[i34]", "MailMerge35=[i35]", "MailMerge36=[i36]", "MailMerge37=[i37]", "MailMerge38=[i38]", "MailMerge39=[i39]"] part-marks {} duplicate-names 0 body-refs [] sections ["s0 header1.xml ref Loop own", "s0 header1.xml anchor Loop own", "s1 header1-merge-1.xml ref MailMerge1 own", "s1 header1-merge-1.xml anchor MailMerge1 own", "s2 header1-merge-2.xml ref MailMerge2 own", "s2 header1-merge-2.xml anchor MailMerge2 own", "s3 header1-merge-3.xml ref MailMerge3 own", "s3 header1-merge-3.xml anchor MailMerge3 own", "s4 header1-merge-4.xml ref MailMerge4 own", "s4 header1-merge-4.xml anchor MailMerge4 own", "s5 header1-merge-5.xml ref MailMerge5 own", "s5 header1-merge-5.xml anchor MailMerge5 own", "s6 header1-merge-6.xml ref MailMerge6 own", "s6 header1-merge-6.xml anchor MailMerge6 own", "s7 header1-merge-7.xml ref MailMerge7 own", "s7 header1-merge-7.xml anchor MailMerge7 own", "s8 header1-merge-8.xml ref MailMerge8 own", "s8 header1-merge-8.xml anchor MailMerge8 own", "s9 header1-merge-9.xml ref MailMerge9 own", "s9 header1-merge-9.xml anchor MailMerge9 own", "s10 header1-merge-10.xml ref MailMerge10 own", "s10 header1-merge-10.xml anchor MailMerge10 own", "s11 header1-merge-11.xml ref MailMerge11 own", "s11 header1-merge-11.xml anchor MailMerge11 own", "s12 header1-merge-12.xml ref MailMerge12 own", "s12 header1-merge-12.xml anchor MailMerge12 own", "s13 header1-merge-13.xml ref MailMerge13 own", "s13 header1-merge-13.xml anchor MailMerge13 own", "s14 header1-merge-14.xml ref MailMerge14 own", "s14 header1-merge-14.xml anchor MailMerge14 own", "s15 header1-merge-15.xml ref MailMerge15 own", "s15 header1-merge-15.xml anchor MailMerge15 own", "s16 header1-merge-16.xml ref MailMerge16 own", "s16 header1-merge-16.xml anchor MailMerge16 own", "s17 header1-merge-17.xml ref MailMerge17 own", "s17 header1-merge-17.xml anchor MailMerge17 own", "s18 header1-merge-18.xml ref MailMerge18 own", "s18 header1-merge-18.xml anchor MailMerge18 own", "s19 header1-merge-19.xml ref MailMerge19 own", "s19 header1-merge-19.xml anchor MailMerge19 own", "s20 header1-merge-20.xml ref MailMerge20 own", "s20 header1-merge-20.xml anchor MailMerge20 own", "s21 header1-merge-21.xml ref MailMerge21 own", "s21 header1-merge-21.xml anchor MailMerge21 own", "s22 header1-merge-22.xml ref MailMerge22 own", "s22 header1-merge-22.xml anchor MailMerge22 own", "s23 header1-merge-23.xml ref MailMerge23 own", "s23 header1-merge-23.xml anchor MailMerge23 own", "s24 header1-merge-24.xml ref MailMerge24 own", "s24 header1-merge-24.xml anchor MailMerge24 own", "s25 header1-merge-25.xml ref MailMerge25 own", "s25 header1-merge-25.xml anchor MailMerge25 own", "s26 header1-merge-26.xml ref MailMerge26 own", "s26 header1-merge-26.xml anchor MailMerge26 own", "s27 header1-merge-27.xml ref MailMerge27 own", "s27 header1-merge-27.xml anchor MailMerge27 own", "s28 header1-merge-28.xml ref MailMerge28 own", "s28 header1-merge-28.xml anchor MailMerge28 own", "s29 header1-merge-29.xml ref MailMerge29 own", "s29 header1-merge-29.xml anchor MailMerge29 own", "s30 header1-merge-30.xml ref MailMerge30 own", "s30 header1-merge-30.xml anchor MailMerge30 own", "s31 header1-merge-31.xml ref MailMerge31 own", "s31 header1-merge-31.xml anchor MailMerge31 own", "s32 header1-merge-32.xml ref MailMerge32 own", "s32 header1-merge-32.xml anchor MailMerge32 own", "s33 header1-merge-33.xml ref MailMerge33 own", "s33 header1-merge-33.xml anchor MailMerge33 own", "s34 header1-merge-34.xml ref MailMerge34 own", "s34 header1-merge-34.xml anchor MailMerge34 own", "s35 header1-merge-35.xml ref MailMerge35 own", "s35 header1-merge-35.xml anchor MailMerge35 own", "s36 header1-merge-36.xml ref MailMerge36 own", "s36 header1-merge-36.xml anchor MailMerge36 own", "s37 header1-merge-37.xml ref MailMerge37 own", "s37 header1-merge-37.xml anchor MailMerge37 own", "s38 header1-merge-38.xml ref MailMerge38 own", "s38 header1-merge-38.xml anchor MailMerge38 own", "s39 header1-merge-39.xml ref MailMerge39 own", "s39 header1-merge-39.xml anchor MailMerge39 own", "s40 header1.xml ref Loop other", "s40 header1.xml anchor Loop other"] parts ["header1-merge-1.xml [ref|jump]", "header1-merge-10.xml [ref|jump]", "header1-merge-11.xml [ref|jump]", "header1-merge-12.xml [ref|jump]", "header1-merge-13.xml [ref|jump]", "header1-merge-14.xml [ref|jump]", "header1-merge-15.xml [ref|jump]", "header1-merge-16.xml [ref|jump]", "header1-merge-17.xml [ref|jump]", "header1-merge-18.xml [ref|jump]", "header1-merge-19.xml [ref|jump]", "header1-merge-2.xml [ref|jump]", "header1-merge-20.xml [ref|jump]", "header1-merge-21.xml [ref|jump]", "header1-merge-22.xml [ref|jump]", "header1-merge-23.xml [ref|jump]", "header1-merge-24.xml [ref|jump]", "header1-merge-25.xml [ref|jump]", "header1-merge-26.xml [ref|jump]", "header1-merge-27.xml [ref|jump]", "header1-merge-28.xml [ref|jump]", "header1-merge-29.xml [ref|jump]", "header1-merge-3.xml [ref|jump]", "header1-merge-30.xml [ref|jump]", "header1-merge-31.xml [ref|jump]", "header1-merge-32.xml [ref|jump]", "header1-merge-33.xml [ref|jump]", "header1-merge-34.xml [ref|jump]", "header1-merge-35.xml [ref|jump]", "header1-merge-36.xml [ref|jump]", "header1-merge-37.xml [ref|jump]", "header1-merge-38.xml [ref|jump]", "header1-merge-39.xml [ref|jump]", "header1-merge-4.xml [ref|jump]", "header1-merge-5.xml [ref|jump]", "header1-merge-6.xml [ref|jump]", "header1-merge-7.xml [ref|jump]", "header1-merge-8.xml [ref|jump]", "header1-merge-9.xml [ref|jump]", "header1.xml [ref|jump]"] evaluations ["REF Loop \\h => Resolved(\"i0\")", "REF MailMerge1 \\h => Resolved(\"i1\")", "REF MailMerge2 \\h => Resolved(\"i2\")", "REF MailMerge3 \\h => Resolved(\"i3\")", "REF MailMerge4 \\h => Resolved(\"i4\")", "REF MailMerge5 \\h => Resolved(\"i5\")", "REF MailMerge6 \\h => Resolved(\"i6\")", "REF MailMerge7 \\h => Resolved(\"i7\")", "REF MailMerge8 \\h => Resolved(\"i8\")", "REF MailMerge9 \\h => Resolved(\"i9\")", "REF MailMerge10 \\h => Resolved(\"i10\")", "REF MailMerge11 \\h => Resolved(\"i11\")", "REF MailMerge12 \\h => Resolved(\"i12\")", "REF MailMerge13 \\h => Resolved(\"i13\")", "REF MailMerge14 \\h => Resolved(\"i14\")", "REF MailMerge15 \\h => Resolved(\"i15\")", "REF MailMerge16 \\h => Resolved(\"i16\")", "REF MailMerge17 \\h => Resolved(\"i17\")", "REF MailMerge18 \\h => Resolved(\"i18\")", "REF MailMerge19 \\h => Resolved(\"i19\")", "REF MailMerge20 \\h => Resolved(\"i20\")", "REF MailMerge21 \\h => Resolved(\"i21\")", "REF MailMerge22 \\h => Resolved(\"i22\")", "REF MailMerge23 \\h => Resolved(\"i23\")", "REF MailMerge24 \\h => Resolved(\"i24\")", "REF MailMerge25 \\h => Resolved(\"i25\")", "REF MailMerge26 \\h => Resolved(\"i26\")", "REF MailMerge27 \\h => Resolved(\"i27\")", "REF MailMerge28 \\h => Resolved(\"i28\")", "REF MailMerge29 \\h => Resolved(\"i29\")", "REF MailMerge30 \\h => Resolved(\"i30\")", "REF MailMerge31 \\h => Resolved(\"i31\")", "REF MailMerge32 \\h => Resolved(\"i32\")", "REF MailMerge33 \\h => Resolved(\"i33\")", "REF MailMerge34 \\h => Resolved(\"i34\")", "REF MailMerge35 \\h => Resolved(\"i35\")", "REF MailMerge36 \\h => Resolved(\"i36\")", "REF MailMerge37 \\h => Resolved(\"i37\")", "REF MailMerge38 \\h => Resolved(\"i38\")", "REF MailMerge39 \\h => Resolved(\"i39\")"] calls ["Body:/word/document.xml item #0", "Body:/word/document.xml item #1", "Body:/word/document.xml item #2", "Body:/word/document.xml item #3", "Body:/word/document.xml item #4", "Body:/word/document.xml item #5", "Body:/word/document.xml item #6", "Body:/word/document.xml item #7", "Body:/word/document.xml item #8", "Body:/word/document.xml item #9", "Body:/word/document.xml item #10", "Body:/word/document.xml item #11", "Body:/word/document.xml item #12", "Body:/word/document.xml item #13", "Body:/word/document.xml item #14", "Body:/word/document.xml item #15", "Body:/word/document.xml item #16", "Body:/word/document.xml item #17", "Body:/word/document.xml item #18", "Body:/word/document.xml item #19", "Body:/word/document.xml item #20", "Body:/word/document.xml item #21", "Body:/word/document.xml item #22", "Body:/word/document.xml item #23", "Body:/word/document.xml item #24", "Body:/word/document.xml item #25", "Body:/word/document.xml item #26", "Body:/word/document.xml item #27", "Body:/word/document.xml item #28", "Body:/word/document.xml item #29", "Body:/word/document.xml item #30", "Body:/word/document.xml item #31", "Body:/word/document.xml item #32", "Body:/word/document.xml item #33", "Body:/word/document.xml item #34", "Body:/word/document.xml item #35", "Body:/word/document.xml item #36", "Body:/word/document.xml item #37", "Body:/word/document.xml item #38", "Body:/word/document.xml item #39"]"###.to_owned(),
         r###"LEG L40-plain-header legacy rendered 40 marks ["Loop=[i0]", "MailMerge1=[i1]", "MailMerge2=[i2]", "MailMerge3=[i3]", "MailMerge4=[i4]", "MailMerge5=[i5]", "MailMerge6=[i6]", "MailMerge7=[i7]", "MailMerge8=[i8]", "MailMerge9=[i9]", "MailMerge10=[i10]", "MailMerge11=[i11]", "MailMerge12=[i12]", "MailMerge13=[i13]", "MailMerge14=[i14]", "MailMerge15=[i15]", "MailMerge16=[i16]", "MailMerge17=[i17]", "MailMerge18=[i18]", "MailMerge19=[i19]", "MailMerge20=[i20]", "MailMerge21=[i21]", "MailMerge22=[i22]", "MailMerge23=[i23]", "MailMerge24=[i24]", "MailMerge25=[i25]", "MailMerge26=[i26]", "MailMerge27=[i27]", "MailMerge28=[i28]", "MailMerge29=[i29]", "MailMerge30=[i30]", "MailMerge31=[i31]", "MailMerge32=[i32]", "MailMerge33=[i33]", "MailMerge34=[i34]", "MailMerge35=[i35]", "MailMerge36=[i36]", "MailMerge37=[i37]", "MailMerge38=[i38]", "MailMerge39=[i39]"] part-marks {} duplicate-names 0 body-refs [] sections ["s0 header1.xml ref Loop own", "s0 header1.xml anchor Loop own", "s1 header1-merge-1.xml ref MailMerge1 own", "s1 header1-merge-1.xml anchor MailMerge1 own", "s2 header1-merge-2.xml ref MailMerge2 own", "s2 header1-merge-2.xml anchor MailMerge2 own", "s3 header1-merge-3.xml ref MailMerge3 own", "s3 header1-merge-3.xml anchor MailMerge3 own", "s4 header1-merge-4.xml ref MailMerge4 own", "s4 header1-merge-4.xml anchor MailMerge4 own", "s5 header1-merge-5.xml ref MailMerge5 own", "s5 header1-merge-5.xml anchor MailMerge5 own", "s6 header1-merge-6.xml ref MailMerge6 own", "s6 header1-merge-6.xml anchor MailMerge6 own", "s7 header1-merge-7.xml ref MailMerge7 own", "s7 header1-merge-7.xml anchor MailMerge7 own", "s8 header1-merge-8.xml ref MailMerge8 own", "s8 header1-merge-8.xml anchor MailMerge8 own", "s9 header1-merge-9.xml ref MailMerge9 own", "s9 header1-merge-9.xml anchor MailMerge9 own", "s10 header1-merge-10.xml ref MailMerge10 own", "s10 header1-merge-10.xml anchor MailMerge10 own", "s11 header1-merge-11.xml ref MailMerge11 own", "s11 header1-merge-11.xml anchor MailMerge11 own", "s12 header1-merge-12.xml ref MailMerge12 own", "s12 header1-merge-12.xml anchor MailMerge12 own", "s13 header1-merge-13.xml ref MailMerge13 own", "s13 header1-merge-13.xml anchor MailMerge13 own", "s14 header1-merge-14.xml ref MailMerge14 own", "s14 header1-merge-14.xml anchor MailMerge14 own", "s15 header1-merge-15.xml ref MailMerge15 own", "s15 header1-merge-15.xml anchor MailMerge15 own", "s16 header1-merge-16.xml ref MailMerge16 own", "s16 header1-merge-16.xml anchor MailMerge16 own", "s17 header1-merge-17.xml ref MailMerge17 own", "s17 header1-merge-17.xml anchor MailMerge17 own", "s18 header1-merge-18.xml ref MailMerge18 own", "s18 header1-merge-18.xml anchor MailMerge18 own", "s19 header1-merge-19.xml ref MailMerge19 own", "s19 header1-merge-19.xml anchor MailMerge19 own", "s20 header1-merge-20.xml ref MailMerge20 own", "s20 header1-merge-20.xml anchor MailMerge20 own", "s21 header1-merge-21.xml ref MailMerge21 own", "s21 header1-merge-21.xml anchor MailMerge21 own", "s22 header1-merge-22.xml ref MailMerge22 own", "s22 header1-merge-22.xml anchor MailMerge22 own", "s23 header1-merge-23.xml ref MailMerge23 own", "s23 header1-merge-23.xml anchor MailMerge23 own", "s24 header1-merge-24.xml ref MailMerge24 own", "s24 header1-merge-24.xml anchor MailMerge24 own", "s25 header1-merge-25.xml ref MailMerge25 own", "s25 header1-merge-25.xml anchor MailMerge25 own", "s26 header1-merge-26.xml ref MailMerge26 own", "s26 header1-merge-26.xml anchor MailMerge26 own", "s27 header1-merge-27.xml ref MailMerge27 own", "s27 header1-merge-27.xml anchor MailMerge27 own", "s28 header1-merge-28.xml ref MailMerge28 own", "s28 header1-merge-28.xml anchor MailMerge28 own", "s29 header1-merge-29.xml ref MailMerge29 own", "s29 header1-merge-29.xml anchor MailMerge29 own", "s30 header1-merge-30.xml ref MailMerge30 own", "s30 header1-merge-30.xml anchor MailMerge30 own", "s31 header1-merge-31.xml ref MailMerge31 own", "s31 header1-merge-31.xml anchor MailMerge31 own", "s32 header1-merge-32.xml ref MailMerge32 own", "s32 header1-merge-32.xml anchor MailMerge32 own", "s33 header1-merge-33.xml ref MailMerge33 own", "s33 header1-merge-33.xml anchor MailMerge33 own", "s34 header1-merge-34.xml ref MailMerge34 own", "s34 header1-merge-34.xml anchor MailMerge34 own", "s35 header1-merge-35.xml ref MailMerge35 own", "s35 header1-merge-35.xml anchor MailMerge35 own", "s36 header1-merge-36.xml ref MailMerge36 own", "s36 header1-merge-36.xml anchor MailMerge36 own", "s37 header1-merge-37.xml ref MailMerge37 own", "s37 header1-merge-37.xml anchor MailMerge37 own", "s38 header1-merge-38.xml ref MailMerge38 own", "s38 header1-merge-38.xml anchor MailMerge38 own", "s39 header1-merge-39.xml ref MailMerge39 own", "s39 header1-merge-39.xml anchor MailMerge39 own", "s40 header1.xml ref Loop other", "s40 header1.xml anchor Loop other"] parts ["header1-merge-1.xml [ref|jump]", "header1-merge-10.xml [ref|jump]", "header1-merge-11.xml [ref|jump]", "header1-merge-12.xml [ref|jump]", "header1-merge-13.xml [ref|jump]", "header1-merge-14.xml [ref|jump]", "header1-merge-15.xml [ref|jump]", "header1-merge-16.xml [ref|jump]", "header1-merge-17.xml [ref|jump]", "header1-merge-18.xml [ref|jump]", "header1-merge-19.xml [ref|jump]", "header1-merge-2.xml [ref|jump]", "header1-merge-20.xml [ref|jump]", "header1-merge-21.xml [ref|jump]", "header1-merge-22.xml [ref|jump]", "header1-merge-23.xml [ref|jump]", "header1-merge-24.xml [ref|jump]", "header1-merge-25.xml [ref|jump]", "header1-merge-26.xml [ref|jump]", "header1-merge-27.xml [ref|jump]", "header1-merge-28.xml [ref|jump]", "header1-merge-29.xml [ref|jump]", "header1-merge-3.xml [ref|jump]", "header1-merge-30.xml [ref|jump]", "header1-merge-31.xml [ref|jump]", "header1-merge-32.xml [ref|jump]", "header1-merge-33.xml [ref|jump]", "header1-merge-34.xml [ref|jump]", "header1-merge-35.xml [ref|jump]", "header1-merge-36.xml [ref|jump]", "header1-merge-37.xml [ref|jump]", "header1-merge-38.xml [ref|jump]", "header1-merge-39.xml [ref|jump]", "header1-merge-4.xml [ref|jump]", "header1-merge-5.xml [ref|jump]", "header1-merge-6.xml [ref|jump]", "header1-merge-7.xml [ref|jump]", "header1-merge-8.xml [ref|jump]", "header1-merge-9.xml [ref|jump]", "header1.xml [ref|jump]"] evaluations ["REF Loop \\h => Resolved(\"i0\")", "REF MailMerge1 \\h => Resolved(\"i1\")", "REF MailMerge2 \\h => Resolved(\"i2\")", "REF MailMerge3 \\h => Resolved(\"i3\")", "REF MailMerge4 \\h => Resolved(\"i4\")", "REF MailMerge5 \\h => Resolved(\"i5\")", "REF MailMerge6 \\h => Resolved(\"i6\")", "REF MailMerge7 \\h => Resolved(\"i7\")", "REF MailMerge8 \\h => Resolved(\"i8\")", "REF MailMerge9 \\h => Resolved(\"i9\")", "REF MailMerge10 \\h => Resolved(\"i10\")", "REF MailMerge11 \\h => Resolved(\"i11\")", "REF MailMerge12 \\h => Resolved(\"i12\")", "REF MailMerge13 \\h => Resolved(\"i13\")", "REF MailMerge14 \\h => Resolved(\"i14\")", "REF MailMerge15 \\h => Resolved(\"i15\")", "REF MailMerge16 \\h => Resolved(\"i16\")", "REF MailMerge17 \\h => Resolved(\"i17\")", "REF MailMerge18 \\h => Resolved(\"i18\")", "REF MailMerge19 \\h => Resolved(\"i19\")", "REF MailMerge20 \\h => Resolved(\"i20\")", "REF MailMerge21 \\h => Resolved(\"i21\")", "REF MailMerge22 \\h => Resolved(\"i22\")", "REF MailMerge23 \\h => Resolved(\"i23\")", "REF MailMerge24 \\h => Resolved(\"i24\")", "REF MailMerge25 \\h => Resolved(\"i25\")", "REF MailMerge26 \\h => Resolved(\"i26\")", "REF MailMerge27 \\h => Resolved(\"i27\")", "REF MailMerge28 \\h => Resolved(\"i28\")", "REF MailMerge29 \\h => Resolved(\"i29\")", "REF MailMerge30 \\h => Resolved(\"i30\")", "REF MailMerge31 \\h => Resolved(\"i31\")", "REF MailMerge32 \\h => Resolved(\"i32\")", "REF MailMerge33 \\h => Resolved(\"i33\")", "REF MailMerge34 \\h => Resolved(\"i34\")", "REF MailMerge35 \\h => Resolved(\"i35\")", "REF MailMerge36 \\h => Resolved(\"i36\")", "REF MailMerge37 \\h => Resolved(\"i37\")", "REF MailMerge38 \\h => Resolved(\"i38\")", "REF MailMerge39 \\h => Resolved(\"i39\")"] calls []"###.to_owned(),
         r###"LEG L40-plain-header v1 rendered 40 marks ["Loop=[i0]", "MailMerge1=[i1]", "MailMerge2=[i2]", "MailMerge3=[i3]", "MailMerge4=[i4]", "MailMerge5=[i5]", "MailMerge6=[i6]", "MailMerge7=[i7]", "MailMerge8=[i8]", "MailMerge9=[i9]", "MailMerge10=[i10]", "MailMerge11=[i11]", "MailMerge12=[i12]", "MailMerge13=[i13]", "MailMerge14=[i14]", "MailMerge15=[i15]", "MailMerge16=[i16]", "MailMerge17=[i17]", "MailMerge18=[i18]", "MailMerge19=[i19]", "MailMerge20=[i20]", "MailMerge21=[i21]", "MailMerge22=[i22]", "MailMerge23=[i23]", "MailMerge24=[i24]", "MailMerge25=[i25]", "MailMerge26=[i26]", "MailMerge27=[i27]", "MailMerge28=[i28]", "MailMerge29=[i29]", "MailMerge30=[i30]", "MailMerge31=[i31]", "MailMerge32=[i32]", "MailMerge33=[i33]", "MailMerge34=[i34]", "MailMerge35=[i35]", "MailMerge36=[i36]", "MailMerge37=[i37]", "MailMerge38=[i38]", "MailMerge39=[i39]"] part-marks {} duplicate-names 0 body-refs [] sections ["s0 header1.xml ref Loop own", "s0 header1.xml anchor Loop own", "s1 header1-merge-1.xml ref MailMerge1 own", "s1 header1-merge-1.xml anchor MailMerge1 own", "s2 header1-merge-2.xml ref MailMerge2 own", "s2 header1-merge-2.xml anchor MailMerge2 own", "s3 header1-merge-3.xml ref MailMerge3 own", "s3 header1-merge-3.xml anchor MailMerge3 own", "s4 header1-merge-4.xml ref MailMerge4 own", "s4 header1-merge-4.xml anchor MailMerge4 own", "s5 header1-merge-5.xml ref MailMerge5 own", "s5 header1-merge-5.xml anchor MailMerge5 own", "s6 header1-merge-6.xml ref MailMerge6 own", "s6 header1-merge-6.xml anchor MailMerge6 own", "s7 header1-merge-7.xml ref MailMerge7 own", "s7 header1-merge-7.xml anchor MailMerge7 own", "s8 header1-merge-8.xml ref MailMerge8 own", "s8 header1-merge-8.xml anchor MailMerge8 own", "s9 header1-merge-9.xml ref MailMerge9 own", "s9 header1-merge-9.xml anchor MailMerge9 own", "s10 header1-merge-10.xml ref MailMerge10 own", "s10 header1-merge-10.xml anchor MailMerge10 own", "s11 header1-merge-11.xml ref MailMerge11 own", "s11 header1-merge-11.xml anchor MailMerge11 own", "s12 header1-merge-12.xml ref MailMerge12 own", "s12 header1-merge-12.xml anchor MailMerge12 own", "s13 header1-merge-13.xml ref MailMerge13 own", "s13 header1-merge-13.xml anchor MailMerge13 own", "s14 header1-merge-14.xml ref MailMerge14 own", "s14 header1-merge-14.xml anchor MailMerge14 own", "s15 header1-merge-15.xml ref MailMerge15 own", "s15 header1-merge-15.xml anchor MailMerge15 own", "s16 header1-merge-16.xml ref MailMerge16 own", "s16 header1-merge-16.xml anchor MailMerge16 own", "s17 header1-merge-17.xml ref MailMerge17 own", "s17 header1-merge-17.xml anchor MailMerge17 own", "s18 header1-merge-18.xml ref MailMerge18 own", "s18 header1-merge-18.xml anchor MailMerge18 own", "s19 header1-merge-19.xml ref MailMerge19 own", "s19 header1-merge-19.xml anchor MailMerge19 own", "s20 header1-merge-20.xml ref MailMerge20 own", "s20 header1-merge-20.xml anchor MailMerge20 own", "s21 header1-merge-21.xml ref MailMerge21 own", "s21 header1-merge-21.xml anchor MailMerge21 own", "s22 header1-merge-22.xml ref MailMerge22 own", "s22 header1-merge-22.xml anchor MailMerge22 own", "s23 header1-merge-23.xml ref MailMerge23 own", "s23 header1-merge-23.xml anchor MailMerge23 own", "s24 header1-merge-24.xml ref MailMerge24 own", "s24 header1-merge-24.xml anchor MailMerge24 own", "s25 header1-merge-25.xml ref MailMerge25 own", "s25 header1-merge-25.xml anchor MailMerge25 own", "s26 header1-merge-26.xml ref MailMerge26 own", "s26 header1-merge-26.xml anchor MailMerge26 own", "s27 header1-merge-27.xml ref MailMerge27 own", "s27 header1-merge-27.xml anchor MailMerge27 own", "s28 header1-merge-28.xml ref MailMerge28 own", "s28 header1-merge-28.xml anchor MailMerge28 own", "s29 header1-merge-29.xml ref MailMerge29 own", "s29 header1-merge-29.xml anchor MailMerge29 own", "s30 header1-merge-30.xml ref MailMerge30 own", "s30 header1-merge-30.xml anchor MailMerge30 own", "s31 header1-merge-31.xml ref MailMerge31 own", "s31 header1-merge-31.xml anchor MailMerge31 own", "s32 header1-merge-32.xml ref MailMerge32 own", "s32 header1-merge-32.xml anchor MailMerge32 own", "s33 header1-merge-33.xml ref MailMerge33 own", "s33 header1-merge-33.xml anchor MailMerge33 own", "s34 header1-merge-34.xml ref MailMerge34 own", "s34 header1-merge-34.xml anchor MailMerge34 own", "s35 header1-merge-35.xml ref MailMerge35 own", "s35 header1-merge-35.xml anchor MailMerge35 own", "s36 header1-merge-36.xml ref MailMerge36 own", "s36 header1-merge-36.xml anchor MailMerge36 own", "s37 header1-merge-37.xml ref MailMerge37 own", "s37 header1-merge-37.xml anchor MailMerge37 own", "s38 header1-merge-38.xml ref MailMerge38 own", "s38 header1-merge-38.xml anchor MailMerge38 own", "s39 header1-merge-39.xml ref MailMerge39 own", "s39 header1-merge-39.xml anchor MailMerge39 own", "s40 header1.xml ref Loop other", "s40 header1.xml anchor Loop other"] parts ["header1-merge-1.xml [ref|jump]", "header1-merge-10.xml [ref|jump]", "header1-merge-11.xml [ref|jump]", "header1-merge-12.xml [ref|jump]", "header1-merge-13.xml [ref|jump]", "header1-merge-14.xml [ref|jump]", "header1-merge-15.xml [ref|jump]", "header1-merge-16.xml [ref|jump]", "header1-merge-17.xml [ref|jump]", "header1-merge-18.xml [ref|jump]", "header1-merge-19.xml [ref|jump]", "header1-merge-2.xml [ref|jump]", "header1-merge-20.xml [ref|jump]", "header1-merge-21.xml [ref|jump]", "header1-merge-22.xml [ref|jump]", "header1-merge-23.xml [ref|jump]", "header1-merge-24.xml [ref|jump]", "header1-merge-25.xml [ref|jump]", "header1-merge-26.xml [ref|jump]", "header1-merge-27.xml [ref|jump]", "header1-merge-28.xml [ref|jump]", "header1-merge-29.xml [ref|jump]", "header1-merge-3.xml [ref|jump]", "header1-merge-30.xml [ref|jump]", "header1-merge-31.xml [ref|jump]", "header1-merge-32.xml [ref|jump]", "header1-merge-33.xml [ref|jump]", "header1-merge-34.xml [ref|jump]", "header1-merge-35.xml [ref|jump]", "header1-merge-36.xml [ref|jump]", "header1-merge-37.xml [ref|jump]", "header1-merge-38.xml [ref|jump]", "header1-merge-39.xml [ref|jump]", "header1-merge-4.xml [ref|jump]", "header1-merge-5.xml [ref|jump]", "header1-merge-6.xml [ref|jump]", "header1-merge-7.xml [ref|jump]", "header1-merge-8.xml [ref|jump]", "header1-merge-9.xml [ref|jump]", "header1.xml [ref|jump]"] evaluations ["REF Loop \\h => Resolved(\"i0\")", "REF MailMerge1 \\h => Resolved(\"i1\")", "REF MailMerge2 \\h => Resolved(\"i2\")", "REF MailMerge3 \\h => Resolved(\"i3\")", "REF MailMerge4 \\h => Resolved(\"i4\")", "REF MailMerge5 \\h => Resolved(\"i5\")", "REF MailMerge6 \\h => Resolved(\"i6\")", "REF MailMerge7 \\h => Resolved(\"i7\")", "REF MailMerge8 \\h => Resolved(\"i8\")", "REF MailMerge9 \\h => Resolved(\"i9\")", "REF MailMerge10 \\h => Resolved(\"i10\")", "REF MailMerge11 \\h => Resolved(\"i11\")", "REF MailMerge12 \\h => Resolved(\"i12\")", "REF MailMerge13 \\h => Resolved(\"i13\")", "REF MailMerge14 \\h => Resolved(\"i14\")", "REF MailMerge15 \\h => Resolved(\"i15\")", "REF MailMerge16 \\h => Resolved(\"i16\")", "REF MailMerge17 \\h => Resolved(\"i17\")", "REF MailMerge18 \\h => Resolved(\"i18\")", "REF MailMerge19 \\h => Resolved(\"i19\")", "REF MailMerge20 \\h => Resolved(\"i20\")", "REF MailMerge21 \\h => Resolved(\"i21\")", "REF MailMerge22 \\h => Resolved(\"i22\")", "REF MailMerge23 \\h => Resolved(\"i23\")", "REF MailMerge24 \\h => Resolved(\"i24\")", "REF MailMerge25 \\h => Resolved(\"i25\")", "REF MailMerge26 \\h => Resolved(\"i26\")", "REF MailMerge27 \\h => Resolved(\"i27\")", "REF MailMerge28 \\h => Resolved(\"i28\")", "REF MailMerge29 \\h => Resolved(\"i29\")", "REF MailMerge30 \\h => Resolved(\"i30\")", "REF MailMerge31 \\h => Resolved(\"i31\")", "REF MailMerge32 \\h => Resolved(\"i32\")", "REF MailMerge33 \\h => Resolved(\"i33\")", "REF MailMerge34 \\h => Resolved(\"i34\")", "REF MailMerge35 \\h => Resolved(\"i35\")", "REF MailMerge36 \\h => Resolved(\"i36\")", "REF MailMerge37 \\h => Resolved(\"i37\")", "REF MailMerge38 \\h => Resolved(\"i38\")", "REF MailMerge39 \\h => Resolved(\"i39\")"] calls []"###.to_owned(),
         r###"LEG L40-plain-header-loop-only v1 rendered 40 marks ["Loop=[i0]", "MailMerge1=[i1]", "MailMerge2=[i2]", "MailMerge3=[i3]", "MailMerge4=[i4]", "MailMerge5=[i5]", "MailMerge6=[i6]", "MailMerge7=[i7]", "MailMerge8=[i8]", "MailMerge9=[i9]", "MailMerge10=[i10]", "MailMerge11=[i11]", "MailMerge12=[i12]", "MailMerge13=[i13]", "MailMerge14=[i14]", "MailMerge15=[i15]", "MailMerge16=[i16]", "MailMerge17=[i17]", "MailMerge18=[i18]", "MailMerge19=[i19]", "MailMerge20=[i20]", "MailMerge21=[i21]", "MailMerge22=[i22]", "MailMerge23=[i23]", "MailMerge24=[i24]", "MailMerge25=[i25]", "MailMerge26=[i26]", "MailMerge27=[i27]", "MailMerge28=[i28]", "MailMerge29=[i29]", "MailMerge30=[i30]", "MailMerge31=[i31]", "MailMerge32=[i32]", "MailMerge33=[i33]", "MailMerge34=[i34]", "MailMerge35=[i35]", "MailMerge36=[i36]", "MailMerge37=[i37]", "MailMerge38=[i38]", "MailMerge39=[i39]"] part-marks {} duplicate-names 0 body-refs [] sections ["s0 header1.xml ref Loop own", "s0 header1.xml anchor Loop own", "s1 header1-merge-1.xml ref MailMerge1 own", "s1 header1-merge-1.xml anchor MailMerge1 own", "s2 header1-merge-2.xml ref MailMerge2 own", "s2 header1-merge-2.xml anchor MailMerge2 own", "s3 header1-merge-3.xml ref MailMerge3 own", "s3 header1-merge-3.xml anchor MailMerge3 own", "s4 header1-merge-4.xml ref MailMerge4 own", "s4 header1-merge-4.xml anchor MailMerge4 own", "s5 header1-merge-5.xml ref MailMerge5 own", "s5 header1-merge-5.xml anchor MailMerge5 own", "s6 header1-merge-6.xml ref MailMerge6 own", "s6 header1-merge-6.xml anchor MailMerge6 own", "s7 header1-merge-7.xml ref MailMerge7 own", "s7 header1-merge-7.xml anchor MailMerge7 own", "s8 header1-merge-8.xml ref MailMerge8 own", "s8 header1-merge-8.xml anchor MailMerge8 own", "s9 header1-merge-9.xml ref MailMerge9 own", "s9 header1-merge-9.xml anchor MailMerge9 own", "s10 header1-merge-10.xml ref MailMerge10 own", "s10 header1-merge-10.xml anchor MailMerge10 own", "s11 header1-merge-11.xml ref MailMerge11 own", "s11 header1-merge-11.xml anchor MailMerge11 own", "s12 header1-merge-12.xml ref MailMerge12 own", "s12 header1-merge-12.xml anchor MailMerge12 own", "s13 header1-merge-13.xml ref MailMerge13 own", "s13 header1-merge-13.xml anchor MailMerge13 own", "s14 header1-merge-14.xml ref MailMerge14 own", "s14 header1-merge-14.xml anchor MailMerge14 own", "s15 header1-merge-15.xml ref MailMerge15 own", "s15 header1-merge-15.xml anchor MailMerge15 own", "s16 header1-merge-16.xml ref MailMerge16 own", "s16 header1-merge-16.xml anchor MailMerge16 own", "s17 header1-merge-17.xml ref MailMerge17 own", "s17 header1-merge-17.xml anchor MailMerge17 own", "s18 header1-merge-18.xml ref MailMerge18 own", "s18 header1-merge-18.xml anchor MailMerge18 own", "s19 header1-merge-19.xml ref MailMerge19 own", "s19 header1-merge-19.xml anchor MailMerge19 own", "s20 header1-merge-20.xml ref MailMerge20 own", "s20 header1-merge-20.xml anchor MailMerge20 own", "s21 header1-merge-21.xml ref MailMerge21 own", "s21 header1-merge-21.xml anchor MailMerge21 own", "s22 header1-merge-22.xml ref MailMerge22 own", "s22 header1-merge-22.xml anchor MailMerge22 own", "s23 header1-merge-23.xml ref MailMerge23 own", "s23 header1-merge-23.xml anchor MailMerge23 own", "s24 header1-merge-24.xml ref MailMerge24 own", "s24 header1-merge-24.xml anchor MailMerge24 own", "s25 header1-merge-25.xml ref MailMerge25 own", "s25 header1-merge-25.xml anchor MailMerge25 own", "s26 header1-merge-26.xml ref MailMerge26 own", "s26 header1-merge-26.xml anchor MailMerge26 own", "s27 header1-merge-27.xml ref MailMerge27 own", "s27 header1-merge-27.xml anchor MailMerge27 own", "s28 header1-merge-28.xml ref MailMerge28 own", "s28 header1-merge-28.xml anchor MailMerge28 own", "s29 header1-merge-29.xml ref MailMerge29 own", "s29 header1-merge-29.xml anchor MailMerge29 own", "s30 header1-merge-30.xml ref MailMerge30 own", "s30 header1-merge-30.xml anchor MailMerge30 own", "s31 header1-merge-31.xml ref MailMerge31 own", "s31 header1-merge-31.xml anchor MailMerge31 own", "s32 header1-merge-32.xml ref MailMerge32 own", "s32 header1-merge-32.xml anchor MailMerge32 own", "s33 header1-merge-33.xml ref MailMerge33 own", "s33 header1-merge-33.xml anchor MailMerge33 own", "s34 header1-merge-34.xml ref MailMerge34 own", "s34 header1-merge-34.xml anchor MailMerge34 own", "s35 header1-merge-35.xml ref MailMerge35 own", "s35 header1-merge-35.xml anchor MailMerge35 own", "s36 header1-merge-36.xml ref MailMerge36 own", "s36 header1-merge-36.xml anchor MailMerge36 own", "s37 header1-merge-37.xml ref MailMerge37 own", "s37 header1-merge-37.xml anchor MailMerge37 own", "s38 header1-merge-38.xml ref MailMerge38 own", "s38 header1-merge-38.xml anchor MailMerge38 own", "s39 header1-merge-39.xml ref MailMerge39 own", "s39 header1-merge-39.xml anchor MailMerge39 own"] parts ["header1-merge-1.xml [ref|jump]", "header1-merge-10.xml [ref|jump]", "header1-merge-11.xml [ref|jump]", "header1-merge-12.xml [ref|jump]", "header1-merge-13.xml [ref|jump]", "header1-merge-14.xml [ref|jump]", "header1-merge-15.xml [ref|jump]", "header1-merge-16.xml [ref|jump]", "header1-merge-17.xml [ref|jump]", "header1-merge-18.xml [ref|jump]", "header1-merge-19.xml [ref|jump]", "header1-merge-2.xml [ref|jump]", "header1-merge-20.xml [ref|jump]", "header1-merge-21.xml [ref|jump]", "header1-merge-22.xml [ref|jump]", "header1-merge-23.xml [ref|jump]", "header1-merge-24.xml [ref|jump]", "header1-merge-25.xml [ref|jump]", "header1-merge-26.xml [ref|jump]", "header1-merge-27.xml [ref|jump]", "header1-merge-28.xml [ref|jump]", "header1-merge-29.xml [ref|jump]", "header1-merge-3.xml [ref|jump]", "header1-merge-30.xml [ref|jump]", "header1-merge-31.xml [ref|jump]", "header1-merge-32.xml [ref|jump]", "header1-merge-33.xml [ref|jump]", "header1-merge-34.xml [ref|jump]", "header1-merge-35.xml [ref|jump]", "header1-merge-36.xml [ref|jump]", "header1-merge-37.xml [ref|jump]", "header1-merge-38.xml [ref|jump]", "header1-merge-39.xml [ref|jump]", "header1-merge-4.xml [ref|jump]", "header1-merge-5.xml [ref|jump]", "header1-merge-6.xml [ref|jump]", "header1-merge-7.xml [ref|jump]", "header1-merge-8.xml [ref|jump]", "header1-merge-9.xml [ref|jump]", "header1.xml [ref|jump]"] evaluations ["REF Loop \\h => Resolved(\"i0\")", "REF MailMerge1 \\h => Resolved(\"i1\")", "REF MailMerge2 \\h => Resolved(\"i2\")", "REF MailMerge3 \\h => Resolved(\"i3\")", "REF MailMerge4 \\h => Resolved(\"i4\")", "REF MailMerge5 \\h => Resolved(\"i5\")", "REF MailMerge6 \\h => Resolved(\"i6\")", "REF MailMerge7 \\h => Resolved(\"i7\")", "REF MailMerge8 \\h => Resolved(\"i8\")", "REF MailMerge9 \\h => Resolved(\"i9\")", "REF MailMerge10 \\h => Resolved(\"i10\")", "REF MailMerge11 \\h => Resolved(\"i11\")", "REF MailMerge12 \\h => Resolved(\"i12\")", "REF MailMerge13 \\h => Resolved(\"i13\")", "REF MailMerge14 \\h => Resolved(\"i14\")", "REF MailMerge15 \\h => Resolved(\"i15\")", "REF MailMerge16 \\h => Resolved(\"i16\")", "REF MailMerge17 \\h => Resolved(\"i17\")", "REF MailMerge18 \\h => Resolved(\"i18\")", "REF MailMerge19 \\h => Resolved(\"i19\")", "REF MailMerge20 \\h => Resolved(\"i20\")", "REF MailMerge21 \\h => Resolved(\"i21\")", "REF MailMerge22 \\h => Resolved(\"i22\")", "REF MailMerge23 \\h => Resolved(\"i23\")", "REF MailMerge24 \\h => Resolved(\"i24\")", "REF MailMerge25 \\h => Resolved(\"i25\")", "REF MailMerge26 \\h => Resolved(\"i26\")", "REF MailMerge27 \\h => Resolved(\"i27\")", "REF MailMerge28 \\h => Resolved(\"i28\")", "REF MailMerge29 \\h => Resolved(\"i29\")", "REF MailMerge30 \\h => Resolved(\"i30\")", "REF MailMerge31 \\h => Resolved(\"i31\")", "REF MailMerge32 \\h => Resolved(\"i32\")", "REF MailMerge33 \\h => Resolved(\"i33\")", "REF MailMerge34 \\h => Resolved(\"i34\")", "REF MailMerge35 \\h => Resolved(\"i35\")", "REF MailMerge36 \\h => Resolved(\"i36\")", "REF MailMerge37 \\h => Resolved(\"i37\")", "REF MailMerge38 \\h => Resolved(\"i38\")", "REF MailMerge39 \\h => Resolved(\"i39\")"] calls []"###.to_owned(),
-        r###"LEG N2-nested-copy-of-copy v1 error Other("invalid template: a copied header or footer paragraph holds a scalar beside a field") unchanged true calls []"###.to_owned(),
+        r###"LEG N2-nested-copy-of-copy v1 rendered 6 marks ["Inner=[a1]", "MailMerge1=[a2]", "MailMerge3=[b1]"] part-marks {} duplicate-names 0 body-refs [] sections ["s0 header1.xml ref Inner own", "s0 header1.xml anchor Inner own", "s1 header1-merge-1.xml ref MailMerge1 own", "s1 header1-merge-1.xml anchor MailMerge1 own", "s2 header1-merge-2-merge-1.xml ref MailMerge3 own", "s2 header1-merge-2-merge-1.xml anchor MailMerge3 own", "s3 header1.xml ref Inner other", "s3 header1.xml anchor Inner other"] parts ["header1-merge-1.xml [TITLE |ref|jump]", "header1-merge-2-merge-1.xml [TITLE |ref|jump]", "header1.xml [TITLE |ref|jump]"] evaluations ["REF Inner \\h => Resolved(\"a1\")", "REF MailMerge1 \\h => Resolved(\"a2\")", "REF MailMerge3 \\h => Resolved(\"b1\")"] calls []"###.to_owned(),
         r###"LEG N7-picture-plain-80 v1 rendered 80 marks ["Loop=[i0]", "MailMerge1=[i1]", "MailMerge2=[i2]", "MailMerge3=[i3]", "MailMerge4=[i4]", "MailMerge5=[i5]", "MailMerge6=[i6]", "MailMerge7=[i7]", "MailMerge8=[i8]", "MailMerge9=[i9]", "MailMerge10=[i10]", "MailMerge11=[i11]", "MailMerge12=[i12]", "MailMerge13=[i13]", "MailMerge14=[i14]", "MailMerge15=[i15]", "MailMerge16=[i16]", "MailMerge17=[i17]", "MailMerge18=[i18]", "MailMerge19=[i19]", "MailMerge20=[i20]", "MailMerge21=[i21]", "MailMerge22=[i22]", "MailMerge23=[i23]", "MailMerge24=[i24]", "MailMerge25=[i25]", "MailMerge26=[i26]", "MailMerge27=[i27]", "MailMerge28=[i28]", "MailMerge29=[i29]", "MailMerge30=[i30]", "MailMerge31=[i31]", "MailMerge32=[i32]", "MailMerge33=[i33]", "MailMerge34=[i34]", "MailMerge35=[i35]", "MailMerge36=[i36]", "MailMerge37=[i37]", "MailMerge38=[i38]", "MailMerge39=[i39]", "MailMerge40=[i40]", "MailMerge41=[i41]", "MailMerge42=[i42]", "MailMerge43=[i43]", "MailMerge44=[i44]", "MailMerge45=[i45]", "MailMerge46=[i46]", "MailMerge47=[i47]", "MailMerge48=[i48]", "MailMerge49=[i49]", "MailMerge50=[i50]", "MailMerge51=[i51]", "MailMerge52=[i52]", "MailMerge53=[i53]", "MailMerge54=[i54]", "MailMerge55=[i55]", "MailMerge56=[i56]", "MailMerge57=[i57]", "MailMerge58=[i58]", "MailMerge59=[i59]", "MailMerge60=[i60]", "MailMerge61=[i61]", "MailMerge62=[i62]", "MailMerge63=[i63]", "MailMerge64=[i64]", "MailMerge65=[i65]", "MailMerge66=[i66]", "MailMerge67=[i67]", "MailMerge68=[i68]", "MailMerge69=[i69]", "MailMerge70=[i70]", "MailMerge71=[i71]", "MailMerge72=[i72]", "MailMerge73=[i73]", "MailMerge74=[i74]", "MailMerge75=[i75]", "MailMerge76=[i76]", "MailMerge77=[i77]", "MailMerge78=[i78]", "MailMerge79=[i79]"] part-marks {} duplicate-names 0 body-refs [] sections ["s0 header1-merge-1.xml ref Loop own", "s0 header1-merge-1.xml anchor Loop own", "s1 header1-merge-2.xml ref MailMerge1 own", "s1 header1-merge-2.xml anchor MailMerge1 own", "s2 header1-merge-3.xml ref MailMerge2 own", "s2 header1-merge-3.xml anchor MailMerge2 own", "s3 header1-merge-4.xml ref MailMerge3 own", "s3 header1-merge-4.xml anchor MailMerge3 own", "s4 header1-merge-5.xml ref MailMerge4 own", "s4 header1-merge-5.xml anchor MailMerge4 own", "s5 header1-merge-6.xml ref MailMerge5 own", "s5 header1-merge-6.xml anchor MailMerge5 own", "s6 header1-merge-7.xml ref MailMerge6 own", "s6 header1-merge-7.xml anchor MailMerge6 own", "s7 header1-merge-8.xml ref MailMerge7 own", "s7 header1-merge-8.xml anchor MailMerge7 own", "s8 header1-merge-9.xml ref MailMerge8 own", "s8 header1-merge-9.xml anchor MailMerge8 own", "s9 header1-merge-10.xml ref MailMerge9 own", "s9 header1-merge-10.xml anchor MailMerge9 own", "s10 header1-merge-11.xml ref MailMerge10 own", "s10 header1-merge-11.xml anchor MailMerge10 own", "s11 header1-merge-12.xml ref MailMerge11 own", "s11 header1-merge-12.xml anchor MailMerge11 own", "s12 header1-merge-13.xml ref MailMerge12 own", "s12 header1-merge-13.xml anchor MailMerge12 own", "s13 header1-merge-14.xml ref MailMerge13 own", "s13 header1-merge-14.xml anchor MailMerge13 own", "s14 header1-merge-15.xml ref MailMerge14 own", "s14 header1-merge-15.xml anchor MailMerge14 own", "s15 header1-merge-16.xml ref MailMerge15 own", "s15 header1-merge-16.xml anchor MailMerge15 own", "s16 header1-merge-17.xml ref MailMerge16 own", "s16 header1-merge-17.xml anchor MailMerge16 own", "s17 header1-merge-18.xml ref MailMerge17 own", "s17 header1-merge-18.xml anchor MailMerge17 own", "s18 header1-merge-19.xml ref MailMerge18 own", "s18 header1-merge-19.xml anchor MailMerge18 own", "s19 header1-merge-20.xml ref MailMerge19 own", "s19 header1-merge-20.xml anchor MailMerge19 own", "s20 header1-merge-21.xml ref MailMerge20 own", "s20 header1-merge-21.xml anchor MailMerge20 own", "s21 header1-merge-22.xml ref MailMerge21 own", "s21 header1-merge-22.xml anchor MailMerge21 own", "s22 header1-merge-23.xml ref MailMerge22 own", "s22 header1-merge-23.xml anchor MailMerge22 own", "s23 header1-merge-24.xml ref MailMerge23 own", "s23 header1-merge-24.xml anchor MailMerge23 own", "s24 header1-merge-25.xml ref MailMerge24 own", "s24 header1-merge-25.xml anchor MailMerge24 own", "s25 header1-merge-26.xml ref MailMerge25 own", "s25 header1-merge-26.xml anchor MailMerge25 own", "s26 header1-merge-27.xml ref MailMerge26 own", "s26 header1-merge-27.xml anchor MailMerge26 own", "s27 header1-merge-28.xml ref MailMerge27 own", "s27 header1-merge-28.xml anchor MailMerge27 own", "s28 header1-merge-29.xml ref MailMerge28 own", "s28 header1-merge-29.xml anchor MailMerge28 own", "s29 header1-merge-30.xml ref MailMerge29 own", "s29 header1-merge-30.xml anchor MailMerge29 own", "s30 header1-merge-31.xml ref MailMerge30 own", "s30 header1-merge-31.xml anchor MailMerge30 own", "s31 header1-merge-32.xml ref MailMerge31 own", "s31 header1-merge-32.xml anchor MailMerge31 own", "s32 header1-merge-33.xml ref MailMerge32 own", "s32 header1-merge-33.xml anchor MailMerge32 own", "s33 header1-merge-34.xml ref MailMerge33 own", "s33 header1-merge-34.xml anchor MailMerge33 own", "s34 header1-merge-35.xml ref MailMerge34 own", "s34 header1-merge-35.xml anchor MailMerge34 own", "s35 header1-merge-36.xml ref MailMerge35 own", "s35 header1-merge-36.xml anchor MailMerge35 own", "s36 header1-merge-37.xml ref MailMerge36 own", "s36 header1-merge-37.xml anchor MailMerge36 own", "s37 header1-merge-38.xml ref MailMerge37 own", "s37 header1-merge-38.xml anchor MailMerge37 own", "s38 header1-merge-39.xml ref MailMerge38 own", "s38 header1-merge-39.xml anchor MailMerge38 own", "s39 header1-merge-40.xml ref MailMerge39 own", "s39 header1-merge-40.xml anchor MailMerge39 own", "s40 header1-merge-41.xml ref MailMerge40 own", "s40 header1-merge-41.xml anchor MailMerge40 own", "s41 header1-merge-42.xml ref MailMerge41 own", "s41 header1-merge-42.xml anchor MailMerge41 own", "s42 header1-merge-43.xml ref MailMerge42 own", "s42 header1-merge-43.xml anchor MailMerge42 own", "s43 header1-merge-44.xml ref MailMerge43 own", "s43 header1-merge-44.xml anchor MailMerge43 own", "s44 header1-merge-45.xml ref MailMerge44 own", "s44 header1-merge-45.xml anchor MailMerge44 own", "s45 header1-merge-46.xml ref MailMerge45 own", "s45 header1-merge-46.xml anchor MailMerge45 own", "s46 header1-merge-47.xml ref MailMerge46 own", "s46 header1-merge-47.xml anchor MailMerge46 own", "s47 header1-merge-48.xml ref MailMerge47 own", "s47 header1-merge-48.xml anchor MailMerge47 own", "s48 header1-merge-49.xml ref MailMerge48 own", "s48 header1-merge-49.xml anchor MailMerge48 own", "s49 header1-merge-50.xml ref MailMerge49 own", "s49 header1-merge-50.xml anchor MailMerge49 own", "s50 header1-merge-51.xml ref MailMerge50 own", "s50 header1-merge-51.xml anchor MailMerge50 own", "s51 header1-merge-52.xml ref MailMerge51 own", "s51 header1-merge-52.xml anchor MailMerge51 own", "s52 header1-merge-53.xml ref MailMerge52 own", "s52 header1-merge-53.xml anchor MailMerge52 own", "s53 header1-merge-54.xml ref MailMerge53 own", "s53 header1-merge-54.xml anchor MailMerge53 own", "s54 header1-merge-55.xml ref MailMerge54 own", "s54 header1-merge-55.xml anchor MailMerge54 own", "s55 header1-merge-56.xml ref MailMerge55 own", "s55 header1-merge-56.xml anchor MailMerge55 own", "s56 header1-merge-57.xml ref MailMerge56 own", "s56 header1-merge-57.xml anchor MailMerge56 own", "s57 header1-merge-58.xml ref MailMerge57 own", "s57 header1-merge-58.xml anchor MailMerge57 own", "s58 header1-merge-59.xml ref MailMerge58 own", "s58 header1-merge-59.xml anchor MailMerge58 own", "s59 header1-merge-60.xml ref MailMerge59 own", "s59 header1-merge-60.xml anchor MailMerge59 own", "s60 header1-merge-61.xml ref MailMerge60 own", "s60 header1-merge-61.xml anchor MailMerge60 own", "s61 header1-merge-62.xml ref MailMerge61 own", "s61 header1-merge-62.xml anchor MailMerge61 own", "s62 header1-merge-63.xml ref MailMerge62 own", "s62 header1-merge-63.xml anchor MailMerge62 own", "s63 header1-merge-64.xml ref MailMerge63 own", "s63 header1-merge-64.xml anchor MailMerge63 own", "s64 header1-merge-65.xml ref MailMerge64 own", "s64 header1-merge-65.xml anchor MailMerge64 own", "s65 header1-merge-66.xml ref MailMerge65 own", "s65 header1-merge-66.xml anchor MailMerge65 own", "s66 header1-merge-67.xml ref MailMerge66 own", "s66 header1-merge-67.xml anchor MailMerge66 own", "s67 header1-merge-68.xml ref MailMerge67 own", "s67 header1-merge-68.xml anchor MailMerge67 own", "s68 header1-merge-69.xml ref MailMerge68 own", "s68 header1-merge-69.xml anchor MailMerge68 own", "s69 header1-merge-70.xml ref MailMerge69 own", "s69 header1-merge-70.xml anchor MailMerge69 own", "s70 header1-merge-71.xml ref MailMerge70 own", "s70 header1-merge-71.xml anchor MailMerge70 own", "s71 header1-merge-72.xml ref MailMerge71 own", "s71 header1-merge-72.xml anchor MailMerge71 own", "s72 header1-merge-73.xml ref MailMerge72 own", "s72 header1-merge-73.xml anchor MailMerge72 own", "s73 header1-merge-74.xml ref MailMerge73 own", "s73 header1-merge-74.xml anchor MailMerge73 own", "s74 header1-merge-75.xml ref MailMerge74 own", "s74 header1-merge-75.xml anchor MailMerge74 own", "s75 header1-merge-76.xml ref MailMerge75 own", "s75 header1-merge-76.xml anchor MailMerge75 own", "s76 header1-merge-77.xml ref MailMerge76 own", "s76 header1-merge-77.xml anchor MailMerge76 own", "s77 header1-merge-78.xml ref MailMerge77 own", "s77 header1-merge-78.xml anchor MailMerge77 own", "s78 header1-merge-79.xml ref MailMerge78 own", "s78 header1-merge-79.xml anchor MailMerge78 own", "s79 header1-merge-80.xml ref MailMerge79 own", "s79 header1-merge-80.xml anchor MailMerge79 own", "s80 header1.xml ref Loop other", "s80 header1.xml anchor Loop other"] parts ["header1-merge-1.xml [ref|jump]", "header1-merge-10.xml [ref|jump]", "header1-merge-11.xml [ref|jump]", "header1-merge-12.xml [ref|jump]", "header1-merge-13.xml [ref|jump]", "header1-merge-14.xml [ref|jump]", "header1-merge-15.xml [ref|jump]", "header1-merge-16.xml [ref|jump]", "header1-merge-17.xml [ref|jump]", "header1-merge-18.xml [ref|jump]", "header1-merge-19.xml [ref|jump]", "header1-merge-2.xml [ref|jump]", "header1-merge-20.xml [ref|jump]", "header1-merge-21.xml [ref|jump]", "header1-merge-22.xml [ref|jump]", "header1-merge-23.xml [ref|jump]", "header1-merge-24.xml [ref|jump]", "header1-merge-25.xml [ref|jump]", "header1-merge-26.xml [ref|jump]", "header1-merge-27.xml [ref|jump]", "header1-merge-28.xml [ref|jump]", "header1-merge-29.xml [ref|jump]", "header1-merge-3.xml [ref|jump]", "header1-merge-30.xml [ref|jump]", "header1-merge-31.xml [ref|jump]", "header1-merge-32.xml [ref|jump]", "header1-merge-33.xml [ref|jump]", "header1-merge-34.xml [ref|jump]", "header1-merge-35.xml [ref|jump]", "header1-merge-36.xml [ref|jump]", "header1-merge-37.xml [ref|jump]", "header1-merge-38.xml [ref|jump]", "header1-merge-39.xml [ref|jump]", "header1-merge-4.xml [ref|jump]", "header1-merge-40.xml [ref|jump]", "header1-merge-41.xml [ref|jump]", "header1-merge-42.xml [ref|jump]", "header1-merge-43.xml [ref|jump]", "header1-merge-44.xml [ref|jump]", "header1-merge-45.xml [ref|jump]", "header1-merge-46.xml [ref|jump]", "header1-merge-47.xml [ref|jump]", "header1-merge-48.xml [ref|jump]", "header1-merge-49.xml [ref|jump]", "header1-merge-5.xml [ref|jump]", "header1-merge-50.xml [ref|jump]", "header1-merge-51.xml [ref|jump]", "header1-merge-52.xml [ref|jump]", "header1-merge-53.xml [ref|jump]", "header1-merge-54.xml [ref|jump]", "header1-merge-55.xml [ref|jump]", "header1-merge-56.xml [ref|jump]", "header1-merge-57.xml [ref|jump]", "header1-merge-58.xml [ref|jump]", "header1-merge-59.xml [ref|jump]", "header1-merge-6.xml [ref|jump]", "header1-merge-60.xml [ref|jump]", "header1-merge-61.xml [ref|jump]", "header1-merge-62.xml [ref|jump]", "header1-merge-63.xml [ref|jump]", "header1-merge-64.xml [ref|jump]", "header1-merge-65.xml [ref|jump]", "header1-merge-66.xml [ref|jump]", "header1-merge-67.xml [ref|jump]", "header1-merge-68.xml [ref|jump]", "header1-merge-69.xml [ref|jump]", "header1-merge-7.xml [ref|jump]", "header1-merge-70.xml [ref|jump]", "header1-merge-71.xml [ref|jump]", "header1-merge-72.xml [ref|jump]", "header1-merge-73.xml [ref|jump]", "header1-merge-74.xml [ref|jump]", "header1-merge-75.xml [ref|jump]", "header1-merge-76.xml [ref|jump]", "header1-merge-77.xml [ref|jump]", "header1-merge-78.xml [ref|jump]", "header1-merge-79.xml [ref|jump]", "header1-merge-8.xml [ref|jump]", "header1-merge-80.xml [ref|jump]", "header1-merge-9.xml [ref|jump]", "header1.xml [ref|jump]"] evaluations ["REF Loop \\h => Resolved(\"i0\")", "REF MailMerge1 \\h => Resolved(\"i1\")", "REF MailMerge2 \\h => Resolved(\"i2\")", "REF MailMerge3 \\h => Resolved(\"i3\")", "REF MailMerge4 \\h => Resolved(\"i4\")", "REF MailMerge5 \\h => Resolved(\"i5\")", "REF MailMerge6 \\h => Resolved(\"i6\")", "REF MailMerge7 \\h => Resolved(\"i7\")", "REF MailMerge8 \\h => Resolved(\"i8\")", "REF MailMerge9 \\h => Resolved(\"i9\")", "REF MailMerge10 \\h => Resolved(\"i10\")", "REF MailMerge11 \\h => Resolved(\"i11\")", "REF MailMerge12 \\h => Resolved(\"i12\")", "REF MailMerge13 \\h => Resolved(\"i13\")", "REF MailMerge14 \\h => Resolved(\"i14\")", "REF MailMerge15 \\h => Resolved(\"i15\")", "REF MailMerge16 \\h => Resolved(\"i16\")", "REF MailMerge17 \\h => Resolved(\"i17\")", "REF MailMerge18 \\h => Resolved(\"i18\")", "REF MailMerge19 \\h => Resolved(\"i19\")", "REF MailMerge20 \\h => Resolved(\"i20\")", "REF MailMerge21 \\h => Resolved(\"i21\")", "REF MailMerge22 \\h => Resolved(\"i22\")", "REF MailMerge23 \\h => Resolved(\"i23\")", "REF MailMerge24 \\h => Resolved(\"i24\")", "REF MailMerge25 \\h => Resolved(\"i25\")", "REF MailMerge26 \\h => Resolved(\"i26\")", "REF MailMerge27 \\h => Resolved(\"i27\")", "REF MailMerge28 \\h => Resolved(\"i28\")", "REF MailMerge29 \\h => Resolved(\"i29\")", "REF MailMerge30 \\h => Resolved(\"i30\")", "REF MailMerge31 \\h => Resolved(\"i31\")", "REF MailMerge32 \\h => Resolved(\"i32\")", "REF MailMerge33 \\h => Resolved(\"i33\")", "REF MailMerge34 \\h => Resolved(\"i34\")", "REF MailMerge35 \\h => Resolved(\"i35\")", "REF MailMerge36 \\h => Resolved(\"i36\")", "REF MailMerge37 \\h => Resolved(\"i37\")", "REF MailMerge38 \\h => Resolved(\"i38\")", "REF MailMerge39 \\h => Resolved(\"i39\")", "REF MailMerge40 \\h => Resolved(\"i40\")", "REF MailMerge41 \\h => Resolved(\"i41\")", "REF MailMerge42 \\h => Resolved(\"i42\")", "REF MailMerge43 \\h => Resolved(\"i43\")", "REF MailMerge44 \\h => Resolved(\"i44\")", "REF MailMerge45 \\h => Resolved(\"i45\")", "REF MailMerge46 \\h => Resolved(\"i46\")", "REF MailMerge47 \\h => Resolved(\"i47\")", "REF MailMerge48 \\h => Resolved(\"i48\")", "REF MailMerge49 \\h => Resolved(\"i49\")", "REF MailMerge50 \\h => Resolved(\"i50\")", "REF MailMerge51 \\h => Resolved(\"i51\")", "REF MailMerge52 \\h => Resolved(\"i52\")", "REF MailMerge53 \\h => Resolved(\"i53\")", "REF MailMerge54 \\h => Resolved(\"i54\")", "REF MailMerge55 \\h => Resolved(\"i55\")", "REF MailMerge56 \\h => Resolved(\"i56\")", "REF MailMerge57 \\h => Resolved(\"i57\")", "REF MailMerge58 \\h => Resolved(\"i58\")", "REF MailMerge59 \\h => Resolved(\"i59\")", "REF MailMerge60 \\h => Resolved(\"i60\")", "REF MailMerge61 \\h => Resolved(\"i61\")", "REF MailMerge62 \\h => Resolved(\"i62\")", "REF MailMerge63 \\h => Resolved(\"i63\")", "REF MailMerge64 \\h => Resolved(\"i64\")", "REF MailMerge65 \\h => Resolved(\"i65\")", "REF MailMerge66 \\h => Resolved(\"i66\")", "REF MailMerge67 \\h => Resolved(\"i67\")", "REF MailMerge68 \\h => Resolved(\"i68\")", "REF MailMerge69 \\h => Resolved(\"i69\")", "REF MailMerge70 \\h => Resolved(\"i70\")", "REF MailMerge71 \\h => Resolved(\"i71\")", "REF MailMerge72 \\h => Resolved(\"i72\")", "REF MailMerge73 \\h => Resolved(\"i73\")", "REF MailMerge74 \\h => Resolved(\"i74\")", "REF MailMerge75 \\h => Resolved(\"i75\")", "REF MailMerge76 \\h => Resolved(\"i76\")", "REF MailMerge77 \\h => Resolved(\"i77\")", "REF MailMerge78 \\h => Resolved(\"i78\")", "REF MailMerge79 \\h => Resolved(\"i79\")", "REF Loop \\h => Resolved(\"i0\")"] calls []"###.to_owned(),
-        r###"LEG NB1-note-bookmark-simple formatter error Other("invalid template: a copied header or footer paragraph holds a scalar beside a field") unchanged true calls []"###.to_owned(),
-        r###"LEG NB1-note-bookmark-simple v1 error Other("invalid template: a copied header or footer paragraph holds a scalar beside a field") unchanged true calls []"###.to_owned(),
-        r###"LEG NB1-note-bookmark-simple-items-3 v1 error Other("invalid template: a copied header or footer paragraph holds a scalar beside a field") unchanged true calls []"###.to_owned(),
-        r###"LEG NB2-note-bookmark-split formatter error Other("invalid template: a copied header or footer paragraph holds a scalar beside a field") unchanged true calls []"###.to_owned(),
-        r###"LEG NB2-note-bookmark-split v1 error Other("invalid template: a copied header or footer paragraph holds a scalar beside a field") unchanged true calls []"###.to_owned(),
-        r###"LEG NB2-note-bookmark-split-items-3 v1 error Other("invalid template: a copied header or footer paragraph holds a scalar beside a field") unchanged true calls []"###.to_owned(),
+        r###"LEG NB1-note-bookmark-simple formatter rendered 5 marks [] part-marks {"footnotes.xml:MailMerge1", "footnotes.xml:MailMerge2", "footnotes.xml:NoteMark"} duplicate-names 0 body-refs [] sections ["s0 header1-merge-1.xml ref MailMerge1 dangling", "s0 header1-merge-1.xml anchor MailMerge1 dangling", "s1 header1-merge-2.xml ref MailMerge2 dangling", "s1 header1-merge-2.xml anchor MailMerge2 dangling", "s2 header1.xml ref NoteMark dangling", "s2 header1.xml anchor NoteMark dangling"] parts ["footnotes.xml [ |nm| |nm| |nm]", "header1-merge-1.xml [TITLE |ref|jump]", "header1-merge-2.xml [TITLE |ref|jump]", "header1.xml [TITLE |ref|jump]"] evaluations ["REF MailMerge1 \\h => Resolved(\"nm\")", "REF MailMerge2 \\h => Resolved(\"nm\")", "REF NoteMark \\h => Resolved(\"nm\")"] calls ["Body:/word/document.xml item #0", "Body:/word/document.xml item #1", "Header:/word/header1.xml title #2", "Header:/word/header1.xml title #3", "Header:/word/header1.xml title #4"]"###.to_owned(),
+        r###"LEG NB1-note-bookmark-simple v1 rendered 5 marks [] part-marks {"footnotes.xml:MailMerge1", "footnotes.xml:MailMerge2", "footnotes.xml:NoteMark"} duplicate-names 0 body-refs [] sections ["s0 header1-merge-1.xml ref MailMerge1 dangling", "s0 header1-merge-1.xml anchor MailMerge1 dangling", "s1 header1-merge-2.xml ref MailMerge2 dangling", "s1 header1-merge-2.xml anchor MailMerge2 dangling", "s2 header1.xml ref NoteMark dangling", "s2 header1.xml anchor NoteMark dangling"] parts ["footnotes.xml [ |nm| |nm| |nm]", "header1-merge-1.xml [TITLE |ref|jump]", "header1-merge-2.xml [TITLE |ref|jump]", "header1.xml [TITLE |ref|jump]"] evaluations ["REF MailMerge1 \\h => Resolved(\"nm\")", "REF MailMerge2 \\h => Resolved(\"nm\")", "REF NoteMark \\h => Resolved(\"nm\")"] calls []"###.to_owned(),
+        r###"LEG NB1-note-bookmark-simple-items-3 v1 rendered 7 marks [] part-marks {"footnotes.xml:MailMerge1", "footnotes.xml:MailMerge2", "footnotes.xml:MailMerge3", "footnotes.xml:NoteMark"} duplicate-names 0 body-refs [] sections ["s0 header1-merge-1.xml ref MailMerge1 dangling", "s0 header1-merge-1.xml anchor MailMerge1 dangling", "s1 header1-merge-2.xml ref MailMerge2 dangling", "s1 header1-merge-2.xml anchor MailMerge2 dangling", "s2 header1-merge-3.xml ref MailMerge3 dangling", "s2 header1-merge-3.xml anchor MailMerge3 dangling", "s3 header1.xml ref NoteMark dangling", "s3 header1.xml anchor NoteMark dangling"] parts ["footnotes.xml [ |nm| |nm| |nm| |nm]", "header1-merge-1.xml [TITLE |ref|jump]", "header1-merge-2.xml [TITLE |ref|jump]", "header1-merge-3.xml [TITLE |ref|jump]", "header1.xml [TITLE |ref|jump]"] evaluations ["REF MailMerge1 \\h => Resolved(\"nm\")", "REF MailMerge2 \\h => Resolved(\"nm\")", "REF MailMerge3 \\h => Resolved(\"nm\")", "REF NoteMark \\h => Resolved(\"nm\")"] calls []"###.to_owned(),
+        r###"LEG NB2-note-bookmark-split formatter rendered 5 marks [] part-marks {"footnotes.xml:MailMerge1", "footnotes.xml:MailMerge2", "footnotes.xml:NoteMark"} duplicate-names 0 body-refs [] sections ["s0 header1-merge-1.xml cref MailMerge1 dangling", "s1 header1-merge-2.xml cref MailMerge2 dangling", "s2 header1.xml cref NoteMark dangling"] parts ["footnotes.xml [ |nm| |nm| |nm]", "header1-merge-1.xml [TITLE |sref]", "header1-merge-2.xml [TITLE |sref]", "header1.xml [TITLE |sref]"] evaluations ["REF MailMerge1 \\h => Resolved(\"nm\")", "REF MailMerge2 \\h => Resolved(\"nm\")", "REF NoteMark \\h => Resolved(\"nm\")"] calls ["Body:/word/document.xml item #0", "Body:/word/document.xml item #1", "Header:/word/header1.xml title #2", "Header:/word/header1.xml title #3", "Header:/word/header1.xml title #4"]"###.to_owned(),
+        r###"LEG NB2-note-bookmark-split v1 rendered 5 marks [] part-marks {"footnotes.xml:MailMerge1", "footnotes.xml:MailMerge2", "footnotes.xml:NoteMark"} duplicate-names 0 body-refs [] sections ["s0 header1-merge-1.xml cref MailMerge1 dangling", "s1 header1-merge-2.xml cref MailMerge2 dangling", "s2 header1.xml cref NoteMark dangling"] parts ["footnotes.xml [ |nm| |nm| |nm]", "header1-merge-1.xml [TITLE |sref]", "header1-merge-2.xml [TITLE |sref]", "header1.xml [TITLE |sref]"] evaluations ["REF MailMerge1 \\h => Resolved(\"nm\")", "REF MailMerge2 \\h => Resolved(\"nm\")", "REF NoteMark \\h => Resolved(\"nm\")"] calls []"###.to_owned(),
+        r###"LEG NB2-note-bookmark-split-items-3 v1 rendered 7 marks [] part-marks {"footnotes.xml:MailMerge1", "footnotes.xml:MailMerge2", "footnotes.xml:MailMerge3", "footnotes.xml:NoteMark"} duplicate-names 0 body-refs [] sections ["s0 header1-merge-1.xml cref MailMerge1 dangling", "s1 header1-merge-2.xml cref MailMerge2 dangling", "s2 header1-merge-3.xml cref MailMerge3 dangling", "s3 header1.xml cref NoteMark dangling"] parts ["footnotes.xml [ |nm| |nm| |nm| |nm]", "header1-merge-1.xml [TITLE |sref]", "header1-merge-2.xml [TITLE |sref]", "header1-merge-3.xml [TITLE |sref]", "header1.xml [TITLE |sref]"] evaluations ["REF MailMerge1 \\h => Resolved(\"nm\")", "REF MailMerge2 \\h => Resolved(\"nm\")", "REF MailMerge3 \\h => Resolved(\"nm\")", "REF NoteMark \\h => Resolved(\"nm\")"] calls []"###.to_owned(),
         r###"LEG O1-final-section-header formatter rendered 2 marks ["Loop=[one]", "MailMerge1=[two]"] part-marks {} duplicate-names 0 body-refs [] sections ["s0 header1.xml ref Loop own", "s0 header1.xml anchor Loop own", "s1 header1-merge-1.xml ref MailMerge1 own", "s1 header1-merge-1.xml anchor MailMerge1 own", "s2 header1.xml ref Loop other", "s2 header1.xml anchor Loop other"] parts ["header1-merge-1.xml [ref|jump]", "header1.xml [ref|jump]"] evaluations ["REF Loop \\h => Resolved(\"one\")", "REF MailMerge1 \\h => Resolved(\"two\")"] calls ["Body:/word/document.xml item #0", "Body:/word/document.xml item #1"]"###.to_owned(),
         r###"LEG O1-final-section-header legacy rendered 2 marks ["Loop=[one]", "MailMerge1=[two]"] part-marks {} duplicate-names 0 body-refs [] sections ["s0 header1.xml ref Loop own", "s0 header1.xml anchor Loop own", "s1 header1-merge-1.xml ref MailMerge1 own", "s1 header1-merge-1.xml anchor MailMerge1 own", "s2 header1.xml ref Loop other", "s2 header1.xml anchor Loop other"] parts ["header1-merge-1.xml [ref|jump]", "header1.xml [ref|jump]"] evaluations ["REF Loop \\h => Resolved(\"one\")", "REF MailMerge1 \\h => Resolved(\"two\")"] calls []"###.to_owned(),
         r###"LEG O1-final-section-header v1 rendered 2 marks ["Loop=[one]", "MailMerge1=[two]"] part-marks {} duplicate-names 0 body-refs [] sections ["s0 header1.xml ref Loop own", "s0 header1.xml anchor Loop own", "s1 header1-merge-1.xml ref MailMerge1 own", "s1 header1-merge-1.xml anchor MailMerge1 own", "s2 header1.xml ref Loop other", "s2 header1.xml anchor Loop other"] parts ["header1-merge-1.xml [ref|jump]", "header1.xml [ref|jump]"] evaluations ["REF Loop \\h => Resolved(\"one\")", "REF MailMerge1 \\h => Resolved(\"two\")"] calls []"###.to_owned(),
@@ -36740,63 +36952,2007 @@ fn template_range_first_copy_keeps_its_bookmark_names() {
         r###"LEG O8-taken-generated-name v1 rendered 2 marks ["MailMerge1=[taken]", "Loop=[one]", "MailMerge2=[two]"] part-marks {} duplicate-names 0 body-refs ["ref Loop own", "pageref Loop own", "anchor Loop own"] sections [] parts [] evaluations ["REF Loop \\h => Resolved(\"one\")", "PAGEREF Loop \\h => DeferredPagination"] calls []"###.to_owned(),
         r###"LEG O9-copied-header-scalar formatter rendered 4 marks ["Loop=[one]", "MailMerge1=[two]"] part-marks {} duplicate-names 0 body-refs ["ref Loop own", "pageref Loop own", "anchor Loop own"] sections ["s0 header1.xml ref Loop own", "s0 header1.xml anchor Loop own", "s1 header1-merge-1.xml ref MailMerge1 own", "s1 header1-merge-1.xml anchor MailMerge1 own", "s2 header1.xml ref Loop other", "s2 header1.xml anchor Loop other"] parts ["header1-merge-1.xml [TITLE |ref|jump]", "header1.xml [TITLE |ref|jump]"] evaluations ["REF Loop \\h => Resolved(\"one\")", "PAGEREF Loop \\h => DeferredPagination", "REF Loop \\h => Resolved(\"one\")", "REF MailMerge1 \\h => Resolved(\"two\")"] calls ["Body:/word/document.xml item #0", "Body:/word/document.xml item #1", "Header:/word/header1.xml title #2", "Header:/word/header1.xml title #3"]"###.to_owned(),
         r###"LEG O9-copied-header-scalar v1 rendered 4 marks ["Loop=[one]", "MailMerge1=[two]"] part-marks {} duplicate-names 0 body-refs ["ref Loop own", "pageref Loop own", "anchor Loop own"] sections ["s0 header1.xml ref Loop own", "s0 header1.xml anchor Loop own", "s1 header1-merge-1.xml ref MailMerge1 own", "s1 header1-merge-1.xml anchor MailMerge1 own", "s2 header1.xml ref Loop other", "s2 header1.xml anchor Loop other"] parts ["header1-merge-1.xml [TITLE |ref|jump]", "header1.xml [TITLE |ref|jump]"] evaluations ["REF Loop \\h => Resolved(\"one\")", "PAGEREF Loop \\h => DeferredPagination", "REF Loop \\h => Resolved(\"one\")", "REF MailMerge1 \\h => Resolved(\"two\")"] calls []"###.to_owned(),
-        r###"LEG PD-duplicate-name-copied-header formatter error Other("invalid template: a copied header or footer paragraph holds a scalar beside a field") unchanged true calls []"###.to_owned(),
-        r###"LEG PD-duplicate-name-copied-header legacy error Other("invalid template: a copied header or footer paragraph holds a scalar beside a field") unchanged true calls []"###.to_owned(),
-        r###"LEG PD-duplicate-name-copied-header v1 error Other("invalid template: a copied header or footer paragraph holds a scalar beside a field") unchanged true calls []"###.to_owned(),
-        r###"LEG PD-items-3 v1 error Other("invalid template: a copied header or footer paragraph holds a scalar beside a field") unchanged true calls []"###.to_owned(),
-        r###"LEG PHX-picture-hyperlink-to-another-document v1 error Other("invalid template: a copied header or footer paragraph holds a scalar beside a field") unchanged true calls []"###.to_owned(),
-        r###"LEG PHX3-picture-backslash-l-in-a-tooltip v1 error Other("invalid template: a copied header or footer paragraph holds a scalar beside a field") unchanged true calls []"###.to_owned(),
-        r###"LEG PS-slot-only-renames v1 error Other("invalid template: a copied header or footer paragraph holds a scalar beside a field") unchanged true calls []"###.to_owned(),
-        r###"LEG PSPLIT-formatter formatter error Other("invalid template: a copied header or footer paragraph holds a scalar beside a field") unchanged true calls []"###.to_owned(),
-        r###"LEG PSPLIT-items-3 v1 error Other("invalid template: a copied header or footer paragraph holds a scalar beside a field") unchanged true calls []"###.to_owned(),
-        r###"LEG PSPLIT-picture-split-ref v1 error Other("invalid template: a copied header or footer paragraph holds a scalar beside a field") unchanged true calls []"###.to_owned(),
-        r###"LEG PX-items-1 v1 error Other("invalid template: a copied header or footer paragraph holds a scalar beside a field") unchanged true calls []"###.to_owned(),
-        r###"LEG PX-items-3 v1 error Other("invalid template: a copied header or footer paragraph holds a scalar beside a field") unchanged true calls []"###.to_owned(),
-        r###"LEG PX-loop-only v1 error Other("invalid template: a copied header or footer paragraph holds a scalar beside a field") unchanged true calls []"###.to_owned(),
-        r###"LEG PX-picture-header formatter error Other("invalid template: a copied header or footer paragraph holds a scalar beside a field") unchanged true calls []"###.to_owned(),
-        r###"LEG PX-picture-header legacy error Other("invalid template: a copied header or footer paragraph holds a scalar beside a field") unchanged true calls []"###.to_owned(),
-        r###"LEG PX-picture-header v1 error Other("invalid template: a copied header or footer paragraph holds a scalar beside a field") unchanged true calls []"###.to_owned(),
-        r###"LEG PX-table-cell v1 error Other("invalid template: a copied header or footer paragraph holds a scalar beside a field") unchanged true calls []"###.to_owned(),
-        r###"LEG PXC-picture-complex-ref v1 error Other("invalid template: a copied header or footer paragraph holds a scalar beside a field") unchanged true calls []"###.to_owned(),
-        r###"LEG R1-lengthening-rename v1 error Other("invalid template: a copied header or footer paragraph holds a scalar beside a field") unchanged true calls []"###.to_owned(),
-        r###"LEG R2-shortening-rename v1 error Other("invalid template: a copied header or footer paragraph holds a scalar beside a field") unchanged true calls []"###.to_owned(),
+        r###"LEG PD-duplicate-name-copied-header formatter rendered 5 marks ["Loop=[outside]", "MailMerge1=[one]", "MailMerge2=[two]"] part-marks {} duplicate-names 0 body-refs [] sections ["s0 header1-merge-1.xml ref MailMerge1 own", "s0 header1-merge-1.xml anchor MailMerge1 own", "s1 header1-merge-2.xml ref MailMerge2 own", "s1 header1-merge-2.xml anchor MailMerge2 own", "s2 header1.xml ref Loop other", "s2 header1.xml anchor Loop other"] parts ["header1-merge-1.xml [TITLE |ref|jump]", "header1-merge-2.xml [TITLE |ref|jump]", "header1.xml [TITLE |ref|jump]"] evaluations ["REF MailMerge1 \\h => Resolved(\"one\")", "REF MailMerge2 \\h => Resolved(\"two\")", "REF Loop \\h => Resolved(\"outside\")"] calls ["Body:/word/document.xml item #0", "Body:/word/document.xml item #1", "Header:/word/header1.xml title #2", "Header:/word/header1.xml title #3", "Header:/word/header1.xml title #4"]"###.to_owned(),
+        r###"LEG PD-duplicate-name-copied-header legacy rendered 5 marks ["Loop=[outside]", "MailMerge1=[one]", "MailMerge2=[two]"] part-marks {} duplicate-names 0 body-refs [] sections ["s0 header1-merge-1.xml ref MailMerge1 own", "s0 header1-merge-1.xml anchor MailMerge1 own", "s1 header1-merge-2.xml ref MailMerge2 own", "s1 header1-merge-2.xml anchor MailMerge2 own", "s2 header1.xml ref Loop other", "s2 header1.xml anchor Loop other"] parts ["header1-merge-1.xml [TITLE |ref|jump]", "header1-merge-2.xml [TITLE |ref|jump]", "header1.xml [TITLE |ref|jump]"] evaluations ["REF MailMerge1 \\h => Resolved(\"one\")", "REF MailMerge2 \\h => Resolved(\"two\")", "REF Loop \\h => Resolved(\"outside\")"] calls []"###.to_owned(),
+        r###"LEG PD-duplicate-name-copied-header v1 rendered 5 marks ["Loop=[outside]", "MailMerge1=[one]", "MailMerge2=[two]"] part-marks {} duplicate-names 0 body-refs [] sections ["s0 header1-merge-1.xml ref MailMerge1 own", "s0 header1-merge-1.xml anchor MailMerge1 own", "s1 header1-merge-2.xml ref MailMerge2 own", "s1 header1-merge-2.xml anchor MailMerge2 own", "s2 header1.xml ref Loop other", "s2 header1.xml anchor Loop other"] parts ["header1-merge-1.xml [TITLE |ref|jump]", "header1-merge-2.xml [TITLE |ref|jump]", "header1.xml [TITLE |ref|jump]"] evaluations ["REF MailMerge1 \\h => Resolved(\"one\")", "REF MailMerge2 \\h => Resolved(\"two\")", "REF Loop \\h => Resolved(\"outside\")"] calls []"###.to_owned(),
+        r###"LEG PD-items-3 v1 rendered 7 marks ["Loop=[outside]", "MailMerge1=[one]", "MailMerge2=[two]", "MailMerge3=[three]"] part-marks {} duplicate-names 0 body-refs [] sections ["s0 header1-merge-1.xml ref MailMerge1 own", "s0 header1-merge-1.xml anchor MailMerge1 own", "s1 header1-merge-2.xml ref MailMerge2 own", "s1 header1-merge-2.xml anchor MailMerge2 own", "s2 header1-merge-3.xml ref MailMerge3 own", "s2 header1-merge-3.xml anchor MailMerge3 own", "s3 header1.xml ref Loop other", "s3 header1.xml anchor Loop other"] parts ["header1-merge-1.xml [TITLE |ref|jump]", "header1-merge-2.xml [TITLE |ref|jump]", "header1-merge-3.xml [TITLE |ref|jump]", "header1.xml [TITLE |ref|jump]"] evaluations ["REF MailMerge1 \\h => Resolved(\"one\")", "REF MailMerge2 \\h => Resolved(\"two\")", "REF MailMerge3 \\h => Resolved(\"three\")", "REF Loop \\h => Resolved(\"outside\")"] calls []"###.to_owned(),
+        r###"LEG PHX-picture-hyperlink-to-another-document v1 rendered 5 marks ["Loop=[one]", "MailMerge1=[two]"] part-marks {} duplicate-names 0 body-refs [] sections ["s0 header1-merge-1.xml hyperlink-l Loop own", "s0 header1-merge-1.xml ref Loop own", "s0 header1-merge-1.xml anchor Loop own", "s1 header1-merge-2.xml hyperlink-l Loop other", "s1 header1-merge-2.xml ref MailMerge1 own", "s1 header1-merge-2.xml anchor MailMerge1 own", "s2 header1.xml hyperlink-l Loop other", "s2 header1.xml ref Loop other", "s2 header1.xml anchor Loop other"] parts ["header1-merge-1.xml [TITLE |go|ref|jump]", "header1-merge-2.xml [TITLE |go|ref|jump]", "header1.xml [TITLE |go|ref|jump]"] evaluations ["HYPERLINK \"appendix.docx\" \\l \"Loop\" => KeepStored { diagnostic: \"field HYPERLINK is unsupported, stored display retained\" }", "REF Loop \\h => Resolved(\"one\")", "HYPERLINK \"appendix.docx\" \\l \"Loop\" => KeepStored { diagnostic: \"field HYPERLINK is unsupported, stored display retained\" }", "REF MailMerge1 \\h => Resolved(\"two\")", "HYPERLINK \"appendix.docx\" \\l \"Loop\" => KeepStored { diagnostic: \"field HYPERLINK is unsupported, stored display retained\" }", "REF Loop \\h => Resolved(\"one\")"] calls []"###.to_owned(),
+        r###"LEG PHX3-picture-backslash-l-in-a-tooltip v1 rendered 5 marks ["Loop=[one]", "MailMerge1=[two]"] part-marks {} duplicate-names 0 body-refs [] sections ["s0 header1-merge-1.xml hyperlink-l Loop own", "s0 header1-merge-1.xml ref Loop own", "s0 header1-merge-1.xml anchor Loop own", "s1 header1-merge-2.xml hyperlink-l MailMerge1 own", "s1 header1-merge-2.xml ref MailMerge1 own", "s1 header1-merge-2.xml anchor MailMerge1 own", "s2 header1.xml hyperlink-l Loop other", "s2 header1.xml ref Loop other", "s2 header1.xml anchor Loop other"] parts ["header1-merge-1.xml [TITLE |go|ref|jump]", "header1-merge-2.xml [TITLE |go|ref|jump]", "header1.xml [TITLE |go|ref|jump]"] evaluations ["HYPERLINK \\o \"C:\\library\\Loop\" \\l \"Loop\" => KeepStored { diagnostic: \"field HYPERLINK is unsupported, stored display retained\" }", "REF Loop \\h => Resolved(\"one\")", "HYPERLINK \\o \"C:\\library\\Loop\" \\l \"MailMerge1\" => KeepStored { diagnostic: \"field HYPERLINK is unsupported, stored display retained\" }", "REF MailMerge1 \\h => Resolved(\"two\")", "HYPERLINK \\o \"C:\\library\\Loop\" \\l \"Loop\" => KeepStored { diagnostic: \"field HYPERLINK is unsupported, stored display retained\" }", "REF Loop \\h => Resolved(\"one\")"] calls []"###.to_owned(),
+        r###"LEG PS-slot-only-renames v1 rendered 5 marks ["Loop=[one]", "MailMerge1=[two]"] part-marks {} duplicate-names 0 body-refs [] sections ["s0 header1-merge-1.xml gotobutton Loop own", "s0 header1-merge-1.xml hyperlink-l Loop own", "s1 header1-merge-2.xml gotobutton MailMerge1 own", "s1 header1-merge-2.xml hyperlink-l MailMerge1 own", "s2 header1.xml gotobutton Loop other", "s2 header1.xml hyperlink-l Loop other"] parts ["header1-merge-1.xml [TITLE |Loop|tip]", "header1-merge-2.xml [TITLE |Loop|tip]", "header1.xml [TITLE |Loop|tip]"] evaluations ["GOTOBUTTON Loop Loop => KeepStored { diagnostic: \"field GOTOBUTTON is unsupported, stored display retained\" }", "HYPERLINK \\l \"Loop\" \\o \"Loop\" => KeepStored { diagnostic: \"field HYPERLINK is unsupported, stored display retained\" }", "GOTOBUTTON MailMerge1 Loop => KeepStored { diagnostic: \"field GOTOBUTTON is unsupported, stored display retained\" }", "HYPERLINK \\l \"MailMerge1\" \\o \"Loop\" => KeepStored { diagnostic: \"field HYPERLINK is unsupported, stored display retained\" }", "GOTOBUTTON Loop Loop => KeepStored { diagnostic: \"field GOTOBUTTON is unsupported, stored display retained\" }", "HYPERLINK \\l \"Loop\" \\o \"Loop\" => KeepStored { diagnostic: \"field HYPERLINK is unsupported, stored display retained\" }"] calls []"###.to_owned(),
+        r###"LEG PSPLIT-formatter formatter rendered 5 marks ["Loop=[one]", "MailMerge1=[two]"] part-marks {} duplicate-names 0 body-refs [] sections ["s0 header1-merge-1.xml cref Loop own", "s1 header1-merge-2.xml cref MailMerge1 own", "s2 header1.xml cref Loop other"] parts ["header1-merge-1.xml [TITLE |sref]", "header1-merge-2.xml [TITLE |sref]", "header1.xml [TITLE |sref]"] evaluations ["REF Loop \\h => Resolved(\"one\")", "REF MailMerge1 \\h => Resolved(\"two\")", "REF Loop \\h => Resolved(\"one\")"] calls ["Body:/word/document.xml item #0", "Body:/word/document.xml item #1", "Header:/word/header1.xml title #2", "Header:/word/header1.xml title #3", "Header:/word/header1.xml title #4"]"###.to_owned(),
+        r###"LEG PSPLIT-items-3 v1 rendered 7 marks ["Loop=[i0]", "MailMerge1=[i1]", "MailMerge2=[i2]"] part-marks {} duplicate-names 0 body-refs [] sections ["s0 header1-merge-1.xml cref Loop own", "s1 header1-merge-2.xml cref MailMerge1 own", "s2 header1-merge-3.xml cref MailMerge2 own", "s3 header1.xml cref Loop other"] parts ["header1-merge-1.xml [TITLE |sref]", "header1-merge-2.xml [TITLE |sref]", "header1-merge-3.xml [TITLE |sref]", "header1.xml [TITLE |sref]"] evaluations ["REF Loop \\h => Resolved(\"i0\")", "REF MailMerge1 \\h => Resolved(\"i1\")", "REF MailMerge2 \\h => Resolved(\"i2\")", "REF Loop \\h => Resolved(\"i0\")"] calls []"###.to_owned(),
+        r###"LEG PSPLIT-picture-split-ref v1 rendered 5 marks ["Loop=[one]", "MailMerge1=[two]"] part-marks {} duplicate-names 0 body-refs [] sections ["s0 header1-merge-1.xml cref Loop own", "s1 header1-merge-2.xml cref MailMerge1 own", "s2 header1.xml cref Loop other"] parts ["header1-merge-1.xml [TITLE |sref]", "header1-merge-2.xml [TITLE |sref]", "header1.xml [TITLE |sref]"] evaluations ["REF Loop \\h => Resolved(\"one\")", "REF MailMerge1 \\h => Resolved(\"two\")", "REF Loop \\h => Resolved(\"one\")"] calls []"###.to_owned(),
+        r###"LEG PX-items-1 v1 rendered 3 marks ["Loop=[one]"] part-marks {} duplicate-names 0 body-refs [] sections ["s0 header1-merge-1.xml ref Loop own", "s0 header1-merge-1.xml anchor Loop own", "s1 header1.xml ref Loop other", "s1 header1.xml anchor Loop other"] parts ["header1-merge-1.xml [TITLE |ref|jump]", "header1.xml [TITLE |ref|jump]"] evaluations ["REF Loop \\h => Resolved(\"one\")", "REF Loop \\h => Resolved(\"one\")"] calls []"###.to_owned(),
+        r###"LEG PX-items-3 v1 rendered 7 marks ["Loop=[one]", "MailMerge1=[two]", "MailMerge2=[three]"] part-marks {} duplicate-names 0 body-refs [] sections ["s0 header1-merge-1.xml ref Loop own", "s0 header1-merge-1.xml anchor Loop own", "s1 header1-merge-2.xml ref MailMerge1 own", "s1 header1-merge-2.xml anchor MailMerge1 own", "s2 header1-merge-3.xml ref MailMerge2 own", "s2 header1-merge-3.xml anchor MailMerge2 own", "s3 header1.xml ref Loop other", "s3 header1.xml anchor Loop other"] parts ["header1-merge-1.xml [TITLE |ref|jump]", "header1-merge-2.xml [TITLE |ref|jump]", "header1-merge-3.xml [TITLE |ref|jump]", "header1.xml [TITLE |ref|jump]"] evaluations ["REF Loop \\h => Resolved(\"one\")", "REF MailMerge1 \\h => Resolved(\"two\")", "REF MailMerge2 \\h => Resolved(\"three\")", "REF Loop \\h => Resolved(\"one\")"] calls []"###.to_owned(),
+        r###"LEG PX-loop-only v1 rendered 4 marks ["Loop=[one]", "MailMerge1=[two]"] part-marks {} duplicate-names 0 body-refs [] sections ["s0 header1-merge-1.xml ref Loop own", "s0 header1-merge-1.xml anchor Loop own", "s1 header1-merge-2.xml ref MailMerge1 own", "s1 header1-merge-2.xml anchor MailMerge1 own"] parts ["header1-merge-1.xml [TITLE |ref|jump]", "header1-merge-2.xml [TITLE |ref|jump]"] evaluations ["REF Loop \\h => Resolved(\"one\")", "REF MailMerge1 \\h => Resolved(\"two\")"] calls []"###.to_owned(),
+        r###"LEG PX-picture-header formatter rendered 5 marks ["Loop=[one]", "MailMerge1=[two]"] part-marks {} duplicate-names 0 body-refs [] sections ["s0 header1-merge-1.xml ref Loop own", "s0 header1-merge-1.xml anchor Loop own", "s1 header1-merge-2.xml ref MailMerge1 own", "s1 header1-merge-2.xml anchor MailMerge1 own", "s2 header1.xml ref Loop other", "s2 header1.xml anchor Loop other"] parts ["header1-merge-1.xml [TITLE |ref|jump]", "header1-merge-2.xml [TITLE |ref|jump]", "header1.xml [TITLE |ref|jump]"] evaluations ["REF Loop \\h => Resolved(\"one\")", "REF MailMerge1 \\h => Resolved(\"two\")", "REF Loop \\h => Resolved(\"one\")"] calls ["Body:/word/document.xml item #0", "Body:/word/document.xml item #1", "Header:/word/header1.xml title #2", "Header:/word/header1.xml title #3", "Header:/word/header1.xml title #4"]"###.to_owned(),
+        r###"LEG PX-picture-header legacy rendered 5 marks ["Loop=[one]", "MailMerge1=[two]"] part-marks {} duplicate-names 0 body-refs [] sections ["s0 header1-merge-1.xml ref Loop own", "s0 header1-merge-1.xml anchor Loop own", "s1 header1-merge-2.xml ref MailMerge1 own", "s1 header1-merge-2.xml anchor MailMerge1 own", "s2 header1.xml ref Loop other", "s2 header1.xml anchor Loop other"] parts ["header1-merge-1.xml [TITLE |ref|jump]", "header1-merge-2.xml [TITLE |ref|jump]", "header1.xml [TITLE |ref|jump]"] evaluations ["REF Loop \\h => Resolved(\"one\")", "REF MailMerge1 \\h => Resolved(\"two\")", "REF Loop \\h => Resolved(\"one\")"] calls []"###.to_owned(),
+        r###"LEG PX-picture-header v1 rendered 5 marks ["Loop=[one]", "MailMerge1=[two]"] part-marks {} duplicate-names 0 body-refs [] sections ["s0 header1-merge-1.xml ref Loop own", "s0 header1-merge-1.xml anchor Loop own", "s1 header1-merge-2.xml ref MailMerge1 own", "s1 header1-merge-2.xml anchor MailMerge1 own", "s2 header1.xml ref Loop other", "s2 header1.xml anchor Loop other"] parts ["header1-merge-1.xml [TITLE |ref|jump]", "header1-merge-2.xml [TITLE |ref|jump]", "header1.xml [TITLE |ref|jump]"] evaluations ["REF Loop \\h => Resolved(\"one\")", "REF MailMerge1 \\h => Resolved(\"two\")", "REF Loop \\h => Resolved(\"one\")"] calls []"###.to_owned(),
+        r###"LEG PX-table-cell v1 rendered 5 marks ["Loop=[one]", "MailMerge1=[two]"] part-marks {} duplicate-names 0 body-refs [] sections ["s0 header1-merge-1.xml ref Loop own", "s0 header1-merge-1.xml anchor Loop own", "s1 header1-merge-2.xml ref MailMerge1 own", "s1 header1-merge-2.xml anchor MailMerge1 own", "s2 header1.xml ref Loop other", "s2 header1.xml anchor Loop other"] parts ["header1-merge-1.xml [TITLE |ref|jump]", "header1-merge-2.xml [TITLE |ref|jump]", "header1.xml [TITLE |ref|jump]"] evaluations ["REF Loop \\h => Resolved(\"one\")", "REF MailMerge1 \\h => Resolved(\"two\")", "REF Loop \\h => Resolved(\"one\")"] calls []"###.to_owned(),
+        r###"LEG PXC-picture-complex-ref v1 rendered 5 marks ["Loop=[one]", "MailMerge1=[two]"] part-marks {} duplicate-names 0 body-refs [] sections ["s0 header1-merge-1.xml cref Loop own", "s1 header1-merge-2.xml cref MailMerge1 own", "s2 header1.xml cref Loop other"] parts ["header1-merge-1.xml [TITLE |cref]", "header1-merge-2.xml [TITLE |cref]", "header1.xml [TITLE |cref]"] evaluations ["REF Loop \\h => Resolved(\"one\")", "REF MailMerge1 \\h => Resolved(\"two\")", "REF Loop \\h => Resolved(\"one\")"] calls []"###.to_owned(),
+        r###"LEG R1-lengthening-rename v1 rendered 4 marks ["L=[one]", "MailMerge1=[two]"] part-marks {} duplicate-names 0 body-refs [] sections ["s0 header1.xml ref L own", "s0 header1.xml anchor L own", "s1 header1-merge-1.xml ref MailMerge1 own", "s1 header1-merge-1.xml anchor MailMerge1 own", "s2 header1.xml ref L other", "s2 header1.xml anchor L other"] parts ["header1-merge-1.xml [TITLE |ref|jump]", "header1.xml [TITLE |ref|jump]"] evaluations ["REF L \\h => Resolved(\"one\")", "REF MailMerge1 \\h => Resolved(\"two\")"] calls []"###.to_owned(),
+        r###"LEG R2-shortening-rename v1 rendered 4 marks ["AVeryLongBookmarkNameIndeed=[one]", "MailMerge1=[two]"] part-marks {} duplicate-names 0 body-refs [] sections ["s0 header1.xml ref AVeryLongBookmarkNameIndeed own", "s0 header1.xml anchor AVeryLongBookmarkNameIndeed own", "s1 header1-merge-1.xml ref MailMerge1 own", "s1 header1-merge-1.xml anchor MailMerge1 own", "s2 header1.xml ref AVeryLongBookmarkNameIndeed other", "s2 header1.xml anchor AVeryLongBookmarkNameIndeed other"] parts ["header1-merge-1.xml [TITLE |ref|jump]", "header1.xml [TITLE |ref|jump]"] evaluations ["REF AVeryLongBookmarkNameIndeed \\h => Resolved(\"one\")", "REF MailMerge1 \\h => Resolved(\"two\")"] calls []"###.to_owned(),
         r###"LEG S2-one-item-header v1 rendered 1 marks ["Loop=[one]"] part-marks {} duplicate-names 0 body-refs [] sections ["s0 header1.xml ref Loop own", "s0 header1.xml anchor Loop own", "s1 header1.xml ref Loop other", "s1 header1.xml anchor Loop other"] parts ["header1.xml [ref|jump]"] evaluations ["REF Loop \\h => Resolved(\"one\")"] calls []"###.to_owned(),
         r###"LEG S2-three-item-header v1 rendered 3 marks ["Loop=[one]", "MailMerge1=[two]", "MailMerge2=[three]"] part-marks {} duplicate-names 0 body-refs [] sections ["s0 header1.xml ref Loop own", "s0 header1.xml anchor Loop own", "s1 header1-merge-1.xml ref MailMerge1 own", "s1 header1-merge-1.xml anchor MailMerge1 own", "s2 header1-merge-2.xml ref MailMerge2 own", "s2 header1-merge-2.xml anchor MailMerge2 own", "s3 header1.xml ref Loop other", "s3 header1.xml anchor Loop other"] parts ["header1-merge-1.xml [ref|jump]", "header1-merge-2.xml [ref|jump]", "header1.xml [ref|jump]"] evaluations ["REF Loop \\h => Resolved(\"one\")", "REF MailMerge1 \\h => Resolved(\"two\")", "REF MailMerge2 \\h => Resolved(\"three\")"] calls []"###.to_owned(),
-        r###"LEG T1-header-table-cell formatter error Other("invalid template: a copied header or footer paragraph holds a scalar beside a field") unchanged true calls []"###.to_owned(),
-        r###"LEG T1-header-table-cell legacy error Other("invalid template: a copied header or footer paragraph holds a scalar beside a field") unchanged true calls []"###.to_owned(),
-        r###"LEG T1-header-table-cell v1 error Other("invalid template: a copied header or footer paragraph holds a scalar beside a field") unchanged true calls []"###.to_owned(),
-        r###"LEG T1-items-3 v1 error Other("invalid template: a copied header or footer paragraph holds a scalar beside a field") unchanged true calls []"###.to_owned(),
-        r###"LEG T1-items-40 v1 error Other("invalid template: a copied header or footer paragraph holds a scalar beside a field") unchanged true calls []"###.to_owned(),
-        r###"LEG T1S-header-table-cell-split v1 error Other("invalid template: a copied header or footer paragraph holds a scalar beside a field") unchanged true calls []"###.to_owned(),
-        r###"LEG T1S-items-3 v1 error Other("invalid template: a copied header or footer paragraph holds a scalar beside a field") unchanged true calls []"###.to_owned(),
-        r###"LEG T2-footer-table-cell formatter error Other("invalid template: a copied header or footer paragraph holds a scalar beside a field") unchanged true calls []"###.to_owned(),
-        r###"LEG T2-footer-table-cell legacy error Other("invalid template: a copied header or footer paragraph holds a scalar beside a field") unchanged true calls []"###.to_owned(),
-        r###"LEG T2-footer-table-cell v1 error Other("invalid template: a copied header or footer paragraph holds a scalar beside a field") unchanged true calls []"###.to_owned(),
-        r###"LEG T2S-footer-table-cell-split v1 error Other("invalid template: a copied header or footer paragraph holds a scalar beside a field") unchanged true calls []"###.to_owned(),
-        r###"LEG T3-header-block-control formatter error Other("invalid template: a copied header or footer paragraph holds a scalar beside a field") unchanged true calls []"###.to_owned(),
-        r###"LEG T3-header-block-control legacy error Other("invalid template: a copied header or footer paragraph holds a scalar beside a field") unchanged true calls []"###.to_owned(),
-        r###"LEG T3-header-block-control v1 error Other("invalid template: a copied header or footer paragraph holds a scalar beside a field") unchanged true calls []"###.to_owned(),
-        r###"LEG T3-items-3 v1 error Other("invalid template: a copied header or footer paragraph holds a scalar beside a field") unchanged true calls []"###.to_owned(),
-        r###"LEG T3S-header-block-control-split v1 error Other("invalid template: a copied header or footer paragraph holds a scalar beside a field") unchanged true calls []"###.to_owned(),
-        r###"LEG T4-cell-page-field formatter error Other("invalid template: a copied header or footer paragraph holds a scalar beside a field") unchanged true calls []"###.to_owned(),
-        r###"LEG T4-cell-page-field legacy error Other("invalid template: a copied header or footer paragraph holds a scalar beside a field") unchanged true calls []"###.to_owned(),
-        r###"LEG T4-cell-page-field v1 error Other("invalid template: a copied header or footer paragraph holds a scalar beside a field") unchanged true calls []"###.to_owned(),
+        r###"LEG T1-header-table-cell formatter rendered 4 marks ["Loop=[one]", "MailMerge1=[two]"] part-marks {} duplicate-names 0 body-refs [] sections ["s0 header1.xml ref Loop own", "s0 header1.xml anchor Loop own", "s1 header1-merge-1.xml ref MailMerge1 own", "s1 header1-merge-1.xml anchor MailMerge1 own", "s2 header1.xml ref Loop other", "s2 header1.xml anchor Loop other"] parts ["header1-merge-1.xml [TITLE |ref|jump]", "header1.xml [TITLE |ref|jump]"] evaluations ["REF Loop \\h => Resolved(\"one\")", "REF MailMerge1 \\h => Resolved(\"two\")"] calls ["Body:/word/document.xml item #0", "Body:/word/document.xml item #1", "TableCell:/word/header1.xml title #2", "TableCell:/word/header1.xml title #3"]"###.to_owned(),
+        r###"LEG T1-header-table-cell legacy rendered 4 marks ["Loop=[one]", "MailMerge1=[two]"] part-marks {} duplicate-names 0 body-refs [] sections ["s0 header1.xml ref Loop own", "s0 header1.xml anchor Loop own", "s1 header1-merge-1.xml ref MailMerge1 own", "s1 header1-merge-1.xml anchor MailMerge1 own", "s2 header1.xml ref Loop other", "s2 header1.xml anchor Loop other"] parts ["header1-merge-1.xml [TITLE |ref|jump]", "header1.xml [TITLE |ref|jump]"] evaluations ["REF Loop \\h => Resolved(\"one\")", "REF MailMerge1 \\h => Resolved(\"two\")"] calls []"###.to_owned(),
+        r###"LEG T1-header-table-cell v1 rendered 4 marks ["Loop=[one]", "MailMerge1=[two]"] part-marks {} duplicate-names 0 body-refs [] sections ["s0 header1.xml ref Loop own", "s0 header1.xml anchor Loop own", "s1 header1-merge-1.xml ref MailMerge1 own", "s1 header1-merge-1.xml anchor MailMerge1 own", "s2 header1.xml ref Loop other", "s2 header1.xml anchor Loop other"] parts ["header1-merge-1.xml [TITLE |ref|jump]", "header1.xml [TITLE |ref|jump]"] evaluations ["REF Loop \\h => Resolved(\"one\")", "REF MailMerge1 \\h => Resolved(\"two\")"] calls []"###.to_owned(),
+        r###"LEG T1-items-3 v1 rendered 6 marks ["Loop=[one]", "MailMerge1=[two]", "MailMerge2=[three]"] part-marks {} duplicate-names 0 body-refs [] sections ["s0 header1.xml ref Loop own", "s0 header1.xml anchor Loop own", "s1 header1-merge-1.xml ref MailMerge1 own", "s1 header1-merge-1.xml anchor MailMerge1 own", "s2 header1-merge-2.xml ref MailMerge2 own", "s2 header1-merge-2.xml anchor MailMerge2 own", "s3 header1.xml ref Loop other", "s3 header1.xml anchor Loop other"] parts ["header1-merge-1.xml [TITLE |ref|jump]", "header1-merge-2.xml [TITLE |ref|jump]", "header1.xml [TITLE |ref|jump]"] evaluations ["REF Loop \\h => Resolved(\"one\")", "REF MailMerge1 \\h => Resolved(\"two\")", "REF MailMerge2 \\h => Resolved(\"three\")"] calls []"###.to_owned(),
+        r###"LEG T1-items-40 v1 rendered 80 marks ["Loop=[i0]", "MailMerge1=[i1]", "MailMerge2=[i2]", "MailMerge3=[i3]", "MailMerge4=[i4]", "MailMerge5=[i5]", "MailMerge6=[i6]", "MailMerge7=[i7]", "MailMerge8=[i8]", "MailMerge9=[i9]", "MailMerge10=[i10]", "MailMerge11=[i11]", "MailMerge12=[i12]", "MailMerge13=[i13]", "MailMerge14=[i14]", "MailMerge15=[i15]", "MailMerge16=[i16]", "MailMerge17=[i17]", "MailMerge18=[i18]", "MailMerge19=[i19]", "MailMerge20=[i20]", "MailMerge21=[i21]", "MailMerge22=[i22]", "MailMerge23=[i23]", "MailMerge24=[i24]", "MailMerge25=[i25]", "MailMerge26=[i26]", "MailMerge27=[i27]", "MailMerge28=[i28]", "MailMerge29=[i29]", "MailMerge30=[i30]", "MailMerge31=[i31]", "MailMerge32=[i32]", "MailMerge33=[i33]", "MailMerge34=[i34]", "MailMerge35=[i35]", "MailMerge36=[i36]", "MailMerge37=[i37]", "MailMerge38=[i38]", "MailMerge39=[i39]"] part-marks {} duplicate-names 0 body-refs [] sections ["s0 header1.xml ref Loop own", "s0 header1.xml anchor Loop own", "s1 header1-merge-1.xml ref MailMerge1 own", "s1 header1-merge-1.xml anchor MailMerge1 own", "s2 header1-merge-2.xml ref MailMerge2 own", "s2 header1-merge-2.xml anchor MailMerge2 own", "s3 header1-merge-3.xml ref MailMerge3 own", "s3 header1-merge-3.xml anchor MailMerge3 own", "s4 header1-merge-4.xml ref MailMerge4 own", "s4 header1-merge-4.xml anchor MailMerge4 own", "s5 header1-merge-5.xml ref MailMerge5 own", "s5 header1-merge-5.xml anchor MailMerge5 own", "s6 header1-merge-6.xml ref MailMerge6 own", "s6 header1-merge-6.xml anchor MailMerge6 own", "s7 header1-merge-7.xml ref MailMerge7 own", "s7 header1-merge-7.xml anchor MailMerge7 own", "s8 header1-merge-8.xml ref MailMerge8 own", "s8 header1-merge-8.xml anchor MailMerge8 own", "s9 header1-merge-9.xml ref MailMerge9 own", "s9 header1-merge-9.xml anchor MailMerge9 own", "s10 header1-merge-10.xml ref MailMerge10 own", "s10 header1-merge-10.xml anchor MailMerge10 own", "s11 header1-merge-11.xml ref MailMerge11 own", "s11 header1-merge-11.xml anchor MailMerge11 own", "s12 header1-merge-12.xml ref MailMerge12 own", "s12 header1-merge-12.xml anchor MailMerge12 own", "s13 header1-merge-13.xml ref MailMerge13 own", "s13 header1-merge-13.xml anchor MailMerge13 own", "s14 header1-merge-14.xml ref MailMerge14 own", "s14 header1-merge-14.xml anchor MailMerge14 own", "s15 header1-merge-15.xml ref MailMerge15 own", "s15 header1-merge-15.xml anchor MailMerge15 own", "s16 header1-merge-16.xml ref MailMerge16 own", "s16 header1-merge-16.xml anchor MailMerge16 own", "s17 header1-merge-17.xml ref MailMerge17 own", "s17 header1-merge-17.xml anchor MailMerge17 own", "s18 header1-merge-18.xml ref MailMerge18 own", "s18 header1-merge-18.xml anchor MailMerge18 own", "s19 header1-merge-19.xml ref MailMerge19 own", "s19 header1-merge-19.xml anchor MailMerge19 own", "s20 header1-merge-20.xml ref MailMerge20 own", "s20 header1-merge-20.xml anchor MailMerge20 own", "s21 header1-merge-21.xml ref MailMerge21 own", "s21 header1-merge-21.xml anchor MailMerge21 own", "s22 header1-merge-22.xml ref MailMerge22 own", "s22 header1-merge-22.xml anchor MailMerge22 own", "s23 header1-merge-23.xml ref MailMerge23 own", "s23 header1-merge-23.xml anchor MailMerge23 own", "s24 header1-merge-24.xml ref MailMerge24 own", "s24 header1-merge-24.xml anchor MailMerge24 own", "s25 header1-merge-25.xml ref MailMerge25 own", "s25 header1-merge-25.xml anchor MailMerge25 own", "s26 header1-merge-26.xml ref MailMerge26 own", "s26 header1-merge-26.xml anchor MailMerge26 own", "s27 header1-merge-27.xml ref MailMerge27 own", "s27 header1-merge-27.xml anchor MailMerge27 own", "s28 header1-merge-28.xml ref MailMerge28 own", "s28 header1-merge-28.xml anchor MailMerge28 own", "s29 header1-merge-29.xml ref MailMerge29 own", "s29 header1-merge-29.xml anchor MailMerge29 own", "s30 header1-merge-30.xml ref MailMerge30 own", "s30 header1-merge-30.xml anchor MailMerge30 own", "s31 header1-merge-31.xml ref MailMerge31 own", "s31 header1-merge-31.xml anchor MailMerge31 own", "s32 header1-merge-32.xml ref MailMerge32 own", "s32 header1-merge-32.xml anchor MailMerge32 own", "s33 header1-merge-33.xml ref MailMerge33 own", "s33 header1-merge-33.xml anchor MailMerge33 own", "s34 header1-merge-34.xml ref MailMerge34 own", "s34 header1-merge-34.xml anchor MailMerge34 own", "s35 header1-merge-35.xml ref MailMerge35 own", "s35 header1-merge-35.xml anchor MailMerge35 own", "s36 header1-merge-36.xml ref MailMerge36 own", "s36 header1-merge-36.xml anchor MailMerge36 own", "s37 header1-merge-37.xml ref MailMerge37 own", "s37 header1-merge-37.xml anchor MailMerge37 own", "s38 header1-merge-38.xml ref MailMerge38 own", "s38 header1-merge-38.xml anchor MailMerge38 own", "s39 header1-merge-39.xml ref MailMerge39 own", "s39 header1-merge-39.xml anchor MailMerge39 own", "s40 header1.xml ref Loop other", "s40 header1.xml anchor Loop other"] parts ["header1-merge-1.xml [TITLE |ref|jump]", "header1-merge-10.xml [TITLE |ref|jump]", "header1-merge-11.xml [TITLE |ref|jump]", "header1-merge-12.xml [TITLE |ref|jump]", "header1-merge-13.xml [TITLE |ref|jump]", "header1-merge-14.xml [TITLE |ref|jump]", "header1-merge-15.xml [TITLE |ref|jump]", "header1-merge-16.xml [TITLE |ref|jump]", "header1-merge-17.xml [TITLE |ref|jump]", "header1-merge-18.xml [TITLE |ref|jump]", "header1-merge-19.xml [TITLE |ref|jump]", "header1-merge-2.xml [TITLE |ref|jump]", "header1-merge-20.xml [TITLE |ref|jump]", "header1-merge-21.xml [TITLE |ref|jump]", "header1-merge-22.xml [TITLE |ref|jump]", "header1-merge-23.xml [TITLE |ref|jump]", "header1-merge-24.xml [TITLE |ref|jump]", "header1-merge-25.xml [TITLE |ref|jump]", "header1-merge-26.xml [TITLE |ref|jump]", "header1-merge-27.xml [TITLE |ref|jump]", "header1-merge-28.xml [TITLE |ref|jump]", "header1-merge-29.xml [TITLE |ref|jump]", "header1-merge-3.xml [TITLE |ref|jump]", "header1-merge-30.xml [TITLE |ref|jump]", "header1-merge-31.xml [TITLE |ref|jump]", "header1-merge-32.xml [TITLE |ref|jump]", "header1-merge-33.xml [TITLE |ref|jump]", "header1-merge-34.xml [TITLE |ref|jump]", "header1-merge-35.xml [TITLE |ref|jump]", "header1-merge-36.xml [TITLE |ref|jump]", "header1-merge-37.xml [TITLE |ref|jump]", "header1-merge-38.xml [TITLE |ref|jump]", "header1-merge-39.xml [TITLE |ref|jump]", "header1-merge-4.xml [TITLE |ref|jump]", "header1-merge-5.xml [TITLE |ref|jump]", "header1-merge-6.xml [TITLE |ref|jump]", "header1-merge-7.xml [TITLE |ref|jump]", "header1-merge-8.xml [TITLE |ref|jump]", "header1-merge-9.xml [TITLE |ref|jump]", "header1.xml [TITLE |ref|jump]"] evaluations ["REF Loop \\h => Resolved(\"i0\")", "REF MailMerge1 \\h => Resolved(\"i1\")", "REF MailMerge2 \\h => Resolved(\"i2\")", "REF MailMerge3 \\h => Resolved(\"i3\")", "REF MailMerge4 \\h => Resolved(\"i4\")", "REF MailMerge5 \\h => Resolved(\"i5\")", "REF MailMerge6 \\h => Resolved(\"i6\")", "REF MailMerge7 \\h => Resolved(\"i7\")", "REF MailMerge8 \\h => Resolved(\"i8\")", "REF MailMerge9 \\h => Resolved(\"i9\")", "REF MailMerge10 \\h => Resolved(\"i10\")", "REF MailMerge11 \\h => Resolved(\"i11\")", "REF MailMerge12 \\h => Resolved(\"i12\")", "REF MailMerge13 \\h => Resolved(\"i13\")", "REF MailMerge14 \\h => Resolved(\"i14\")", "REF MailMerge15 \\h => Resolved(\"i15\")", "REF MailMerge16 \\h => Resolved(\"i16\")", "REF MailMerge17 \\h => Resolved(\"i17\")", "REF MailMerge18 \\h => Resolved(\"i18\")", "REF MailMerge19 \\h => Resolved(\"i19\")", "REF MailMerge20 \\h => Resolved(\"i20\")", "REF MailMerge21 \\h => Resolved(\"i21\")", "REF MailMerge22 \\h => Resolved(\"i22\")", "REF MailMerge23 \\h => Resolved(\"i23\")", "REF MailMerge24 \\h => Resolved(\"i24\")", "REF MailMerge25 \\h => Resolved(\"i25\")", "REF MailMerge26 \\h => Resolved(\"i26\")", "REF MailMerge27 \\h => Resolved(\"i27\")", "REF MailMerge28 \\h => Resolved(\"i28\")", "REF MailMerge29 \\h => Resolved(\"i29\")", "REF MailMerge30 \\h => Resolved(\"i30\")", "REF MailMerge31 \\h => Resolved(\"i31\")", "REF MailMerge32 \\h => Resolved(\"i32\")", "REF MailMerge33 \\h => Resolved(\"i33\")", "REF MailMerge34 \\h => Resolved(\"i34\")", "REF MailMerge35 \\h => Resolved(\"i35\")", "REF MailMerge36 \\h => Resolved(\"i36\")", "REF MailMerge37 \\h => Resolved(\"i37\")", "REF MailMerge38 \\h => Resolved(\"i38\")", "REF MailMerge39 \\h => Resolved(\"i39\")"] calls []"###.to_owned(),
+        r###"LEG T1S-header-table-cell-split v1 rendered 4 marks ["Loop=[one]", "MailMerge1=[two]"] part-marks {} duplicate-names 0 body-refs [] sections ["s0 header1.xml cref Loop own", "s1 header1-merge-1.xml cref MailMerge1 own", "s2 header1.xml cref Loop other"] parts ["header1-merge-1.xml [TITLE |sref]", "header1.xml [TITLE |sref]"] evaluations ["REF Loop \\h => Resolved(\"one\")", "REF MailMerge1 \\h => Resolved(\"two\")"] calls []"###.to_owned(),
+        r###"LEG T1S-items-3 v1 rendered 6 marks ["Loop=[i0]", "MailMerge1=[i1]", "MailMerge2=[i2]"] part-marks {} duplicate-names 0 body-refs [] sections ["s0 header1.xml cref Loop own", "s1 header1-merge-1.xml cref MailMerge1 own", "s2 header1-merge-2.xml cref MailMerge2 own", "s3 header1.xml cref Loop other"] parts ["header1-merge-1.xml [TITLE |sref]", "header1-merge-2.xml [TITLE |sref]", "header1.xml [TITLE |sref]"] evaluations ["REF Loop \\h => Resolved(\"i0\")", "REF MailMerge1 \\h => Resolved(\"i1\")", "REF MailMerge2 \\h => Resolved(\"i2\")"] calls []"###.to_owned(),
+        r###"LEG T2-footer-table-cell formatter rendered 4 marks ["Loop=[one]", "MailMerge1=[two]"] part-marks {} duplicate-names 0 body-refs [] sections ["s0 header1.xml", "s0 footer1.xml ref Loop own", "s0 footer1.xml anchor Loop own", "s1 header1.xml", "s1 footer1-merge-1.xml ref MailMerge1 own", "s1 footer1-merge-1.xml anchor MailMerge1 own", "s2 header1.xml", "s2 footer1.xml ref Loop other", "s2 footer1.xml anchor Loop other"] parts ["footer1-merge-1.xml [TITLE |ref|jump]", "footer1.xml [TITLE |ref|jump]", "header1.xml [hdr]"] evaluations ["REF Loop \\h => Resolved(\"one\")", "REF MailMerge1 \\h => Resolved(\"two\")"] calls ["Body:/word/document.xml item #0", "Body:/word/document.xml item #1", "TableCell:/word/footer1.xml title #2", "TableCell:/word/footer1.xml title #3"]"###.to_owned(),
+        r###"LEG T2-footer-table-cell legacy rendered 4 marks ["Loop=[one]", "MailMerge1=[two]"] part-marks {} duplicate-names 0 body-refs [] sections ["s0 header1.xml", "s0 footer1.xml ref Loop own", "s0 footer1.xml anchor Loop own", "s1 header1.xml", "s1 footer1-merge-1.xml ref MailMerge1 own", "s1 footer1-merge-1.xml anchor MailMerge1 own", "s2 header1.xml", "s2 footer1.xml ref Loop other", "s2 footer1.xml anchor Loop other"] parts ["footer1-merge-1.xml [TITLE |ref|jump]", "footer1.xml [TITLE |ref|jump]", "header1.xml [hdr]"] evaluations ["REF Loop \\h => Resolved(\"one\")", "REF MailMerge1 \\h => Resolved(\"two\")"] calls []"###.to_owned(),
+        r###"LEG T2-footer-table-cell v1 rendered 4 marks ["Loop=[one]", "MailMerge1=[two]"] part-marks {} duplicate-names 0 body-refs [] sections ["s0 header1.xml", "s0 footer1.xml ref Loop own", "s0 footer1.xml anchor Loop own", "s1 header1.xml", "s1 footer1-merge-1.xml ref MailMerge1 own", "s1 footer1-merge-1.xml anchor MailMerge1 own", "s2 header1.xml", "s2 footer1.xml ref Loop other", "s2 footer1.xml anchor Loop other"] parts ["footer1-merge-1.xml [TITLE |ref|jump]", "footer1.xml [TITLE |ref|jump]", "header1.xml [hdr]"] evaluations ["REF Loop \\h => Resolved(\"one\")", "REF MailMerge1 \\h => Resolved(\"two\")"] calls []"###.to_owned(),
+        r###"LEG T2S-footer-table-cell-split v1 rendered 4 marks ["Loop=[one]", "MailMerge1=[two]"] part-marks {} duplicate-names 0 body-refs [] sections ["s0 header1.xml", "s0 footer1.xml cref Loop own", "s1 header1.xml", "s1 footer1-merge-1.xml cref MailMerge1 own", "s2 header1.xml", "s2 footer1.xml cref Loop other"] parts ["footer1-merge-1.xml [TITLE |sref]", "footer1.xml [TITLE |sref]", "header1.xml [hdr]"] evaluations ["REF Loop \\h => Resolved(\"one\")", "REF MailMerge1 \\h => Resolved(\"two\")"] calls []"###.to_owned(),
+        r###"LEG T3-header-block-control formatter rendered 4 marks ["Loop=[one]", "MailMerge1=[two]"] part-marks {} duplicate-names 0 body-refs [] sections ["s0 header1.xml ref Loop own", "s0 header1.xml anchor Loop own", "s1 header1-merge-1.xml ref MailMerge1 own", "s1 header1-merge-1.xml anchor MailMerge1 own", "s2 header1.xml ref Loop other", "s2 header1.xml anchor Loop other"] parts ["header1-merge-1.xml [TITLE |ref|jump]", "header1.xml [TITLE |ref|jump]"] evaluations ["REF Loop \\h => Resolved(\"one\")", "REF MailMerge1 \\h => Resolved(\"two\")"] calls ["Body:/word/document.xml item #0", "Body:/word/document.xml item #1", "Header:/word/header1.xml title #2", "Header:/word/header1.xml title #3"]"###.to_owned(),
+        r###"LEG T3-header-block-control legacy rendered 4 marks ["Loop=[one]", "MailMerge1=[two]"] part-marks {} duplicate-names 0 body-refs [] sections ["s0 header1.xml ref Loop own", "s0 header1.xml anchor Loop own", "s1 header1-merge-1.xml ref MailMerge1 own", "s1 header1-merge-1.xml anchor MailMerge1 own", "s2 header1.xml ref Loop other", "s2 header1.xml anchor Loop other"] parts ["header1-merge-1.xml [TITLE |ref|jump]", "header1.xml [TITLE |ref|jump]"] evaluations ["REF Loop \\h => Resolved(\"one\")", "REF MailMerge1 \\h => Resolved(\"two\")"] calls []"###.to_owned(),
+        r###"LEG T3-header-block-control v1 rendered 4 marks ["Loop=[one]", "MailMerge1=[two]"] part-marks {} duplicate-names 0 body-refs [] sections ["s0 header1.xml ref Loop own", "s0 header1.xml anchor Loop own", "s1 header1-merge-1.xml ref MailMerge1 own", "s1 header1-merge-1.xml anchor MailMerge1 own", "s2 header1.xml ref Loop other", "s2 header1.xml anchor Loop other"] parts ["header1-merge-1.xml [TITLE |ref|jump]", "header1.xml [TITLE |ref|jump]"] evaluations ["REF Loop \\h => Resolved(\"one\")", "REF MailMerge1 \\h => Resolved(\"two\")"] calls []"###.to_owned(),
+        r###"LEG T3-items-3 v1 rendered 6 marks ["Loop=[one]", "MailMerge1=[two]", "MailMerge2=[three]"] part-marks {} duplicate-names 0 body-refs [] sections ["s0 header1.xml ref Loop own", "s0 header1.xml anchor Loop own", "s1 header1-merge-1.xml ref MailMerge1 own", "s1 header1-merge-1.xml anchor MailMerge1 own", "s2 header1-merge-2.xml ref MailMerge2 own", "s2 header1-merge-2.xml anchor MailMerge2 own", "s3 header1.xml ref Loop other", "s3 header1.xml anchor Loop other"] parts ["header1-merge-1.xml [TITLE |ref|jump]", "header1-merge-2.xml [TITLE |ref|jump]", "header1.xml [TITLE |ref|jump]"] evaluations ["REF Loop \\h => Resolved(\"one\")", "REF MailMerge1 \\h => Resolved(\"two\")", "REF MailMerge2 \\h => Resolved(\"three\")"] calls []"###.to_owned(),
+        r###"LEG T3S-header-block-control-split v1 rendered 4 marks ["Loop=[one]", "MailMerge1=[two]"] part-marks {} duplicate-names 0 body-refs [] sections ["s0 header1.xml cref Loop own", "s1 header1-merge-1.xml cref MailMerge1 own", "s2 header1.xml cref Loop other"] parts ["header1-merge-1.xml [TITLE |sref]", "header1.xml [TITLE |sref]"] evaluations ["REF Loop \\h => Resolved(\"one\")", "REF MailMerge1 \\h => Resolved(\"two\")"] calls []"###.to_owned(),
+        r###"LEG T4-cell-page-field formatter rendered 4 marks ["Loop=[one]", "MailMerge1=[two]"] part-marks {} duplicate-names 0 body-refs [] sections ["s0 header1.xml ref Loop own", "s0 header1.xml anchor Loop own", "s1 header1-merge-1.xml ref MailMerge1 own", "s1 header1-merge-1.xml anchor MailMerge1 own", "s2 header1.xml ref Loop other", "s2 header1.xml anchor Loop other"] parts ["header1-merge-1.xml [TITLE |1|ref|jump]", "header1.xml [TITLE |1|ref|jump]"] evaluations ["REF Loop \\h => Resolved(\"one\")", "REF MailMerge1 \\h => Resolved(\"two\")"] calls ["Body:/word/document.xml item #0", "Body:/word/document.xml item #1", "TableCell:/word/header1.xml title #2", "TableCell:/word/header1.xml title #3"]"###.to_owned(),
+        r###"LEG T4-cell-page-field legacy rendered 4 marks ["Loop=[one]", "MailMerge1=[two]"] part-marks {} duplicate-names 0 body-refs [] sections ["s0 header1.xml ref Loop own", "s0 header1.xml anchor Loop own", "s1 header1-merge-1.xml ref MailMerge1 own", "s1 header1-merge-1.xml anchor MailMerge1 own", "s2 header1.xml ref Loop other", "s2 header1.xml anchor Loop other"] parts ["header1-merge-1.xml [TITLE |1|ref|jump]", "header1.xml [TITLE |1|ref|jump]"] evaluations ["REF Loop \\h => Resolved(\"one\")", "REF MailMerge1 \\h => Resolved(\"two\")"] calls []"###.to_owned(),
+        r###"LEG T4-cell-page-field v1 rendered 4 marks ["Loop=[one]", "MailMerge1=[two]"] part-marks {} duplicate-names 0 body-refs [] sections ["s0 header1.xml ref Loop own", "s0 header1.xml anchor Loop own", "s1 header1-merge-1.xml ref MailMerge1 own", "s1 header1-merge-1.xml anchor MailMerge1 own", "s2 header1.xml ref Loop other", "s2 header1.xml anchor Loop other"] parts ["header1-merge-1.xml [TITLE |1|ref|jump]", "header1.xml [TITLE |1|ref|jump]"] evaluations ["REF Loop \\h => Resolved(\"one\")", "REF MailMerge1 \\h => Resolved(\"two\")"] calls []"###.to_owned(),
         r###"LEG T5-control-cell-without-field formatter rendered 4 marks ["Loop=[one]", "MailMerge1=[two]"] part-marks {} duplicate-names 0 body-refs [] sections ["s0 header1.xml ref Loop own", "s0 header1.xml anchor Loop own", "s1 header1-merge-1.xml ref MailMerge1 own", "s1 header1-merge-1.xml anchor MailMerge1 own", "s2 header1.xml ref Loop other", "s2 header1.xml anchor Loop other"] parts ["header1-merge-1.xml [TITLE |ref|jump]", "header1.xml [TITLE |ref|jump]"] evaluations ["REF Loop \\h => Resolved(\"one\")", "REF MailMerge1 \\h => Resolved(\"two\")"] calls ["Body:/word/document.xml item #0", "Body:/word/document.xml item #1", "TableCell:/word/header1.xml title #2", "TableCell:/word/header1.xml title #3"]"###.to_owned(),
         r###"LEG T5-control-cell-without-field v1 rendered 4 marks ["Loop=[one]", "MailMerge1=[two]"] part-marks {} duplicate-names 0 body-refs [] sections ["s0 header1.xml ref Loop own", "s0 header1.xml anchor Loop own", "s1 header1-merge-1.xml ref MailMerge1 own", "s1 header1-merge-1.xml anchor MailMerge1 own", "s2 header1.xml ref Loop other", "s2 header1.xml anchor Loop other"] parts ["header1-merge-1.xml [TITLE |ref|jump]", "header1.xml [TITLE |ref|jump]"] evaluations ["REF Loop \\h => Resolved(\"one\")", "REF MailMerge1 \\h => Resolved(\"two\")"] calls []"###.to_owned(),
         r###"LEG X8-items-1 v1 rendered 2 marks ["Loop=[one]"] part-marks {} duplicate-names 0 body-refs [] sections ["s0 header1.xml ref Loop own", "s0 header1.xml anchor Loop own", "s1 header1.xml ref Loop other", "s1 header1.xml anchor Loop other"] parts ["header1.xml [TITLE |ref|jump]"] evaluations ["REF Loop \\h => Resolved(\"one\")"] calls []"###.to_owned(),
-        r###"LEG X8-items-3 v1 error Other("invalid template: a copied header or footer paragraph holds a scalar beside a field") unchanged true calls []"###.to_owned(),
-        r###"LEG X8-loop-only v1 error Other("invalid template: a copied header or footer paragraph holds a scalar beside a field") unchanged true calls []"###.to_owned(),
-        r###"LEG X8-scalar-beside-ref formatter error Other("invalid template: a copied header or footer paragraph holds a scalar beside a field") unchanged true calls []"###.to_owned(),
-        r###"LEG X8-scalar-beside-ref legacy error Other("invalid template: a copied header or footer paragraph holds a scalar beside a field") unchanged true calls []"###.to_owned(),
-        r###"LEG X8-scalar-beside-ref v1 error Other("invalid template: a copied header or footer paragraph holds a scalar beside a field") unchanged true calls []"###.to_owned(),
-        r###"LEG X8c-scalar-beside-page formatter error Other("invalid template: a copied header or footer paragraph holds a scalar beside a field") unchanged true calls []"###.to_owned(),
-        r###"LEG X8c-scalar-beside-page legacy error Other("invalid template: a copied header or footer paragraph holds a scalar beside a field") unchanged true calls []"###.to_owned(),
-        r###"LEG X8c-scalar-beside-page v1 error Other("invalid template: a copied header or footer paragraph holds a scalar beside a field") unchanged true calls []"###.to_owned(),
+        r###"LEG X8-items-3 v1 rendered 6 marks ["Loop=[one]", "MailMerge1=[two]", "MailMerge2=[three]"] part-marks {} duplicate-names 0 body-refs [] sections ["s0 header1.xml ref Loop own", "s0 header1.xml anchor Loop own", "s1 header1-merge-1.xml ref MailMerge1 own", "s1 header1-merge-1.xml anchor MailMerge1 own", "s2 header1-merge-2.xml ref MailMerge2 own", "s2 header1-merge-2.xml anchor MailMerge2 own", "s3 header1.xml ref Loop other", "s3 header1.xml anchor Loop other"] parts ["header1-merge-1.xml [TITLE |ref|jump]", "header1-merge-2.xml [TITLE |ref|jump]", "header1.xml [TITLE |ref|jump]"] evaluations ["REF Loop \\h => Resolved(\"one\")", "REF MailMerge1 \\h => Resolved(\"two\")", "REF MailMerge2 \\h => Resolved(\"three\")"] calls []"###.to_owned(),
+        r###"LEG X8-loop-only v1 rendered 4 marks ["Loop=[one]", "MailMerge1=[two]"] part-marks {} duplicate-names 0 body-refs [] sections ["s0 header1.xml ref Loop own", "s0 header1.xml anchor Loop own", "s1 header1-merge-1.xml ref MailMerge1 own", "s1 header1-merge-1.xml anchor MailMerge1 own"] parts ["header1-merge-1.xml [TITLE |ref|jump]", "header1.xml [TITLE |ref|jump]"] evaluations ["REF Loop \\h => Resolved(\"one\")", "REF MailMerge1 \\h => Resolved(\"two\")"] calls []"###.to_owned(),
+        r###"LEG X8-scalar-beside-ref formatter rendered 4 marks ["Loop=[one]", "MailMerge1=[two]"] part-marks {} duplicate-names 0 body-refs [] sections ["s0 header1.xml ref Loop own", "s0 header1.xml anchor Loop own", "s1 header1-merge-1.xml ref MailMerge1 own", "s1 header1-merge-1.xml anchor MailMerge1 own", "s2 header1.xml ref Loop other", "s2 header1.xml anchor Loop other"] parts ["header1-merge-1.xml [TITLE |ref|jump]", "header1.xml [TITLE |ref|jump]"] evaluations ["REF Loop \\h => Resolved(\"one\")", "REF MailMerge1 \\h => Resolved(\"two\")"] calls ["Body:/word/document.xml item #0", "Body:/word/document.xml item #1", "Header:/word/header1.xml title #2", "Header:/word/header1.xml title #3"]"###.to_owned(),
+        r###"LEG X8-scalar-beside-ref legacy rendered 4 marks ["Loop=[one]", "MailMerge1=[two]"] part-marks {} duplicate-names 0 body-refs [] sections ["s0 header1.xml ref Loop own", "s0 header1.xml anchor Loop own", "s1 header1-merge-1.xml ref MailMerge1 own", "s1 header1-merge-1.xml anchor MailMerge1 own", "s2 header1.xml ref Loop other", "s2 header1.xml anchor Loop other"] parts ["header1-merge-1.xml [TITLE |ref|jump]", "header1.xml [TITLE |ref|jump]"] evaluations ["REF Loop \\h => Resolved(\"one\")", "REF MailMerge1 \\h => Resolved(\"two\")"] calls []"###.to_owned(),
+        r###"LEG X8-scalar-beside-ref v1 rendered 4 marks ["Loop=[one]", "MailMerge1=[two]"] part-marks {} duplicate-names 0 body-refs [] sections ["s0 header1.xml ref Loop own", "s0 header1.xml anchor Loop own", "s1 header1-merge-1.xml ref MailMerge1 own", "s1 header1-merge-1.xml anchor MailMerge1 own", "s2 header1.xml ref Loop other", "s2 header1.xml anchor Loop other"] parts ["header1-merge-1.xml [TITLE |ref|jump]", "header1.xml [TITLE |ref|jump]"] evaluations ["REF Loop \\h => Resolved(\"one\")", "REF MailMerge1 \\h => Resolved(\"two\")"] calls []"###.to_owned(),
+        r###"LEG X8c-scalar-beside-page formatter rendered 4 marks ["Loop=[one]", "MailMerge1=[two]"] part-marks {} duplicate-names 0 body-refs [] sections ["s0 header1.xml ref Loop own", "s0 header1.xml anchor Loop own", "s1 header1-merge-1.xml ref MailMerge1 own", "s1 header1-merge-1.xml anchor MailMerge1 own", "s2 header1.xml ref Loop other", "s2 header1.xml anchor Loop other"] parts ["header1-merge-1.xml [TITLE |1|ref|jump]", "header1.xml [TITLE |1|ref|jump]"] evaluations ["REF Loop \\h => Resolved(\"one\")", "REF MailMerge1 \\h => Resolved(\"two\")"] calls ["Body:/word/document.xml item #0", "Body:/word/document.xml item #1", "Header:/word/header1.xml title #2", "Header:/word/header1.xml title #3"]"###.to_owned(),
+        r###"LEG X8c-scalar-beside-page legacy rendered 4 marks ["Loop=[one]", "MailMerge1=[two]"] part-marks {} duplicate-names 0 body-refs [] sections ["s0 header1.xml ref Loop own", "s0 header1.xml anchor Loop own", "s1 header1-merge-1.xml ref MailMerge1 own", "s1 header1-merge-1.xml anchor MailMerge1 own", "s2 header1.xml ref Loop other", "s2 header1.xml anchor Loop other"] parts ["header1-merge-1.xml [TITLE |1|ref|jump]", "header1.xml [TITLE |1|ref|jump]"] evaluations ["REF Loop \\h => Resolved(\"one\")", "REF MailMerge1 \\h => Resolved(\"two\")"] calls []"###.to_owned(),
+        r###"LEG X8c-scalar-beside-page v1 rendered 4 marks ["Loop=[one]", "MailMerge1=[two]"] part-marks {} duplicate-names 0 body-refs [] sections ["s0 header1.xml ref Loop own", "s0 header1.xml anchor Loop own", "s1 header1-merge-1.xml ref MailMerge1 own", "s1 header1-merge-1.xml anchor MailMerge1 own", "s2 header1.xml ref Loop other", "s2 header1.xml anchor Loop other"] parts ["header1-merge-1.xml [TITLE |1|ref|jump]", "header1.xml [TITLE |1|ref|jump]"] evaluations ["REF Loop \\h => Resolved(\"one\")", "REF MailMerge1 \\h => Resolved(\"two\")"] calls []"###.to_owned(),
     ];
     for row in &actual {
         println!("{row}");
     }
+    let mut failed_headers = Vec::new();
+    for (label, original) in [
+        ("R1-lengthening-rename", "L"),
+        ("R2-shortening-rename", "AVeryLongBookmarkNameIndeed"),
+    ] {
+        let prefix = format!("LEG {label} v1 ");
+        let rendered = actual.iter().find(|row| row.starts_with(&prefix)).unwrap();
+        if !rendered.starts_with(&format!("{prefix}rendered 4 "))
+            || !rendered.contains(&format!("{original}=[one]"))
+            || !rendered.contains("MailMerge1=[two]")
+            || !rendered.contains(&format!("s0 header1.xml ref {original} own"))
+            || !rendered.contains(&format!("s0 header1.xml anchor {original} own"))
+            || !rendered.contains("s1 header1-merge-1.xml ref MailMerge1 own")
+            || !rendered.contains("s1 header1-merge-1.xml anchor MailMerge1 own")
+        {
+            failed_headers.push(rendered);
+        }
+    }
+    assert!(
+        failed_headers.is_empty(),
+        "actual A8 header render failures: {failed_headers:?}"
+    );
     assert_eq!(actual, expected);
+}
+
+#[test]
+fn uncopied_template_ranges_keep_scalars_and_page_caches_in_their_related_part() {
+    use rdocx::{HdrFtrType, HeaderFooterKind};
+    use rdocx_oxml::text::{CT_P, RunContent};
+
+    const MAIN: &str = "/word/document.xml";
+    const WORD_ROOT: &str = r#"xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships""#;
+    const BODY: &str = "<w:p><w:r><w:t>body control</w:t></w:r></w:p>";
+    const LOCAL_RANGE: &str = concat!(
+        "<w:p><w:r><w:t>{% for x in hitems %}</w:t></w:r></w:p>",
+        r#"<w:p><w:r><w:t xml:space="preserve">{{ x }} </w:t></w:r>"#,
+        r#"<w:fldSimple w:instr=" PAGE "><w:r><w:t>1</w:t></w:r></w:fldSimple></w:p>"#,
+        "<w:p><w:r><w:t>{% endfor %}</w:t></w:r></w:p>",
+    );
+
+    let mut refusals = Vec::new();
+    for (owner_kind, story_kind, seed_text, root_close) in [
+        (
+            HeaderFooterKind::Header,
+            StoryKind::Header,
+            "HDRSEED",
+            "</w:hdr>",
+        ),
+        (
+            HeaderFooterKind::Footer,
+            StoryKind::Footer,
+            "FTRSEED",
+            "</w:ftr>",
+        ),
+    ] {
+        for (variant, enabled) in [
+            (HdrFtrType::Default, true),
+            (HdrFtrType::First, true),
+            (HdrFtrType::First, false),
+            (HdrFtrType::Even, true),
+            (HdrFtrType::Even, false),
+        ] {
+            let mut seed = Document::new();
+            let seed_variant = match (owner_kind, variant) {
+                (HeaderFooterKind::Header, HdrFtrType::First) => {
+                    seed.set_first_page_header(seed_text);
+                    HdrFtrType::First
+                }
+                (HeaderFooterKind::Footer, HdrFtrType::First) => {
+                    seed.set_first_page_footer(seed_text);
+                    HdrFtrType::First
+                }
+                (HeaderFooterKind::Header, _) => {
+                    seed.set_header(seed_text);
+                    HdrFtrType::Default
+                }
+                (HeaderFooterKind::Footer, _) => {
+                    seed.set_footer(seed_text);
+                    HdrFtrType::Default
+                }
+                _ => unreachable!("the fixture uses a Header or Footer"),
+            };
+            if variant == HdrFtrType::Even {
+                seed.set_even_and_odd_headers(enabled).unwrap();
+            } else if variant == HdrFtrType::First {
+                seed.set_different_first_page(enabled);
+            }
+            let original_part = seed
+                .section_story(0, owner_kind, seed_variant)
+                .unwrap()
+                .unwrap()
+                .story()
+                .part_name()
+                .to_owned();
+            let mut package = package_of(&mut seed);
+            let related = std::str::from_utf8(package.get_part(&original_part).unwrap()).unwrap();
+            assert!(related.contains(seed_text));
+            let start = related
+                .find("<w:p>")
+                .or_else(|| related.find("<w:p "))
+                .unwrap();
+            let end = related.rfind(root_close).unwrap();
+            let related = format!("{}{LOCAL_RANGE}{}", &related[..start], &related[end..]);
+            let original_part = if variant == HdrFtrType::Even {
+                let custom_part = "/word/companions/banner.xml";
+                let content_type = package
+                    .content_types
+                    .remove_override(&original_part)
+                    .unwrap();
+                package.remove_part(&original_part).unwrap();
+                package
+                    .content_types
+                    .add_override(custom_part, &content_type);
+                package
+                    .get_part_rels_mut(MAIN)
+                    .unwrap()
+                    .items
+                    .iter_mut()
+                    .find(|relation| {
+                        OpcPackage::resolve_rel_target(MAIN, &relation.target) == original_part
+                    })
+                    .unwrap()
+                    .target = "companions/banner.xml".into();
+                custom_part.to_owned()
+            } else {
+                original_part
+            };
+            package.set_part(&original_part, related.into_bytes());
+
+            let main = std::str::from_utf8(package.get_part(MAIN).unwrap()).unwrap();
+            let section = &main[main.rfind("<w:sectPr").unwrap()..main.rfind("</w:body>").unwrap()];
+            let section = if variant == HdrFtrType::Even {
+                assert!(section.contains(r#"w:type="default""#));
+                section.replace(r#"w:type="default""#, r#"w:type="even""#)
+            } else {
+                section.to_owned()
+            };
+            let main =
+                format!("<w:document {WORD_ROOT}><w:body>{BODY}{section}</w:body></w:document>");
+            package.set_part(MAIN, main.into_bytes());
+            let mut doc = reopen_package(package.clone());
+
+            let original_story = doc.section_story(0, owner_kind, variant).unwrap().unwrap();
+            assert_eq!(original_story.story().kind(), story_kind);
+            let paragraphs = doc.story_items(original_story.story()).unwrap();
+            let original_location = paragraphs[1].location().clone();
+            assert_eq!(original_location.index_path(), &[1]);
+            assert_eq!(original_location.item_kind(), StoryItemKind::Paragraph);
+            if variant == HdrFtrType::Default {
+                let mut empty = reopen_package(package.clone());
+                let mut seen = Vec::new();
+                assert_eq!(
+                    empty
+                        .render_template_with_formatter(
+                            &serde_json::json!({"hitems": [""]}),
+                            &mut |context, value| {
+                                assert_eq!(context.location, &original_location);
+                                seen.push((context.occurrence, value.text.clone()));
+                                Ok(())
+                            },
+                        )
+                        .unwrap(),
+                    1
+                );
+                assert_eq!(seen, [(0, String::new())]);
+
+                let callback_message = format!(
+                    "invalid template: a rendered field needs more work than the template admitted (part {original_part})"
+                );
+                let original = doc.to_bytes().unwrap();
+                let mut rejected = Vec::new();
+                let failure = doc.render_template_with_formatter(
+                    &serde_json::json!({"hitems": ["h0", "h1"]}),
+                    &mut |context, _| {
+                        assert_eq!(context.location, &original_location);
+                        rejected.push(context.occurrence);
+                        if context.occurrence == 1 {
+                            return Err(rdocx::Error::Other(callback_message.clone()));
+                        }
+                        Ok(())
+                    },
+                );
+                assert!(matches!(failure, Err(rdocx::Error::Other(message))
+                    if message == callback_message));
+                assert_eq!(rejected, [0, 1]);
+                assert_eq!(doc.to_bytes().unwrap(), original);
+            }
+
+            let mut callbacks = Vec::new();
+            let rendered = doc.render_template_with_formatter(
+                &serde_json::json!({"hitems": ["h0", "h1"]}),
+                &mut |context, formatted| {
+                    assert_eq!(context.location, &original_location);
+                    assert_eq!(context.path, "x");
+                    callbacks.push((context.occurrence, formatted.text.clone()));
+                    formatted.text.make_ascii_uppercase();
+                    Ok(())
+                },
+            );
+            let count = match rendered {
+                Ok(count) => count,
+                Err(error) => {
+                    refusals.push(format!("{story_kind:?} local range refused: {error}"));
+                    continue;
+                }
+            };
+            assert_eq!(count, 2);
+            assert_eq!(callbacks, [(0, "h0".to_owned()), (1, "h1".to_owned())]);
+
+            let reopened = Document::from_bytes(&doc.to_bytes().unwrap()).unwrap();
+            assert_eq!(reopened.section_count(), 1);
+            if variant == HdrFtrType::Even {
+                assert_eq!(reopened.even_and_odd_headers(), enabled);
+            } else if variant == HdrFtrType::First {
+                assert_eq!(
+                    reopened
+                        .section(0)
+                        .unwrap()
+                        .different_first_page()
+                        .unwrap_or(false),
+                    enabled
+                );
+            }
+            let published = reopened
+                .section_story(0, owner_kind, variant)
+                .unwrap()
+                .unwrap();
+            assert_eq!(published.story().kind(), story_kind);
+            assert_eq!(published.story().part_name(), original_part);
+            assert_eq!(published.source_section(), 0);
+            let related_stories: Vec<_> = reopened
+                .stories()
+                .unwrap()
+                .into_iter()
+                .filter(|story| matches!(story.kind(), StoryKind::Header | StoryKind::Footer))
+                .collect();
+            assert_eq!(
+                related_stories.as_slice(),
+                std::slice::from_ref(published.story())
+            );
+            assert_eq!(reopened.paragraph(0).unwrap().text(), "body control");
+
+            let paragraphs: Vec<_> = reopened
+                .story_range_paragraphs()
+                .unwrap()
+                .into_iter()
+                .filter(|(location, _)| location.story() == published.story())
+                .collect();
+            assert_eq!(paragraphs.len(), 2);
+            for ((_, xml), expected_text) in paragraphs.iter().zip(["H0 ", "H1 "]) {
+                let paragraph = CT_P::from_xml_fragment_checked(xml).unwrap();
+                assert_eq!(paragraph.text(), expected_text);
+                let fields: Vec<_> = paragraph
+                    .runs()
+                    .into_iter()
+                    .flat_map(|run| &run.content)
+                    .filter_map(|content| match content {
+                        RunContent::Field(field) => Some((
+                            field.effective_instruction_text(),
+                            field.cached_result.as_str(),
+                        )),
+                        _ => None,
+                    })
+                    .collect();
+                assert_eq!(fields, [("PAGE".to_owned(), "1")]);
+                assert!(
+                    xml.windows(br#"w:instr=" PAGE ""#.len())
+                        .any(|part| part == br#"w:instr=" PAGE ""#),
+                    "{}",
+                    String::from_utf8_lossy(xml)
+                );
+            }
+            if variant != HdrFtrType::Default {
+                continue;
+            }
+            for (legacy, item_count) in [(false, 0), (false, 1), (true, 3), (false, 20)] {
+                let mut current = reopen_package(package.clone());
+                let values: Vec<_> = (0..item_count)
+                    .map(|index| format!("item{index}"))
+                    .collect();
+                let data = serde_json::json!({ "hitems": values });
+                let count = if legacy {
+                    current.render_template(&data)
+                } else {
+                    current.render_template_versioned(&data, 1)
+                }
+                .unwrap_or_else(|error| {
+                    panic!("{story_kind:?} with {item_count} values (legacy={legacy}): {error}")
+                });
+                assert_eq!(count, item_count);
+                let reopened = Document::from_bytes(&current.to_bytes().unwrap()).unwrap();
+                let owner = reopened
+                    .section_story(0, owner_kind, variant)
+                    .unwrap()
+                    .unwrap();
+                assert_eq!(owner.story().part_name(), original_part);
+                let paragraphs: Vec<_> = reopened
+                    .story_range_paragraphs()
+                    .unwrap()
+                    .into_iter()
+                    .filter(|(location, _)| location.story() == owner.story())
+                    .collect();
+                assert_eq!(paragraphs.len(), item_count);
+                for (index, (_, xml)) in paragraphs.iter().enumerate() {
+                    let paragraph = CT_P::from_xml_fragment_checked(xml).unwrap();
+                    assert_eq!(paragraph.text(), format!("item{index} "));
+                    assert!(paragraph.runs().into_iter().flat_map(|run| &run.content).any(|content| {
+                    matches!(content, RunContent::Field(field)
+                        if field.effective_instruction_text() == "PAGE" && field.cached_result == "1")
+                }));
+                }
+            }
+            let unchanged = std::str::from_utf8(package.get_part(&original_part).unwrap()).unwrap();
+            let scalar_free = unchanged.replace("{{ x }} ", "literal ");
+            package.set_part(&original_part, scalar_free.into_bytes());
+            let mut scalar_free = reopen_package(package);
+            let count = scalar_free
+                .render_template_versioned(&serde_json::json!({"hitems": ["left", "right"]}), 1)
+                .unwrap();
+            assert_eq!(count, 0);
+            let reopened = Document::from_bytes(&scalar_free.to_bytes().unwrap()).unwrap();
+            let owner = reopened
+                .section_story(0, owner_kind, variant)
+                .unwrap()
+                .unwrap();
+            let paragraphs: Vec<_> = reopened
+                .story_range_paragraphs()
+                .unwrap()
+                .into_iter()
+                .filter(|(location, _)| location.story() == owner.story())
+                .collect();
+            assert_eq!(paragraphs.len(), 2);
+            for (_, xml) in paragraphs {
+                let paragraph = CT_P::from_xml_fragment_checked(&xml).unwrap();
+                assert_eq!(paragraph.text(), "literal ");
+                assert!(paragraph.runs().into_iter().flat_map(|run| &run.content).any(|content| {
+                    matches!(content, RunContent::Field(field)
+                        if field.effective_instruction_text() == "PAGE" && field.cached_result == "1")
+                }));
+            }
+        }
+    }
+    assert!(refusals.is_empty(), "{refusals:?}");
+}
+
+fn fx352_check_late_header_after_empty_inner(
+    items: &[&str],
+    reverse: bool,
+    route: &str,
+) -> Result<(), String> {
+    use rdocx_oxml::text::{CT_P, RunContent};
+    use serde_json::json;
+    use std::io::Cursor;
+
+    const MAIN: &str = "/word/document.xml";
+    let mut seed = Document::new();
+    seed.add_paragraph("Seed");
+    seed.set_header("HEADER-SEED");
+    let note_id = seed.add_footnote("{{ item }}");
+    assert_eq!(note_id, 2);
+    let header = seed
+        .section_story(
+            0,
+            rdocx::HeaderFooterKind::Header,
+            rdocx::HdrFtrType::Default,
+        )
+        .unwrap()
+        .unwrap()
+        .story()
+        .part_name()
+        .to_owned();
+    let mut package = OpcPackage::from_reader(Cursor::new(seed.to_bytes().unwrap())).unwrap();
+    let main = std::str::from_utf8(package.get_part(MAIN).unwrap()).unwrap();
+    let body_start = main.find("<w:body>").unwrap() + "<w:body>".len();
+    let body_end = main.find("</w:body>").unwrap();
+    let sect = &main[main.rfind("<w:sectPr").unwrap()..body_end];
+    assert!(sect.contains("<w:headerReference"));
+    let main = format!(
+        concat!(
+            "{}<w:p><w:r><w:t>{{% for group in groups %}}</w:t></w:r></w:p>",
+            "<w:p><w:r><w:t>{{% for item in group.items %}}</w:t></w:r></w:p>",
+            r#"<w:p><w:bookmarkStart w:id="3" w:name="Loop"/><w:r><w:t>{{{{ item }}}}</w:t></w:r><w:bookmarkEnd w:id="3"/></w:p>"#,
+            "<w:p><w:pPr>{}</w:pPr></w:p>",
+            "<w:p><w:r><w:t>{{% endfor %}}</w:t></w:r></w:p>",
+            "<w:p><w:r><w:t>{{% endfor %}}</w:t></w:r></w:p><w:sectPr/>{}"
+        ),
+        &main[..body_start],
+        sect,
+        &main[body_end..],
+    );
+    package.set_part(MAIN, main.into_bytes());
+    let raw = std::str::from_utf8(package.get_part(&header).unwrap()).unwrap();
+    let marker = "<w:r><w:t>HEADER-SEED</w:t></w:r>";
+    assert_eq!(raw.matches(marker).count(), 1);
+    let changed = raw.replacen(marker, concat!(
+        r#"<w:fldSimple w:instr=" REF Loop \h "><w:r><w:t>Reference result</w:t></w:r></w:fldSimple>"#,
+        "</w:p><w:p><w:r><w:t>{% for item in header_items %}</w:t></w:r>",
+        r#"</w:p><w:p><w:r><w:footnoteReference w:id="2"/></w:r>"#,
+        "</w:p><w:p><w:r><w:t>{% endfor %}</w:t></w:r>",
+    ), 1);
+    package.set_part(&header, changed.into_bytes());
+    let mut input = Cursor::new(Vec::new());
+    package.write_to(&mut input).unwrap();
+    let mut document = Document::from_bytes(&input.into_inner()).unwrap();
+    let before = document.to_bytes().unwrap();
+    let held = document.story_range_paragraphs().unwrap();
+    let note = document.footnote_story(note_id).unwrap().unwrap();
+    let original = held
+        .iter()
+        .find(|(location, _)| location.story() == &note)
+        .unwrap()
+        .0
+        .clone();
+
+    let empty = json!({"items": []});
+    let full = json!({"items": items});
+    let groups = if reverse {
+        [full, empty]
+    } else {
+        [empty, full]
+    };
+    let data = json!({"groups": groups, "header_items": ["H"]});
+    let mut callbacks = Vec::new();
+    let actual = match route {
+        "legacy" => document.render_template(&data),
+        "versioned" => document.render_template_versioned(&data, 1),
+        "formatter" => document.render_template_with_formatter(&data, &mut |context, formatted| {
+            callbacks.push((
+                context.occurrence,
+                context.location.clone(),
+                context.path.to_owned(),
+                formatted.text.clone(),
+            ));
+            Ok(())
+        }),
+        _ => unreachable!("fixture covers all three public routes"),
+    };
+    let count = match actual {
+        Ok(count) => count,
+        Err(error) => {
+            assert_eq!(
+                document.to_bytes().unwrap(),
+                before,
+                "{route} {reverse}: caller archive"
+            );
+            assert_eq!(
+                document.story_range_paragraphs().unwrap(),
+                held,
+                "{route} {reverse}: caller physical paragraphs"
+            );
+            assert!(
+                callbacks.is_empty(),
+                "{route} {reverse}: callback before refusal"
+            );
+            let error = format!("{error:?}");
+            assert_eq!(
+                error,
+                "Other(\"invalid template: selected related note dependency has no checked grammar owner\")",
+                "{route} {reverse}: first template error",
+            );
+            eprintln!(
+                "{route} reverse={reverse}: {error}, caller_bytes={}, physical_paragraphs={}, callbacks={}",
+                before.len(),
+                held.len(),
+                callbacks.len(),
+            );
+            return Err(format!("{route} reverse={reverse}: {error}"));
+        }
+    };
+    let saved = document.to_bytes().unwrap();
+    let reopened = Document::from_bytes(&saved).unwrap();
+    let notes = reopened.footnotes();
+    let mut refs = Vec::new();
+    let mut body = Vec::new();
+    for (location, xml) in reopened.story_range_paragraphs().unwrap() {
+        let paragraph = CT_P::from_xml_fragment_checked(&xml).unwrap();
+        match location.story().kind() {
+            StoryKind::Body if !paragraph.text().is_empty() => body.push(paragraph.text()),
+            StoryKind::Header => {
+                for item in paragraph.runs().into_iter().flat_map(|run| &run.content) {
+                    if let RunContent::FootnoteRef { id, .. } = item {
+                        refs.push((location.story().part_name().to_owned(), *id));
+                    }
+                }
+            }
+            _ => {}
+        }
+    }
+    refs.sort();
+    assert_eq!(body, items, "{route} {reverse}");
+    let expected_notes = if items.is_empty() {
+        let package = OpcPackage::from_reader(Cursor::new(saved)).unwrap();
+        let main = std::str::from_utf8(package.get_part(MAIN).unwrap()).unwrap();
+        let (_, main) = main.split_once("<w:body>").unwrap();
+        let (body, _) = main.split_once("</w:body>").unwrap();
+        assert_eq!(body, "<w:sectPr/>");
+        assert!(
+            package
+                .get_part_rels(MAIN)
+                .unwrap()
+                .get_by_type(oxml_opc::relationship::rel_types::HEADER)
+                .is_none()
+        );
+        let header_stem = header.strip_suffix(".xml").unwrap();
+        assert!(
+            !package
+                .parts
+                .keys()
+                .any(|name| name.starts_with(header_stem))
+        );
+        assert!(refs.is_empty());
+        assert_eq!(count, 4);
+        &[(2, ""), (3, ""), (4, ""), (5, "H")][..]
+    } else {
+        let header_stem = header.strip_suffix(".xml").unwrap();
+        let outer = if reverse { 1 } else { 2 };
+        assert_eq!(
+            refs,
+            [
+                (format!("{header_stem}-merge-{outer}-merge-1.xml"), 8),
+                (format!("{header_stem}-merge-{outer}-merge-2.xml"), 9),
+            ],
+            "{route} {reverse}",
+        );
+        assert_eq!(count, 10);
+        &[
+            (2, ""),
+            (3, ""),
+            (4, ""),
+            (5, ""),
+            (6, ""),
+            (7, "H"),
+            (8, "H"),
+            (9, "H"),
+        ][..]
+    };
+    assert_eq!(
+        notes
+            .iter()
+            .map(|(id, text)| (*id, text.trim()))
+            .collect::<Vec<_>>(),
+        expected_notes,
+        "{route} {reverse}",
+    );
+    if route != "formatter" {
+        assert!(callbacks.is_empty());
+        return Ok(());
+    }
+    assert_eq!(callbacks.len(), count);
+    for (index, (occurrence, location, path, text)) in callbacks.iter().enumerate() {
+        assert_eq!(*occurrence, index);
+        assert_eq!(path, "item");
+        if let Some(body) = body.get(index) {
+            assert_eq!(location.story().kind(), StoryKind::Body);
+            assert_eq!(text, body);
+        } else {
+            assert_eq!(location, &original);
+            assert_eq!(text.as_str(), notes[index - body.len()].1.trim());
+        }
+    }
+    Ok(())
+}
+
+#[test]
+fn fx352_late_header_notes_follow_nonempty_inner_copies() {
+    let mut refusals = Vec::new();
+    for route in ["legacy", "versioned", "formatter"] {
+        for reverse in [false, true] {
+            if let Err(error) =
+                fx352_check_late_header_after_empty_inner(&["b1", "b2"], reverse, route)
+            {
+                refusals.push(error);
+            }
+        }
+    }
+    assert!(
+        refusals.is_empty(),
+        "valid nested generated Header render refused: {refusals:?}"
+    );
+}
+
+#[test]
+fn fx352_all_empty_inner_copies_keep_only_allocated_late_header_notes() {
+    for route in ["legacy", "versioned", "formatter"] {
+        fx352_check_late_header_after_empty_inner(&[], false, route).unwrap();
+    }
+}
+
+#[test]
+fn fx352_nested_empty_related_ranges_match_direct_empty_owners() {
+    use rdocx::{HdrFtrType, HeaderFooterKind};
+
+    for (kind, root_end) in [
+        (HeaderFooterKind::Header, "</w:hdr>"),
+        (HeaderFooterKind::Footer, "</w:ftr>"),
+    ] {
+        let mut seed = Document::new();
+        seed.add_paragraph("Main sentinel");
+        match kind {
+            HeaderFooterKind::Header => seed.set_header("Related seed"),
+            HeaderFooterKind::Footer => seed.set_footer("Related seed"),
+            _ => unreachable!("fixture covers Header and Footer"),
+        }
+        let owner = seed
+            .section_story(0, kind, HdrFtrType::Default)
+            .unwrap()
+            .unwrap();
+        let part = owner.story().part_name().to_owned();
+        let base = package_of(&mut seed);
+        let document_with = |lines: &[&str]| {
+            let mut package = base.clone();
+            let source = std::str::from_utf8(package.get_part(&part).unwrap()).unwrap();
+            let start = source.find("<w:p>").unwrap();
+            let end = source.rfind(root_end).unwrap();
+            let replacement: String = lines
+                .iter()
+                .map(|line| format!("<w:p><w:r><w:t>{line}</w:t></w:r></w:p>"))
+                .collect();
+            let xml = format!("{}{replacement}{}", &source[..start], &source[end..]);
+            package.set_part(&part, xml.into_bytes());
+            reopen_package(package)
+        };
+        let nested = [
+            "{% for group in groups %}",
+            "{% for value in group.items %}",
+            "{{ value }}",
+            "{% endfor %}",
+            "{% endfor %}",
+        ];
+        let direct = ["{% for value in items %}", "{{ value }}", "{% endfor %}"];
+        let empty_data = serde_json::json!({"groups": [{"items": []}], "items": []});
+        let mut direct_empty = document_with(&direct);
+        assert_eq!(
+            direct_empty
+                .render_template_versioned(&empty_data, 1)
+                .unwrap(),
+            0
+        );
+        let direct_owner = direct_empty
+            .section_story(0, kind, HdrFtrType::Default)
+            .unwrap()
+            .map(|location| location.story().part_name().to_owned());
+        let direct_empty = package_of(&mut direct_empty);
+        let mut nested_empty = document_with(&nested);
+        assert_eq!(
+            nested_empty
+                .render_template_versioned(&empty_data, 1)
+                .unwrap(),
+            0
+        );
+        let nested_owner = nested_empty
+            .section_story(0, kind, HdrFtrType::Default)
+            .unwrap()
+            .map(|location| location.story().part_name().to_owned());
+        assert_eq!(nested_owner, direct_owner);
+        let nested_empty = package_of(&mut nested_empty);
+        assert_eq!(nested_empty.get_part(&part), direct_empty.get_part(&part));
+
+        for reverse in [false, true] {
+            let empty = serde_json::json!({"items": []});
+            let full = serde_json::json!({"items": ["b1"]});
+            let groups = if reverse {
+                [full, empty]
+            } else {
+                [empty, full]
+            };
+            let data = serde_json::json!({"groups": groups});
+            let mut rendered = document_with(&nested);
+            let incoming = rendered
+                .story_range_paragraphs()
+                .unwrap()
+                .into_iter()
+                .find(|(owner, bytes)| {
+                    owner.story().part_name() == part
+                        && std::str::from_utf8(bytes).unwrap().contains("{{ value }}")
+                })
+                .unwrap()
+                .0;
+            let mut calls = 0;
+            let count = rendered
+                .render_template_with_formatter(&data, &mut |context, value| {
+                    assert_eq!(context.location, &incoming);
+                    assert_eq!(context.path, "value");
+                    assert_eq!(context.occurrence, calls);
+                    assert_eq!(value.text, "b1");
+                    calls += 1;
+                    Ok(())
+                })
+                .unwrap();
+            assert_eq!((count, calls), (1, 1));
+            let saved = rendered.to_bytes().unwrap();
+            let mut reopened = Document::from_bytes(&saved).unwrap();
+            let related = reopened
+                .section_story(0, kind, HdrFtrType::Default)
+                .unwrap()
+                .unwrap();
+            assert_eq!(related.story().part_name(), part);
+            let items = reopened.story_items(related.story()).unwrap();
+            assert_eq!(items.len(), 1);
+            assert_eq!(items[0].location().item_kind(), StoryItemKind::Paragraph);
+            assert_eq!(items[0].text().unwrap().as_deref(), Some("b1"));
+            let main: Vec<_> = reopened.paragraphs().iter().map(|p| p.text()).collect();
+            assert_eq!(main, ["Main sentinel"]);
+            let package = package_of(&mut reopened);
+            let xml = std::str::from_utf8(package.get_part(&part).unwrap()).unwrap();
+            assert_eq!(xml.matches(">b1<").count(), 1);
+            assert!(!xml.contains("{%") && !xml.contains("{{"));
+        }
+    }
+}
+
+#[test]
+fn fx352_competing_copied_related_loops_keep_physical_reference_order() {
+    use rdocx_oxml::text::{CT_P, RunContent};
+    use serde_json::json;
+    use std::io::Cursor;
+
+    const MAIN: &str = "/word/document.xml";
+    let mut seed = Document::new();
+    seed.add_paragraph("Seed");
+    seed.set_header("HEADER-SEED");
+    seed.set_footer("FOOTER-SEED");
+    let note_id = seed.add_footnote("{{ left }}/{{ right }}");
+    assert_eq!(note_id, 2);
+    let header = seed
+        .section_story(
+            0,
+            rdocx::HeaderFooterKind::Header,
+            rdocx::HdrFtrType::Default,
+        )
+        .unwrap()
+        .unwrap()
+        .story()
+        .part_name()
+        .to_owned();
+    let mut package = OpcPackage::from_reader(Cursor::new(seed.to_bytes().unwrap())).unwrap();
+    let main = std::str::from_utf8(package.get_part(MAIN).unwrap()).unwrap();
+    let body_start = main.find("<w:body>").unwrap() + "<w:body>".len();
+    let body_end = main.find("</w:body>").unwrap();
+    let sect = &main[main.rfind("<w:sectPr").unwrap()..body_end];
+    assert!(sect.contains("<w:headerReference"));
+    let main = format!(
+        concat!(
+            "{}<w:p><w:r><w:t>{{% for group in groups %}}</w:t></w:r></w:p>",
+            "<w:p><w:r><w:t>{{% for item in group.items %}}</w:t></w:r></w:p>",
+            r#"<w:p><w:bookmarkStart w:id="3" w:name="Loop"/><w:r><w:t>{{{{ item }}}}</w:t></w:r><w:bookmarkEnd w:id="3"/></w:p>"#,
+            "<w:p><w:pPr>{}</w:pPr></w:p>",
+            "<w:p><w:r><w:t>{{% endfor %}}</w:t></w:r></w:p>",
+            "<w:p><w:r><w:t>{{% endfor %}}</w:t></w:r></w:p><w:sectPr/>{}"
+        ),
+        &main[..body_start],
+        sect,
+        &main[body_end..],
+    );
+    package.set_part(MAIN, main.into_bytes());
+
+    let footer = seed
+        .section_story(
+            0,
+            rdocx::HeaderFooterKind::Footer,
+            rdocx::HdrFtrType::Default,
+        )
+        .unwrap()
+        .unwrap()
+        .story()
+        .part_name()
+        .to_owned();
+    let install_ranges = |part: &str, seed: &str, loops: &[(&str, &str)], pkg: &mut OpcPackage| {
+        let raw = std::str::from_utf8(pkg.get_part(part).unwrap()).unwrap();
+        let marker = format!("<w:r><w:t>{seed}</w:t></w:r>");
+        assert_eq!(raw.matches(&marker).count(), 1);
+        let mut fragments = String::from(
+            r#"<w:fldSimple w:instr=" REF Loop \h "><w:r><w:t>Ref</w:t></w:r></w:fldSimple>"#,
+        );
+        for (variable, items) in loops {
+            fragments.push_str(&format!(
+                 r#"</w:p><w:p><w:r><w:t>{{% for {variable} in {items} %}}</w:t></w:r></w:p><w:p><w:r><w:footnoteReference w:id="{note_id}"/></w:r></w:p><w:p><w:r><w:t>{{% endfor %}}</w:t></w:r>"#,
+            ));
+        }
+        let tail = if seed == "HEADER-SEED" {
+            "<!-- retained f352 Header tail -->"
+        } else {
+            "<?f352 retained-footer?>"
+        };
+        let mut authored = raw.replacen(&marker, &fragments, 1);
+        authored.push_str(tail);
+        pkg.set_part(part, authored.into_bytes());
+    };
+    install_ranges(
+        &header,
+        "HEADER-SEED",
+        &[("left", "left_items"), ("right", "right_items")],
+        &mut package,
+    );
+    install_ranges(
+        &footer,
+        "FOOTER-SEED",
+        &[("right", "footer_items")],
+        &mut package,
+    );
+    let mut bytes = Cursor::new(Vec::new());
+    package.write_to(&mut bytes).unwrap();
+    let mut document = Document::from_bytes(&bytes.into_inner()).unwrap();
+    let data = json!({
+        "groups": [{"items":[]}, {"items":["b1", "b2"]}],
+        "left": "ROOT-L", "right":"ROOT-R",
+        "left_items":["L"], "right_items":["R"], "footer_items":["F"],
+    });
+    let mut callbacks = Vec::new();
+    let count = document
+        .render_template_with_formatter(&data, &mut |context, value| {
+            callbacks.push((
+                context.occurrence,
+                context.location.story().kind(),
+                value.text.clone(),
+            ));
+            Ok(())
+        })
+        .unwrap();
+    let saved = document.to_bytes().unwrap();
+    let reopened = Document::from_bytes(&saved).unwrap();
+    let saved_parts = OpcPackage::from_reader(Cursor::new(&saved)).unwrap();
+    let notes = reopened.footnotes();
+    let note_text: std::collections::BTreeMap<_, _> =
+        notes.iter().map(|(id, text)| (*id, text.trim())).collect();
+    let mut references = std::collections::BTreeMap::new();
+    for (location, xml) in reopened.story_range_paragraphs().unwrap() {
+        let kind = location.story().kind();
+        if !matches!(kind, StoryKind::Header | StoryKind::Footer) {
+            continue;
+        }
+        let paragraph = CT_P::from_xml_fragment_checked(&xml).unwrap();
+        for item in paragraph.runs().into_iter().flat_map(|run| &run.content) {
+            if let RunContent::FootnoteRef { id, .. } = item {
+                references
+                    .entry(location.story().part_name().to_owned())
+                    .or_insert_with(|| (kind, Vec::new()))
+                    .1
+                    .push((*id, note_text[id]));
+            }
+        }
+    }
+    eprintln!("F352 competing roots count={count} notes={notes:?} references={references:?}");
+    assert_eq!(count, 2 * notes.len() + 2);
+    assert_eq!(notes[0].1.trim(), "/ROOT-R");
+    assert_eq!(references.len(), 4);
+    for (part, (kind, occurrences)) in references {
+        let xml = std::str::from_utf8(saved_parts.get_part(&part).unwrap()).unwrap();
+        let (root_end, tail) = match kind {
+            StoryKind::Header => ("</w:hdr>", "<!-- retained f352 Header tail -->"),
+            StoryKind::Footer => ("</w:ftr>", "<?f352 retained-footer?>"),
+            _ => unreachable!(),
+        };
+        let end = xml.rfind(root_end).unwrap() + root_end.len();
+        assert!(xml[end..].contains(tail), "{part}");
+        let expected: &[&str] = match kind {
+            StoryKind::Header => &["L/ROOT-R", "ROOT-L/R"],
+            StoryKind::Footer => &["ROOT-L/F"],
+            _ => unreachable!(),
+        };
+        assert_eq!(
+            occurrences
+                .iter()
+                .map(|(_, value)| *value)
+                .collect::<Vec<_>>(),
+            expected
+        );
+    }
+    assert_eq!(callbacks.len(), count);
+    assert_eq!(
+        &callbacks[..2],
+        &[
+            (0, StoryKind::Body, "b1".to_owned()),
+            (1, StoryKind::Body, "b2".to_owned())
+        ]
+    );
+    let payloads = notes.iter().flat_map(|(_, value)| {
+        let (left, right) = value.trim().split_once('/').unwrap();
+        [left, right]
+    });
+    for (index, ((actual_index, kind, actual), expected)) in
+        callbacks[2..].iter().zip(payloads).enumerate()
+    {
+        assert_eq!(*actual_index, index + 2);
+        assert_eq!(*kind, StoryKind::Footnote);
+        assert_eq!(actual, expected);
+    }
+}
+
+fn fx352_check_opaque_comment_note_in_inner_copy(route: &str, reverse: bool) {
+    use rdocx_oxml::comments::CT_Comments;
+    use rdocx_oxml::text::{CT_P, RunContent};
+    const MAIN: &str = "/word/document.xml";
+    const LITERAL: &str = "Comment {{ item }}";
+    let mut seed = Document::new();
+    let note = seed.add_footnote("{{ item }}");
+    seed.add_paragraph("{% for group in groups %}");
+    seed.add_paragraph("{% for item in group.items %}");
+    seed.add_paragraph("{{ item }}").add_footnote_ref(note);
+    seed.add_paragraph("{% endfor %}");
+    seed.add_paragraph("{% endfor %}");
+    seed.add_paragraph("Retained root anchor");
+    seed.add_comment(
+        RunRange {
+            start: RunPosition {
+                body_index: 5,
+                run_index: 0,
+            },
+            end: RunPosition {
+                body_index: 5,
+                run_index: 1,
+            },
+        },
+        "F-X339",
+        None,
+        LITERAL,
+    )
+    .unwrap();
+    let mut package = package_of(&mut seed);
+    let relationships = package.get_part_rels(MAIN).unwrap();
+    let relationship = relationships.get_by_type(rel_types::COMMENTS).unwrap();
+    let part = OpcPackage::resolve_rel_target(MAIN, &relationship.target);
+    let mut comments = CT_Comments::from_xml(package.get_part(&part).unwrap()).unwrap();
+    assert_eq!(comments.comments.len(), 1);
+    comments.comments[0].paragraphs[0].add_run("").content = vec![RunContent::FootnoteRef {
+        id: note,
+        custom_mark: None,
+    }];
+    package.set_part(&part, comments.to_xml().unwrap());
+    let mut document = reopen_package(package);
+    document.validate_comment_ownership().unwrap();
+    let origin = document.footnote_story(note).unwrap().unwrap();
+    let place = document.story_items(&origin).unwrap()[0].location().clone();
+
+    let before = document.to_bytes().unwrap();
+    for root in [None, Some("ROOT")] {
+        let empty = serde_json::json!({"items":[]});
+        let full = serde_json::json!({"items":["b1"]});
+        let groups = if reverse {
+            [full, empty]
+        } else {
+            [empty, full]
+        };
+        let mut data = serde_json::json!({"groups": groups});
+        if let Some(root) = root {
+            data["item"] = serde_json::json!(root);
+        }
+        let mut calls = Vec::new();
+        let result = match route {
+            "legacy" => document.render_template(&data),
+            "v1" => document.render_template_versioned(&data, 1),
+            "formatter" => document.render_template_with_formatter(&data, &mut |context, value| {
+                calls.push((
+                    context.occurrence,
+                    context.location.clone(),
+                    value.text.clone(),
+                ));
+                Ok(())
+            }),
+            _ => unreachable!("fixture covers three Native routes"),
+        };
+        if root.is_none() {
+            let error = result.unwrap_err().to_string();
+            assert!(
+                error.contains(if route == "legacy" {
+                    "missing path"
+                } else {
+                    "missing template path"
+                }),
+                "{error}"
+            );
+            assert!(calls.is_empty());
+            assert_eq!(document.to_bytes().unwrap(), before);
+            continue;
+        }
+        let rendered = result.unwrap();
+        let saved = document.to_bytes().unwrap();
+        let reopened = Document::from_bytes(&saved).unwrap();
+        reopened.validate_comment_ownership().unwrap();
+        let package = OpcPackage::from_reader(std::io::Cursor::new(&saved)).unwrap();
+        let comments = CT_Comments::from_xml(package.get_part(&part).unwrap()).unwrap();
+        let notes = reopened.footnotes();
+        let resolved: std::collections::BTreeMap<_, _> = notes
+            .iter()
+            .map(|(id, value)| (*id, value.trim()))
+            .collect();
+        let mut copied_note_values = Vec::new();
+        for comment in &comments.comments {
+            assert_eq!(comment.paragraphs[0].text(), LITERAL);
+            let ids = comment
+                .paragraphs
+                .iter()
+                .flat_map(CT_P::runs)
+                .flat_map(|run| &run.content)
+                .filter_map(|item| match item {
+                    RunContent::FootnoteRef { id, .. } => Some(*id),
+                    _ => None,
+                })
+                .collect::<Vec<_>>();
+            assert_eq!(ids.len(), 1);
+            copied_note_values.push(resolved[&ids[0]]);
+        }
+        assert_eq!(resolved[&note], "ROOT");
+        assert_eq!(copied_note_values, ["ROOT"], "{route} {reverse}");
+        let body_item = reopened
+            .story_range_paragraphs()
+            .unwrap()
+            .into_iter()
+            .filter(|(location, _)| location.story().kind() == StoryKind::Body)
+            .map(|(_, xml)| CT_P::from_xml_fragment_checked(&xml).unwrap())
+            .find(|paragraph| paragraph.text() == "b1")
+            .unwrap();
+        let visible_note = body_item
+            .runs()
+            .into_iter()
+            .flat_map(|run| &run.content)
+            .find_map(|item| match item {
+                RunContent::FootnoteRef { id, .. } => Some(*id),
+                _ => None,
+            })
+            .unwrap();
+        assert_eq!(resolved[&visible_note], "b1", "{route} {reverse}");
+        assert_eq!(rendered, 1 + notes.len());
+        if route == "formatter" {
+            assert_eq!(calls.len(), rendered);
+            assert_eq!(calls[0].1.story().kind(), StoryKind::Body);
+            assert_eq!(calls[0].2, "b1");
+            for (index, ((occurrence, location, value), (_, text))) in
+                calls[1..].iter().zip(&notes).enumerate()
+            {
+                assert_eq!(*occurrence, index + 1);
+                assert_eq!(location, &place);
+                assert_eq!(value, text.trim());
+            }
+        } else {
+            assert!(calls.is_empty());
+        }
+        eprintln!(
+            "F352 comment note route={route} reverse={reverse} values={copied_note_values:?}"
+        );
+    }
+}
+
+#[test]
+fn fx352_opaque_comment_notes_follow_nonempty_inner_copy() {
+    for route in ["legacy", "v1", "formatter"] {
+        for reverse in [false, true] {
+            fx352_check_opaque_comment_note_in_inner_copy(route, reverse);
+        }
+    }
+}
+
+#[test]
+fn uncopied_related_range_rewrites_only_its_repeated_bookmark_targets() {
+    use rdocx::{HdrFtrType, HeaderFooterKind};
+    use rdocx_oxml::text::{CT_P, RunContent};
+
+    const HEADER: &str = concat!(
+        "<w:p><w:r><w:t>{% for x in hitems %}</w:t></w:r></w:p>",
+        r#"<w:p><w:bookmarkStart w:id="42" w:name="rangeGoal"/><w:r><w:t>{{ x }}</w:t></w:r><w:bookmarkEnd w:id="42"/>"#,
+        r#"<w:fldSimple w:instr=" REF &quot;rangeGoal&quot; \h "><w:r><w:t>rangeGoal</w:t></w:r></w:fldSimple>"#,
+        r#"<w:r><w:fldChar w:fldCharType="begin"/></w:r>"#,
+        r#"<w:r><w:instrText xml:space="preserve"> REF ran</w:instrText></w:r>"#,
+        r#"<w:r><w:instrText xml:space="preserve">geGoal \h </w:instrText></w:r>"#,
+        r#"<w:r><w:fldChar w:fldCharType="separate"/></w:r>"#,
+        r#"<w:r><w:rPr><w:b/></w:rPr><w:t>rangeGoal</w:t></w:r>"#,
+        r#"<w:r><w:fldChar w:fldCharType="end"/></w:r></w:p>"#,
+        "<w:p><w:r><w:t>{% endfor %}</w:t></w:r></w:p>",
+    );
+    let mut seed = Document::new();
+    seed.set_first_page_header("template reference seed");
+    let original_part = seed
+        .section_story(0, HeaderFooterKind::Header, HdrFtrType::First)
+        .unwrap()
+        .unwrap()
+        .story()
+        .part_name()
+        .to_owned();
+    let mut package = package_of(&mut seed);
+    let source = std::str::from_utf8(package.get_part(&original_part).unwrap()).unwrap();
+    let start = source
+        .find("<w:p>")
+        .or_else(|| source.find("<w:p "))
+        .unwrap();
+    let end = source.rfind("</w:hdr>").unwrap();
+    let xml = format!("{}{HEADER}{}", &source[..start], &source[end..]);
+    package.set_part(&original_part, xml.into_bytes());
+    let mut document = reopen_package(package.clone());
+    let count = document
+        .render_template_versioned(&serde_json::json!({"hitems": ["first", "second"]}), 1)
+        .unwrap();
+    assert_eq!(count, 2);
+    let reopened = Document::from_bytes(&document.to_bytes().unwrap()).unwrap();
+    let owner = reopened
+        .section_story(0, HeaderFooterKind::Header, HdrFtrType::First)
+        .unwrap()
+        .unwrap();
+    assert_eq!(owner.story().part_name(), original_part);
+    let paragraphs: Vec<_> = reopened
+        .story_range_paragraphs()
+        .unwrap()
+        .into_iter()
+        .filter(|(location, _)| location.story() == owner.story())
+        .collect();
+    assert_eq!(paragraphs.len(), 2);
+
+    let mut names = Vec::new();
+    for ((_, xml), text) in paragraphs.iter().zip(["first", "second"]) {
+        let lexical = std::str::from_utf8(xml).unwrap();
+        let start = lexical.find("<w:bookmarkStart ").unwrap();
+        let name = lexical[start..]
+            .split_once(r#"w:name=""#)
+            .unwrap()
+            .1
+            .split('"')
+            .next()
+            .unwrap();
+        names.push(name);
+        let paragraph = CT_P::from_xml_fragment_checked(xml).unwrap();
+        assert!(paragraph.text().starts_with(text));
+        let fields: Vec<_> = paragraph
+            .runs()
+            .into_iter()
+            .flat_map(|run| &run.content)
+            .filter_map(|content| match content {
+                RunContent::Field(field) => Some(field),
+                _ => None,
+            })
+            .collect();
+        assert_eq!(fields.len(), 2);
+        for field in fields {
+            assert_eq!(field.cached_result, "rangeGoal");
+            if field.form() == rdocx_oxml::text::FieldForm::Complex {
+                let runs = field
+                    .cached_result_runs()
+                    .expect("the reopened complex cache");
+                assert_eq!(runs.len(), 1);
+                assert_eq!(
+                    runs[0]
+                        .properties
+                        .as_ref()
+                        .and_then(|properties| properties.bold),
+                    Some(true)
+                );
+            }
+            let instruction = field.effective_instruction_text();
+            let target = instruction
+                .split_whitespace()
+                .nth(1)
+                .unwrap()
+                .trim_matches('"');
+            assert_eq!(target, name);
+        }
+    }
+    assert_eq!(names[0], "rangeGoal");
+    assert_ne!(names[1], names[0]);
+
+    let header = std::str::from_utf8(package.get_part(&original_part).unwrap()).unwrap();
+    let outer_start = "<w:p><w:r><w:t>{% for group in groups %}</w:t></w:r></w:p>";
+    let outer_end = "<w:p><w:r><w:t>{% endfor %}</w:t></w:r></w:p>";
+    let inner = HEADER.replace("x in hitems", "x in group.values");
+    let payload = format!(
+        "<w:tbl><w:tblPr/><w:tblGrid><w:gridCol w:w=\"2400\"/></w:tblGrid><w:tr><w:tc><w:tcPr/>{outer_start}{inner}{outer_end}</w:tc></w:tr></w:tbl>"
+    );
+    let nested = header.replace(HEADER, &payload);
+    assert_ne!(nested, header);
+    package.set_part(&original_part, nested.into_bytes());
+    let mut nested = reopen_package(package);
+    let count = nested
+        .render_template_versioned(
+            &serde_json::json!({"groups": [{"values": ["outer0"]}, {"values": ["outer1"]}]}),
+            1,
+        )
+        .unwrap();
+    assert_eq!(count, 2);
+    let reopened = Document::from_bytes(&nested.to_bytes().unwrap()).unwrap();
+    let mut values = Vec::new();
+    let mut names = Vec::new();
+    for (location, xml) in reopened.story_range_paragraphs().unwrap() {
+        if location.story().part_name() == original_part {
+            let paragraph = CT_P::from_xml_fragment_checked(&xml).unwrap();
+            let text = paragraph.text();
+            if text.starts_with("outer") {
+                let lexical = std::str::from_utf8(&xml).unwrap();
+                assert!(lexical.contains(r#"<w:instrText xml:space="preserve"> REF "#));
+                assert!(lexical.contains(r#" \h </w:instrText>"#));
+                let start = lexical.find("<w:bookmarkStart ").unwrap();
+                let name = lexical[start..]
+                    .split_once(r#"w:name=""#)
+                    .unwrap()
+                    .1
+                    .split('"')
+                    .next()
+                    .unwrap();
+                names.push(name.to_owned());
+                let fields: Vec<_> = paragraph
+                    .runs()
+                    .into_iter()
+                    .flat_map(|run| &run.content)
+                    .filter_map(|item| match item {
+                        RunContent::Field(field) => Some(field),
+                        _ => None,
+                    })
+                    .collect();
+                assert_eq!(fields.len(), 2);
+                for field in fields {
+                    assert_eq!(field.cached_result, "rangeGoal");
+                    let instruction = field.effective_instruction_text();
+                    let target = instruction
+                        .split_whitespace()
+                        .nth(1)
+                        .unwrap()
+                        .trim_matches('"');
+                    assert_eq!(target, name);
+                }
+                values.push(text);
+            }
+        }
+    }
+    assert_eq!(values, ["outer0rangeGoal", "outer1rangeGoal"]);
+    assert_eq!(names[0], "rangeGoal");
+    assert_ne!(names[0], names[1]);
+}
+
+fn check_template_range_comment_threads_bind_each_reopened_note_to_its_importing_anchor(
+    reverse: bool,
+    route: &str,
+) {
+    use rdocx_oxml::comments::CT_Comments;
+    use rdocx_oxml::text::{CT_P, RunContent};
+
+    const MAIN: &str = "/word/document.xml";
+    const LEFT: &str = "Left {{ left }}";
+    const REPLY: &str = "Reply {% if missing %} {{ left }}";
+    const RIGHT: &str = "Right {{ right }}";
+
+    fn related_part(package: &OpcPackage, relationship_type: &str) -> String {
+        let relationships = package.get_part_rels(MAIN).unwrap();
+        let relationship = relationships.get_by_type(relationship_type).unwrap();
+        OpcPackage::resolve_rel_target(MAIN, &relationship.target)
+    }
+
+    fn note_references(comment: &rdocx_oxml::comments::CT_Comment) -> Vec<i32> {
+        comment
+            .paragraphs
+            .iter()
+            .flat_map(CT_P::runs)
+            .flat_map(|run| &run.content)
+            .filter_map(|content| match content {
+                RunContent::FootnoteRef { id, .. } => Some(*id),
+                _ => None,
+            })
+            .collect()
+    }
+
+    fn take_reference_run(main: &mut String, id: i32) -> String {
+        let marker = format!(r#"<w:commentReference w:id="{id}"/>"#);
+        assert_eq!(main.matches(&marker).count(), 1, "{marker}");
+        let at = main.find(&marker).unwrap();
+        let start = main[..at]
+            .rfind("<w:r>")
+            .max(main[..at].rfind("<w:r "))
+            .unwrap();
+        let end = at + main[at..].find("</w:r>").unwrap() + "</w:r>".len();
+        let run = main[start..end].to_owned();
+        main.replace_range(start..end, "");
+        run
+    }
+
+    let mut seed = Document::new();
+    let shared_note = seed.add_footnote("Shared:{{ left }}/{{ right }}");
+    let right_note = seed.add_footnote("Own:{{ right }}");
+    let left = ("{% for left in left_items %}", "left anchor");
+    let right = ("{% for right in right_items %}", "right anchor");
+    let branches = if reverse {
+        [right, left]
+    } else {
+        [left, right]
+    };
+    for (start, anchor) in branches {
+        seed.add_paragraph(start);
+        seed.add_paragraph(anchor);
+        seed.add_paragraph("{% endfor %}");
+    }
+
+    // Keep the comment definition order fixed while reversing the physical anchors.
+    let add_comment = |document: &mut Document, body_index, text| {
+        document
+            .add_comment(
+                RunRange {
+                    start: RunPosition {
+                        body_index,
+                        run_index: 0,
+                    },
+                    end: RunPosition {
+                        body_index,
+                        run_index: 1,
+                    },
+                },
+                "F-X339",
+                None,
+                text,
+            )
+            .unwrap()
+    };
+    let (left_index, right_index) = if reverse { (4, 1) } else { (1, 4) };
+    let left_parent = add_comment(&mut seed, left_index, LEFT);
+    let right_parent = add_comment(&mut seed, right_index, RIGHT);
+    let reply = seed.reply_to(left_parent, "F-X339", REPLY).unwrap();
+
+    let mut package = package_of(&mut seed);
+    let comments_part = related_part(&package, rel_types::COMMENTS);
+    let note_part = related_part(&package, rel_types::FOOTNOTES);
+    let mut comments = CT_Comments::from_xml(package.get_part(&comments_part).unwrap()).unwrap();
+    let right_dependencies = [shared_note, right_note];
+    for comment in &mut comments.comments {
+        let ids: &[i32] = if comment.id == reply {
+            std::slice::from_ref(&shared_note)
+        } else if comment.id == right_parent {
+            &right_dependencies
+        } else {
+            &[]
+        };
+        for &id in ids {
+            comment.paragraphs[0].add_run("").content = vec![RunContent::FootnoteRef {
+                id,
+                custom_mark: None,
+            }];
+        }
+    }
+    package.set_part(&comments_part, comments.to_xml().unwrap());
+
+    // Keep the genuine commentsExtended reply link. Removing its own body
+    // markers makes the left dependency reachable only from the parent anchor.
+    let mut main = String::from_utf8(package.get_part(MAIN).unwrap().to_vec()).unwrap();
+    for tag in ["commentRangeStart", "commentRangeEnd"] {
+        let marker = format!(r#"<w:{tag} w:id="{reply}"/>"#);
+        assert_eq!(main.matches(&marker).count(), 1);
+        main = main.replacen(&marker, "", 1);
+    }
+    take_reference_run(&mut main, reply);
+    let left_reference = take_reference_run(&mut main, left_parent);
+    let right_reference = take_reference_run(&mut main, right_parent);
+    // The Q3312 split-pair transport admits one retained root per import.
+    // Separate root-level repeats select the two ranges independently.
+    // Their original reference runs stay outside both replacement ranges.
+    let section = main.rfind("<w:sectPr").unwrap();
+    main.insert_str(
+        section,
+        &format!("<w:p>{left_reference}{right_reference}</w:p>"),
+    );
+    assert!(!main.contains("footnoteReference"));
+    package.set_part(MAIN, main.into_bytes());
+
+    let mut original = reopen_package(package);
+    original.validate_comment_ownership().unwrap();
+    let original_note_location = |id| {
+        let story = original.footnote_story(id).unwrap().unwrap();
+        let (location, _) = original
+            .story_range_paragraphs()
+            .unwrap()
+            .into_iter()
+            .find(|(location, _)| location.story() == &story)
+            .unwrap();
+        location
+    };
+    let shared_location = original_note_location(shared_note);
+    let right_location = original_note_location(right_note);
+    let input = original.to_bytes().unwrap();
+    let data = serde_json::json!({
+        "left_items": ["L1"],
+        "right_items": ["R1"],
+        "left": "ROOT-L",
+        "right": "ROOT-R",
+    });
+
+    let mut document = Document::from_bytes(&input).unwrap();
+    let mut calls = Vec::new();
+    let result = match route {
+        "legacy" => document.render_template(&data),
+        "v1" => document.render_template_versioned(&data, 1),
+        "formatter" => document.render_template_with_formatter(&data, &mut |context, value| {
+            calls.push((
+                context.occurrence,
+                context.location.clone(),
+                context.path.to_owned(),
+                value.text.clone(),
+            ));
+            Ok(())
+        }),
+        _ => unreachable!("declared Native template route"),
+    };
+    assert_eq!(
+        result.unwrap_or_else(|error| panic!("{route} reverse={reverse}: {error}")),
+        8
+    );
+
+    let saved = document.to_bytes().unwrap();
+    let reopened = Document::from_bytes(&saved).unwrap();
+    let package = OpcPackage::from_reader(std::io::Cursor::new(saved)).unwrap();
+    assert_eq!(related_part(&package, rel_types::COMMENTS), comments_part);
+    assert_eq!(related_part(&package, rel_types::FOOTNOTES), note_part);
+    let stored_comments = CT_Comments::from_xml(package.get_part(&comments_part).unwrap()).unwrap();
+    let stored_notes = reopened.footnotes();
+    let texts = stored_notes
+        .iter()
+        .map(|(id, text)| (*id, text.trim()))
+        .collect::<std::collections::BTreeMap<_, _>>();
+    assert_eq!(texts.len(), 5);
+    assert_eq!(texts[&shared_note], "Shared:ROOT-L/ROOT-R");
+    assert_eq!(texts[&right_note], "Own:ROOT-R");
+
+    reopened.validate_comment_ownership().unwrap();
+    let comments = reopened.comments();
+    let mut anchors = Vec::new();
+    for comment in &comments {
+        if comment.parent_id().is_some() || [left_parent, right_parent].contains(&comment.id()) {
+            continue;
+        }
+        let anchor = comment.anchor().unwrap().unwrap();
+        let location = &anchor.start.location;
+        assert_eq!(location.story().kind(), StoryKind::Body);
+        assert_eq!(location.story().part_name(), MAIN);
+        let text = comment.anchor_text().unwrap().unwrap();
+        anchors.push((location.index_path().to_vec(), text, comment.id()));
+    }
+    anchors.sort_unstable_by(|left, right| left.0.cmp(&right.0));
+    let expected_anchors = branches.map(|(_, anchor)| anchor);
+    assert_eq!(
+        anchors
+            .iter()
+            .map(|(_, anchor, _)| anchor.as_str())
+            .collect::<Vec<_>>(),
+        expected_anchors
+    );
+    let retained_reference_paragraph = reopened
+        .story_range_paragraphs()
+        .unwrap()
+        .into_iter()
+        .filter(|(location, _)| location.story().kind() == StoryKind::Body)
+        .find(|(_, xml)| {
+            let paragraph = CT_P::from_xml_fragment_checked(xml).unwrap();
+            let ids = paragraph
+                .runs()
+                .into_iter()
+                .flat_map(|run| &run.content)
+                .filter_map(|content| match content {
+                    RunContent::CommentReference { id, .. } => Some(*id),
+                    _ => None,
+                })
+                .collect::<Vec<_>>();
+            ids == [left_parent, right_parent]
+        })
+        .unwrap();
+    assert_eq!(retained_reference_paragraph.0.index_path(), &[2]);
+    let mut visible_notes = std::collections::BTreeSet::new();
+    for (_, anchor, comment_id) in anchors {
+        let comment = comments
+            .iter()
+            .find(|comment| comment.id() == comment_id)
+            .unwrap();
+        let expected_text;
+        let definition_id;
+        let expected_notes: &[&str];
+        if anchor == "left anchor" {
+            assert_ne!(comment_id, left_parent);
+            expected_text = LEFT;
+            let replies = comments
+                .iter()
+                .filter(|reply| reply.parent_id() == Some(comment_id))
+                .collect::<Vec<_>>();
+            let [copied_reply] = replies.as_slice() else {
+                panic!("expected one copied reply under comment {comment_id}");
+            };
+            assert_ne!(copied_reply.id(), reply);
+            assert_eq!(copied_reply.text(), REPLY);
+            definition_id = copied_reply.id();
+            expected_notes = &["Shared:L1/ROOT-R"];
+        } else {
+            assert_ne!(comment_id, right_parent);
+            expected_text = RIGHT;
+            definition_id = comment_id;
+            expected_notes = &["Shared:ROOT-L/R1", "Own:R1"];
+        }
+        assert_eq!(comment.text(), expected_text);
+        let definition = stored_comments
+            .comments
+            .iter()
+            .find(|comment| comment.id == definition_id)
+            .unwrap();
+        let ids = note_references(definition);
+        assert_eq!(ids.len(), expected_notes.len());
+        for (id, expected) in ids.into_iter().zip(expected_notes) {
+            assert!(visible_notes.insert(id));
+            assert_eq!(texts[&id], *expected);
+            let story = reopened.footnote_story(id).unwrap().unwrap();
+            assert_eq!(story.part_name(), note_part);
+        }
+    }
+    assert_eq!(visible_notes.len(), 3);
+
+    assert_eq!(
+        texts
+            .keys()
+            .filter(|id| !visible_notes.contains(*id))
+            .copied()
+            .collect::<std::collections::BTreeSet<_>>(),
+        std::collections::BTreeSet::from([shared_note, right_note])
+    );
+    assert!(
+        comments
+            .iter()
+            .all(|comment| [LEFT, REPLY, RIGHT].contains(&comment.text().as_str()))
+    );
+
+    if route == "formatter" {
+        let mut expected = Vec::new();
+        for (_, text) in stored_notes {
+            if let Some(shared) = text.trim().strip_prefix("Shared:") {
+                let (left, right) = shared.split_once('/').unwrap();
+                expected.push((
+                    expected.len(),
+                    shared_location.clone(),
+                    "left".to_owned(),
+                    left.to_owned(),
+                ));
+                expected.push((
+                    expected.len(),
+                    shared_location.clone(),
+                    "right".to_owned(),
+                    right.to_owned(),
+                ));
+            } else {
+                let right = text.trim().strip_prefix("Own:").unwrap();
+                expected.push((
+                    expected.len(),
+                    right_location.clone(),
+                    "right".to_owned(),
+                    right.to_owned(),
+                ));
+            }
+        }
+        assert_eq!(expected.len(), 8);
+        assert_eq!(calls, expected);
+    } else {
+        assert!(calls.is_empty());
+    }
+}
+
+#[test]
+fn template_range_comment_threads_bind_each_reopened_note_to_its_importing_anchor_forward_v1() {
+    check_template_range_comment_threads_bind_each_reopened_note_to_its_importing_anchor(
+        false, "v1",
+    );
+}
+
+#[test]
+fn template_range_comment_threads_bind_each_reopened_note_to_its_importing_anchor_forward_legacy() {
+    check_template_range_comment_threads_bind_each_reopened_note_to_its_importing_anchor(
+        false, "legacy",
+    );
+}
+
+#[test]
+fn template_range_comment_threads_bind_each_reopened_note_to_its_importing_anchor_forward_formatter()
+ {
+    check_template_range_comment_threads_bind_each_reopened_note_to_its_importing_anchor(
+        false,
+        "formatter",
+    );
+}
+
+#[test]
+fn template_range_comment_threads_bind_each_reopened_note_to_its_importing_anchor_reverse_v1() {
+    check_template_range_comment_threads_bind_each_reopened_note_to_its_importing_anchor(
+        true, "v1",
+    );
+}
+
+#[test]
+fn template_range_comment_threads_bind_each_reopened_note_to_its_importing_anchor_reverse_legacy() {
+    check_template_range_comment_threads_bind_each_reopened_note_to_its_importing_anchor(
+        true, "legacy",
+    );
+}
+
+#[test]
+fn template_range_comment_threads_bind_each_reopened_note_to_its_importing_anchor_reverse_formatter()
+ {
+    check_template_range_comment_threads_bind_each_reopened_note_to_its_importing_anchor(
+        true,
+        "formatter",
+    );
+}
+
+fn check_nested_template_comment_dependencies_choose_the_actual_earliest_anchor(
+    reverse: bool,
+    route: &str,
+) {
+    use rdocx::{StoryRunPosition, StoryRunRange};
+    use rdocx_oxml::comments::CT_Comments;
+    use rdocx_oxml::footnotes::CT_Footnotes;
+    use rdocx_oxml::text::{CT_P, RunContent};
+
+    const MAIN: &str = "/word/document.xml";
+    const LEFT: &str = "Opaque left {{ left }}";
+    const RIGHT: &str = "Opaque right {{ right }}";
+    const REPLY: &str = "Opaque reply {% if missing %} {{ left }}";
+
+    fn related_part(package: &OpcPackage, kind: &str) -> String {
+        let relationships = package.get_part_rels(MAIN).unwrap();
+        let relationship = relationships.get_by_type(kind).unwrap();
+        OpcPackage::resolve_rel_target(MAIN, &relationship.target)
+    }
+
+    fn footnote_refs(paragraphs: &[CT_P]) -> Vec<i32> {
+        paragraphs
+            .iter()
+            .flat_map(CT_P::runs)
+            .flat_map(|run| &run.content)
+            .filter_map(|content| match content {
+                RunContent::FootnoteRef { id, .. } => Some(*id),
+                _ => None,
+            })
+            .collect()
+    }
+
+    fn note_paragraph(document: &Document, id: i32) -> rdocx::ContentLocation {
+        let story = document.footnote_story(id).unwrap().unwrap();
+        document.story_items(&story).unwrap()[0].location().clone()
+    }
+
+    let mut seed = Document::new();
+    let carrier_left = seed.add_footnote("left carrier");
+    let carrier_right = seed.add_footnote("right carrier");
+    let shared = seed.add_footnote("Shared:{{ left }}/{{ right }}");
+    let own = seed.add_footnote("Own:{{ right }}");
+    let left = (
+        "{% for left in group.left_items %}",
+        "left body",
+        carrier_left,
+    );
+    let right = (
+        "{% for right in group.right_items %}",
+        "right body",
+        carrier_right,
+    );
+    let branches = if reverse {
+        [right, left]
+    } else {
+        [left, right]
+    };
+    seed.add_paragraph("{% for group in groups %}");
+    for (start, body, id) in branches {
+        seed.add_paragraph(start);
+        seed.add_paragraph(body).add_footnote_ref(id);
+        seed.add_paragraph("{% endfor %}");
+    }
+    seed.add_paragraph("{% endfor %}");
+
+    // The original normal notes remain in the package and keep both root
+    // anchors alive, including when their visible Body references are copied.
+    let add_anchor = |document: &mut Document, id, text| {
+        let location = note_paragraph(document, id);
+        document
+            .add_story_comment(
+                StoryRunRange {
+                    start: StoryRunPosition {
+                        location: location.clone(),
+                        run_index: 2,
+                    },
+                    end: StoryRunPosition {
+                        location,
+                        run_index: 3,
+                    },
+                },
+                "F-X339",
+                None,
+                text,
+            )
+            .unwrap()
+    };
+    let left_parent = add_anchor(&mut seed, carrier_left, LEFT);
+    let right_parent = add_anchor(&mut seed, carrier_right, RIGHT);
+    let reply = seed.reply_to(left_parent, "F-X339", REPLY).unwrap();
+
+    let mut package = package_of(&mut seed);
+    let notes_part = related_part(&package, rel_types::FOOTNOTES);
+    let comments_part = related_part(&package, rel_types::COMMENTS);
+    let mut note_xml = String::from_utf8(package.get_part(&notes_part).unwrap().to_vec()).unwrap();
+    // Keep the real commentsExtended parent link. Only the left root
+    // has physical markers, so the selected reply must be reached through it.
+    for tag in ["commentRangeStart", "commentRangeEnd"] {
+        let marker = format!(r#"<w:{tag} w:id="{reply}"/>"#);
+        assert_eq!(note_xml.matches(&marker).count(), 1);
+        note_xml = note_xml.replacen(&marker, "", 1);
+    }
+    let marker = format!(r#"<w:commentReference w:id="{reply}"/>"#);
+    let at = note_xml.find(&marker).unwrap();
+    let start = note_xml[..at]
+        .rfind("<w:r>")
+        .max(note_xml[..at].rfind("<w:r "))
+        .unwrap();
+    let end = at + note_xml[at..].find("</w:r>").unwrap() + "</w:r>".len();
+    note_xml.replace_range(start..end, "");
+    package.set_part(&notes_part, note_xml.into_bytes());
+
+    let mut comments = CT_Comments::from_xml(package.get_part(&comments_part).unwrap()).unwrap();
+    let right_targets = [shared, own];
+    for comment in &mut comments.comments {
+        let targets: &[i32] = if comment.id == reply {
+            std::slice::from_ref(&shared)
+        } else if comment.id == right_parent {
+            &right_targets
+        } else {
+            &[]
+        };
+        for &id in targets {
+            comment.paragraphs[0].add_run("").content = vec![RunContent::FootnoteRef {
+                id,
+                custom_mark: None,
+            }];
+        }
+    }
+    package.set_part(&comments_part, comments.to_xml().unwrap());
+
+    let mut original = reopen_package(package);
+    original.validate_comment_ownership().unwrap();
+    let shared_location = note_paragraph(&original, shared);
+    let own_location = note_paragraph(&original, own);
+    let before = original.to_bytes().unwrap();
+    let data = serde_json::json!({
+        "groups": [{"left_items": ["L1"], "right_items": ["R1"]}],
+        "left": "ROOT-L",
+        "right": "ROOT-R",
+    });
+    let mut document = Document::from_bytes(&before).unwrap();
+    let mut callbacks = Vec::new();
+    let rendered = match route {
+        "v1" => document.render_template_versioned(&data, 1),
+        "legacy" => document.render_template(&data),
+        "formatter" => document.render_template_with_formatter(&data, &mut |context, value| {
+            callbacks.push((
+                context.occurrence,
+                context.location.clone(),
+                context.path.to_owned(),
+                value.text.clone(),
+            ));
+            Ok(())
+        }),
+        _ => unreachable!("declared Native template route"),
+    };
+    assert_eq!(
+        rendered.unwrap_or_else(|error| panic!("{route} reverse={reverse}: {error}")),
+        11
+    );
+
+    let bytes = document.to_bytes().unwrap();
+    let reopened = Document::from_bytes(&bytes).unwrap();
+    reopened.validate_comment_ownership().unwrap();
+    let saved = OpcPackage::from_reader(std::io::Cursor::new(bytes)).unwrap();
+    assert_eq!(related_part(&saved, rel_types::FOOTNOTES), notes_part);
+    assert_eq!(related_part(&saved, rel_types::COMMENTS), comments_part);
+    let note_model = CT_Footnotes::from_xml(saved.get_part(&notes_part).unwrap()).unwrap();
+    let comment_model = CT_Comments::from_xml(saved.get_part(&comments_part).unwrap()).unwrap();
+    let comments = reopened.comments();
+    let text_rows = reopened.footnotes();
+    let texts = text_rows
+        .iter()
+        .map(|(id, text)| (*id, text.trim()))
+        .collect::<std::collections::BTreeMap<_, _>>();
+    assert_eq!(texts.len(), 13);
+    assert_eq!(texts[&shared], "Shared:ROOT-L/ROOT-R");
+    assert_eq!(texts[&own], "Own:ROOT-R");
+
+    let visible_carriers = reopened
+        .story_range_paragraphs()
+        .unwrap()
+        .into_iter()
+        .filter(|(location, _)| location.story().kind() == StoryKind::Body)
+        .map(|(_, xml)| {
+            let paragraph = CT_P::from_xml_fragment_checked(&xml).unwrap();
+            let refs = footnote_refs(std::slice::from_ref(&paragraph));
+            let [id] = refs.as_slice() else {
+                panic!("visible carrier: {refs:?}")
+            };
+            (paragraph.text(), *id)
+        })
+        .collect::<Vec<_>>();
+    assert_eq!(
+        visible_carriers
+            .iter()
+            .map(|(text, _)| text.as_str())
+            .collect::<Vec<_>>(),
+        branches.map(|(_, body, _)| body)
+    );
+    assert_ne!(visible_carriers[0].1, visible_carriers[1].1);
+    let mut visible_notes = std::collections::BTreeSet::new();
+    for (body, carrier) in visible_carriers {
+        let left = body == "left body";
+        assert_ne!(carrier, if left { carrier_left } else { carrier_right });
+        let physical = reopened.footnote_story(carrier).unwrap().unwrap();
+        assert_eq!(physical.part_name(), notes_part);
+        let carrier_note = note_model.get_by_id(carrier).unwrap();
+        let comment_ids = carrier_note
+            .paragraphs
+            .iter()
+            .flat_map(CT_P::runs)
+            .flat_map(|run| &run.content)
+            .filter_map(|content| match content {
+                RunContent::CommentReference { id, .. } => Some(*id),
+                _ => None,
+            })
+            .collect::<Vec<_>>();
+        let [comment_id] = comment_ids.as_slice() else {
+            panic!("one root on visible carrier {carrier}: {comment_ids:?}");
+        };
+        let comment = comments
+            .iter()
+            .find(|comment| comment.id() == *comment_id)
+            .unwrap();
+        assert_eq!(comment.text(), if left { LEFT } else { RIGHT });
+        assert_eq!(
+            comment.anchor().unwrap().unwrap().start.location.story(),
+            &physical
+        );
+        let (definition, expected): (i32, &[&str]) = if left {
+            let replies = comments
+                .iter()
+                .filter(|entry| entry.parent_id() == Some(*comment_id))
+                .collect::<Vec<_>>();
+            let [child] = replies.as_slice() else {
+                panic!("copied reply under {comment_id}");
+            };
+            assert_ne!(child.id(), reply);
+            assert_eq!(child.text(), REPLY);
+            (child.id(), &["Shared:L1/ROOT-R"])
+        } else {
+            (*comment_id, &["Shared:ROOT-L/R1", "Own:R1"])
+        };
+        let definition = comment_model
+            .comments
+            .iter()
+            .find(|entry| entry.id == definition)
+            .unwrap();
+        let actual = footnote_refs(&definition.paragraphs);
+        assert_eq!(actual.len(), expected.len());
+        for (id, expected) in actual.into_iter().zip(expected) {
+            assert!(visible_notes.insert(id));
+            assert_eq!(texts[&id], *expected);
+            assert_eq!(
+                reopened.footnote_story(id).unwrap().unwrap().part_name(),
+                notes_part
+            );
+        }
+    }
+
+    let mut intermediate = texts
+        .iter()
+        .filter(|(id, text)| {
+            **id != shared
+                && **id != own
+                && !visible_notes.contains(*id)
+                && (text.starts_with("Shared:") || text.starts_with("Own:"))
+        })
+        .map(|(_, text)| *text)
+        .collect::<Vec<_>>();
+    intermediate.sort_unstable();
+    let tie_winner = if reverse {
+        "Shared:ROOT-L/"
+    } else {
+        "Shared:/ROOT-R"
+    };
+    assert_eq!(intermediate, ["Own:", tie_winner]);
+    assert_eq!(visible_notes.len(), 3);
+    assert!(
+        comments
+            .iter()
+            .all(|entry| [LEFT, RIGHT, REPLY].contains(&entry.text().as_str()))
+    );
+
+    if route == "formatter" {
+        let mut expected = Vec::new();
+        for (_, text) in text_rows {
+            if let Some(value) = text.trim().strip_prefix("Shared:") {
+                let (left, right) = value.split_once('/').unwrap();
+                expected.push((
+                    expected.len(),
+                    shared_location.clone(),
+                    "left".to_owned(),
+                    left.to_owned(),
+                ));
+                expected.push((
+                    expected.len(),
+                    shared_location.clone(),
+                    "right".to_owned(),
+                    right.to_owned(),
+                ));
+            } else if let Some(value) = text.trim().strip_prefix("Own:") {
+                expected.push((
+                    expected.len(),
+                    own_location.clone(),
+                    "right".to_owned(),
+                    value.to_owned(),
+                ));
+            }
+        }
+        assert_eq!(expected.len(), 11);
+        assert_eq!(callbacks, expected);
+    } else {
+        assert!(callbacks.is_empty());
+    }
+}
+
+#[test]
+fn nested_template_comment_dependencies_choose_the_actual_earliest_anchor_forward_v1() {
+    check_nested_template_comment_dependencies_choose_the_actual_earliest_anchor(false, "v1");
+}
+
+#[test]
+fn nested_template_comment_dependencies_choose_the_actual_earliest_anchor_forward_legacy() {
+    check_nested_template_comment_dependencies_choose_the_actual_earliest_anchor(false, "legacy");
+}
+
+#[test]
+fn nested_template_comment_dependencies_choose_the_actual_earliest_anchor_forward_formatter() {
+    check_nested_template_comment_dependencies_choose_the_actual_earliest_anchor(
+        false,
+        "formatter",
+    );
+}
+
+#[test]
+fn nested_template_comment_dependencies_choose_the_actual_earliest_anchor_reverse_v1() {
+    check_nested_template_comment_dependencies_choose_the_actual_earliest_anchor(true, "v1");
+}
+
+#[test]
+fn nested_template_comment_dependencies_choose_the_actual_earliest_anchor_reverse_legacy() {
+    check_nested_template_comment_dependencies_choose_the_actual_earliest_anchor(true, "legacy");
+}
+
+#[test]
+fn nested_template_comment_dependencies_choose_the_actual_earliest_anchor_reverse_formatter() {
+    check_nested_template_comment_dependencies_choose_the_actual_earliest_anchor(true, "formatter");
 }
 
 #[test]
@@ -37895,48 +40051,48 @@ A2 comment bookmark: error Other("invalid template: template publication would o
 A6 plain header: rendered 2 marks ["Loop", "MailMerge1"] stories [] evaluations [] parts ["header1.xml [plain-hdr] docPr [] ids [] marks []"] body-ids [] calls []
 A11 structural P14 header: rendered 2 marks ["Loop", "MailMerge1"] stories ["s0 header1.xml ref Loop own", "s0 header1.xml anchor Loop own", "s1 header1-merge-1.xml ref MailMerge1 own", "s1 header1-merge-1.xml anchor MailMerge1 own", "s2 header1.xml ref Loop other", "s2 header1.xml anchor Loop other"] evaluations ["REF Loop \\h => Resolved(\"one\")", "REF MailMerge1 \\h => Resolved(\"two\")"] parts ["header1-merge-1.xml [loop-hdr|ref|jump|cond] docPr [] ids [] marks []", "header1.xml [loop-hdr|ref|jump|cond] docPr [] ids [] marks []"] body-ids [] calls []
 A11 reference and if: rendered 2 marks ["Title", "Loop", "MailMerge1"] stories ["s0 header1.xml ref Loop own", "s0 header1.xml anchor Loop own", "s1 header1-merge-1.xml ref MailMerge1 own", "s1 header1-merge-1.xml anchor MailMerge1 own", "s2 header1.xml ref Loop other", "s2 header1.xml anchor Loop other"] evaluations ["REF Loop \\h => Resolved(\"one\")", "REF MailMerge1 \\h => Resolved(\"two\")"] parts ["header1-merge-1.xml [ref|jump|gated] docPr [] ids [] marks []", "header1.xml [ref|jump|gated] docPr [] ids [] marks []"] body-ids [] calls []
-A9 Y1 control and if: rendered 2 marks ["Title"] stories [] evaluations [] parts ["header1.xml [hdr control|gated] docPr [] ids [\"9\"] marks []"] body-ids [] calls [] package 3746861f
-A9 Y2 control and scalar: rendered 3 marks ["Title"] stories [] evaluations [] parts ["header1.xml [hdr control|TITLE ] docPr [] ids [\"9\"] marks []"] body-ids [] calls [] package b3097029
-A9 Y6 bookmark and scalar: rendered 3 marks ["Title"] stories [] evaluations [] parts ["header1.xml [TITLE ] docPr [] ids [] marks [\"HdrMark\"]"] body-ids [] calls [] package 035cf92a
-A9 Y3 reference before the range: rendered 2 marks ["Title"] stories ["s0 header1.xml ref Title own", "s0 header1.xml anchor Title own", "s1 header1.xml ref Title other", "s1 header1.xml anchor Title other", "s2 header1.xml ref Title other", "s2 header1.xml anchor Title other"] evaluations ["REF Title \\h => Resolved(\"Title text\")"] parts ["header1.xml [ref|jump] docPr [] ids [] marks []"] body-ids [] calls [] package 759e4534
-A9 Z1 header bookmark referenced from the range: rendered 2 marks ["Title"] stories [] evaluations ["REF HdrMark \\h => Resolved(\"hdr mark\")", "REF HdrMark \\h => Resolved(\"hdr mark\")"] parts ["header1.xml [hdr mark] docPr [] ids [] marks [\"HdrMark\"]"] body-ids [] calls [] package ca9f0987
+A9 Y1 control and if: rendered 2 marks ["Title"] stories [] evaluations [] parts ["header1.xml [hdr control|gated] docPr [] ids [\"9\"] marks []"] body-ids [] calls [] package 612ff48a
+A9 Y2 control and scalar: rendered 3 marks ["Title"] stories [] evaluations [] parts ["header1.xml [hdr control|TITLE ] docPr [] ids [\"9\"] marks []"] body-ids [] calls [] package 3ef39428
+A9 Y6 bookmark and scalar: rendered 3 marks ["Title"] stories [] evaluations [] parts ["header1.xml [TITLE ] docPr [] ids [] marks [\"HdrMark\"]"] body-ids [] calls [] package 263ae3ad
+A9 Y3 reference before the range: rendered 2 marks ["Title"] stories ["s0 header1.xml ref Title own", "s0 header1.xml anchor Title own", "s1 header1.xml ref Title other", "s1 header1.xml anchor Title other", "s2 header1.xml ref Title other", "s2 header1.xml anchor Title other"] evaluations ["REF Title \\h => Resolved(\"Title text\")"] parts ["header1.xml [ref|jump] docPr [] ids [] marks []"] body-ids [] calls [] package db0148ef
+A9 Z1 header bookmark referenced from the range: rendered 2 marks ["Title"] stories [] evaluations ["REF HdrMark \\h => Resolved(\"hdr mark\")", "REF HdrMark \\h => Resolved(\"hdr mark\")"] parts ["header1.xml [hdr mark] docPr [] ids [] marks [\"HdrMark\"]"] body-ids [] calls [] package 1e783490
 A9 X2 control and if with a range bookmark: rendered 2 marks ["Title", "Loop", "MailMerge1"] stories [] evaluations [] parts ["header1.xml [hdr control|gated] docPr [] ids [\"9\"] marks []"] body-ids [] calls []
 A10 X8b v1: rendered 4 marks ["Title", "Loop", "MailMerge1"] stories ["s0 header1.xml ref Loop own", "s0 header1.xml anchor Loop own", "s1 header1-merge-1.xml ref MailMerge1 own", "s1 header1-merge-1.xml anchor MailMerge1 own", "s2 header1.xml ref Loop other", "s2 header1.xml anchor Loop other"] evaluations ["REF Loop \\h => Resolved(\"one\")", "REF MailMerge1 \\h => Resolved(\"two\")"] parts ["header1-merge-1.xml [TITLE |ref|jump] docPr [] ids [] marks []", "header1.xml [TITLE |ref|jump] docPr [] ids [] marks []"] body-ids [] calls []
 A10 X8b legacy: rendered 4 marks ["Title", "Loop", "MailMerge1"] stories ["s0 header1.xml ref Loop own", "s0 header1.xml anchor Loop own", "s1 header1-merge-1.xml ref MailMerge1 own", "s1 header1-merge-1.xml anchor MailMerge1 own", "s2 header1.xml ref Loop other", "s2 header1.xml anchor Loop other"] evaluations ["REF Loop \\h => Resolved(\"one\")", "REF MailMerge1 \\h => Resolved(\"two\")"] parts ["header1-merge-1.xml [TITLE |ref|jump] docPr [] ids [] marks []", "header1.xml [TITLE |ref|jump] docPr [] ids [] marks []"] body-ids [] calls []
 A10 X8b formatter: rendered 4 marks ["Title", "Loop", "MailMerge1"] stories ["s0 header1.xml ref Loop own", "s0 header1.xml anchor Loop own", "s1 header1-merge-1.xml ref MailMerge1 own", "s1 header1-merge-1.xml anchor MailMerge1 own", "s2 header1.xml ref Loop other", "s2 header1.xml anchor Loop other"] evaluations ["REF Loop \\h => Resolved(\"one\")", "REF MailMerge1 \\h => Resolved(\"two\")"] parts ["header1-merge-1.xml [TITLE |ref|jump] docPr [] ids [] marks []", "header1.xml [TITLE |ref|jump] docPr [] ids [] marks []"] body-ids [] calls ["Body:/word/document.xml item #0", "Body:/word/document.xml item #1", "Header:/word/header1.xml title #2", "Header:/word/header1.xml title #3"]
-A12 X8 v1: error Other("invalid template: a copied header or footer paragraph holds a scalar beside a field") unchanged true calls []
-A12 X8 legacy: error Other("invalid template: a copied header or footer paragraph holds a scalar beside a field") unchanged true calls []
-A12 X8 formatter: error Other("invalid template: a copied header or footer paragraph holds a scalar beside a field") unchanged true calls []
-A12 X8 loop-only: error Other("invalid template: a copied header or footer paragraph holds a scalar beside a field") unchanged true calls []
-A12 X8c PAGE field: error Other("invalid template: a copied header or footer paragraph holds a scalar beside a field") unchanged true calls []
-A12 G4 footer PAGE field: error Other("invalid template: a copied header or footer paragraph holds a scalar beside a field") unchanged true calls []
+A12 X8 v1: rendered 4 marks ["Title", "Loop", "MailMerge1"] stories ["s0 header1.xml ref Loop own", "s0 header1.xml anchor Loop own", "s1 header1-merge-1.xml ref MailMerge1 own", "s1 header1-merge-1.xml anchor MailMerge1 own", "s2 header1.xml ref Loop other", "s2 header1.xml anchor Loop other"] evaluations ["REF Loop \\h => Resolved(\"one\")", "REF MailMerge1 \\h => Resolved(\"two\")"] parts ["header1-merge-1.xml [TITLE |ref|jump] docPr [] ids [] marks []", "header1.xml [TITLE |ref|jump] docPr [] ids [] marks []"] body-ids [] calls []
+A12 X8 legacy: rendered 4 marks ["Title", "Loop", "MailMerge1"] stories ["s0 header1.xml ref Loop own", "s0 header1.xml anchor Loop own", "s1 header1-merge-1.xml ref MailMerge1 own", "s1 header1-merge-1.xml anchor MailMerge1 own", "s2 header1.xml ref Loop other", "s2 header1.xml anchor Loop other"] evaluations ["REF Loop \\h => Resolved(\"one\")", "REF MailMerge1 \\h => Resolved(\"two\")"] parts ["header1-merge-1.xml [TITLE |ref|jump] docPr [] ids [] marks []", "header1.xml [TITLE |ref|jump] docPr [] ids [] marks []"] body-ids [] calls []
+A12 X8 formatter: rendered 4 marks ["Title", "Loop", "MailMerge1"] stories ["s0 header1.xml ref Loop own", "s0 header1.xml anchor Loop own", "s1 header1-merge-1.xml ref MailMerge1 own", "s1 header1-merge-1.xml anchor MailMerge1 own", "s2 header1.xml ref Loop other", "s2 header1.xml anchor Loop other"] evaluations ["REF Loop \\h => Resolved(\"one\")", "REF MailMerge1 \\h => Resolved(\"two\")"] parts ["header1-merge-1.xml [TITLE |ref|jump] docPr [] ids [] marks []", "header1.xml [TITLE |ref|jump] docPr [] ids [] marks []"] body-ids [] calls ["Body:/word/document.xml item #0", "Body:/word/document.xml item #1", "Header:/word/header1.xml title #2", "Header:/word/header1.xml title #3"]
+A12 X8 loop-only: rendered 4 marks ["Title", "Loop", "MailMerge1"] stories ["s0 header1.xml ref Loop own", "s0 header1.xml anchor Loop own", "s1 header1-merge-1.xml ref MailMerge1 own", "s1 header1-merge-1.xml anchor MailMerge1 own"] evaluations ["REF Loop \\h => Resolved(\"one\")", "REF MailMerge1 \\h => Resolved(\"two\")"] parts ["header1-merge-1.xml [TITLE |ref|jump] docPr [] ids [] marks []", "header1.xml [TITLE |ref|jump] docPr [] ids [] marks []"] body-ids [] calls []
+A12 X8c PAGE field: rendered 4 marks ["Title", "Loop", "MailMerge1"] stories ["s0 header1.xml ref Loop own", "s0 header1.xml anchor Loop own", "s1 header1-merge-1.xml ref MailMerge1 own", "s1 header1-merge-1.xml anchor MailMerge1 own", "s2 header1.xml ref Loop other", "s2 header1.xml anchor Loop other"] evaluations ["REF Loop \\h => Resolved(\"one\")", "REF MailMerge1 \\h => Resolved(\"two\")"] parts ["header1-merge-1.xml [TITLE |1|ref|jump] docPr [] ids [] marks []", "header1.xml [TITLE |1|ref|jump] docPr [] ids [] marks []"] body-ids [] calls []
+A12 G4 footer PAGE field: rendered 4 marks ["Title", "Loop", "MailMerge1"] stories ["s0 footer1.xml ref Loop own", "s0 footer1.xml anchor Loop own", "s1 footer1-merge-1.xml ref MailMerge1 own", "s1 footer1-merge-1.xml anchor MailMerge1 own", "s2 footer1.xml ref Loop other", "s2 footer1.xml anchor Loop other"] evaluations ["REF Loop \\h => Resolved(\"one\")", "REF MailMerge1 \\h => Resolved(\"two\")"] parts ["footer1-merge-1.xml [TITLE |1|ref|jump] docPr [] ids [] marks []", "footer1.xml [TITLE |1|ref|jump] docPr [] ids [] marks []", "header1.xml [hdr] docPr [] ids [] marks []"] body-ids [] calls ["Body:/word/document.xml item #0", "Body:/word/document.xml item #1", "Footer:/word/footer1.xml title #2", "Footer:/word/footer1.xml title #3"]
 A21 G2 v1: rendered 4 marks ["Title", "Loop", "MailMerge1"] stories ["s0 header1.xml ref Loop own", "s0 header1.xml anchor Loop own", "s1 header1-merge-1.xml ref MailMerge1 own", "s1 header1-merge-1.xml anchor MailMerge1 own", "s2 header1.xml ref Loop other", "s2 header1.xml anchor Loop other"] evaluations ["REF Loop \\h => Resolved(\"one\")", "REF MailMerge1 \\h => Resolved(\"two\")"] parts ["header1-merge-1.xml [TITLE |instrText fldSimple|ref|jump] docPr [] ids [] marks []", "header1.xml [TITLE |instrText fldSimple|ref|jump] docPr [] ids [] marks []"] body-ids [] calls []
 A21 G2 formatter: rendered 4 marks ["Title", "Loop", "MailMerge1"] stories ["s0 header1.xml ref Loop own", "s0 header1.xml anchor Loop own", "s1 header1-merge-1.xml ref MailMerge1 own", "s1 header1-merge-1.xml anchor MailMerge1 own", "s2 header1.xml ref Loop other", "s2 header1.xml anchor Loop other"] evaluations ["REF Loop \\h => Resolved(\"one\")", "REF MailMerge1 \\h => Resolved(\"two\")"] parts ["header1-merge-1.xml [TITLE |instrText fldSimple|ref|jump] docPr [] ids [] marks []", "header1.xml [TITLE |instrText fldSimple|ref|jump] docPr [] ids [] marks []"] body-ids [] calls ["Body:/word/document.xml item #0", "Body:/word/document.xml item #1", "Header:/word/header1.xml title #2", "Header:/word/header1.xml title #3"]
-A12 G5 run rebinds a prefix to Word: error Other("invalid template: a copied header or footer paragraph holds a scalar beside a field") unchanged true calls []
+A12 G5 run rebinds a prefix to Word: rendered 4 marks ["Title", "Loop", "MailMerge1"] stories ["s0 header1.xml ref Loop own", "s0 header1.xml anchor Loop own", "s1 header1-merge-1.xml ref MailMerge1 own", "s1 header1-merge-1.xml anchor MailMerge1 own", "s2 header1.xml ref Loop other", "s2 header1.xml anchor Loop other"] evaluations ["REF Loop \\h => Resolved(\"one\")", "REF MailMerge1 \\h => Resolved(\"two\")"] parts ["header1-merge-1.xml [TITLE |1|ref|jump] docPr [] ids [] marks []", "header1.xml [TITLE |1|ref|jump] docPr [] ids [] marks []"] body-ids [] calls []
 A21 G6 run binds a prefix elsewhere: rendered 4 marks ["Title", "Loop", "MailMerge1"] stories ["s0 header1.xml ref Loop own", "s0 header1.xml anchor Loop own", "s1 header1-merge-1.xml ref MailMerge1 own", "s1 header1-merge-1.xml anchor MailMerge1 own", "s2 header1.xml ref Loop other", "s2 header1.xml anchor Loop other"] evaluations ["REF Loop \\h => Resolved(\"one\")", "REF MailMerge1 \\h => Resolved(\"two\")"] parts ["header1-merge-1.xml [TITLE |ref|jump] docPr [] ids [] marks []", "header1.xml [TITLE |ref|jump] docPr [] ids [] marks []"] body-ids [] calls []
-A12 header table cell v1: error Other("invalid template: a copied header or footer paragraph holds a scalar beside a field") unchanged true calls []
-A12 header table cell formatter: error Other("invalid template: a copied header or footer paragraph holds a scalar beside a field") unchanged true calls []
-A12 footer table cell v1: error Other("invalid template: a copied header or footer paragraph holds a scalar beside a field") unchanged true calls []
-A12 footer table cell formatter: error Other("invalid template: a copied header or footer paragraph holds a scalar beside a field") unchanged true calls []
-A12 header block control v1: error Other("invalid template: a copied header or footer paragraph holds a scalar beside a field") unchanged true calls []
-A12 header block control formatter: error Other("invalid template: a copied header or footer paragraph holds a scalar beside a field") unchanged true calls []
+A12 header table cell v1: rendered 4 marks ["Title", "Loop", "MailMerge1"] stories ["s0 header1.xml ref Loop own", "s0 header1.xml anchor Loop own", "s1 header1-merge-1.xml ref MailMerge1 own", "s1 header1-merge-1.xml anchor MailMerge1 own", "s2 header1.xml ref Loop other", "s2 header1.xml anchor Loop other"] evaluations ["REF Loop \\h => Resolved(\"one\")", "REF MailMerge1 \\h => Resolved(\"two\")"] parts ["header1-merge-1.xml [TITLE |1|ref|jump] docPr [] ids [] marks []", "header1.xml [TITLE |1|ref|jump] docPr [] ids [] marks []"] body-ids [] calls []
+A12 header table cell formatter: rendered 4 marks ["Title", "Loop", "MailMerge1"] stories ["s0 header1.xml ref Loop own", "s0 header1.xml anchor Loop own", "s1 header1-merge-1.xml ref MailMerge1 own", "s1 header1-merge-1.xml anchor MailMerge1 own", "s2 header1.xml ref Loop other", "s2 header1.xml anchor Loop other"] evaluations ["REF Loop \\h => Resolved(\"one\")", "REF MailMerge1 \\h => Resolved(\"two\")"] parts ["header1-merge-1.xml [TITLE |1|ref|jump] docPr [] ids [] marks []", "header1.xml [TITLE |1|ref|jump] docPr [] ids [] marks []"] body-ids [] calls ["Body:/word/document.xml item #0", "Body:/word/document.xml item #1", "TableCell:/word/header1.xml title #2", "TableCell:/word/header1.xml title #3"]
+A12 footer table cell v1: rendered 4 marks ["Title", "Loop", "MailMerge1"] stories ["s0 footer1.xml ref Loop own", "s0 footer1.xml anchor Loop own", "s1 footer1-merge-1.xml ref MailMerge1 own", "s1 footer1-merge-1.xml anchor MailMerge1 own", "s2 footer1.xml ref Loop other", "s2 footer1.xml anchor Loop other"] evaluations ["REF Loop \\h => Resolved(\"one\")", "REF MailMerge1 \\h => Resolved(\"two\")"] parts ["footer1-merge-1.xml [TITLE |1|ref|jump] docPr [] ids [] marks []", "footer1.xml [TITLE |1|ref|jump] docPr [] ids [] marks []", "header1.xml [hdr] docPr [] ids [] marks []"] body-ids [] calls []
+A12 footer table cell formatter: rendered 4 marks ["Title", "Loop", "MailMerge1"] stories ["s0 footer1.xml ref Loop own", "s0 footer1.xml anchor Loop own", "s1 footer1-merge-1.xml ref MailMerge1 own", "s1 footer1-merge-1.xml anchor MailMerge1 own", "s2 footer1.xml ref Loop other", "s2 footer1.xml anchor Loop other"] evaluations ["REF Loop \\h => Resolved(\"one\")", "REF MailMerge1 \\h => Resolved(\"two\")"] parts ["footer1-merge-1.xml [TITLE |1|ref|jump] docPr [] ids [] marks []", "footer1.xml [TITLE |1|ref|jump] docPr [] ids [] marks []", "header1.xml [hdr] docPr [] ids [] marks []"] body-ids [] calls ["Body:/word/document.xml item #0", "Body:/word/document.xml item #1", "TableCell:/word/footer1.xml title #2", "TableCell:/word/footer1.xml title #3"]
+A12 header block control v1: rendered 4 marks ["Title", "Loop", "MailMerge1"] stories ["s0 header1.xml ref Loop own", "s0 header1.xml anchor Loop own", "s1 header1-merge-1.xml ref MailMerge1 own", "s1 header1-merge-1.xml anchor MailMerge1 own", "s2 header1.xml ref Loop other", "s2 header1.xml anchor Loop other"] evaluations ["REF Loop \\h => Resolved(\"one\")", "REF MailMerge1 \\h => Resolved(\"two\")"] parts ["header1-merge-1.xml [TITLE |1|ref|jump] docPr [] ids [\"1\"] marks []", "header1.xml [TITLE |1|ref|jump] docPr [] ids [\"9\"] marks []"] body-ids [] calls []
+A12 header block control formatter: rendered 4 marks ["Title", "Loop", "MailMerge1"] stories ["s0 header1.xml ref Loop own", "s0 header1.xml anchor Loop own", "s1 header1-merge-1.xml ref MailMerge1 own", "s1 header1-merge-1.xml anchor MailMerge1 own", "s2 header1.xml ref Loop other", "s2 header1.xml anchor Loop other"] evaluations ["REF Loop \\h => Resolved(\"one\")", "REF MailMerge1 \\h => Resolved(\"two\")"] parts ["header1-merge-1.xml [TITLE |1|ref|jump] docPr [] ids [\"1\"] marks []", "header1.xml [TITLE |1|ref|jump] docPr [] ids [\"9\"] marks []"] body-ids [] calls ["Body:/word/document.xml item #0", "Body:/word/document.xml item #1", "Header:/word/header1.xml title #2", "Header:/word/header1.xml title #3"]
 A12 control table cell without a field v1: rendered 4 marks ["Title", "Loop", "MailMerge1"] stories ["s0 header1.xml ref Loop own", "s0 header1.xml anchor Loop own", "s1 header1-merge-1.xml ref MailMerge1 own", "s1 header1-merge-1.xml anchor MailMerge1 own", "s2 header1.xml ref Loop other", "s2 header1.xml anchor Loop other"] evaluations ["REF Loop \\h => Resolved(\"one\")", "REF MailMerge1 \\h => Resolved(\"two\")"] parts ["header1-merge-1.xml [TITLE |ref|jump] docPr [] ids [] marks []", "header1.xml [TITLE |ref|jump] docPr [] ids [] marks []"] body-ids [] calls []
 A12 control table cell without a field formatter: rendered 4 marks ["Title", "Loop", "MailMerge1"] stories ["s0 header1.xml ref Loop own", "s0 header1.xml anchor Loop own", "s1 header1-merge-1.xml ref MailMerge1 own", "s1 header1-merge-1.xml anchor MailMerge1 own", "s2 header1.xml ref Loop other", "s2 header1.xml anchor Loop other"] evaluations ["REF Loop \\h => Resolved(\"one\")", "REF MailMerge1 \\h => Resolved(\"two\")"] parts ["header1-merge-1.xml [TITLE |ref|jump] docPr [] ids [] marks []", "header1.xml [TITLE |ref|jump] docPr [] ids [] marks []"] body-ids [] calls ["Body:/word/document.xml item #0", "Body:/word/document.xml item #1", "TableCell:/word/header1.xml title #2", "TableCell:/word/header1.xml title #3"]
 A12 scalar beside a text box field v1: rendered 4 marks ["Title", "Loop", "MailMerge1"] stories ["s0 header1.xml ref Loop own", "s0 header1.xml anchor Loop own", "s1 header1-merge-1.xml ref MailMerge1 own", "s1 header1-merge-1.xml anchor MailMerge1 own", "s2 header1.xml ref Loop other", "s2 header1.xml anchor Loop other"] evaluations ["REF Loop \\h => Resolved(\"one\")", "REF MailMerge1 \\h => Resolved(\"two\")"] parts ["header1-merge-1.xml [TITLE |1|ref|jump] docPr [\"72\"] ids [] marks []", "header1.xml [TITLE |1|ref|jump] docPr [\"71\"] ids [] marks []"] body-ids [] calls []
 A12 scalar beside a text box field formatter: rendered 4 marks ["Title", "Loop", "MailMerge1"] stories ["s0 header1.xml ref Loop own", "s0 header1.xml anchor Loop own", "s1 header1-merge-1.xml ref MailMerge1 own", "s1 header1-merge-1.xml anchor MailMerge1 own", "s2 header1.xml ref Loop other", "s2 header1.xml anchor Loop other"] evaluations ["REF Loop \\h => Resolved(\"one\")", "REF MailMerge1 \\h => Resolved(\"two\")"] parts ["header1-merge-1.xml [TITLE |1|ref|jump] docPr [\"72\"] ids [] marks []", "header1.xml [TITLE |1|ref|jump] docPr [\"71\"] ids [] marks []"] body-ids [] calls ["Body:/word/document.xml item #0", "Body:/word/document.xml item #1", "Header:/word/header1.xml title #2", "Header:/word/header1.xml title #3"]
 A12 text box scalar beside a field v1: rendered 4 marks ["Title", "Loop", "MailMerge1"] stories ["s0 header1.xml ref Loop own", "s0 header1.xml anchor Loop own", "s1 header1-merge-1.xml ref MailMerge1 own", "s1 header1-merge-1.xml anchor MailMerge1 own", "s2 header1.xml ref Loop other", "s2 header1.xml anchor Loop other"] evaluations ["REF Loop \\h => Resolved(\"one\")", "REF MailMerge1 \\h => Resolved(\"two\")"] parts ["header1-merge-1.xml [1|TITLE |ref|jump] docPr [\"72\"] ids [] marks []", "header1.xml [1|TITLE |ref|jump] docPr [\"71\"] ids [] marks []"] body-ids [] calls []
 A12 text box scalar beside a field formatter: rendered 4 marks ["Title", "Loop", "MailMerge1"] stories ["s0 header1.xml ref Loop own", "s0 header1.xml anchor Loop own", "s1 header1-merge-1.xml ref MailMerge1 own", "s1 header1-merge-1.xml anchor MailMerge1 own", "s2 header1.xml ref Loop other", "s2 header1.xml anchor Loop other"] evaluations ["REF Loop \\h => Resolved(\"one\")", "REF MailMerge1 \\h => Resolved(\"two\")"] parts ["header1-merge-1.xml [1|TITLE |ref|jump] docPr [\"72\"] ids [] marks []", "header1.xml [1|TITLE |ref|jump] docPr [\"71\"] ids [] marks []"] body-ids [] calls ["Body:/word/document.xml item #0", "Body:/word/document.xml item #1", "TextBox:/word/header1.xml title #2", "TextBox:/word/header1.xml title #3"]
-A12 scalar beside a field in a text box v1: error Other("invalid template: a copied header or footer paragraph holds a scalar beside a field") unchanged true calls []
+A12 scalar beside a field in a text box v1: rendered 4 marks ["Title", "Loop", "MailMerge1"] stories ["s0 header1.xml ref Loop own", "s0 header1.xml anchor Loop own", "s1 header1-merge-1.xml ref MailMerge1 own", "s1 header1-merge-1.xml anchor MailMerge1 own", "s2 header1.xml ref Loop other", "s2 header1.xml anchor Loop other"] evaluations ["REF Loop \\h => Resolved(\"one\")", "REF MailMerge1 \\h => Resolved(\"two\")"] parts ["header1-merge-1.xml [hdr|TITLE |1|ref|jump] docPr [\"72\"] ids [] marks []", "header1.xml [hdr|TITLE |1|ref|jump] docPr [\"71\"] ids [] marks []"] body-ids [] calls []
 A13 X4 footer: rendered 2 marks ["Title", "Loop", "MailMerge1"] stories ["s0 footer1.xml ref Loop own", "s0 footer1.xml anchor Loop own", "s1 footer1-merge-1.xml ref MailMerge1 own", "s1 footer1-merge-1.xml anchor MailMerge1 own", "s2 footer1.xml ref Loop other", "s2 footer1.xml anchor Loop other"] evaluations ["REF Loop \\h => Resolved(\"one\")", "REF MailMerge1 \\h => Resolved(\"two\")"] parts ["footer1-merge-1.xml [ref|jump] docPr [] ids [] marks []", "footer1.xml [ref|jump] docPr [] ids [] marks []", "header1.xml [hdr] docPr [] ids [] marks []"] body-ids [] calls []
 A13 X5 first and default: rendered 2 marks ["Title", "Loop", "MailMerge1"] stories ["s0 header1.xml ref Loop own", "s0 header1.xml anchor Loop own", "s0 headerFirst1.xml ref Loop own", "s0 headerFirst1.xml anchor Loop own", "s1 header1-merge-1.xml ref MailMerge1 own", "s1 header1-merge-1.xml anchor MailMerge1 own", "s1 headerFirst1-merge-1.xml ref MailMerge1 own", "s1 headerFirst1-merge-1.xml anchor MailMerge1 own", "s2 header1.xml ref Loop other", "s2 header1.xml anchor Loop other", "s2 headerFirst1.xml ref Loop other", "s2 headerFirst1.xml anchor Loop other"] evaluations ["REF Loop \\h => Resolved(\"one\")", "REF Loop \\h => Resolved(\"one\")", "REF MailMerge1 \\h => Resolved(\"two\")", "REF MailMerge1 \\h => Resolved(\"two\")"] parts ["header1-merge-1.xml [ref|jump] docPr [] ids [] marks []", "header1.xml [ref|jump] docPr [] ids [] marks []", "headerFirst1-merge-1.xml [ref|jump] docPr [] ids [] marks []", "headerFirst1.xml [ref|jump] docPr [] ids [] marks []"] body-ids [] calls []
 A14 X6 even setting off: rendered 2 marks ["Title", "Loop", "MailMerge1"] stories ["s0 header1.xml ref Loop own", "s0 header1.xml anchor Loop own", "s0 headerFirst1.xml ref Loop own", "s0 headerFirst1.xml anchor Loop own", "s1 header1-merge-1.xml ref MailMerge1 own", "s1 header1-merge-1.xml anchor MailMerge1 own", "s1 headerFirst1-merge-1.xml ref MailMerge1 own", "s1 headerFirst1-merge-1.xml anchor MailMerge1 own", "s2 header1.xml ref Loop other", "s2 header1.xml anchor Loop other", "s2 headerFirst1.xml ref Loop other", "s2 headerFirst1.xml anchor Loop other"] evaluations ["REF Loop \\h => Resolved(\"one\")", "REF Loop \\h => Resolved(\"one\")", "REF MailMerge1 \\h => Resolved(\"two\")", "REF MailMerge1 \\h => Resolved(\"two\")"] parts ["header1-merge-1.xml [ref|jump] docPr [] ids [] marks []", "header1.xml [ref|jump] docPr [] ids [] marks []", "headerFirst1-merge-1.xml [ref|jump] docPr [] ids [] marks []", "headerFirst1.xml [ref|jump] docPr [] ids [] marks []"] body-ids [] calls []
 A14 X7 even setting on: rendered 2 marks ["Title", "Loop", "MailMerge1"] stories ["s0 header1.xml ref Loop own", "s0 header1.xml anchor Loop own", "s0 headerFirst1.xml ref Loop own", "s0 headerFirst1.xml anchor Loop own", "s1 header1-merge-1.xml ref MailMerge1 own", "s1 header1-merge-1.xml anchor MailMerge1 own", "s1 headerFirst1-merge-1.xml ref MailMerge1 own", "s1 headerFirst1-merge-1.xml anchor MailMerge1 own", "s2 header1.xml ref Loop other", "s2 header1.xml anchor Loop other", "s2 headerFirst1.xml ref Loop other", "s2 headerFirst1.xml anchor Loop other"] evaluations ["REF Loop \\h => Resolved(\"one\")", "REF Loop \\h => Resolved(\"one\")", "REF MailMerge1 \\h => Resolved(\"two\")", "REF MailMerge1 \\h => Resolved(\"two\")"] parts ["header1-merge-1.xml [ref|jump] docPr [] ids [] marks []", "header1.xml [ref|jump] docPr [] ids [] marks []", "headerFirst1-merge-1.xml [ref|jump] docPr [] ids [] marks []", "headerFirst1.xml [ref|jump] docPr [] ids [] marks []"] body-ids [] calls []
 A15 X9 row range: rendered 2 marks ["Row", "MailMerge1"] stories [] evaluations [] parts ["header1.xml [hdr] docPr [] ids [] marks []"] body-ids ["1", "2"] calls []
 A16 X10 two ranges: rendered 4 marks ["A", "MailMerge1", "B", "MailMerge2"] stories [] evaluations [] parts ["header1.xml [hdr] docPr [] ids [] marks []"] body-ids [] calls []
-A19 S1 twin headers run 0: ["s0 default header1.xml", "s0 first headerFirst1.xml", "s1 default header1.xml", "s1 first headerFirst1.xml", "s2 default header1.xml", "s2 first headerFirst1.xml"] package f7603707
-A19 S1 twin headers run 1: ["s0 default header1.xml", "s0 first headerFirst1.xml", "s1 default header1.xml", "s1 first headerFirst1.xml", "s2 default header1.xml", "s2 first headerFirst1.xml"] package f7603707
-A19 S1 twin headers run 2: ["s0 default header1.xml", "s0 first headerFirst1.xml", "s1 default header1.xml", "s1 first headerFirst1.xml", "s2 default header1.xml", "s2 first headerFirst1.xml"] package f7603707
-A19 S1 twin headers run 3: ["s0 default header1.xml", "s0 first headerFirst1.xml", "s1 default header1.xml", "s1 first headerFirst1.xml", "s2 default header1.xml", "s2 first headerFirst1.xml"] package f7603707
+A19 S1 twin headers run 0: ["s0 default header1.xml", "s0 first headerFirst1.xml", "s1 default header1.xml", "s1 first headerFirst1.xml", "s2 default header1.xml", "s2 first headerFirst1.xml"] package a0621316
+A19 S1 twin headers run 1: ["s0 default header1.xml", "s0 first headerFirst1.xml", "s1 default header1.xml", "s1 first headerFirst1.xml", "s2 default header1.xml", "s2 first headerFirst1.xml"] package a0621316
+A19 S1 twin headers run 2: ["s0 default header1.xml", "s0 first headerFirst1.xml", "s1 default header1.xml", "s1 first headerFirst1.xml", "s2 default header1.xml", "s2 first headerFirst1.xml"] package a0621316
+A19 S1 twin headers run 3: ["s0 default header1.xml", "s0 first headerFirst1.xml", "s1 default header1.xml", "s1 first headerFirst1.xml", "s2 default header1.xml", "s2 first headerFirst1.xml"] package a0621316
 A20 S2 header reference to an outside note: rendered 2 marks [] stories ["s0 header1.xml ref NoteMark dangling", "s0 header1.xml anchor NoteMark dangling", "s1 header1.xml ref NoteMark dangling", "s1 header1.xml anchor NoteMark dangling", "s2 header1.xml ref NoteMark dangling", "s2 header1.xml anchor NoteMark dangling"] evaluations ["REF NoteMark \\h => Resolved(\"note text\")"] parts ["header1.xml [HDRSEED|ref|jump] docPr [] ids [] marks []"] body-ids [] calls []"#
     );
 
@@ -46683,7 +48839,7 @@ fn mail_merge_and_source_parts_declare_only_namespaces_their_position_lacks() {
     let expected = r####"LEG M1-merge-external | ok () | reopens
   PART /[Content_Types].xml 1355 44dd32c2 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/document.xml.rels 717 90a5dcf8 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/settings.xml.rels 479 f075b44d redundant=0 [] unresolved=[] keep=[] foreign=0
@@ -46699,7 +48855,7 @@ LEG M2-merge-embedded-full | ok () | reopens
   PART /customXml/_rels/item1.xml.rels 299 03a0169e redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/item1.xml 252 b9e277e7 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/itemProps1.xml 247 49edf0bc redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/document.xml.rels 860 1f30ba5b redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/settings.xml.rels 301 33f90cc7 redundant=0 [] unresolved=[] keep=[] foreign=0
@@ -46712,7 +48868,7 @@ LEG M2-merge-embedded-full | ok () | reopens
 LEG M3-merge-second-call | ok () | reopens
   PART /[Content_Types].xml 1355 44dd32c2 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/document.xml.rels 717 90a5dcf8 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/settings.xml.rels 479 f075b44d redundant=0 [] unresolved=[] keep=[] foreign=0
@@ -46725,7 +48881,7 @@ LEG M3-merge-second-call | ok () | reopens
 LEG M4-merge-settings-ns0 | ok () | reopens
   PART /[Content_Types].xml 1355 44dd32c2 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/document.xml.rels 717 90a5dcf8 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/settings.xml.rels 479 f075b44d redundant=0 [] unresolved=[] keep=[] foreign=0
@@ -46738,7 +48894,7 @@ LEG M4-merge-settings-ns0 | ok () | reopens
 LEG M5-merge-existing-odso-w | ok () | reopens
   PART /[Content_Types].xml 1355 44dd32c2 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/document.xml.rels 717 90a5dcf8 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/settings.xml.rels 479 f075b44d redundant=0 [] unresolved=[] keep=[] foreign=0
@@ -46751,7 +48907,7 @@ LEG M5-merge-existing-odso-w | ok () | reopens
 LEG M5-merge-existing-odso-ns0 | ok () | reopens
   PART /[Content_Types].xml 1355 44dd32c2 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/document.xml.rels 717 90a5dcf8 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/settings.xml.rels 479 f075b44d redundant=0 [] unresolved=[] keep=[] foreign=0
@@ -46764,7 +48920,7 @@ LEG M5-merge-existing-odso-ns0 | ok () | reopens
 LEG M7-merge-existing-odso-binds-r | ok () | reopens
   PART /[Content_Types].xml 1355 44dd32c2 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/document.xml.rels 717 90a5dcf8 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/settings.xml.rels 479 f075b44d redundant=0 [] unresolved=[] keep=[] foreign=0
@@ -46777,7 +48933,7 @@ LEG M7-merge-existing-odso-binds-r | ok () | reopens
 LEG M6-merge-remove | ok true | reopens
   PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/document.xml.rels 717 90a5dcf8 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/settings.xml.rels 157 f2fd5dfb redundant=0 [] unresolved=[] keep=[] foreign=0
@@ -46792,7 +48948,7 @@ LEG S1-sources-add | ok () | reopens
   PART /customXml/_rels/item1.xml.rels 299 03a0169e redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/item1.xml 808 128d8e8c redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/itemProps1.xml 179 d2721027 redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/document.xml.rels 860 1f30ba5b redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/document.xml 564 aa2cc3b6 redundant=0 [] unresolved=[] keep=[] foreign=0
@@ -46806,7 +48962,7 @@ LEG S2-sources-add-ns0 | ok () | reopens
   PART /customXml/_rels/item1.xml.rels 299 03a0169e redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/item1.xml 1001 f39970d7 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/itemProps1.xml 179 d2721027 redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/document.xml.rels 860 1f30ba5b redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/document.xml 564 aa2cc3b6 redundant=0 [] unresolved=[] keep=[] foreign=0
@@ -46820,7 +48976,7 @@ LEG S3-sources-replace | ok () | reopens
   PART /customXml/_rels/item1.xml.rels 299 03a0169e redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/item1.xml 647 60e8f556 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/itemProps1.xml 179 d2721027 redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/document.xml.rels 860 1f30ba5b redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/document.xml 564 aa2cc3b6 redundant=0 [] unresolved=[] keep=[] foreign=0
@@ -46834,7 +48990,7 @@ LEG S4-sources-replace-ns0 | ok () | reopens
   PART /customXml/_rels/item1.xml.rels 299 03a0169e redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/item1.xml 1174 a8cff055 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/itemProps1.xml 179 d2721027 redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/document.xml.rels 860 1f30ba5b redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/document.xml 564 aa2cc3b6 redundant=0 [] unresolved=[] keep=[] foreign=0
@@ -46848,7 +49004,7 @@ LEG S5-sources-remove | ok () | reopens
   PART /customXml/_rels/item1.xml.rels 299 03a0169e redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/item1.xml 454 40a1584d redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/itemProps1.xml 179 d2721027 redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/document.xml.rels 860 1f30ba5b redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/document.xml 564 aa2cc3b6 redundant=0 [] unresolved=[] keep=[] foreign=0
@@ -46862,7 +49018,7 @@ LEG O1-bibliography-options | ok () | reopens
   PART /customXml/_rels/item1.xml.rels 299 03a0169e redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/item1.xml 165 9b2445ce redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/itemProps1.xml 179 d2721027 redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/document.xml.rels 860 1f30ba5b redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/document.xml 564 aa2cc3b6 redundant=0 [] unresolved=[] keep=[] foreign=0
@@ -46873,7 +49029,7 @@ LEG O1-bibliography-options | ok () | reopens
 LEG O2-settings-variables-and-toggles | ok () | reopens
   PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/document.xml.rels 717 90a5dcf8 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/document.xml 564 aa2cc3b6 redundant=0 [] unresolved=[] keep=[] foreign=0
@@ -46884,7 +49040,7 @@ LEG O2-settings-variables-and-toggles | ok () | reopens
 LEG O3-settings-ns0-variables | ok () | reopens
   PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/document.xml.rels 717 90a5dcf8 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/document.xml 564 aa2cc3b6 redundant=0 [] unresolved=[] keep=[] foreign=0
@@ -46898,7 +49054,7 @@ LEG O4-custom-xml-store | ok "{00000000-0000-4000-8000-000000000000}" | reopens
   PART /customXml/_rels/item1.xml.rels 299 03a0169e redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/item1.xml 47 655360e5 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/itemProps1.xml 228 162c29ed redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/document.xml.rels 860 1f30ba5b redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/document.xml 564 aa2cc3b6 redundant=0 [] unresolved=[] keep=[] foreign=0
@@ -46912,7 +49068,7 @@ LEG BS0-bom-read | ok 1 | reopens
   PART /customXml/_rels/item1.xml.rels 299 03a0169e redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/item1.xml 519 13bdb425 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/itemProps1.xml 179 d2721027 redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/document.xml.rels 860 1f30ba5b redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/document.xml 564 aa2cc3b6 redundant=0 [] unresolved=[] keep=[] foreign=0
@@ -46926,7 +49082,7 @@ LEG BS1-bom-add-b | ok () | reopens
   PART /customXml/_rels/item1.xml.rels 299 03a0169e redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/item1.xml 873 f2539bfc redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/itemProps1.xml 179 d2721027 redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/document.xml.rels 860 1f30ba5b redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/document.xml 564 aa2cc3b6 redundant=0 [] unresolved=[] keep=[] foreign=0
@@ -46940,7 +49096,7 @@ LEG BS2-bom-add-ns0 | ok () | reopens
   PART /customXml/_rels/item1.xml.rels 299 03a0169e redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/item1.xml 1004 5ca265eb redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/itemProps1.xml 179 d2721027 redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/document.xml.rels 860 1f30ba5b redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/document.xml 564 aa2cc3b6 redundant=0 [] unresolved=[] keep=[] foreign=0
@@ -46954,7 +49110,7 @@ LEG BS3-bom-replace-ns0 | ok () | reopens
   PART /customXml/_rels/item1.xml.rels 299 03a0169e redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/item1.xml 867 81197881 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/itemProps1.xml 179 d2721027 redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/document.xml.rels 860 1f30ba5b redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/document.xml 564 aa2cc3b6 redundant=0 [] unresolved=[] keep=[] foreign=0
@@ -46968,7 +49124,7 @@ LEG BS4-bom-replace-b | ok () | reopens
   PART /customXml/_rels/item1.xml.rels 299 03a0169e redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/item1.xml 598 dcee8624 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/itemProps1.xml 179 d2721027 redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/document.xml.rels 860 1f30ba5b redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/document.xml 564 aa2cc3b6 redundant=0 [] unresolved=[] keep=[] foreign=0
@@ -46982,7 +49138,7 @@ LEG BS5-replace-b-no-mark | ok () | reopens
   PART /customXml/_rels/item1.xml.rels 299 03a0169e redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/item1.xml 595 473d2b21 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/itemProps1.xml 179 d2721027 redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/document.xml.rels 860 1f30ba5b redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/document.xml 564 aa2cc3b6 redundant=0 [] unresolved=[] keep=[] foreign=0
@@ -46996,7 +49152,7 @@ LEG BS6-bom-remove | ok () | reopens
   PART /customXml/_rels/item1.xml.rels 299 03a0169e redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/item1.xml 207 b257a48d redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/itemProps1.xml 179 d2721027 redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/document.xml.rels 860 1f30ba5b redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/document.xml 564 aa2cc3b6 redundant=0 [] unresolved=[] keep=[] foreign=0
@@ -47010,7 +49166,7 @@ LEG BS7-bom-options | ok () | reopens
   PART /customXml/_rels/item1.xml.rels 299 03a0169e redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/item1.xml 503 0653ef14 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/itemProps1.xml 179 d2721027 redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/document.xml.rels 860 1f30ba5b redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/document.xml 564 aa2cc3b6 redundant=0 [] unresolved=[] keep=[] foreign=0
@@ -47024,7 +49180,7 @@ LEG FB1-foreign-b-root-add | ok () | reopens
   PART /customXml/_rels/item1.xml.rels 299 03a0169e redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/item1.xml 1025 86e00428 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/itemProps1.xml 179 d2721027 redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/document.xml.rels 860 1f30ba5b redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/document.xml 564 aa2cc3b6 redundant=0 [] unresolved=[] keep=[] foreign=0
@@ -47038,7 +49194,7 @@ LEG FB2-foreign-b-root-replace | ok () | reopens
   PART /customXml/_rels/item1.xml.rels 299 03a0169e redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/item1.xml 888 19b7ac86 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/itemProps1.xml 179 d2721027 redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/document.xml.rels 860 1f30ba5b redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/document.xml 564 aa2cc3b6 redundant=0 [] unresolved=[] keep=[] foreign=0
@@ -47052,7 +49208,7 @@ LEG FB3-foreign-b-source-replace | ok () | reopens
   PART /customXml/_rels/item1.xml.rels 299 03a0169e redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/item1.xml 888 4e33b13c redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/itemProps1.xml 179 d2721027 redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/document.xml.rels 860 1f30ba5b redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/document.xml 564 aa2cc3b6 redundant=0 [] unresolved=[] keep=[] foreign=0
@@ -47066,7 +49222,7 @@ LEG DB1-default-namespace-add | ok () | reopens
   PART /customXml/_rels/item1.xml.rels 299 03a0169e redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/item1.xml 893 9050b976 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/itemProps1.xml 179 d2721027 redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/document.xml.rels 860 1f30ba5b redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/document.xml 564 aa2cc3b6 redundant=0 [] unresolved=[] keep=[] foreign=0
@@ -47080,7 +49236,7 @@ LEG DB2-default-namespace-replace | ok () | reopens
   PART /customXml/_rels/item1.xml.rels 299 03a0169e redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/item1.xml 788 47b6bca5 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/itemProps1.xml 179 d2721027 redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/document.xml.rels 860 1f30ba5b redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/document.xml 564 aa2cc3b6 redundant=0 [] unresolved=[] keep=[] foreign=0
@@ -47091,7 +49247,7 @@ LEG DB2-default-namespace-replace | ok () | reopens
 LEG FR1-foreign-r-root | ok () | reopens
   PART /[Content_Types].xml 1355 44dd32c2 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/document.xml.rels 717 90a5dcf8 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/settings.xml.rels 479 f075b44d redundant=0 [] unresolved=[] keep=[] foreign=0
@@ -47104,7 +49260,7 @@ LEG FR1-foreign-r-root | ok () | reopens
 LEG FW1-foreign-w-root | err OXML parsing error: invalid value: settings binds the reserved w prefix to a foreign namespace | reopens
   PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/document.xml.rels 717 90a5dcf8 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/document.xml 564 aa2cc3b6 redundant=0 [] unresolved=[] keep=[] foreign=0
@@ -47115,7 +49271,7 @@ LEG FW1-foreign-w-root | err OXML parsing error: invalid value: settings binds t
 LEG FW2-foreign-w-mailmerge-residual | ok () | reopens
   PART /[Content_Types].xml 1355 44dd32c2 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/document.xml.rels 717 90a5dcf8 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/settings.xml.rels 479 f075b44d redundant=0 [] unresolved=[] keep=[] foreign=0
@@ -47128,7 +49284,7 @@ LEG FW2-foreign-w-mailmerge-residual | ok () | reopens
 LEG FW3-foreign-w-r-odso | ok () | reopens
   PART /[Content_Types].xml 1355 44dd32c2 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/document.xml.rels 717 90a5dcf8 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/settings.xml.rels 479 f075b44d redundant=0 [] unresolved=[] keep=[] foreign=0
@@ -47141,7 +49297,7 @@ LEG FW3-foreign-w-r-odso | ok () | reopens
 LEG FV2-foreign-w-mailmerge-full-residual | ok () | reopens
   PART /[Content_Types].xml 1355 44dd32c2 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/document.xml.rels 717 90a5dcf8 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/settings.xml.rels 479 f075b44d redundant=0 [] unresolved=[] keep=[] foreign=0
@@ -47154,7 +49310,7 @@ LEG FV2-foreign-w-mailmerge-full-residual | ok () | reopens
 LEG BM1-bom-settings-w | ok () | reopens
   PART /[Content_Types].xml 1355 44dd32c2 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/document.xml.rels 717 90a5dcf8 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/settings.xml.rels 479 f075b44d redundant=0 [] unresolved=[] keep=[] foreign=0
@@ -47167,7 +49323,7 @@ LEG BM1-bom-settings-w | ok () | reopens
 LEG BM2-bom-settings-ns0 | ok () | reopens
   PART /[Content_Types].xml 1355 44dd32c2 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/document.xml.rels 717 90a5dcf8 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/settings.xml.rels 479 f075b44d redundant=0 [] unresolved=[] keep=[] foreign=0
@@ -47180,7 +49336,7 @@ LEG BM2-bom-settings-ns0 | ok () | reopens
 LEG BM3-bom-settings-odso | ok () | reopens
   PART /[Content_Types].xml 1355 44dd32c2 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/document.xml.rels 717 90a5dcf8 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/settings.xml.rels 479 f075b44d redundant=0 [] unresolved=[] keep=[] foreign=0
@@ -47193,7 +49349,7 @@ LEG BM3-bom-settings-odso | ok () | reopens
 LEG BM4-bom-settings-odso-binds-r | ok () | reopens
   PART /[Content_Types].xml 1355 44dd32c2 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/document.xml.rels 717 90a5dcf8 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/settings.xml.rels 479 f075b44d redundant=0 [] unresolved=[] keep=[] foreign=0
@@ -47209,7 +49365,7 @@ LEG MM1-mail-merge-output | ok | reopens
   PART /customXml/_rels/item1.xml.rels 299 03a0169e redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/item1.xml 252 b9e277e7 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/itemProps1.xml 247 49edf0bc redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/document.xml.rels 860 1f30ba5b redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/settings.xml.rels 301 33f90cc7 redundant=0 [] unresolved=[] keep=[] foreign=0
@@ -47659,7 +49815,7 @@ fn issue432_replacement_skips_chart_cache_and_workbook() {
     original.add_paragraph("North");
     let data = rdocx::ChartData {
         categories: vec!["North".into(), "South".into()],
-        series: vec![("Sales".into(), vec![1.0, 2.0])],
+        series: vec![rdocx::ChartSeries::new("Sales", vec![1.0, 2.0])],
         ..Default::default()
     };
     original
@@ -50389,6 +52545,7 @@ fn issue432_hyperlink_publication_uses_typed_sources_and_style_ids() {
     paragraph
         .add_internal_hyperlink("internal", "target", None)
         .bold(true);
+    drop(paragraph);
     let body = doc.part_xml("word/document.xml").unwrap();
     assert_eq!(body.matches("<w:rStyle w:val=\"Hyperlink\"").count(), 2);
     assert!(body.contains("123456"));
@@ -50814,11 +52971,11 @@ fn issue435_bookmarks_sharing_an_id_open_and_render() {
     assert!(!document.to_pdf_deterministic().unwrap().is_empty());
     let report = rdocx::validate_document_bytes(&bytes).unwrap();
     assert!(
-        report.is_valid(),
-        "ordinary repeated bookmarks are not errors: {report:?}"
+        !report.is_valid(),
+        "duplicate bookmark ids must fail validate while open/render stays lenient: {report:?}"
     );
     assert!(report.findings.iter().any(|finding| finding.severity
-        == rdocx::ValidationSeverity::Warning
+        == rdocx::ValidationSeverity::Error
         && finding.message.contains("bookmark id 2")));
 }
 
@@ -51091,11 +53248,12 @@ fn issue435_body_and_header_bookmark_repeats_open_render_and_keep_allocation() {
     let mut opened = Document::from_bytes(bytes.get_ref()).unwrap();
     assert!(opened.text().contains("body"));
     assert!(!opened.to_pdf_deterministic().unwrap().is_empty());
-    assert!(
-        rdocx::validate_document_bytes(bytes.get_ref())
-            .unwrap()
-            .is_valid()
-    );
+    let report = rdocx::validate_document_bytes(bytes.get_ref()).unwrap();
+    assert!(!report.is_valid(), "{report:?}");
+    assert!(report.findings.iter().any(|finding| {
+        finding.severity == rdocx::ValidationSeverity::Error
+            && finding.message.contains("bookmark id 2")
+    }));
     let range = rdocx::RunRange {
         start: rdocx::RunPosition {
             body_index: 0,
@@ -51322,7 +53480,12 @@ fn issue435_review_d4_clone_refuses_ambiguous_imported_repeat_before_publication
     let saved = document.to_bytes().unwrap();
     let reopened = Document::from_bytes(&saved).unwrap();
     assert_eq!(reopened.text().matches("destination").count(), 2);
-    assert!(rdocx::validate_document_bytes(&saved).unwrap().is_valid());
+    let report = rdocx::validate_document_bytes(&saved).unwrap();
+    assert!(!report.is_valid(), "{report:?}");
+    assert!(report.findings.iter().all(|finding| {
+        finding.severity != rdocx::ValidationSeverity::Error
+            || finding.message.contains("bookmark id")
+    }));
 }
 
 #[test]
@@ -56860,4 +59023,3126 @@ fn f408_checked_section_setter_refuses_opaque_only_publication_without_undoing_a
     );
     let reopened = Document::from_bytes(&baseline).unwrap();
     assert!(reopened.section(0).unwrap().page_size().is_none());
+}
+
+#[test]
+fn rich_header_and_footer_paragraphs_round_trip_and_render() {
+    use rdocx::{Alignment, BorderStyle, HeaderFooterBuilder};
+
+    let mut doc = Document::new();
+    doc.add_paragraph("Page one body content");
+
+    let mut hdr = HeaderFooterBuilder::new();
+    let mut hp = hdr.add_paragraph("");
+    hp.set_alignment(Alignment::Right);
+    hp.add_run("Acme Corp").bold(true).color("1B365D");
+    hp.add_run(" | Confidential").italic(true);
+    hp.set_border_bottom(BorderStyle::Single, 4, "CCCCCC");
+    drop(hp);
+    doc.set_header_paragraphs(hdr).unwrap();
+
+    let mut ftr = HeaderFooterBuilder::new();
+    let mut fp = ftr.add_paragraph("");
+    fp.add_run("Page ");
+    fp.add_field_char_begin();
+    fp.add_field_instr(" PAGE ").unwrap();
+    fp.add_field_char_separate();
+    fp.add_run("1");
+    fp.add_field_char_end();
+    drop(fp);
+    doc.set_first_page_footer_paragraphs(ftr).unwrap();
+
+    let saved = doc.to_bytes().unwrap();
+    let reopened = Document::from_bytes(&saved).unwrap();
+    let header_text = reopened.header_text().unwrap_or_default();
+    assert!(
+        header_text.contains("Acme Corp"),
+        "header_text={header_text:?}"
+    );
+    assert!(
+        header_text.contains("Confidential"),
+        "header_text={header_text:?}"
+    );
+    let pkg = OpcPackage::from_reader(std::io::Cursor::new(&saved)).unwrap();
+    let doc_xml = std::str::from_utf8(pkg.get_part("/word/document.xml").unwrap()).unwrap();
+    assert!(doc_xml.contains("<w:titlePg"), "{doc_xml}");
+    let footer_part = pkg
+        .parts
+        .keys()
+        .find(|name| name.starts_with("/word/footer") && name.ends_with(".xml"))
+        .expect("first-page footer part written")
+        .to_owned();
+    let footer_xml = std::str::from_utf8(pkg.get_part(&footer_part).unwrap()).unwrap();
+    assert!(footer_xml.contains("PAGE"), "{footer_xml}");
+    assert!(footer_xml.contains("fldChar"), "{footer_xml}");
+    let pdf = reopened.to_pdf().unwrap();
+    assert!(pdf.starts_with(b"%PDF-"));
+}
+
+#[test]
+fn paragraph_bookmarks_and_field_char_runs_round_trip_in_order() {
+    let mut doc = Document::new();
+    {
+        let mut p = doc.add_paragraph("");
+        p.add_bookmark_start(7, "sec_intro").unwrap();
+        p.add_run("Introduction");
+        p.add_bookmark_end(7).unwrap();
+    }
+    {
+        let mut toc = doc.add_paragraph("");
+        toc.add_run("Introduction\t");
+        toc.add_field_char_begin();
+        toc.add_field_instr(" PAGEREF sec_intro \\h ").unwrap();
+        toc.add_field_char_separate();
+        toc.add_run("1");
+        toc.add_field_char_end();
+    }
+    // Empty bookmark name must be refused.
+    assert!(doc.add_paragraph("").add_bookmark_start(8, "").is_err());
+
+    let saved = doc.to_bytes().unwrap();
+    let pkg = OpcPackage::from_reader(std::io::Cursor::new(&saved)).unwrap();
+    let xml = std::str::from_utf8(pkg.get_part("/word/document.xml").unwrap()).unwrap();
+    let bm_start = xml.find(r#"w:name="sec_intro""#).expect("bookmarkStart");
+    let bm_end = xml.find(r#"<w:bookmarkEnd w:id="7""#).expect("bookmarkEnd");
+    assert!(bm_start < bm_end, "{xml}");
+    let f_begin = xml.find(r#"w:fldCharType="begin""#).expect("begin");
+    let f_instr = xml.find("PAGEREF sec_intro").expect("instrText");
+    let f_sep = xml.find(r#"w:fldCharType="separate""#).expect("separate");
+    let f_end = xml.find(r#"w:fldCharType="end""#).expect("end");
+    assert!(
+        f_begin < f_instr && f_instr < f_sep && f_sep < f_end,
+        "{xml}"
+    );
+
+    let reopened = Document::from_bytes(&saved).unwrap();
+    assert!(
+        reopened
+            .bookmarks()
+            .iter()
+            .any(|b| b.name() == Some("sec_intro"))
+    );
+}
+
+#[test]
+fn paragraph_border_left_preserves_sibling_borders_and_renders() {
+    use rdocx::BorderStyle;
+
+    let mut doc = Document::new();
+    doc.add_paragraph("Callout block")
+        .border_bottom(BorderStyle::Single, 4, "CCCCCC")
+        .border_left_with_space(BorderStyle::Single, 18, 8, "1B365D");
+
+    let saved = doc.to_bytes().unwrap();
+    let pkg = OpcPackage::from_reader(std::io::Cursor::new(&saved)).unwrap();
+    let xml = std::str::from_utf8(pkg.get_part("/word/document.xml").unwrap()).unwrap();
+    assert!(xml.contains(r#"<w:bottom "#), "{xml}");
+    assert!(xml.contains(r#"<w:left "#), "{xml}");
+    assert!(xml.contains(r#"w:color="1B365D""#), "{xml}");
+    assert!(xml.contains(r#"w:space="8""#), "{xml}");
+
+    let reopened = Document::from_bytes(&saved).unwrap();
+    let pdf = reopened.to_pdf().unwrap();
+    assert!(pdf.starts_with(b"%PDF-"));
+}
+
+#[test]
+fn theming_doc_defaults_custom_landscape_and_style_hint_work() {
+    use rdocx::StyleBuilder;
+
+    let mut doc = Document::new();
+    doc.set_doc_defaults_font("Georgia", 20).unwrap();
+    doc.set_doc_defaults_spacing(Some(120), Some(276)).unwrap();
+    doc.ensure_hyperlink_style(Some("0055AA")).unwrap();
+    doc.add_paragraph("A4 landscape section")
+        .section_break(rdocx::SectionBreak::NextPage)
+        .section_landscape_with_size(Length::mm(297.0), Length::mm(210.0));
+
+    let err = doc
+        .add_style(StyleBuilder::paragraph("Heading1", "Custom H1"))
+        .unwrap_err()
+        .to_string();
+    assert!(err.contains("set_style"), "expected set_style hint: {err}");
+
+    let saved = doc.to_bytes().unwrap();
+    let reopened = Document::from_bytes(&saved).unwrap();
+    assert_eq!(reopened.default_font_name(), Some("Georgia"));
+    assert_eq!(reopened.default_font_size(), Some(Length::pt(10.0)));
+    let ppr = reopened.default_paragraph_properties().unwrap();
+    assert_eq!(ppr.space_after.map(|t| t.0), Some(120));
+    assert_eq!(ppr.line_spacing.map(|t| t.0), Some(276));
+    assert!(
+        reopened
+            .styles()
+            .iter()
+            .any(|s| s.style_id() == "Hyperlink")
+    );
+    let pkg = OpcPackage::from_reader(std::io::Cursor::new(&saved)).unwrap();
+    let xml = std::str::from_utf8(pkg.get_part("/word/document.xml").unwrap()).unwrap();
+    assert!(xml.contains(r#"w:orient="landscape""#), "{xml}");
+    assert!(
+        xml.contains(&format!(r#"w:w="{}""#, Length::mm(297.0).as_twips().0)),
+        "{xml}"
+    );
+}
+
+#[test]
+fn fx405_body_metadata_and_rich_merge_save_reopen_lifecycle() {
+    let w = rdocx_oxml::namespace::W_NS;
+    let mut seed = Document::new();
+    let seed_bytes = seed.to_bytes().unwrap();
+    let open_with_main = |main_xml: String| -> Document {
+        let mut pkg = OpcPackage::from_reader(std::io::Cursor::new(&seed_bytes)).unwrap();
+        pkg.set_part("/word/document.xml", main_xml.into_bytes());
+        let mut zip = Vec::new();
+        pkg.write_to(std::io::Cursor::new(&mut zip)).unwrap();
+        Document::from_bytes(&zip).unwrap()
+    };
+    let main_xml = format!(
+        r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document xmlns:w="{w}" xmlns:d="urn:doc" d:root="R"><w:body xmlns:k="urn:body" k:tag="B&amp;1"><w:p><w:r><w:t>{{{{ name }}}}</w:t></w:r></w:p><w:sectPr/></w:body></w:document>"#
+    );
+    let mut doc = open_with_main(main_xml);
+
+    // Public render + save + reopen preserves both root R and body B&1 metadata.
+    let count = doc
+        .render_template_versioned(&serde_json::json!({ "name": "Alice" }), 1)
+        .unwrap();
+    assert_eq!(count, 1);
+    assert_eq!(doc.paragraphs()[0].text(), "Alice");
+    let saved = doc.to_bytes().unwrap();
+    let reopened = Document::from_bytes(&saved).unwrap();
+    let reopened_xml = reopened.part_xml("/word/document.xml").unwrap();
+    assert!(reopened_xml.contains(r#"d:root="R""#), "{reopened_xml}");
+    assert!(
+        reopened_xml.contains(r#"k:tag="B&amp;1""#),
+        "{reopened_xml}"
+    );
+    assert!(
+        reopened_xml.contains(r#"xmlns:k="urn:body""#),
+        "{reopened_xml}"
+    );
+
+    // Mail merge sections retain main body root_attributes on the assembled document.
+    let merge_xml = format!(
+        r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document xmlns:w="{w}" xmlns:d="urn:doc" d:root="R"><w:body xmlns:k="urn:body" k:tag="MergeBody"><w:p><w:fldSimple w:instr=" MERGEFIELD who "><w:r><w:t>placeholder</w:t></w:r></w:fldSimple></w:p><w:sectPr/></w:body></w:document>"#
+    );
+    let merge_doc = open_with_main(merge_xml);
+    let mut merged = merge_doc
+        .mail_merge_sections(&[
+            [("who".to_owned(), "One".to_owned())].into_iter().collect(),
+            [("who".to_owned(), "Two".to_owned())].into_iter().collect(),
+        ])
+        .unwrap();
+    let merged_bytes = merged.to_bytes().unwrap();
+    let merged_reopened = Document::from_bytes(&merged_bytes).unwrap();
+    let merged_xml = merged_reopened.part_xml("/word/document.xml").unwrap();
+    assert!(merged_xml.contains(r#"k:tag="MergeBody""#), "{merged_xml}");
+    assert!(merged_xml.contains(r#"d:root="R""#), "{merged_xml}");
+}
+
+#[derive(Clone, Copy)]
+enum Fx339CurrentNoteCase {
+    One,
+    Two,
+    Three,
+    Zero,
+    TitleAndItem,
+    Endnote,
+    Nested,
+    NestedEndnote,
+    RootTitle,
+    OutsideMissing,
+    RootItemShadow,
+    ActiveTypo,
+    ZeroTypo,
+    ZeroEndnote,
+    Mixed,
+    G5,
+    G5b,
+    ImplicitObject,
+    OutsideBeforeRoot,
+    OutsideAfterRoot,
+    OutsideAfterMissing,
+    Row,
+    Cell,
+    NestedCell,
+    Section,
+    NoteConditional,
+}
+
+fn fx339_current_note_diagnostic(case: Fx339CurrentNoteCase, route: &str) {
+    fx339_current_note_diagnostic_in(case, route, false, false);
+}
+
+fn fx339_current_note_diagnostic_in(
+    case: Fx339CurrentNoteCase,
+    route: &str,
+    custom_pair: bool,
+    with_section: bool,
+) {
+    use Fx339CurrentNoteCase::*;
+    use rdocx_oxml::footnotes::{CT_Footnotes, NoteType};
+    use rdocx_oxml::text::{CT_P, RunContent};
+    use serde_json::json;
+
+    let nested = matches!(case, Nested | NestedEndnote | NestedCell);
+    let table = matches!(case, Row | Cell | NestedCell);
+    let section = matches!(case, Section) || with_section;
+    let structural = table || section;
+    let outside_before = matches!(case, OutsideMissing | OutsideBeforeRoot);
+    let outside_after = matches!(case, OutsideAfterRoot | OutsideAfterMissing);
+    let outside_missing = matches!(case, OutsideMissing | OutsideAfterMissing);
+    let outside_root = matches!(case, OutsideBeforeRoot | OutsideAfterRoot);
+    let implicit = matches!(case, G5b | ImplicitObject);
+    let body_path = if implicit { "item.title" } else { "item" };
+    let text_prefix = if matches!(case, G5 | G5b) {
+        "note "
+    } else {
+        ""
+    };
+    let note_xml = match case {
+        TitleAndItem => "{{ title }}/{{ item }}",
+        Nested | NestedEndnote | NestedCell => "{{ group.name }}/{{ item }}",
+        RootTitle => "{{ title }}",
+        NoteConditional => "x",
+        G5 => "note {{ item }}",
+        G5b => "note {{ title }}",
+        ImplicitObject => "{{ title }}/{{ name }}",
+        ActiveTypo | ZeroTypo | ZeroEndnote => "{{ itme }}",
+        _ => "{{ item }}",
+    };
+    let (items, values, referenced_ids, count): (&[&str], &[&str], &[i32], usize) = match case {
+        One => (&["one"], &["", "one"], &[3], 3),
+        Two | Endnote | RootItemShadow | Row | Cell | Section => {
+            (&["one", "two"], &["", "one", "two"], &[3, 4], 5)
+        }
+        Three => (
+            &["one", "two", "three"],
+            &["", "one", "two", "three"],
+            &[3, 4, 5],
+            7,
+        ),
+        Zero | ZeroTypo | ZeroEndnote => (&[], &[""], &[], 1),
+        TitleAndItem => (
+            &["one", "two"],
+            &["TITLE/", "TITLE/one", "TITLE/two"],
+            &[3, 4],
+            8,
+        ),
+        Nested | NestedEndnote | NestedCell => (
+            &["a1", "a2", "b1"],
+            &["/", "A/", "A/a1", "A/a2", "B/", "B/b1"],
+            &[4, 5, 7],
+            15,
+        ),
+        RootTitle => (&["one", "two"], &["TITLE", "TITLE", "TITLE"], &[3, 4], 5),
+        OutsideMissing | OutsideAfterMissing | ActiveTypo => (&["one", "two"], &[], &[], 0),
+        OutsideBeforeRoot | OutsideAfterRoot => {
+            (&["one", "two"], &["ROOT", "one", "two"], &[3, 4], 5)
+        }
+        G5 => (&["one", "two"], &["", "one", "two"], &[3, 4], 5),
+        NoteConditional => (&["one", "two"], &["", "one", "two"], &[3, 4], 4),
+        G5b => (&["A", "B"], &["TITLE", "A", "B"], &[3, 4], 5),
+        ImplicitObject => (&["A", "B"], &["TITLE/", "A/alpha", "B/beta"], &[3, 4], 8),
+        Mixed => (&["one", "two"], &["", "one", "two"], &[3, 4], 8),
+    };
+    let kinds: &[StoryKind] = match case {
+        Endnote | NestedEndnote | ZeroEndnote => &[StoryKind::Endnote],
+        Mixed => &[StoryKind::Footnote, StoryKind::Endnote],
+        _ => &[StoryKind::Footnote],
+    };
+    let paths: &[&str] = match case {
+        TitleAndItem => &["title", "item"],
+        Nested | NestedEndnote | NestedCell => &["group.name", "item"],
+        RootTitle | G5b => &["title"],
+        ImplicitObject => &["title", "name"],
+        ActiveTypo | ZeroTypo | ZeroEndnote => &["itme"],
+        _ => &["item"],
+    };
+    let data = if nested {
+        json!({"groups": [
+            {"name":"A", "items":["a1", "a2"]},
+            {"name":"B", "items":["b1"]},
+        ]})
+    } else if matches!(case, RootItemShadow | G5) || outside_root {
+        json!({"items": items, "item":"ROOT"})
+    } else if implicit {
+        json!({"items": [{"title": "A", "name": "alpha"}, {"title": "B", "name": "beta"}], "title": "TITLE"})
+    } else {
+        json!({"items": items, "title":"TITLE"})
+    };
+    let mut seed = Document::new();
+    if section {
+        seed.set_header("Retained section header");
+    }
+    let footnote = kinds
+        .contains(&StoryKind::Footnote)
+        .then(|| seed.add_footnote(note_xml));
+    if outside_before {
+        seed.add_paragraph("Outside")
+            .add_footnote_ref(footnote.unwrap());
+    }
+    if nested {
+        seed.add_paragraph("{% for group in groups %}");
+        seed.add_paragraph("{% for item in group.items %}");
+    } else {
+        seed.add_paragraph("{% for item in items %}");
+    }
+    let body_index = 1 + usize::from(nested || outside_before);
+    let mut body_item = seed.add_paragraph(&format!("{{{{ {body_path} }}}}"));
+    if let Some(id) = footnote {
+        assert_eq!(id, 2);
+        body_item.add_footnote_ref(id);
+    }
+    drop(body_item);
+    seed.add_paragraph("{% endfor %}");
+    if nested {
+        seed.add_paragraph("{% endfor %}");
+    }
+    if outside_after {
+        seed.add_paragraph("Outside")
+            .add_footnote_ref(footnote.unwrap());
+    }
+    if kinds.contains(&StoryKind::Endnote) {
+        let location = seed.paragraph_story_location(body_index).unwrap().unwrap();
+        assert_eq!(seed.create_endnote(&location, note_xml).unwrap(), 2);
+    }
+    let input = seed.to_bytes().unwrap();
+    let input = if structural {
+        fx339_supplement_structural_input(
+            &input,
+            if section { Section } else { case },
+            outside_before,
+            outside_after,
+        )
+    } else if custom_pair {
+        fx339_supplement_custom_pair_input(&input)
+    } else if matches!(case, NoteConditional) {
+        fx339_supplement_note_conditional(&input)
+    } else {
+        input
+    };
+    let mut document = Document::from_bytes(&input).unwrap();
+    let before = document.to_bytes().unwrap();
+    let body_location = if structural {
+        document
+            .story_range_paragraphs()
+            .unwrap()
+            .into_iter()
+            .find_map(|(location, xml)| {
+                (CT_P::from_xml_fragment_checked(&xml).unwrap().text() == "{{ item }}")
+                    .then_some(location)
+            })
+            .unwrap()
+    } else {
+        document
+            .paragraph_story_location(body_index)
+            .unwrap()
+            .unwrap()
+    };
+    let item_kind = if table {
+        StoryKind::TableCell
+    } else {
+        StoryKind::Body
+    };
+    assert_eq!(body_location.story().kind(), item_kind);
+    assert_eq!(body_location.item_kind(), StoryItemKind::Paragraph);
+
+    let own_note = |document: &Document, kind: StoryKind, id| {
+        match kind {
+            StoryKind::Footnote => document.footnote_story(id),
+            StoryKind::Endnote => document.endnote_story(id),
+            _ => unreachable!("fixture uses only normal notes"),
+        }
+        .unwrap()
+        .unwrap()
+    };
+    let original_notes = kinds
+        .iter()
+        .map(|&kind| {
+            let story = own_note(&document, kind, 2);
+            let rows = document.story_items(&story).unwrap();
+            if matches!(case, NoteConditional) {
+                assert_eq!(rows.len(), 4);
+            } else {
+                assert_eq!(rows.len(), 1);
+            }
+            let location = rows[if matches!(case, NoteConditional) {
+                2
+            } else {
+                0
+            }]
+            .location()
+            .clone();
+            assert_eq!(location.story().kind(), kind);
+            assert_eq!(location.item_kind(), StoryItemKind::Paragraph);
+            assert_eq!(
+                location.index_path(),
+                if matches!(case, NoteConditional) {
+                    &[2]
+                } else {
+                    &[0]
+                }
+            );
+            location
+        })
+        .collect::<Vec<_>>();
+
+    let mut calls = Vec::new();
+    let rendered = match route {
+        "legacy" => document.render_template(&data),
+        "v1" => document.render_template_versioned(&data, 1),
+        "formatter" => document.render_template_with_formatter(&data, &mut |context, formatted| {
+            calls.push((
+                context.occurrence,
+                context.location.clone(),
+                context.path.to_owned(),
+                formatted.text.clone(),
+            ));
+            Ok(())
+        }),
+        _ => unreachable!("fixture declares all public Native routes"),
+    };
+    if outside_missing || matches!(case, ActiveTypo) {
+        let error = rendered.unwrap_err().to_string();
+        if route == "legacy" {
+            let path = if outside_missing { "item" } else { "itme" };
+            assert_eq!(error, format!("invalid template: missing path `{path}`"));
+        } else {
+            assert!(error.contains("missing template path"), "{error}");
+        }
+        assert!(calls.is_empty());
+        assert_eq!(document.to_bytes().unwrap(), before);
+        return;
+    }
+    assert_eq!(rendered.unwrap(), count);
+    if route == "formatter" {
+        let mut expected = items
+            .iter()
+            .map(|value| (body_location.clone(), body_path, *value))
+            .collect::<Vec<_>>();
+        for location in &original_notes {
+            let values = if matches!(case, NoteConditional) {
+                &values[1..]
+            } else {
+                values
+            };
+            for text in values {
+                let payloads = text.split('/').collect::<Vec<_>>();
+                assert_eq!(payloads.len(), paths.len());
+                expected.extend(
+                    paths
+                        .iter()
+                        .zip(payloads)
+                        .map(|(&path, value)| (location.clone(), path, value)),
+                );
+            }
+        }
+        assert_eq!(calls.len(), count);
+        for (index, ((occurrence, location, path, value), (wanted, wanted_path, wanted_value))) in
+            calls.iter().zip(expected).enumerate()
+        {
+            assert_eq!(
+                (*occurrence, location, path.as_str(), value.as_str()),
+                (index, &wanted, wanted_path, wanted_value)
+            );
+        }
+    } else {
+        assert!(calls.is_empty());
+    }
+
+    let saved = document.to_bytes().unwrap();
+    let reopened = Document::from_bytes(&saved).unwrap();
+    let package = OpcPackage::from_reader(std::io::Cursor::new(&saved)).unwrap();
+    for (kind, original_location) in kinds.iter().zip(&original_notes) {
+        let part = original_location.story().part_name();
+        let raw = package.get_part(part).unwrap();
+        if custom_pair {
+            let expected_part = match kind {
+                StoryKind::Footnote => "/word/notes/customFoot.xml",
+                StoryKind::Endnote => "/word/notes/customEnd.xml",
+                _ => unreachable!("fixture uses both normal note kinds"),
+            };
+            assert_eq!(part, expected_part);
+        }
+        let expected_relationship = match kind {
+            StoryKind::Footnote => rel_types::FOOTNOTES,
+            StoryKind::Endnote => rel_types::ENDNOTES,
+            _ => unreachable!("fixture declares normal notes"),
+        };
+        assert!(
+            package
+                .get_part_rels("/word/document.xml")
+                .unwrap()
+                .items
+                .iter()
+                .any(
+                    |relationship| relationship.rel_type == expected_relationship
+                        && OpcPackage::resolve_rel_target(
+                            "/word/document.xml",
+                            &relationship.target
+                        ) == part
+                )
+        );
+        assert!(!std::str::from_utf8(raw).unwrap().contains("{{"));
+        let notes = CT_Footnotes::from_xml(raw).unwrap();
+        let normal = notes
+            .footnotes
+            .iter()
+            .filter(|note| note.note_type == NoteType::Normal)
+            .collect::<Vec<_>>();
+        assert_eq!(normal.len(), values.len());
+        for (index, (note, &text)) in normal.iter().zip(values).enumerate() {
+            assert_eq!(note.id, 2 + index as i32);
+            if matches!(case, NoteConditional) {
+                assert_eq!(note.paragraphs.len(), if index == 0 { 1 } else { 2 });
+                assert_eq!(note.paragraphs[0].text(), " x");
+                if index != 0 {
+                    assert_eq!(note.paragraphs[1].text(), text);
+                }
+            } else {
+                assert_eq!(note.paragraphs.len(), 1);
+                assert_eq!(note.paragraphs[0].text(), format!(" {text_prefix}{text}"));
+            }
+            assert_eq!(own_note(&reopened, *kind, note.id).part_name(), part);
+        }
+    }
+    let mut texts = Vec::new();
+    let mut references = Vec::new();
+    for (location, xml) in reopened.story_range_paragraphs().unwrap() {
+        if location.story().kind() != item_kind
+            || location.story().part_name() != "/word/document.xml"
+        {
+            continue;
+        }
+        let paragraph = CT_P::from_xml_fragment_checked(&xml).unwrap();
+        let text = paragraph.text();
+        if section && text.is_empty() {
+            let xml = std::str::from_utf8(&xml).unwrap();
+            assert!(xml.contains("<w:sectPr"), "{xml}");
+            continue;
+        }
+        texts.push(text);
+        let actual = paragraph
+            .runs()
+            .into_iter()
+            .flat_map(|run| &run.content)
+            .filter_map(|item| match item {
+                RunContent::FootnoteRef { id, .. } => Some((StoryKind::Footnote, *id)),
+                RunContent::EndnoteRef { id, .. } => Some((StoryKind::Endnote, *id)),
+                _ => None,
+            })
+            .collect::<Vec<_>>();
+        references.push(actual);
+    }
+    let mut wanted_texts = items.to_vec();
+    let mut wanted_references = referenced_ids
+        .iter()
+        .map(|&id| kinds.iter().map(|&kind| (kind, id)).collect::<Vec<_>>())
+        .collect::<Vec<_>>();
+    if outside_root {
+        let index = if outside_before {
+            0
+        } else {
+            wanted_texts.len()
+        };
+        wanted_texts.insert(index, "Outside");
+        wanted_references.insert(index, vec![(StoryKind::Footnote, 2)]);
+    }
+    assert_eq!(texts, wanted_texts);
+    assert_eq!(references, wanted_references);
+    if section {
+        let header = reopened
+            .section_story(
+                0,
+                rdocx::HeaderFooterKind::Header,
+                rdocx::HdrFtrType::Default,
+            )
+            .unwrap()
+            .unwrap();
+        assert!(
+            reopened
+                .part_xml(header.story().part_name())
+                .unwrap()
+                .contains("Retained section header")
+        );
+    }
+}
+
+macro_rules! fx339_current_note_routes {
+    ($(($case:ident, $legacy:ident, $v1:ident, $formatter:ident)),+ $(,)?) => {$(
+        #[test]
+        fn $legacy() {
+            fx339_current_note_diagnostic(Fx339CurrentNoteCase::$case, "legacy");
+        }
+        #[test]
+        fn $v1() {
+            fx339_current_note_diagnostic(Fx339CurrentNoteCase::$case, "v1");
+        }
+        #[test]
+        fn $formatter() {
+            fx339_current_note_diagnostic(Fx339CurrentNoteCase::$case, "formatter");
+        }
+    )+};
+}
+fx339_current_note_routes!(
+    (
+        One,
+        fx339_current_note_n1_one_legacy,
+        fx339_current_note_n1_one_v1,
+        fx339_current_note_n1_one_formatter
+    ),
+    (
+        Two,
+        fx339_current_note_n1_two_legacy,
+        fx339_current_note_n1_two_v1,
+        fx339_current_note_n1_two_formatter
+    ),
+    (
+        Three,
+        fx339_current_note_n1_three_legacy,
+        fx339_current_note_n1_three_v1,
+        fx339_current_note_n1_three_formatter
+    ),
+    (
+        Zero,
+        fx339_current_note_n1_zero_legacy,
+        fx339_current_note_n1_zero_v1,
+        fx339_current_note_n1_zero_formatter
+    ),
+    (
+        TitleAndItem,
+        fx339_current_note_n2_title_item_legacy,
+        fx339_current_note_n2_title_item_v1,
+        fx339_current_note_n2_title_item_formatter
+    ),
+    (
+        Endnote,
+        fx339_current_note_n3_endnote_legacy,
+        fx339_current_note_n3_endnote_v1,
+        fx339_current_note_n3_endnote_formatter
+    ),
+    (
+        Nested,
+        fx339_current_note_n5_nested_legacy,
+        fx339_current_note_n5_nested_v1,
+        fx339_current_note_n5_nested_formatter
+    ),
+    (
+        NestedEndnote,
+        fx339_current_note_n5_endnote_legacy,
+        fx339_current_note_n5_endnote_v1,
+        fx339_current_note_n5_endnote_formatter
+    ),
+    (
+        RootTitle,
+        fx339_current_note_n6_root_title_legacy,
+        fx339_current_note_n6_root_title_v1,
+        fx339_current_note_n6_root_title_formatter
+    ),
+    (
+        OutsideMissing,
+        fx339_current_note_n6b_outside_missing_legacy,
+        fx339_current_note_n6b_outside_missing_v1,
+        fx339_current_note_n6b_outside_missing_formatter
+    ),
+    (
+        RootItemShadow,
+        fx339_current_note_n7_root_shadow_legacy,
+        fx339_current_note_n7_root_shadow_v1,
+        fx339_current_note_n7_root_shadow_formatter
+    ),
+    (
+        ActiveTypo,
+        fx339_current_note_n11_typo_legacy,
+        fx339_current_note_n11_typo_v1,
+        fx339_current_note_n11_typo_formatter
+    ),
+    (
+        ZeroTypo,
+        fx339_current_note_n12_zero_legacy,
+        fx339_current_note_n12_zero_v1,
+        fx339_current_note_n12_zero_formatter
+    ),
+    (
+        ZeroEndnote,
+        fx339_current_note_n12_endnote_legacy,
+        fx339_current_note_n12_endnote_v1,
+        fx339_current_note_n12_endnote_formatter
+    ),
+    (
+        Mixed,
+        fx339_current_note_mixed_legacy,
+        fx339_current_note_mixed_v1,
+        fx339_current_note_mixed_formatter
+    ),
+    (
+        G5,
+        fx339_supplement_g5_legacy,
+        fx339_supplement_g5_v1,
+        fx339_supplement_g5_formatter
+    ),
+    (
+        G5b,
+        fx339_supplement_g5b_legacy,
+        fx339_supplement_g5b_v1,
+        fx339_supplement_g5b_formatter
+    ),
+    (
+        ImplicitObject,
+        fx339_supplement_n13_legacy,
+        fx339_supplement_n13_v1,
+        fx339_supplement_n13_formatter
+    ),
+    (
+        OutsideBeforeRoot,
+        fx339_supplement_before_root_legacy,
+        fx339_supplement_before_root_v1,
+        fx339_supplement_before_root_formatter
+    ),
+    (
+        OutsideAfterRoot,
+        fx339_supplement_after_root_legacy,
+        fx339_supplement_after_root_v1,
+        fx339_supplement_after_root_formatter
+    ),
+    (
+        OutsideAfterMissing,
+        fx339_supplement_after_missing_legacy,
+        fx339_supplement_after_missing_v1,
+        fx339_supplement_after_missing_formatter
+    ),
+    (
+        Row,
+        fx339_supplement_n8_legacy,
+        fx339_supplement_n8_v1,
+        fx339_supplement_n8_formatter
+    ),
+    (
+        Cell,
+        fx339_supplement_n10_legacy,
+        fx339_supplement_n10_v1,
+        fx339_supplement_n10_formatter
+    ),
+    (
+        NestedCell,
+        fx339_supplement_g7_legacy,
+        fx339_supplement_g7_v1,
+        fx339_supplement_g7_formatter
+    ),
+    (
+        Section,
+        fx339_supplement_a3_legacy,
+        fx339_supplement_a3_v1,
+        fx339_supplement_a3_formatter
+    ),
+    (
+        NoteConditional,
+        fx339_supplement_n9_legacy,
+        fx339_supplement_n9_v1,
+        fx339_supplement_n9_formatter
+    ),
+);
+
+fn fx339_check_late_header_notes(repeat: bool, route: &str) {
+    fx339_supplement_late_related_notes(
+        rdocx::HeaderFooterKind::Header,
+        rdocx::HdrFtrType::Default,
+        repeat,
+        false,
+        route,
+    );
+}
+
+fn fx339_supplement_late_related_notes(
+    kind: rdocx::HeaderFooterKind,
+    variant: rdocx::HdrFtrType,
+    repeat: bool,
+    conditional: bool,
+    route: &str,
+) {
+    use rdocx_oxml::text::{CT_P, RunContent};
+    use serde_json::json;
+    use std::io::Cursor;
+
+    const MAIN: &str = "/word/document.xml";
+    let mut seed = Document::new();
+    seed.add_paragraph("Seed");
+    let story_kind = match kind {
+        rdocx::HeaderFooterKind::Header => StoryKind::Header,
+        rdocx::HeaderFooterKind::Footer => StoryKind::Footer,
+        _ => unreachable!("fixture uses header and footer variants"),
+    };
+    match (kind, variant) {
+        (rdocx::HeaderFooterKind::Header, rdocx::HdrFtrType::Default) => {
+            seed.set_header("HEADER-SEED")
+        }
+        (rdocx::HeaderFooterKind::Header, rdocx::HdrFtrType::First) => {
+            seed.set_first_page_header("HEADER-SEED")
+        }
+        (rdocx::HeaderFooterKind::Footer, rdocx::HdrFtrType::Default) => {
+            seed.set_footer("HEADER-SEED")
+        }
+        _ => {
+            seed.create_section_story(0, kind, variant).unwrap();
+        }
+    }
+    let note_id = seed.add_footnote("{{ item }}");
+    assert_eq!(note_id, 2);
+    let header = seed
+        .section_story(0, kind, variant)
+        .unwrap()
+        .unwrap()
+        .story()
+        .part_name()
+        .to_owned();
+    let mut package = OpcPackage::from_reader(Cursor::new(seed.to_bytes().unwrap())).unwrap();
+    let main = std::str::from_utf8(package.get_part(MAIN).unwrap()).unwrap();
+    let body_start = main.find("<w:body>").unwrap() + "<w:body>".len();
+    let body_end = main.find("</w:body>").unwrap();
+    let sect = &main[main.rfind("<w:sectPr").unwrap()..body_end];
+    let referenced = if story_kind == StoryKind::Header {
+        "<w:headerReference"
+    } else {
+        "<w:footerReference"
+    };
+    assert!(sect.contains(referenced), "{sect}");
+    let main = format!(
+        concat!(
+            "{}<w:p><w:r><w:t>{{% for entry in entries %}}</w:t></w:r></w:p>",
+            r#"<w:p><w:bookmarkStart w:id="3" w:name="Loop"/><w:r><w:t>Body</w:t></w:r><w:bookmarkEnd w:id="3"/></w:p>"#,
+            "<w:p><w:pPr>{}</w:pPr></w:p>",
+            "<w:p><w:r><w:t>{{% endfor %}}</w:t></w:r></w:p><w:sectPr/>{}"
+        ),
+        &main[..body_start],
+        sect,
+        &main[body_end..],
+    );
+    let main = if conditional {
+        main.replace("{% for entry in entries %}", "{% if keep %}")
+            .replace("{% endfor %}", "{% endif %}")
+    } else {
+        main
+    };
+    package.set_part(MAIN, main.into_bytes());
+    let raw = std::str::from_utf8(package.get_part(&header).unwrap()).unwrap();
+    let marker = "<w:r><w:t>HEADER-SEED</w:t></w:r>";
+    let raw = if raw.contains(marker) {
+        raw.to_owned()
+    } else {
+        let end = raw.rfind("</w:").unwrap();
+        format!("{}<w:p>{marker}</w:p>{}", &raw[..end], &raw[end..])
+    };
+    assert_eq!(raw.matches(marker).count(), 1);
+    let changed = raw.replacen(marker, concat!(
+        r#"<w:fldSimple w:instr=" REF Loop \h "><w:r><w:t>Reference result</w:t></w:r></w:fldSimple>"#,
+        "</w:p><w:p><w:r><w:t>{% for item in header_items %}</w:t></w:r>",
+        r#"</w:p><w:p><w:r><w:footnoteReference w:id="2"/></w:r>"#,
+        "</w:p><w:p><w:r><w:t>{% endfor %}</w:t></w:r>",
+    ), 1);
+    package.set_part(&header, changed.into_bytes());
+    let mut input = Cursor::new(Vec::new());
+    package.write_to(&mut input).unwrap();
+    let mut document = Document::from_bytes(&input.into_inner()).unwrap();
+    let note = document.footnote_story(note_id).unwrap().unwrap();
+    let original = document
+        .story_range_paragraphs()
+        .unwrap()
+        .into_iter()
+        .find(|(location, _)| location.story() == &note)
+        .unwrap()
+        .0;
+    let entries = if repeat { vec!["a", "b"] } else { Vec::new() };
+    let data = json!({"entries": entries, "keep": false, "header_items": ["H"]});
+    let mut callbacks = Vec::new();
+    let count = match route {
+        "legacy" => document.render_template(&data),
+        "versioned" => document.render_template_versioned(&data, 1),
+        "formatter" => document.render_template_with_formatter(&data, &mut |context, formatted| {
+            callbacks.push((
+                context.occurrence,
+                context.location.clone(),
+                context.path.to_owned(),
+                formatted.text.clone(),
+            ));
+            Ok(())
+        }),
+        _ => unreachable!(),
+    }
+    .unwrap();
+    // Both Body import occurrences retain a deferred note. The original
+    // Header also produces one live result before it becomes unreferenced.
+    // The two active copied Headers reference the last two actual notes.
+    let expected: &[&str] = if repeat {
+        &["", "", "", "H", "H", "H"]
+    } else {
+        &["", "H"]
+    };
+    let reopened = Document::from_bytes(&document.to_bytes().unwrap()).unwrap();
+    let notes = reopened.footnotes();
+    let mut refs = Vec::new();
+    for (location, xml) in reopened.story_range_paragraphs().unwrap() {
+        if location.story().kind() != story_kind {
+            continue;
+        }
+        let paragraph = CT_P::from_xml_fragment_checked(&xml).unwrap();
+        for run in paragraph.runs() {
+            for content in &run.content {
+                if let RunContent::FootnoteRef { id, .. } = content {
+                    refs.push((location.story().part_name().to_owned(), *id));
+                }
+            }
+        }
+    }
+    refs.sort_by_key(|(_, id)| *id);
+    if std::env::var_os("RDOCX_F339_TRACE_RELATED_OWNER").is_some() {
+        eprintln!(
+            "F339 diagnostic late Header route={route} repeat={repeat} count={count} notes={notes:?} references={refs:?}"
+        );
+    }
+    assert_eq!(count, expected.len(), "{route} repeat={repeat}");
+    assert_eq!(notes.len(), expected.len());
+    for (index, ((id, text), expected)) in notes.iter().zip(expected).enumerate() {
+        assert_eq!(*id, 2 + index as i32);
+        assert_eq!(text.trim(), *expected);
+        assert_eq!(
+            reopened.footnote_story(*id).unwrap().unwrap().part_name(),
+            note.part_name()
+        );
+    }
+    let mut live_headers = reopened
+        .stories()
+        .unwrap()
+        .into_iter()
+        .filter(|story| story.kind() == story_kind)
+        .map(|story| story.part_name().to_owned())
+        .collect::<Vec<_>>();
+    live_headers.sort();
+    if repeat {
+        let base = header.strip_suffix(".xml").unwrap();
+        let first = format!("{base}-merge-1.xml");
+        let second = format!("{base}-merge-2.xml");
+        assert_eq!(live_headers, [first.clone(), second.clone()]);
+        assert_eq!(refs, [(first, 6), (second, 7)]);
+    } else {
+        assert!(live_headers.is_empty());
+        assert!(
+            refs.is_empty(),
+            "orphan note retained without a related owner"
+        );
+    }
+    if route == "formatter" {
+        assert_eq!(
+            callbacks,
+            expected
+                .iter()
+                .enumerate()
+                .map(|(index, value)| {
+                    (
+                        index,
+                        original.clone(),
+                        "item".to_owned(),
+                        (*value).to_owned(),
+                    )
+                })
+                .collect::<Vec<_>>()
+        );
+    }
+}
+
+#[test]
+fn fx339_current_note_late_header_formatter() {
+    fx339_check_late_header_notes(true, "formatter");
+}
+#[test]
+fn fx339_current_note_removed_header_formatter() {
+    fx339_check_late_header_notes(false, "formatter");
+}
+#[test]
+fn fx339_current_note_late_header_legacy() {
+    fx339_check_late_header_notes(true, "legacy");
+}
+#[test]
+fn fx339_current_note_removed_header_legacy() {
+    fx339_check_late_header_notes(false, "legacy");
+}
+#[test]
+fn fx339_current_note_late_header_v1() {
+    fx339_check_late_header_notes(true, "versioned");
+}
+#[test]
+fn fx339_current_note_removed_header_v1() {
+    fx339_check_late_header_notes(false, "versioned");
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Fx339AliasHost {
+    None,
+    Distinct,
+    Shared,
+}
+
+fn fx339_check_physical_note_aliases(host: Fx339AliasHost, route: &str) {
+    use rdocx::{
+        DrawingHorizontalRelativeFrom, DrawingVerticalRelativeFrom, DrawingWrap, Length,
+        PictureAnchor, TextBoxDirection, TextBoxOptions,
+    };
+    use serde_json::json;
+    use std::io::Cursor;
+    const MAIN: &str = "/word/document.xml";
+    const PLACEHOLDER: &str = ">Box note carrier</w:t></w:r>";
+
+    let mut seed = Document::new();
+    let alias_note = seed.add_footnote("Box {{ item }}");
+    assert_eq!(alias_note, 2);
+    let host_notes = match host {
+        Fx339AliasHost::None => None,
+        Fx339AliasHost::Distinct => Some((
+            seed.add_footnote("Before {{ item }}"),
+            seed.add_footnote("After {{ item }}"),
+        )),
+        Fx339AliasHost::Shared => Some((alias_note, alias_note)),
+    };
+    seed.add_paragraph("{% for item in items %}");
+    let body = seed
+        .stories()
+        .unwrap()
+        .into_iter()
+        .find(|story| story.kind() == StoryKind::Body)
+        .unwrap();
+    let zero = Length::pt(0.0);
+    seed.add_text_box_to_story(
+        &body,
+        "Box note carrier",
+        TextBoxOptions {
+            width: Length::pt(144.0),
+            height: Length::pt(54.0),
+            anchor: PictureAnchor {
+                horizontal_relative_from: DrawingHorizontalRelativeFrom::Column,
+                horizontal_offset: zero,
+                horizontal_alignment: None,
+                vertical_relative_from: DrawingVerticalRelativeFrom::Paragraph,
+                vertical_offset: zero,
+                vertical_alignment: None,
+                wrap: DrawingWrap::TopAndBottom,
+                distance_top: zero,
+                distance_bottom: zero,
+                distance_left: zero,
+                distance_right: zero,
+                relative_height: 1,
+                behind_text: false,
+            },
+            rotation_degrees: 0.0,
+            text_direction: TextBoxDirection::Horizontal,
+            fill_color: None,
+        },
+    )
+    .unwrap();
+    seed.add_paragraph("{% endfor %}");
+
+    let mut package = OpcPackage::from_reader(Cursor::new(seed.to_bytes().unwrap())).unwrap();
+    let main = std::str::from_utf8(package.get_part(MAIN).unwrap()).unwrap();
+    assert_eq!(main.matches(PLACEHOLDER).count(), 2);
+    assert_eq!(main.matches("<mc:Fallback").count(), 1);
+    let alias_ref = format!(r#"<w:r><w:footnoteReference w:id="{alias_note}"/></w:r>"#);
+    let mut main = main.replace(PLACEHOLDER, &format!("{PLACEHOLDER}{alias_ref}"));
+    if let Some((before, after)) = host_notes {
+        let open = "<w:r><mc:AlternateContent";
+        let close = "</mc:AlternateContent></w:r>";
+        assert_eq!(main.matches(open).count(), 1);
+        assert_eq!(main.matches(close).count(), 1);
+        main = main
+            .replacen(
+                open,
+                &format!(r#"<w:r><w:footnoteReference w:id="{before}"/></w:r>{open}"#),
+                1,
+            )
+            .replacen(
+                close,
+                &format!(r#"{close}<w:r><w:footnoteReference w:id="{after}"/></w:r>"#),
+                1,
+            );
+    }
+    package.set_part(MAIN, main.into_bytes());
+    let mut input = Cursor::new(Vec::new());
+    package.write_to(&mut input).unwrap();
+    let mut document = Document::from_bytes(&input.into_inner()).unwrap();
+    let note_owners = document
+        .story_range_paragraphs()
+        .unwrap()
+        .into_iter()
+        .filter(|(location, _)| location.story().kind() == StoryKind::Footnote)
+        .map(|(location, _)| location)
+        .collect::<Vec<_>>();
+    assert_eq!(
+        note_owners.len(),
+        if host == Fx339AliasHost::Distinct {
+            3
+        } else {
+            1
+        }
+    );
+    let data = json!({"items": ["one", "two"]});
+    let mut callbacks = Vec::new();
+    let rendered = match route {
+        "legacy" => document.render_template(&data),
+        "versioned" => document.render_template_versioned(&data, 1),
+        "formatter" => document.render_template_with_formatter(&data, &mut |context, value| {
+            callbacks.push((
+                context.occurrence,
+                context.location.clone(),
+                context.path.to_owned(),
+                value.text.clone(),
+            ));
+            Ok(())
+        }),
+        _ => unreachable!(),
+    };
+    // The direct host reference physically comes first during each actual
+    // import. The two alternative box branches reference one allocated note.
+    let expected: &[(&str, usize, &str)] = if host == Fx339AliasHost::Distinct {
+        &[
+            ("Box", 0, ""),
+            ("Before", 1, ""),
+            ("After", 2, ""),
+            ("Before", 1, "one"),
+            ("Box", 0, "one"),
+            ("After", 2, "one"),
+            ("Before", 1, "two"),
+            ("Box", 0, "two"),
+            ("After", 2, "two"),
+        ]
+    } else {
+        &[("Box", 0, ""), ("Box", 0, "one"), ("Box", 0, "two")]
+    };
+    assert_eq!(rendered.unwrap(), expected.len());
+    let saved = document.to_bytes().unwrap();
+    let reopened = Document::from_bytes(&saved).unwrap();
+    let notes = reopened.footnotes();
+    assert_eq!(notes.len(), expected.len());
+    for (position, ((id, value), (prefix, owner, expected))) in
+        notes.iter().zip(expected).enumerate()
+    {
+        assert_eq!(*id, 2 + position as i32);
+        assert_eq!(value.trim(), format!("{prefix} {expected}").trim());
+        assert_eq!(
+            reopened.footnote_story(*id).unwrap().unwrap().part_name(),
+            note_owners[*owner].story().part_name()
+        );
+    }
+    if route == "formatter" {
+        assert_eq!(
+            callbacks,
+            expected
+                .iter()
+                .enumerate()
+                .map(|(occurrence, (_, owner, text))| {
+                    (
+                        occurrence,
+                        note_owners[*owner].clone(),
+                        "item".to_owned(),
+                        (*text).to_owned(),
+                    )
+                })
+                .collect::<Vec<_>>()
+        );
+    }
+    let package = OpcPackage::from_reader(Cursor::new(saved)).unwrap();
+    let main = std::str::from_utf8(package.get_part(MAIN).unwrap()).unwrap();
+    let physical = main.split("</mc:AlternateContent>").collect::<Vec<_>>();
+    assert_eq!(physical.len(), 3);
+    let ids = if host == Fx339AliasHost::Distinct {
+        [6, 9]
+    } else {
+        [3, 4]
+    };
+    for (index, (phase, id)) in physical[..2].iter().zip(ids).enumerate() {
+        let (outer_before, alternate) = phase.rsplit_once("<mc:AlternateContent").unwrap();
+        let (choice, fallback) = alternate.split_once("<mc:Fallback").unwrap();
+        let reference = |id| format!(r#"<w:footnoteReference w:id="{id}"/>"#);
+        assert_eq!(choice.matches(&reference(id)).count(), 1, "{choice}");
+        assert_eq!(fallback.matches(&reference(id)).count(), 1, "{fallback}");
+        let host_start = outer_before
+            .rmatch_indices("<w:p")
+            .find_map(|(at, name)| {
+                outer_before
+                    .as_bytes()
+                    .get(at + name.len())
+                    .copied()
+                    .filter(|end| *end == b'>' || end.is_ascii_whitespace())
+                    .map(|_| at)
+            })
+            .expect("actual host Word paragraph opening");
+        let host_before = &outer_before[host_start..];
+        let host_after = physical[index + 1].split_once("</w:p>").unwrap().0;
+        match host {
+            Fx339AliasHost::None => {
+                assert!(!host_before.contains("footnoteReference"));
+                assert!(!host_after.contains("footnoteReference"));
+            }
+            Fx339AliasHost::Distinct => {
+                assert_eq!(
+                    host_before.matches(&reference(id - 1)).count(),
+                    1,
+                    "{host_before}"
+                );
+                assert_eq!(
+                    host_after.matches(&reference(id + 1)).count(),
+                    1,
+                    "{host_after}"
+                );
+            }
+            Fx339AliasHost::Shared => {
+                assert_eq!(
+                    host_before.matches(&reference(id)).count(),
+                    1,
+                    "{host_before}"
+                );
+                assert_eq!(
+                    host_after.matches(&reference(id)).count(),
+                    1,
+                    "{host_after}"
+                );
+            }
+        }
+    }
+}
+
+#[test]
+fn fx339_current_physical_aliases_formatter() {
+    fx339_check_physical_note_aliases(Fx339AliasHost::None, "formatter");
+}
+#[test]
+fn fx339_current_physical_aliases_legacy() {
+    fx339_check_physical_note_aliases(Fx339AliasHost::None, "legacy");
+}
+#[test]
+fn fx339_current_physical_aliases_v1() {
+    fx339_check_physical_note_aliases(Fx339AliasHost::None, "versioned");
+}
+#[test]
+fn fx339_current_physical_alias_sibling_formatter() {
+    fx339_check_physical_note_aliases(Fx339AliasHost::Distinct, "formatter");
+}
+#[test]
+fn fx339_current_physical_alias_sibling_legacy() {
+    fx339_check_physical_note_aliases(Fx339AliasHost::Distinct, "legacy");
+}
+#[test]
+fn fx339_current_physical_alias_sibling_v1() {
+    fx339_check_physical_note_aliases(Fx339AliasHost::Distinct, "versioned");
+}
+
+#[test]
+fn fx339_current_physical_alias_same_id_formatter() {
+    fx339_check_physical_note_aliases(Fx339AliasHost::Shared, "formatter");
+}
+
+#[test]
+fn fx339_current_physical_alias_same_id_legacy() {
+    fx339_check_physical_note_aliases(Fx339AliasHost::Shared, "legacy");
+}
+
+#[test]
+fn fx339_current_physical_alias_same_id_v1() {
+    fx339_check_physical_note_aliases(Fx339AliasHost::Shared, "versioned");
+}
+
+fn fx339_check_required_note_cell(items: &[&str], route: &str) {
+    use rdocx_oxml::text::CT_P;
+    use serde_json::json;
+    use std::io::Cursor;
+
+    const MAIN: &str = "/word/document.xml";
+    let mut seed = Document::new();
+    let id = seed.add_footnote("Sibling {{ title }}");
+    seed.add_paragraph("Outside root").add_footnote_ref(id);
+    let mut package = OpcPackage::from_reader(Cursor::new(seed.to_bytes().unwrap())).unwrap();
+    let relation = package
+        .get_part_rels(MAIN)
+        .unwrap()
+        .items
+        .iter()
+        .find(|relation| relation.rel_type == rel_types::FOOTNOTES)
+        .unwrap();
+    let part = OpcPackage::resolve_rel_target(MAIN, &relation.target);
+    let source = std::str::from_utf8(package.get_part(&part).unwrap()).unwrap();
+    let end = source.rfind("</w:footnote>").unwrap();
+    let table = concat!(
+        r#"<w:tbl><w:tblGrid><w:gridCol w:w="2400"/></w:tblGrid><w:tr><w:tc>"#,
+        "<w:p><w:r><w:t>{% for entry in entries %}</w:t></w:r></w:p>",
+        "<w:p><w:r><w:t>{{ entry }}</w:t></w:r></w:p>",
+        "<w:p><w:r><w:t>{% endfor %}</w:t></w:r></w:p></w:tc></w:tr></w:tbl>",
+    );
+    let with_table = format!("{}{table}{}", &source[..end], &source[end..]);
+    package.set_part(&part, with_table.into_bytes());
+    let mut bytes = Cursor::new(Vec::new());
+    package.write_to(&mut bytes).unwrap();
+    let mut document = Document::from_bytes(&bytes.into_inner()).unwrap();
+    let note = document.footnote_story(id).unwrap().unwrap();
+    assert_eq!(note.part_name(), part);
+    let mut sibling = None;
+    let mut cell = None;
+    for (location, xml) in document.story_range_paragraphs().unwrap() {
+        let paragraph = CT_P::from_xml_fragment_checked(&xml).unwrap();
+        if paragraph.text().contains("Sibling {{ title }}") {
+            assert_eq!(location.story(), &note);
+            assert!(sibling.replace(location).is_none());
+        } else if paragraph.text() == "{{ entry }}" {
+            assert_eq!(location.story().kind(), StoryKind::TableCell);
+            assert_eq!(location.story().part_name(), part);
+            assert!(cell.replace(location).is_none());
+        }
+    }
+    let sibling = sibling.expect("original normal-note paragraph");
+    let cell = cell.expect("original table-cell scalar paragraph");
+    let data = json!({"title": "Kept", "entries": items});
+    let mut callbacks = Vec::new();
+    let rendered = match route {
+        "legacy" => document.render_template(&data),
+        "versioned" => document.render_template_versioned(&data, 1),
+        "formatter" => document.render_template_with_formatter(&data, &mut |context, formatted| {
+            callbacks.push((
+                context.occurrence,
+                context.location.clone(),
+                context.path.to_owned(),
+                formatted.text.clone(),
+            ));
+            Ok(())
+        }),
+        _ => unreachable!(),
+    };
+    assert_eq!(rendered.unwrap(), 1 + items.len());
+    let saved = document.to_bytes().unwrap();
+    let reopened = Document::from_bytes(&saved).unwrap();
+    assert_eq!(
+        reopened.footnote_story(id).unwrap().unwrap().part_name(),
+        part
+    );
+    let cell_paragraphs = reopened
+        .story_range_paragraphs()
+        .unwrap()
+        .into_iter()
+        .filter_map(|(location, xml)| {
+            (location.story().kind() == StoryKind::TableCell
+                && location.story().part_name() == part)
+                .then(|| CT_P::from_xml_fragment_checked(&xml).unwrap().text())
+        })
+        .collect::<Vec<_>>();
+    assert_eq!(cell_paragraphs, [""]);
+    let package = OpcPackage::from_reader(Cursor::new(&saved)).unwrap();
+    let related = std::str::from_utf8(package.get_part(&part).unwrap()).unwrap();
+    assert!(
+        related.contains("<w:tbl>") && related.contains("Sibling Kept"),
+        "{related}"
+    );
+    assert!(
+        !related.contains("{{") && !related.contains("{%"),
+        "{related}"
+    );
+    if route == "formatter" {
+        let mut expected = vec![(0, sibling, "title".to_owned(), "Kept".to_owned())];
+        if !items.is_empty() {
+            expected.push((1, cell, "entry".to_owned(), String::new()));
+        }
+        assert_eq!(callbacks, expected);
+    }
+}
+
+#[test]
+fn fx339_required_note_cell_formatter() {
+    fx339_check_required_note_cell(&[], "formatter");
+    fx339_check_required_note_cell(&[""], "formatter");
+}
+
+#[test]
+fn fx339_required_note_cell_legacy() {
+    fx339_check_required_note_cell(&[], "legacy");
+    fx339_check_required_note_cell(&[""], "legacy");
+}
+
+#[test]
+fn fx339_required_note_cell_versioned() {
+    fx339_check_required_note_cell(&[], "versioned");
+    fx339_check_required_note_cell(&[""], "versioned");
+}
+
+fn fx339_check_static_note_cycle(positive_depth: bool, orphan_cycle: bool, route: &str) {
+    use rdocx_oxml::footnotes::{CT_Footnotes, NoteType};
+    use rdocx_oxml::text::RunContent;
+    use serde_json::json;
+    use std::io::Cursor;
+
+    const MAIN: &str = "/word/document.xml";
+    let mut seed = Document::new();
+    assert_eq!(seed.add_footnote("Edge A"), 2);
+    assert_eq!(seed.add_footnote("Edge B"), 3);
+    assert_eq!(seed.add_footnote("Exit {{ item }}"), 4);
+    if orphan_cycle {
+        assert_eq!(seed.add_footnote("Fallback D {{ title }}"), 5);
+        assert_eq!(seed.add_footnote("Fallback E {{ title }}"), 6);
+    }
+    seed.add_paragraph("{% for item in items %}");
+    seed.add_paragraph("Main anchor").add_footnote_ref(2);
+    seed.add_paragraph("{% endfor %}");
+    let mut package = OpcPackage::from_reader(Cursor::new(seed.to_bytes().unwrap())).unwrap();
+    let relation = package
+        .get_part_rels(MAIN)
+        .unwrap()
+        .items
+        .iter()
+        .find(|relation| relation.rel_type == rel_types::FOOTNOTES)
+        .unwrap();
+    let part = OpcPackage::resolve_rel_target(MAIN, &relation.target);
+    let original = std::str::from_utf8(package.get_part(&part).unwrap()).unwrap();
+    let reference = |id| format!(r#"<w:r><w:footnoteReference w:id="{id}"/></w:r>"#);
+    let add_after = |xml: &str, label: &str, suffix: &str| {
+        let marker = format!(">{label}</w:t></w:r>");
+        assert_eq!(xml.matches(&marker).count(), 1);
+        xml.replacen(&marker, &format!("{marker}{suffix}"), 1)
+    };
+    // The first outgoing tight edge from A heads to B. B can only return
+    // to A, which the winning simple path has already visited. The later
+    // A to Exit edge is the only usable exit from that prefix.
+    let a_targets = format!("{}{}", reference(3), reference(4));
+    let mut original = add_after(original, "Edge A", &a_targets);
+    let b_target = if positive_depth {
+        format!(
+            concat!(
+                "</w:p><w:p><w:r><w:t>{{% for none in absent %}}</w:t></w:r></w:p>",
+                "<w:p>{}</w:p><w:p><w:r><w:t>{{% endfor %}}</w:t></w:r>"
+            ),
+            reference(2)
+        )
+    } else {
+        reference(2)
+    };
+    original = add_after(&original, "Edge B", &b_target);
+    if orphan_cycle {
+        original = add_after(&original, "Fallback D {{ title }}", &reference(6));
+        original = add_after(&original, "Fallback E {{ title }}", &reference(5));
+    }
+    package.set_part(&part, original.into_bytes());
+    let mut input = Cursor::new(Vec::new());
+    package.write_to(&mut input).unwrap();
+    let mut document = Document::from_bytes(&input.into_inner()).unwrap();
+    let input_locations = document.story_range_paragraphs().unwrap();
+    let original_note = |id| {
+        let story = document.footnote_story(id).unwrap().unwrap();
+        input_locations
+            .iter()
+            .find(|(location, _)| location.story() == &story)
+            .unwrap()
+            .0
+            .clone()
+    };
+    let mut expected = vec![(original_note(4), "item", "")];
+    if orphan_cycle {
+        expected.extend([
+            (original_note(5), "title", "ROOT"),
+            (original_note(6), "title", "ROOT"),
+        ]);
+    }
+    expected.extend([
+        (original_note(4), "item", "one"),
+        (original_note(4), "item", "two"),
+    ]);
+    let data = json!({"items":["one", "two"], "absent":[], "title":"ROOT"});
+    let mut callbacks = Vec::new();
+    let count = match route {
+        "legacy" => document.render_template(&data),
+        "v1" => document.render_template_versioned(&data, 1),
+        "formatter" => document.render_template_with_formatter(&data, &mut |context, formatted| {
+            callbacks.push((
+                context.location.clone(),
+                context.path.to_owned(),
+                context.occurrence,
+                formatted.text.clone(),
+            ));
+            Ok(())
+        }),
+        _ => unreachable!(),
+    }
+    .unwrap();
+    assert_eq!(count, expected.len());
+    if route == "formatter" {
+        assert_eq!(
+            callbacks,
+            expected
+                .into_iter()
+                .enumerate()
+                .map(|(sequence, (location, path, text))| {
+                    (location, path.to_owned(), sequence, text.to_owned())
+                })
+                .collect::<Vec<_>>()
+        );
+    }
+
+    let saved = document.to_bytes().unwrap();
+    let reopened = Document::from_bytes(&saved).unwrap();
+    let package = OpcPackage::from_reader(Cursor::new(saved)).unwrap();
+    let contents = CT_Footnotes::from_xml(package.get_part(&part).unwrap()).unwrap();
+    let notes = contents
+        .footnotes
+        .iter()
+        .filter(|note| note.note_type == NoteType::Normal)
+        .collect::<Vec<_>>();
+    assert_eq!(notes.len(), if orphan_cycle { 11 } else { 9 });
+    let first = if orphan_cycle { 7 } else { 5 };
+    let mut visible = Vec::new();
+    for (location, xml) in reopened.story_range_paragraphs().unwrap() {
+        if location.story().kind() == StoryKind::Body {
+            let paragraph = rdocx_oxml::text::CT_P::from_xml_fragment_checked(&xml).unwrap();
+            visible.extend(
+                paragraph
+                    .runs()
+                    .into_iter()
+                    .flat_map(|run| &run.content)
+                    .filter_map(|entry| match entry {
+                        RunContent::FootnoteRef { id, .. } => Some(*id),
+                        _ => None,
+                    }),
+            );
+        }
+    }
+    assert_eq!(visible, [first, first + 3]);
+    let refs = |id| {
+        let note = contents.get_by_id(id).expect("reopened actual normal note");
+        assert_eq!(
+            reopened.footnote_story(id).unwrap().unwrap().part_name(),
+            part
+        );
+        note.paragraphs
+            .iter()
+            .flat_map(|paragraph| paragraph.runs())
+            .flat_map(|run| &run.content)
+            .filter_map(|entry| match entry {
+                RunContent::FootnoteRef { id, .. } => Some(*id),
+                _ => None,
+            })
+            .collect::<Vec<_>>()
+    };
+    for seed in [2, first, first + 3] {
+        assert_eq!(refs(seed), [seed + 1, seed + 2]);
+        assert_eq!(
+            refs(seed + 1),
+            if positive_depth { vec![] } else { vec![seed] }
+        );
+        assert!(refs(seed + 2).is_empty());
+    }
+    if orphan_cycle {
+        assert_eq!(refs(5), [6]);
+        assert_eq!(refs(6), [5]);
+    }
+    let values = reopened.footnotes();
+    let lookup = |id| {
+        values
+            .iter()
+            .find(|(seen, _)| *seen == id)
+            .unwrap()
+            .1
+            .trim()
+    };
+    assert_eq!(lookup(4), "Exit");
+    assert_eq!(lookup(first + 2), "Exit one");
+    assert_eq!(lookup(first + 5), "Exit two");
+    if orphan_cycle {
+        assert_eq!(lookup(5), "Fallback D ROOT");
+        assert_eq!(lookup(6), "Fallback E ROOT");
+    }
+}
+
+#[test]
+fn fx339_current_static_tight_cycle_formatter() {
+    fx339_check_static_note_cycle(false, false, "formatter");
+}
+#[test]
+fn fx339_current_static_tight_cycle_legacy() {
+    fx339_check_static_note_cycle(false, false, "legacy");
+}
+#[test]
+fn fx339_current_static_tight_cycle_v1() {
+    fx339_check_static_note_cycle(false, false, "v1");
+}
+#[test]
+fn fx339_current_orphan_static_cycle_formatter() {
+    fx339_check_static_note_cycle(false, true, "formatter");
+}
+#[test]
+fn fx339_current_positive_depth_cycle_formatter() {
+    fx339_check_static_note_cycle(true, false, "formatter");
+}
+
+#[test]
+fn fx339_current_orphan_static_cycle_legacy() {
+    fx339_check_static_note_cycle(false, true, "legacy");
+}
+#[test]
+fn fx339_current_orphan_static_cycle_v1() {
+    fx339_check_static_note_cycle(false, true, "v1");
+}
+#[test]
+fn fx339_current_positive_depth_cycle_legacy() {
+    fx339_check_static_note_cycle(true, false, "legacy");
+}
+#[test]
+fn fx339_current_positive_depth_cycle_v1() {
+    fx339_check_static_note_cycle(true, false, "v1");
+}
+
+fn fx339_supplement_structural_input(
+    input: &[u8],
+    owner: Fx339CurrentNoteCase,
+    outside_before: bool,
+    outside_after: bool,
+) -> Vec<u8> {
+    use Fx339CurrentNoteCase::{Cell, NestedCell, Row, Section};
+    use std::io::Cursor;
+
+    const MAIN: &str = "/word/document.xml";
+    let mut package = OpcPackage::from_reader(Cursor::new(input)).unwrap();
+    let xml = std::str::from_utf8(package.get_part(MAIN).unwrap()).unwrap();
+    let opening = xml.find("<w:body>").unwrap() + "<w:body>".len();
+    let closing = xml.find("</w:body>").unwrap();
+    let section = &xml[xml.rfind("<w:sectPr").unwrap()..closing];
+    let grid = r#"<w:tbl><w:tblGrid><w:gridCol w:w="4000"/></w:tblGrid>"#;
+    let item =
+        r#"<w:p><w:r><w:t>{{ item }}</w:t></w:r><w:r><w:footnoteReference w:id="2"/></w:r></w:p>"#;
+    let paragraph = |text| format!("<w:p><w:r><w:t>{text}</w:t></w:r></w:p>");
+    let arm = paragraph(if matches!(owner, NestedCell) {
+        "{% for item in group.items %}"
+    } else {
+        "{% for item in items %}"
+    });
+    let end = paragraph("{% endfor %}");
+    let body = match owner {
+        Row => format!(
+            "{grid}<w:tr><w:tc>{arm}</w:tc></w:tr><w:tr><w:tc>{item}</w:tc></w:tr><w:tr><w:tc>{end}</w:tc></w:tr></w:tbl>{section}"
+        ),
+        Cell => format!("{grid}<w:tr><w:tc>{arm}{item}{end}</w:tc></w:tr></w:tbl>{section}"),
+        NestedCell => format!(
+            "{}{grid}<w:tr><w:tc>{arm}{item}{end}</w:tc></w:tr></w:tbl>{end}{section}",
+            paragraph("{% for group in groups %}")
+        ),
+        Section => {
+            let outside = r#"<w:p><w:r><w:t>Outside</w:t></w:r><w:r><w:footnoteReference w:id="2"/></w:r></w:p>"#;
+            let before = if outside_before { outside } else { "" };
+            let after = if outside_after { outside } else { "" };
+            format!("{before}{arm}{item}<w:p><w:pPr>{section}</w:pPr></w:p>{end}{after}<w:sectPr/>")
+        }
+        _ => unreachable!("only structural note fixtures need a package edit"),
+    };
+    package.set_part(
+        MAIN,
+        format!("{}{body}{}", &xml[..opening], &xml[closing..]).into_bytes(),
+    );
+    let mut output = Cursor::new(Vec::new());
+    package.write_to(&mut output).unwrap();
+    output.into_inner()
+}
+
+fn fx339_supplement_note_conditional(input: &[u8]) -> Vec<u8> {
+    use std::io::Cursor;
+    const MAIN: &str = "/word/document.xml";
+    let mut package = OpcPackage::from_reader(Cursor::new(input)).unwrap();
+    let relationships = package.get_part_rels(MAIN).unwrap();
+    let relation = relationships.get_by_type(rel_types::FOOTNOTES).unwrap();
+    let part = OpcPackage::resolve_rel_target(MAIN, &relation.target);
+    let raw = std::str::from_utf8(package.get_part(&part).unwrap()).unwrap();
+    let end = raw.rfind("</w:footnote>").unwrap();
+    let pieces = concat!(
+        "<w:p><w:r><w:t>{% if item %}</w:t></w:r></w:p>",
+        "<w:p><w:r><w:t>{{ item }}</w:t></w:r></w:p>",
+        "<w:p><w:r><w:t>{% endif %}</w:t></w:r></w:p>",
+    );
+    package.set_part(
+        &part,
+        format!("{}{pieces}{}", &raw[..end], &raw[end..]).into_bytes(),
+    );
+    let mut output = Cursor::new(Vec::new());
+    package.write_to(&mut output).unwrap();
+    output.into_inner()
+}
+
+fn fx339_supplement_single_comment(route: &str) {
+    use rdocx_oxml::comments::CT_Comments;
+    use rdocx_oxml::text::{CT_P, RunContent};
+    const MAIN: &str = "/word/document.xml";
+    const LITERAL: &str = "Comment {{ item }}";
+    let mut seed = Document::new();
+    let note = seed.add_footnote("{{ item }}");
+    seed.add_paragraph("{% for item in items %}");
+    seed.add_paragraph("Anchor");
+    seed.add_paragraph("{% endfor %}");
+    let comment = seed
+        .add_comment(
+            RunRange {
+                start: RunPosition {
+                    body_index: 1,
+                    run_index: 0,
+                },
+                end: RunPosition {
+                    body_index: 1,
+                    run_index: 1,
+                },
+            },
+            "F-X339",
+            None,
+            LITERAL,
+        )
+        .unwrap();
+    let mut package = package_of(&mut seed);
+    let relationships = package.get_part_rels(MAIN).unwrap();
+    let relationship = relationships.get_by_type(rel_types::COMMENTS).unwrap();
+    let part = OpcPackage::resolve_rel_target(MAIN, &relationship.target);
+    let mut comments = CT_Comments::from_xml(package.get_part(&part).unwrap()).unwrap();
+    assert_eq!(comments.comments.len(), 1);
+    comments.comments[0].paragraphs[0].add_run("").content = vec![RunContent::FootnoteRef {
+        id: note,
+        custom_mark: None,
+    }];
+    package.set_part(&part, comments.to_xml().unwrap());
+    let mut main = std::str::from_utf8(package.get_part(MAIN).unwrap())
+        .unwrap()
+        .to_owned();
+    let reference = format!(r#"<w:commentReference w:id="{comment}"/>"#);
+    let at = main.find(&reference).unwrap();
+    let start = main[..at]
+        .rfind("<w:r>")
+        .max(main[..at].rfind("<w:r "))
+        .unwrap();
+    let end = at + main[at..].find("</w:r>").unwrap() + "</w:r>".len();
+    let run = main[start..end].to_owned();
+    main.replace_range(start..end, "");
+    let section = main.rfind("<w:sectPr").unwrap();
+    main.insert_str(section, &format!("<w:p>{run}</w:p>"));
+    package.set_part(MAIN, main.into_bytes());
+    let mut document = reopen_package(package);
+    document.validate_comment_ownership().unwrap();
+    let origin = document.footnote_story(note).unwrap().unwrap();
+    let place = document.story_items(&origin).unwrap()[0].location().clone();
+    let before = document.to_bytes().unwrap();
+    // Reuse the same receiver after a missing root failure. This also checks
+    // that the failed import cannot leak a bound scope into the retry.
+    for root in [None, Some("ROOT")] {
+        let data = root.map_or_else(
+            || serde_json::json!({"items":["one","two"]}),
+            |root| serde_json::json!({"items":["one","two"], "item":root}),
+        );
+        let mut callbacks = Vec::new();
+        let result = match route {
+            "legacy" => document.render_template(&data),
+            "v1" => document.render_template_versioned(&data, 1),
+            "formatter" => document.render_template_with_formatter(&data, &mut |context, value| {
+                callbacks.push((
+                    context.occurrence,
+                    context.location.clone(),
+                    context.path.to_owned(),
+                    value.text.clone(),
+                ));
+                Ok(())
+            }),
+            _ => unreachable!(),
+        };
+        if root.is_none() {
+            let error = result.unwrap_err().to_string();
+            assert!(
+                error.contains(if route == "legacy" {
+                    "missing path `item`"
+                } else {
+                    "missing template path"
+                }),
+                "{error}"
+            );
+            assert!(callbacks.is_empty());
+            assert_eq!(document.to_bytes().unwrap(), before);
+            continue;
+        }
+        assert_eq!(result.unwrap(), 3);
+        let saved = document.to_bytes().unwrap();
+        let reopened = Document::from_bytes(&saved).unwrap();
+        reopened.validate_comment_ownership().unwrap();
+        let package = OpcPackage::from_reader(std::io::Cursor::new(&saved)).unwrap();
+        let comments = CT_Comments::from_xml(package.get_part(&part).unwrap()).unwrap();
+        assert_eq!(comments.comments.len(), 3);
+        assert_eq!(
+            reopened
+                .footnotes()
+                .iter()
+                .map(|(id, text)| (*id, text.trim().to_owned()))
+                .collect::<Vec<_>>(),
+            [
+                (note, "ROOT".to_owned()),
+                (note + 1, "one".to_owned()),
+                (note + 2, "two".to_owned())
+            ]
+        );
+        for (index, stored) in comments.comments.iter().enumerate() {
+            assert_eq!(stored.paragraphs[0].text(), LITERAL);
+            let ids = stored
+                .paragraphs
+                .iter()
+                .flat_map(CT_P::runs)
+                .flat_map(|run| &run.content)
+                .filter_map(|child| match child {
+                    RunContent::FootnoteRef { id, .. } => Some(*id),
+                    _ => None,
+                })
+                .collect::<Vec<_>>();
+            assert_eq!(ids, [note + index as i32]);
+            assert!(
+                reopened
+                    .comments()
+                    .iter()
+                    .any(|comment| comment.id() == stored.id)
+            );
+        }
+        if route == "formatter" {
+            assert_eq!(
+                callbacks,
+                ["ROOT", "one", "two"]
+                    .into_iter()
+                    .enumerate()
+                    .map(|(index, value)| (
+                        index,
+                        place.clone(),
+                        "item".to_owned(),
+                        value.to_owned()
+                    ))
+                    .collect::<Vec<_>>()
+            );
+        } else {
+            assert!(callbacks.is_empty());
+        }
+    }
+}
+
+#[test]
+fn fx339_supplement_single_comment_legacy() {
+    fx339_supplement_single_comment("legacy");
+}
+#[test]
+fn fx339_supplement_single_comment_v1() {
+    fx339_supplement_single_comment("v1");
+}
+#[test]
+fn fx339_supplement_single_comment_formatter() {
+    fx339_supplement_single_comment("formatter");
+}
+
+fn fx339_supplement_scope_order(case: &str, route: &str) {
+    use rdocx_oxml::text::{CT_P, RunContent};
+    use serde_json::json;
+    const END: &str = "{% endfor %}";
+    const ITEM: &str = "{% for item in items %}";
+    const GROUP: &str = "{% for group in groups %}";
+    const DEEP: &str = "{% for item in group.items %}";
+    const LEFT: &str = "{% for item in group.left %}";
+    const RIGHT: &str = "{% for node in group.right %}";
+    let (note, paths, shape, data, wanted, visible): (
+        &str,
+        &[&str],
+        Vec<&str>,
+        _,
+        &[&str],
+        &[&str],
+    ) = match case {
+        "flat" | "nested" => {
+            let shape = if case == "flat" {
+                vec![ITEM, "Flat", END, GROUP, DEEP, "Nested", END, END]
+            } else {
+                vec![GROUP, DEEP, "Nested", END, END, ITEM, "Flat", END]
+            };
+            let visible: &[&str] = if case == "flat" {
+                &["one", "two", "deep"]
+            } else {
+                &["deep", "one", "two"]
+            };
+            (
+                "{{ item }}",
+                &["item"],
+                shape,
+                json!({"items":["one","two"],"groups":[{"items":["deep"]}]}),
+                &["", "", "deep", "one", "two"],
+                visible,
+            )
+        }
+        "direct-first" | "direct-last" | "direct-missing" => {
+            let shape = if case == "direct-last" {
+                vec![GROUP, DEEP, "Inner", END, "Outer", END]
+            } else {
+                vec![GROUP, "Outer", DEEP, "Inner", END, END]
+            };
+            let mut data =
+                json!({"groups":[{"name":"A","items":["a1","a2"]},{"name":"B","items":["b1"]}]});
+            if case != "direct-missing" {
+                data["item"] = json!("ROOT");
+            }
+            let visible: &[&str] = if case == "direct-last" {
+                &["A/a1", "A/a2", "A/ROOT", "B/b1", "B/ROOT"]
+            } else {
+                &["A/ROOT", "A/a1", "A/a2", "B/ROOT", "B/b1"]
+            };
+            (
+                "{{ group.name }}/{{ item }}",
+                &["group.name", "item"],
+                shape,
+                data,
+                &["/ROOT", "A/ROOT", "A/a1", "A/a2", "B/ROOT", "B/b1"],
+                visible,
+            )
+        }
+        "left" => (
+            "{{ item }}/{{ node }}",
+            &["item", "node"],
+            vec![GROUP, LEFT, "Left", END, RIGHT, "Right", END, END],
+            json!({"item":"RI","node":"RN","groups":[{"left":["L"], "right":["R"]}]}),
+            &["/RN", "/RN", "L/RN", "RI/R"],
+            &["L/RN", "RI/R"],
+        ),
+        "right" => (
+            "{{ item }}/{{ node }}",
+            &["item", "node"],
+            vec![GROUP, RIGHT, "Right", END, LEFT, "Left", END, END],
+            json!({"item":"RI","node":"RN","groups":[{"left":["L"], "right":["R"]}]}),
+            &["RI/", "RI/", "RI/R", "L/RN"],
+            &["RI/R", "L/RN"],
+        ),
+        "repeated" => (
+            "{{ item.name }}",
+            &["item.name"],
+            vec![
+                ITEM,
+                "Outer",
+                "{% for item in item.items %}",
+                "Inner",
+                END,
+                END,
+            ],
+            json!({"items":[{"name":"Outer","items":[{"name":"Inner"}]}]}),
+            &["", "Outer", "Inner"],
+            &["Outer", "Inner"],
+        ),
+        _ => unreachable!(),
+    };
+    let mut seed = Document::new();
+    let id = seed.add_footnote(note);
+    for paragraph in shape {
+        let mut added = seed.add_paragraph(paragraph);
+        if !paragraph.starts_with("{%") {
+            added.add_footnote_ref(id);
+        }
+    }
+    let mut document = Document::from_bytes(&seed.to_bytes().unwrap()).unwrap();
+    let before = document.to_bytes().unwrap();
+    let origin = document.footnote_story(id).unwrap().unwrap();
+    let location = document.story_items(&origin).unwrap()[0].location().clone();
+    let mut calls = Vec::new();
+    let result = match route {
+        "legacy" => document.render_template(&data),
+        "v1" => document.render_template_versioned(&data, 1),
+        "formatter" => document.render_template_with_formatter(&data, &mut |context, value| {
+            calls.push((
+                context.occurrence,
+                context.location.clone(),
+                context.path.to_owned(),
+                value.text.clone(),
+            ));
+            Ok(())
+        }),
+        _ => unreachable!(),
+    };
+    if case == "direct-missing" {
+        let error = result.unwrap_err().to_string();
+        assert!(
+            error.contains(if route == "legacy" {
+                "missing path `item`"
+            } else {
+                "missing template path"
+            }),
+            "{error}"
+        );
+        assert!(calls.is_empty());
+        assert_eq!(document.to_bytes().unwrap(), before);
+        return;
+    }
+    assert_eq!(result.unwrap(), wanted.len() * paths.len());
+    let reopened = Document::from_bytes(&document.to_bytes().unwrap()).unwrap();
+    let notes = reopened.footnotes();
+    let mut observed = notes
+        .iter()
+        .map(|(_, text)| text.trim())
+        .collect::<Vec<_>>();
+    if matches!(case, "flat" | "nested") {
+        observed.sort_unstable();
+    }
+    assert_eq!(observed, wanted);
+    let mut used = Vec::new();
+    for (place, xml) in reopened.story_range_paragraphs().unwrap() {
+        if place.story().kind() != StoryKind::Body {
+            continue;
+        }
+        let paragraph = CT_P::from_xml_fragment_checked(&xml).unwrap();
+        for reference in paragraph
+            .runs()
+            .into_iter()
+            .flat_map(|run| &run.content)
+            .filter_map(|child| match child {
+                RunContent::FootnoteRef { id, .. } => Some(id),
+                _ => None,
+            })
+        {
+            assert_eq!(
+                reopened
+                    .footnote_story(*reference)
+                    .unwrap()
+                    .unwrap()
+                    .part_name(),
+                origin.part_name()
+            );
+            used.push(
+                notes
+                    .iter()
+                    .find(|(seen, _)| seen == reference)
+                    .unwrap()
+                    .1
+                    .trim(),
+            );
+        }
+    }
+    assert_eq!(used, visible);
+    if route == "formatter" {
+        let expected = notes
+            .iter()
+            .flat_map(|(_, text)| paths.iter().zip(text.trim().split('/')))
+            .enumerate()
+            .map(|(index, (&path, text))| {
+                (index, location.clone(), path.to_owned(), text.to_owned())
+            })
+            .collect::<Vec<_>>();
+        assert_eq!(calls, expected);
+    }
+}
+
+macro_rules! fx339_supplement_order_routes {
+    ($(($case:literal, $legacy:ident, $v1:ident, $formatter:ident)),+ $(,)?) => {$(
+        #[test]
+        fn $legacy() { fx339_supplement_scope_order($case, "legacy"); }
+        #[test]
+        fn $v1() { fx339_supplement_scope_order($case, "v1"); }
+        #[test]
+        fn $formatter() { fx339_supplement_scope_order($case, "formatter"); }
+    )+};
+}
+fx339_supplement_order_routes!(
+    (
+        "flat",
+        fx339_supplement_g2_legacy,
+        fx339_supplement_g2_v1,
+        fx339_supplement_g2_formatter
+    ),
+    (
+        "nested",
+        fx339_supplement_g2r_legacy,
+        fx339_supplement_g2r_v1,
+        fx339_supplement_g2r_formatter
+    ),
+    (
+        "direct-first",
+        fx339_supplement_g16_first_legacy,
+        fx339_supplement_g16_first_v1,
+        fx339_supplement_g16_first_formatter
+    ),
+    (
+        "direct-last",
+        fx339_supplement_g16_last_legacy,
+        fx339_supplement_g16_last_v1,
+        fx339_supplement_g16_last_formatter
+    ),
+    (
+        "direct-missing",
+        fx339_supplement_g16_missing_legacy,
+        fx339_supplement_g16_missing_v1,
+        fx339_supplement_g16_missing_formatter
+    ),
+    (
+        "left",
+        fx339_supplement_left_tie_legacy,
+        fx339_supplement_left_tie_v1,
+        fx339_supplement_left_tie_formatter
+    ),
+    (
+        "right",
+        fx339_supplement_right_tie_legacy,
+        fx339_supplement_right_tie_v1,
+        fx339_supplement_right_tie_formatter
+    ),
+    (
+        "repeated",
+        fx339_supplement_repeated_name_legacy,
+        fx339_supplement_repeated_name_v1,
+        fx339_supplement_repeated_name_formatter
+    ),
+);
+
+fn fx339_supplement_active_graph(route: &str) {
+    use rdocx_oxml::text::{CT_P, RunContent};
+    let mut seed = Document::new();
+    let a = seed.add_footnote("Edge A");
+    let b = seed.add_footnote("Edge B");
+    seed.add_paragraph("{% for item in items %}");
+    let mut paragraph = seed.add_paragraph("Anchor");
+    for id in [a, b, b] {
+        paragraph.add_footnote_ref(id);
+    }
+    drop(paragraph);
+    seed.add_paragraph("{% endfor %}");
+    let mut package = package_of(&mut seed);
+    let relationships = package.get_part_rels("/word/document.xml").unwrap();
+    let relation = relationships.get_by_type(rel_types::FOOTNOTES).unwrap();
+    let part = OpcPackage::resolve_rel_target("/word/document.xml", &relation.target);
+    let xml = std::str::from_utf8(package.get_part(&part).unwrap()).unwrap();
+    let xml = xml.replacen(
+        "Edge A</w:t></w:r>",
+        &format!(r#"Edge A</w:t></w:r><w:r><w:footnoteReference w:id="{b}"/></w:r>"#),
+        1,
+    );
+    let xml = xml.replacen(
+        "Edge B</w:t></w:r>",
+        concat!(
+            "Edge B</w:t></w:r></w:p><w:p><w:r><w:t>{% for leaf in values %}</w:t></w:r></w:p>",
+            "<w:p><w:r><w:t>{{ item }}/{{ leaf }}</w:t></w:r></w:p>",
+            "<w:p><w:r><w:t>{% endfor %}</w:t></w:r>"
+        ),
+        1,
+    );
+    package.set_part(&part, xml.into_bytes());
+    let mut document = reopen_package(package);
+    let origin = document.footnote_story(b).unwrap().unwrap();
+    let location = document.story_items(&origin).unwrap()[2].location().clone();
+    let mut observed = Vec::new();
+    let data = serde_json::json!({"items":["one","two"], "values":["Leaf"]});
+    let rendered = match route {
+        "legacy" => document.render_template(&data),
+        "v1" => document.render_template_versioned(&data, 1),
+        "formatter" => document.render_template_with_formatter(&data, &mut |context, value| {
+            observed.push((
+                context.occurrence,
+                context.location.clone(),
+                context.path.to_owned(),
+                value.text.clone(),
+            ));
+            Ok(())
+        }),
+        _ => unreachable!("fixture declares the three public routes"),
+    };
+    assert_eq!(rendered.unwrap(), 6);
+    let reopened = Document::from_bytes(&document.to_bytes().unwrap()).unwrap();
+    let notes = reopened.footnotes();
+    assert_eq!(notes.len(), 6);
+    for (id, suffix) in [(b, "/Leaf"), (5, "one/Leaf"), (7, "two/Leaf")] {
+        assert!(
+            notes
+                .iter()
+                .find(|(seen, _)| *seen == id)
+                .unwrap()
+                .1
+                .ends_with(suffix)
+        );
+    }
+    let rows = reopened
+        .story_range_paragraphs()
+        .unwrap()
+        .into_iter()
+        .filter_map(|(place, xml)| {
+            let paragraph = CT_P::from_xml_fragment_checked(&xml).unwrap();
+            let edges = paragraph
+                .runs()
+                .into_iter()
+                .flat_map(|run| &run.content)
+                .filter_map(|child| match child {
+                    RunContent::FootnoteRef { id, .. } => Some(*id),
+                    _ => None,
+                })
+                .collect::<Vec<_>>();
+            (!edges.is_empty()).then_some((place.story().kind(), edges))
+        })
+        .collect::<Vec<_>>();
+    assert_eq!(
+        rows.iter()
+            .filter(|(kind, _)| *kind == StoryKind::Body)
+            .map(|(_, ids)| ids.as_slice())
+            .collect::<Vec<_>>(),
+        [&[4, 5, 5][..], &[6, 7, 7][..]]
+    );
+    assert_eq!(
+        rows.iter()
+            .filter(|(kind, _)| *kind == StoryKind::Footnote)
+            .map(|(_, ids)| ids.as_slice())
+            .collect::<Vec<_>>(),
+        [&[3][..], &[5][..], &[7][..]]
+    );
+    let expected = ["", "one", "two"]
+        .into_iter()
+        .flat_map(|text| [("item", text), ("leaf", "Leaf")])
+        .enumerate()
+        .map(|(index, (path, text))| (index, location.clone(), path.to_owned(), text.to_owned()))
+        .collect::<Vec<_>>();
+    if route == "formatter" {
+        assert_eq!(observed, expected);
+    } else {
+        assert!(observed.is_empty());
+    }
+}
+
+#[test]
+fn fx339_supplement_active_graph_legacy() {
+    fx339_supplement_active_graph("legacy");
+}
+#[test]
+fn fx339_supplement_active_graph_v1() {
+    fx339_supplement_active_graph("v1");
+}
+#[test]
+fn fx339_supplement_active_graph_formatter() {
+    fx339_supplement_active_graph("formatter");
+}
+
+fn fx339_supplement_custom_notes(route: &str) {
+    use rdocx_oxml::footnotes::{CT_Footnotes, NoteType};
+    const MAIN: &str = "/word/document.xml";
+    const CUSTOM: &str = "/word/customNotes.xml";
+    let mut seed = Document::new();
+    let id = seed.add_footnote("{{ item }}");
+    seed.add_paragraph("{% for item in items %}");
+    seed.add_paragraph("Anchor").add_footnote_ref(id);
+    seed.add_paragraph("{% endfor %}");
+    let mut package = package_of(&mut seed);
+    let relationship = package
+        .get_part_rels_mut(MAIN)
+        .unwrap()
+        .items
+        .iter_mut()
+        .find(|relation| relation.rel_type == rel_types::FOOTNOTES)
+        .unwrap();
+    let original = OpcPackage::resolve_rel_target(MAIN, &relationship.target);
+    relationship.target = "customNotes.xml".to_owned();
+    let note_bytes = package.remove_part(&original).unwrap();
+    let content_type = package
+        .content_types
+        .override_for(&original)
+        .unwrap()
+        .to_owned();
+    package.content_types.remove_override(&original);
+    package.content_types.add_override(CUSTOM, &content_type);
+    let mut input = CT_Footnotes::from_xml(&note_bytes).unwrap();
+    let continued = input
+        .footnotes
+        .iter_mut()
+        .find(|note| note.note_type == NoteType::ContinuationSeparator)
+        .unwrap();
+    let continuity = continued.id;
+    continued.paragraphs[0].add_run("continuation payload");
+    package.set_part(CUSTOM, input.to_xml_footnotes().unwrap());
+    let main = std::str::from_utf8(package.get_part(MAIN).unwrap()).unwrap();
+    let needle = format!(r#"<w:footnoteReference w:id="{id}"/>"#);
+    let replaced =
+        format!(r#"{needle}</w:r><w:r><f:footnoteReference xmlns:f="urn:aside" f:id="99"/>"#);
+    assert_eq!(main.matches(&needle).count(), 1);
+    package.set_part(MAIN, main.replacen(&needle, &replaced, 1).into_bytes());
+    let mut document = reopen_package(package);
+    let origin = document.footnote_story(id).unwrap().unwrap();
+    assert_eq!(origin.part_name(), CUSTOM);
+    let place = document.story_items(&origin).unwrap()[0].location().clone();
+    let mut capture = Vec::new();
+    let data = serde_json::json!({"items":["one","two"]});
+    let result = match route {
+        "legacy" => document.render_template(&data),
+        "v1" => document.render_template_versioned(&data, 1),
+        "formatter" => document.render_template_with_formatter(&data, &mut |context, value| {
+            capture.push((
+                context.occurrence,
+                context.location.clone(),
+                value.text.clone(),
+            ));
+            Ok(())
+        }),
+        _ => unreachable!(),
+    };
+    assert_eq!(result.unwrap(), 3);
+    let saved = document.to_bytes().unwrap();
+    let reopened = Document::from_bytes(&saved).unwrap();
+    assert_eq!(
+        reopened
+            .part_xml(MAIN)
+            .unwrap()
+            .matches("f:id=\"99\"")
+            .count(),
+        2
+    );
+    let package = OpcPackage::from_reader(std::io::Cursor::new(saved)).unwrap();
+    assert!(package.get_part(&original).is_none());
+    let output = CT_Footnotes::from_xml(package.get_part(CUSTOM).unwrap()).unwrap();
+    let kinds = |notes: &CT_Footnotes| {
+        notes
+            .footnotes
+            .iter()
+            .filter(|note| note.note_type != NoteType::Normal)
+            .map(|note| (note.id, note.note_type))
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(kinds(&input), kinds(&output));
+    assert!(!kinds(&output).is_empty());
+    let reopened_continued = output
+        .footnotes
+        .iter()
+        .find(|note| note.id == continuity && note.note_type == NoteType::ContinuationSeparator)
+        .unwrap();
+    assert_eq!(
+        reopened_continued.paragraphs[0].text(),
+        "continuation payload"
+    );
+    assert_eq!(
+        reopened
+            .footnotes()
+            .iter()
+            .map(|(id, text)| (*id, text.trim().to_owned()))
+            .collect::<Vec<_>>(),
+        [
+            (id, "".to_owned()),
+            (id + 1, "one".to_owned()),
+            (id + 2, "two".to_owned())
+        ]
+    );
+    if route == "formatter" {
+        assert_eq!(
+            capture,
+            ["", "one", "two"]
+                .into_iter()
+                .enumerate()
+                .map(|(index, value)| (index, place.clone(), value.to_owned()))
+                .collect::<Vec<_>>()
+        );
+    } else {
+        assert!(capture.is_empty());
+    }
+}
+
+#[test]
+fn fx339_supplement_custom_notes_formatter() {
+    fx339_supplement_custom_notes("formatter");
+}
+#[test]
+fn fx339_supplement_custom_notes_legacy() {
+    fx339_supplement_custom_notes("legacy");
+}
+#[test]
+fn fx339_supplement_custom_notes_v1() {
+    fx339_supplement_custom_notes("v1");
+}
+
+macro_rules! fx339_supplement_companion_routes {
+    ($(($kind:ident, $variant:ident, $repeat:literal, $conditional:literal, $legacy:ident, $v1:ident, $formatter:ident)),+ $(,)?) => {$(
+        #[test]
+        fn $legacy() { fx339_supplement_late_related_notes(rdocx::HeaderFooterKind::$kind, rdocx::HdrFtrType::$variant, $repeat, $conditional, "legacy"); }
+        #[test]
+        fn $v1() { fx339_supplement_late_related_notes(rdocx::HeaderFooterKind::$kind, rdocx::HdrFtrType::$variant, $repeat, $conditional, "versioned"); }
+        #[test]
+        fn $formatter() { fx339_supplement_late_related_notes(rdocx::HeaderFooterKind::$kind, rdocx::HdrFtrType::$variant, $repeat, $conditional, "formatter"); }
+    )+};
+}
+fx339_supplement_companion_routes!(
+    (
+        Header,
+        First,
+        true,
+        false,
+        fx339_supplement_first_header_legacy,
+        fx339_supplement_first_header_v1,
+        fx339_supplement_first_header_formatter
+    ),
+    (
+        Header,
+        Even,
+        true,
+        false,
+        fx339_supplement_even_header_legacy,
+        fx339_supplement_even_header_v1,
+        fx339_supplement_even_header_formatter
+    ),
+    (
+        Footer,
+        Default,
+        true,
+        false,
+        fx339_supplement_repeat_footer_legacy,
+        fx339_supplement_repeat_footer_v1,
+        fx339_supplement_repeat_footer_formatter
+    ),
+    (
+        Footer,
+        Default,
+        false,
+        true,
+        fx339_supplement_false_footer_legacy,
+        fx339_supplement_false_footer_v1,
+        fx339_supplement_false_footer_formatter
+    ),
+);
+
+#[test]
+fn fx339_supplement_callback_retry_uses_fresh_note_context() {
+    let mut seed = Document::new();
+    let id = seed.add_footnote("{{ item }}");
+    seed.add_paragraph("{% for item in items %}");
+    seed.add_paragraph("{{ item }}").add_footnote_ref(id);
+    seed.add_paragraph("{% endfor %}");
+    let input = seed.to_bytes().unwrap();
+    let mut document = Document::from_bytes(&input).unwrap();
+    let before = document.to_bytes().unwrap();
+    let mut old = Vec::new();
+    let error = document
+        .render_template_with_formatter(
+            &serde_json::json!({"items":["old-one","old-two"]}),
+            &mut |context, value| {
+                old.push((
+                    context.occurrence,
+                    context.location.story().kind(),
+                    value.text.clone(),
+                ));
+                if context.occurrence == 4 {
+                    return Err(rdocx::Error::Other(
+                        "late note formatting refused".to_owned(),
+                    ));
+                }
+                Ok(())
+            },
+        )
+        .unwrap_err();
+    assert!(error.to_string().contains("late note formatting refused"));
+    assert_eq!(
+        old,
+        [
+            (0, StoryKind::Body, "old-one".to_owned()),
+            (1, StoryKind::Body, "old-two".to_owned()),
+            (2, StoryKind::Footnote, "".to_owned()),
+            (3, StoryKind::Footnote, "old-one".to_owned()),
+            (4, StoryKind::Footnote, "old-two".to_owned())
+        ]
+    );
+    assert_eq!(document.to_bytes().unwrap(), before);
+    let after = |document: &mut Document| {
+        let mut callbacks = Vec::new();
+        let count = document
+            .render_template_with_formatter(
+                &serde_json::json!({"items":["fresh-one","fresh-two"]}),
+                &mut |context, value| {
+                    callbacks.push((
+                        context.occurrence,
+                        context.location.clone(),
+                        value.text.clone(),
+                    ));
+                    Ok(())
+                },
+            )
+            .unwrap();
+        assert_eq!(count, 5);
+        (document.to_bytes().unwrap(), callbacks)
+    };
+    let retry = after(&mut document);
+    let mut direct = Document::from_bytes(&input).unwrap();
+    assert_eq!(retry, after(&mut direct));
+    let stored = Document::from_bytes(&retry.0).unwrap().footnotes();
+    assert_eq!(
+        stored,
+        [
+            (id, " ".to_owned()),
+            (id + 1, " fresh-one".to_owned()),
+            (id + 2, " fresh-two".to_owned())
+        ]
+    );
+}
+
+fn fx339_supplement_g6_header_note_scope(route: &str) {
+    use rdocx::HeaderFooterKind;
+    use rdocx_oxml::text::{CT_P, RunContent};
+
+    let mut seed = Document::new();
+    seed.add_paragraph("Unchanged body");
+    seed.set_header("Header fixture seed");
+    assert_eq!(seed.add_footnote("note {{ item }}"), 2);
+    let header = seed
+        .section_story(0, HeaderFooterKind::Header, HdrFtrType::Default)
+        .unwrap()
+        .unwrap();
+    let part = header.story().part_name().to_owned();
+    let mut package = package_of(&mut seed);
+    let raw = std::str::from_utf8(package.get_part(&part).unwrap()).unwrap();
+    let marker = "<w:r><w:t>Header fixture seed</w:t></w:r>";
+    assert_eq!(raw.matches(marker).count(), 1);
+    let updated = raw.replacen(marker, concat!(
+        "<w:r><w:t>{% for item in items %}</w:t></w:r></w:p>",
+        r#"<w:p><w:r><w:t>{{ item }}</w:t></w:r><w:r><w:footnoteReference w:id="2"/></w:r></w:p>"#,
+        "<w:p><w:r><w:t>{% endfor %}</w:t></w:r>"
+    ), 1);
+    package.set_part(&part, updated.into_bytes());
+    let mut document = reopen_package(package);
+    let original_header = document
+        .section_story(0, HeaderFooterKind::Header, HdrFtrType::Default)
+        .unwrap()
+        .unwrap();
+    let input_paragraphs = document.story_range_paragraphs().unwrap();
+    let header_location = input_paragraphs
+        .iter()
+        .find(|(location, xml)| {
+            location.story() == original_header.story()
+                && CT_P::from_xml_fragment_checked(xml).unwrap().text() == "{{ item }}"
+        })
+        .unwrap()
+        .0
+        .clone();
+    let note_story = document.footnote_story(2).unwrap().unwrap();
+    let note_location = document.story_items(&note_story).unwrap()[0]
+        .location()
+        .clone();
+    let mut calls = Vec::new();
+    let data = serde_json::json!({"items":["one","two"]});
+    let result = match route {
+        "legacy" => document.render_template(&data),
+        "v1" => document.render_template_versioned(&data, 1),
+        "formatter" => document.render_template_with_formatter(&data, &mut |context, value| {
+            calls.push((
+                context.occurrence,
+                context.location.clone(),
+                context.path.to_owned(),
+                value.text.clone(),
+            ));
+            Ok(())
+        }),
+        _ => unreachable!("fixture declares the three public routes"),
+    };
+    assert_eq!(result.unwrap(), 5);
+    if route == "formatter" {
+        let expected = [
+            (&header_location, "one"),
+            (&header_location, "two"),
+            (&note_location, ""),
+            (&note_location, "one"),
+            (&note_location, "two"),
+        ];
+        assert_eq!(
+            calls,
+            expected
+                .into_iter()
+                .enumerate()
+                .map(|(index, (location, value))| (
+                    index,
+                    location.clone(),
+                    "item".to_owned(),
+                    value.to_owned()
+                ))
+                .collect::<Vec<_>>()
+        );
+    } else {
+        assert!(calls.is_empty());
+    }
+    let saved = document.to_bytes().unwrap();
+    let reopened = Document::from_bytes(&saved).unwrap();
+    let header = reopened
+        .section_story(0, HeaderFooterKind::Header, HdrFtrType::Default)
+        .unwrap()
+        .unwrap();
+    assert_eq!(header.story().part_name(), part);
+    let mut refs = Vec::new();
+    let mut texts = Vec::new();
+    for (location, xml) in reopened.story_range_paragraphs().unwrap() {
+        if location.story() == header.story() {
+            let paragraph = CT_P::from_xml_fragment_checked(&xml).unwrap();
+            refs.extend(
+                paragraph
+                    .runs()
+                    .into_iter()
+                    .flat_map(|run| &run.content)
+                    .filter_map(|entry| match entry {
+                        RunContent::FootnoteRef { id, .. } => Some(*id),
+                        _ => None,
+                    }),
+            );
+            texts.push(paragraph.text());
+        }
+    }
+    assert_eq!(refs, [3, 4]);
+    assert_eq!(texts, ["one", "two"]);
+    assert_eq!(
+        reopened.footnotes(),
+        [
+            (2, " note ".to_owned()),
+            (3, " note one".to_owned()),
+            (4, " note two".to_owned())
+        ]
+    );
+    for id in [2, 3, 4] {
+        assert_eq!(
+            reopened.footnote_story(id).unwrap().unwrap().part_name(),
+            note_story.part_name()
+        );
+    }
+    assert!(
+        reopened
+            .part_xml("/word/document.xml")
+            .unwrap()
+            .contains("Unchanged body")
+    );
+}
+
+#[test]
+fn fx339_supplement_g6_header_legacy() {
+    fx339_supplement_g6_header_note_scope("legacy");
+}
+#[test]
+fn fx339_supplement_g6_header_v1() {
+    fx339_supplement_g6_header_note_scope("v1");
+}
+#[test]
+fn fx339_supplement_g6_header_formatter() {
+    fx339_supplement_g6_header_note_scope("formatter");
+}
+
+fn fx339_supplement_nested_endnote_opaque_comment(route: &str) {
+    use rdocx::{StoryRunPosition, StoryRunRange};
+    use rdocx_oxml::footnotes::{CT_Footnotes, NoteType};
+    use rdocx_oxml::text::{CT_P, RunContent};
+
+    const LITERAL: &str = "Opaque {% if absent %} {{ item }}";
+    let mut seed = Document::new();
+    seed.add_paragraph("{% for group in groups %}");
+    seed.add_paragraph("{% for item in group.items %}");
+    seed.add_paragraph("{{ item }}");
+    seed.add_paragraph("{% endfor %}");
+    seed.add_paragraph("{% endfor %}");
+    let original_body = seed.paragraph_story_location(2).unwrap().unwrap();
+    let id = seed
+        .create_endnote(&original_body, "Anchor {{ group.name }}/{{ item }}")
+        .unwrap();
+    assert_eq!(id, 2);
+    let note = seed.endnote_story(id).unwrap().unwrap();
+    let original_note = seed.story_items(&note).unwrap()[0].location().clone();
+    let original_comment = seed
+        .add_story_comment(
+            StoryRunRange {
+                start: StoryRunPosition {
+                    location: original_note.clone(),
+                    run_index: 2,
+                },
+                end: StoryRunPosition {
+                    location: original_note,
+                    run_index: 3,
+                },
+            },
+            "F-X339",
+            None,
+            LITERAL,
+        )
+        .unwrap();
+    seed.validate_comment_ownership().unwrap();
+    let before = seed.to_bytes().unwrap();
+    let mut document = Document::from_bytes(&before).unwrap();
+    let original_body = document.paragraph_story_location(2).unwrap().unwrap();
+    let original_story = document.endnote_story(id).unwrap().unwrap();
+    let original_note = document.story_items(&original_story).unwrap()[0]
+        .location()
+        .clone();
+    assert_eq!(
+        document
+            .comment_anchor(original_comment)
+            .unwrap()
+            .unwrap()
+            .start
+            .location,
+        original_note
+    );
+    let data = serde_json::json!({"groups":[{"name":"A","items":["a1","a2"]},{"name":"B","items":["b1"]}]});
+    let mut calls = Vec::new();
+    let result = match route {
+        "legacy" => document.render_template(&data),
+        "v1" => document.render_template_versioned(&data, 1),
+        "formatter" => document.render_template_with_formatter(&data, &mut |context, value| {
+            calls.push((
+                context.occurrence,
+                context.location.clone(),
+                context.path.to_owned(),
+                value.text.clone(),
+            ));
+            Ok(())
+        }),
+        _ => unreachable!("fixture declares the three public routes"),
+    };
+    assert_eq!(result.unwrap(), 15);
+    let expected_notes = [
+        (2, "", ""),
+        (3, "A", ""),
+        (4, "A", "a1"),
+        (5, "A", "a2"),
+        (6, "B", ""),
+        (7, "B", "b1"),
+    ];
+    if route == "formatter" {
+        let mut expected = ["a1", "a2", "b1"]
+            .into_iter()
+            .map(|value| (&original_body, "item", value))
+            .collect::<Vec<_>>();
+        expected.extend(expected_notes.iter().flat_map(|&(_, group, item)| {
+            [
+                (&original_note, "group.name", group),
+                (&original_note, "item", item),
+            ]
+        }));
+        assert_eq!(
+            calls,
+            expected
+                .into_iter()
+                .enumerate()
+                .map(|(index, (place, path, value))| (
+                    index,
+                    place.clone(),
+                    path.to_owned(),
+                    value.to_owned()
+                ))
+                .collect::<Vec<_>>()
+        );
+    } else {
+        assert!(calls.is_empty());
+    }
+    let saved = document.to_bytes().unwrap();
+    let reopened = Document::from_bytes(&saved).unwrap();
+    reopened.validate_comment_ownership().unwrap();
+    let package = OpcPackage::from_reader(std::io::Cursor::new(saved)).unwrap();
+    let relationships = package.get_part_rels("/word/document.xml").unwrap();
+    let relation = relationships.get_by_type(rel_types::ENDNOTES).unwrap();
+    let endnote_part = OpcPackage::resolve_rel_target("/word/document.xml", &relation.target);
+    assert_eq!(endnote_part, original_story.part_name());
+    let notes = CT_Footnotes::from_xml(package.get_part(&endnote_part).unwrap()).unwrap();
+    assert_eq!(
+        notes
+            .footnotes
+            .iter()
+            .filter(|note| note.note_type == NoteType::Normal)
+            .count(),
+        expected_notes.len()
+    );
+    let comments = reopened.comments();
+    assert_eq!(comments.len(), expected_notes.len());
+    let mut marked_comments = Vec::new();
+    for (id, group, item) in expected_notes {
+        let stored = notes.get_by_id(id).unwrap();
+        let story = reopened.endnote_story(id).unwrap().unwrap();
+        assert_eq!(story.part_name(), endnote_part);
+        assert_eq!(stored.paragraphs.len(), 1);
+        assert_eq!(
+            stored.paragraphs[0].text(),
+            format!(" Anchor {group}/{item}")
+        );
+        let marked = stored.paragraphs[0]
+            .runs()
+            .into_iter()
+            .flat_map(|run| &run.content)
+            .filter_map(|entry| match entry {
+                RunContent::CommentReference { id, .. } => Some(*id),
+                _ => None,
+            })
+            .collect::<Vec<_>>();
+        assert_eq!(
+            marked.len(),
+            1,
+            "each physical Endnote owns one retained or copied Comment"
+        );
+        let comment = comments
+            .iter()
+            .find(|comment| comment.id() == marked[0])
+            .unwrap();
+        assert_eq!(comment.text(), LITERAL);
+        let anchor = comment.anchor().unwrap().unwrap();
+        assert_eq!(anchor.start.location.story(), &story);
+        assert_eq!(anchor.end.location.story(), &story);
+        marked_comments.push(comment.id());
+    }
+    assert_eq!(marked_comments[0], original_comment);
+    marked_comments.sort_unstable();
+    marked_comments.dedup();
+    assert_eq!(marked_comments.len(), expected_notes.len());
+    let mut visible = Vec::new();
+    for (location, xml) in reopened.story_range_paragraphs().unwrap() {
+        if location.story().kind() == StoryKind::Body {
+            let paragraph = CT_P::from_xml_fragment_checked(&xml).unwrap();
+            visible.extend(
+                paragraph
+                    .runs()
+                    .into_iter()
+                    .flat_map(|run| &run.content)
+                    .filter_map(|entry| match entry {
+                        RunContent::EndnoteRef { id, .. } => Some(*id),
+                        _ => None,
+                    }),
+            );
+        }
+    }
+    assert_eq!(visible, [4, 5, 7]);
+}
+
+#[test]
+fn fx339_supplement_nested_endnote_opaque_comment_legacy() {
+    fx339_supplement_nested_endnote_opaque_comment("legacy");
+}
+#[test]
+fn fx339_supplement_nested_endnote_opaque_comment_v1() {
+    fx339_supplement_nested_endnote_opaque_comment("v1");
+}
+#[test]
+fn fx339_supplement_nested_endnote_opaque_comment_formatter() {
+    fx339_supplement_nested_endnote_opaque_comment("formatter");
+}
+
+fn fx339_supplement_custom_pair_input(input: &[u8]) -> Vec<u8> {
+    use rdocx_oxml::namespace::W_NS;
+    use std::io::Cursor;
+
+    const MAIN: &str = "/word/document.xml";
+    let mut package = OpcPackage::from_reader(Cursor::new(input)).unwrap();
+    let mut main = std::str::from_utf8(package.get_part(MAIN).unwrap())
+        .unwrap()
+        .to_owned();
+    for (relationship, target, prefix, tag) in [
+        (
+            rel_types::FOOTNOTES,
+            "notes/customFoot.xml",
+            "nf",
+            "footnoteReference",
+        ),
+        (
+            rel_types::ENDNOTES,
+            "notes/customEnd.xml",
+            "ne",
+            "endnoteReference",
+        ),
+    ] {
+        let relation = package
+            .get_part_rels_mut(MAIN)
+            .unwrap()
+            .items
+            .iter_mut()
+            .find(|entry| entry.rel_type == relationship)
+            .unwrap();
+        let old = OpcPackage::resolve_rel_target(MAIN, &relation.target);
+        relation.target = target.to_owned();
+        let new = OpcPackage::resolve_rel_target(MAIN, target);
+        let xml = package.remove_part(&old).unwrap();
+        let kind = package.content_types.override_for(&old).unwrap().to_owned();
+        package.content_types.remove_override(&old);
+        package.content_types.add_override(&new, &kind);
+        let xml = std::str::from_utf8(&xml).unwrap();
+        assert!(xml.contains("xmlns:w="));
+        let aliased = xml
+            .replace("w:", &format!("{prefix}:"))
+            .replace("xmlns:w=", &format!("xmlns:{prefix}="));
+        package.set_part(&new, aliased.into_bytes());
+        let old = format!(r#"<w:{tag} w:id="2"/>"#);
+        let alias = format!(r#"<{prefix}:{tag} xmlns:{prefix}="{W_NS}" {prefix}:id="2"/>"#);
+        assert_eq!(
+            main.matches(&old).count(),
+            1,
+            "both authored references share numeric ID 2"
+        );
+        main = main.replacen(&old, &alias, 1);
+    }
+    package.set_part(MAIN, main.into_bytes());
+    let mut output = Cursor::new(Vec::new());
+    package.write_to(&mut output).unwrap();
+    output.into_inner()
+}
+
+macro_rules! fx339_combined_in_routes {
+    ($(($case:ident, $custom:literal, $section:literal, $legacy:ident, $v1:ident, $formatter:ident)),+ $(,)?) => {$(
+        #[test]
+        fn $legacy() { fx339_current_note_diagnostic_in(Fx339CurrentNoteCase::$case, "legacy", $custom, $section); }
+        #[test]
+        fn $v1() { fx339_current_note_diagnostic_in(Fx339CurrentNoteCase::$case, "v1", $custom, $section); }
+        #[test]
+        fn $formatter() { fx339_current_note_diagnostic_in(Fx339CurrentNoteCase::$case, "formatter", $custom, $section); }
+    )+};
+}
+fx339_combined_in_routes!(
+    (
+        Mixed,
+        true,
+        false,
+        fx339_combined_namespaced_pair_legacy,
+        fx339_combined_namespaced_pair_v1,
+        fx339_combined_namespaced_pair_formatter
+    ),
+    (
+        OutsideBeforeRoot,
+        false,
+        true,
+        fx339_combined_section_before_root_legacy,
+        fx339_combined_section_before_root_v1,
+        fx339_combined_section_before_root_formatter
+    ),
+    (
+        OutsideAfterRoot,
+        false,
+        true,
+        fx339_combined_section_after_root_legacy,
+        fx339_combined_section_after_root_v1,
+        fx339_combined_section_after_root_formatter
+    ),
+    (
+        OutsideMissing,
+        false,
+        true,
+        fx339_combined_section_before_missing_legacy,
+        fx339_combined_section_before_missing_v1,
+        fx339_combined_section_before_missing_formatter
+    ),
+    (
+        OutsideAfterMissing,
+        false,
+        true,
+        fx339_combined_section_after_missing_legacy,
+        fx339_combined_section_after_missing_v1,
+        fx339_combined_section_after_missing_formatter
+    ),
+);
+
+fn fx339_earlier_original_note_refusal(route: &str) {
+    use rdocx::{ContentLocation, DocumentFragment, FragmentConflictPolicy};
+
+    const MAIN: &str = "/word/document.xml";
+    for (reference, strict_error) in [
+        (
+            r#"<w:footnoteReference/>"#,
+            "document fragment Footnote reference has no ID",
+        ),
+        (
+            r#"<w:footnoteReference w:id="bad"/>"#,
+            "document fragment Footnote reference ID bad is invalid",
+        ),
+        (
+            r#"<w:footnoteReference w:id="&unresolved;"/>"#,
+            "invalid XML attribute entity: at 1..11: unrecognized entity `unresolved`",
+        ),
+    ] {
+        let mut seed = Document::new();
+        assert_eq!(seed.add_footnote("Earlier {{ missing }}"), 2);
+        assert_eq!(seed.add_footnote("Later"), 3);
+        seed.add_paragraph("Earlier anchor").add_footnote_ref(2);
+        seed.add_paragraph("Later anchor").add_footnote_ref(3);
+        let mut package = package_of(&mut seed);
+        let relationships = package.get_part_rels(MAIN).unwrap();
+        let note = relationships.get_by_type(rel_types::FOOTNOTES).unwrap();
+        let part = OpcPackage::resolve_rel_target(MAIN, &note.target);
+        let raw = std::str::from_utf8(package.get_part(&part).unwrap()).unwrap();
+        let marker = "Later</w:t></w:r>";
+        let replacement = format!(
+            concat!(
+                "{}</w:p><w:p><w:r><w:t>{{% if enabled %}}</w:t></w:r></w:p>",
+                "<w:p><w:r>{}</w:r></w:p><w:p><w:r><w:t>{{% endif %}}</w:t></w:r>",
+            ),
+            marker, reference
+        );
+        assert_eq!(raw.matches(marker).count(), 1);
+        package.set_part(&part, raw.replacen(marker, &replacement, 1).into_bytes());
+        let mut document = reopen_package(package);
+        let before = document.to_bytes().unwrap();
+        let earlier = document.footnote_story(2).unwrap().unwrap();
+        let location = document.story_items(&earlier).unwrap()[0]
+            .location()
+            .clone();
+        let mut calls = Vec::new();
+        for missing in [true, false] {
+            let data = if missing {
+                serde_json::json!({"enabled":false})
+            } else {
+                serde_json::json!({"enabled":false,"missing":"Recovered"})
+            };
+            let rendered = match route {
+                "legacy" => document.render_template(&data),
+                "v1" => document.render_template_versioned(&data, 1),
+                "formatter" => {
+                    document.render_template_with_formatter(&data, &mut |context, value| {
+                        calls.push((
+                            context.occurrence,
+                            context.location.clone(),
+                            context.path.to_owned(),
+                            value.text.clone(),
+                        ));
+                        Ok(())
+                    })
+                }
+                _ => unreachable!("fixture declares the three public routes"),
+            };
+            if missing {
+                let error = rendered.unwrap_err().to_string();
+                let expected = if route == "legacy" {
+                    "missing path `missing`"
+                } else {
+                    "missing template path"
+                };
+                assert!(error.contains(expected), "{error}");
+                assert!(calls.is_empty());
+                assert_eq!(document.to_bytes().unwrap(), before);
+            } else {
+                assert_eq!(rendered.unwrap(), 1);
+            }
+        }
+        if route == "formatter" {
+            assert_eq!(
+                calls,
+                [(0, location, "missing".to_owned(), "Recovered".to_owned())]
+            );
+        } else {
+            assert!(calls.is_empty());
+        }
+        let reopened = Document::from_bytes(&document.to_bytes().unwrap()).unwrap();
+        assert_eq!(
+            reopened.footnotes(),
+            [
+                (2, " Earlier Recovered".to_owned()),
+                (3, " Later".to_owned())
+            ]
+        );
+
+        // Select a legitimate Main anchor. Import then reaches the malformed
+        // raw reference in its actual copied normal Note rather than skipping
+        // the conditional paragraph as the template renderer did.
+        let source = Document::from_bytes(&before).unwrap();
+        let start = source.direct_body_item_location(1).unwrap().unwrap();
+        let end = ContentLocation::end(start.story().clone());
+        let fragment = DocumentFragment::from_range(&source, &start, &end, false).unwrap();
+        let mut receiver = Document::new();
+        receiver.add_paragraph("Receiver");
+        let prior = receiver.to_bytes().unwrap();
+        let place = receiver.direct_body_item_location(0).unwrap().unwrap();
+        let error = receiver
+            .import_fragment(
+                &place,
+                &fragment,
+                FragmentConflictPolicy::reuse_equivalent(),
+            )
+            .unwrap_err();
+        assert_eq!(error.to_string(), strict_error);
+        assert_eq!(receiver.to_bytes().unwrap(), prior);
+    }
+}
+
+#[test]
+fn fx339_earlier_original_note_refusal_legacy() {
+    fx339_earlier_original_note_refusal("legacy");
+}
+#[test]
+fn fx339_earlier_original_note_refusal_v1() {
+    fx339_earlier_original_note_refusal("v1");
+}
+#[test]
+fn fx339_earlier_original_note_refusal_formatter() {
+    fx339_earlier_original_note_refusal("formatter");
 }

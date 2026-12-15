@@ -388,16 +388,23 @@ def test_run_text_replaces_in_place_and_keeps_every_handle_live():
     first, second = runs[0], runs[1]
     font = first.font
 
-    for value in ("HELLO", "line\nfeed", "vertical\vtab", "tab\tstop", ""):
+    for value in ("HELLO", "line\nfeed", "tab\tstop", ""):
         first.text = value
-        stored = value.replace("\v", "_x000B_")
-        assert first.text == stored
+        assert first.text == value
         assert second.text == " world"
-        assert paragraph.text == frame.text == shape.text == stored + " world"
+        assert paragraph.text == frame.text == shape.text == value + " world"
         assert len(runs) == 2
         assert shape.left == left
         assert len(slides) == len(shapes) == len(slide.shapes) == 1
         assert font.bold is None
+
+    for bad in ("bad\x01text", "vertical\vtab"):
+        with pytest.raises(rpptx.RpptxError):
+            first.text = bad
+        assert first.text == ""
+    with pytest.raises(rpptx.RpptxError):
+        frame.text = "bad\x01frame"
+    assert frame.text == " world"
 
     second.text = "world"
     font.bold = True

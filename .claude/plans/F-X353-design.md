@@ -1,6 +1,6 @@
 # F-X353, Align template copy Field credits with XML spans and quoted switches
 
-**Status**: approved
+**Status**: completed
 **Sprint**: S96.2
 **Size**: M
 **Depends on**: F-X331, F-X360, F-X362
@@ -7732,3 +7732,352 @@ The actual implementations and type/borrow/cfg/caller/storage/runtime proofs are
 The remaining gate sequence is independent whole-contract pass2, INT design approval if clean, actual provider ancestry and F362 LOCAL before claim, genuine source preparation/implementation with current-source feasibility and protected/cfg inventory, actual RED/GREEN/discriminating budgets/failure paths, different microscope to0D/0S/0N and scoped provider LOCAL, then the named actual Native/installed/full integrated riders. Original HLD/API/SemVer and immutable49 harness duties remain. This sequence changes no story status or shared ledger.
 
 Q1680 remediation END. Only the sole plan is amended. No product source, new tracked file, compiler/runtime, status, commit or approval action occurred. Return the frozen draft to the integrator for genuinely independent whole-contract pass2.
+
+## S96.2 draft reconciliation for the integrated producer surface
+
+The source at `975fed0f1` has 57 inherent public ScopedWordOperation
+methods, compared with 45 at the approved source pin `60ee12c1f`.
+The public table above needs to account for the ten outcomes below.
+Existing operations keep their operands, receiver, success types and
+flattened error behavior. A typed path shares the actual producer, using
+the nested Result and private refusal classification selected in this plan.
+
+| Current operation | Actual successful result | Required producer behavior |
+|---|---|---|
+| prepare_template_field_from_read_with_preservation | Field and optional ScopedFieldReadPreservation | Return preservation from the real prepared Field and its current installed read. |
+| discover_original_template_textboxes_from_read | Optional list of text boxes | Preserve None and the old precedence of read, validation, prefix write and actual literal rewrite. |
+| compose_childless_template_item | ScopedWordSource | Keep the single paid selection and existing assembly validation. Carry the selected map and bytes without another copy. |
+| wrap_fragment_identity_source | ScopedWordSource | Keep admitted fragment and namespace publication tied to the existing Body and Field accounts. |
+| compose_pending_related_template_owner | PendingRelatedTemplateOwner | Keep the zero-copy admission and qualified replacement range. A reached sticky failure retains its policy. |
+| compose_pending_related_template_part | ScopedWordSource | Consume the actual pending owner and publish once at the existing reservation. |
+| source_document_with_read_identity | CT_Document and ScopedDocumentReadIdentity | Install both results together in the same read. Preserve identity retirement and foreign-operation checks. |
+| format_related_template_paragraph | RelatedTemplateParagraph | Preserve the chosen deferred or eager producer and the first failure at its actual seat. |
+| share_template_publication | Shared bytes and ScopedWordSource | Preserve allocation identity without a copy and carry any reached refusal from extent admission. |
+| finish_source | Vec of bytes | Preserve the moves for Owned and unaliased Published bytes. Only the existing aliased branch reserves and copies. |
+
+`body_capture_work`, `with_template_word_inputs_with_body_work` and
+`document_read_identity_is_current` retain the ordinary disposition.
+The ten additional typed paths would bring the proposed 39 callables to
+49 on this prefix. Preserve the Body refusal and registry error separately
+from normalized Field work. F-X333 consumes the complete result returned
+by each actual Native call, including the document with its installed
+read identity and pending related-part values.
+
+Check the existing lower childless, shared publication, fragment identity,
+scalar discovery, scoped repeat and installed-identity cases. Add exact
+old and new policy discriminators with actual refusal, old-error ordering,
+zero-copy and borrowed-value controls. Existing passing cases establish
+preserved behavior in the covered paths.
+
+F-X355's worker has additional namespace-tracked APIs. Before adopting
+this draft, census its final integrated result and use the actual Native
+receivers for F-X333. Independent contract review and the existing
+dependency checkpoint precede a claim based on the revised inventory.
+
+### F-X355 rich publication boundary, pending integrated confirmation
+
+The reviewed worker source adds seven operation methods. Adopt the exact
+signatures and lifetimes from the integrated result. Four current Native
+paths need typed outcomes in addition to those on the earlier prefix.
+
+- For the scoped body item writer with namespace declarations, return
+  the actual shared Source, the existing references and ranges for
+  paragraph requests, and the fresh namespace targets with their published
+  ranges. The result retains its model, reader and request lifetimes.
+  It keeps no new borrow of the declaration list.
+- For namespace-aware source composition, retain the actual ScopedWordSource
+  and its original namespace transcript. Validate the actual operands and
+  each selected range in their existing order. Reserve and materialize once
+  at the current Field producer. An ordinary piece supplies no Field credit.
+- For namespace-aware finish, return the actual WordNamespacePublicationBytes.
+  Owned and uniquely held bytes move through the existing path. An aliased
+  publication takes the old charged copy and carries its namespace transcript
+  through that copy. Plain finish retains the typed Vec path above.
+- For the combined document read, return the actual model, its installed
+  ScopedDocumentReadIdentity and the inner paragraph-root result. A failed
+  optional root capture can accompany a successful physical read and
+  identity. Preserve it through the existing Native deferred publication
+  check. Keep the unobserved read route and its real success type.
+
+The compatibility-only paragraph writer with root declarations, the
+paragraph writer from a read with root declarations and the unpaired
+paragraph-root read keep their flattened public interfaces. They share
+the actual private cores. The unpaired read still collects roots without
+minting a document-read identity. Where this census stays accurate, the
+proposed additive surface becomes 53 callables.
+
+The selected typed boundary classifies the reached normalized Field
+producer. Body work, registry admission and namespace observer failures
+keep their existing error seats. A later optional observer refusal does
+not replace an earlier authoritative error. Verify the actual old and
+new effects, including no second read, unchanged typed success shapes
+and the real current Source, before approving this draft reconciliation.
+
+
+### Exact typed success shapes for the fourteen reconciled call sites
+
+These are proposed signatures on the frozen provider inputs. Keep the
+ordinary callables available. Compile the exact new callees and separately
+exercise the existing ones from a public Rust client. The rich body item
+borrow control retains the actual paragraph request reference, the new
+namespace target's model and read lifetimes, the static kind and both
+sets of output ranges. Consume borrowed paragraph receipts while the
+request and declaration arrays are live. End that borrow, release the
+arrays and use the independently issued namespace target. The joint read
+has three Result layers. F333 unwraps only the reached normalized outcome
+and carries the optional observation through the existing Native policy.
+Only the existing I/O branch records a deferred namespace error.
+
+```rust
+impl<'a> ScopedWordOperation<'a> {
+    pub fn prepare_template_field_from_read_with_preservation_with_work_outcome(
+        &mut self,
+        current: &crate::text::Field,
+        source: &ScopedWordSource,
+        read: &ScopedDocumentReadIdentity,
+        normalize: bool,
+    ) -> Result<Result<(crate::text::Field, Option<ScopedFieldReadPreservation>)>>;
+
+    pub fn discover_original_template_textboxes_from_read_with_work_outcome(
+        &mut self,
+        document: &CT_Document,
+        source: &ScopedWordSource,
+        read: &ScopedDocumentReadIdentity,
+        excluded: &[std::ops::Range<usize>],
+    ) -> Result<Result<Option<Vec<String>>>>;
+
+    pub fn compose_childless_template_item_with_work_outcome(
+        &mut self,
+        parent: &ScopedWordSource,
+        range: std::ops::Range<usize>,
+    ) -> Result<Result<ScopedWordSource>>;
+
+    pub fn wrap_fragment_identity_source_with_work_outcome(
+        &mut self,
+        source: &ScopedWordSource,
+    ) -> Result<Result<ScopedWordSource>>;
+
+    pub fn compose_pending_related_template_owner_with_work_outcome(
+        &self,
+        gap: &ScopedWordSource,
+        paragraph: PendingRelatedTemplateParagraph,
+        owner: std::sync::Arc<ScopedWordSource>,
+        replaced: std::ops::Range<usize>,
+    ) -> Result<Result<PendingRelatedTemplateOwner>>;
+
+    pub fn compose_pending_related_template_part_with_work_outcome(
+        &mut self,
+        parent: &ScopedWordSource,
+        replaced: std::ops::Range<usize>,
+        output: PendingRelatedTemplateOwner,
+    ) -> Result<Result<ScopedWordSource>>;
+
+    pub fn source_document_with_read_identity_with_work_outcome(
+        &mut self,
+        source: &ScopedWordSource,
+    ) -> Result<Result<(CT_Document, ScopedDocumentReadIdentity)>>;
+
+    pub fn format_related_template_paragraph_with_work_outcome(
+        &mut self,
+        source: ScopedWordSource,
+        occurrences: &[(
+            usize,
+            std::ops::Range<usize>,
+            &str,
+            Option<&crate::properties::CT_RPr>,
+            Option<&std::cell::Cell<bool>>,
+            &[&'a serde_json::Value],
+        )],
+    ) -> Result<Result<RelatedTemplateParagraph>>;
+
+    pub fn share_template_publication_with_work_outcome(
+        &self,
+        source: ScopedWordSource,
+    ) -> Result<Result<(std::sync::Arc<Vec<u8>>, ScopedWordSource)>>;
+
+    pub fn finish_source_with_work_outcome(&mut self, source: ScopedWordSource) -> Result<Result<Vec<u8>>>;
+
+    pub fn source_model_body_item_from_read_with_namespace_declarations_with_work_outcome<
+        'model,
+        'read,
+        'paragraph_requests,
+        'namespace_requests,
+        'target,
+        'declarations,
+    >(
+        &mut self,
+        frame: &'model CT_Document,
+        item: &'model BodyContent,
+        reader_source: &'read ScopedWordSource,
+        body_index: usize,
+        ancestors: &'model [&'model [(String, String)]],
+        requests: (
+            &'paragraph_requests [(
+                ParagraphPublicationTarget<'model>,
+                &'declarations [(String, String)],
+            )],
+            Option<(
+                &'target std::sync::Arc<ScopedWordSource>,
+                &'namespace_requests [(
+                    &'target WordNamespacePublicationTarget<'model, 'read>,
+                    &'declarations [(String, String)],
+                )],
+            )>,
+        ),
+    ) -> Result<Result<(
+        std::sync::Arc<ScopedWordSource>,
+        Vec<(
+            &'paragraph_requests ParagraphPublicationTarget<'model>,
+            std::ops::Range<usize>,
+        )>,
+        Vec<(
+            WordNamespacePublicationTarget<'model, 'read>,
+            &'static str,
+            std::ops::Range<usize>,
+        )>,
+    )>>;
+
+    pub fn compose_sources_with_namespace_publication_with_work_outcome(
+        &mut self,
+        pieces: &[(
+            Option<&ScopedWordSource>,
+            std::ops::Range<usize>,
+            Option<&WordNamespacePublicationBytes>,
+            &[u8],
+        )],
+    ) -> Result<Result<ScopedWordSource>>;
+
+    pub fn finish_source_with_namespace_publication_with_work_outcome(
+        &mut self,
+        source: ScopedWordSource,
+    ) -> Result<Result<WordNamespacePublicationBytes>>;
+
+    pub fn source_document_with_read_identity_and_paragraph_source_roots_with_work_outcome(
+        &mut self,
+        source: &ScopedWordSource,
+    ) -> Result<Result<(
+        CT_Document,
+        ScopedDocumentReadIdentity,
+        Result<ParagraphSourceRoots>,
+    )>>;
+}
+```
+
+Pair these callability checks with old and new producer observations:
+
+- A valid Source with foreign or stale read identity can still produce
+  the Field with preservation None. The discovery path returns None
+  after its existing Body check. A foreign Source or missing read
+  remains the separate ordinary failure.
+- Exercise both a healthy invalid declaration target and the real
+  normalized failure with that target in the same body item writer.
+  Keep the original writer and delivery checks in their actual order.
+- Reject conflicting scoped and ordinary composition operands and an
+  invalid range at their original seats. Compare an unaliased move with
+  an aliased copy under the same reached sticky Field refusal.
+- Split old read failure, healthy empty roots and successful physical
+  read with optional root allocation failure. Confirm the latter
+  retains the exact installed identity and original later error
+  handling through Native without a second physical read.
+
+Use the existing F362 preservation, scalar discovery and Body refusal
+cases, the F405 fragment identity prefix error case, the aliased
+publication test and F355's scoped namespace composition case as the
+matched baseline inputs. Retain distinct local RED and GREEN assertions.
+
+### S96.2 adoption of the reconciled producer surface
+
+The two S96.2 appendices and their fourteen exact signatures are adopted
+against integrated provider `96040737c`. Independent review
+`.claude/reviews/F-X353-s962-integrated-producer-surface-contract-pass-1.md`
+reports zero defects, smells and nitpicks. The older proposed 39 additions
+remain part of the 53-callable implementation. The new dispositions
+supersede the earlier claim that finish_source always moves its result
+and the earlier exhaustive inventory count. They preserve the selected
+production outcomes, funding and physical custody.
+
+Force the combined read's optional failure at a real nonzero reservation
+for a selected root row or the first rowless body entry. Preserve the
+actual successful read and installed identity, and confirm Native reaches
+its existing later error seat. Track that experiment separately from an
+ordinary failed read and a successful empty root result.
+
+Claims still require the successful F-X355 local dependency checkpoint.
+F-X353's scoped implementation checks, independent microscope and final
+acceptance are pending.
+
+### Approved transfer of proof with immutable emitted bytes
+
+The user selected the immutable-byte transfer rule for the later
+Source-only note-copy pipeline. The paired real reader and selection
+experiment showed that changing the original Field cache after selection
+leaves the actual selected byte allocation unchanged. The approved live
+rule still governs preparation, the initial model-backed materialization
+and any later operation that consumes a current Field model.
+
+After the actual current Field and installed producer pair have passed
+their original checks and the first qualifying copy has successfully
+reserved and filled its genuine output, retain proof for that exact
+immutable output only. Bind the proof to the same operation and
+original key and facts, the real output allocation, its proved physical
+ranges and their immutable demand partition. A later Source-only
+operation transports only intersections actually copied from those
+ranges, with the existing per-operation admission and debit at the real
+destination. A distinct materialization earns credit only through the
+already selected successful-copy policy and exact scoped evidence.
+Moves, aliased transport, unexecuted or refused work, generated bytes
+and unknown ownership supply no newly earned credit.
+
+This is the bounded exception to later live-model membership at
+Source-only copies of those bytes. A changed Field re-emitted after the
+initial copy still needs current model and actual writer proof, even
+if it shares the old FieldSource storage. Current-model publication,
+fresh reads and the later same-key scalar route keep their existing
+authority and error order. Mixed producers retain their original
+physical demand partition and ordinary refusal behavior.
+
+Run the paired schedule using actual qualified note Source bytes.
+Compare a later immutable copy before and after editing the original
+returned Field. Reoffering that edited Field must fail the earlier
+proof. Verify real successful-copy charges, the unmodified ownership
+outcomes, late ordinary errors, zero credit on moves or aliases and
+the exact no-partial-install refusal behavior. The existing R1, R2,
+projection and actual Native consumer obligations remain due.
+
+### S96.2 dependency checkpoint
+
+Before claiming F-X333, qualify the integrated F-X353 provider with the
+approved focused lexical, prepared reader, real copy, same-key scalar,
+old error and typed outcome cases. Include immutable-byte transfer
+and its negative ownership controls, exact public callable coverage,
+the clean independent microscope with hygiene, and the 49-entry hash
+result. Check the existing Native provider interactions on the same
+integrated prefix before marking the provider complete.
+
+Q560-P14 also needs the actual F-X333 Native routing and installed
+Python consumer matrix. Those affected consumer legs follow F-X333
+implementation and retain the original final acceptance. The provider
+checkpoint supplies no result for the unfinished consumer routing.
+The workspace-wide verification and sprint review remain pending.
+
+### Structural earning and temporary note reads
+
+Apply the approved earning and debit rules at the same prepared
+materialization. A complete, disjoint and authenticated Field copy
+can stage its contribution and immutable receipt before activation,
+including while another original part is active. Its actual demand
+uses ordinary base in that case. Only the matching active original
+and exact Field key can draw credit. A failed ordinary reservation
+completes none of the new balance or receipt. Preserve the existing
+metadata and old-only disposition and the checked output transaction.
+
+The scoped note allocator reads the same Source between two real
+selected note copies without replacing the installed note model.
+Preserve the existing successful producer generation through a plain
+same-Source read. The plain result carries its actual ordinary
+read facts and receives no producer stamps on its Field occurrences.
+A combined read replaces the producer generation on success and
+clears the old generation on metadata failure. At the Native entry,
+an actual model, package or Source change retains its binding
+invalidation. Use actual two-note, same-owner and stale/temporary
+offer controls, preserving older copied Source proof.

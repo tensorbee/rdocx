@@ -413,9 +413,11 @@ impl PyTextFrame {
             .current_path(&self.path)
             .ok_or_else(|| PyIndexError::new_err("owner is absent"))?;
         let mut candidate = presentation.inner.clone();
-        native_text_frame_mut_at(&mut candidate, &current)
-            .map(|mut frame| frame.set_text(value))
+        let mut frame = native_text_frame_mut_at(&mut candidate, &current)
             .ok_or_else(|| PyValueError::new_err("shape has no text frame"))?;
+        frame
+            .try_set_text(value)
+            .map_err(|error| rpptx_to_pyerr(py, error))?;
         let survivors = presentation.text_changed_owners(&self.path)?;
         let prepared = presentation.prepare_owners(
             &candidate,
@@ -907,10 +909,12 @@ impl PyParagraph {
             .current_path(&self.path)
             .ok_or_else(|| PyIndexError::new_err("owner is absent"))?;
         let mut candidate = presentation.inner.clone();
-        native_text_frame_mut_at(&mut candidate, &current)
+        let mut paragraph = native_text_frame_mut_at(&mut candidate, &current)
             .and_then(|frame| frame.into_paragraph_mut(index))
-            .map(|mut paragraph| paragraph.set_text(value))
             .ok_or_else(|| PyIndexError::new_err("paragraph index out of range"))?;
+        paragraph
+            .try_set_text(value)
+            .map_err(|error| rpptx_to_pyerr(py, error))?;
         let survivors = presentation.text_changed_owners(&self.path)?;
         let prepared = presentation.prepare_owners(
             &candidate,
@@ -1063,7 +1067,9 @@ impl PyParagraph {
             let mut paragraph = native_text_frame_mut_at(&mut candidate, &current)
                 .and_then(|frame| frame.into_paragraph_mut(index))
                 .ok_or_else(|| PyIndexError::new_err("paragraph index out of range"))?;
-            paragraph.add_run(text);
+            paragraph
+                .try_add_run(text)
+                .map_err(|error| rpptx_to_pyerr(py, error))?;
         }
         let survivors = presentation.appended_text_owners(&self.path)?;
         let prepared = presentation.prepare_owners(
@@ -1635,7 +1641,8 @@ impl PyRun {
         let mut run = paragraph
             .run_mut(run)
             .ok_or_else(|| PyIndexError::new_err("run index out of range"))?;
-        run.set_text(value);
+        run.try_set_text(value)
+            .map_err(|error| rpptx_to_pyerr(py, error))?;
         Ok(())
     }
 

@@ -724,7 +724,15 @@ The rebuilt TOC
 smoke case and a TOC-entry hyperlink transition check paragraph replacement,
 while a word-level insertion before bookmark and comment markers checks exact
 marker order after both resolutions. Compatible comment text remains covered
-by the existing full-story Word records.
+by the existing full-story Word records. Renumbered generated heading bookmark
+(`#453`, `fx421_compare_handles_renumbered_toc_bookmarks`) and shifted footnote
+ID (`#430`, `fx421_compare_handles_shifted_footnote_ids`) regressions cover
+inserting and deleting headings or footnotes that renumber existing `_Toc` or
+`_Ref` bookmarks and footnote `w:id` values across `Run`, `Word` and `Character`
+granularities, verifying `Document::validate`, `accept_all`, `reject_all`, TOC
+reference consistency and strict refusal negative controls (dangling footnote
+references, duplicate single-document bookmark or footnote IDs, colliding
+custom bookmarks and moved common footnote references).
 
 Terminal destination-scope controls inspect actual DrawingML bytes and both
 saved/reopened public resolutions, with real preceding observations. Ordinary
@@ -3796,6 +3804,8 @@ Writer's nonzero Boolean policy. It qualifies the shared enabled domain only.
 Absent, zero, above-size and inherited Word kerning retain separate K1controls
 and actual native Word qualification.
 
+The pinned external Word benchmark reference is `neurotic_docx_bench` edition `2026-12` (`bench_version=1.2.0`, SHA-256 verified Hugging Face `arthrod/neurotic_docx_bench-fixtures` `convert_1000.csv`, 1,000 DOCX documents paired with Word PDF oracles, plus the `bombs_2612` hostile-input suite). The `convert_1000` conversion gate requires all 1,000 fixtures to convert cleanly with zero failures (`1000/1000`) across `<Default>` main-part content types, self-closing revision tags, hybrid Strict OOXML packages and full Strict OOXML packages. The `bombs_2612` hostile-input admission controls verify overlapping ZIP rejection, declared-size-lie CLI refusal diagnostics, invalid/degenerate page-geometry refusal, bounded archive and pre-DOM XML admission limits (`DocumentAdmissionLimits::CLI_DEFAULT`) and explicit `--unbounded` opt-out while keeping all `convert_1000` documents and controls (`C0`, `C1`, `X4c`) green. Temporary generated benchmark PDFs are deleted immediately after scoring so host disk usage stays bounded.
+
 ## Finite Word compatibility metric qualification
 
 Separate existing-API semantic regressions from additive API tests. Successful
@@ -3811,10 +3821,15 @@ required/shared/GSUB-kern/device/version and unknown-route controls. Exercise
 both real shaping owners, nominal off/absent requests, changed/no-op permission,
 font-source reset, conditional transfer and held/fresh/reopened consumers.
 
-Body controls are the existing Word line-height regressions at their recorded
-values: the per-face first baseline, the blank line of its mark or break font
-and the footer line sharing the body ascent. Moving a Carlito body baseline by
-an equal-total hhea split fails the Word 16 Calibri 48 pt first baseline.
+The Word line-height controls retain the measured 48 pt Calibri baseline of
+45.80 pt. Word 16.115.3 build 26112915 measured requested Carlito at 46.56 pt.
+The other four bundled substitute rows copy the paired Microsoft measurements.
+The R6 check covers all 78 primary pages, the original 11 pt K1 document and
+the pre-save and Word-saved line-number controls. The saved document supplies
+the absolute label-edge gate. Native, installed Python and CLI render their
+deterministic PDFs from the same inputs. Layout regressions cover explicit
+requests, substituted faces, embedded aliases, paragraph marks, mixed lines,
+all six Word story placements and cache reuse.
 Singleton controls inspect actual recommendation quotients, nominal mark extent,
 multiline/different-size and quotient-boundary sensitivity, actual input-owner
 versus equal clone measurement, whole-input exclusions and saved/reopened XML.
@@ -5306,6 +5321,173 @@ required before the scoped gate. These local work units do not replace the
 original numerical, public, memory, native, SDK, schema, archive, typing, WASM,
 hash or pixel qualification.
 
+### Saved-body edit work and installed comparison
+
+Use the same authenticated complete Issue 455 originals for the primary
+and independent reference. The ten public edit rows keep the original
+target selection and three successive calls. Each side writes its own
+archive, the test compares exact package bytes, and each reopening
+receives its own emitted archive. The separate companion checks held
+and fresh handles and saves after every edit, then checks that its final
+package equals the original uninterrupted primary sequence. The tests
+also observe rollback and the next edit after reopen.
+
+The direct paragraph cases compare the optimized append and text setters
+with ordinary publication. They check saved revision attributes, modeled
+borders, restored owner scopes and retained property XML that lifts an
+anchor into the result. A saved cell with a Word paragraph identifier
+keeps its physical identity on an unchanged text edit while retiring
+the old paragraph handle. Rich removal checks entity-decoded image
+references in opaque attributes and preserves later attribute errors.
+The removal comparison checks an exact child deletion and the fallback
+when an attribute in the surviving output differs. Both writers run.
+The staged row reopen control compares a reused plain paragraph
+allocation with fresh reads of the adjoining tab and marked Boolean
+paragraphs. A detached equal Main allocation and an edited frame
+exercise the ordinary reader, as does an invalid later child.
+The frozen saved 100 and 400 paragraph row workloads take the partition
+reader. The first reopen records the eligible plain paragraphs, and the
+next two retain their actual allocations. Equal independent block and
+paragraph allocations and a changed frame cannot reuse that prior read.
+The checked archive and reopened model agree with ordinary publication.
+The whole-reader drawing control retains the original paragraph and
+namespace root together, then charges the actual positive debit in
+the current opening. It checks the same model, saved XML and closing
+boundary against a fresh read. A moved paragraph, an independent
+owner and retained processing instructions exercise the eager branch.
+The scan warming control uses a saved tab and bookmark fixture whose
+ordinary writer comparison declines. It checks the actual canonical
+output, child boundaries, and the following staged edit. The footnote
+control compares the saved and reopened results, then introduces a
+missing relationship between the boundary read and insertion to check
+the later discovery error and rollback. A separate control keeps a
+neighboring Field, checks the direct roster against the ordinary
+boundary snapshot, and compares the saved packages.
+The drawing-to-image comparison retains the actual tab and bookmark
+neighbor blocks and observes the Field block writer and its later
+lexical fact reuse. Both routes must produce equal archives.
+The separate unchanged remap control observes a completed writer with
+a real Field and carries its image to the direct Run reader. Changed
+model, source, lexical opening and placement controls decline.
+Independently allocated Main and model inputs exercise the ordinary
+image writer. The relationship scanner controls check independent
+first-seen order for inherited and local bindings and preserve a
+malformed attribute diagnostic outside the collected child.
+The grouped raw namespace control measures one reused plan and compares
+its bytes and charges with eager publication. Adding a declaration
+requires the original scan. The drawing census checks a nested drawing,
+a qualified ID outside its drawing, and a malformed standalone ID.
+The relationship snapshot control compares the observed order with
+eager reads and requires changed namespace replay to retain the raw scan.
+The comment marker control compares Word namespace aliases and default
+elements, exact adjoining reference spans, and the original ID and XML
+errors. Binding prefix and suffix controls count each reached alignment
+once and verify fresh Field owner reads.
+The saved comparison controls compare the actual cached left operand
+with both fresh preparations. A changed related part still reaches the
+right operand. A failed right preparation keeps the earlier result.
+Under ambient namespace protection or after mutable access, both
+operands prepare again. The binding case forces the actual revision
+commit to refuse, then checks that the held handle, saved package,
+revision and prior comparison still agree. An independently opened
+equal input executes a fresh comparison.
+The direct run comparison checks two successive warm publications,
+including a whitespace change. The test compares each current
+package against ordinary preparation and covers a same-output edit
+and a text token that must take the original writer. The original
+Issue 455 documents also compare the carried canonical story input
+with the ordinary owner scan. An independently allocated equal Main
+declines, and a missing current related source still refuses.
+
+The direct table controls compare the physical splice to an actual
+ordinary table append, including both original Issue 455 documents.
+They test a noncanonical physical prefix, a terminal section, an
+equal part or owner with different custody, and a late staged refusal.
+Two successive warm appends on each original must use bounded
+admission. Lower compares its relocated model and read observations
+to the ordinary current reader and retains the ordinary errors when
+a boundary changes or the conservative allowance cannot be paid.
+The row bridge checks both framed identifier sets after both complete
+relationship reads have accepted those exact frames.
+The binding tests an unchanged PAGE field inventory with an edited
+neighbor, a fresh equal opening and namespace protection at each end.
+The staged footnote control measures one saved prefix scan per
+insertion and compares the final package to the original placement
+path. A direct locator can keep the earlier writer for the run
+boundary beside a neighboring Field. The insertion after note
+installation still follows the existing Field restrictions. The
+rich replacement control observes a repeated exact Main equality
+through actual post-setter comment reconciliation and final flush.
+It compares a forced ordinary result and checks a late reopen
+refusal before any commit. The removal control pairs a marker-free
+table cut and a paragraph whose owned comment must be deleted with
+independent full scans and reopened packages. The Lower successor
+writer compares six original fixture cuts byte for byte against
+whole writes. The focused control exercises exact owner reuse
+alongside a live PAGE Field, a bookmark, a retained deleted
+instruction, an equal detached owner and ambient namespace protection.
+The carried comparison control measures one plain paragraph borrow
+from a completed reopen beside a live Field read. It compares the
+saved package with the ordinary comparison and requires a decline
+for each detached equal source or owner and changed namespace scope.
+The marked sibling control keeps the genuine prior drawing owner on
+the qualified corrected reopen and declines an equal detached staged
+owner. On the original Taylor document, both warm edits for paragraph
+replacement and footnote insertion exercised the same single drawing
+reuse and kept all 476 namespace groups.
+The Settings control changes the live Settings before reopen and
+requires the actual parsed package value. It tests both exact part
+hits, a detached equal part, a moved target, expired proof and the
+original Settings-before-WebSettings error order. The direct
+Field locator still records both whole writers while skipping the
+ineligible optional frame attempts when no capture is supplied.
+On both original Issue 455 documents, the direct paragraph replacement
+and footnote controls reach one prior paragraph writer offer each.
+The setter observes actual neighbor reuse and fresh Field reads in
+each call, including rich neighbor reuse in Taylor.
+The original Taylor removal retains its cold identifier scan and
+reuses the exact two warm cuts. For each edit, a fresh package scan
+checks the ordered definitions. A separate physical cut with a real
+bookmark definition requires a fresh scan that retires it.
+
+Warm direct-body fast paths are gated by unit parity tests
+(`fx394_warm_direct_body_paths_match_eager_output_and_guard_negatives`),
+debug full-inventory rebuild assertions in `rdocx-py`, installed
+`crates/rdocx-py/tests/test_core.py` coverage, the 44-case byte-exact
+preservation suite across Creative Industries and Taylor Review, and
+the installed ordinary-release latency gate across all 10 real public
+edit rows on both public documents plus all 8 synthetic 100/400
+scaling rows.
+
+Ordinary debug work checks retain actual staging and Lower lifecycle,
+writer extent, parser, clone, Field, input and Source quantities. The
+two numeric producers expose attempts, successes, retained metadata and
+declines with their own units. The actual fresh ZIP path records each
+successful cursor completion separately, including the first completion
+when the second operand fails. Reread or unreached completions stay
+absent. The original public debug archive agreement runs in its own
+observation scope. An independent reference retains earlier providers
+and ordinary live work while its optional numeric offers are inactive.
+Opening checks cover the existing related and Main branches and their
+first-error order. Growing multi-cell inputs count actual lexical role
+observations across physical paragraphs. The retained setter control
+compares the live model with a separate read of the corrected part
+through two edits, including a Boolean with a retained foreign attribute.
+Rebuilt controls exercise swapped read items, mismatched Body size,
+independent equal models, and reused retained children in an unrelated
+shell. They check both receipt formation and unchanged bytes and model on
+decline. The confirmation-only copied-reader case proves its existing
+physical confirmation while the returned item carries no model stamp.
+
+The separate ordinary installed release campaign measures both complete
+public files and all ten rows with the original three-call median. Each
+edit must meet the 5.0 ms cap and the approved same-file limit derived
+from the two reference controls. Authenticate and report the matching
+same-edit reference medians for all twenty fixture rows. Measure and
+report open and save separately. Keep the independent saved 100 and 400
+scaling rule and its original controls. Debug work counts and installed
+latency have separate evidence.
+
 ### Checked Word scoped literal replacement
 
 `scoped_text_replacement_preserves_unselected_content` proves the duplicate-clause
@@ -6539,3 +6721,270 @@ collector attempt and requires zero duplicate property queries. A qualified
 marker beside distinct property slots protects ordinal provenance. A real
 malformed property preserves the original first error before projection.
 Physical pending and separately reopened settled packages protect Run parity.
+
+Protected-owner run-formatting regressions verify literal emitted-owner counts
+across `Run`, `Word` and `Character` granularity for hyperlinks (`1/1/1`),
+bookmarks (`1/1/1`), single-run inline content controls (`1/3/7`), two-run
+inline controls with raw shell gaps (`2/2/2`), shared-boundary and mixed
+cached-result Fields (`SB 1/1/1`, `SE 1/1/1`, `SM 2/2/2`, `MX 2/4/8`, `U 2/4/8`)
+and combined Field-plus-outer-control paragraphs (`3/5/9`). Every case validates
+pending save/reopen, independent `Accept` and `Reject` destinations, subsequent
+comparison against independent policy baselines yielding zero actual revisions,
+repeated resolution returning zero, original opaque attribute retention and
+atomic error priority on incompatible child controls.
+
+Equivalent-split protected-owner regressions cover all five surfaces (inline
+content controls, Complex Field results, Simple Field results, VML textboxes
+and DrawingML textboxes) across `Run`, `Word` and `Character` granularity with
+zero revisions and byte-identical original XML on equal splits, plus negative
+controls for real text/formatting edits, `None` versus self-closing `<w:rPr/>`,
+opaque `<w:t>` metadata and same `styleId` with differing `docDefaults`.
+Native tests also check that inspection leaves untouched slots shared, and
+that accept and reject preserve the original opaque property shell when Word
+or Character granularity splits the displayed text.
+
+## External Word render fidelity evidence
+
+Clean-document Word layout parity is verified both by deterministic synthetic
+unit regressions (theme-vs-literal font overrides, case-insensitive font
+substitution and Cyrillic serif fallback, medial hyphen breaking before digits,
+TIFF LZW/Deflate image decoding, Word HTML paragraph auto-spacing, contextual
+spacing collapse, list-marker run-property cascade with Symbol metrics, pure
+superscript/whitespace paragraph-mark line height, inline textbox rendering
+with stroke and field stripping, floating multi-page table splitting and table
+row-height/overwide geometry) and by full `neurotic_docx_bench` edition 2026-12
+`convert_1000` clean-subset scoring (`442/442` converted, ITT mean improving
+from `55.97` in `rdocx 0.17.0` to `62.09` in deterministic bundled font mode,
+with `188` documents gaining more than `2.0` points and up to `+63.7` points on
+individual multi-page documents). Remaining gap to native host-font renderers
+is dominated by bundled substitute glyph-outline `color_sim` differences rather
+than deterministic layout placement. Deterministic bundled font mode remains
+mandatory for all workspace hash and golden PNG baselines, and every temporary
+benchmark PDF or rasterized PNG is deleted immediately on scope exit.
+
+## External Word redline and hostile comparison qualification
+
+CLI comparison and revision commands (`rdocx compare`, `rdocx revision accept`,
+`rdocx revision reject` and `rdocx revision list`) enforce
+`DocumentAdmissionLimits::CLI_DEFAULT` across every input operand before DOM
+construction, including `reject_doctype` (refusing `<!DOCTYPE` declarations in
+any XML part), `max_xml_depth` (`128`), `max_sections` (`1,000`), and
+`max_attributes_per_element` (`2,000`), alongside the archive and structural
+caps from `F-X413b`. Strict XML-custody comparison remains the default for
+`Document::compare`, `Document::compare_with_options` and `rdocx compare`,
+while `Document::compare_best_effort` and `rdocx compare --best-effort` attempt
+strict comparison after accepting pre-existing revisions on private copies and
+fall back to monotonic Word-compatible body and table diffing for arbitrary
+cross-document pairs (including mismatched related-story shells, pre-existing
+tracked changes, tables and Strict OOXML sources).
+
+Upstream `neurotic_docx_bench` edition 2026-12 CLI invocation contract:
+
+- Redline generation:
+  `rdocx compare <base> <next> --author Bench --timestamp 2026-12-11T00:00:00Z --granularity word --best-effort -o <out>`
+- Revision resolution:
+  `rdocx revision accept <redline> -o <accepted>` and
+  `rdocx revision reject <redline> -o <rejected>`
+
+Measured local qualification against pinned `neurotic_docx_bench` edition
+2026-12 (`redline_1000.csv`, fixtures revision
+`7c3cf6dafd6b94f60cf4289da86db696b568893b`, and `bombs_2612` manifest):
+
+- `bombs_2612` redline (`48` public hostile cases x `2` directions = `96`
+  public cells, `110` total hostile cells plus `C0`/`C1` controls): `100.00%`
+  public and `100.00%` all hostile cells, `0` crashes, `0` timeouts, `0`
+  leaks, `0` expanded entities, `0.731s` maximum wall time.
+- `redline_1000` (`1,000` pairs, `11` blind pairs excluded, `n = 989` scored):
+  `998/1000` (`99.80%`) generated cleanly, neutral `docx-revisions` functional
+  lens `99.1%` accept (`980/989`), `98.3%` reject (`972/989`), `98.0%` both ok
+  (`969/989`), `97.9%` both strict (`968/989`) and `0` machinery errors, plus
+  `rdocx revision accept`/`reject` parity `98.8%` accept (`977/989`), `99.2%`
+  reject (`981/989`) and `98.5%` both ok (`974/989`). Temporary redline DOCX
+  outputs were deleted immediately after scoring.
+
+## Integrated neurotic_docx_bench edition 2026-12 rollup
+
+After integrating all five children (`F-X413a` through `F-X413e`) into one
+`rdocx-cli` release binary on `sprint/s96.2`, unified qualification confirms
+zero cross-track regressions between admission limits, layout parity, tracked
+change plus comment balloon rendering and redline comparison:
+
+- `convert_1000` completion: `1000/1000` (`100.0%`, `0` failed, `47.9s` wall
+  time on the unified binary), with measured deterministic bundled-font ITT
+  gains of `55.97` to `62.09` on `clean` (`442/442`), `41.60` to `51.91` on
+  `with_comments_clean` and `35.14` to `56.06` on `with_comments_tracking`.
+- `bombs_2612` convert: `100.00%` public (`48/48`) and `100.00%` all (`55/55`),
+  `0.495s` maximum wall time, `0` crashes, `0` timeouts and `0` leaks.
+- `bombs_2612` redline: `100.00%` public (`96/96`) and `100.00%` all
+  (`110/110`), `0.731s` maximum wall time, `0` crashes, `0` timeouts and `0`
+  leaks.
+- `redline_1000`: `998/1000` (`99.80%`) generated cleanly, `98.0%` neutral
+  `docx-revisions` both-ok (`97.9%` strict, `0` machinery errors) and `98.5%`
+  `rdocx revision accept`/`reject` parity.
+- Optional `README.md` benchmark badge (`Q-S962-10`): deferred until after the
+  `0.18.0` release is re-measured and published on the updated
+  `neurotic_docx_bench` leaderboard.
+- Host disk cleanup: `/tmp/neurotic_docx_bench` and all temporary benchmark
+  outputs have been removed.
+
+## Bounded prefix pagination timing evidence
+
+Release-mode CLI timing (`rdocx render` at 150 DPI, deterministic bundled
+fonts, median of three runs in a temporary directory deleted on exit) on a
+synthetic 200-page Word report (200 chapters, 12 prose paragraphs per page):
+
+- Plain 200-page report, `--pages 1`: `0.1134 s` (`0.1205`, `0.1134`, `0.1063`)
+  versus `8.5072 s` for full 200-page render (`75.03x` faster) and `1.0007 s`
+  for full-layout page 1 with `NUMPAGES` fallback (`8.83x` faster).
+- Plain 200-page report, `--pages 1-3`: `0.1931 s` (`0.1931`, `0.1951`,
+  `0.1924`).
+- 200-page report with `PAGE`-only footer (early-stop eligible): `--pages 1`
+  takes `0.1205 s` (`0.1219`, `0.1163`, `0.1205`) versus `1.0543 s` for
+  `--pages 200` full-layout single-page raster (`8.75x` faster) and `10.1620 s`
+  for full 200-page render (`84.35x` faster).
+- Dense 200-page report with a 6x4 table on every page: `--pages 1` takes
+  `0.2226 s` versus `8.9557 s` for full 200-page render (`40.23x` faster).
+- SHA-256 verification confirmed byte-identical PNG output for pages 1 through
+  3 against full-document rendering on every benchmark input.
+
+## Creation, Python edit, read and accept release timings
+
+Local synthetic release timings (built with `profile.release.lto=false`,
+`profile.release.codegen-units=16`, median of three consecutive runs on the
+same host) compare baseline `d0bf6e3e88` against the optimized hot paths across
+four workloads:
+
+- **A1 (`docx.create`)**: Python `rdocx.Document()` building a 52-page report
+  with 15 chapters, title and level-1 headings, 300 body paragraphs with
+  formatted runs, and 10 styled 16x6 tables (960 cells setting text, shading,
+  vertical alignment, paragraph alignment and run font size), followed by
+  `save()` and `validate_file()`.
+- **A2 (`docx.replace` and `docx.comment`)**: Python `Document.open` plus
+  `try_replace_text` or `add_comment_on_text` plus `save()` on the A1 52-page
+  report, compared against CLI `rdocx replace`.
+- **A3 (`docx.read` and `docx.accept`)**: CLI `rdocx text --json` and
+  `rdocx revision accept` on the 52-page report with 36 injected tracked
+  insertions and deletions.
+- **A4 (`pptx.create`, `pptx.replace`, `pptx.duplicate`)**: Python
+  `rpptx.Presentation()` building a 60-slide deck with titles, text boxes,
+  tables and speaker notes on every slide, plus CLI `rpptx replace` and
+  `rpptx slide duplicate`.
+
+| Workload | Target | Before | After | Change |
+|---|---|---|---|---|
+| A1 `docx.create` (Python, 52p report) | `>= 10x`, `< 0.50 s` | `21.794 s` | `0.319 s` | `68.2x` faster |
+| A2 `docx.replace` (Python) | `< 0.25 s`, `<= 1.3x` CLI | `0.177 s` (`2.02x` CLI) | `0.067 s` (`0.77x` CLI) | `2.63x` faster (`replace` `106x` faster) |
+| A2 `docx.comment` (Python) | `< 0.25 s`, `<= 1.3x` CLI | `0.182 s` | `0.066 s` (`0.76x` CLI) | `2.75x` faster (`comment` `124x` faster) |
+| A2 `docx.replace` (CLI reference) | reference | `0.088 s` | `0.088 s` | `1.00x` |
+| A3 `docx.read` (`rdocx text --json`) | `< 0.12 s` | `0.064 s` | `0.054 s` | `1.18x` faster |
+| A3 `docx.accept` (`rdocx revision accept`) | `< 0.40 s` | `0.202 s` | `0.191 s` | `1.06x` faster |
+| A4 `pptx.create` (Python, 60 slides) | `< 0.30 s` | `0.190 s` | `0.205 s` | `< 0.30 s` (commit invariants preserved) |
+| A4 `pptx.replace` (CLI, 60 slides) | `< 0.10 s` | `0.052 s` | `0.052 s` | `< 0.10 s` |
+| A4 `pptx.duplicate` (CLI, 60 slides) | `< 0.10 s` | `0.047 s` | `0.055 s` | `< 0.10 s` |
+
+All temporary benchmark scripts and generated DOCX/PPTX files were removed
+immediately after measurement. Semantic and refusal guards live in
+`crates/rdocx/tests/regression_test.rs` (`fx419_*`) and
+`crates/rpptx/tests/integration.rs` (`fx419_*`), and debug builds verify
+`PyDocument` owner inventory equivalence on every local plain cell and run
+edit via `assert_word_inventory_rebuilds()`.
+
+## Current Body ownership and empty nested template regression gates
+
+The scoped publication boundary uses a held input with 65 or 64 bytes left
+for a 65-byte root declaration. The successful case checks the bytes and the
+remaining account. The refused case checks the same operation on a later root
+that needs no insertion and at finalization. The declaration matrix also
+covers aliases, an existing foreign binding and a leading byte order mark.
+Repeat-import tests leave exactly one declaration for the selected comment or
+footnote. The first visit emits the ordinary bytes and the second fails on the
+same account. Separate cases exercise a source wrapper with no identity edit,
+a declined header lookup and a failed additive note flush.
+
+Lower OXML regressions cover `CT_Body.root_attributes` capture on `Start` and
+`Empty` main `w:body` openings, declaration-only local and default namespaces,
+duplicate expanded attribute rejection, standalone ambient-binding isolation,
+debug `Clone` byte accounting, preallocation `plan_original_capture_records`
+demand, `w:document` before `w:body` error priority and `docPartBody` wrapper
+custody without attribute transplantation. Native regressions cover
+`package_template_body_fragment` and `package_template_body_source` parity
+across zero payloads, qualified lexical gaps and strict negatives, ordered
+`unsafe_serializer_namespace_prefix` classification, live `BodyItemContext` and
+standalone-span invalidation, minimal and reversed nested-empty loops across all
+three native render entry points, outer-scalar retention, exact atomic refusal
+for direct selected `w:sectPr`, S1 and S2 section geometry and root/body
+attribute survival through save and reopen, cardinality and table-cell minimum
+paragraph preservation, callback failure atomicity with clean retry, and rich
+mail-merge body metadata retention. Later downstream consumer composition
+(F-X352 with F-X339, F-X338 text-box callers, F-X362 terminals) and final
+integrated verification riders remain separate gates.
+
+## Native document insertion and append companion regression gates
+
+Native companion ownership regressions live in `crates/rdocx/tests/regression_test.rs`
+(`fx374_*`) and `crates/rdocx/src/comments.rs` (`fx374_shared_comment_entry_context_preserves_resolved_grants`).
+They exercise all three public Native entry points (`Document::insert_document`,
+`Document::append` and `Document::append_with_break` across every `SectionBreak`
+variant) with populated colliding destinations, successive imports, save/reopen
+and `Document::validate()` plus `Document::validate_comment_ownership()`.
+
+- **Comments, replies and notes**: single root comments, multi-level sibling and
+  transitive reply trees with resolved state, body footnotes and endnotes,
+  unreferenced footnote and source final-section header exclusion sentinels, and
+  byte-identical source custody.
+- **Media, hyperlinks and selected headers/footers**: embedded PNG transport,
+  external hyperlink preservation, and internal section headers/footers carrying
+  remapped comment replies, header-only footnotes and header-only styles via the
+  completed F-X378 and F-X380 providers.
+- **Imported comment cardinalities versus General policy**: table-cell threads
+  combining `[0,0,0]`, `[0,0,1]`, `[1,1,0]` and `[1,1,1]` descendants succeed in
+  all three Native callers without inventing physical markers, while General
+  `import_fragment` keeps its strict atomic refusal on the same partial source.
+- **Atomic refusals and caller boundaries**: selected `commentsIds` and
+  `commentsExtensible` entries, replies anchored in unselected final headers,
+  missing note definitions, opaque comment root attributes and conflicting append
+  style graphs panic with exact staged prefixes and leave destination bytes,
+  item counts and source bytes unchanged with no leaked section break. Unrelated
+  modern entries and General modern comment transport remain unaffected positive
+  controls.
+- **Style, numbering, empty and entry-context contracts**: `insert_document`
+  style renaming and clamped indexing versus `append` destination-wins style
+  merging, old style-graph error priority, distinct successive list instances,
+  empty-source rules and inherited `mc:Ignorable` grants on normal and extended
+  comment entries.
+
+### Current-source memory, RSS and retained-history qualification
+
+Memory and retained-history qualification uses a disposable private overlay
+against the settled structural source commit while keeping ordinary shipping
+builds completely free of diagnostic policy storage or exports. Qualification
+verifies:
+
+- **Thirteen-owner patch equivalence and four adverse controls**: independent
+  original and minimal patch encodings apply to identical owner bytes and file
+  modes, while corrupted original, corrupted minimal, missing pair and
+  hash-consistent unequal-owner controls fail.
+- **Reconstructed 20,000 by 6 workload admission and equivalence**: the frozen
+  20,000-paragraph, 120,000-run fixture (48,393,904-byte main XML) and 101-font
+  schedule produce byte-identical saved archives across Ordinary, Normal,
+  OpeningRecord, BlockCore, BindingPieces, NativeAll and PythonAll, and
+  byte-identical prepared-reopen and forced-ZIP-reopen archives across all six
+  private modes (Ordinary has no private reopen bridge), alongside identical
+  outcomes on all six fallback disclosures (authored/new, unsavable shadowed
+  namespace, duplicate part, signed package, embedded part and atomic refusal).
+- **Retained-history N and 4N expiry**: 100-edit and 400-edit distinct-change
+  histories on the three-paragraph `same`/`same`/`marker` topology produce
+  identical terminal archives and identical bounded current-owner counts across
+  both no-Weak and Weak-instrumented lanes, with held strong owners surviving
+  document drop and expiring completely on final release.
+- **Shared public calibration and full private lifecycle RSS**: three fresh
+  alternating pairs calibrate ordinary release against private Normal across
+  matched Native public, Python public and Python saved-ZIP phases, followed by
+  three alternating fresh Normal versus omission pairs across all 30 Native and
+  32 installed Python policies plus separate forced-ZIP and saved-ZIP route
+  controls. Raw current and true high-water RSS samples, timestamps and signed
+  median differences are retained directly without summing overlapping deltas
+  or inventing an arbitrary absolute ceiling.
+
+Final integrated verification riders (schema, Word native qualification, full
+Python binding checks, hash harness and CI) remain separate sprint-level gates.

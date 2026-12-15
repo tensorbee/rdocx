@@ -9,6 +9,166 @@ use crate::error::{OxmlError, Result};
 use crate::namespace::M_NS;
 use crate::raw_xml::capture_element;
 
+pub(crate) enum MathHeldNode<'a> {
+    Office(&'a OfficeMath),
+    Equation(&'a CT_OMath),
+    Expression(&'a MathExpression),
+    Argument(&'a MathArgument),
+    RunProperties(&'a MathRunProperties),
+    ParagraphProperties(&'a MathParagraphProperties),
+    MatrixRow(&'a MathMatrixRow),
+    Paragraph(&'a CT_OMathPara),
+}
+
+impl MathHeldNode<'_> {
+    pub(crate) fn key(&self) -> (u16, usize) {
+        match self {
+            Self::Office(value) => (200, std::ptr::from_ref(*value) as usize),
+            Self::Equation(value) => (201, std::ptr::from_ref(*value) as usize),
+            Self::Expression(value) => (202, std::ptr::from_ref(*value) as usize),
+            Self::Argument(value) => (203, std::ptr::from_ref(*value) as usize),
+            Self::RunProperties(value) => (204, std::ptr::from_ref(*value) as usize),
+            Self::ParagraphProperties(value) => (205, std::ptr::from_ref(*value) as usize),
+            Self::MatrixRow(value) => (206, std::ptr::from_ref(*value) as usize),
+            Self::Paragraph(value) => (207, std::ptr::from_ref(*value) as usize),
+        }
+    }
+}
+
+pub(crate) fn collect_held_input<'a>(
+    node: MathHeldNode<'a>,
+    acquisition: &mut crate::document::HeldModelAcquisition<'a>,
+) -> Result<()> {
+    use crate::document::HeldModelNode as N;
+    let owner = node.key();
+    let preservation = match node {
+        MathHeldNode::Office(value) => {
+            match value {
+                OfficeMath::Inline(value) => {
+                    acquisition.enqueue(N::Math(MathHeldNode::Equation(value)))?
+                }
+                OfficeMath::Display(value) => {
+                    acquisition.enqueue(N::Math(MathHeldNode::Paragraph(value)))?
+                }
+            }
+            None
+        }
+        MathHeldNode::Equation(value) => {
+            for expression in &value.expressions {
+                acquisition.enqueue(N::Math(MathHeldNode::Expression(expression)))?;
+            }
+            Some(&value.preservation)
+        }
+        MathHeldNode::Paragraph(value) => {
+            acquisition.enqueue(N::Math(MathHeldNode::ParagraphProperties(
+                &value.properties,
+            )))?;
+            for equation in &value.equations {
+                acquisition.enqueue(N::Math(MathHeldNode::Equation(equation)))?;
+            }
+            Some(&value.preservation)
+        }
+        MathHeldNode::Argument(value) => {
+            for expression in &value.expressions {
+                acquisition.enqueue(N::Math(MathHeldNode::Expression(expression)))?;
+            }
+            Some(&value.preservation)
+        }
+        MathHeldNode::RunProperties(value) => Some(&value.preservation),
+        MathHeldNode::ParagraphProperties(value) => Some(&value.preservation),
+        MathHeldNode::MatrixRow(value) => {
+            for cell in &value.cells {
+                acquisition.enqueue(N::Math(MathHeldNode::Argument(cell)))?;
+            }
+            Some(&value.preservation)
+        }
+        MathHeldNode::Expression(expression) => Some(match expression {
+            MathExpression::Run(value) => {
+                acquisition.enqueue(N::Math(MathHeldNode::RunProperties(&value.properties)))?;
+                &value.preservation
+            }
+            MathExpression::Fraction(value) => {
+                acquisition.enqueue(N::Math(MathHeldNode::Argument(&value.numerator)))?;
+                acquisition.enqueue(N::Math(MathHeldNode::Argument(&value.denominator)))?;
+                &value.preservation
+            }
+            MathExpression::Subscript(value) | MathExpression::Superscript(value) => {
+                acquisition.enqueue(N::Math(MathHeldNode::Argument(&value.base)))?;
+                acquisition.enqueue(N::Math(MathHeldNode::Argument(&value.script)))?;
+                &value.preservation
+            }
+            MathExpression::SubSuperscript(value) => {
+                acquisition.enqueue(N::Math(MathHeldNode::Argument(&value.base)))?;
+                acquisition.enqueue(N::Math(MathHeldNode::Argument(&value.subscript)))?;
+                acquisition.enqueue(N::Math(MathHeldNode::Argument(&value.superscript)))?;
+                &value.preservation
+            }
+            MathExpression::PreSubSuperscript(value) => {
+                acquisition.enqueue(N::Math(MathHeldNode::Argument(&value.base)))?;
+                acquisition.enqueue(N::Math(MathHeldNode::Argument(&value.subscript)))?;
+                acquisition.enqueue(N::Math(MathHeldNode::Argument(&value.superscript)))?;
+                &value.preservation
+            }
+            MathExpression::Radical(value) => {
+                acquisition.enqueue(N::Math(MathHeldNode::Argument(&value.degree)))?;
+                acquisition.enqueue(N::Math(MathHeldNode::Argument(&value.base)))?;
+                &value.preservation
+            }
+            MathExpression::Matrix(value) => {
+                for row in &value.rows {
+                    acquisition.enqueue(N::Math(MathHeldNode::MatrixRow(row)))?;
+                }
+                &value.preservation
+            }
+            MathExpression::LowerLimit(value) | MathExpression::UpperLimit(value) => {
+                acquisition.enqueue(N::Math(MathHeldNode::Argument(&value.base)))?;
+                acquisition.enqueue(N::Math(MathHeldNode::Argument(&value.limit)))?;
+                &value.preservation
+            }
+            MathExpression::Nary(value) => {
+                acquisition.enqueue(N::Math(MathHeldNode::Argument(&value.base)))?;
+                acquisition.enqueue(N::Math(MathHeldNode::Argument(&value.subscript)))?;
+                acquisition.enqueue(N::Math(MathHeldNode::Argument(&value.superscript)))?;
+                &value.preservation
+            }
+            MathExpression::Delimiter(value) => {
+                for argument in &value.arguments {
+                    acquisition.enqueue(N::Math(MathHeldNode::Argument(argument)))?;
+                }
+                &value.preservation
+            }
+            MathExpression::Accent(value) => {
+                acquisition.enqueue(N::Math(MathHeldNode::Argument(&value.base)))?;
+                &value.preservation
+            }
+        }),
+    };
+    if let Some(preservation) = preservation {
+        acquisition.namespace_bag(owner, 0, &preservation.attributes)?;
+        acquisition.context_pairs(owner, 2, &preservation.inherited_bindings)?;
+        for (index, (_, raw)) in preservation.raw_children.iter().enumerate() {
+            acquisition.raw_slot(owner, 4, index, raw)?;
+        }
+        for (index, (_, raw)) in preservation.property_raw_children.iter().enumerate() {
+            acquisition.raw_slot(owner, 5, index, raw)?;
+        }
+        let mut binding_index = 0usize;
+        for (index, child) in preservation.modeled_children.iter().enumerate() {
+            acquisition.raw_slot(owner, 6, index, &child.raw)?;
+            for (prefix, uri) in &child.bindings {
+                acquisition.context_slot(owner, 7, binding_index, prefix)?;
+                acquisition.context_slot(owner, 8, binding_index, uri)?;
+                binding_index = binding_index.checked_add(1).ok_or_else(|| {
+                    OxmlError::InvalidValue(
+                        "Body raw namespace output exceeds admitted source work".into(),
+                    )
+                })?;
+            }
+        }
+    }
+    Ok(())
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 struct Preservation {
     attributes: Vec<(String, String)>,
@@ -94,15 +254,39 @@ impl CT_OMath {
         declare_math: bool,
         emission: Option<&crate::text::FieldXmlEmission>,
     ) -> Result<()> {
-        let root = math_start("oMath", &self.preservation, declare_math, emission)?;
-        root.write(writer, false)?;
-        write_raw_slot(writer, &self.preservation, 0)?;
+        self.write_xml_in_classified(
+            writer,
+            declare_math,
+            emission,
+            crate::text::OutputOutcomeMode::Legacy,
+        )
+        .map_err(crate::text::SourceCopyFailure::into_error)
+    }
+
+    pub(crate) fn write_xml_in_classified<W: Write>(
+        &self,
+        writer: &mut Writer<W>,
+        declare_math: bool,
+        emission: Option<&crate::text::FieldXmlEmission>,
+        output: crate::text::OutputOutcomeMode,
+    ) -> std::result::Result<(), crate::text::SourceCopyFailure> {
+        let root =
+            math_start_classified("oMath", &self.preservation, declare_math, emission, output)?;
+        root.write_classified(writer, false, output)?;
+        write_raw_slot_classified(writer, &self.preservation, 0, output)?;
         for (index, expression) in self.expressions.iter().enumerate() {
-            expression.write_xml_in(writer, emission)?;
-            write_raw_slot(writer, &self.preservation, index + 1)?;
+            expression.write_xml_in_classified(writer, emission, output)?;
+            write_raw_slot_classified(writer, &self.preservation, index + 1, output)?;
         }
-        write_raw_tail(writer, &self.preservation, self.expressions.len() + 1)?;
-        writer.write_event(Event::End(BytesEnd::new("m:oMath")))?;
+        write_raw_tail_classified(
+            writer,
+            &self.preservation,
+            self.expressions.len() + 1,
+            output,
+        )?;
+        writer
+            .write_event(Event::End(BytesEnd::new("m:oMath")))
+            .map_err(crate::text::SourceCopyFailure::from_io_write)?;
         Ok(())
     }
 }
@@ -188,32 +372,59 @@ impl CT_OMathPara {
         declare_math: bool,
         emission: Option<&crate::text::FieldXmlEmission>,
     ) -> Result<()> {
+        self.write_xml_in_classified(
+            writer,
+            declare_math,
+            emission,
+            crate::text::OutputOutcomeMode::Legacy,
+        )
+        .map_err(crate::text::SourceCopyFailure::into_error)
+    }
+
+    pub(crate) fn write_xml_in_classified<W: Write>(
+        &self,
+        writer: &mut Writer<W>,
+        declare_math: bool,
+        emission: Option<&crate::text::FieldXmlEmission>,
+        output: crate::text::OutputOutcomeMode,
+    ) -> std::result::Result<(), crate::text::SourceCopyFailure> {
         if self.equations.is_empty() {
             return Err(OxmlError::InvalidValue(
                 "OfficeMath display requires at least one equation".to_owned(),
-            ));
+            )
+            .into());
         }
-        let root = math_start("oMathPara", &self.preservation, declare_math, emission)?;
-        root.write(writer, false)?;
+        let root = math_start_classified(
+            "oMathPara",
+            &self.preservation,
+            declare_math,
+            emission,
+            output,
+        )?;
+        root.write_classified(writer, false, output)?;
         let had_properties = has_preserved_modeled_child(&self.preservation, "oMathParaPr");
         let has_properties = !self.properties.is_empty() || had_properties;
         if has_properties && !had_properties {
-            self.properties.write_xml_in(writer, emission)?;
+            self.properties
+                .write_xml_in_classified(writer, emission, output)?;
         }
         let mut modeled = 0usize;
-        write_raw_slot(writer, &self.preservation, modeled)?;
+        write_raw_slot_classified(writer, &self.preservation, modeled, output)?;
         if has_properties && had_properties {
-            self.properties.write_xml_in(writer, emission)?;
+            self.properties
+                .write_xml_in_classified(writer, emission, output)?;
             modeled += 1;
-            write_raw_slot(writer, &self.preservation, modeled)?;
+            write_raw_slot_classified(writer, &self.preservation, modeled, output)?;
         }
         for equation in &self.equations {
-            equation.write_xml_in(writer, false, emission)?;
+            equation.write_xml_in_classified(writer, false, emission, output)?;
             modeled += 1;
-            write_raw_slot(writer, &self.preservation, modeled)?;
+            write_raw_slot_classified(writer, &self.preservation, modeled, output)?;
         }
-        write_raw_tail(writer, &self.preservation, modeled + 1)?;
-        writer.write_event(Event::End(BytesEnd::new("m:oMathPara")))?;
+        write_raw_tail_classified(writer, &self.preservation, modeled + 1, output)?;
+        writer
+            .write_event(Event::End(BytesEnd::new("m:oMathPara")))
+            .map_err(crate::text::SourceCopyFailure::from_io_write)?;
         Ok(())
     }
 }
@@ -268,9 +479,19 @@ impl OfficeMath {
         writer: &mut Writer<W>,
         emission: Option<&crate::text::FieldXmlEmission>,
     ) -> Result<()> {
+        self.write_xml_in_classified(writer, emission, crate::text::OutputOutcomeMode::Legacy)
+            .map_err(crate::text::SourceCopyFailure::into_error)
+    }
+
+    pub(crate) fn write_xml_in_classified<W: Write>(
+        &self,
+        writer: &mut Writer<W>,
+        emission: Option<&crate::text::FieldXmlEmission>,
+        output: crate::text::OutputOutcomeMode,
+    ) -> std::result::Result<(), crate::text::SourceCopyFailure> {
         match self {
-            Self::Inline(value) => value.write_xml_in(writer, true, emission),
-            Self::Display(value) => value.write_xml_in(writer, true, emission),
+            Self::Inline(value) => value.write_xml_in_classified(writer, true, emission, output),
+            Self::Display(value) => value.write_xml_in_classified(writer, true, emission, output),
         }
     }
 }
@@ -392,25 +613,36 @@ impl MathExpression {
         })
     }
 
-    fn write_xml_in<W: Write>(
+    pub(crate) fn write_xml_in_classified<W: Write>(
         &self,
         writer: &mut Writer<W>,
         emission: Option<&crate::text::FieldXmlEmission>,
-    ) -> Result<()> {
+        output: crate::text::OutputOutcomeMode,
+    ) -> std::result::Result<(), crate::text::SourceCopyFailure> {
         match self {
-            Self::Run(value) => value.write_xml_in(writer, emission),
-            Self::Fraction(value) => value.write_xml_in(writer, emission),
-            Self::Subscript(value) => value.write_xml_in(writer, "sSub", emission),
-            Self::Superscript(value) => value.write_xml_in(writer, "sSup", emission),
-            Self::SubSuperscript(value) => value.write_xml_in(writer, emission),
-            Self::PreSubSuperscript(value) => value.write_xml_in(writer, emission),
-            Self::Radical(value) => value.write_xml_in(writer, emission),
-            Self::Matrix(value) => value.write_xml_in(writer, emission),
-            Self::LowerLimit(value) => value.write_xml_in(writer, "limLow", emission),
-            Self::UpperLimit(value) => value.write_xml_in(writer, "limUpp", emission),
-            Self::Nary(value) => value.write_xml_in(writer, emission),
-            Self::Delimiter(value) => value.write_xml_in(writer, emission),
-            Self::Accent(value) => value.write_xml_in(writer, emission),
+            Self::Run(value) => value.write_xml_in_classified(writer, emission, output),
+            Self::Fraction(value) => value.write_xml_in_classified(writer, emission, output),
+            Self::Subscript(value) => {
+                value.write_xml_in_classified(writer, "sSub", emission, output)
+            }
+            Self::Superscript(value) => {
+                value.write_xml_in_classified(writer, "sSup", emission, output)
+            }
+            Self::SubSuperscript(value) => value.write_xml_in_classified(writer, emission, output),
+            Self::PreSubSuperscript(value) => {
+                value.write_xml_in_classified(writer, emission, output)
+            }
+            Self::Radical(value) => value.write_xml_in_classified(writer, emission, output),
+            Self::Matrix(value) => value.write_xml_in_classified(writer, emission, output),
+            Self::LowerLimit(value) => {
+                value.write_xml_in_classified(writer, "limLow", emission, output)
+            }
+            Self::UpperLimit(value) => {
+                value.write_xml_in_classified(writer, "limUpp", emission, output)
+            }
+            Self::Nary(value) => value.write_xml_in_classified(writer, emission, output),
+            Self::Delimiter(value) => value.write_xml_in_classified(writer, emission, output),
+            Self::Accent(value) => value.write_xml_in_classified(writer, emission, output),
         }
     }
 }
@@ -468,25 +700,32 @@ impl MathArgument {
         })
     }
 
-    fn write_xml_in<W: Write>(
+    pub(crate) fn write_xml_in_classified<W: Write>(
         &self,
         writer: &mut Writer<W>,
         tag: &str,
         emission: Option<&crate::text::FieldXmlEmission>,
-    ) -> Result<()> {
-        write_container(
+        output: crate::text::OutputOutcomeMode,
+    ) -> std::result::Result<(), crate::text::SourceCopyFailure> {
+        write_container_classified(
             writer,
             tag,
             &self.preservation,
             |writer| {
-                write_raw_slot(writer, &self.preservation, 0)?;
+                write_raw_slot_classified(writer, &self.preservation, 0, output)?;
                 for (index, expression) in self.expressions.iter().enumerate() {
-                    expression.write_xml_in(writer, emission)?;
-                    write_raw_slot(writer, &self.preservation, index + 1)?;
+                    expression.write_xml_in_classified(writer, emission, output)?;
+                    write_raw_slot_classified(writer, &self.preservation, index + 1, output)?;
                 }
-                write_raw_tail(writer, &self.preservation, self.expressions.len() + 1)
+                write_raw_tail_classified(
+                    writer,
+                    &self.preservation,
+                    self.expressions.len() + 1,
+                    output,
+                )
             },
             emission,
+            output,
         )
     }
 }
@@ -617,12 +856,13 @@ impl MathRun {
         })
     }
 
-    fn write_xml_in<W: Write>(
+    pub(crate) fn write_xml_in_classified<W: Write>(
         &self,
         writer: &mut Writer<W>,
         emission: Option<&crate::text::FieldXmlEmission>,
-    ) -> Result<()> {
-        write_container(
+        output: crate::text::OutputOutcomeMode,
+    ) -> std::result::Result<(), crate::text::SourceCopyFailure> {
+        write_container_classified(
             writer,
             "r",
             &self.preservation,
@@ -630,20 +870,27 @@ impl MathRun {
                 let had_properties = has_preserved_modeled_child(&self.preservation, "rPr");
                 let emit_properties = !self.properties.is_empty() || had_properties;
                 if emit_properties && !had_properties {
-                    write_run_properties(writer, &self.properties, emission)?;
+                    write_run_properties_classified(writer, &self.properties, emission, output)?;
                 }
                 let mut modeled = 0usize;
-                write_raw_slot(writer, &self.preservation, modeled)?;
+                write_raw_slot_classified(writer, &self.preservation, modeled, output)?;
                 if emit_properties && had_properties {
-                    write_run_properties(writer, &self.properties, emission)?;
+                    write_run_properties_classified(writer, &self.properties, emission, output)?;
                     modeled += 1;
-                    write_raw_slot(writer, &self.preservation, modeled)?;
+                    write_raw_slot_classified(writer, &self.preservation, modeled, output)?;
                 }
-                write_math_text(writer, &self.text, &self.preservation, emission)?;
+                write_math_text_classified(
+                    writer,
+                    &self.text,
+                    &self.preservation,
+                    emission,
+                    output,
+                )?;
                 modeled += 1;
-                write_raw_slot(writer, &self.preservation, modeled)
+                write_raw_slot_classified(writer, &self.preservation, modeled, output)
             },
             emission,
+            output,
         )
     }
 }
@@ -750,32 +997,37 @@ impl MathFraction {
         })
     }
 
-    fn write_xml_in<W: Write>(
+    pub(crate) fn write_xml_in_classified<W: Write>(
         &self,
         writer: &mut Writer<W>,
         emission: Option<&crate::text::FieldXmlEmission>,
-    ) -> Result<()> {
-        write_container(
+        output: crate::text::OutputOutcomeMode,
+    ) -> std::result::Result<(), crate::text::SourceCopyFailure> {
+        write_container_classified(
             writer,
             "f",
             &self.preservation,
             |writer| {
-                let mut modeled = write_leading_property_container(
+                let mut modeled = write_leading_property_container_classified(
                     writer,
                     "fPr",
                     &[Property::text("type", self.fraction_type.as_str())],
                     &self.preservation,
                     true,
                     emission,
+                    output,
                 )?;
-                self.numerator.write_xml_in(writer, "num", emission)?;
+                self.numerator
+                    .write_xml_in_classified(writer, "num", emission, output)?;
                 modeled += 1;
-                write_raw_slot(writer, &self.preservation, modeled)?;
-                self.denominator.write_xml_in(writer, "den", emission)?;
+                write_raw_slot_classified(writer, &self.preservation, modeled, output)?;
+                self.denominator
+                    .write_xml_in_classified(writer, "den", emission, output)?;
                 modeled += 1;
-                write_raw_slot(writer, &self.preservation, modeled)
+                write_raw_slot_classified(writer, &self.preservation, modeled, output)
             },
             emission,
+            output,
         )
     }
 }
@@ -839,15 +1091,16 @@ impl MathScript {
         })
     }
 
-    fn write_xml_in<W: Write>(
+    pub(crate) fn write_xml_in_classified<W: Write>(
         &self,
         writer: &mut Writer<W>,
         tag: &str,
         emission: Option<&crate::text::FieldXmlEmission>,
-    ) -> Result<()> {
+        output: crate::text::OutputOutcomeMode,
+    ) -> std::result::Result<(), crate::text::SourceCopyFailure> {
         let property_tag = if tag == "sSub" { "sSubPr" } else { "sSupPr" };
         let script_tag = if tag == "sSub" { "sub" } else { "sup" };
-        write_container(
+        write_container_classified(
             writer,
             tag,
             &self.preservation,
@@ -859,22 +1112,26 @@ impl MathScript {
                     .collect::<Vec<_>>();
                 let emit_properties = self.alignment.is_some()
                     || has_preserved_modeled_child(&self.preservation, property_tag);
-                let mut modeled = write_leading_property_container(
+                let mut modeled = write_leading_property_container_classified(
                     writer,
                     property_tag,
                     &properties,
                     &self.preservation,
                     emit_properties,
                     emission,
+                    output,
                 )?;
-                self.base.write_xml_in(writer, "e", emission)?;
+                self.base
+                    .write_xml_in_classified(writer, "e", emission, output)?;
                 modeled += 1;
-                write_raw_slot(writer, &self.preservation, modeled)?;
-                self.script.write_xml_in(writer, script_tag, emission)?;
+                write_raw_slot_classified(writer, &self.preservation, modeled, output)?;
+                self.script
+                    .write_xml_in_classified(writer, script_tag, emission, output)?;
                 modeled += 1;
-                write_raw_slot(writer, &self.preservation, modeled)
+                write_raw_slot_classified(writer, &self.preservation, modeled, output)
             },
             emission,
+            output,
         )
     }
 }
@@ -909,12 +1166,13 @@ impl MathSubSuperscript {
         })
     }
 
-    fn write_xml_in<W: Write>(
+    pub(crate) fn write_xml_in_classified<W: Write>(
         &self,
         writer: &mut Writer<W>,
         emission: Option<&crate::text::FieldXmlEmission>,
-    ) -> Result<()> {
-        write_three_argument_script(
+        output: crate::text::OutputOutcomeMode,
+    ) -> std::result::Result<(), crate::text::SourceCopyFailure> {
+        write_three_argument_script_classified(
             writer,
             "sSubSup",
             "sSubSupPr",
@@ -925,6 +1183,7 @@ impl MathSubSuperscript {
             &self.preservation,
             false,
             emission,
+            output,
         )
     }
 }
@@ -959,12 +1218,13 @@ impl MathPreSubSuperscript {
         })
     }
 
-    fn write_xml_in<W: Write>(
+    pub(crate) fn write_xml_in_classified<W: Write>(
         &self,
         writer: &mut Writer<W>,
         emission: Option<&crate::text::FieldXmlEmission>,
-    ) -> Result<()> {
-        write_three_argument_script(
+        output: crate::text::OutputOutcomeMode,
+    ) -> std::result::Result<(), crate::text::SourceCopyFailure> {
+        write_three_argument_script_classified(
             writer,
             "sPre",
             "sPrePr",
@@ -975,6 +1235,7 @@ impl MathPreSubSuperscript {
             &self.preservation,
             true,
             emission,
+            output,
         )
     }
 }
@@ -1030,7 +1291,7 @@ fn parse_three_argument_script(
 }
 
 #[allow(clippy::too_many_arguments)]
-fn write_three_argument_script<W: Write>(
+fn write_three_argument_script_classified<W: Write>(
     writer: &mut Writer<W>,
     root_tag: &str,
     property_tag: &str,
@@ -1041,8 +1302,9 @@ fn write_three_argument_script<W: Write>(
     preservation: &Preservation,
     pre: bool,
     emission: Option<&crate::text::FieldXmlEmission>,
-) -> Result<()> {
-    write_container(
+    output: crate::text::OutputOutcomeMode,
+) -> std::result::Result<(), crate::text::SourceCopyFailure> {
+    write_container_classified(
         writer,
         root_tag,
         preservation,
@@ -1053,35 +1315,37 @@ fn write_three_argument_script<W: Write>(
                 .collect::<Vec<_>>();
             let emit_properties =
                 alignment.is_some() || has_preserved_modeled_child(preservation, property_tag);
-            let mut modeled = write_leading_property_container(
+            let mut modeled = write_leading_property_container_classified(
                 writer,
                 property_tag,
                 &properties,
                 preservation,
                 emit_properties,
                 emission,
+                output,
             )?;
             if pre {
-                subscript.write_xml_in(writer, "sub", emission)?;
+                subscript.write_xml_in_classified(writer, "sub", emission, output)?;
                 modeled += 1;
-                write_raw_slot(writer, preservation, modeled)?;
-                superscript.write_xml_in(writer, "sup", emission)?;
+                write_raw_slot_classified(writer, preservation, modeled, output)?;
+                superscript.write_xml_in_classified(writer, "sup", emission, output)?;
                 modeled += 1;
-                write_raw_slot(writer, preservation, modeled)?;
-                base.write_xml_in(writer, "e", emission)?;
+                write_raw_slot_classified(writer, preservation, modeled, output)?;
+                base.write_xml_in_classified(writer, "e", emission, output)?;
             } else {
-                base.write_xml_in(writer, "e", emission)?;
+                base.write_xml_in_classified(writer, "e", emission, output)?;
                 modeled += 1;
-                write_raw_slot(writer, preservation, modeled)?;
-                subscript.write_xml_in(writer, "sub", emission)?;
+                write_raw_slot_classified(writer, preservation, modeled, output)?;
+                subscript.write_xml_in_classified(writer, "sub", emission, output)?;
                 modeled += 1;
-                write_raw_slot(writer, preservation, modeled)?;
-                superscript.write_xml_in(writer, "sup", emission)?;
+                write_raw_slot_classified(writer, preservation, modeled, output)?;
+                superscript.write_xml_in_classified(writer, "sup", emission, output)?;
             }
             modeled += 1;
-            write_raw_slot(writer, preservation, modeled)
+            write_raw_slot_classified(writer, preservation, modeled, output)
         },
         emission,
+        output,
     )
 }
 
@@ -1156,40 +1420,46 @@ impl MathRadical {
         })
     }
 
-    fn write_xml_in<W: Write>(
+    pub(crate) fn write_xml_in_classified<W: Write>(
         &self,
         writer: &mut Writer<W>,
         emission: Option<&crate::text::FieldXmlEmission>,
-    ) -> Result<()> {
-        write_container(
+        output: crate::text::OutputOutcomeMode,
+    ) -> std::result::Result<(), crate::text::SourceCopyFailure> {
+        write_container_classified(
             writer,
             "rad",
             &self.preservation,
             |writer| {
-                let mut modeled = write_leading_property_container_before_raw(
+                let mut modeled = write_leading_property_container_before_raw_classified(
                     writer,
                     "radPr",
                     &[Property::boolean("degHide", self.hide_degree)],
                     &self.preservation,
                     true,
                     emission,
+                    output,
                 )?;
                 let emit_degree = self.degree_present
                     || !self.degree.expressions.is_empty()
                     || self.degree.has_unsupported_content();
                 if self.degree_present {
-                    write_raw_slot(writer, &self.preservation, modeled)?;
-                    self.degree.write_xml_in(writer, "deg", emission)?;
+                    write_raw_slot_classified(writer, &self.preservation, modeled, output)?;
+                    self.degree
+                        .write_xml_in_classified(writer, "deg", emission, output)?;
                     modeled += 1;
                 } else if emit_degree {
-                    self.degree.write_xml_in(writer, "deg", emission)?;
+                    self.degree
+                        .write_xml_in_classified(writer, "deg", emission, output)?;
                 }
-                write_raw_slot(writer, &self.preservation, modeled)?;
-                self.base.write_xml_in(writer, "e", emission)?;
+                write_raw_slot_classified(writer, &self.preservation, modeled, output)?;
+                self.base
+                    .write_xml_in_classified(writer, "e", emission, output)?;
                 modeled += 1;
-                write_raw_slot(writer, &self.preservation, modeled)
+                write_raw_slot_classified(writer, &self.preservation, modeled, output)
             },
             emission,
+            output,
         )
     }
 }
@@ -1242,22 +1512,24 @@ impl MathParagraphProperties {
         self.justification.is_none() && self.preservation == Preservation::default()
     }
 
-    fn write_xml_in<W: Write>(
+    pub(crate) fn write_xml_in_classified<W: Write>(
         &self,
         writer: &mut Writer<W>,
         emission: Option<&crate::text::FieldXmlEmission>,
-    ) -> Result<()> {
+        output: crate::text::OutputOutcomeMode,
+    ) -> std::result::Result<(), crate::text::SourceCopyFailure> {
         let properties = self
             .justification
             .map(|value| Property::text("jc", value.as_str()))
             .into_iter()
             .collect::<Vec<_>>();
-        write_property_container_with_preservation(
+        write_property_container_with_preservation_classified(
             writer,
             "oMathParaPr",
             &properties,
             &self.preservation,
             emission,
+            output,
         )
     }
 }
@@ -1364,17 +1636,19 @@ impl MathMatrix {
         })
     }
 
-    fn write_xml_in<W: Write>(
+    pub(crate) fn write_xml_in_classified<W: Write>(
         &self,
         writer: &mut Writer<W>,
         emission: Option<&crate::text::FieldXmlEmission>,
-    ) -> Result<()> {
+        output: crate::text::OutputOutcomeMode,
+    ) -> std::result::Result<(), crate::text::SourceCopyFailure> {
         if self.rows.is_empty() || self.rows.iter().any(|row| row.cells.is_empty()) {
             return Err(OxmlError::InvalidValue(
                 "OfficeMath matrix requires at least one nonempty row".to_owned(),
-            ));
+            )
+            .into());
         }
-        write_container(
+        write_container_classified(
             writer,
             "m",
             &self.preservation,
@@ -1395,35 +1669,48 @@ impl MathMatrix {
                 .collect::<Vec<_>>();
                 let emit_properties = !properties.is_empty()
                     || has_preserved_modeled_child(&self.preservation, "mPr");
-                let mut modeled = write_leading_property_container(
+                let mut modeled = write_leading_property_container_classified(
                     writer,
                     "mPr",
                     &properties,
                     &self.preservation,
                     emit_properties,
                     emission,
+                    output,
                 )?;
                 for row in &self.rows {
-                    write_container(
+                    write_container_classified(
                         writer,
                         "mr",
                         &row.preservation,
                         |writer| {
-                            write_raw_slot(writer, &row.preservation, 0)?;
+                            write_raw_slot_classified(writer, &row.preservation, 0, output)?;
                             for (index, cell) in row.cells.iter().enumerate() {
-                                cell.write_xml_in(writer, "e", emission)?;
-                                write_raw_slot(writer, &row.preservation, index + 1)?;
+                                cell.write_xml_in_classified(writer, "e", emission, output)?;
+                                write_raw_slot_classified(
+                                    writer,
+                                    &row.preservation,
+                                    index + 1,
+                                    output,
+                                )?;
                             }
-                            write_raw_tail(writer, &row.preservation, row.cells.len() + 1)
+                            write_raw_tail_classified(
+                                writer,
+                                &row.preservation,
+                                row.cells.len() + 1,
+                                output,
+                            )
                         },
                         emission,
+                        output,
                     )?;
                     modeled += 1;
-                    write_raw_slot(writer, &self.preservation, modeled)?;
+                    write_raw_slot_classified(writer, &self.preservation, modeled, output)?;
                 }
-                write_raw_tail(writer, &self.preservation, modeled + 1)
+                write_raw_tail_classified(writer, &self.preservation, modeled + 1, output)
             },
             emission,
+            output,
         )
     }
 }
@@ -1494,13 +1781,14 @@ impl MathLimit {
         })
     }
 
-    fn write_xml_in<W: Write>(
+    pub(crate) fn write_xml_in_classified<W: Write>(
         &self,
         writer: &mut Writer<W>,
         tag: &str,
         emission: Option<&crate::text::FieldXmlEmission>,
-    ) -> Result<()> {
-        write_container(
+        output: crate::text::OutputOutcomeMode,
+    ) -> std::result::Result<(), crate::text::SourceCopyFailure> {
+        write_container_classified(
             writer,
             tag,
             &self.preservation,
@@ -1511,26 +1799,30 @@ impl MathLimit {
                     "limUppPr"
                 };
                 let mut modeled = 0usize;
-                write_raw_slot(writer, &self.preservation, modeled)?;
+                write_raw_slot_classified(writer, &self.preservation, modeled, output)?;
                 if has_preserved_modeled_child(&self.preservation, property_tag) {
-                    write_property_container_from_parent(
+                    write_property_container_from_parent_classified(
                         writer,
                         property_tag,
                         &[],
                         &self.preservation,
                         emission,
+                        output,
                     )?;
                     modeled += 1;
-                    write_raw_slot(writer, &self.preservation, modeled)?;
+                    write_raw_slot_classified(writer, &self.preservation, modeled, output)?;
                 }
-                self.base.write_xml_in(writer, "e", emission)?;
+                self.base
+                    .write_xml_in_classified(writer, "e", emission, output)?;
                 modeled += 1;
-                write_raw_slot(writer, &self.preservation, modeled)?;
-                self.limit.write_xml_in(writer, "lim", emission)?;
+                write_raw_slot_classified(writer, &self.preservation, modeled, output)?;
+                self.limit
+                    .write_xml_in_classified(writer, "lim", emission, output)?;
                 modeled += 1;
-                write_raw_slot(writer, &self.preservation, modeled)
+                write_raw_slot_classified(writer, &self.preservation, modeled, output)
             },
             emission,
+            output,
         )
     }
 }
@@ -1638,17 +1930,19 @@ impl MathNary {
         Ok(value)
     }
 
-    fn write_xml_in<W: Write>(
+    pub(crate) fn write_xml_in_classified<W: Write>(
         &self,
         writer: &mut Writer<W>,
         emission: Option<&crate::text::FieldXmlEmission>,
-    ) -> Result<()> {
+        output: crate::text::OutputOutcomeMode,
+    ) -> std::result::Result<(), crate::text::SourceCopyFailure> {
         if self.character.chars().count() > 1 {
             return Err(OxmlError::InvalidValue(
                 "OfficeMath n-ary character must contain at most one Unicode scalar".to_owned(),
-            ));
+            )
+            .into());
         }
-        write_container(
+        write_container_classified(
             writer,
             "nary",
             &self.preservation,
@@ -1662,40 +1956,47 @@ impl MathNary {
                 }
                 properties.push(Property::boolean("subHide", self.hide_subscript));
                 properties.push(Property::boolean("supHide", self.hide_superscript));
-                let mut modeled = write_leading_property_container_before_raw(
+                let mut modeled = write_leading_property_container_before_raw_classified(
                     writer,
                     "naryPr",
                     &properties,
                     &self.preservation,
                     true,
                     emission,
+                    output,
                 )?;
                 let emit_subscript = self.subscript_present
                     || !self.subscript.expressions.is_empty()
                     || self.subscript.has_unsupported_content();
                 if self.subscript_present {
-                    write_raw_slot(writer, &self.preservation, modeled)?;
-                    self.subscript.write_xml_in(writer, "sub", emission)?;
+                    write_raw_slot_classified(writer, &self.preservation, modeled, output)?;
+                    self.subscript
+                        .write_xml_in_classified(writer, "sub", emission, output)?;
                     modeled += 1;
                 } else if emit_subscript {
-                    self.subscript.write_xml_in(writer, "sub", emission)?;
+                    self.subscript
+                        .write_xml_in_classified(writer, "sub", emission, output)?;
                 }
                 let emit_superscript = self.superscript_present
                     || !self.superscript.expressions.is_empty()
                     || self.superscript.has_unsupported_content();
                 if self.superscript_present {
-                    write_raw_slot(writer, &self.preservation, modeled)?;
-                    self.superscript.write_xml_in(writer, "sup", emission)?;
+                    write_raw_slot_classified(writer, &self.preservation, modeled, output)?;
+                    self.superscript
+                        .write_xml_in_classified(writer, "sup", emission, output)?;
                     modeled += 1;
                 } else if emit_superscript {
-                    self.superscript.write_xml_in(writer, "sup", emission)?;
+                    self.superscript
+                        .write_xml_in_classified(writer, "sup", emission, output)?;
                 }
-                write_raw_slot(writer, &self.preservation, modeled)?;
-                self.base.write_xml_in(writer, "e", emission)?;
+                write_raw_slot_classified(writer, &self.preservation, modeled, output)?;
+                self.base
+                    .write_xml_in_classified(writer, "e", emission, output)?;
                 modeled += 1;
-                write_raw_slot(writer, &self.preservation, modeled)
+                write_raw_slot_classified(writer, &self.preservation, modeled, output)
             },
             emission,
+            output,
         )
     }
 }
@@ -1764,11 +2065,12 @@ impl MathDelimiter {
         Ok(value)
     }
 
-    fn write_xml_in<W: Write>(
+    pub(crate) fn write_xml_in_classified<W: Write>(
         &self,
         writer: &mut Writer<W>,
         emission: Option<&crate::text::FieldXmlEmission>,
-    ) -> Result<()> {
+        output: crate::text::OutputOutcomeMode,
+    ) -> std::result::Result<(), crate::text::SourceCopyFailure> {
         if self.arguments.is_empty()
             || [
                 &self.begin_character,
@@ -1780,9 +2082,10 @@ impl MathDelimiter {
         {
             return Err(OxmlError::InvalidValue(
                 "OfficeMath delimiter requires arguments and scalar characters".to_owned(),
-            ));
+            )
+            .into());
         }
-        write_container(
+        write_container_classified(
             writer,
             "d",
             &self.preservation,
@@ -1795,22 +2098,24 @@ impl MathDelimiter {
                 if let Some(value) = self.grow {
                     properties.push(Property::boolean("grow", value));
                 }
-                let mut modeled = write_leading_property_container(
+                let mut modeled = write_leading_property_container_classified(
                     writer,
                     "dPr",
                     &properties,
                     &self.preservation,
                     true,
                     emission,
+                    output,
                 )?;
                 for argument in &self.arguments {
-                    argument.write_xml_in(writer, "e", emission)?;
+                    argument.write_xml_in_classified(writer, "e", emission, output)?;
                     modeled += 1;
-                    write_raw_slot(writer, &self.preservation, modeled)?;
+                    write_raw_slot_classified(writer, &self.preservation, modeled, output)?;
                 }
-                write_raw_tail(writer, &self.preservation, modeled + 1)
+                write_raw_tail_classified(writer, &self.preservation, modeled + 1, output)
             },
             emission,
+            output,
         )
     }
 }
@@ -1863,34 +2168,39 @@ impl MathAccent {
         })
     }
 
-    fn write_xml_in<W: Write>(
+    pub(crate) fn write_xml_in_classified<W: Write>(
         &self,
         writer: &mut Writer<W>,
         emission: Option<&crate::text::FieldXmlEmission>,
-    ) -> Result<()> {
+        output: crate::text::OutputOutcomeMode,
+    ) -> std::result::Result<(), crate::text::SourceCopyFailure> {
         if self.character.chars().count() > 1 {
             return Err(OxmlError::InvalidValue(
                 "OfficeMath accent character must contain at most one Unicode scalar".to_owned(),
-            ));
+            )
+            .into());
         }
-        write_container(
+        write_container_classified(
             writer,
             "acc",
             &self.preservation,
             |writer| {
-                let mut modeled = write_leading_property_container(
+                let mut modeled = write_leading_property_container_classified(
                     writer,
                     "accPr",
                     &[Property::text("chr", &self.character)],
                     &self.preservation,
                     true,
                     emission,
+                    output,
                 )?;
-                self.base.write_xml_in(writer, "e", emission)?;
+                self.base
+                    .write_xml_in_classified(writer, "e", emission, output)?;
                 modeled += 1;
-                write_raw_slot(writer, &self.preservation, modeled)
+                write_raw_slot_classified(writer, &self.preservation, modeled, output)
             },
             emission,
+            output,
         )
     }
 }
@@ -2022,14 +2332,34 @@ impl MathProperties {
     }
 
     pub(crate) fn write_xml<W: Write>(&self, writer: &mut Writer<W>) -> Result<()> {
-        self.write_xml_in(writer, None)
+        self.write_xml_classified(writer, crate::text::OutputOutcomeMode::Legacy)
+            .map_err(crate::text::SourceCopyFailure::into_error)
     }
 
-    pub(crate) fn write_xml_in<W: Write>(
+    pub(crate) fn write_xml_classified<W: Write>(
+        &self,
+        writer: &mut Writer<W>,
+        output: crate::text::OutputOutcomeMode,
+    ) -> std::result::Result<(), crate::text::SourceCopyFailure> {
+        self.write_xml_in_classified(writer, None, output)
+    }
+
+    #[cfg(test)]
+    fn write_xml_in<W: Write>(
         &self,
         writer: &mut Writer<W>,
         emission: Option<&crate::text::FieldXmlEmission>,
     ) -> Result<()> {
+        self.write_xml_in_classified(writer, emission, crate::text::OutputOutcomeMode::Legacy)
+            .map_err(crate::text::SourceCopyFailure::into_error)
+    }
+
+    pub(crate) fn write_xml_in_classified<W: Write>(
+        &self,
+        writer: &mut Writer<W>,
+        emission: Option<&crate::text::FieldXmlEmission>,
+        output: crate::text::OutputOutcomeMode,
+    ) -> std::result::Result<(), crate::text::SourceCopyFailure> {
         let mut properties = Vec::new();
         if let Some(value) = &self.math_font {
             properties.push(Property::text("mathFont", value));
@@ -2066,12 +2396,13 @@ impl MathProperties {
         if let Some(value) = self.nary_limit_location {
             properties.push(Property::text("naryLim", value.as_str()));
         }
-        write_property_container_with_preservation(
+        write_property_container_with_preservation_classified(
             writer,
             "mathPr",
             &properties,
             &self.preservation,
             emission,
+            output,
         )
     }
 }
@@ -2087,7 +2418,8 @@ pub(crate) fn is_math_element(name: &[u8], local: &[u8], scope: &[String]) -> bo
                 .strip_prefix('\0')
                 .and_then(|binding| binding.split_once('\0'))
                 .is_some_and(|(candidate, namespace)| {
-                    candidate.as_bytes() == prefix && namespace == M_NS
+                    candidate.as_bytes() == prefix
+                        && crate::namespace::is_math_namespace_str(namespace)
                 })
         })
 }
@@ -2165,11 +2497,12 @@ fn parse_run_properties(raw: &[u8], inherited: &[(String, String)]) -> Result<Ma
     Ok(value)
 }
 
-fn write_run_properties<W: Write>(
+pub(crate) fn write_run_properties_classified<W: Write>(
     writer: &mut Writer<W>,
     value: &MathRunProperties,
     emission: Option<&crate::text::FieldXmlEmission>,
-) -> Result<()> {
+    output: crate::text::OutputOutcomeMode,
+) -> std::result::Result<(), crate::text::SourceCopyFailure> {
     let mut properties = Vec::new();
     if let Some(literal) = value.literal {
         properties.push(Property::boolean("lit", literal));
@@ -2188,12 +2521,13 @@ fn write_run_properties<W: Write>(
     } else if value.break_before {
         properties.push(Property::marker("brk"));
     }
-    write_property_container_with_preservation(
+    write_property_container_with_preservation_classified(
         writer,
         "rPr",
         &properties,
         &value.preservation,
         emission,
+        output,
     )
 }
 
@@ -2246,27 +2580,30 @@ impl<'a> Property<'a> {
     }
 }
 
-fn write_property_container<W: Write>(
+fn write_property_container_classified<W: Write>(
     writer: &mut Writer<W>,
     tag: &str,
     properties: &[Property<'_>],
     emission: Option<&crate::text::FieldXmlEmission>,
-) -> Result<()> {
-    write_property_container_with_preservation(
+    output: crate::text::OutputOutcomeMode,
+) -> std::result::Result<(), crate::text::SourceCopyFailure> {
+    write_property_container_with_preservation_classified(
         writer,
         tag,
         properties,
         &Preservation::default(),
         emission,
+        output,
     )
 }
 
-fn write_math_text<W: Write>(
+fn write_math_text_classified<W: Write>(
     writer: &mut Writer<W>,
     text_value: &str,
     parent: &Preservation,
     emission: Option<&crate::text::FieldXmlEmission>,
-) -> Result<()> {
+    output: crate::text::OutputOutcomeMode,
+) -> std::result::Result<(), crate::text::SourceCopyFailure> {
     let mut preservation = if let Some(source) = parent
         .modeled_children
         .iter()
@@ -2279,13 +2616,13 @@ fn write_math_text<W: Write>(
     preservation
         .attributes
         .retain(|(name, _)| name != "xml:space");
-    let mut start = math_start("t", &preservation, false, emission)?;
+    let mut start = math_start_classified("t", &preservation, false, emission, output)?;
     if text_value.starts_with(char::is_whitespace) || text_value.ends_with(char::is_whitespace) {
-        start.push("xml:space", "preserve")?;
+        start.push_classified("xml:space", "preserve", output)?;
     }
-    start.write(writer, false)?;
+    start.write_classified(writer, false, output)?;
     if let Some(emission) = emission {
-        emission.write_text(writer, text_value, None)?;
+        emission.write_text_classified(writer, text_value, None, output)?;
     } else {
         let text = BytesText::new(text_value);
         #[cfg(test)]
@@ -2293,9 +2630,13 @@ fn write_math_text<W: Write>(
             crate::text::WORD_TEXT_ESCAPE_MATERIALIZATIONS
                 .set(crate::text::WORD_TEXT_ESCAPE_MATERIALIZATIONS.get() + 1);
         }
-        writer.write_event(Event::Text(text))?;
+        writer
+            .write_event(Event::Text(text))
+            .map_err(crate::text::SourceCopyFailure::from_io_write)?;
     }
-    writer.write_event(Event::End(BytesEnd::new("m:t")))?;
+    writer
+        .write_event(Event::End(BytesEnd::new("m:t")))
+        .map_err(crate::text::SourceCopyFailure::from_io_write)?;
     Ok(())
 }
 
@@ -2418,60 +2759,78 @@ fn has_preserved_modeled_child(preservation: &Preservation, name: &str) -> bool 
         .any(|child| child.name == name)
 }
 
-fn write_leading_property_container<W: Write>(
+fn write_leading_property_container_classified<W: Write>(
     writer: &mut Writer<W>,
     tag: &str,
     properties: &[Property<'_>],
     preservation: &Preservation,
     emit: bool,
     emission: Option<&crate::text::FieldXmlEmission>,
-) -> Result<usize> {
-    let modeled = write_leading_property_container_before_raw(
+    output: crate::text::OutputOutcomeMode,
+) -> std::result::Result<usize, crate::text::SourceCopyFailure> {
+    let modeled = write_leading_property_container_before_raw_classified(
         writer,
         tag,
         properties,
         preservation,
         emit,
         emission,
+        output,
     )?;
-    write_raw_slot(writer, preservation, modeled)?;
+    write_raw_slot_classified(writer, preservation, modeled, output)?;
     Ok(modeled)
 }
 
-fn write_leading_property_container_before_raw<W: Write>(
+fn write_leading_property_container_before_raw_classified<W: Write>(
     writer: &mut Writer<W>,
     tag: &str,
     properties: &[Property<'_>],
     preservation: &Preservation,
     emit: bool,
     emission: Option<&crate::text::FieldXmlEmission>,
-) -> Result<usize> {
+    output: crate::text::OutputOutcomeMode,
+) -> std::result::Result<usize, crate::text::SourceCopyFailure> {
     let existed_in_source = has_preserved_modeled_child(preservation, tag);
     if emit && existed_in_source {
-        write_raw_slot(writer, preservation, 0)?;
-        write_property_container_from_parent(writer, tag, properties, preservation, emission)?;
+        write_raw_slot_classified(writer, preservation, 0, output)?;
+        write_property_container_from_parent_classified(
+            writer,
+            tag,
+            properties,
+            preservation,
+            emission,
+            output,
+        )?;
         Ok(1)
     } else {
         if emit {
-            write_property_container_from_parent(writer, tag, properties, preservation, emission)?;
+            write_property_container_from_parent_classified(
+                writer,
+                tag,
+                properties,
+                preservation,
+                emission,
+                output,
+            )?;
         }
         Ok(0)
     }
 }
 
-fn write_property_container_from_parent<W: Write>(
+fn write_property_container_from_parent_classified<W: Write>(
     writer: &mut Writer<W>,
     tag: &str,
     properties: &[Property<'_>],
     parent: &Preservation,
     emission: Option<&crate::text::FieldXmlEmission>,
-) -> Result<()> {
+    output: crate::text::OutputOutcomeMode,
+) -> std::result::Result<(), crate::text::SourceCopyFailure> {
     let Some(source) = parent
         .modeled_children
         .iter()
         .find(|child| child.name == tag)
     else {
-        return write_property_container(writer, tag, properties, emission);
+        return write_property_container_classified(writer, tag, properties, emission, output);
     };
     let preservation = preserve_property_container(
         &source.raw,
@@ -2479,29 +2838,37 @@ fn write_property_container_from_parent<W: Write>(
         tag,
         supported_properties(tag),
     )?;
-    write_property_container_with_preservation(writer, tag, properties, &preservation, emission)
+    write_property_container_with_preservation_classified(
+        writer,
+        tag,
+        properties,
+        &preservation,
+        emission,
+        output,
+    )
 }
 
-fn write_property_container_with_preservation<W: Write>(
+fn write_property_container_with_preservation_classified<W: Write>(
     writer: &mut Writer<W>,
     tag: &str,
     properties: &[Property<'_>],
     preservation: &Preservation,
     emission: Option<&crate::text::FieldXmlEmission>,
-) -> Result<()> {
+    output: crate::text::OutputOutcomeMode,
+) -> std::result::Result<(), crate::text::SourceCopyFailure> {
     let declare_math = tag == "mathPr";
-    let start = math_start(tag, preservation, declare_math, emission)?;
-    start.write(writer, false)?;
+    let start = math_start_classified(tag, preservation, declare_math, emission, output)?;
+    start.write_classified(writer, false, output)?;
     let result = if preservation.property_raw_children.is_empty() {
         (|| {
-            write_raw_slot(writer, preservation, 0)?;
+            write_raw_slot_classified(writer, preservation, 0, output)?;
             for (index, property) in properties.iter().enumerate() {
-                write_property(writer, property, preservation, emission)?;
+                write_property_classified(writer, property, preservation, emission, output)?;
                 if index + 1 < properties.len() {
-                    write_raw_slot(writer, preservation, index + 1)?;
+                    write_raw_slot_classified(writer, preservation, index + 1, output)?;
                 }
             }
-            write_raw_tail(writer, preservation, properties.len())
+            write_raw_tail_classified(writer, preservation, properties.len(), output)
         })()
     } else {
         let full_order = full_property_order(tag);
@@ -2525,64 +2892,79 @@ fn write_property_container_with_preservation<W: Write>(
                 .iter()
                 .find(|child| property.is_some_and(|property| child.name == property.name))
             {
-                write_property_leaf(
+                write_property_leaf_classified(
                     writer,
                     property.expect("source requires a property"),
                     &source.raw,
                     &source.bindings,
                     emission,
+                    output,
                 )?;
             } else if let Some(property) = property {
-                write_new_property(writer, property, emission)?;
+                write_new_property_classified(writer, property, emission, output)?;
             } else if let Some(raw) = raw {
-                writer.get_mut().write_all(raw)?;
+                writer
+                    .get_mut()
+                    .write_all(raw)
+                    .map_err(crate::text::SourceCopyFailure::from_io_write)?;
             }
         }
         Ok(())
     };
     result?;
-    write_math_end(writer, tag, emission)?;
+    write_math_end_classified(writer, tag, emission, output)?;
     Ok(())
 }
 
-fn write_property<W: Write>(
+fn write_property_classified<W: Write>(
     writer: &mut Writer<W>,
     property: &Property<'_>,
     preservation: &Preservation,
     emission: Option<&crate::text::FieldXmlEmission>,
-) -> Result<()> {
+    output: crate::text::OutputOutcomeMode,
+) -> std::result::Result<(), crate::text::SourceCopyFailure> {
     if let Some(source) = preservation
         .modeled_children
         .iter()
         .find(|child| child.name == property.name)
     {
-        write_property_leaf(writer, property, &source.raw, &source.bindings, emission)
+        write_property_leaf_classified(
+            writer,
+            property,
+            &source.raw,
+            &source.bindings,
+            emission,
+            output,
+        )
     } else {
-        write_new_property(writer, property, emission)
+        write_new_property_classified(writer, property, emission, output)
     }
 }
 
-fn write_new_property<W: Write>(
+fn write_new_property_classified<W: Write>(
     writer: &mut Writer<W>,
     property: &Property<'_>,
     emission: Option<&crate::text::FieldXmlEmission>,
-) -> Result<()> {
-    let mut child = crate::text::FieldXmlStart::word("m", property.name, emission)?;
+    output: crate::text::OutputOutcomeMode,
+) -> std::result::Result<(), crate::text::SourceCopyFailure> {
+    let mut child =
+        crate::text::FieldXmlStart::word_classified("m", property.name, emission, output)?;
     let mut decimal = itoa::Buffer::new();
     if let Some((name, value)) = property.attribute_value(&mut decimal) {
-        child.push_word("m", name, value)?;
+        child.push_word_classified("m", name, value, output)?;
     }
-    child.write(writer, true)?;
+    child.write_classified(writer, true, output)?;
     Ok(())
 }
 
-fn write_property_leaf<W: Write>(
+fn write_property_leaf_classified<W: Write>(
     writer: &mut Writer<W>,
     property: &Property<'_>,
     raw: &[u8],
     inherited: &[(String, String)],
     emission: Option<&crate::text::FieldXmlEmission>,
-) -> Result<()> {
+    output: crate::text::OutputOutcomeMode,
+) -> std::result::Result<(), crate::text::SourceCopyFailure> {
     let parsed = parse_element(raw, inherited)?;
     let mut preservation = parsed.preservation;
     let modeled_attribute = property
@@ -2594,34 +2976,41 @@ fn write_property_leaf<W: Write>(
         expanded_attribute_name(name.as_bytes(), &parsed.bindings)
             .is_none_or(|(namespace, local)| namespace != M_NS || local != modeled_attribute)
     });
-    let mut start = math_start(property.name, &preservation, false, emission)?;
+    let mut start = math_start_classified(property.name, &preservation, false, emission, output)?;
     let mut decimal = itoa::Buffer::new();
     if let Some((name, value)) = property.attribute_value(&mut decimal) {
-        start.push_word("m", name, value)?;
+        start.push_word_classified("m", name, value, output)?;
     }
     if parsed.children.is_empty() {
-        start.write(writer, true)?;
+        start.write_classified(writer, true, output)?;
     } else {
-        start.write(writer, false)?;
+        start.write_classified(writer, false, output)?;
         for child in parsed.children {
-            writer.get_mut().write_all(&child)?;
+            writer
+                .get_mut()
+                .write_all(&child)
+                .map_err(crate::text::SourceCopyFailure::from_io_write)?;
         }
-        write_math_end(writer, property.name, emission)?;
+        write_math_end_classified(writer, property.name, emission, output)?;
     }
     Ok(())
 }
 
-fn write_raw_tail<W: Write>(
+fn write_raw_tail_classified<W: Write>(
     writer: &mut Writer<W>,
     preservation: &Preservation,
     from_slot: usize,
-) -> Result<()> {
+    _output: crate::text::OutputOutcomeMode,
+) -> std::result::Result<(), crate::text::SourceCopyFailure> {
     for (_, raw) in preservation
         .raw_children
         .iter()
         .filter(|(position, _)| *position >= from_slot)
     {
-        writer.get_mut().write_all(raw)?;
+        writer
+            .get_mut()
+            .write_all(raw)
+            .map_err(crate::text::SourceCopyFailure::from_io_write)?;
     }
     Ok(())
 }
@@ -2771,29 +3160,31 @@ fn preserve_property_container(
     Ok(parsed.preservation)
 }
 
-fn write_container<W: Write>(
+fn write_container_classified<W: Write>(
     writer: &mut Writer<W>,
     tag: &str,
     preservation: &Preservation,
-    children: impl FnOnce(&mut Writer<W>) -> Result<()>,
+    children: impl FnOnce(&mut Writer<W>) -> std::result::Result<(), crate::text::SourceCopyFailure>,
     emission: Option<&crate::text::FieldXmlEmission>,
-) -> Result<()> {
-    let start = math_start(tag, preservation, false, emission)?;
-    start.write(writer, false)?;
+    output: crate::text::OutputOutcomeMode,
+) -> std::result::Result<(), crate::text::SourceCopyFailure> {
+    let start = math_start_classified(tag, preservation, false, emission, output)?;
+    start.write_classified(writer, false, output)?;
     children(writer)?;
-    write_math_end(writer, tag, emission)?;
+    write_math_end_classified(writer, tag, emission, output)?;
     Ok(())
 }
 
-fn math_start<'e>(
+fn math_start_classified<'e>(
     tag: &str,
     preservation: &Preservation,
     declare_math: bool,
     emission: Option<&'e crate::text::FieldXmlEmission>,
-) -> Result<crate::text::FieldXmlStart<'e, 'static>> {
-    let mut start = crate::text::FieldXmlStart::word("m", tag, emission)?;
+    output: crate::text::OutputOutcomeMode,
+) -> std::result::Result<crate::text::FieldXmlStart<'e, 'static>, crate::text::SourceCopyFailure> {
+    let mut start = crate::text::FieldXmlStart::word_classified("m", tag, emission, output)?;
     if declare_math {
-        start.push("xmlns:m", M_NS)?;
+        start.push_classified("xmlns:m", M_NS, output)?;
         for (prefix, namespace) in &preservation.inherited_bindings {
             let retained = preservation.attributes.iter().any(|(candidate, _)| {
                 if prefix.is_empty() {
@@ -2804,45 +3195,52 @@ fn math_start<'e>(
             });
             if prefix != "m" && prefix != "xml" && !retained {
                 if prefix.is_empty() {
-                    start.push("xmlns", namespace)?;
+                    start.push_classified("xmlns", namespace, output)?;
                 } else {
-                    start.push_word("xmlns", prefix, namespace)?;
+                    start.push_word_classified("xmlns", prefix, namespace, output)?;
                 }
             }
         }
     }
     for (name, value) in &preservation.attributes {
         if name != "xmlns:m" {
-            start.push(name, value)?;
+            start.push_classified(name, value, output)?;
         }
     }
     Ok(start)
 }
 
-fn write_math_end<W: Write>(
+pub(crate) fn write_math_end_classified<W: Write>(
     writer: &mut Writer<W>,
     tag: &str,
     emission: Option<&crate::text::FieldXmlEmission>,
-) -> Result<()> {
+    output: crate::text::OutputOutcomeMode,
+) -> std::result::Result<(), crate::text::SourceCopyFailure> {
     if let Some(emission) = emission {
-        emission.write_word_end(writer, "m", tag)
+        emission.write_word_end_classified(writer, "m", tag, output)
     } else {
-        writer.write_event(Event::End(BytesEnd::new(format!("m:{tag}"))))?;
+        writer
+            .write_event(Event::End(BytesEnd::new(format!("m:{tag}"))))
+            .map_err(crate::text::SourceCopyFailure::from_io_write)?;
         Ok(())
     }
 }
 
-fn write_raw_slot<W: Write>(
+fn write_raw_slot_classified<W: Write>(
     writer: &mut Writer<W>,
     preservation: &Preservation,
     slot: usize,
-) -> Result<()> {
+    _output: crate::text::OutputOutcomeMode,
+) -> std::result::Result<(), crate::text::SourceCopyFailure> {
     for (_, raw) in preservation
         .raw_children
         .iter()
         .filter(|(position, _)| *position == slot)
     {
-        writer.get_mut().write_all(raw)?;
+        writer
+            .get_mut()
+            .write_all(raw)
+            .map_err(crate::text::SourceCopyFailure::from_io_write)?;
     }
     Ok(())
 }
@@ -3416,14 +3814,15 @@ fn root_name(raw: &[u8], inherited: &[(String, String)]) -> Result<Option<(Strin
 
 fn math_local_name(raw: &[u8], inherited: &[(String, String)]) -> Result<Option<String>> {
     Ok(root_name(raw, inherited)?.and_then(|(namespace, local)| {
-        (namespace == M_NS).then(|| String::from_utf8_lossy(&local).into_owned())
+        (crate::namespace::is_math_namespace_str(&namespace))
+            .then(|| String::from_utf8_lossy(&local).into_owned())
     }))
 }
 
 fn require_root(raw: &[u8], inherited: &[(String, String)], expected: &[u8]) -> Result<()> {
-    if root_name(raw, inherited)?
-        .is_some_and(|(namespace, local)| namespace == M_NS && local == expected)
-    {
+    if root_name(raw, inherited)?.is_some_and(|(namespace, local)| {
+        crate::namespace::is_math_namespace_str(&namespace) && local == expected
+    }) {
         Ok(())
     } else {
         Err(OxmlError::MissingElement(format!(
@@ -3456,9 +3855,11 @@ fn root_has_ambiguous_modeled_attribute(
         if local != expected {
             continue;
         }
-        if expanded_attribute_name(name.as_bytes(), &parsed.bindings)
-            .is_some_and(|(namespace, local)| namespace == M_NS && local == expected)
-        {
+        if expanded_attribute_name(name.as_bytes(), &parsed.bindings).is_some_and(
+            |(namespace, local)| {
+                crate::namespace::is_math_namespace_str(&namespace) && local == expected
+            },
+        ) {
             modeled_count += 1;
         } else {
             return Ok(true);
@@ -3481,9 +3882,11 @@ fn root_attribute(
                 merge_bindings(&mut bindings, &element)?;
                 for attribute in element.attributes() {
                     let attribute = attribute?;
-                    if expanded_attribute_name(attribute.key.as_ref(), &bindings)
-                        .is_some_and(|(namespace, local)| namespace == M_NS && local == expected)
-                    {
+                    if expanded_attribute_name(attribute.key.as_ref(), &bindings).is_some_and(
+                        |(namespace, local)| {
+                            crate::namespace::is_math_namespace_str(&namespace) && local == expected
+                        },
+                    ) {
                         return Ok(Some(
                             attribute
                                 .decoded_and_normalized_value(

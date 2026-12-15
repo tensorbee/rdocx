@@ -165,6 +165,7 @@ fn write_revision_fixture(path: &Path) {
     paragraph.add_run("Alpha");
     paragraph.add_run("Bravo");
     paragraph.add_run("Charlie");
+    drop(paragraph);
     document.save(path).unwrap();
 
     let revisions = [
@@ -2183,7 +2184,7 @@ fn picture_paragraphs_do_not_trigger_empty_paragraph_warnings() {
     assert!(report.contains("Missing document author"), "{report}");
     assert_eq!(fs::read(&input).unwrap(), before);
 
-    // A separate structural error must not reintroduce the picture advisory.
+    // An undefined style advisory must warn (exit 0) without reintroducing the picture advisory.
     document
         .paragraph_mut(0)
         .unwrap()
@@ -2191,7 +2192,7 @@ fn picture_paragraphs_do_not_trigger_empty_paragraph_warnings() {
     document.save(&input).unwrap();
     let before = fs::read(&input).unwrap();
     let output = cli(&["validate", path_text(&input)]);
-    assert!(!output.status.success());
+    assert_success(&output, "validate picture paragraph with undefined style");
     let report = String::from_utf8(output.stdout).unwrap();
     assert!(report.contains("MissingPictureStyle"), "{report}");
     assert!(report.contains("is not defined"), "{report}");
@@ -2999,19 +3000,21 @@ fn validate_rejects_malformed_related_parts_and_undefined_style_ids() {
     package.save(&dangling).unwrap();
 
     let output = cli(&["validate", path_text(&dangling)]);
-    assert_eq!(output.status.code(), Some(1));
+    assert_eq!(output.status.code(), Some(0));
     assert!(output.stderr.is_empty());
     let stdout = String::from_utf8(output.stdout).unwrap();
     assert!(
-        stdout.starts_with(&format!(
-            "3 error(s) in {}:\n\
-             \x20 1. paragraph style \"NoSuchStyle\" used in /word/document.xml is not defined\n\
+        stdout.contains(&format!(
+            "  1. paragraph style \"NoSuchStyle\" used in /word/document.xml is not defined\n\
              \x20 2. table style \"NoSuchTableStyle\" used in /word/document.xml is not defined\n\
-             \x20 3. character style \"NoSuchRunStyle\" used in {header} is not defined\n",
-            dangling.display()
+             \x20 3. character style \"NoSuchRunStyle\" used in {header} is not defined\n"
         )),
         "{stdout}"
     );
+    assert!(stdout.contains("warning(s) in"), "{stdout}");
+    assert!(!stdout.contains("error(s) in"), "{stdout}");
+    assert!(!stdout.contains("RemovedStyle"), "{stdout}");
+    assert!(!stdout.contains("FallbackOnlyStyle"), "{stdout}");
 }
 
 #[test]
@@ -3892,6 +3895,7 @@ fn comment_add_counts_the_runs_that_text_json_lists() {
     for text in ["before ", "TAR", "GET", " after"] {
         paragraph.add_run(text);
     }
+    drop(paragraph);
     document.save(&input).unwrap();
     let mut package = OpcPackage::open(&input).unwrap();
     let part = package.main_document_part().unwrap();
@@ -8836,7 +8840,7 @@ fn fx281_cli_chart_tables_and_separate_read_diagnostics() {
     let input = workspace.path.join("source.docx");
     let data = rdocx::ChartData {
         categories: vec!["Q1".into(), "Q2".into()],
-        series: vec![("Zeta region".into(), vec![1150.0, 1820.0])],
+        series: vec![rdocx::ChartSeries::new("Zeta region", vec![1150.0, 1820.0])],
         ..Default::default()
     };
     let mut document = Document::new();
@@ -8952,7 +8956,7 @@ fn issue432_cli_text_and_expected_replacement_agree_without_chart_mutation() {
         let expected = if chart {
             let data = rdocx::ChartData {
                 categories: vec!["North".into(), "South".into()],
-                series: vec![("Sales".into(), vec![1.0, 2.0])],
+                series: vec![rdocx::ChartSeries::new("Sales", vec![1.0, 2.0])],
                 ..Default::default()
             };
             document
@@ -9336,10 +9340,11 @@ fn issue435_cli_subset_and_repeated_bookmarks_match_library_validation() {
     let mut document = Document::new();
     document.add_paragraph("seed");
     let source = document.to_bytes().unwrap();
-    for (body, valid) in [
-        ("<w:p><w:bogus/></w:p>", false),
+    for (body, expected, readable) in [
+        ("<w:p><w:bogus/></w:p>", "w:bogus", false),
         (
             "<w:p><w:bookmarkStart w:id='2' w:name='first'/><w:r><w:t>first</w:t></w:r><w:bookmarkEnd w:id='2'/><w:bookmarkStart w:id='2' w:name='second'/><w:r><w:t>second</w:t></w:r><w:bookmarkEnd w:id='2'/></w:p>",
+            "bookmark id 2",
             true,
         ),
     ] {
@@ -9353,14 +9358,11 @@ fn issue435_cli_subset_and_repeated_bookmarks_match_library_validation() {
         let before = fs::read(&input).unwrap();
         let report = rdocx::validate_document_file(&input).unwrap();
         let output = cli(&["validate", path_text(&input)]);
-        assert_eq!(output.status.success(), valid);
-        assert_eq!(report.is_valid(), valid);
+        assert!(!output.status.success());
+        assert!(!report.is_valid());
         let message = String::from_utf8_lossy(&output.stdout);
-        assert!(
-            message.contains(if valid { "bookmark id 2" } else { "w:bogus" }),
-            "{message}"
-        );
-        if valid {
+        assert!(message.contains(expected), "{message}");
+        if readable {
             assert_success(&cli(&["text", path_text(&input)]), "repeated bookmark text");
         }
         assert_eq!(fs::read(&input).unwrap(), before);
@@ -9376,6 +9378,7 @@ fn issue434_compare_equal_splits_and_word_revision_text() {
     let mut split = rdocx::Document::new();
     let mut paragraph = split.add_paragraph("invoi");
     paragraph.add_run("ce thirty days");
+    drop(paragraph);
     split.save(&edited).unwrap();
     for granularity in ["run", "word", "character"] {
         let redline = temp.path.join(format!("equal-{granularity}.docx"));
@@ -11488,3 +11491,401 @@ fn fx392_cli_ignored_main_keeps_original_graph_and_inputs() {
     }
 }
 // END F392 shared public comparison policy.
+
+#[test]
+fn cli_declared_size_lie_reports_named_invalid_zip_diagnostic() {
+    let dir = TempWorkspace::new("fx413b-z2");
+    let docx = dir.path.join("z2_lie.docx");
+    let pdf = dir.path.join("z2_lie.pdf");
+
+    // Build a valid DOCX, then deflate word/document.xml with a smaller declared uncompressed size.
+    let mut seed = Document::new();
+    seed.add_paragraph(&"Declared size lie test payload ".repeat(64));
+    let mut bytes = seed.to_bytes().unwrap();
+
+    // Find the first local file header and central directory header for word/document.xml
+    // and shrink its declared uncompressed size to 8 bytes so zip-rs detects the lie.
+    let target = b"word/document.xml";
+    let mut patched = 0usize;
+    let mut i = 0usize;
+    while i + 30 < bytes.len() {
+        if &bytes[i..i + 4] == b"PK\x03\x04" {
+            let name_len = u16::from_le_bytes([bytes[i + 26], bytes[i + 27]]) as usize;
+            if bytes.get(i + 30..i + 30 + name_len) == Some(target.as_slice()) {
+                bytes[i + 22..i + 26].copy_from_slice(&8u32.to_le_bytes());
+                patched += 1;
+            }
+        } else if &bytes[i..i + 4] == b"PK\x01\x02" && i + 46 < bytes.len() {
+            let name_len = u16::from_le_bytes([bytes[i + 28], bytes[i + 29]]) as usize;
+            if bytes.get(i + 46..i + 46 + name_len) == Some(target.as_slice()) {
+                bytes[i + 24..i + 28].copy_from_slice(&8u32.to_le_bytes());
+                patched += 1;
+            }
+        }
+        i += 1;
+    }
+    assert!(
+        patched >= 2,
+        "expected local and central headers for word/document.xml"
+    );
+    fs::write(&docx, &bytes).unwrap();
+
+    let result = cli(&[
+        "convert",
+        path_text(&docx),
+        "--to",
+        "pdf",
+        "-o",
+        path_text(&pdf),
+    ]);
+    assert!(!result.status.success(), "declared-size lie must fail");
+    let stderr = String::from_utf8_lossy(&result.stderr);
+    assert!(
+        stderr.contains("invalid ZIP archive") && stderr.contains("exceeds declared size"),
+        "expected named invalid-ZIP diagnostic, got: {stderr}"
+    );
+    assert!(!pdf.exists(), "refused input must not leave a PDF output");
+}
+
+#[test]
+fn cli_package_read_limits_refuse_oversized_xml_part_early() {
+    let dir = TempWorkspace::new("fx413b-b9");
+    let docx = dir.path.join("b9_span.docx");
+    let pdf = dir.path.join("b9_span.pdf");
+
+    let mut pkg = oxml_opc::OpcPackage::from_reader(std::io::Cursor::new(
+        Document::new().to_bytes().unwrap(),
+    ))
+    .unwrap();
+    let xml = r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">
+  <w:body>
+    <w:tbl><w:tr><w:tc><w:tcPr><w:gridSpan w:val="1000000"/></w:tcPr><w:p><w:r><w:t>Span</w:t></w:r></w:p></w:tc></w:tr></w:tbl>
+    <w:sectPr><w:pgSz w:w="12240" w:h="15840"/></w:sectPr>
+  </w:body>
+</w:document>"#;
+    pkg.set_part("/word/document.xml", xml.as_bytes().to_vec());
+    let mut out = Vec::new();
+    pkg.write_to(std::io::Cursor::new(&mut out)).unwrap();
+    fs::write(&docx, &out).unwrap();
+
+    // Default CLI limits refuse gridSpan=1000000 cleanly before DOM/layout.
+    let refused = cli(&[
+        "convert",
+        path_text(&docx),
+        "--to",
+        "pdf",
+        "-o",
+        path_text(&pdf),
+    ]);
+    assert!(
+        !refused.status.success(),
+        "CLI_DEFAULT must refuse gridSpan=1000000"
+    );
+    let stderr = String::from_utf8_lossy(&refused.stderr);
+    assert!(
+        stderr.contains("input limit exceeded") && stderr.contains("gridSpan"),
+        "expected gridSpan limit diagnostic, got: {stderr}"
+    );
+    assert!(!pdf.exists());
+
+    // Explicit --unbounded opt-out bypasses the CLI admission cap.
+    let unbounded = cli(&[
+        "--unbounded",
+        "convert",
+        path_text(&docx),
+        "--to",
+        "pdf",
+        "-o",
+        path_text(&pdf),
+    ]);
+    assert!(
+        unbounded.status.success(),
+        "explicit --unbounded opt-out must succeed: {}",
+        String::from_utf8_lossy(&unbounded.stderr)
+    );
+    assert!(pdf.exists() && fs::read(&pdf).unwrap().starts_with(b"%PDF-"));
+}
+
+#[test]
+fn cli_compare_enforces_admission_limits_on_both_operands() {
+    let dir = TempWorkspace::new("fx413e-compare-limits");
+    let clean = dir.path.join("clean.docx");
+    let hostile = dir.path.join("hostile.docx");
+
+    let mut clean_doc = Document::new();
+    clean_doc.add_paragraph("Control paragraph.");
+    clean_doc.save(&clean).unwrap();
+
+    let mut pkg = oxml_opc::OpcPackage::from_reader(std::io::Cursor::new(
+        Document::new().to_bytes().unwrap(),
+    ))
+    .unwrap();
+    let xml = r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">
+  <w:body>
+    <w:tbl><w:tr><w:tc><w:tcPr><w:gridSpan w:val="1000000"/></w:tcPr><w:p><w:r><w:t>Span</w:t></w:r></w:p></w:tc></w:tr></w:tbl>
+    <w:sectPr><w:pgSz w:w="12240" w:h="15840"/></w:sectPr>
+  </w:body>
+</w:document>"#;
+    pkg.set_part("/word/document.xml", xml.as_bytes().to_vec());
+    let mut out = Vec::new();
+    pkg.write_to(std::io::Cursor::new(&mut out)).unwrap();
+    fs::write(&hostile, &out).unwrap();
+
+    for (label, first, second) in [
+        ("hostile_to_clean", &hostile, &clean),
+        ("clean_to_hostile", &clean, &hostile),
+    ] {
+        let output = dir.path.join(format!("{label}.docx"));
+        let refused = cli(&[
+            "compare",
+            path_text(first),
+            path_text(second),
+            "--author",
+            "Reviewer",
+            "--timestamp",
+            "2026-12-11T00:00:00Z",
+            "-o",
+            path_text(&output),
+        ]);
+        assert!(
+            !refused.status.success(),
+            "CLI_DEFAULT must refuse {label} compare"
+        );
+        let stderr = String::from_utf8_lossy(&refused.stderr);
+        assert!(
+            stderr.contains("input limit exceeded") && stderr.contains("gridSpan"),
+            "expected gridSpan limit diagnostic for {label}, got: {stderr}"
+        );
+        assert!(
+            !output.exists(),
+            "refused {label} compare must not write output"
+        );
+    }
+
+    for action in ["accept", "reject"] {
+        let output = dir.path.join(format!("rev_{action}.docx"));
+        let refused = cli(&[
+            "revision",
+            action,
+            path_text(&hostile),
+            "-o",
+            path_text(&output),
+        ]);
+        assert!(
+            !refused.status.success(),
+            "CLI_DEFAULT must refuse revision {action} on hostile input"
+        );
+        let stderr = String::from_utf8_lossy(&refused.stderr);
+        assert!(
+            stderr.contains("input limit exceeded") && stderr.contains("gridSpan"),
+            "expected gridSpan limit diagnostic for revision {action}, got: {stderr}"
+        );
+        assert!(
+            !output.exists(),
+            "refused revision {action} must not write output"
+        );
+    }
+
+    let unbounded_out = dir.path.join("unbounded_compare.docx");
+    let unbounded = cli(&[
+        "--unbounded",
+        "compare",
+        path_text(&clean),
+        path_text(&hostile),
+        "--author",
+        "Reviewer",
+        "--timestamp",
+        "2026-12-11T00:00:00Z",
+        "-o",
+        path_text(&unbounded_out),
+    ]);
+    assert!(
+        unbounded.status.success(),
+        "explicit --unbounded opt-out must succeed for compare: {}",
+        String::from_utf8_lossy(&unbounded.stderr)
+    );
+    assert!(unbounded_out.exists());
+
+    // End-to-end CLI --best-effort + revision accept/reject round-trip on mismatched stories.
+    let base_hdr = dir.path.join("base_hdr.docx");
+    let next_ftr = dir.path.join("next_ftr.docx");
+    let redline_be = dir.path.join("redline_be.docx");
+    let acc_be = dir.path.join("acc_be.docx");
+    let rej_be = dir.path.join("rej_be.docx");
+
+    let mut d_base = Document::new();
+    d_base.set_header("Base Header");
+    d_base.add_paragraph("Alpha original paragraph.");
+    d_base.save(&base_hdr).unwrap();
+
+    let mut d_next = Document::new();
+    d_next.set_footer("Next Footer");
+    d_next.add_paragraph("Alpha edited paragraph.");
+    d_next.add_paragraph("Added second paragraph.");
+    d_next.save(&next_ftr).unwrap();
+
+    let strict_fail = cli(&[
+        "compare",
+        path_text(&base_hdr),
+        path_text(&next_ftr),
+        "--author",
+        "Bench",
+        "--timestamp",
+        "2026-12-11T00:00:00Z",
+        "--granularity",
+        "word",
+        "-o",
+        path_text(&redline_be),
+    ]);
+    assert!(!strict_fail.status.success());
+    assert!(!redline_be.exists());
+
+    let best_effort_ok = cli(&[
+        "compare",
+        path_text(&base_hdr),
+        path_text(&next_ftr),
+        "--author",
+        "Bench",
+        "--timestamp",
+        "2026-12-11T00:00:00Z",
+        "--granularity",
+        "word",
+        "--best-effort",
+        "-o",
+        path_text(&redline_be),
+    ]);
+    assert!(
+        best_effort_ok.status.success(),
+        "compare --best-effort must succeed: {}",
+        String::from_utf8_lossy(&best_effort_ok.stderr)
+    );
+    assert!(redline_be.exists());
+
+    let acc_res = cli(&[
+        "revision",
+        "accept",
+        path_text(&redline_be),
+        "-o",
+        path_text(&acc_be),
+    ]);
+    assert!(
+        acc_res.status.success(),
+        "revision accept must succeed: {}",
+        String::from_utf8_lossy(&acc_res.stderr)
+    );
+    let rej_res = cli(&[
+        "revision",
+        "reject",
+        path_text(&redline_be),
+        "-o",
+        path_text(&rej_be),
+    ]);
+    assert!(
+        rej_res.status.success(),
+        "revision reject must succeed: {}",
+        String::from_utf8_lossy(&rej_res.stderr)
+    );
+
+    let acc_doc = Document::open(&acc_be).unwrap();
+    let rej_doc = Document::open(&rej_be).unwrap();
+    let acc_text: Vec<String> = acc_doc
+        .paragraphs()
+        .into_iter()
+        .map(|p| p.text())
+        .filter(|t| !t.trim().is_empty())
+        .collect();
+    let rej_text: Vec<String> = rej_doc
+        .paragraphs()
+        .into_iter()
+        .map(|p| p.text())
+        .filter(|t| !t.trim().is_empty())
+        .collect();
+    assert_eq!(
+        acc_text,
+        vec!["Alpha edited paragraph.", "Added second paragraph."]
+    );
+    assert_eq!(rej_text, vec!["Alpha original paragraph."]);
+}
+
+#[test]
+fn fx418_word_thumbnail_grid_generates_contact_sheet() {
+    let dir = TempWorkspace::new("fx418-thumbnail");
+    let docx_path = dir.path.join("multi.docx");
+    let mut doc = Document::new();
+    for page in 1..=4 {
+        let p = doc.add_paragraph(&format!("Page {page} contact sheet check."));
+        if page > 1 {
+            p.page_break_before(true);
+        }
+    }
+    doc.save(&docx_path).unwrap();
+
+    // 1. `rdocx thumbnail` direct output file.
+    let thumb_out = dir.path.join("contact.png");
+    let thumb_res = cli(&[
+        "thumbnail",
+        path_text(&docx_path),
+        "--grid",
+        "2x2",
+        "--dpi",
+        "72",
+        "-o",
+        path_text(&thumb_out),
+    ]);
+    assert!(
+        thumb_res.status.success(),
+        "rdocx thumbnail failed: {}",
+        String::from_utf8_lossy(&thumb_res.stderr)
+    );
+    let png = fs::read(&thumb_out).unwrap();
+    assert!(png.starts_with(b"\x89PNG\r\n\x1a\n"));
+    let width = u32::from_be_bytes([png[16], png[17], png[18], png[19]]);
+    let height = u32::from_be_bytes([png[20], png[21], png[22], png[23]]);
+    assert_eq!((width, height), (424, 562));
+    assert!(png.len() > 2000);
+
+    // 2. `rdocx render --grid 2x2` produces identical contact sheet in output dir.
+    let render_dir = dir.path.join("render_grid");
+    let render_res = cli(&[
+        "render",
+        path_text(&docx_path),
+        "--grid",
+        "2x2",
+        "--dpi",
+        "72",
+        "-o",
+        path_text(&render_dir),
+    ]);
+    assert!(
+        render_res.status.success(),
+        "rdocx render --grid failed: {}",
+        String::from_utf8_lossy(&render_res.stderr)
+    );
+    let render_png = fs::read(render_dir.join("multi_grid.png")).unwrap();
+    assert_eq!(render_png, png);
+
+    // 3. Invalid --grid or non-PNG --grid refuses cleanly.
+    let bad_grid = cli(&[
+        "thumbnail",
+        path_text(&docx_path),
+        "--grid",
+        "0x2",
+        "-o",
+        path_text(&dir.path.join("bad.png")),
+    ]);
+    assert!(!bad_grid.status.success());
+
+    let bad_format = cli(&[
+        "render",
+        path_text(&docx_path),
+        "--grid",
+        "2x2",
+        "--format",
+        "jpeg",
+        "-o",
+        path_text(&dir.path.join("bad_fmt")),
+    ]);
+    assert!(!bad_format.status.success());
+}

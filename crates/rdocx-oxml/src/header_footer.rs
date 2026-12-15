@@ -10,9 +10,7 @@ use crate::namespace::{W_NS, matches_local_name};
 use crate::numbering::{namespace_bindings, word_prefixes_at};
 use crate::properties::is_word_element;
 use crate::raw_xml::{capture_element, capture_empty_element};
-use crate::text::{
-    CT_P, ROOT_R_BINDING, ROOT_WP_BINDING, declare_w14_on_part_root, push_attribute_value,
-};
+use crate::text::{CT_P, ROOT_R_BINDING, ROOT_WP_BINDING, push_attribute_value};
 
 const VML_NS: &str = "urn:schemas-microsoft-com:vml";
 const OFFICE_NS: &str = "urn:schemas-microsoft-com:office:office";
@@ -216,6 +214,25 @@ pub struct CT_HdrFtr {
 
 #[allow(non_snake_case)]
 impl CT_HdrFtr {
+    pub(crate) fn collect_held_input<'a>(
+        &'a self,
+        acquisition: &mut crate::document::HeldModelAcquisition<'a>,
+    ) -> Result<()> {
+        let owner = (19, std::ptr::from_ref(self) as usize);
+        acquisition.context_pairs(owner, 0, &self.extra_namespaces)?;
+        acquisition.namespace_bag(owner, 2, &self.root_attributes)?;
+        acquisition.context_strings(owner, 4, &self.word_prefixes)?;
+        for (index, raw) in self.extra_xml.iter().enumerate() {
+            acquisition.raw_slot(owner, 5, index, raw)?;
+        }
+        for paragraph in &self.paragraphs {
+            acquisition.enqueue(crate::document::HeldModelNode::Word(
+                crate::document::WordOwner::Paragraph(paragraph),
+            ))?;
+        }
+        Ok(())
+    }
+
     pub fn new() -> Self {
         CT_HdrFtr {
             paragraphs: Vec::new(),
@@ -244,11 +261,39 @@ impl CT_HdrFtr {
 
     /// Parse from XML bytes (the content of header*.xml or footer*.xml).
     pub fn from_xml(xml: &[u8]) -> Result<Self> {
+        Self::from_xml_in(xml, None)
+    }
+
+    #[doc(hidden)]
+    pub fn from_xml_with_body_work(
+        xml: &[u8],
+        capture: &crate::document::ParseCaptureWork<'_>,
+    ) -> Result<Self> {
+        Self::from_xml_in(xml, Some(capture))
+    }
+
+    fn from_xml_in(
+        xml: &[u8],
+        inherited: Option<&crate::document::ParseCaptureWork<'_>>,
+    ) -> Result<Self> {
         let admitted = crate::document::admit_reader_source(
             xml,
             crate::document::WordSourceReader::Part(crate::document::PartReaderKind::HeaderFooter),
         )?;
-        let mut controls = admitted.controls_for(xml);
+        let initial = if inherited.is_none() {
+            admitted.body_capture()
+        } else {
+            None
+        };
+        let capture = inherited.or(initial.as_ref()).ok_or_else(|| {
+            crate::OxmlError::InvalidValue("Body raw namespace accounting state unavailable".into())
+        })?;
+        let mut context = crate::document::WordParseContext {
+            body_lexicals: None,
+            namespace_read: None,
+            cursor: Some(admitted.controls_for(xml)),
+            capture: Some(capture),
+        };
         let watermarks = parse_vml_watermarks(xml);
         let mut reader = Reader::from_reader(xml);
         // A raw child is captured with the text events of this reader, so
@@ -278,7 +323,7 @@ impl CT_HdrFtr {
                             &prefixes,
                             Some(e),
                             None,
-                            Some(&mut controls),
+                            Some(&mut context),
                             None,
                             None,
                         )?);
@@ -336,6 +381,10 @@ impl CT_HdrFtr {
             buf.clear();
         }
 
+        capture.admit_namespace(0)?;
+        if let Some(initial) = &initial {
+            initial.finish()?;
+        }
         Ok(CT_HdrFtr {
             paragraphs,
             watermarks,
@@ -349,18 +398,50 @@ impl CT_HdrFtr {
 
     /// Serialize to XML bytes as a header.
     pub fn to_xml_header(&self) -> Result<Vec<u8>> {
-        self.to_xml_root("w:hdr")
+        self.to_xml_root("w:hdr", None)
     }
 
     /// Serialize to XML bytes as a footer.
     pub fn to_xml_footer(&self) -> Result<Vec<u8>> {
-        self.to_xml_root("w:ftr")
+        self.to_xml_root("w:ftr", None)
     }
 
-    fn to_xml_root(&self, root_tag: &str) -> Result<Vec<u8>> {
+    /// Serialize a header using the caller's existing original-input account.
+    #[doc(hidden)]
+    pub fn to_xml_header_with_body_work(
+        &self,
+        capture: &crate::document::ParseCaptureWork<'_>,
+    ) -> Result<Vec<u8>> {
+        self.to_xml_root("w:hdr", Some(capture))
+    }
+
+    /// Serialize a footer using the caller's existing original-input account.
+    #[doc(hidden)]
+    pub fn to_xml_footer_with_body_work(
+        &self,
+        capture: &crate::document::ParseCaptureWork<'_>,
+    ) -> Result<Vec<u8>> {
+        self.to_xml_root("w:ftr", Some(capture))
+    }
+
+    fn to_xml_root(
+        &self,
+        root_tag: &str,
+        parent: Option<&crate::document::ParseCaptureWork<'_>>,
+    ) -> Result<Vec<u8>> {
         for paragraph in &self.paragraphs {
             crate::document::admit_word_model(crate::document::WordOwner::Paragraph(paragraph))?;
         }
+        let owned = if parent.is_none() {
+            Some(crate::document::acquire_model_capture(&[
+                crate::document::HeldModelInput::HdrFtr(self),
+            ])?)
+        } else {
+            None
+        };
+        let capture = parent
+            .or(owned.as_ref())
+            .expect("actual whole header/footer account");
         let wp_ns = "http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing";
         let mut writer = Writer::new(Vec::new());
 
@@ -392,7 +473,19 @@ impl CT_HdrFtr {
         // Replay captured extra namespaces, then the root attributes that
         // may name their prefixes, such as `mc:Ignorable`.
         for (key, val) in self.extra_namespaces.iter().chain(&self.root_attributes) {
-            push_attribute_value(&mut start, key.as_str(), val.as_str());
+            if key == "xmlns" || key.starts_with("xmlns:") {
+                let mut escaped = Vec::with_capacity(val.len());
+                crate::text::append_escaped_source(&mut escaped, val);
+                let escaped =
+                    std::str::from_utf8(&escaped).expect("UTF8 input plus ASCII namespace escapes");
+                if !capture.try_push_preescaped_namespace_attribute(&mut start, key, escaped)? {
+                    return Err(OxmlError::InvalidValue(
+                        "header/footer Body declaration byte overflow".into(),
+                    ));
+                }
+            } else {
+                push_attribute_value(&mut start, key.as_str(), val.as_str());
+            }
         }
 
         let _binding_scope = crate::text::emitted_root_binding_scope(
@@ -417,7 +510,7 @@ impl CT_HdrFtr {
             while let Some((_, raw)) = raw_children.next_if(|(position, _)| *position <= index) {
                 writer.get_mut().extend_from_slice(raw);
             }
-            p.to_xml(&mut writer)?;
+            p.to_xml_with_body_work(&mut writer, capture)?;
         }
         for (_, raw) in raw_children {
             writer.get_mut().extend_from_slice(raw);
@@ -426,7 +519,12 @@ impl CT_HdrFtr {
         writer.write_event(Event::End(BytesEnd::new(root_tag)))?;
 
         let mut xml = writer.into_inner();
-        declare_w14_on_part_root(&mut xml)?;
+        crate::text::declare_w14_on_part_root_with_body_work(&mut xml, capture)?;
+        if let Some(owned) = owned {
+            owned.finish()?;
+        } else {
+            capture.check_refusal()?;
+        }
         Ok(xml)
     }
 }
@@ -1334,6 +1432,194 @@ pub struct HdrFtrRef {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn fx405_whole_header_footer_keeps_real_parent_escaping_records_and_paid_prefix() {
+        let xml = format!(
+            r#"<w:hdr xmlns:w="{W_NS}" xmlns:x="urn:fx405:A&amp;&quot;&apos;&lt;&gt;" xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing" data-root="R&amp;&quot;"><x:before/><w:p xmlns:w14="http://schemas.microsoft.com/office/word/2010/wordml" w14:textId="1"><w:r><w:t>held</w:t></w:r></w:p><x:after/></w:hdr>"#
+        );
+        let part = CT_HdrFtr::from_xml(xml.as_bytes()).unwrap();
+        assert_eq!(
+            part.word_prefixes,
+            [
+                format!("\0w\0{}", W_NS),
+                "w".to_owned(),
+                "\0x\0urn:fx405:A&\"'<>".to_owned(),
+                "\0wp\0http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing"
+                    .to_owned(),
+            ]
+        );
+        assert_eq!(part.extra_namespaces.len(), 2);
+        assert_eq!(
+            part.extra_xml,
+            [b"<x:before/>".to_vec(), b"<x:after/>".to_vec()]
+        );
+        assert_eq!(part.extra_xml_positions, [0, 1]);
+        let paragraph = &part.paragraphs[0];
+        assert!(paragraph.properties.is_none());
+        assert_eq!(paragraph.runs.len(), 1);
+        assert!(paragraph.runs[0].properties.is_none() && paragraph.runs[0].extra_xml.is_empty());
+        assert!(
+            paragraph
+                .extra_xml
+                .iter()
+                .any(|(_, raw)| crate::text::is_root_attribute_record(raw)),
+            "the actual locally bound w14 record remains held, never stripped for billing"
+        );
+        let ordinary = part.to_xml_header().unwrap();
+        let text = std::str::from_utf8(&ordinary).unwrap();
+        assert!(text.contains(r#"xmlns:x="urn:fx405:A&amp;&quot;&apos;&lt;&gt;""#));
+        assert!(!text.contains("&amp;amp;"));
+        assert!(text.contains(r#"data-root="R&amp;&quot;""#));
+        assert!(text.find("<x:before/>").unwrap() < text.find("<w:p").unwrap());
+        assert!(text.find("<w:p").unwrap() < text.find("<x:after/>").unwrap());
+        assert_eq!(
+            text.matches("xmlns:wp=").count(),
+            1,
+            "captured wp suppresses the fixed fallback"
+        );
+        let mut held = part
+            .extra_namespaces
+            .iter()
+            .map(|(key, value)| key.len() + value.len())
+            .sum::<usize>();
+        held += part.word_prefixes.iter().map(String::len).sum::<usize>();
+        held += part.extra_xml.iter().map(Vec::len).sum::<usize>();
+        held += paragraph
+            .extra_xml
+            .iter()
+            .map(|(_, raw)| raw.len())
+            .sum::<usize>();
+        // The only root attribute is a scalar, and the only run is scalar text.
+        assert_eq!(part.root_attributes, [("data-root".into(), "R&\"".into())]);
+        let limit = held.checked_mul(W_NS.len() + 64).unwrap();
+        let demand = "xmlns:x".len()
+            + "urn:fx405:A&amp;&quot;&apos;&lt;&gt;".len()
+            + 4
+            + "xmlns:wp".len()
+            + "http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing".len()
+            + 4
+            + 65; // actual conditional w14 insertion, not the retained scalar attribute
+        assert!(limit >= 2 * demand);
+        let parent =
+            crate::document::acquire_model_capture(&[crate::document::HeldModelInput::HdrFtr(
+                &part,
+            )])
+            .unwrap();
+        assert_eq!(
+            part.to_xml_header_with_body_work(&parent).unwrap(),
+            ordinary
+        );
+        let footer = part.to_xml_footer_with_body_work(&parent).unwrap();
+        assert_eq!(footer, part.to_xml_footer().unwrap());
+        parent.check_refusal().unwrap();
+        let mut successful = 2;
+        let mut refused = false;
+        for _ in 2..=limit / demand {
+            match part.to_xml_header_with_body_work(&parent) {
+                Ok(output) => {
+                    assert_eq!(output, ordinary);
+                    successful += 1;
+                }
+                Err(error) => {
+                    assert_eq!(
+                        error.to_string(),
+                        "invalid value: Body raw namespace output exceeds admitted source work"
+                    );
+                    refused = true;
+                    break;
+                }
+            }
+        }
+        assert!(
+            refused,
+            "same original forest funds a finite number of actual declaration outputs"
+        );
+        assert_eq!(
+            successful,
+            limit / demand,
+            "each whole output pays its actual captured and conditional declarations"
+        );
+        assert!(
+            part.to_xml_footer_with_body_work(&parent).is_err(),
+            "no borrowed call renews after refusal"
+        );
+        assert!(parent.finish().is_err());
+        assert_eq!(
+            part.to_xml_header().unwrap(),
+            ordinary,
+            "independent None still acquires original part once"
+        );
+    }
+
+    #[test]
+    fn fx405_whole_header_footer_keeps_old_word_error_before_refused_parent() {
+        let scalar = crate::text::Field::new("PAGE", "scalar");
+        let parent = crate::document::ParseCaptureWork::for_field(&scalar).unwrap();
+        let mut pending = BytesStart::new("x");
+        assert!(
+            parent
+                .try_push_preescaped_namespace_attribute(
+                    &mut pending,
+                    "xmlns:x",
+                    "urn:fx405:refuse"
+                )
+                .is_err()
+        );
+        assert_eq!(pending.as_ref(), b"x");
+        let drawing_run = |depth: usize| {
+            let mut run = crate::text::CT_R::new("leaf");
+            for _ in 0..depth {
+                let mut paragraph = crate::text::CT_P::new();
+                paragraph.runs.push(run);
+                let mut shape = crate::drawing::CT_Shape::default();
+                shape.text.push(paragraph);
+                let mut anchor = crate::drawing::CT_Anchor::background("", 0, 0);
+                anchor.shape = Some(shape);
+                let drawing = crate::drawing::CT_Drawing::anchor(anchor);
+                run = crate::text::CT_R::new("");
+                run.content.push(crate::text::RunContent::Drawing(drawing));
+            }
+            run
+        };
+        let positive = drawing_run(16);
+        crate::document::admit_word_model(crate::document::WordOwner::Run(&positive)).unwrap();
+        assert_eq!(crate::document::MODEL_LAST_ROOT_MAXIMA.get(), (256, 0));
+        let mut paragraph = CT_P::new();
+        paragraph.runs.push(drawing_run(17));
+        let error =
+            crate::document::admit_word_model(crate::document::WordOwner::Paragraph(&paragraph))
+                .unwrap_err();
+        assert!(matches!(&error, OxmlError::InvalidValue(cause) if cause ==
+            "Word owner nesting exceeds weighted limit 256 (content control 1, typed text box 16)"));
+        let expected = error.to_string();
+        let mut part = CT_HdrFtr::new();
+        part.paragraphs.push(paragraph);
+        assert_eq!(part.to_xml_header().unwrap_err().to_string(), expected);
+        assert_eq!(part.to_xml_footer().unwrap_err().to_string(), expected);
+        assert_eq!(
+            part.to_xml_header_with_body_work(&parent)
+                .unwrap_err()
+                .to_string(),
+            expected
+        );
+        assert_eq!(
+            part.to_xml_footer_with_body_work(&parent)
+                .unwrap_err()
+                .to_string(),
+            expected
+        );
+        assert!(parent.finish().is_err());
+        let mut ordinary = CT_HdrFtr::new();
+        let mut paragraph = CT_P::new();
+        paragraph.add_run("healthy scalar");
+        ordinary.paragraphs.push(paragraph);
+        assert!(ordinary.to_xml_header().is_ok());
+        assert!(
+            ordinary.to_xml_header_with_body_work(&parent).is_err(),
+            "even a no-declaration borrowed output cannot turn existing refusal into success"
+        );
+    }
+
     use super::*;
 
     #[test]

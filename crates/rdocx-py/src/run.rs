@@ -57,6 +57,16 @@ impl PyRun {
         }
     }
 
+    pub(crate) fn with_owner_state(
+        mut self,
+        owner: oxml_py_support::RevisionState,
+        furniture_scope: Option<oxml_py_support::RevisionState>,
+    ) -> Self {
+        self.owner = Some(owner);
+        self.furniture_scope = furniture_scope;
+        self
+    }
+
     pub(crate) fn bind_current(
         mut self,
         py: Python<'_>,
@@ -144,7 +154,9 @@ impl PyRun {
             .map_err(|error| stale_to_pyerr(py, error))?;
         let location = match &self.related {
             Some(location) => match &self.owner {
-                Some(owner) => ParagraphLocation::Related(document.current_run_owner(owner)?.0),
+                Some(owner) => {
+                    ParagraphLocation::Related(document.current_run_owner(owner, false)?.0)
+                }
                 None => ParagraphLocation::Related(location.clone()),
             },
             None => paragraph_location(&self.path)?,
@@ -180,6 +192,30 @@ impl PyRun {
     }
 }
 
+#[cfg(all(test, debug_assertions))]
+impl PyRun {
+    pub(crate) fn fx394_set_text_reference(&self, py: Python<'_>, text: &str) -> PyResult<()> {
+        let (location, _) = self.validate(py)?;
+        let mut document = self.document.try_borrow_mut(py)?;
+        let publication = match &self.owner {
+            Some(owner) => {
+                let (location, path) = document.current_run_owner(owner, false)?;
+                crate::document::WordPublication::RunText(crate::document::WordOwnerLocation::Run(
+                    location, path,
+                ))
+            }
+            None => crate::document::WordPublication::Conservative,
+        };
+        let mut candidate = document.inner.clone_for_staging();
+        location
+            .edit(&mut candidate, |paragraph| {
+                paragraph.edit_run(&self.run_path, |run| run.set_text(text))
+            })
+            .map_err(|error| crate::rdocx_to_pyerr(py, error))?;
+        document.fx394_publish_owner_reference(py, candidate, "Run.text", publication)
+    }
+}
+
 #[pymethods]
 impl PyRun {
     #[getter]
@@ -197,7 +233,7 @@ impl PyRun {
             .ok_or_else(|| PyValueError::new_err("run XML owner route is unsupported"))?;
         let current = || -> PyResult<Vec<u8>> {
             crate::document::note_word_whole_source_read();
-            let (location, path) = document.current_run_owner(owner)?;
+            let (location, path) = document.current_run_owner(owner, false)?;
             document
                 .inner
                 .run_element_xml(&location, &path)
@@ -246,7 +282,7 @@ impl PyRun {
             .owner
             .as_ref()
             .ok_or_else(|| PyValueError::new_err("run XML owner route is unsupported"))?;
-        let (location, path) = document.current_run_owner(owner)?;
+        let (location, path) = document.current_run_owner(owner, false)?;
         let current = document
             .inner
             .story_range_paragraph_snapshot(&location)
@@ -296,13 +332,41 @@ impl PyRun {
         let mut document = self.document.try_borrow_mut(py)?;
         let publication = match &self.owner {
             Some(owner) => {
-                let (location, path) = document.current_run_owner(owner)?;
+                let direct_text = matches!(location, ParagraphLocation::Body(_))
+                    && matches!(
+                        self.run_path.segments(),
+                        [rdocx_oxml::text::AcceptedRunPathSegment::Run(_)]
+                    );
+                let (location, path) = document.current_run_owner(owner, direct_text)?;
                 crate::document::WordPublication::RunText(crate::document::WordOwnerLocation::Run(
                     location, path,
                 ))
             }
             None => crate::document::WordPublication::Conservative,
         };
+        if let ParagraphLocation::Body(index) = location {
+            let Some(candidate) = document
+                .inner
+                .compare_direct_run_text(index, &self.run_path, text)
+                .map_err(|error| crate::rdocx_to_pyerr(py, error))?
+            else {
+                return Ok(());
+            };
+            let candidate = if let Some(slot) = document.inner.content_index_of_paragraph(index) {
+                match document.try_local_publish_direct_run_text(slot, candidate, &publication)? {
+                    None => return Ok(()),
+                    Some(candidate) => candidate,
+                }
+            } else {
+                candidate
+            };
+            return document.publish_checked_owner_candidate(
+                py,
+                candidate,
+                "Run.text",
+                publication,
+            );
+        }
         let mut candidate = document.inner.clone_for_staging();
         location
             .edit(&mut candidate, |paragraph| {
@@ -590,7 +654,7 @@ impl PyRunCollection {
         match &self.related {
             Some(location) => match &self.paragraph_owner {
                 Some(owner) => document
-                    .current_paragraph_owner(owner)
+                    .current_paragraph_owner(owner, false)
                     .map(ParagraphLocation::Related),
                 None => Ok(ParagraphLocation::Related(location.clone())),
             },

@@ -1,6 +1,6 @@
 # F-X384, Preserve equivalent split text within controls fields and text boxes
 
-**Status**: approved
+**Status**: completed
 **Sprint**: S96.2
 **Size**: L
 **Depends on**: F-X387

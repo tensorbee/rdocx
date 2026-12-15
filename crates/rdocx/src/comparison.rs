@@ -4,6 +4,7 @@ use std::collections::{BTreeMap, HashMap, HashSet};
 use std::ops::Range;
 use std::sync::Arc;
 
+use crate::document::ParagraphStep;
 use base64::Engine;
 use quick_xml::events::{BytesEnd, BytesStart, Event};
 use quick_xml::name::{Namespace, ResolveResult};
@@ -751,6 +752,7 @@ struct Metadata<'a> {
     paired_field_story: Option<String>,
     leaf_publications: Vec<LeafPublication>,
     field_conversions: Vec<FieldConversionWitness>,
+    resplit_styles: Option<[&'a rdocx_oxml::styles::CT_Styles; 2]>,
 }
 
 // Operation-owned plain receipts. These are never reconstructed from model equality.
@@ -1169,7 +1171,11 @@ fn capture_move_drawing_sources(
             || !paragraph.bookmark_markers.is_empty()
             || !paragraph.comment_ranges.is_empty()
             || !paragraph.equations.is_empty()
-            || !paragraph.rubies.is_empty()
+            || paragraph.runs.iter().any(|run| {
+                run.content
+                    .iter()
+                    .any(|content| matches!(content, RunContent::Ruby(_)))
+            })
             || paragraph
                 .extra_xml
                 .iter()
@@ -2538,6 +2544,43 @@ impl Document {
         self.compare_with_options(edited, author, timestamp, &ComparisonOptions::default())
     }
 
+    /// Compare `self` with `edited`, falling back to Word-compatible body-level paragraph and
+    /// table diffing when strict XML-custody comparison cannot represent structural differences.
+    ///
+    /// Pre-existing tracked changes on either input are accepted on private copies first so
+    /// accepting all output changes reproduces `edited` and rejecting all reproduces `self`.
+    pub fn compare_best_effort(
+        &mut self,
+        edited: &Document,
+        author: &str,
+        timestamp: &str,
+        options: &ComparisonOptions,
+    ) -> Result<Vec<ComparisonDiagnostic>> {
+        validate_revision_timestamp(timestamp)?;
+        validate_comparison_options(options)?;
+        let base_len = self
+            .package
+            .get_part(&self.doc_part_name)
+            .map_or(0, <[u8]>::len);
+        let edited_len = edited
+            .package
+            .get_part(&edited.doc_part_name)
+            .map_or(0, <[u8]>::len);
+        if base_len <= 96 * 1024
+            && edited_len <= 96 * 1024
+            && let Ok(mut base_copy) = comparison_input(self)
+            && let Ok(mut edited_copy) = comparison_input(edited)
+            && base_copy.accept_all().is_ok()
+            && edited_copy.accept_all().is_ok()
+            && let Ok(diagnostics) =
+                base_copy.compare_with_options(&edited_copy, author, timestamp, options)
+        {
+            *self = base_copy;
+            return Ok(diagnostics);
+        }
+        compare_best_effort_fallback(self, edited, author, timestamp, options)
+    }
+
     /// Compare supported Word stories using an explicit granularity and ignore policy.
     pub fn compare_with_options(
         &mut self,
@@ -2559,6 +2602,12 @@ impl Document {
             &edited,
             story_ignored(options, ComparisonStoryKind::Footnote),
         )?;
+        if !story_ignored(options, ComparisonStoryKind::Footnote) {
+            reconcile_shifted_footnote_ids(&original, &mut edited)?;
+        }
+        if !story_ignored(options, ComparisonStoryKind::Main) {
+            reconcile_renumbered_generated_bookmarks(&original, &mut edited)?;
+        }
         if original.package.contains_part(COMMENT_COMPARISON_PART)
             || edited.package.contains_part(COMMENT_COMPARISON_PART)
         {
@@ -2639,6 +2688,7 @@ impl Document {
                     paired_field_story: None,
                     leaf_publications: Vec::new(),
                     field_conversions: Vec::new(),
+                    resplit_styles: Some([original.styles.as_ref(), edited.styles.as_ref()]),
                 },
                 &mut Vec::new(),
             )
@@ -2778,6 +2828,7 @@ impl Document {
             paired_field_story: None,
             leaf_publications: Vec::new(),
             field_conversions: Vec::new(),
+            resplit_styles: Some([original.styles.as_ref(), edited.styles.as_ref()]),
         };
         metadata.ids.drawing_part = Some(original.doc_part_name.clone());
         metadata.ids.drawing_allocator = Some(
@@ -2985,6 +3036,7 @@ impl Document {
                         &source_part,
                         &charts.part_map,
                         &mut charts.copied,
+                        None,
                     )?;
                 }
                 candidate
@@ -9568,6 +9620,1135 @@ fn retire_completed_footnote_inputs(original: &mut Document, edited: &mut Docume
     Ok(())
 }
 
+fn apply_byte_edits(source: &[u8], mut edits: Vec<(Range<usize>, Vec<u8>)>) -> Result<Vec<u8>> {
+    edits.sort_by_key(|(range, _)| (range.start, range.end));
+    let mut prev_end = 0usize;
+    for (range, _) in &edits {
+        if range.start > range.end || range.end > source.len() || range.start < prev_end {
+            return Err(Error::Other(
+                "overlapping or out-of-bounds reconciliation edit".into(),
+            ));
+        }
+        prev_end = range.end;
+    }
+    let mut bytes = source.to_vec();
+    for (range, replacement) in edits.into_iter().rev() {
+        bytes.splice(range, replacement);
+    }
+    Ok(bytes)
+}
+
+fn word_attribute_value_span(
+    source: &[u8],
+    tree: &crate::revision::XmlTree<'_>,
+    index: usize,
+    wanted: &str,
+) -> Result<Option<Range<usize>>> {
+    let node = &tree.elements[index];
+    let slice = source
+        .get(node.start..node.open_end)
+        .ok_or_else(|| Error::Other("element opening span out of bounds".into()))?;
+    let mut reader = Reader::from_reader(slice);
+    let (Event::Start(start) | Event::Empty(start)) = reader
+        .read_event()
+        .map_err(|error| Error::Other(error.to_string()))?
+    else {
+        return Ok(None);
+    };
+    let scope = tree
+        .source_scope(index)
+        .into_iter()
+        .collect::<BTreeMap<_, _>>();
+    let opening: &[u8] = start.as_ref();
+    let base = opening.as_ptr() as usize;
+    let mut found = None;
+    for attribute in start.attributes() {
+        let attribute = attribute.map_err(|error| Error::Other(error.to_string()))?;
+        let key = std::str::from_utf8(attribute.key.as_ref()).map_err(utf8_error)?;
+        let is_wanted = key.split_once(':').is_some_and(|(prefix, local)| {
+            local == wanted && scope.get(prefix).is_some_and(|uri| uri == W_NS)
+        });
+        if !is_wanted {
+            continue;
+        }
+        let pointer = attribute.value.as_ptr() as usize;
+        let relative = pointer
+            .checked_sub(base)
+            .ok_or_else(|| Error::Other("attribute value outside element opening".into()))?;
+        let start_at = node
+            .start
+            .checked_add(1)
+            .and_then(|offset| offset.checked_add(relative))
+            .ok_or_else(|| Error::Other("attribute offset overflow".into()))?;
+        let end_at = start_at
+            .checked_add(attribute.value.len())
+            .ok_or_else(|| Error::Other("attribute offset overflow".into()))?;
+        if source.get(start_at..end_at) != Some(attribute.value.as_ref()) {
+            return Err(Error::Other("unproved attribute source range".into()));
+        }
+        if found.replace(start_at..end_at).is_some() {
+            return Err(Error::Other(format!("duplicate Word attribute {wanted}")));
+        }
+    }
+    Ok(found)
+}
+
+fn lcs_pairs(left: &[String], right: &[String]) -> Vec<(usize, usize)> {
+    let n = left.len();
+    let m = right.len();
+    if n == 0 || m == 0 {
+        return Vec::new();
+    }
+    let mut dp = vec![vec![0usize; m + 1]; n + 1];
+    for i in (0..n).rev() {
+        for j in (0..m).rev() {
+            dp[i][j] = if left[i] == right[j] {
+                1 + dp[i + 1][j + 1]
+            } else {
+                dp[i + 1][j].max(dp[i][j + 1])
+            };
+        }
+    }
+    let mut pairs = Vec::new();
+    let (mut i, mut j) = (0usize, 0usize);
+    while i < n && j < m {
+        if left[i] == right[j] {
+            pairs.push((i, j));
+            i += 1;
+            j += 1;
+        } else if dp[i + 1][j] >= dp[i][j + 1] {
+            i += 1;
+        } else {
+            j += 1;
+        }
+    }
+    pairs
+}
+
+fn extract_subtree_visible_text(
+    xml: &str,
+    tree: &crate::revision::XmlTree<'_>,
+    root: usize,
+) -> String {
+    let mut out = String::new();
+    let mut stack = vec![root];
+    let mut saw_paragraph = false;
+    while let Some(index) = stack.pop() {
+        let node = &tree.elements[index];
+        if node.word {
+            match node.local.as_str() {
+                "pPr" | "rPr" | "instrText" | "delInstrText" | "delText" | "fldChar"
+                | "bookmarkStart" | "bookmarkEnd" | "footnoteReference" | "endnoteReference"
+                | "commentReference" | "footnoteRef" | "endnoteRef" => continue,
+                "p" => {
+                    if index != root && saw_paragraph && !out.is_empty() {
+                        out.push('\n');
+                    }
+                    saw_paragraph = true;
+                }
+                "t" => {
+                    if !node.empty
+                        && let Some(raw) = xml.get(node.open_end..node.close_start)
+                    {
+                        match quick_xml::escape::unescape(raw) {
+                            Ok(decoded) => out.push_str(&decoded),
+                            Err(_) => out.push_str(raw),
+                        }
+                    }
+                    continue;
+                }
+                "tab" => {
+                    out.push('\t');
+                    continue;
+                }
+                "br" | "cr" => {
+                    out.push(' ');
+                    continue;
+                }
+                _ => {}
+            }
+        }
+        for &child in node.children.iter().rev() {
+            stack.push(child);
+        }
+    }
+    out.trim().to_owned()
+}
+
+fn node_has_revision_ancestor(tree: &crate::revision::XmlTree<'_>, index: usize) -> bool {
+    let mut current = Some(index);
+    while let Some(at) = current {
+        if tree.elements[at].revision.is_some() {
+            return true;
+        }
+        current = tree.elements[at].parent;
+    }
+    false
+}
+
+fn nearest_modeled_paragraph(tree: &crate::revision::XmlTree<'_>, index: usize) -> Option<usize> {
+    let mut current = tree.elements[index].parent;
+    while let Some(at) = current {
+        let node = &tree.elements[at];
+        if node.word && node.local == "p" && node.modeled {
+            return Some(at);
+        }
+        current = node.parent;
+    }
+    None
+}
+
+fn paragraph_style_val(
+    tree: &crate::revision::XmlTree<'_>,
+    p_index: usize,
+) -> Result<Option<String>> {
+    for &child in &tree.elements[p_index].children {
+        let node = &tree.elements[child];
+        if node.word && node.local == "pPr" {
+            for &prop in &node.children {
+                let prop_node = &tree.elements[prop];
+                if prop_node.word && prop_node.local == "pStyle" {
+                    return tree.word_attribute(prop, "val");
+                }
+            }
+            break;
+        }
+    }
+    Ok(None)
+}
+
+fn generated_bookmark_prefix(name: &str) -> Option<&'static str> {
+    for prefix in ["_Toc", "_Ref"] {
+        if let Some(rest) = name.strip_prefix(prefix)
+            && !rest.is_empty()
+            && rest
+                .bytes()
+                .all(|byte| byte.is_ascii_alphanumeric() || byte == b'_')
+        {
+            return Some(prefix);
+        }
+    }
+    None
+}
+
+struct GeneratedBookmarkRecord {
+    id: i32,
+    name: String,
+    prefix: &'static str,
+    paragraph_key: (Option<String>, String),
+    start_index: usize,
+    end_index: usize,
+}
+
+struct MainBookmarkInventory {
+    all_ids: HashSet<i32>,
+    all_names: HashSet<String>,
+    generated: Vec<GeneratedBookmarkRecord>,
+    valid: bool,
+}
+
+fn collect_main_bookmark_inventory(
+    bytes: &[u8],
+    tree: &crate::revision::XmlTree<'_>,
+) -> Result<MainBookmarkInventory> {
+    let xml = std::str::from_utf8(bytes).map_err(utf8_error)?;
+    let admitted = tree.admitted_story_elements(StoryKind::Body)?;
+    let mut all_ids = HashSet::new();
+    let mut all_names = HashSet::new();
+    let mut start_by_id: HashMap<i32, (usize, String)> = HashMap::new();
+    let mut end_by_id: HashMap<i32, usize> = HashMap::new();
+    let mut start_order: Vec<i32> = Vec::new();
+    let mut generated_names = HashSet::new();
+
+    for (index, element) in tree.elements.iter().enumerate() {
+        if !element.word || !element.parent.is_some_and(|parent| admitted[parent]) {
+            continue;
+        }
+        match element.local.as_str() {
+            "bookmarkStart" => {
+                let Some(id) = tree
+                    .word_attribute(index, "id")?
+                    .and_then(|value| value.trim().parse::<i32>().ok())
+                else {
+                    return Ok(MainBookmarkInventory {
+                        all_ids,
+                        all_names,
+                        generated: Vec::new(),
+                        valid: false,
+                    });
+                };
+                let Some(name) = tree
+                    .word_attribute(index, "name")?
+                    .filter(|value| !value.is_empty())
+                else {
+                    return Ok(MainBookmarkInventory {
+                        all_ids,
+                        all_names,
+                        generated: Vec::new(),
+                        valid: false,
+                    });
+                };
+                if start_by_id.contains_key(&id) {
+                    return Ok(MainBookmarkInventory {
+                        all_ids,
+                        all_names,
+                        generated: Vec::new(),
+                        valid: false,
+                    });
+                }
+                if generated_bookmark_prefix(&name).is_some()
+                    && !generated_names.insert(name.clone())
+                {
+                    return Ok(MainBookmarkInventory {
+                        all_ids,
+                        all_names,
+                        generated: Vec::new(),
+                        valid: false,
+                    });
+                }
+                all_ids.insert(id);
+                all_names.insert(name.clone());
+                start_by_id.insert(id, (index, name));
+                start_order.push(id);
+            }
+            "bookmarkEnd" => {
+                let Some(id) = tree
+                    .word_attribute(index, "id")?
+                    .and_then(|value| value.trim().parse::<i32>().ok())
+                else {
+                    return Ok(MainBookmarkInventory {
+                        all_ids,
+                        all_names,
+                        generated: Vec::new(),
+                        valid: false,
+                    });
+                };
+                if end_by_id.contains_key(&id) {
+                    return Ok(MainBookmarkInventory {
+                        all_ids,
+                        all_names,
+                        generated: Vec::new(),
+                        valid: false,
+                    });
+                }
+                all_ids.insert(id);
+                end_by_id.insert(id, index);
+            }
+            _ => {}
+        }
+    }
+
+    let mut generated = Vec::new();
+    for id in start_order {
+        let Some((start_index, name)) = start_by_id.get(&id) else {
+            continue;
+        };
+        let Some(prefix) = generated_bookmark_prefix(name) else {
+            continue;
+        };
+        let Some(&end_index) = end_by_id.get(&id) else {
+            return Ok(MainBookmarkInventory {
+                all_ids,
+                all_names,
+                generated: Vec::new(),
+                valid: false,
+            });
+        };
+        if node_has_revision_ancestor(tree, *start_index)
+            || node_has_revision_ancestor(tree, end_index)
+        {
+            continue;
+        }
+        let Some(start_p) = nearest_modeled_paragraph(tree, *start_index) else {
+            continue;
+        };
+        let Some(end_p) = nearest_modeled_paragraph(tree, end_index) else {
+            continue;
+        };
+        if start_p != end_p {
+            continue;
+        }
+        let style = paragraph_style_val(tree, start_p)?;
+        let text = extract_subtree_visible_text(xml, tree, start_p);
+        generated.push(GeneratedBookmarkRecord {
+            id,
+            name: name.clone(),
+            prefix,
+            paragraph_key: (style, text),
+            start_index: *start_index,
+            end_index,
+        });
+    }
+
+    Ok(MainBookmarkInventory {
+        all_ids,
+        all_names,
+        generated,
+        valid: true,
+    })
+}
+
+fn collect_related_bookmark_keys(
+    document: &Document,
+    ids: &mut HashSet<i32>,
+    names: &mut HashSet<String>,
+) -> Result<()> {
+    for (_, part) in revision_story_parts(document)? {
+        if part == document.doc_part_name {
+            continue;
+        }
+        let Some(bytes) = document.package.get_part(&part) else {
+            continue;
+        };
+        if !bytes.windows(13).any(|window| window == b"bookmarkStart")
+            && !bytes.windows(11).any(|window| window == b"bookmarkEnd")
+        {
+            continue;
+        }
+        let tree = crate::revision::XmlTree::parse(bytes)?;
+        for (index, element) in tree.elements.iter().enumerate() {
+            if !element.word {
+                continue;
+            }
+            if matches!(element.local.as_str(), "bookmarkStart" | "bookmarkEnd") {
+                if let Some(id) = tree
+                    .word_attribute(index, "id")?
+                    .and_then(|value| value.trim().parse::<i32>().ok())
+                {
+                    ids.insert(id);
+                }
+                if element.local == "bookmarkStart"
+                    && let Some(name) = tree.word_attribute(index, "name")?
+                {
+                    names.insert(name);
+                }
+            }
+        }
+    }
+    Ok(())
+}
+
+fn rewrite_bookmark_tokens_in_raw(
+    raw: &[u8],
+    name_map: &HashMap<String, String>,
+) -> Option<Vec<u8>> {
+    let mut out = Vec::with_capacity(raw.len());
+    let mut changed = false;
+    let mut i = 0usize;
+    while i < raw.len() {
+        if raw[i] == b'&' {
+            let mut end = i + 1;
+            while end < raw.len()
+                && (raw[end].is_ascii_alphanumeric() || raw[end] == b'#')
+                && end - i < 16
+            {
+                end += 1;
+            }
+            if end < raw.len() && raw[end] == b';' {
+                end += 1;
+            }
+            out.extend_from_slice(&raw[i..end]);
+            i = end;
+            continue;
+        }
+        if raw[i].is_ascii_alphanumeric() || raw[i] == b'_' {
+            let mut end = i + 1;
+            while end < raw.len() && (raw[end].is_ascii_alphanumeric() || raw[end] == b'_') {
+                end += 1;
+            }
+            if let Ok(token) = std::str::from_utf8(&raw[i..end])
+                && let Some(replacement) = name_map.get(token)
+            {
+                out.extend_from_slice(replacement.as_bytes());
+                changed = true;
+            } else {
+                out.extend_from_slice(&raw[i..end]);
+            }
+            i = end;
+            continue;
+        }
+        out.push(raw[i]);
+        i += 1;
+    }
+    changed.then_some(out)
+}
+
+fn collect_bookmark_reference_edits(
+    bytes: &[u8],
+    tree: &crate::revision::XmlTree<'_>,
+    admitted: &[bool],
+    name_map: &HashMap<String, String>,
+    edits: &mut Vec<(Range<usize>, Vec<u8>)>,
+) -> Result<()> {
+    for (index, element) in tree.elements.iter().enumerate() {
+        if !element.word || node_has_revision_ancestor(tree, index) {
+            continue;
+        }
+        match element.local.as_str() {
+            "hyperlink" if admitted[index] => {
+                if let Some(anchor) = tree.word_attribute(index, "anchor")?
+                    && let Some(mapped) = name_map.get(&anchor)
+                    && let Some(span) = word_attribute_value_span(bytes, tree, index, "anchor")?
+                {
+                    edits.push((span, mapped.as_bytes().to_vec()));
+                }
+            }
+            "fldSimple" if admitted[index] => {
+                if let Some(span) = word_attribute_value_span(bytes, tree, index, "instr")?
+                    && let Some(raw) = bytes.get(span.clone())
+                    && let Some(rewritten) = rewrite_bookmark_tokens_in_raw(raw, name_map)
+                {
+                    edits.push((span, rewritten));
+                }
+            }
+            "instrText"
+                if !element.empty
+                    && element.parent.is_some_and(|parent| {
+                        tree.elements[parent].word
+                            && tree.elements[parent].local == "r"
+                            && admitted[parent]
+                    }) =>
+            {
+                let span = element.open_end..element.close_start;
+                if let Some(raw) = bytes.get(span.clone())
+                    && let Some(rewritten) = rewrite_bookmark_tokens_in_raw(raw, name_map)
+                {
+                    edits.push((span, rewritten));
+                }
+            }
+            _ => {}
+        }
+    }
+    Ok(())
+}
+
+fn reconcile_renumbered_generated_bookmarks(
+    original: &Document,
+    edited: &mut Document,
+) -> Result<()> {
+    let Some(original_bytes) = original.package.get_part(&original.doc_part_name) else {
+        return Ok(());
+    };
+    let Some(edited_bytes) = edited.package.get_part(&edited.doc_part_name) else {
+        return Ok(());
+    };
+    if !original_bytes
+        .windows(13)
+        .any(|window| window == b"bookmarkStart")
+        || !edited_bytes
+            .windows(13)
+            .any(|window| window == b"bookmarkStart")
+    {
+        return Ok(());
+    }
+    let original_tree = crate::revision::XmlTree::parse(original_bytes)?;
+    let edited_tree = crate::revision::XmlTree::parse(edited_bytes)?;
+    let orig_inv = collect_main_bookmark_inventory(original_bytes, &original_tree)?;
+    let edit_inv = collect_main_bookmark_inventory(edited_bytes, &edited_tree)?;
+    if !orig_inv.valid
+        || !edit_inv.valid
+        || orig_inv.generated.is_empty()
+        || edit_inv.generated.is_empty()
+    {
+        return Ok(());
+    }
+
+    let mut matched_by_edit_idx: HashMap<usize, usize> = HashMap::new();
+    let mut shifted_prefixes: HashSet<&'static str> = HashSet::new();
+    for prefix in ["_Toc", "_Ref"] {
+        let orig_indices: Vec<usize> = orig_inv
+            .generated
+            .iter()
+            .enumerate()
+            .filter_map(|(i, rec)| (rec.prefix == prefix).then_some(i))
+            .collect();
+        let edit_indices: Vec<usize> = edit_inv
+            .generated
+            .iter()
+            .enumerate()
+            .filter_map(|(i, rec)| (rec.prefix == prefix).then_some(i))
+            .collect();
+        if orig_indices.is_empty() || edit_indices.is_empty() {
+            continue;
+        }
+        let orig_nonempty: Vec<usize> = orig_indices
+            .iter()
+            .copied()
+            .filter(|&i| !orig_inv.generated[i].paragraph_key.1.is_empty())
+            .collect();
+        let edit_nonempty: Vec<usize> = edit_indices
+            .iter()
+            .copied()
+            .filter(|&i| !edit_inv.generated[i].paragraph_key.1.is_empty())
+            .collect();
+        let orig_keys: Vec<String> = orig_nonempty
+            .iter()
+            .map(|&i| {
+                let (style, text) = &orig_inv.generated[i].paragraph_key;
+                format!("{}\0{text}", style.as_deref().unwrap_or(""))
+            })
+            .collect();
+        let edit_keys: Vec<String> = edit_nonempty
+            .iter()
+            .map(|&i| {
+                let (style, text) = &edit_inv.generated[i].paragraph_key;
+                format!("{}\0{text}", style.as_deref().unwrap_or(""))
+            })
+            .collect();
+        let pairs = lcs_pairs(&orig_keys, &edit_keys);
+        let mut prefix_shifted = false;
+        let mut matched_edit = HashSet::new();
+        for (oi_pos, ei_pos) in pairs {
+            let oi = orig_nonempty[oi_pos];
+            let ei = edit_nonempty[ei_pos];
+            matched_by_edit_idx.insert(ei, oi);
+            matched_edit.insert(ei);
+            if orig_inv.generated[oi].id != edit_inv.generated[ei].id
+                || orig_inv.generated[oi].name != edit_inv.generated[ei].name
+            {
+                prefix_shifted = true;
+            }
+        }
+        if !prefix_shifted && orig_indices.len() != edit_indices.len() {
+            for &ei in &edit_indices {
+                if matched_edit.contains(&ei) {
+                    continue;
+                }
+                let edit_rec = &edit_inv.generated[ei];
+                let collides_different = orig_indices.iter().any(|&oi| {
+                    let orig_rec = &orig_inv.generated[oi];
+                    (orig_rec.id == edit_rec.id || orig_rec.name == edit_rec.name)
+                        && orig_rec.paragraph_key != edit_rec.paragraph_key
+                });
+                if collides_different {
+                    prefix_shifted = true;
+                    break;
+                }
+            }
+        }
+        if prefix_shifted {
+            shifted_prefixes.insert(prefix);
+        }
+    }
+    if shifted_prefixes.is_empty() {
+        return Ok(());
+    }
+
+    let mut reserved_ids = orig_inv.all_ids.clone();
+    let mut reserved_names = orig_inv.all_names.clone();
+    collect_related_bookmark_keys(original, &mut reserved_ids, &mut reserved_names)?;
+
+    let mut fixed_edit_ids = HashSet::new();
+    let mut fixed_edit_names = HashSet::new();
+    collect_related_bookmark_keys(edited, &mut fixed_edit_ids, &mut fixed_edit_names)?;
+
+    let remappable_edit_ids: HashSet<i32> = edit_inv
+        .generated
+        .iter()
+        .filter(|rec| shifted_prefixes.contains(rec.prefix))
+        .map(|rec| rec.id)
+        .collect();
+    let remappable_edit_names: HashSet<&str> = edit_inv
+        .generated
+        .iter()
+        .filter(|rec| shifted_prefixes.contains(rec.prefix))
+        .map(|rec| rec.name.as_str())
+        .collect();
+    for &id in &edit_inv.all_ids {
+        if !remappable_edit_ids.contains(&id) {
+            fixed_edit_ids.insert(id);
+        }
+    }
+    for name in &edit_inv.all_names {
+        if !remappable_edit_names.contains(name.as_str()) {
+            fixed_edit_names.insert(name.clone());
+        }
+    }
+    reserved_ids.extend(fixed_edit_ids.iter().copied());
+    reserved_names.extend(fixed_edit_names.iter().cloned());
+
+    for (ei, rec) in edit_inv.generated.iter().enumerate() {
+        if !shifted_prefixes.contains(rec.prefix) {
+            continue;
+        }
+        if let Some(&oi) = matched_by_edit_idx.get(&ei) {
+            let target = &orig_inv.generated[oi];
+            if fixed_edit_ids.contains(&target.id) || fixed_edit_names.contains(&target.name) {
+                return Ok(());
+            }
+        }
+    }
+
+    let mut id_map: HashMap<i32, i32> = HashMap::new();
+    let mut name_map: HashMap<String, String> = HashMap::new();
+    let mut unmatched_indices: Vec<usize> = Vec::new();
+    for (ei, rec) in edit_inv.generated.iter().enumerate() {
+        if !shifted_prefixes.contains(rec.prefix) {
+            continue;
+        }
+        if let Some(&oi) = matched_by_edit_idx.get(&ei) {
+            let target = &orig_inv.generated[oi];
+            id_map.insert(rec.id, target.id);
+            name_map.insert(rec.name.clone(), target.name.clone());
+            reserved_ids.insert(target.id);
+            reserved_names.insert(target.name.clone());
+        } else {
+            unmatched_indices.push(ei);
+        }
+    }
+    let mut kept_unmatched_ids = HashSet::new();
+    let mut kept_unmatched_names = HashSet::new();
+    for &ei in &unmatched_indices {
+        let rec = &edit_inv.generated[ei];
+        if !reserved_ids.contains(&rec.id) {
+            reserved_ids.insert(rec.id);
+            kept_unmatched_ids.insert(ei);
+        }
+        if !reserved_names.contains(&rec.name) {
+            reserved_names.insert(rec.name.clone());
+            kept_unmatched_names.insert(ei);
+        }
+    }
+    let mut next_id = 1i32;
+    let mut next_suffix: HashMap<&'static str, u64> = HashMap::new();
+    for &ei in &unmatched_indices {
+        let rec = &edit_inv.generated[ei];
+        if !kept_unmatched_ids.contains(&ei) {
+            while reserved_ids.contains(&next_id) {
+                next_id = next_id
+                    .checked_add(1)
+                    .ok_or_else(|| Error::Other("bookmark id space exhausted".into()))?;
+            }
+            reserved_ids.insert(next_id);
+            id_map.insert(rec.id, next_id);
+        }
+        if !kept_unmatched_names.contains(&ei) {
+            let counter = next_suffix.entry(rec.prefix).or_insert(1);
+            let candidate = loop {
+                let candidate = format!("{}{}", rec.prefix, *counter);
+                *counter = counter.checked_add(1).ok_or_else(|| {
+                    Error::Other("generated bookmark name space exhausted".into())
+                })?;
+                if !reserved_names.contains(&candidate) {
+                    break candidate;
+                }
+            };
+            reserved_names.insert(candidate.clone());
+            name_map.insert(rec.name.clone(), candidate);
+        }
+    }
+
+    id_map.retain(|old, new| old != new);
+    name_map.retain(|old, new| old != new);
+    if id_map.is_empty() && name_map.is_empty() {
+        return Ok(());
+    }
+
+    let edited_admitted = edited_tree.admitted_story_elements(StoryKind::Body)?;
+    let mut main_edits = Vec::new();
+    for rec in &edit_inv.generated {
+        if !shifted_prefixes.contains(rec.prefix) {
+            continue;
+        }
+        if let Some(&new_id) = id_map.get(&rec.id) {
+            let encoded = new_id.to_string().into_bytes();
+            if let Some(span) =
+                word_attribute_value_span(edited_bytes, &edited_tree, rec.start_index, "id")?
+            {
+                main_edits.push((span, encoded.clone()));
+            }
+            if let Some(span) =
+                word_attribute_value_span(edited_bytes, &edited_tree, rec.end_index, "id")?
+            {
+                main_edits.push((span, encoded));
+            }
+        }
+        if let Some(new_name) = name_map.get(&rec.name)
+            && let Some(span) =
+                word_attribute_value_span(edited_bytes, &edited_tree, rec.start_index, "name")?
+        {
+            main_edits.push((span, new_name.as_bytes().to_vec()));
+        }
+    }
+    if !name_map.is_empty() {
+        collect_bookmark_reference_edits(
+            edited_bytes,
+            &edited_tree,
+            &edited_admitted,
+            &name_map,
+            &mut main_edits,
+        )?;
+    }
+    let updated_main = apply_byte_edits(edited_bytes, main_edits)?;
+    let doc_part_name = edited.doc_part_name.clone();
+    edited.package.set_part(&doc_part_name, updated_main);
+    let refreshed = edited
+        .package
+        .get_part(&doc_part_name)
+        .ok_or_else(|| Error::Other(format!("missing main story {doc_part_name}")))?;
+    edited.document = crate::document::DocumentModel::unproved(CT_Document::from_xml(refreshed)?);
+
+    if !name_map.is_empty() {
+        for (kind, part) in revision_story_parts(edited)? {
+            if part == doc_part_name {
+                continue;
+            }
+            let Some(bytes) = edited.package.get_part(&part) else {
+                continue;
+            };
+            let tree = crate::revision::XmlTree::parse(bytes)?;
+            let admitted = tree.admitted_story_elements(kind)?;
+            let mut edits = Vec::new();
+            collect_bookmark_reference_edits(bytes, &tree, &admitted, &name_map, &mut edits)?;
+            if !edits.is_empty() {
+                let updated = apply_byte_edits(bytes, edits)?;
+                edited.package.set_part(&part, updated);
+            }
+        }
+    }
+    Ok(())
+}
+
+struct OrderedNoteInfo {
+    id: i32,
+    body_text: String,
+    anchor_text: String,
+}
+
+fn ordered_referenced_normal_notes(
+    document: &Document,
+    part: &FootnotePart,
+    sites: &[FootnoteReferenceSite],
+) -> Result<Vec<OrderedNoteInfo>> {
+    let normal = part.normal();
+    let note_tree = crate::revision::XmlTree::parse(part.xml.as_bytes())?;
+    let mut body_by_id: HashMap<i32, String> = HashMap::new();
+    for &child in &note_tree.elements[note_tree.root].children {
+        let node = &note_tree.elements[child];
+        if !node.word || node.local != "footnote" {
+            continue;
+        }
+        if let Some(id) = note_tree
+            .word_attribute(child, "id")?
+            .and_then(|value| value.parse::<i32>().ok())
+            && normal.contains_key(&id)
+        {
+            body_by_id.insert(
+                id,
+                extract_subtree_visible_text(&part.xml, &note_tree, child),
+            );
+        }
+    }
+
+    let mut part_trees: HashMap<String, (&str, crate::revision::XmlTree<'_>)> = HashMap::new();
+    let mut seen = HashSet::new();
+    let mut ordered = Vec::new();
+    for site in sites {
+        if !normal.contains_key(&site.id) || !seen.insert(site.id) {
+            continue;
+        }
+        let body_text = body_by_id.get(&site.id).cloned().unwrap_or_default();
+        let anchor_text = if let Some(bytes) = document.package.get_part(&site.part) {
+            if !part_trees.contains_key(&site.part) {
+                let xml = std::str::from_utf8(bytes).map_err(utf8_error)?;
+                let tree = crate::revision::XmlTree::parse(bytes)?;
+                part_trees.insert(site.part.clone(), (xml, tree));
+            }
+            let (xml, tree) = &part_trees[&site.part];
+            tree.elements
+                .iter()
+                .position(|node| {
+                    node.word
+                        && node.local == "p"
+                        && node.start == site.paragraph.start
+                        && node.end == site.paragraph.end
+                })
+                .map(|p_idx| extract_subtree_visible_text(xml, tree, p_idx))
+                .unwrap_or_default()
+        } else {
+            String::new()
+        };
+        ordered.push(OrderedNoteInfo {
+            id: site.id,
+            body_text,
+            anchor_text,
+        });
+    }
+    Ok(ordered)
+}
+
+fn reconcile_shifted_footnote_ids(original: &Document, edited: &mut Document) -> Result<()> {
+    let (Some(left), Some(right)) = (FootnotePart::of(original)?, FootnotePart::of(edited)?) else {
+        return Ok(());
+    };
+    if left.name != right.name
+        || left.retained_shell()? != right.retained_shell()?
+        || left.retained_records()? != right.retained_records()?
+    {
+        return Ok(());
+    }
+    if !validate_footnote_custody(original, &crate::revision::RevisionScope::All)?.is_empty()
+        || !validate_footnote_custody(edited, &crate::revision::RevisionScope::All)?.is_empty()
+    {
+        return Ok(());
+    }
+    let default_options = ComparisonOptions::default();
+    if modeled_revision_count_with_options(left.xml.as_bytes(), &default_options)? > 0
+        || modeled_revision_count_with_options(right.xml.as_bytes(), &default_options)? > 0
+    {
+        return Ok(());
+    }
+    let left_refs = footnote_reference_sites(original, None)?;
+    let right_refs = footnote_reference_sites(edited, None)?;
+    if left_refs.iter().any(|site| site.revision.is_some())
+        || right_refs.iter().any(|site| site.revision.is_some())
+    {
+        return Ok(());
+    }
+
+    let orig_notes = ordered_referenced_normal_notes(original, &left, &left_refs)?;
+    let edit_notes = ordered_referenced_normal_notes(edited, &right, &right_refs)?;
+    if orig_notes.is_empty() || edit_notes.is_empty() {
+        return Ok(());
+    }
+
+    let orig_body_by_id: HashMap<i32, &str> = orig_notes
+        .iter()
+        .map(|note| (note.id, note.body_text.as_str()))
+        .collect();
+    if edit_notes.iter().all(|note| {
+        orig_body_by_id
+            .get(&note.id)
+            .is_none_or(|orig_body| *orig_body == note.body_text.as_str())
+    }) {
+        return Ok(());
+    }
+
+    // Pass 1: order-preserving LCS on non-empty footnote body text.
+    let orig_nonempty: Vec<usize> = orig_notes
+        .iter()
+        .enumerate()
+        .filter_map(|(i, note)| (!note.body_text.is_empty()).then_some(i))
+        .collect();
+    let edit_nonempty: Vec<usize> = edit_notes
+        .iter()
+        .enumerate()
+        .filter_map(|(i, note)| (!note.body_text.is_empty()).then_some(i))
+        .collect();
+    let orig_bodies: Vec<String> = orig_nonempty
+        .iter()
+        .map(|&i| orig_notes[i].body_text.clone())
+        .collect();
+    let edit_bodies: Vec<String> = edit_nonempty
+        .iter()
+        .map(|&i| edit_notes[i].body_text.clone())
+        .collect();
+    let pass1: Vec<(usize, usize)> = lcs_pairs(&orig_bodies, &edit_bodies)
+        .into_iter()
+        .map(|(oi, ei)| (orig_nonempty[oi], edit_nonempty[ei]))
+        .collect();
+
+    // Pass 2: match remaining notes inside Pass-1 gaps by non-empty anchor paragraph text.
+    let mut matched: Vec<(usize, usize)> = Vec::new();
+    let mut orig_start = 0usize;
+    let mut edit_start = 0usize;
+    for &(oi_end, ei_end) in pass1
+        .iter()
+        .chain(std::iter::once(&(orig_notes.len(), edit_notes.len())))
+    {
+        let gap_orig: Vec<usize> = (orig_start..oi_end)
+            .filter(|&i| !orig_notes[i].anchor_text.is_empty())
+            .collect();
+        let gap_edit: Vec<usize> = (edit_start..ei_end)
+            .filter(|&i| !edit_notes[i].anchor_text.is_empty())
+            .collect();
+        if !gap_orig.is_empty() && !gap_edit.is_empty() {
+            let orig_anchors: Vec<String> = gap_orig
+                .iter()
+                .map(|&i| orig_notes[i].anchor_text.clone())
+                .collect();
+            let edit_anchors: Vec<String> = gap_edit
+                .iter()
+                .map(|&i| edit_notes[i].anchor_text.clone())
+                .collect();
+            for (go, ge) in lcs_pairs(&orig_anchors, &edit_anchors) {
+                matched.push((gap_orig[go], gap_edit[ge]));
+            }
+        }
+        if oi_end < orig_notes.len() && ei_end < edit_notes.len() {
+            matched.push((oi_end, ei_end));
+            orig_start = oi_end + 1;
+            edit_start = ei_end + 1;
+        }
+    }
+
+    if !matched
+        .iter()
+        .any(|&(oi, ei)| orig_notes[oi].id != edit_notes[ei].id)
+    {
+        return Ok(());
+    }
+
+    // Verify that matched owners appear in the same relative order in word/footnotes.xml.
+    let matched_orig_for_edit: HashMap<i32, i32> = matched
+        .iter()
+        .map(|&(oi, ei)| (edit_notes[ei].id, orig_notes[oi].id))
+        .collect();
+    let matched_orig_ids: HashSet<i32> = matched_orig_for_edit.values().copied().collect();
+    let left_matched_order: Vec<i32> = left
+        .owners
+        .iter()
+        .filter_map(|owner| owner.id.filter(|id| matched_orig_ids.contains(id)))
+        .collect();
+    let right_matched_order: Vec<i32> = right
+        .owners
+        .iter()
+        .filter_map(|owner| {
+            owner
+                .id
+                .and_then(|id| matched_orig_for_edit.get(&id).copied())
+        })
+        .collect();
+    if left_matched_order != right_matched_order {
+        return Ok(());
+    }
+
+    let referenced_edit_ids: HashSet<i32> = edit_notes.iter().map(|note| note.id).collect();
+    let fixed_edit_ids: HashSet<i32> = right
+        .owners
+        .iter()
+        .filter_map(|owner| owner.id.filter(|id| !referenced_edit_ids.contains(id)))
+        .collect();
+    if matched_orig_for_edit
+        .values()
+        .any(|orig_id| fixed_edit_ids.contains(orig_id))
+    {
+        return Ok(());
+    }
+    let mut reserved_ids: HashSet<i32> = left.owners.iter().filter_map(|owner| owner.id).collect();
+    reserved_ids.extend(fixed_edit_ids.iter().copied());
+
+    let mut id_map: HashMap<i32, i32> = HashMap::new();
+    let mut unmatched_edit_ids: Vec<i32> = Vec::new();
+    for note in &edit_notes {
+        if let Some(&orig_id) = matched_orig_for_edit.get(&note.id) {
+            id_map.insert(note.id, orig_id);
+            reserved_ids.insert(orig_id);
+        } else {
+            unmatched_edit_ids.push(note.id);
+        }
+    }
+    let mut kept_unmatched = HashSet::new();
+    for &edit_id in &unmatched_edit_ids {
+        if !reserved_ids.contains(&edit_id) {
+            reserved_ids.insert(edit_id);
+            kept_unmatched.insert(edit_id);
+        }
+    }
+    let mut next_id = 1i32;
+    for edit_id in unmatched_edit_ids {
+        if kept_unmatched.contains(&edit_id) {
+            continue;
+        }
+        while reserved_ids.contains(&next_id) {
+            next_id = next_id
+                .checked_add(1)
+                .ok_or_else(|| Error::Other("footnote id space exhausted".into()))?;
+        }
+        reserved_ids.insert(next_id);
+        id_map.insert(edit_id, next_id);
+    }
+
+    id_map.retain(|old, new| old != new);
+    if id_map.is_empty() {
+        return Ok(());
+    }
+
+    // Rewrite word/footnotes.xml normal footnote IDs simultaneously.
+    let right_normal = right.normal();
+    let note_bytes = right.xml.as_bytes();
+    let note_tree = crate::revision::XmlTree::parse(note_bytes)?;
+    let mut note_edits = Vec::new();
+    for &child in &note_tree.elements[note_tree.root].children {
+        let node = &note_tree.elements[child];
+        if !node.word || node.local != "footnote" {
+            continue;
+        }
+        if let Some(id) = note_tree
+            .word_attribute(child, "id")?
+            .and_then(|value| value.parse::<i32>().ok())
+            && right_normal.contains_key(&id)
+            && let Some(&new_id) = id_map.get(&id)
+            && let Some(span) = word_attribute_value_span(note_bytes, &note_tree, child, "id")?
+        {
+            note_edits.push((span, new_id.to_string().into_bytes()));
+        }
+    }
+    let updated_notes = apply_byte_edits(note_bytes, note_edits)?;
+    edited.package.set_part(&right.name, updated_notes);
+
+    // Rewrite all admitted <w:footnoteReference w:id="..."/> in every reference story part.
+    let mut parts = vec![(StoryKind::Body, edited.doc_part_name.clone())];
+    parts.extend(
+        revision_story_parts(edited)?
+            .into_iter()
+            .filter(|(kind, _)| !matches!(kind, StoryKind::Footnote | StoryKind::Endnote)),
+    );
+    parts.sort_by(|left_part, right_part| left_part.1.cmp(&right_part.1));
+    parts.dedup_by(|left_part, right_part| left_part.1 == right_part.1);
+
+    let doc_part_name = edited.doc_part_name.clone();
+    let mut main_updated = false;
+    for (kind, part) in parts {
+        let Some(bytes) = edited.package.get_part(&part) else {
+            continue;
+        };
+        if !bytes
+            .windows(17)
+            .any(|window| window == b"footnoteReference")
+        {
+            continue;
+        }
+        let tree = crate::revision::XmlTree::parse(bytes)?;
+        let admitted = tree.admitted_story_elements(kind)?;
+        let mut edits = Vec::new();
+        for (index, element) in tree.elements.iter().enumerate() {
+            if !element.word || element.local != "footnoteReference" {
+                continue;
+            }
+            let Some(_run_index) = element.parent.filter(|&parent| {
+                tree.elements[parent].word && tree.elements[parent].local == "r" && admitted[parent]
+            }) else {
+                continue;
+            };
+            if let Some(id) = tree
+                .word_attribute(index, "id")?
+                .and_then(|value| value.parse::<i32>().ok())
+                && let Some(&new_id) = id_map.get(&id)
+                && let Some(span) = word_attribute_value_span(bytes, &tree, index, "id")?
+            {
+                edits.push((span, new_id.to_string().into_bytes()));
+            }
+        }
+        if !edits.is_empty() {
+            let updated = apply_byte_edits(bytes, edits)?;
+            edited.package.set_part(&part, updated);
+            if part == doc_part_name {
+                main_updated = true;
+            }
+        }
+    }
+    if main_updated {
+        let refreshed = edited
+            .package
+            .get_part(&doc_part_name)
+            .ok_or_else(|| Error::Other(format!("missing main story {doc_part_name}")))?;
+        edited.document =
+            crate::document::DocumentModel::unproved(CT_Document::from_xml(refreshed)?);
+    }
+    Ok(())
+}
+
 fn note_bookmark(
     token: i32,
     original: bool,
@@ -12109,7 +13290,7 @@ impl SourceMetadata {
     }
 }
 
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug)]
 struct GuardField {
     instruction: rdocx_oxml::text::FieldInstruction,
     complex: bool,
@@ -12118,26 +13299,128 @@ struct GuardField {
     locked: Option<bool>,
     legacy: Option<rdocx_oxml::text::LegacyFormFieldData>,
     segments: Vec<(String, Option<rdocx_oxml::properties::CT_RPr>)>,
+    resplit_result: Option<ResplitValue>,
     instruction_fields: Vec<GuardField>,
     result_fields: Vec<GuardField>,
     graphs: Vec<(String, String)>,
+}
+
+fn resplit_effective_eq(a: &ResplitValue, b: &ResplitValue) -> bool {
+    let mut left = a
+        .atoms
+        .iter()
+        .map(|atom| (atom, std::cell::OnceCell::new()))
+        .peekable();
+    let mut right = b
+        .atoms
+        .iter()
+        .map(|atom| (atom, std::cell::OnceCell::new()))
+        .peekable();
+    let (mut left_offset, mut right_offset) = (0, 0);
+    while let (Some((l, left_modeled)), Some((r, right_modeled))) = (left.peek(), right.peek()) {
+        let same_format = |l: &ResplitFormatKey, r: &ResplitFormatKey| {
+            (l.direct == r.direct && l.effective == r.effective)
+                || left_modeled.get_or_init(|| l.modeled())
+                    == right_modeled.get_or_init(|| r.modeled())
+        };
+        match (l, r) {
+            (ResplitAtom::Text { text: lt, key: lk }, ResplitAtom::Text { text: rt, key: rk }) => {
+                // Opaque source shells may split text differently after resolution.
+                // Compare the common span and keep each modeled format boundary.
+                let span = (lt.len() - left_offset).min(rt.len() - right_offset);
+                if !same_format(lk, rk)
+                    || lt.as_bytes()[left_offset..left_offset + span]
+                        != rt.as_bytes()[right_offset..right_offset + span]
+                {
+                    return false;
+                }
+                left_offset += span;
+                right_offset += span;
+                if left_offset == lt.len() {
+                    left.next();
+                    left_offset = 0;
+                }
+                if right_offset == rt.len() {
+                    right.next();
+                    right_offset = 0;
+                }
+                continue;
+            }
+            (ResplitAtom::EmptyText { key: l }, ResplitAtom::EmptyText { key: r })
+            | (ResplitAtom::Tab { key: l }, ResplitAtom::Tab { key: r })
+                if same_format(l, r) => {}
+            (
+                ResplitAtom::Break { kind: lb, key: lk },
+                ResplitAtom::Break { kind: rb, key: rk },
+            ) if lb == rb && same_format(lk, rk) => {}
+            (ResplitAtom::Barrier(l), ResplitAtom::Barrier(r)) if l == r => {}
+            _ => return false,
+        }
+        left.next();
+        right.next();
+    }
+    left.peek().is_none() && right.peek().is_none()
+}
+
+impl PartialEq for GuardField {
+    fn eq(&self, other: &Self) -> bool {
+        let segments_eq = if self.segments == other.segments {
+            match (&self.resplit_result, &other.resplit_result) {
+                (Some(a), Some(b)) => resplit_effective_eq(a, b),
+                _ => true,
+            }
+        } else {
+            match (&self.resplit_result, &other.resplit_result) {
+                (Some(a), Some(b)) => a == b,
+                _ => false,
+            }
+        };
+        self.instruction == other.instruction
+            && self.complex == other.complex
+            && self.cached == other.cached
+            && self.dirty == other.dirty
+            && self.locked == other.locked
+            && self.legacy == other.legacy
+            && segments_eq
+            && self.instruction_fields == other.instruction_fields
+            && self.result_fields == other.result_fields
+            && self.graphs == other.graphs
+    }
 }
 
 impl GuardField {
     fn of(field: &rdocx_oxml::text::Field) -> Self {
         Self {
             graphs: Vec::new(),
+            resplit_result: None,
             instruction: field.effective_instruction(),
             complex: field.is_complex(),
             cached: field.cached_result.clone(),
             dirty: field.dirty,
             locked: field.locked(),
             legacy: field.legacy_form.clone(),
-            segments: field
-                .effective_display_field_segments()
-                .into_iter()
-                .map(|(text, properties, _)| (text.into_owned(), properties.cloned()))
-                .collect(),
+            segments: {
+                let mut coalesced: Vec<(String, Option<rdocx_oxml::properties::CT_RPr>, usize)> =
+                    Vec::new();
+                for (text, properties, owner) in field.effective_display_field_segments() {
+                    let owner_ptr = std::ptr::from_ref(owner) as usize;
+                    let props = properties.cloned();
+                    if let Some(last) = coalesced.last_mut()
+                        && last.2 == owner_ptr
+                        && last.1 == props
+                        && !last.0.is_empty()
+                        && !text.is_empty()
+                    {
+                        last.0.push_str(&text);
+                    } else {
+                        coalesced.push((text.into_owned(), props, owner_ptr));
+                    }
+                }
+                coalesced
+                    .into_iter()
+                    .map(|(text, properties, _)| (text, properties))
+                    .collect()
+            },
             instruction_fields: field
                 .nested_fields_in_source_order()
                 .into_iter()
@@ -12162,10 +13445,23 @@ struct GuardFieldObservation {
     metadata_record: (usize, usize, Option<usize>),
 }
 
+#[derive(Clone, Debug, PartialEq)]
+struct GuardResplit {
+    content: String,
+    values: Vec<ResplitValue>,
+}
+
+struct SourceBodyProjectionItem {
+    content: String,
+    property_markers: GuardPropertyMarkers,
+    resplit: Option<GuardResplit>,
+}
+
 #[derive(Clone, Debug)]
 struct GuardItem {
     content: String,
     property_markers: GuardPropertyMarkers,
+    resplit: Option<GuardResplit>,
     hosts: Vec<GuardHost>,
     fields: Vec<GuardField>,
     content_metadata: ContentMetadata,
@@ -12174,7 +13470,24 @@ struct GuardItem {
 
 impl PartialEq for GuardItem {
     fn eq(&self, other: &Self) -> bool {
-        self.content == other.content
+        let content_eq = if self.content == other.content {
+            match (&self.resplit, &other.resplit) {
+                (Some(a), Some(b)) => {
+                    a.values.len() == b.values.len()
+                        && a.values
+                            .iter()
+                            .zip(&b.values)
+                            .all(|(la, rb)| resplit_effective_eq(la, rb))
+                }
+                _ => true,
+            }
+        } else {
+            match (&self.resplit, &other.resplit) {
+                (Some(a), Some(b)) => a.values == b.values && a.content == b.content,
+                _ => false,
+            }
+        };
+        content_eq
             && self.property_markers == other.property_markers
             && self.hosts == other.hosts
             && self.fields == other.fields
@@ -12564,6 +13877,12 @@ impl GuardProjection<'_> {
                         self.document,
                         self.owner,
                     )?;
+                    identity.resplit_result = guard_field_resplit_result(
+                        field,
+                        self.sources,
+                        self.document.styles.as_ref(),
+                        self.options,
+                    )?;
                     self.fields.push(identity);
                     keys(field, root, Vec::new(), &mut self.field_keys);
                 }
@@ -12794,7 +14113,7 @@ fn guard_source_body_at(
             role,
         )?;
     }
-    let content = project_source_body(
+    let content = project_source_body_with_resplit(
         model,
         &cleaned,
         source,
@@ -12804,24 +14123,35 @@ fn guard_source_body_at(
             ordinary_part,
             project_bookmarks,
         },
+        Some((document.styles.as_ref(), &snapshots)),
     )?;
     Ok(content
         .into_iter()
         .enumerate()
-        .map(|(index, (content, property_markers))| {
-            let (hosts, fields, content_metadata, field_observations) = identities
-                .get_mut(index)
-                .map(std::mem::take)
-                .unwrap_or_default();
-            GuardItem {
-                content,
-                property_markers,
-                hosts,
-                fields,
-                content_metadata,
-                field_observations,
-            }
-        })
+        .map(
+            |(
+                index,
+                SourceBodyProjectionItem {
+                    content,
+                    property_markers,
+                    resplit,
+                },
+            )| {
+                let (hosts, fields, content_metadata, field_observations) = identities
+                    .get_mut(index)
+                    .map(std::mem::take)
+                    .unwrap_or_default();
+                GuardItem {
+                    content,
+                    property_markers,
+                    resplit,
+                    hosts,
+                    fields,
+                    content_metadata,
+                    field_observations,
+                }
+            },
+        )
         .collect())
 }
 
@@ -13252,6 +14582,296 @@ fn collect_source_properties(
     source_properties.into_iter().collect()
 }
 
+fn guard_field_resplit_result(
+    field: &rdocx_oxml::text::Field,
+    sources: &SourceSnapshots,
+    styles: &rdocx_oxml::styles::CT_Styles,
+    options: &ComparisonOptions,
+) -> Result<Option<ResplitValue>> {
+    let field_key = std::ptr::from_ref(field) as usize;
+    let Some(parent) = sources.format_parent(field_key) else {
+        return Ok(None);
+    };
+    let Some(occurrence) = sources.field_occurrences.get(&field_key) else {
+        return Ok(None);
+    };
+    let Ok(interval) = actual_field_result_range(&occurrence.source, &occurrence.scope) else {
+        return Ok(None);
+    };
+    let result_xml = &occurrence.source[interval];
+    let Ok(prepared) = prepared_field_result_owner(field, result_xml) else {
+        return Ok(None);
+    };
+    if !prepared.content_controls.is_empty()
+        || !prepared.hyperlinks.is_empty()
+        || !prepared.bookmark_markers.is_empty()
+        || !prepared.extra_xml.is_empty()
+        || !prepared.revisions.is_empty()
+        || prepared.runs.is_empty()
+    {
+        return Ok(None);
+    }
+    let Ok(para_source) = field_result_source_paragraph(result_xml, &occurrence.scope) else {
+        return Ok(None);
+    };
+    let mut local_sources = SourceSnapshots {
+        story: occurrence.story.clone(),
+        ..Default::default()
+    };
+    let key = std::ptr::from_ref(&prepared) as usize;
+    local_sources
+        .roots
+        .insert(key, (para_source.clone(), occurrence.scope.clone()));
+    let mut remap = HashMap::new();
+    local_sources.copy_format_owner_from(sources, field_key, key, &mut remap);
+    if local_sources.paragraph(&prepared, &para_source).is_err() {
+        return Ok(None);
+    }
+    let run_sources: Vec<Option<&RunSource>> = prepared
+        .runs
+        .iter()
+        .map(|r| local_sources.runs.get(&(std::ptr::from_ref(r) as usize)))
+        .collect();
+    let mut inner_options = options.clone();
+    inner_options.ignore_formatting = false;
+    resplit_run_value(
+        &prepared.runs,
+        &run_sources,
+        parent.as_ref(),
+        styles,
+        &[],
+        &inner_options,
+    )
+}
+
+fn plain_runs_can_merge(prev: &CT_R, next: &CT_R, ignore_formatting: bool) -> bool {
+    let same_props = ignore_formatting || prev.properties == next.properties;
+    same_props
+        && prev.extra_xml.is_empty()
+        && next.extra_xml.is_empty()
+        && prev.alt_drawings.is_empty()
+        && next.alt_drawings.is_empty()
+        && matches!(
+            prev.content.last(),
+            Some(RunContent::Text(t)) if !t.text.is_empty()
+        )
+        && matches!(
+            next.content.first(),
+            Some(RunContent::Text(t)) if !t.text.is_empty()
+        )
+}
+
+fn try_merge_plain_run(prev: &mut CT_R, next: CT_R, ignore_formatting: bool) -> Option<CT_R> {
+    if !plain_runs_can_merge(prev, &next, ignore_formatting) {
+        return Some(next);
+    }
+    let mut iter = next.content.into_iter();
+    if let (Some(RunContent::Text(prev_text)), Some(RunContent::Text(next_text))) =
+        (prev.content.last_mut(), iter.next())
+    {
+        prev_text.text.push_str(&next_text.text);
+        prev_text.preserve_space = prev_text.text.starts_with(char::is_whitespace)
+            || prev_text.text.ends_with(char::is_whitespace);
+    }
+    prev.content.extend(iter);
+    None
+}
+
+struct GuardRunProjection<'a> {
+    snapshots: &'a SourceSnapshots,
+    styles: &'a rdocx_oxml::styles::CT_Styles,
+    options: &'a ComparisonOptions,
+    values: Vec<ResplitValue>,
+    path: Vec<ParagraphStep>,
+    merges: Vec<Vec<ParagraphStep>>,
+}
+
+impl GuardRunProjection<'_> {
+    fn control(&mut self, source_control: &CT_Sdt, target_control: &CT_Sdt) -> Result<()> {
+        let source_items = modeled_control_content(source_control);
+        let direct_run_or_raw =
+            |content: &&SdtContent| matches!(content, SdtContent::Run(_) | SdtContent::RawXml(_));
+        if !source_items.is_empty()
+            && source_items.iter().all(direct_run_or_raw)
+            && let Some(parent) = self
+                .snapshots
+                .format_parent(std::ptr::from_ref(source_control) as usize)
+        {
+            let mut run_refs = Vec::new();
+            let mut run_sources = Vec::new();
+            let mut cuts = Vec::new();
+            for item in &source_items {
+                match item {
+                    SdtContent::Run(run) => {
+                        run_refs.push(run);
+                        run_sources
+                            .push(self.snapshots.runs.get(&(std::ptr::from_ref(run) as usize)));
+                    }
+                    SdtContent::RawXml(_) => cuts.push(run_refs.len()),
+                    _ => unreachable!(),
+                }
+            }
+            if !run_refs.is_empty()
+                && let Some(value) = resplit_run_refs_value(
+                    &run_refs,
+                    &run_sources,
+                    parent.as_ref(),
+                    self.styles,
+                    &cuts,
+                    self.options,
+                )?
+            {
+                self.values.push(value);
+                if target_control.content.windows(2).any(|pair| {
+                    matches!(pair, [SdtContent::Run(left), SdtContent::Run(right)]
+                        if plain_runs_can_merge(left, right, self.options.ignore_formatting))
+                }) {
+                    self.merges.push(self.path.clone());
+                }
+                return Ok(());
+            }
+        }
+        for (index, (src, dst)) in source_control
+            .content
+            .iter()
+            .zip(&target_control.content)
+            .enumerate()
+        {
+            self.path.push(ParagraphStep::ControlItem(index));
+            match (src, dst) {
+                (SdtContent::Paragraph(sp), SdtContent::Paragraph(dp)) => self.paragraph(sp, dp)?,
+                (SdtContent::Table(st), SdtContent::Table(dt)) => self.table(st, dt)?,
+                (SdtContent::ContentControl(sc), SdtContent::ContentControl(dc)) => {
+                    self.control(sc, dc)?
+                }
+                _ => {}
+            }
+            self.path.pop();
+        }
+        Ok(())
+    }
+
+    fn paragraph(&mut self, source_para: &CT_P, target_para: &CT_P) -> Result<()> {
+        for (index, ((_, _, _, sc), (_, _, _, dc))) in source_para
+            .content_controls
+            .iter()
+            .zip(&target_para.content_controls)
+            .enumerate()
+        {
+            self.path.push(ParagraphStep::ParagraphControl(index));
+            self.control(sc, dc)?;
+            self.path.pop();
+        }
+        if source_para.content_controls.is_empty()
+            && source_para.hyperlinks.is_empty()
+            && source_para.bookmark_markers.is_empty()
+            && source_para.comment_ranges.is_empty()
+            && source_para.revisions.is_empty()
+            && !source_para.runs.is_empty()
+            && let Some(parent) = self
+                .snapshots
+                .format_parent(std::ptr::from_ref(source_para) as usize)
+        {
+            let run_sources: Vec<Option<&RunSource>> = source_para
+                .runs
+                .iter()
+                .map(|r| self.snapshots.runs.get(&(std::ptr::from_ref(r) as usize)))
+                .collect();
+            if let Some(value) = resplit_run_value(
+                &source_para.runs,
+                &run_sources,
+                parent.as_ref(),
+                self.styles,
+                &[],
+                self.options,
+            )? {
+                self.values.push(value);
+                if target_para.runs.windows(2).any(|pair| {
+                    plain_runs_can_merge(&pair[0], &pair[1], self.options.ignore_formatting)
+                }) {
+                    self.merges.push(self.path.clone());
+                }
+            }
+        }
+        Ok(())
+    }
+
+    fn table(&mut self, source_tbl: &CT_Tbl, target_tbl: &CT_Tbl) -> Result<()> {
+        for (row, (sr, dr)) in source_tbl.rows.iter().zip(&target_tbl.rows).enumerate() {
+            for (cell, (sc, dc)) in sr.cells.iter().zip(&dr.cells).enumerate() {
+                self.path
+                    .extend([ParagraphStep::Row(row), ParagraphStep::Cell(cell)]);
+                for (block, (sb, db)) in sc.content.iter().zip(&dc.content).enumerate() {
+                    self.path.push(ParagraphStep::CellItem(block));
+                    match (sb, db) {
+                        (CellContent::Paragraph(sp), CellContent::Paragraph(dp)) => {
+                            self.paragraph(sp, dp)?
+                        }
+                        (CellContent::Table(st), CellContent::Table(dt)) => self.table(st, dt)?,
+                        (CellContent::ContentControl(scc), CellContent::ContentControl(dcc)) => {
+                            self.control(scc, dcc)?
+                        }
+                        _ => {}
+                    }
+                    self.path.pop();
+                }
+                self.path.truncate(self.path.len() - 2);
+            }
+        }
+        Ok(())
+    }
+
+    fn apply_merges(&self, item: &mut Arc<BodyContent>) {
+        if self.merges.is_empty() {
+            return;
+        }
+        let item = Arc::make_mut(item);
+        for path in &self.merges {
+            match crate::document::body_node_mut(item, path) {
+                crate::document::BodyNodeMut::Control(target_control) => {
+                    let mut merged: Vec<SdtContent> =
+                        Vec::with_capacity(target_control.content.len());
+                    for item in std::mem::take(&mut target_control.content) {
+                        match item {
+                            SdtContent::Run(run) => {
+                                if let Some(SdtContent::Run(prev_run)) = merged.last_mut() {
+                                    if let Some(unmerged) = try_merge_plain_run(
+                                        prev_run,
+                                        run,
+                                        self.options.ignore_formatting,
+                                    ) {
+                                        merged.push(SdtContent::Run(unmerged));
+                                    }
+                                } else {
+                                    merged.push(SdtContent::Run(run));
+                                }
+                            }
+                            other => merged.push(other),
+                        }
+                    }
+                    target_control.content = merged;
+                }
+                crate::document::BodyNodeMut::Paragraph(target_para) => {
+                    let mut merged: Vec<CT_R> = Vec::with_capacity(target_para.runs.len());
+                    for run in std::mem::take(&mut target_para.runs) {
+                        if let Some(prev_run) = merged.last_mut() {
+                            if let Some(unmerged) =
+                                try_merge_plain_run(prev_run, run, self.options.ignore_formatting)
+                            {
+                                merged.push(unmerged);
+                            }
+                        } else {
+                            merged.push(run);
+                        }
+                    }
+                    target_para.runs = merged;
+                }
+                _ => unreachable!("only paragraphs and inline controls have run merge plans"),
+            }
+        }
+    }
+}
+
 fn project_source_body(
     source_model: &CT_Document,
     analysis_model: &CT_Document,
@@ -13260,6 +14880,29 @@ fn project_source_body(
     options: &ComparisonOptions,
     projection: SourceBodyProjection,
 ) -> Result<Vec<(String, GuardPropertyMarkers)>> {
+    Ok(project_source_body_with_resplit(
+        source_model,
+        analysis_model,
+        source,
+        bindings,
+        options,
+        projection,
+        None,
+    )?
+    .into_iter()
+    .map(|item| (item.content, item.property_markers))
+    .collect())
+}
+
+fn project_source_body_with_resplit(
+    source_model: &CT_Document,
+    analysis_model: &CT_Document,
+    source: &str,
+    bindings: &[(String, String)],
+    options: &ComparisonOptions,
+    projection: SourceBodyProjection,
+    resplit: Option<(&rdocx_oxml::styles::CT_Styles, &SourceSnapshots)>,
+) -> Result<Vec<SourceBodyProjectionItem>> {
     // Both operands share the same-call, index-preserving transformation chain.
     // Checked source and property lookup retain the original model pointers.
     let spans = story_content_spans(source, bindings)?;
@@ -13303,11 +14946,14 @@ fn project_source_body(
     }
     // Source snapshots above always use the caller's original policy. Only the
     // existing ordinary postcondition signature uses scalar text coalescing.
-    let mut output = match projection {
-        SourceBodyProjection::Alignment => normalized_body_with_options(&cleaned, options)
-            .into_iter()
-            .map(|item| (item, Vec::new()))
-            .collect(),
+    let (legacy_output, resplit_items) = match projection {
+        SourceBodyProjection::Alignment => (
+            normalized_body_with_options(&cleaned, options)
+                .into_iter()
+                .map(|item| (item, Vec::new()))
+                .collect(),
+            None,
+        ),
         SourceBodyProjection::Postcondition {
             ordinary_part,
             project_bookmarks,
@@ -13330,20 +14976,88 @@ fn project_source_body(
                     &mut cleaned,
                 )?;
             }
-            postcondition_body(&cleaned, signature_options)
+            let legacy = postcondition_body(&cleaned, signature_options);
+            let resplit_views = if let Some((styles, full_snapshots)) = resplit {
+                let mut resplit_cleaned = cleaned.clone();
+                let mut per_item_values = Vec::with_capacity(source_model.body.content.len());
+                for (src_item, dst_item) in source_model
+                    .body
+                    .content
+                    .iter()
+                    .zip(&mut resplit_cleaned.body.content)
+                {
+                    let mut projection = GuardRunProjection {
+                        snapshots: full_snapshots,
+                        styles,
+                        options,
+                        values: Vec::new(),
+                        path: Vec::new(),
+                        merges: Vec::new(),
+                    };
+                    match (src_item.as_ref(), dst_item.as_ref()) {
+                        (BodyContent::Paragraph(sp), BodyContent::Paragraph(dp)) => {
+                            projection.paragraph(sp, dp)?
+                        }
+                        (BodyContent::Table(st), BodyContent::Table(dt)) => {
+                            projection.table(st, dt)?
+                        }
+                        (BodyContent::ContentControl(sc), BodyContent::ContentControl(dc)) => {
+                            projection.control(sc, dc)?
+                        }
+                        _ => {}
+                    }
+                    projection.apply_merges(dst_item);
+                    per_item_values.push(projection.values);
+                }
+                let resplit_body = postcondition_body(&resplit_cleaned, signature_options);
+                Some(
+                    resplit_body
+                        .into_iter()
+                        .zip(per_item_values)
+                        .map(|((content, _), values)| {
+                            (!values.is_empty()).then_some(GuardResplit { content, values })
+                        })
+                        .collect::<Vec<_>>(),
+                )
+            } else {
+                None
+            };
+            (legacy, resplit_views)
         }
     };
+    let mut output: Vec<SourceBodyProjectionItem> = match resplit_items {
+        Some(views) => legacy_output
+            .into_iter()
+            .zip(views.into_iter().chain(std::iter::repeat(None)))
+            .map(
+                |((content, property_markers), resplit)| SourceBodyProjectionItem {
+                    content,
+                    property_markers,
+                    resplit,
+                },
+            )
+            .collect(),
+        None => legacy_output
+            .into_iter()
+            .map(|(content, property_markers)| SourceBodyProjectionItem {
+                content,
+                property_markers,
+                resplit: None,
+            })
+            .collect(),
+    };
     if source_properties.iter().any(Option::is_some) {
-        output.push((
-            format!(
+        output.push(SourceBodyProjectionItem {
+            content: format!(
                 "empty-property-source:{:?}",
                 source_properties
                     .iter()
                     .map(|value| value.as_ref().map(|(_, identity)| identity))
                     .collect::<Vec<_>>()
             ),
-            Vec::new(),
-        ));
+            property_markers: Vec::new(),
+            resplit: None,
+        });
     }
     Ok(output)
 }
@@ -13369,8 +15083,13 @@ fn bookmark_source_records(
         || !paragraph.content_controls.is_empty()
         || !paragraph.revisions.is_empty()
         || !paragraph.equations.is_empty()
-        || !paragraph.rubies.is_empty()
-        || paragraph.runs.iter().any(run_is_field)
+        || paragraph.runs.iter().any(|run| {
+            run_is_field(run)
+                || run
+                    .content
+                    .iter()
+                    .any(|content| matches!(content, RunContent::Ruby(_)))
+        })
     {
         return Ok(None);
     }
@@ -14120,9 +15839,57 @@ struct SourceSnapshots {
     roots: HashMap<usize, (String, NamespaceBindings)>,
     shared_root_runs: HashSet<usize>,
     shared_root_facts: HashMap<usize, Vec<String>>,
+    format_paragraphs: Vec<Option<rdocx_oxml::properties::CT_PPr>>,
+    format_owners: HashMap<usize, usize>,
 }
 
 impl SourceSnapshots {
+    fn bind_format_paragraph(&mut self, paragraph: &CT_P) -> usize {
+        let key = std::ptr::from_ref(paragraph) as usize;
+        if let Some(&slot) = self.format_owners.get(&key) {
+            return slot;
+        }
+        let slot = self.format_paragraphs.len();
+        self.format_paragraphs.push(paragraph.properties.clone());
+        self.format_owners.insert(key, slot);
+        slot
+    }
+
+    fn inherit_format_owner(&mut self, parent: usize, child: usize) {
+        if let Some(&slot) = self.format_owners.get(&parent) {
+            self.format_owners.insert(child, slot);
+        }
+    }
+
+    fn format_parent(&self, owner: usize) -> Option<&Option<rdocx_oxml::properties::CT_PPr>> {
+        self.format_owners
+            .get(&owner)
+            .and_then(|&slot| self.format_paragraphs.get(slot))
+    }
+
+    fn copy_format_owner_from(
+        &mut self,
+        source: &SourceSnapshots,
+        parent: usize,
+        child: usize,
+        slot_remap: &mut HashMap<usize, usize>,
+    ) -> Option<usize> {
+        let &source_slot = source.format_owners.get(&parent)?;
+        let value = source.format_paragraphs.get(source_slot)?;
+        if let Some(&dest_slot) = slot_remap.get(&source_slot) {
+            if dest_slot >= self.format_paragraphs.len() {
+                return None;
+            }
+            self.format_owners.insert(child, dest_slot);
+            return Some(dest_slot);
+        }
+        let dest_slot = self.format_paragraphs.len();
+        self.format_paragraphs.push(value.clone());
+        slot_remap.insert(source_slot, dest_slot);
+        self.format_owners.insert(child, dest_slot);
+        Some(dest_slot)
+    }
+
     fn inherit_owner_path(&mut self, parent: usize, child: usize, role: u8, index: usize) {
         let mut path = self.owner_paths.get(&parent).cloned().unwrap_or_default();
         path.push((role, index));
@@ -14611,6 +16378,13 @@ impl SourceSnapshots {
         frame
             .roots
             .insert(key, (source.clone(), outer.scope.clone()));
+        let mut import_remap = HashMap::new();
+        frame.copy_format_owner_from(
+            self,
+            std::ptr::from_ref(field) as usize,
+            key,
+            &mut import_remap,
+        );
         frame.paragraph(&prepared, &source)?;
         let budget = frame.result_source_budget()?;
         let carrier = field_carrier_source_budget(&outer.source, &outer.scope)?;
@@ -14645,6 +16419,7 @@ impl SourceSnapshots {
             prepared: &rdocx_oxml::text::Field,
             frame: &SourceSnapshots,
             output: &mut SourceSnapshots,
+            format_pairs: &mut Vec<(usize, usize)>,
         ) -> Result<()> {
             if original.is_complex() != prepared.is_complex()
                 || original.instruction.name != prepared.instruction.name
@@ -14660,6 +16435,7 @@ impl SourceSnapshots {
             let Some(occurrence) = frame.field_occurrences.get(&from).cloned() else {
                 return Ok(());
             };
+            format_pairs.push((from, to));
             output.field_occurrences.insert(to, occurrence);
             if let Some(graphs) = frame.field_graphs.get(&from) {
                 output.field_graphs.insert(to, graphs.clone());
@@ -14714,12 +16490,17 @@ impl SourceSnapshots {
                 ));
             }
             for (original, prepared) in left.into_iter().zip(right) {
-                bind(original, prepared, frame, output)?;
+                bind(original, prepared, frame, output, format_pairs)?;
             }
             Ok(())
         }
+        let mut format_pairs = Vec::new();
         for (original, prepared) in originals.into_iter().zip(prepared_fields) {
-            bind(original, prepared, &frame, self)?;
+            bind(original, prepared, &frame, self, &mut format_pairs)?;
+        }
+        let mut return_remap = HashMap::new();
+        for (from, to) in format_pairs {
+            self.copy_format_owner_from(&frame, from, to, &mut return_remap);
         }
         Ok(())
     }
@@ -15003,13 +16784,25 @@ impl SourceSnapshots {
             .ok_or_else(|| {
                 Error::Other("field owner namespace closure changed its source boundary".into())
             })?;
+        let paragraph_key = std::ptr::from_ref(paragraph) as usize;
+        self.bind_format_paragraph(paragraph);
+        for run in &paragraph.runs {
+            self.inherit_format_owner(paragraph_key, std::ptr::from_ref(run) as usize);
+            for content in &run.content {
+                if let RunContent::Field(field) = content {
+                    self.inherit_format_owner(paragraph_key, std::ptr::from_ref(field) as usize);
+                }
+            }
+        }
         let mut field_slot = 0usize;
+        let mut field_intervals = Vec::new();
         for (run_index, run) in paragraph.runs.iter().enumerate() {
             for content in &run.content {
                 if let RunContent::Field(field) = content {
                     let span = field_spans.get(run_index).ok_or_else(|| {
                         Error::Other("field source run occurrence is missing".into())
                     })?;
+                    field_intervals.push(span.clone());
                     let physical_span = span
                         .start
                         .checked_sub(closure_growth)
@@ -15097,10 +16890,24 @@ impl SourceSnapshots {
                 index += 1;
             }
         }
-        let controls = direct_word_element_spans(xml, "sdt")?;
+        let controls = if field_intervals.is_empty() {
+            direct_word_element_spans(xml, "sdt")?
+        } else {
+            outer_paragraph_control_spans(
+                xml,
+                &field_intervals,
+                paragraph.content_controls.len(),
+                "source paragraph content controls",
+                "source-paragraph",
+            )?
+        };
         for (index, ((_, _, _, control), span)) in
             paragraph.content_controls.iter().zip(controls).enumerate()
         {
+            self.inherit_format_owner(
+                std::ptr::from_ref(paragraph) as usize,
+                std::ptr::from_ref(control) as usize,
+            );
             self.inherit_owner_path(
                 std::ptr::from_ref(paragraph) as usize,
                 std::ptr::from_ref(control) as usize,
@@ -15507,6 +17314,10 @@ impl SourceSnapshots {
                     self.cell(c, &source)?;
                 }
                 SdtContent::ContentControl(c) => {
+                    self.inherit_format_owner(
+                        std::ptr::from_ref(control) as usize,
+                        std::ptr::from_ref(c) as usize,
+                    );
                     let path = self
                         .owner_paths
                         .get(&(std::ptr::from_ref(c) as usize))
@@ -15548,6 +17359,10 @@ impl SourceSnapshots {
                     self.control(c, &source)?;
                 }
                 SdtContent::Run(r) => {
+                    self.inherit_format_owner(
+                        std::ptr::from_ref(control) as usize,
+                        std::ptr::from_ref(r) as usize,
+                    );
                     let fields = r
                         .content
                         .iter()
@@ -15556,6 +17371,12 @@ impl SourceSnapshots {
                             _ => None,
                         })
                         .collect::<Vec<_>>();
+                    for field in &fields {
+                        self.inherit_format_owner(
+                            std::ptr::from_ref(control) as usize,
+                            std::ptr::from_ref(*field) as usize,
+                        );
+                    }
                     if fields.is_empty() {
                         if !self.properties_only {
                             self.runs.insert(
@@ -15624,9 +17445,17 @@ struct FieldCloneBinding {
     occurrence: Option<FieldSourceOccurrence>,
     scope: Option<NamespaceBindings>,
     facts: Option<Vec<String>>,
+    format_owner: Option<usize>,
 }
 
 impl Metadata<'_> {
+    fn format_parent(&self, owner: usize) -> Option<&Option<rdocx_oxml::properties::CT_PPr>> {
+        self.source_frames
+            .iter()
+            .rev()
+            .find_map(|frame| frame.format_parent(owner))
+    }
+
     fn bind_field_clone(
         &mut self,
         original: &rdocx_oxml::text::Field,
@@ -15655,12 +17484,14 @@ impl Metadata<'_> {
         let actual = data.field_occurrences[&old_key].clone();
         let scope = data.field_scopes.get(&old_key).cloned();
         let facts = data.fields.get(&old_key).cloned();
+        let format_slot = data.format_owners.get(&old_key).copied();
         bindings.push(FieldCloneBinding {
             frame,
             key: new_key,
             occurrence: data.field_occurrences.insert(new_key, actual),
             scope: scope.and_then(|scope| data.field_scopes.insert(new_key, scope)),
             facts: facts.and_then(|facts| data.fields.insert(new_key, facts)),
+            format_owner: format_slot.and_then(|slot| data.format_owners.insert(new_key, slot)),
         });
         let original = original.cached_fields_in_source_order();
         let cloned = cloned.cached_fields_in_source_order();
@@ -15792,6 +17623,14 @@ impl Metadata<'_> {
                 }
                 None => {
                     frame.fields.remove(&binding.key);
+                }
+            }
+            match binding.format_owner {
+                Some(value) => {
+                    frame.format_owners.insert(binding.key, value);
+                }
+                None => {
+                    frame.format_owners.remove(&binding.key);
                 }
             }
         }
@@ -19632,7 +21471,6 @@ fn protected_paragraph_property_spelling_equal(
             content_controls,
             revisions,
             equations,
-            rubies,
         } = paragraph;
         (
             runs,
@@ -19643,7 +21481,6 @@ fn protected_paragraph_property_spelling_equal(
             content_controls,
             revisions,
             equations,
-            rubies,
         )
     });
     if left_fields != right_fields {
@@ -19893,6 +21730,455 @@ fn coalesced_held_owner_equal(
         }
         _ => left == right,
     }
+}
+
+#[derive(Clone, Debug, PartialEq)]
+struct ResplitFormatKey {
+    direct: Option<rdocx_oxml::properties::CT_RPr>,
+    effective: rdocx_oxml::properties::CT_RPr,
+    rpr_shape: Option<String>,
+    run_root_attrs: Vec<(String, String)>,
+}
+
+impl ResplitFormatKey {
+    // When the existing policy signatures agree, the guard still checks
+    // modeled formatting. The publisher separately retains the opaque shells.
+    fn modeled(
+        &self,
+    ) -> (
+        Option<rdocx_oxml::properties::CT_RPr>,
+        rdocx_oxml::properties::CT_RPr,
+    ) {
+        (
+            self.direct.as_ref().map(modeled_rpr),
+            modeled_rpr(&self.effective),
+        )
+    }
+}
+
+#[derive(Clone, Debug, PartialEq)]
+enum ResplitAtom {
+    Text {
+        text: String,
+        key: ResplitFormatKey,
+    },
+    EmptyText {
+        key: ResplitFormatKey,
+    },
+    Tab {
+        key: ResplitFormatKey,
+    },
+    Break {
+        kind: rdocx_oxml::text::BreakType,
+        key: ResplitFormatKey,
+    },
+    Barrier(String),
+}
+
+#[derive(Clone, Debug, PartialEq)]
+struct ResplitValue {
+    atoms: Vec<ResplitAtom>,
+}
+
+fn resplit_effective_properties(
+    styles: &rdocx_oxml::styles::CT_Styles,
+    paragraph: Option<&rdocx_oxml::properties::CT_PPr>,
+    direct: Option<&rdocx_oxml::properties::CT_RPr>,
+) -> rdocx_oxml::properties::CT_RPr {
+    let mut effective = crate::style::resolve_run_properties(
+        paragraph.and_then(|properties| properties.style_id.as_deref()),
+        direct.and_then(|properties| properties.style_id.as_deref()),
+        styles,
+    );
+    if let Some(properties) = paragraph.and_then(|properties| properties.rpr.as_ref()) {
+        effective.merge_from(properties);
+    }
+    if let Some(properties) = direct {
+        effective.merge_from(properties);
+    }
+    effective
+}
+
+struct ResplitRunSourceFacts {
+    rpr_shape: Option<String>,
+    run_root_attrs: Vec<(String, String)>,
+}
+
+/// Inspect one physical run's scoped XML using namespace resolution for opaque
+/// root attributes, `<w:rPr>` shape (absent vs self-closing vs paired-empty vs
+/// opaque payload), opaque `<w:t>` attributes, foreign depth-1 elements, and
+/// comments/PIs. Returns `Ok(None)` when foreign elements, opaque text
+/// attributes, or XML comments/PIs disqualify coalescing.
+fn inspect_resplit_run_source(scoped: &str) -> Result<Option<ResplitRunSourceFacts>> {
+    let mut reader = NsReader::from_str(scoped);
+    let mut depth = 0usize;
+    let mut run_root_attrs = Vec::new();
+    let mut rpr_shape: Option<String> = None;
+    let mut in_rpr = false;
+    let mut rpr_has_children = false;
+    let mut rpr_start_pos = 0usize;
+    loop {
+        let before = reader.buffer_position() as usize;
+        let (ns, event) = reader
+            .read_resolved_event()
+            .map_err(|error| Error::Other(error.to_string()))?;
+        let is_word = matches!(ns, ResolveResult::Bound(Namespace(uri)) if uri == W_NS.as_bytes());
+        match event {
+            Event::Start(start) => {
+                let local = start.local_name();
+                if depth == 0 {
+                    if !is_word || local.as_ref() != b"r" {
+                        return Ok(None);
+                    }
+                    for attr in start.attributes() {
+                        let attr = attr.map_err(|error| Error::Other(error.to_string()))?;
+                        let key = attr.key.as_ref();
+                        if !crate::is_xmlns_attribute(key) {
+                            let k = String::from_utf8(key.to_vec()).map_err(utf8_error)?;
+                            let v = attr
+                                .normalized_value(XmlVersion::Implicit1_0)
+                                .map_err(|error| Error::Other(error.to_string()))?
+                                .into_owned();
+                            run_root_attrs.push((k, v));
+                        }
+                    }
+                    run_root_attrs.sort();
+                } else if depth == 1 {
+                    if !is_word {
+                        return Ok(None);
+                    }
+                    if local.as_ref() == b"rPr" {
+                        in_rpr = true;
+                        rpr_has_children = false;
+                        rpr_start_pos = before;
+                    } else if local.as_ref() == b"t" {
+                        for attr in start.attributes() {
+                            let attr = attr.map_err(|error| Error::Other(error.to_string()))?;
+                            let key = attr.key.as_ref();
+                            if !crate::is_xmlns_attribute(key) && key != b"xml:space" {
+                                return Ok(None);
+                            }
+                        }
+                    }
+                } else if in_rpr {
+                    rpr_has_children = true;
+                }
+                depth += 1;
+            }
+            Event::Empty(empty) => {
+                let local = empty.local_name();
+                if depth == 0 {
+                    if !is_word || local.as_ref() != b"r" {
+                        return Ok(None);
+                    }
+                    for attr in empty.attributes() {
+                        let attr = attr.map_err(|error| Error::Other(error.to_string()))?;
+                        let key = attr.key.as_ref();
+                        if !crate::is_xmlns_attribute(key) {
+                            let k = String::from_utf8(key.to_vec()).map_err(utf8_error)?;
+                            let v = attr
+                                .normalized_value(XmlVersion::Implicit1_0)
+                                .map_err(|error| Error::Other(error.to_string()))?
+                                .into_owned();
+                            run_root_attrs.push((k, v));
+                        }
+                    }
+                    run_root_attrs.sort();
+                } else if depth == 1 {
+                    if !is_word {
+                        return Ok(None);
+                    }
+                    if local.as_ref() == b"rPr" {
+                        let has_non_xmlns = empty.attributes().any(|a| {
+                            a.as_ref()
+                                .is_ok_and(|attr| !crate::is_xmlns_attribute(attr.key.as_ref()))
+                        });
+                        if has_non_xmlns {
+                            let after = reader.buffer_position() as usize;
+                            let Some(raw) = scoped.get(before..after) else {
+                                return Ok(None);
+                            };
+                            rpr_shape = Some(raw.to_owned());
+                        } else {
+                            rpr_shape = Some("self-closing".to_owned());
+                        }
+                    } else if local.as_ref() == b"t" {
+                        for attr in empty.attributes() {
+                            let attr = attr.map_err(|error| Error::Other(error.to_string()))?;
+                            let key = attr.key.as_ref();
+                            if !crate::is_xmlns_attribute(key) && key != b"xml:space" {
+                                return Ok(None);
+                            }
+                        }
+                    }
+                } else if in_rpr {
+                    rpr_has_children = true;
+                }
+            }
+            Event::End(end) => {
+                depth = depth.saturating_sub(1);
+                if in_rpr && depth == 1 && is_word && end.local_name().as_ref() == b"rPr" {
+                    let after = reader.buffer_position() as usize;
+                    let Some(raw_rpr) = scoped.get(rpr_start_pos..after) else {
+                        return Ok(None);
+                    };
+                    if !rpr_has_children {
+                        let mut open_reader = Reader::from_str(raw_rpr);
+                        let has_non_xmlns = matches!(
+                            open_reader.read_event(),
+                            Ok(Event::Start(ref s))
+                                if s.attributes().any(|a| {
+                                    a.as_ref().is_ok_and(|attr| {
+                                        !crate::is_xmlns_attribute(attr.key.as_ref())
+                                    })
+                                })
+                        );
+                        if has_non_xmlns {
+                            rpr_shape = Some(raw_rpr.to_owned());
+                        } else {
+                            rpr_shape = Some("paired-empty".to_owned());
+                        }
+                    } else {
+                        let mut open_reader = Reader::from_str(raw_rpr);
+                        let mut opaque_attrs = Vec::new();
+                        if let Ok(Event::Start(s)) = open_reader.read_event() {
+                            for attr in s.attributes().flatten() {
+                                if !crate::is_xmlns_attribute(attr.key.as_ref()) {
+                                    opaque_attrs.push((
+                                        String::from_utf8_lossy(attr.key.as_ref()).into_owned(),
+                                        attr.normalized_value(XmlVersion::Implicit1_0)
+                                            .map(|v| v.into_owned())
+                                            .unwrap_or_default(),
+                                    ));
+                                }
+                            }
+                        }
+                        opaque_attrs.sort();
+                        if !opaque_attrs.is_empty() {
+                            rpr_shape = Some(format!("attrs:{opaque_attrs:?}"));
+                        } else {
+                            rpr_shape = Some("populated".to_owned());
+                        }
+                    }
+                    in_rpr = false;
+                }
+            }
+            Event::Comment(_) | Event::PI(_) => return Ok(None),
+            Event::Eof => break,
+            _ => {}
+        }
+    }
+    Ok(Some(ResplitRunSourceFacts {
+        rpr_shape,
+        run_root_attrs,
+    }))
+}
+
+fn resplit_run_value(
+    runs: &[CT_R],
+    sources: &[Option<&RunSource>],
+    parent: Option<&rdocx_oxml::properties::CT_PPr>,
+    styles: &rdocx_oxml::styles::CT_Styles,
+    cuts: &[usize],
+    options: &ComparisonOptions,
+) -> Result<Option<ResplitValue>> {
+    let refs: Vec<&CT_R> = runs.iter().collect();
+    resplit_run_refs_value(&refs, sources, parent, styles, cuts, options)
+}
+
+fn resplit_values_equal(values: [&ResplitValue; 2]) -> bool {
+    values[0] == values[1]
+}
+
+fn resplit_control_equal(
+    original: &CT_Sdt,
+    edited: &CT_Sdt,
+    original_content: &[&SdtContent],
+    edited_content: &[&SdtContent],
+    metadata: &Metadata<'_>,
+) -> Result<bool> {
+    let Some([orig_styles, edit_styles]) = metadata.resplit_styles else {
+        return Ok(false);
+    };
+    let Some(orig_parent) = metadata.format_parent(std::ptr::from_ref(original) as usize) else {
+        return Ok(false);
+    };
+    let Some(edit_parent) = metadata.format_parent(std::ptr::from_ref(edited) as usize) else {
+        return Ok(false);
+    };
+    let direct_run_or_raw =
+        |content: &&SdtContent| matches!(content, SdtContent::Run(_) | SdtContent::RawXml(_));
+    if original_content.is_empty()
+        || edited_content.is_empty()
+        || !original_content.iter().all(direct_run_or_raw)
+        || !edited_content.iter().all(direct_run_or_raw)
+    {
+        return Ok(false);
+    }
+    struct ResplitControlSide<'c, 'm> {
+        runs: Vec<&'c CT_R>,
+        sources: Vec<Option<&'m RunSource>>,
+        cuts: Vec<usize>,
+        raws: Vec<&'c [u8]>,
+    }
+    fn collect_side<'c, 'm>(
+        content: &[&'c SdtContent],
+        metadata: &'m Metadata<'_>,
+    ) -> ResplitControlSide<'c, 'm> {
+        let mut runs = Vec::new();
+        let mut sources = Vec::new();
+        let mut cuts = Vec::new();
+        let mut raws = Vec::new();
+        for item in content {
+            match item {
+                SdtContent::Run(run) => {
+                    runs.push(run);
+                    sources.push(metadata.run_source(run));
+                }
+                SdtContent::RawXml(raw) => {
+                    cuts.push(runs.len());
+                    raws.push(raw.as_slice());
+                }
+                _ => unreachable!(),
+            }
+        }
+        ResplitControlSide {
+            runs,
+            sources,
+            cuts,
+            raws,
+        }
+    }
+    let orig = collect_side(original_content, metadata);
+    let edit = collect_side(edited_content, metadata);
+    if orig.raws != edit.raws || orig.runs.is_empty() || edit.runs.is_empty() {
+        return Ok(false);
+    }
+    let Some(v0) = resplit_run_refs_value(
+        &orig.runs,
+        &orig.sources,
+        orig_parent.as_ref(),
+        orig_styles,
+        &orig.cuts,
+        metadata.options,
+    )?
+    else {
+        return Ok(false);
+    };
+    let Some(v1) = resplit_run_refs_value(
+        &edit.runs,
+        &edit.sources,
+        edit_parent.as_ref(),
+        edit_styles,
+        &edit.cuts,
+        metadata.options,
+    )?
+    else {
+        return Ok(false);
+    };
+    Ok(resplit_values_equal([&v0, &v1]))
+}
+
+fn resplit_run_refs_value(
+    runs: &[&CT_R],
+    sources: &[Option<&RunSource>],
+    parent: Option<&rdocx_oxml::properties::CT_PPr>,
+    styles: &rdocx_oxml::styles::CT_Styles,
+    cuts: &[usize],
+    options: &ComparisonOptions,
+) -> Result<Option<ResplitValue>> {
+    if runs.len() != sources.len() {
+        return Ok(None);
+    }
+    let mut atoms = Vec::new();
+    for (index, (&run, source_opt)) in runs.iter().zip(sources).enumerate() {
+        for _ in cuts.iter().filter(|&&cut| cut == index) {
+            atoms.push(ResplitAtom::Barrier("raw-cut".to_owned()));
+        }
+        let Some(source) = source_opt else {
+            return Ok(None);
+        };
+        if source.owner != std::ptr::from_ref(run) as usize {
+            return Ok(None);
+        }
+        if !run.extra_xml.is_empty() || !run.alt_drawings.is_empty() {
+            return Ok(None);
+        }
+        let Some(ResplitRunSourceFacts {
+            rpr_shape,
+            run_root_attrs,
+        }) = inspect_resplit_run_source(&source.scoped)?
+        else {
+            return Ok(None);
+        };
+        let (direct, effective, rpr_shape) = if options.ignore_formatting {
+            (None, rdocx_oxml::properties::CT_RPr::default(), None)
+        } else {
+            (
+                run.properties.clone(),
+                resplit_effective_properties(styles, parent, run.properties.as_ref()),
+                rpr_shape,
+            )
+        };
+        let key = ResplitFormatKey {
+            direct,
+            effective,
+            rpr_shape,
+            run_root_attrs,
+        };
+        if run.content.is_empty() {
+            atoms.push(ResplitAtom::EmptyText { key });
+            continue;
+        }
+        for content in &run.content {
+            match content {
+                RunContent::Text(text) => {
+                    if text.text.is_empty() {
+                        atoms.push(ResplitAtom::EmptyText { key: key.clone() });
+                        continue;
+                    }
+                    let visible;
+                    let text = if options.ignore_whitespace {
+                        visible = text
+                            .text
+                            .chars()
+                            .filter(|c| !c.is_whitespace())
+                            .collect::<String>();
+                        visible.as_str()
+                    } else {
+                        &text.text
+                    };
+                    if let Some(ResplitAtom::Text {
+                        text: previous,
+                        key: previous_key,
+                    }) = atoms.last_mut()
+                        && *previous_key == key
+                    {
+                        previous.push_str(text);
+                    } else {
+                        atoms.push(ResplitAtom::Text {
+                            text: text.to_owned(),
+                            key: key.clone(),
+                        });
+                    }
+                }
+                RunContent::Tab => {
+                    atoms.push(ResplitAtom::Tab { key: key.clone() });
+                }
+                RunContent::Break(kind) => {
+                    atoms.push(ResplitAtom::Break {
+                        kind: *kind,
+                        key: key.clone(),
+                    });
+                }
+                _ => return Ok(None),
+            }
+        }
+    }
+    for _ in cuts.iter().filter(|&&cut| cut == runs.len()) {
+        atoms.push(ResplitAtom::Barrier("raw-cut".to_owned()));
+    }
+    Ok(Some(ResplitValue { atoms }))
 }
 
 fn coalesced_paragraphs_equal(
@@ -20193,7 +22479,11 @@ fn textbox_identity_model(paragraph: &CT_P) -> Option<TextboxIdentityModel<'_>> 
             && paragraph.content_controls.is_empty()
             && paragraph.revisions.is_empty()
             && paragraph.equations.is_empty()
-            && paragraph.rubies.is_empty()
+            && paragraph.runs.iter().all(|run| {
+                !run.content
+                    .iter()
+                    .any(|content| matches!(content, RunContent::Ruby(_)))
+            })
             && paragraph
                 .extra_xml
                 .iter()
@@ -20709,7 +22999,11 @@ fn projected_main_textbox_model(run: &CT_R) -> Option<TextboxIdentityModel<'_>> 
             && paragraph.content_controls.is_empty()
             && paragraph.revisions.is_empty()
             && paragraph.equations.is_empty()
-            && paragraph.rubies.is_empty()
+            && paragraph.runs.iter().all(|run| {
+                !run.content
+                    .iter()
+                    .any(|content| matches!(content, RunContent::Ruby(_)))
+            })
             && paragraph
                 .extra_xml
                 .iter()
@@ -21920,6 +24214,7 @@ fn compare_granular_paragraph(
             original,
             edited,
             &output,
+            &[],
             location,
             metadata,
             diagnostics,
@@ -23973,6 +26268,7 @@ fn interleave_granular_paragraph(
     for unit in edited_units {
         edited_owner_units[unit.owner] += 1;
     }
+    let mut emitted_field_intervals = Vec::new();
     for (replacement_index, (((left, right), replacement), &segment_run)) in aligned
         .iter()
         .zip(replacements)
@@ -24003,18 +26299,25 @@ fn interleave_granular_paragraph(
                 exact_run = Some(&source[span.clone()]);
             }
         }
+        let is_field_emission = left.is_some_and(|index| run_is_field(&original_units[index].run))
+            || right.is_some_and(|index| run_is_field(&edited_units[index].run));
         if exact_run.is_none() {
             let mut leaves = fragment_publications[replacement_index].clone();
             shift_leaf_publications(&mut leaves, output.len() as isize)?;
             metadata.leaf_publications.extend(leaves);
         }
+        let emitted_start = output.len();
         output.push_str(exact_run.unwrap_or(replacement));
+        if is_field_emission && output.len() > emitted_start {
+            emitted_field_intervals.push(emitted_start..output.len());
+        }
     }
     output.push_str(&source[cursor..]);
     compare_granular_controls(
         original,
         edited,
         &output,
+        &emitted_field_intervals,
         location,
         metadata,
         diagnostics,
@@ -24022,23 +26325,93 @@ fn interleave_granular_paragraph(
     )
 }
 
+fn outer_paragraph_control_spans(
+    output: &str,
+    field_intervals: &[Range<usize>],
+    expected: usize,
+    label: &str,
+    location: &str,
+) -> Result<Vec<Range<usize>>> {
+    let all_spans = direct_word_element_spans(output, "sdt")?;
+    let mut outer_spans = Vec::with_capacity(all_spans.len());
+    for span in all_spans {
+        let mut inside_field = false;
+        for interval in field_intervals {
+            if interval.start <= span.start && span.end <= interval.end {
+                inside_field = true;
+                break;
+            }
+            if span.start < interval.end && interval.start < span.end {
+                return Err(Error::Other(format!(
+                    "comparison could not partition {label} from emitted field output at {location}"
+                )));
+            }
+        }
+        if !inside_field {
+            outer_spans.push(span);
+        }
+    }
+    if outer_spans.len() != expected {
+        return Err(Error::Other(format!(
+            "comparison could not correlate {label} at {location}"
+        )));
+    }
+    Ok(outer_spans)
+}
+
+fn replace_span_elements(
+    xml: &str,
+    spans: &[Range<usize>],
+    replacements: &[String],
+) -> Result<String> {
+    if spans.len() != replacements.len() {
+        return Err(Error::Other(format!(
+            "comparison expected {} span replacements, found {}",
+            spans.len(),
+            replacements.len()
+        )));
+    }
+    let mut prev_end = 0usize;
+    for span in spans {
+        if span.start < prev_end
+            || span.end > xml.len()
+            || span.start > span.end
+            || !xml.is_char_boundary(span.start)
+            || !xml.is_char_boundary(span.end)
+        {
+            return Err(Error::Other(
+                "comparison span replacements overlap or exceed source bounds".into(),
+            ));
+        }
+        prev_end = span.end;
+    }
+    let mut output = xml.to_owned();
+    for (span, replacement) in spans.iter().zip(replacements).rev() {
+        output.replace_range(span.clone(), replacement);
+    }
+    Ok(output)
+}
+
 /// Compare the inline controls of a paragraph whose revised runs are in
 /// `output`, which still holds the original controls.
+#[allow(clippy::too_many_arguments)]
 fn compare_granular_controls(
     original: &CT_P,
     edited: &CT_P,
     output: &str,
+    emitted_field_intervals: &[Range<usize>],
     location: &str,
     metadata: &mut Metadata<'_>,
     diagnostics: &mut Vec<ComparisonDiagnostic>,
     leaf_mark: usize,
 ) -> Result<String> {
-    let control_spans = direct_word_element_spans(output, "sdt")?;
-    if control_spans.len() != original.content_controls.len() {
-        return Err(Error::Other(format!(
-            "comparison could not correlate granular content controls at {location}"
-        )));
-    }
+    let control_spans = outer_paragraph_control_spans(
+        output,
+        emitted_field_intervals,
+        original.content_controls.len(),
+        "granular content controls",
+        location,
+    )?;
     let mut child_leaves = Vec::new();
     let mut control_replacements = Vec::with_capacity(control_spans.len());
     for (index, ((_, _, _, left), (_, _, _, right))) in original
@@ -24065,7 +26438,7 @@ fn compare_granular_controls(
         &control_replacements,
         child_leaves,
     )?;
-    replace_direct_word_elements(output, "sdt", &control_replacements)
+    replace_span_elements(output, &control_spans, &control_replacements)
 }
 
 fn attributed_run_units(runs: &[CT_R], options: &ComparisonOptions) -> Vec<AttributedRunUnit> {
@@ -24558,6 +26931,172 @@ fn attributed_unit_signature(unit: &AttributedRunUnit) -> String {
     }
 }
 
+#[inline(never)]
+#[allow(clippy::too_many_arguments)]
+fn compare_complex_equal_paragraph(
+    original: &CT_P,
+    edited: &CT_P,
+    original_source: Option<&str>,
+    location: &str,
+    metadata: &mut Metadata<'_>,
+    diagnostics: &mut Vec<ComparisonDiagnostic>,
+) -> Result<String> {
+    if !metadata.options.ignore_formatting
+        && paragraph_properties_differ(
+            paragraph_formatting(original),
+            paragraph_formatting(edited),
+            [
+                original
+                    .properties
+                    .as_ref()
+                    .and_then(|properties| properties.sect_pr.as_ref()),
+                edited
+                    .properties
+                    .as_ref()
+                    .and_then(|properties| properties.sect_pr.as_ref()),
+            ],
+        )
+    {
+        formatting_diagnostic(diagnostics, location.to_owned());
+    }
+    let leaf_mark = metadata.leaf_publications.len();
+    let mut run_diagnostics = Vec::new();
+    let mut control_diagnostics = Vec::new();
+    let staged = (|| -> Result<String> {
+        let mut control_outputs = Vec::with_capacity(original.content_controls.len());
+        for (index, ((_, _, _, left), (_, _, _, right))) in original
+            .content_controls
+            .iter()
+            .zip(&edited.content_controls)
+            .enumerate()
+        {
+            let child_mark = metadata.leaf_publications.len();
+            let child_xml = compare_control(
+                left,
+                right,
+                &format!("{location}/content-control[{index}]"),
+                metadata,
+                &mut control_diagnostics,
+            )?;
+            control_outputs.push((child_xml, metadata.leaf_publications.split_off(child_mark)));
+        }
+        let source = original_source
+            .map(str::to_owned)
+            .map_or_else(|| paragraph_xml(original), Ok)?;
+        let run_spans = modeled_paragraph_run_spans(original, &source)?;
+        if run_spans.len() != original.runs.len() {
+            return Err(Error::Other(format!(
+                "comparison could not correlate complex paragraph runs at {location}"
+            )));
+        }
+        let mut edits: Vec<(Range<usize>, String, Vec<LeafPublication>)> = Vec::new();
+        for (index, ((left, right), span)) in original
+            .runs
+            .iter()
+            .zip(&edited.runs)
+            .zip(&run_spans)
+            .enumerate()
+        {
+            let supported = !metadata.options.ignore_formatting
+                && !run_is_field(left)
+                && !run_is_field(right)
+                && modeled_run_properties(left) != modeled_run_properties(right);
+            let sources = if supported {
+                [
+                    metadata.run_source(left).cloned(),
+                    metadata.run_source(right).cloned(),
+                ]
+            } else {
+                [None, None]
+            };
+            if supported
+                && sources[0].as_ref().is_some_and(|record| {
+                    record.owner == left as *const CT_R as usize
+                        && source.get(span.clone()) == Some(record.raw.as_str())
+                })
+                && sources[1]
+                    .as_ref()
+                    .is_some_and(|record| record.owner == right as *const CT_R as usize)
+            {
+                let child_mark = metadata.leaf_publications.len();
+                let destination = publication_parent_at(&source, span.start)?;
+                let replacement = compared_run_xml(
+                    left,
+                    right,
+                    [sources[0].as_ref(), sources[1].as_ref()],
+                    None,
+                    &format!("{location}/run[{index}]"),
+                    &destination,
+                    metadata,
+                    &mut run_diagnostics,
+                )?;
+                edits.push((
+                    span.clone(),
+                    replacement,
+                    metadata.leaf_publications.split_off(child_mark),
+                ));
+            } else if !metadata.options.ignore_formatting && left.properties != right.properties {
+                formatting_diagnostic(&mut run_diagnostics, format!("{location}/run[{index}]"));
+            }
+        }
+        let control_spans = direct_word_element_spans(&source, "sdt")?;
+        if control_spans.len() != original.content_controls.len()
+            || control_spans.len() != control_outputs.len()
+        {
+            return Err(Error::Other(format!(
+                "comparison could not correlate complex paragraph children at {location}"
+            )));
+        }
+        edits.extend(
+            control_spans
+                .into_iter()
+                .zip(control_outputs)
+                .map(|(span, (xml, leaves))| (span, xml, leaves)),
+        );
+        if edits.is_empty() {
+            return Ok(source);
+        }
+        edits.sort_by_key(|(span, _, _)| span.start);
+        let mut spans = Vec::with_capacity(edits.len());
+        let mut replacements = Vec::with_capacity(edits.len());
+        let mut child_leaves = Vec::with_capacity(edits.len());
+        let mut cursor = 0usize;
+        let mut output = String::with_capacity(source.len());
+        for (span, replacement, leaves) in edits {
+            if span.start < cursor
+                || span.end > source.len()
+                || span.start > span.end
+                || !source.is_char_boundary(span.start)
+                || !source.is_char_boundary(span.end)
+            {
+                return Err(Error::Other(format!(
+                    "comparison could not correlate disjoint complex paragraph children at {location}"
+                )));
+            }
+            output.push_str(&source[cursor..span.start]);
+            output.push_str(&replacement);
+            cursor = span.end;
+            spans.push(span);
+            replacements.push(replacement);
+            child_leaves.push(leaves);
+        }
+        output.push_str(&source[cursor..]);
+        splice_leaf_publications(metadata, leaf_mark, &spans, &replacements, child_leaves)?;
+        Ok(output)
+    })();
+    match staged {
+        Ok(output) => {
+            diagnostics.extend(run_diagnostics);
+            diagnostics.extend(control_diagnostics);
+            Ok(output)
+        }
+        Err(error) => {
+            metadata.leaf_publications.truncate(leaf_mark);
+            Err(error)
+        }
+    }
+}
+
 fn compare_complex_paragraph(
     original: &CT_P,
     edited: &CT_P,
@@ -24573,46 +27112,14 @@ fn compare_complex_paragraph(
         == paragraph_signature_with_options(edited, metadata.options)
         && !SourceMetadata::paragraph_contains_fields(original, metadata.options)?
     {
-        if !metadata.options.ignore_formatting
-            && paragraph_properties_differ(
-                paragraph_formatting(original),
-                paragraph_formatting(edited),
-                [
-                    original
-                        .properties
-                        .as_ref()
-                        .and_then(|properties| properties.sect_pr.as_ref()),
-                    edited
-                        .properties
-                        .as_ref()
-                        .and_then(|properties| properties.sect_pr.as_ref()),
-                ],
-            )
-        {
-            formatting_diagnostic(diagnostics, location.to_owned());
-        }
-        for (index, (left, right)) in original.runs.iter().zip(&edited.runs).enumerate() {
-            if !metadata.options.ignore_formatting && left.properties != right.properties {
-                formatting_diagnostic(diagnostics, format!("{location}/run[{index}]"));
-            }
-        }
-        for (index, ((_, _, _, left), (_, _, _, right))) in original
-            .content_controls
-            .iter()
-            .zip(&edited.content_controls)
-            .enumerate()
-        {
-            compare_control(
-                left,
-                right,
-                &format!("{location}/content-control[{index}]"),
-                metadata,
-                diagnostics,
-            )?;
-        }
-        return original_source
-            .map(str::to_owned)
-            .map_or_else(|| paragraph_xml(original), Ok);
+        return compare_complex_equal_paragraph(
+            original,
+            edited,
+            original_source,
+            location,
+            metadata,
+            diagnostics,
+        );
     }
     if paragraph_boundaries_differ(original, edited, metadata.options)
         || (!metadata.options.ignore_formatting
@@ -24672,8 +27179,10 @@ fn compare_complex_paragraph(
             location,
         )?;
     }
+    let leaf_mark = metadata.leaf_publications.len();
     let mut output = String::new();
     let mut cursor = 0usize;
+    let mut emitted_field_intervals = Vec::new();
     for (left, right) in aligned {
         let at = left.map_or(cursor, |index| run_spans[index].start);
         let destination_parent = publication_parent_at(&source, at)?;
@@ -24683,6 +27192,10 @@ fn compare_complex_paragraph(
             output.push_str(&source[cursor..span.start]);
             cursor = span.end;
         }
+        let is_field_emission = left.is_some_and(|index| run_is_field(&original.runs[index]))
+            || right.is_some_and(|index| run_is_field(&edited.runs[index]));
+        let emitted_start = output.len();
+        let child_mark = metadata.leaf_publications.len();
         match (left, right) {
             (Some(i), Some(j)) if original_signatures[i] == edited_signatures[j] => {
                 if !run_is_field(&original.runs[i]) && original.runs[i] == edited.runs[j] {
@@ -24718,6 +27231,9 @@ fn compare_complex_paragraph(
             (Some(i), None) => {
                 if run_is_ignored(&original.runs[i], metadata.options) {
                     output.push_str(&source[run_spans[i].clone()]);
+                    if is_field_emission && output.len() > emitted_start {
+                        emitted_field_intervals.push(emitted_start..output.len());
+                    }
                     continue;
                 }
                 let deleted = publish_run_source(
@@ -24762,14 +27278,25 @@ fn compare_complex_paragraph(
             }
             (None, None) => unreachable!(),
         }
+        if metadata.leaf_publications.len() > child_mark {
+            shift_leaf_publications(
+                &mut metadata.leaf_publications[child_mark..],
+                emitted_start as isize,
+            )?;
+        }
+        if is_field_emission && output.len() > emitted_start {
+            emitted_field_intervals.push(emitted_start..output.len());
+        }
     }
     output.push_str(&source[cursor..]);
-    let spans = direct_word_element_spans(&output, "sdt")?;
-    if spans.len() != original.content_controls.len() {
-        return Err(Error::Other(format!(
-            "comparison could not correlate paragraph content controls at {location}"
-        )));
-    }
+    let spans = outer_paragraph_control_spans(
+        &output,
+        &emitted_field_intervals,
+        original.content_controls.len(),
+        "paragraph content controls",
+        location,
+    )?;
+    let mut child_leaves = Vec::with_capacity(spans.len());
     let mut replacements = Vec::with_capacity(spans.len());
     for (index, ((_, _, _, left), (_, _, _, right))) in original
         .content_controls
@@ -24777,6 +27304,7 @@ fn compare_complex_paragraph(
         .zip(&edited.content_controls)
         .enumerate()
     {
+        let child_mark = metadata.leaf_publications.len();
         replacements.push(compare_control_from_xml(
             left,
             right,
@@ -24785,8 +27313,10 @@ fn compare_complex_paragraph(
             diagnostics,
             &source_child(&output, spans[index].clone())?,
         )?);
+        child_leaves.push(metadata.leaf_publications.split_off(child_mark));
     }
-    replace_direct_word_elements(&output, "sdt", &replacements)
+    splice_leaf_publications(metadata, leaf_mark, &spans, &replacements, child_leaves)?;
+    replace_span_elements(&output, &spans, &replacements)
 }
 
 fn paragraph_control_boundaries(paragraph: &CT_P) -> Vec<(usize, usize, usize)> {
@@ -28602,6 +31132,28 @@ fn compare_control_from_xml(
         let edited_content = modeled_control_content(edited);
         let direct_run_or_raw =
             |content: &&SdtContent| matches!(content, SdtContent::Run(_) | SdtContent::RawXml(_));
+        if original_content.iter().all(direct_run_or_raw)
+            && edited_content.iter().all(direct_run_or_raw)
+            && (!original_content.is_empty() && !edited_content.is_empty())
+        {
+            let content_spans = direct_word_element_spans(original_xml, "sdtContent")?;
+            let content_span = content_spans.first().ok_or_else(|| {
+                Error::Other(format!(
+                    "comparison could not find inline-control content at {location}"
+                ))
+            })?;
+            let scoped_content = source_child(original_xml, content_span.clone())?;
+            let _ = modeled_control_source_spans(&original_content, scoped_content.as_str())?;
+            if resplit_control_equal(
+                original,
+                edited,
+                &original_content,
+                &edited_content,
+                metadata,
+            )? {
+                return Ok(original_xml.to_owned());
+            }
+        }
         if uses_attributed_run_path(metadata.options)
             && original_content.iter().all(direct_run_or_raw)
             && edited_content.iter().all(direct_run_or_raw)
@@ -29297,6 +31849,35 @@ fn compare_control_content(
                     diagnostics,
                 )
             } else if run_signature(left) == run_signature(right) {
+                let supported = !metadata.options.ignore_formatting
+                    && modeled_run_properties(left) != modeled_run_properties(right);
+                let sources = if supported {
+                    [
+                        metadata.run_source(left).cloned(),
+                        metadata.run_source(right).cloned(),
+                    ]
+                } else {
+                    [None, None]
+                };
+                if supported
+                    && sources[0]
+                        .as_ref()
+                        .is_some_and(|record| record.owner == left as *const CT_R as usize)
+                    && sources[1]
+                        .as_ref()
+                        .is_some_and(|record| record.owner == right as *const CT_R as usize)
+                {
+                    return compared_run_xml(
+                        left,
+                        right,
+                        [sources[0].as_ref(), sources[1].as_ref()],
+                        None,
+                        location,
+                        destination_parent,
+                        metadata,
+                        diagnostics,
+                    );
+                }
                 if !metadata.options.ignore_formatting && left.properties != right.properties {
                     formatting_diagnostic(diagnostics, location.to_owned());
                 }
@@ -31208,24 +33789,30 @@ fn tracked_field_result(
     let right_model = prepared_field_result_owner(fields[1], edited)?;
     let left = field_result_source_paragraph(original, scopes[0])?;
     let right = field_result_source_paragraph(edited, scopes[1])?;
-    let outer = fields
+    let outer_with_frame = fields
         .iter()
         .map(|field| {
             metadata
                 .source_frames
                 .iter()
+                .enumerate()
                 .rev()
-                .find_map(|frame| {
+                .find_map(|(frame_idx, frame)| {
                     frame
                         .field_occurrences
                         .get(&(std::ptr::from_ref(*field) as usize))
+                        .cloned()
+                        .map(|occ| (frame_idx, occ))
                 })
-                .cloned()
                 .ok_or_else(|| {
                     Error::Other("field result has no actual outer source occurrence".into())
                 })
         })
         .collect::<Result<Vec<_>>>()?;
+    let outer: Vec<FieldSourceOccurrence> = outer_with_frame
+        .iter()
+        .map(|(_, occ)| occ.clone())
+        .collect();
     if outer[0].input_role != 0 || outer[1].input_role != 1 || outer[0].story != outer[1].story {
         return Err(Error::Other(
             "field result outer occurrence association changed".into(),
@@ -31263,6 +33850,13 @@ fn tracked_field_result(
         result_sources
             .roots
             .insert(key, (source.clone(), scopes[role].clone()));
+        let mut import_remap = HashMap::new();
+        result_sources.copy_format_owner_from(
+            &metadata.source_frames[outer_with_frame[role].0],
+            std::ptr::from_ref(fields[role]) as usize,
+            key,
+            &mut import_remap,
+        );
         result_sources.paragraph(model, source)?;
     }
     let mut options = metadata.options.clone();
@@ -31270,6 +33864,56 @@ fn tracked_field_result(
     // paragraph ignore-formatting policy. The actual legal child owners recurse
     // through the existing qualified paragraph/control/hyperlink publishers.
     options.ignore_formatting = false;
+    if let Some([orig_styles, edit_styles]) = metadata.resplit_styles
+        && left_model.content_controls.is_empty()
+        && right_model.content_controls.is_empty()
+        && left_model.hyperlinks.is_empty()
+        && right_model.hyperlinks.is_empty()
+        && left_model.bookmark_markers.is_empty()
+        && right_model.bookmark_markers.is_empty()
+        && left_model.extra_xml.is_empty()
+        && right_model.extra_xml.is_empty()
+        && left_model.revisions.is_empty()
+        && right_model.revisions.is_empty()
+        && !left_model.runs.is_empty()
+        && !right_model.runs.is_empty()
+        && let (Some(orig_parent), Some(edit_parent)) = (
+            result_sources.format_parent(std::ptr::from_ref(&left_model) as usize),
+            result_sources.format_parent(std::ptr::from_ref(&right_model) as usize),
+        )
+    {
+        let left_sources: Vec<Option<&RunSource>> = left_model
+            .runs
+            .iter()
+            .map(|r| result_sources.runs.get(&(std::ptr::from_ref(r) as usize)))
+            .collect();
+        let right_sources: Vec<Option<&RunSource>> = right_model
+            .runs
+            .iter()
+            .map(|r| result_sources.runs.get(&(std::ptr::from_ref(r) as usize)))
+            .collect();
+        if let (Some(v0), Some(v1)) = (
+            resplit_run_value(
+                &left_model.runs,
+                &left_sources,
+                orig_parent.as_ref(),
+                orig_styles,
+                &[],
+                &options,
+            )?,
+            resplit_run_value(
+                &right_model.runs,
+                &right_sources,
+                edit_parent.as_ref(),
+                edit_styles,
+                &[],
+                &options,
+            )?,
+        ) && resplit_values_equal([&v0, &v1])
+        {
+            return Ok(original.to_owned());
+        }
+    }
     let mut inner = Metadata {
         author: metadata.author,
         timestamp: metadata.timestamp,
@@ -31286,6 +33930,7 @@ fn tracked_field_result(
             .cloned(),
         leaf_publications: Vec::new(),
         field_conversions: Vec::new(),
+        resplit_styles: metadata.resplit_styles,
     };
     let mut diagnostics = Vec::new();
     let result = compare_paragraph(
@@ -31586,14 +34231,17 @@ fn containing_run(xml: &str, at: usize) -> Result<(usize, usize)> {
 }
 
 fn modeled_run_properties(run: &CT_R) -> Option<rdocx_oxml::properties::CT_RPr> {
-    run.properties.clone().map(|mut properties| {
-        properties.revision_markers.clear();
-        properties.change = None;
-        properties.revision_xml.clear();
-        properties.revision_xml_positions.clear();
-        properties.language_extra_attributes.clear();
-        properties
-    })
+    run.properties.as_ref().map(modeled_rpr)
+}
+
+fn modeled_rpr(properties: &rdocx_oxml::properties::CT_RPr) -> rdocx_oxml::properties::CT_RPr {
+    let mut properties = properties.clone();
+    properties.revision_markers.clear();
+    properties.change = None;
+    properties.revision_xml.clear();
+    properties.revision_xml_positions.clear();
+    properties.language_extra_attributes.clear();
+    properties
 }
 
 fn unmodeled_run_properties_differ(original: &CT_R, edited: &CT_R) -> bool {
@@ -35075,6 +37723,31 @@ fn paired_run_replacement(
                 "comparison has no paired physical textbox source at {location}"
             )));
         }
+    } else if metadata.resplit_styles.is_some()
+        && original.properties == edited.properties
+        && let (Some(left), Some(right)) = (left_source.as_ref(), right_source.as_mut())
+        && let Some(hosts) = collect_paired_textbox_hosts(
+            [original, &inserted],
+            [left, &*right],
+            [left_selection, right_selection],
+            location,
+            TextBoxProjection::EquivalentResplit,
+        )?
+        && let Some(prepared) =
+            prepare_equivalent_textboxes(&hosts, [original, &inserted], metadata, location)?
+    {
+        projected = project_paired_textboxes_with_inventory(
+            &mut inserted,
+            original,
+            left,
+            right,
+            [left_selection, right_selection],
+            location,
+            metadata,
+            diagnostics,
+            Some(&mut projected_drawing),
+            (TextBoxProjection::EquivalentResplit, hosts, Some(prepared)),
+        )?;
     }
     let inserted_xml = publish_run_source(
         original,
@@ -35479,25 +38152,93 @@ fn policy_textbox_intervals(
 
 /// Actual role/slot provenance is retained while only admitted inner intervals
 /// change. No source occurrence is discovered by searching its payload bytes.
-fn project_paired_textboxes(
-    inserted: &mut CT_R,
-    original: &CT_R,
-    left: &RunSource,
-    right: &mut RunSource,
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum TextBoxProjection {
+    IgnoreFormatting,
+    EquivalentResplit,
+}
+
+type TextboxIntervalEntry = (
+    Range<usize>,
+    NamespaceBindings,
+    Vec<(String, String, usize)>,
+    Option<Range<usize>>,
+);
+
+struct PairedTextboxHost {
+    role: RunHostRole,
+    selection_member: usize,
+    source_span: Range<usize>,
+    scoped: String,
+    boxes: Vec<TextboxIntervalEntry>,
+}
+
+struct PreparedTextboxBox {
+    host_index: usize,
+    box_index: usize,
+    inner: [Range<usize>; 2],
+    content: [String; 2],
+}
+
+fn resplit_body_values(
+    model: &CT_Document,
+    sources: &SourceSnapshots,
+    styles: &rdocx_oxml::styles::CT_Styles,
+    options: &ComparisonOptions,
+) -> Result<Option<Vec<ResplitValue>>> {
+    let mut values = Vec::with_capacity(model.body.content.len());
+    for item in &model.body.content {
+        let BodyContent::Paragraph(paragraph) = item.as_ref() else {
+            return Ok(None);
+        };
+        if !paragraph.content_controls.is_empty()
+            || !paragraph.hyperlinks.is_empty()
+            || !paragraph.bookmark_markers.is_empty()
+            || !paragraph.comment_ranges.is_empty()
+            || !paragraph.revisions.is_empty()
+            || paragraph
+                .extra_xml
+                .iter()
+                .any(|(pos, raw)| !CT_P::raw_is_root_attributes(*pos, raw))
+        {
+            return Ok(None);
+        }
+        let Some(parent) = sources.format_parent(std::ptr::from_ref(paragraph.as_ref()) as usize)
+        else {
+            return Ok(None);
+        };
+        let run_sources: Vec<Option<&RunSource>> = paragraph
+            .runs
+            .iter()
+            .map(|r| sources.runs.get(&(std::ptr::from_ref(r) as usize)))
+            .collect();
+        let Some(value) = resplit_run_value(
+            &paragraph.runs,
+            &run_sources,
+            parent.as_ref(),
+            styles,
+            &[],
+            options,
+        )?
+        else {
+            return Ok(None);
+        };
+        values.push(value);
+    }
+    Ok(Some(values))
+}
+
+fn collect_paired_textbox_hosts(
+    runs: [&CT_R; 2],
+    sources: [&RunSource; 2],
     selections: [RunSourceSelection<'_>; 2],
     location: &str,
-    metadata: &mut Metadata<'_>,
-    diagnostics: &mut Vec<ComparisonDiagnostic>,
-    continuation: Option<&mut Option<ProjectedDrawingContinuation>>,
-) -> Result<bool> {
-    let continuation = continuation.map(|output| {
-        *output = None;
-        output
-    });
+    policy: TextBoxProjection,
+) -> Result<Option<[Vec<PairedTextboxHost>; 2]>> {
     let mut hosts = [Vec::new(), Vec::new()];
     for side in 0..2 {
-        let source = if side == 0 { left } else { &*right };
-        let model = if side == 0 { original } else { &*inserted };
+        let source = sources[side];
+        let model = runs[side];
         for (selected_index, &(local, ordinal, boundary)) in selections[side].0.iter().enumerate() {
             let (span, actual_boundary, _) = source
                 .raw_slots
@@ -35536,19 +38277,19 @@ fn project_paired_textboxes(
             let closed = source_child(&source.scoped, span.clone())?;
             let boxes = policy_textbox_intervals(&closed)?;
             if !boxes.is_empty() {
-                hosts[side].push((
-                    RunHostRole::Raw(local, ordinal),
-                    selected_index,
-                    span.clone(),
-                    closed,
+                hosts[side].push(PairedTextboxHost {
+                    role: RunHostRole::Raw(local, ordinal),
+                    selection_member: selected_index,
+                    source_span: span.clone(),
+                    scoped: closed,
                     boxes,
-                ));
+                });
             }
         }
     }
     for side in 0..2 {
-        let source = if side == 0 { left } else { &*right };
-        let model = if side == 0 { original } else { &*inserted };
+        let source = sources[side];
+        let model = runs[side];
         for (local, ordinal) in selections[side].1.iter().enumerate() {
             if !matches!(model.content.get(local), Some(RunContent::Drawing(drawing)) if drawing.anchor.as_ref().and_then(|anchor| anchor.shape.as_ref()).is_some_and(|shape| shape.text_body.is_some() || !shape.text.is_empty()))
             {
@@ -35569,19 +38310,19 @@ fn project_paired_textboxes(
             let closed = source_child(&source.scoped, span.clone())?;
             let boxes = policy_textbox_intervals(&closed)?;
             if !boxes.is_empty() {
-                hosts[side].push((
-                    RunHostRole::Typed(local, ordinal),
-                    local,
-                    span,
-                    closed,
+                hosts[side].push(PairedTextboxHost {
+                    role: RunHostRole::Typed(local, ordinal),
+                    selection_member: local,
+                    source_span: span,
+                    scoped: closed,
                     boxes,
-                ));
+                });
             }
         }
-        hosts[side].sort_by_key(|host| host.2.start);
+        hosts[side].sort_by_key(|host| host.source_span.start);
     }
     for (side, side_hosts) in hosts.iter().enumerate() {
-        let model = if side == 0 { original } else { &*inserted };
+        let model = runs[side];
         for (local, encoded) in model.extra_xml_positions.iter().enumerate() {
             if CT_R::raw_child_has_alternate_content_drawing(*encoded) {
                 let index = model.extra_xml_positions[..local]
@@ -35596,8 +38337,11 @@ fn project_paired_textboxes(
                     .is_some_and(|shape| shape.text_body.is_some())
                     && !side_hosts
                         .iter()
-                        .any(|host| matches!(host.0, RunHostRole::Raw(slot, _) if slot == local))
+                        .any(|host| matches!(host.role, RunHostRole::Raw(slot, _) if slot == local))
                 {
+                    if policy == TextBoxProjection::EquivalentResplit {
+                        return Ok(None);
+                    }
                     return Err(Error::Other(format!(
                         "comparison cannot establish selected compatibility body source at {location}"
                     )));
@@ -35608,8 +38352,11 @@ fn project_paired_textboxes(
             if matches!(content, RunContent::Drawing(drawing) if drawing.anchor.as_ref().and_then(|anchor| anchor.shape.as_ref()).is_some_and(|shape| shape.text_body.is_some() || !shape.text.is_empty()))
                 && !side_hosts
                     .iter()
-                    .any(|host| matches!(host.0, RunHostRole::Typed(index, _) if index == local))
+                    .any(|host| matches!(host.role, RunHostRole::Typed(index, _) if index == local))
             {
+                if policy == TextBoxProjection::EquivalentResplit {
+                    return Ok(None);
+                }
                 return Err(Error::Other(format!(
                     "comparison cannot establish a physical typed textbox source at {location}"
                 )));
@@ -35617,53 +38364,74 @@ fn project_paired_textboxes(
         }
     }
     if hosts.iter().all(Vec::is_empty) {
-        return Ok(false);
+        return Ok(None);
     }
     if hosts[0].len() != hosts[1].len() {
+        if policy == TextBoxProjection::EquivalentResplit {
+            return Ok(None);
+        }
         return Err(Error::Other(format!(
             "comparison cannot pair textbox source slots at {location}"
         )));
     }
-    // Borrow only the one actual complete typed outer host. The returned
-    // ranges are copied from these selected operands, never found by value.
-    let selected_drawing = hosts[0]
-        .first()
-        .zip(hosts[1].first())
-        .filter(|(a, b)| {
-            hosts[0].len() == 1
-                && hosts[1].len() == 1
-                && a.0 == b.0
-                && matches!(a.0, RunHostRole::Typed(0, 0) | RunHostRole::Raw(0, 0))
-                && a.4.len() == 1
-                && b.4.len() == 1
+    Ok(Some(hosts))
+}
+
+fn textbox_body_source_facts(
+    model: &CT_Document,
+    source: &SourceSnapshots,
+    options: &ComparisonOptions,
+) -> Result<Vec<BTreeMap<String, Vec<Vec<String>>>>> {
+    let mut facts = model
+        .body
+        .content
+        .iter()
+        .map(|content| {
+            Ok(SourceMetadata::body(content, source, options)?
+                .facts
+                .into_iter()
+                .map(|(kind, records)| {
+                    (
+                        kind,
+                        records.into_iter().map(|(_, _, facts)| facts).collect(),
+                    )
+                })
+                .collect())
         })
-        .map(|(a, b)| (a.0, left.owner, right.owner, a.2.clone(), b.2.clone()));
-    let mut replacements = Vec::new();
-    for (left_host, right_host) in hosts[0].iter().zip(&hosts[1]) {
-        if std::mem::discriminant(&left_host.0) != std::mem::discriminant(&right_host.0)
-            || left_host.1 != right_host.1
-            || left_host.4.len() != right_host.4.len()
+        .collect::<Result<Vec<BTreeMap<String, Vec<Vec<String>>>>>>()?;
+    facts.retain(|facts| !facts.is_empty());
+    Ok(facts)
+}
+
+fn prepare_equivalent_textboxes(
+    hosts: &[Vec<PairedTextboxHost>; 2],
+    _runs: [&CT_R; 2],
+    metadata: &Metadata<'_>,
+    location: &str,
+) -> Result<Option<Vec<PreparedTextboxBox>>> {
+    let Some([orig_styles, edit_styles]) = metadata.resplit_styles else {
+        return Ok(None);
+    };
+    let mut prepared = Vec::new();
+    for (host_index, (left_host, right_host)) in hosts[0].iter().zip(&hosts[1]).enumerate() {
+        if std::mem::discriminant(&left_host.role) != std::mem::discriminant(&right_host.role)
+            || left_host.selection_member != right_host.selection_member
+            || left_host.boxes.len() != right_host.boxes.len()
         {
-            return Err(Error::Other(format!(
-                "comparison has ambiguous textbox source ownership at {location}"
-            )));
+            return Ok(None);
         }
-        let mut derived = right_host.3.clone();
-        let mut inner_replacements = Vec::new();
-        for (left_box, right_box) in left_host.4.iter().zip(&right_host.4) {
+        for (box_index, (left_box, right_box)) in
+            left_host.boxes.iter().zip(&right_host.boxes).enumerate()
+        {
             if left_box.2 != right_box.2 {
                 return Err(Error::Other(format!(
                     "comparison changed a qualified textbox owner path at {location}"
                 )));
             }
-            let left_xml = &left_host.3[left_box.0.clone()];
-            let right_xml = &right_host.3[right_box.0.clone()];
+            let left_xml = &left_host.scoped[left_box.0.clone()];
+            let right_xml = &right_host.scoped[right_box.0.clone()];
             let left_inner = element_inner_range_any_prefix(left_xml, "txbxContent")?;
             let right_inner = element_inner_range_any_prefix(right_xml, "txbxContent")?;
-            let used = metadata.ids.used.clone();
-            let local_binding = metadata.ids.local_word_binding;
-            // The qualified host already supplies the actual ancestor scope.
-            // Closing a retained p here would turn extraction into authored bytes.
             let left_content = left_xml[left_inner.clone()].to_owned();
             let right_content = right_xml[right_inner.clone()].to_owned();
             let left_model = story_document(&left_content, &left_box.1)?;
@@ -35692,43 +38460,229 @@ fn project_paired_textboxes(
                 || !right_sources.shared_root_facts.is_empty())
                 && left_content != right_content
             {
-                return Err(Error::Other(format!(
-                    "comparison cannot prove significant shared field run-root correspondence at {location}/textbox-slot[{}]",
-                    right_host.1
-                )));
+                return Ok(None);
             }
-            let facts = |model: &CT_Document,
-                         source: &SourceSnapshots|
-             -> Result<Vec<BTreeMap<String, Vec<Vec<String>>>>> {
-                let mut facts = model
-                    .body
-                    .content
-                    .iter()
-                    .map(|content| {
-                        Ok(SourceMetadata::body(content, source, metadata.options)?
-                            .facts
-                            .into_iter()
-                            .map(|(kind, records)| {
-                                (
-                                    kind,
-                                    records.into_iter().map(|(_, _, facts)| facts).collect(),
-                                )
-                            })
-                            .collect())
-                    })
-                    .collect::<Result<Vec<BTreeMap<String, Vec<Vec<String>>>>>>()?;
-                facts.retain(|facts| !facts.is_empty());
-                Ok(facts)
+            if textbox_body_source_facts(&left_model, &left_sources, metadata.options)?
+                != textbox_body_source_facts(&right_model, &right_sources, metadata.options)?
+            {
+                return Ok(None);
+            }
+            let Some(v0) =
+                resplit_body_values(&left_model, &left_sources, orig_styles, metadata.options)?
+            else {
+                return Ok(None);
             };
-            if facts(&left_model, &left_sources)? != facts(&right_model, &right_sources)? {
+            let Some(v1) =
+                resplit_body_values(&right_model, &right_sources, edit_styles, metadata.options)?
+            else {
+                return Ok(None);
+            };
+            if v0 != v1 || left_model.body.content.len() != right_model.body.content.len() {
+                return Ok(None);
+            }
+            for (l_item, r_item) in left_model
+                .body
+                .content
+                .iter()
+                .zip(&right_model.body.content)
+            {
+                match (l_item.as_ref(), r_item.as_ref()) {
+                    (BodyContent::Paragraph(lp), BodyContent::Paragraph(rp)) => {
+                        if lp.properties != rp.properties {
+                            return Ok(None);
+                        }
+                    }
+                    _ => return Ok(None),
+                }
+            }
+            prepared.push(PreparedTextboxBox {
+                host_index,
+                box_index,
+                inner: [left_inner, right_inner],
+                content: [left_content, right_content],
+            });
+        }
+    }
+    Ok((!prepared.is_empty()).then_some(prepared))
+}
+
+#[allow(clippy::too_many_arguments)]
+fn project_paired_textboxes(
+    inserted: &mut CT_R,
+    original: &CT_R,
+    left: &RunSource,
+    right: &mut RunSource,
+    selections: [RunSourceSelection<'_>; 2],
+    location: &str,
+    metadata: &mut Metadata<'_>,
+    diagnostics: &mut Vec<ComparisonDiagnostic>,
+    continuation: Option<&mut Option<ProjectedDrawingContinuation>>,
+) -> Result<bool> {
+    let Some(hosts) = collect_paired_textbox_hosts(
+        [original, inserted],
+        [left, &*right],
+        selections,
+        location,
+        TextBoxProjection::IgnoreFormatting,
+    )?
+    else {
+        return Ok(false);
+    };
+    project_paired_textboxes_with_inventory(
+        inserted,
+        original,
+        left,
+        right,
+        selections,
+        location,
+        metadata,
+        diagnostics,
+        continuation,
+        (TextBoxProjection::IgnoreFormatting, hosts, None),
+    )
+}
+
+#[allow(clippy::too_many_arguments)]
+fn project_paired_textboxes_with_inventory(
+    inserted: &mut CT_R,
+    _original: &CT_R,
+    left: &RunSource,
+    right: &mut RunSource,
+    _selections: [RunSourceSelection<'_>; 2],
+    location: &str,
+    metadata: &mut Metadata<'_>,
+    diagnostics: &mut Vec<ComparisonDiagnostic>,
+    continuation: Option<&mut Option<ProjectedDrawingContinuation>>,
+    projection: (
+        TextBoxProjection,
+        [Vec<PairedTextboxHost>; 2],
+        Option<Vec<PreparedTextboxBox>>,
+    ),
+) -> Result<bool> {
+    let (policy, hosts, prepared_boxes) = projection;
+    let mut prepared_iter = prepared_boxes.map(Vec::into_iter);
+    let continuation = continuation.map(|output| {
+        *output = None;
+        output
+    });
+    // Borrow only the one actual complete typed outer host. The returned
+    // ranges are copied from these selected operands, never found by value.
+    let selected_drawing = hosts[0]
+        .first()
+        .zip(hosts[1].first())
+        .filter(|(a, b)| {
+            hosts[0].len() == 1
+                && hosts[1].len() == 1
+                && a.role == b.role
+                && matches!(a.role, RunHostRole::Typed(0, 0) | RunHostRole::Raw(0, 0))
+                && a.boxes.len() == 1
+                && b.boxes.len() == 1
+        })
+        .map(|(a, b)| {
+            (
+                a.role,
+                left.owner,
+                right.owner,
+                a.source_span.clone(),
+                b.source_span.clone(),
+            )
+        });
+    let mut replacements = Vec::new();
+    for (host_index, (left_host, right_host)) in hosts[0].iter().zip(&hosts[1]).enumerate() {
+        if std::mem::discriminant(&left_host.role) != std::mem::discriminant(&right_host.role)
+            || left_host.selection_member != right_host.selection_member
+            || left_host.boxes.len() != right_host.boxes.len()
+        {
+            return Err(Error::Other(format!(
+                "comparison has ambiguous textbox source ownership at {location}"
+            )));
+        }
+        let mut derived = right_host.scoped.clone();
+        let mut inner_replacements = Vec::new();
+        for (box_index, (left_box, right_box)) in
+            left_host.boxes.iter().zip(&right_host.boxes).enumerate()
+        {
+            if left_box.2 != right_box.2 {
                 return Err(Error::Other(format!(
-                    "comparison cannot revise significant source metadata at {location}/textbox-slot[{}]",
-                    right_host.1
+                    "comparison changed a qualified textbox owner path at {location}"
                 )));
             }
+            let left_xml = &left_host.scoped[left_box.0.clone()];
+            let right_xml = &right_host.scoped[right_box.0.clone()];
+            let (left_inner, right_inner, left_content, right_content);
+            if let Some(iter) = prepared_iter.as_mut() {
+                let record = iter.next().ok_or_else(|| {
+                    Error::Other(format!(
+                        "prepared equivalent textbox record missing at {location}"
+                    ))
+                })?;
+                if record.host_index != host_index || record.box_index != box_index {
+                    return Err(Error::Other(format!(
+                        "prepared equivalent textbox record order diverged at {location}"
+                    )));
+                }
+                let PreparedTextboxBox {
+                    inner: [li, ri],
+                    content: [lc, rc],
+                    ..
+                } = record;
+                left_inner = li;
+                right_inner = ri;
+                left_content = lc;
+                right_content = rc;
+            } else {
+                left_inner = element_inner_range_any_prefix(left_xml, "txbxContent")?;
+                right_inner = element_inner_range_any_prefix(right_xml, "txbxContent")?;
+                // The qualified host already supplies the actual ancestor scope.
+                // Closing a retained p here would turn extraction into authored bytes.
+                left_content = left_xml[left_inner.clone()].to_owned();
+                right_content = right_xml[right_inner.clone()].to_owned();
+                let left_model = story_document(&left_content, &left_box.1)?;
+                let right_model = story_document(&right_content, &right_box.1)?;
+                let mut left_sources = SourceSnapshots::default();
+                let mut right_sources = SourceSnapshots::default();
+                left_sources.body(
+                    &left_model,
+                    (
+                        &left_content,
+                        &story_content_spans(&left_content, &left_box.1)?,
+                        &left_box.1,
+                    ),
+                    &HeldRevisions::default(),
+                )?;
+                right_sources.body(
+                    &right_model,
+                    (
+                        &right_content,
+                        &story_content_spans(&right_content, &right_box.1)?,
+                        &right_box.1,
+                    ),
+                    &HeldRevisions::default(),
+                )?;
+                if (!left_sources.shared_root_facts.is_empty()
+                    || !right_sources.shared_root_facts.is_empty())
+                    && left_content != right_content
+                {
+                    return Err(Error::Other(format!(
+                        "comparison cannot prove significant shared field run-root correspondence at {location}/textbox-slot[{}]",
+                        right_host.selection_member
+                    )));
+                }
+                if textbox_body_source_facts(&left_model, &left_sources, metadata.options)?
+                    != textbox_body_source_facts(&right_model, &right_sources, metadata.options)?
+                {
+                    return Err(Error::Other(format!(
+                        "comparison cannot revise significant source metadata at {location}/textbox-slot[{}]",
+                        right_host.selection_member
+                    )));
+                }
+            }
+            let used = metadata.ids.used.clone();
+            let local_binding = metadata.ids.local_word_binding;
             let outer_leaves = std::mem::take(&mut metadata.leaf_publications);
             let outer_capture = std::mem::replace(&mut metadata.leaf_capture, true);
-            let paired_location = format!("{location}/textbox-slot[{}]", right_host.1);
+            let paired_location =
+                format!("{location}/textbox-slot[{}]", right_host.selection_member);
             let outer_field_story = metadata.paired_field_story.replace(paired_location.clone());
             // This comparison is a policy probe, not a physical story publisher.
             // Restore the actual outer seat before propagating the inner Result.
@@ -35851,8 +38805,12 @@ fn project_paired_textboxes(
                     "textbox projection changed held revision source at {location}"
                 )));
             }
-            let mut projected = extract_body_inner(&resolved)?.to_owned();
-            if temporary.is_empty() {
+            let mut projected = if policy == TextBoxProjection::EquivalentResplit {
+                left_content.clone()
+            } else {
+                extract_body_inner(&resolved)?.to_owned()
+            };
+            if policy == TextBoxProjection::IgnoreFormatting && temporary.is_empty() {
                 // The unchanged owners still come from the original frame.
                 // Remove only closure introduced on their extraction roots.
                 let original_inner = &left_xml[left_inner];
@@ -35909,16 +38867,16 @@ fn project_paired_textboxes(
             derived.replace_range(span, &projected);
         }
         // Closure belongs to extraction, not to the retained edited host root.
-        let actual = &right.scoped[right_host.2.clone()];
+        let actual = &right.scoped[right_host.source_span.clone()];
         let context = root_namespace_bindings(&right.scoped, "r", &right.parent)?;
         let derived = restore_extracted_root(&derived, actual, &context)?;
         #[cfg(test)]
         policy_diagnostic(
             "derived_host",
-            serde_json::json!({"location":location,"before_splice":right_host.3,"derived":derived,
-            "actual_template":actual,"destination_context":context,"typed":matches!(right_host.0,RunHostRole::Typed(..))}),
+            serde_json::json!({"location":location,"before_splice":right_host.scoped,"derived":derived,
+            "actual_template":actual,"destination_context":context,"typed":matches!(right_host.role,RunHostRole::Typed(..))}),
         );
-        match right_host.0 {
+        match right_host.role {
             RunHostRole::Raw(local, _) => {
                 inserted.extra_xml[local] = derived.as_bytes().to_vec();
                 if CT_R::raw_child_has_alternate_content_drawing(
@@ -35978,7 +38936,7 @@ fn project_paired_textboxes(
                 inserted.content[local] = RunContent::Drawing(drawing);
             }
         }
-        replacements.push((right_host.2.clone(), derived, right_host.0));
+        replacements.push((right_host.source_span.clone(), derived, right_host.role));
     }
     // Every original slot keeps its ordinal/boundary. Only its physical range
     // moves when an admitted inner interval changes length.
@@ -36187,6 +39145,7 @@ fn control_xml(control: &CT_Sdt) -> Result<String> {
                 control.clone(),
             )))],
             sect_pr: None,
+            root_attributes: None,
         },
         ..CT_Document::new()
     };
@@ -37005,6 +39964,2075 @@ fn word_ids(xml: &[u8]) -> Result<HashSet<i32>> {
 
 fn utf8_error(error: impl std::fmt::Display) -> Error {
     Error::Other(format!("comparison XML is not UTF-8: {error}"))
+}
+
+const STRICT_W_NS: &[u8] = b"http://purl.oclc.org/ooxml/wordprocessingml/main";
+const MC_FALLBACK_NS: &[u8] = b"http://schemas.openxmlformats.org/markup-compatibility/2006";
+
+#[derive(Clone, Debug)]
+struct FallbackRun {
+    rpr_xml: Option<String>,
+    text: String,
+}
+
+#[derive(Clone, Debug)]
+struct FallbackPara {
+    raw_safe_xml: Option<String>,
+    ppr_xml: Option<String>,
+    runs: Vec<FallbackRun>,
+    plain_text: String,
+}
+
+#[derive(Clone, Debug)]
+struct FallbackCell {
+    tc_pr_xml: Option<String>,
+    grid_span: usize,
+    paragraphs: Vec<FallbackPara>,
+}
+
+#[derive(Clone, Debug)]
+struct FallbackRow {
+    tr_pr_xml: Option<String>,
+    cells: Vec<FallbackCell>,
+    plain_text: String,
+}
+
+#[derive(Clone, Debug)]
+struct FallbackTable {
+    raw_safe_xml: Option<String>,
+    tbl_pr_xml: Option<String>,
+    tbl_grid_xml: Option<String>,
+    rows: Vec<FallbackRow>,
+    plain_text: String,
+}
+
+#[derive(Clone, Debug)]
+enum FallbackBlock {
+    Paragraph(FallbackPara),
+    Table(FallbackTable),
+}
+
+impl FallbackBlock {
+    fn plain_text(&self) -> &str {
+        match self {
+            Self::Paragraph(p) => &p.plain_text,
+            Self::Table(t) => &t.plain_text,
+        }
+    }
+
+    fn key(&self) -> (u8, &str) {
+        match self {
+            Self::Paragraph(p) => (0, &p.plain_text),
+            Self::Table(t) => (1, &t.plain_text),
+        }
+    }
+}
+
+struct FallbackBody {
+    is_strict: bool,
+    doc_open_tag: String,
+    sect_pr_xml: Option<String>,
+    blocks: Vec<FallbackBlock>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum DiffOp {
+    Equal(usize, usize),
+    Delete(usize),
+    Insert(usize),
+}
+
+fn is_word_ns(ns: &ResolveResult<'_>) -> bool {
+    matches!(ns, ResolveResult::Bound(Namespace(b)) if *b == W_NS.as_bytes() || *b == STRICT_W_NS)
+}
+
+fn is_mc_ns(ns: &ResolveResult<'_>) -> bool {
+    matches!(ns, ResolveResult::Bound(Namespace(b)) if *b == MC_FALLBACK_NS)
+}
+
+fn is_word_elem(ns: &ResolveResult<'_>, qname: quick_xml::name::QName<'_>) -> bool {
+    is_word_ns(ns)
+        || matches!(ns, ResolveResult::Unknown(p) if *p == b"w")
+        || (matches!(ns, ResolveResult::Unbound)
+            && matches!(qname.prefix(), Some(p) if p.as_ref() == b"w"))
+}
+
+fn is_mc_elem(ns: &ResolveResult<'_>, qname: quick_xml::name::QName<'_>) -> bool {
+    is_mc_ns(ns)
+        || matches!(ns, ResolveResult::Unknown(p) if *p == b"mc")
+        || (matches!(ns, ResolveResult::Unbound)
+            && matches!(qname.prefix(), Some(p) if p.as_ref() == b"mc"))
+}
+
+fn escape_xml_text(text: &str) -> String {
+    let mut out = String::with_capacity(text.len());
+    for ch in text.chars() {
+        match ch {
+            '&' => out.push_str("&amp;"),
+            '<' => out.push_str("&lt;"),
+            '>' => out.push_str("&gt;"),
+            '"' => out.push_str("&quot;"),
+            '\'' => out.push_str("&apos;"),
+            '\t' | '\n' | '\r' => out.push(ch),
+            c if (c as u32) < 0x20 => {}
+            c => out.push(c),
+        }
+    }
+    out
+}
+
+fn resolve_general_ref(raw: &str) -> Option<String> {
+    if let Some(ch) = quick_xml::escape::resolve_xml_entity(raw) {
+        return Some(ch.to_owned());
+    }
+    if let Some(hex) = raw.strip_prefix("#x").or_else(|| raw.strip_prefix("#X")) {
+        return u32::from_str_radix(hex, 16)
+            .ok()
+            .and_then(char::from_u32)
+            .map(|c| c.to_string());
+    }
+    if let Some(dec) = raw.strip_prefix('#') {
+        return dec
+            .parse::<u32>()
+            .ok()
+            .and_then(char::from_u32)
+            .map(|c| c.to_string());
+    }
+    None
+}
+
+fn safe_w_attr_name(key: &[u8]) -> Option<String> {
+    let text = std::str::from_utf8(key).ok()?;
+    if text == "xml:space" || text == "r:id" {
+        return Some(text.to_owned());
+    }
+    if let Some(local) = text.strip_prefix("w:") {
+        if local
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || b == b'_' || b == b'-')
+        {
+            return Some(format!("w:{local}"));
+        }
+        return None;
+    }
+    if !text.contains(':')
+        && text
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || b == b'_' || b == b'-')
+    {
+        return Some(format!("w:{text}"));
+    }
+    None
+}
+
+fn write_sanitized_w_start(out: &mut String, local: &str, start: &BytesStart<'_>, empty: bool) {
+    out.push_str("<w:");
+    out.push_str(local);
+    for attr in start.attributes().with_checks(false).flatten() {
+        let Some(name) = safe_w_attr_name(attr.key.as_ref()) else {
+            continue;
+        };
+        let Ok(val) = attr.normalized_value(XmlVersion::Implicit1_0) else {
+            continue;
+        };
+        out.push(' ');
+        out.push_str(&name);
+        out.push_str("=\"");
+        out.push_str(&escape_xml_text(&val));
+        out.push('"');
+    }
+    if empty {
+        out.push_str("/>");
+    } else {
+        out.push('>');
+    }
+}
+
+fn sanitize_w_subtree(
+    raw: &str,
+    root_local: &str,
+    allowed_children: &[&str],
+    allowed_styles: Option<&HashSet<String>>,
+    allowed_nums: Option<&HashSet<String>>,
+) -> Option<String> {
+    let mut reader = NsReader::from_str(raw);
+    let mut out = String::new();
+    let mut depth = 0usize;
+    let mut skip_depth: Option<usize> = None;
+    let mut has_child = false;
+    let mut num_pr_mark: Option<(usize, bool, bool)> = None;
+    loop {
+        let (ns, event) = match reader.read_resolved_event() {
+            Ok(pair) => pair,
+            Err(_) => return None,
+        };
+        match event {
+            Event::Start(ref e) => {
+                depth += 1;
+                if skip_depth.is_some() {
+                    continue;
+                }
+                let local_name = e.local_name();
+                let local = std::str::from_utf8(local_name.as_ref()).ok()?;
+                if depth == 1 {
+                    if !is_word_elem(&ns, e.name()) || local != root_local {
+                        return None;
+                    }
+                    out.push_str("<w:");
+                    out.push_str(root_local);
+                    out.push('>');
+                    continue;
+                }
+                if !is_word_elem(&ns, e.name()) {
+                    skip_depth = Some(depth);
+                    continue;
+                }
+                if depth == 2 && !allowed_children.contains(&local) {
+                    skip_depth = Some(depth);
+                    continue;
+                }
+                if matches!(local, "ins" | "del" | "moveFrom" | "moveTo")
+                    || local.ends_with("Change")
+                {
+                    skip_depth = Some(depth);
+                    continue;
+                }
+                if depth == 2 && local == "numPr" {
+                    num_pr_mark = Some((out.len(), false, has_child));
+                }
+                if depth == 2 && local != "numPr" {
+                    has_child = true;
+                }
+                write_sanitized_w_start(&mut out, local, e, false);
+            }
+            Event::Empty(ref e) => {
+                if skip_depth.is_some() {
+                    continue;
+                }
+                let local_name = e.local_name();
+                let local = std::str::from_utf8(local_name.as_ref()).ok()?;
+                if depth == 0 {
+                    return None;
+                }
+                if !is_word_elem(&ns, e.name()) {
+                    continue;
+                }
+                if depth == 1 && !allowed_children.contains(&local) {
+                    continue;
+                }
+                if matches!(local, "ins" | "del" | "moveFrom" | "moveTo")
+                    || local.ends_with("Change")
+                {
+                    continue;
+                }
+                if matches!(local, "pStyle" | "rStyle" | "tblStyle")
+                    && let Some(styles) = allowed_styles
+                {
+                    let val = first_w_val_attr(e);
+                    if val.as_deref().is_none_or(|v| !styles.contains(v)) {
+                        continue;
+                    }
+                }
+                if local == "numId" {
+                    if let Some(nums) = allowed_nums {
+                        let val = first_w_val_attr(e);
+                        if val.as_deref().is_none_or(|v| !nums.contains(v)) {
+                            continue;
+                        }
+                    }
+                    if let Some((_, saw_num_id, _)) = num_pr_mark.as_mut() {
+                        *saw_num_id = true;
+                    }
+                }
+                if depth == 1 {
+                    has_child = true;
+                }
+                write_sanitized_w_start(&mut out, local, e, true);
+            }
+            Event::End(ref e) => {
+                if let Some(sd) = skip_depth {
+                    if depth == sd {
+                        skip_depth = None;
+                    }
+                    depth = depth.saturating_sub(1);
+                    continue;
+                }
+                if let Ok(local) = std::str::from_utf8(e.local_name().as_ref()) {
+                    out.push_str("</w:");
+                    out.push_str(local);
+                    out.push('>');
+                    if depth == 2
+                        && local == "numPr"
+                        && let Some((start_len, saw_num_id, prev_has_child)) = num_pr_mark.take()
+                    {
+                        if saw_num_id {
+                            has_child = true;
+                        } else {
+                            out.truncate(start_len);
+                            has_child = prev_has_child;
+                        }
+                    }
+                }
+                depth = depth.saturating_sub(1);
+                if depth == 0 {
+                    break;
+                }
+            }
+            Event::Eof => break,
+            _ => {}
+        }
+    }
+    if has_child { Some(out) } else { None }
+}
+
+fn first_w_val_attr(e: &BytesStart<'_>) -> Option<String> {
+    for attr in e.attributes().with_checks(false).flatten() {
+        let local = oxml_core::xml::local_name(attr.key.as_ref());
+        if local == b"val"
+            && let Ok(v) = attr.normalized_value(XmlVersion::Implicit1_0)
+        {
+            return Some(v.into_owned());
+        }
+    }
+    None
+}
+
+fn raw_xml_is_verbatim_safe(raw: &str) -> bool {
+    let mut reader = NsReader::from_str(raw);
+    loop {
+        let (ns, event) = match reader.read_resolved_event() {
+            Ok(pair) => pair,
+            Err(_) => return false,
+        };
+        match event {
+            Event::Start(ref e) | Event::Empty(ref e) => {
+                if is_word_elem(&ns, e.name()) {
+                    let local = e.local_name();
+                    match local.as_ref() {
+                        b"ins"
+                        | b"del"
+                        | b"moveFrom"
+                        | b"moveTo"
+                        | b"moveFromRangeStart"
+                        | b"moveFromRangeEnd"
+                        | b"moveToRangeStart"
+                        | b"moveToRangeEnd"
+                        | b"sectPr"
+                        | b"commentRangeStart"
+                        | b"commentRangeEnd"
+                        | b"commentReference"
+                        | b"bookmarkStart"
+                        | b"bookmarkEnd" => return false,
+                        other if other.ends_with(b"Change") => return false,
+                        _ => {}
+                    }
+                }
+            }
+            Event::Eof => break,
+            _ => {}
+        }
+    }
+    true
+}
+
+fn read_balanced_element_slice<'a>(
+    xml: &'a str,
+    reader: &mut NsReader<&'a [u8]>,
+    elem_start: usize,
+) -> Option<&'a str> {
+    let start_end = reader.buffer_position() as usize;
+    let open_pos = xml
+        .get(elem_start..start_end)
+        .and_then(|s| s.rfind('<'))
+        .map(|rel| elem_start + rel)
+        .unwrap_or(elem_start);
+    let mut depth = 1usize;
+    loop {
+        match reader.read_resolved_event() {
+            Ok((_, Event::Start(_))) => depth += 1,
+            Ok((_, Event::End(_))) => {
+                depth -= 1;
+                if depth == 0 {
+                    let end = reader.buffer_position() as usize;
+                    return xml.get(open_pos..end);
+                }
+            }
+            Ok((_, Event::Eof)) | Err(_) => return None,
+            _ => {}
+        }
+    }
+}
+
+const SAFE_PPR_CHILDREN: &[&str] = &[
+    "pStyle",
+    "keepNext",
+    "keepLines",
+    "pageBreakBefore",
+    "widowControl",
+    "numPr",
+    "suppressLineNumbers",
+    "pBdr",
+    "shd",
+    "tabs",
+    "suppressAutoHyphens",
+    "spacing",
+    "ind",
+    "contextualSpacing",
+    "jc",
+    "outlineLvl",
+    "bidi",
+];
+
+const SAFE_RPR_CHILDREN: &[&str] = &[
+    "rStyle",
+    "rFonts",
+    "b",
+    "bCs",
+    "i",
+    "iCs",
+    "caps",
+    "smallCaps",
+    "strike",
+    "dstrike",
+    "outline",
+    "shadow",
+    "emboss",
+    "imprint",
+    "color",
+    "spacing",
+    "w",
+    "kern",
+    "position",
+    "sz",
+    "szCs",
+    "highlight",
+    "u",
+    "shd",
+    "vertAlign",
+    "rtl",
+    "lang",
+];
+
+const SAFE_TBLPR_CHILDREN: &[&str] = &[
+    "tblStyle",
+    "tblW",
+    "jc",
+    "tblInd",
+    "tblBorders",
+    "shd",
+    "tblLayout",
+    "tblCellMar",
+    "tblLook",
+];
+
+const SAFE_TRPR_CHILDREN: &[&str] = &["cantSplit", "trHeight", "tblHeader", "jc"];
+
+const SAFE_TCPR_CHILDREN: &[&str] = &[
+    "tcW",
+    "gridSpan",
+    "vMerge",
+    "tcBorders",
+    "shd",
+    "tcMar",
+    "textDirection",
+    "vAlign",
+];
+
+fn extract_fallback_paragraph(
+    raw: &str,
+    is_strict: bool,
+    allowed_styles: Option<&HashSet<String>>,
+    allowed_nums: Option<&HashSet<String>>,
+) -> FallbackPara {
+    let mut reader = NsReader::from_str(raw);
+    let mut depth = 0usize;
+    let mut skip_depth: Option<usize> = None;
+    let mut ppr_xml: Option<String> = None;
+    let mut current_rpr: Option<String> = None;
+    let mut run_depth: Option<usize> = None;
+    let mut in_text = false;
+    let mut current_text = String::new();
+    let mut runs: Vec<FallbackRun> = Vec::new();
+
+    loop {
+        let elem_start = reader.buffer_position() as usize;
+        enum ParaStep {
+            Continue,
+            Break,
+            ReadPpr,
+            ReadRpr,
+        }
+        let step = {
+            let (ns, event) = match reader.read_resolved_event() {
+                Ok(pair) => pair,
+                Err(_) => break,
+            };
+            match event {
+                Event::Start(ref e) => {
+                    depth += 1;
+                    if skip_depth.is_some() {
+                        ParaStep::Continue
+                    } else if is_mc_elem(&ns, e.name()) && e.local_name().as_ref() == b"Fallback" {
+                        skip_depth = Some(depth);
+                        ParaStep::Continue
+                    } else if is_word_elem(&ns, e.name()) {
+                        match e.local_name().as_ref() {
+                            b"del" | b"moveFrom" => {
+                                skip_depth = Some(depth);
+                                ParaStep::Continue
+                            }
+                            b"pPr" if depth == 2 => ParaStep::ReadPpr,
+                            b"r" => {
+                                run_depth = Some(depth);
+                                current_rpr = None;
+                                ParaStep::Continue
+                            }
+                            b"rPr" if run_depth.is_some_and(|rd| depth == rd + 1) => {
+                                ParaStep::ReadRpr
+                            }
+                            b"t" => {
+                                in_text = true;
+                                current_text.clear();
+                                ParaStep::Continue
+                            }
+                            _ => ParaStep::Continue,
+                        }
+                    } else {
+                        ParaStep::Continue
+                    }
+                }
+                Event::Empty(ref e) => {
+                    if skip_depth.is_none()
+                        && is_word_elem(&ns, e.name())
+                        && e.local_name().as_ref() == b"pPr"
+                        && depth == 1
+                    {
+                        ppr_xml = None;
+                    }
+                    ParaStep::Continue
+                }
+                Event::Text(ref t) if in_text && skip_depth.is_none() => {
+                    if let Ok(decoded) = t.decode() {
+                        current_text.push_str(&decoded);
+                    }
+                    ParaStep::Continue
+                }
+                Event::CData(ref c) if in_text && skip_depth.is_none() => {
+                    if let Ok(decoded) = c.decode() {
+                        current_text.push_str(&decoded);
+                    }
+                    ParaStep::Continue
+                }
+                Event::GeneralRef(ref g) if in_text && skip_depth.is_none() => {
+                    if let Ok(name) = g.decode()
+                        && let Some(resolved) = resolve_general_ref(&name)
+                    {
+                        current_text.push_str(&resolved);
+                    }
+                    ParaStep::Continue
+                }
+                Event::End(ref e) => {
+                    if let Some(sd) = skip_depth {
+                        if depth == sd {
+                            skip_depth = None;
+                        }
+                        depth = depth.saturating_sub(1);
+                        ParaStep::Continue
+                    } else {
+                        if is_word_elem(&ns, e.name()) && e.local_name().as_ref() == b"t" && in_text
+                        {
+                            in_text = false;
+                            if !current_text.is_empty() {
+                                if let Some(last) = runs.last_mut()
+                                    && last.rpr_xml == current_rpr
+                                {
+                                    last.text.push_str(&current_text);
+                                } else {
+                                    runs.push(FallbackRun {
+                                        rpr_xml: current_rpr.clone(),
+                                        text: std::mem::take(&mut current_text),
+                                    });
+                                }
+                            }
+                            current_text.clear();
+                        }
+                        if run_depth == Some(depth) {
+                            run_depth = None;
+                            current_rpr = None;
+                        }
+                        depth = depth.saturating_sub(1);
+                        ParaStep::Continue
+                    }
+                }
+                Event::Eof => ParaStep::Break,
+                _ => ParaStep::Continue,
+            }
+        };
+        match step {
+            ParaStep::Continue => {}
+            ParaStep::Break => break,
+            ParaStep::ReadPpr => {
+                if let Some(slice) = read_balanced_element_slice(raw, &mut reader, elem_start) {
+                    ppr_xml = sanitize_w_subtree(
+                        slice,
+                        "pPr",
+                        SAFE_PPR_CHILDREN,
+                        allowed_styles,
+                        allowed_nums,
+                    );
+                }
+                depth -= 1;
+            }
+            ParaStep::ReadRpr => {
+                if let Some(slice) = read_balanced_element_slice(raw, &mut reader, elem_start) {
+                    current_rpr =
+                        sanitize_w_subtree(slice, "rPr", SAFE_RPR_CHILDREN, allowed_styles, None);
+                }
+                depth -= 1;
+            }
+        }
+    }
+
+    let plain_text: String = runs.iter().map(|r| r.text.as_str()).collect();
+    let raw_safe_xml = if !is_strict && raw_xml_is_verbatim_safe(raw) {
+        Some(raw.to_owned())
+    } else {
+        None
+    };
+    FallbackPara {
+        raw_safe_xml,
+        ppr_xml,
+        runs,
+        plain_text,
+    }
+}
+
+fn extract_cell_paragraphs(
+    raw_tc: &str,
+    is_strict: bool,
+    allowed_styles: Option<&HashSet<String>>,
+    allowed_nums: Option<&HashSet<String>>,
+) -> FallbackCell {
+    let mut reader = NsReader::from_str(raw_tc);
+    let mut depth = 0usize;
+    let mut skip_depth: Option<usize> = None;
+    let mut tc_pr_xml: Option<String> = None;
+    let mut grid_span = 1usize;
+    let mut paragraphs = Vec::new();
+
+    loop {
+        let elem_start = reader.buffer_position() as usize;
+        enum CellStep {
+            Continue,
+            Break,
+            ReadTcPr,
+            ReadPara,
+        }
+        let step = {
+            let (ns, event) = match reader.read_resolved_event() {
+                Ok(pair) => pair,
+                Err(_) => break,
+            };
+            match event {
+                Event::Start(ref e) => {
+                    depth += 1;
+                    if skip_depth.is_some() {
+                        CellStep::Continue
+                    } else if is_mc_elem(&ns, e.name()) && e.local_name().as_ref() == b"Fallback" {
+                        skip_depth = Some(depth);
+                        CellStep::Continue
+                    } else if is_word_elem(&ns, e.name()) {
+                        match e.local_name().as_ref() {
+                            b"del" | b"moveFrom" => {
+                                skip_depth = Some(depth);
+                                CellStep::Continue
+                            }
+                            b"tcPr" if depth == 2 => CellStep::ReadTcPr,
+                            b"p" => CellStep::ReadPara,
+                            _ => CellStep::Continue,
+                        }
+                    } else {
+                        CellStep::Continue
+                    }
+                }
+                Event::End(_) => {
+                    if let Some(sd) = skip_depth
+                        && depth == sd
+                    {
+                        skip_depth = None;
+                    }
+                    depth = depth.saturating_sub(1);
+                    CellStep::Continue
+                }
+                Event::Eof => CellStep::Break,
+                _ => CellStep::Continue,
+            }
+        };
+        match step {
+            CellStep::Continue => {}
+            CellStep::Break => break,
+            CellStep::ReadTcPr => {
+                if let Some(slice) = read_balanced_element_slice(raw_tc, &mut reader, elem_start) {
+                    grid_span = parse_grid_span(slice).unwrap_or(1).max(1);
+                    tc_pr_xml =
+                        sanitize_w_subtree(slice, "tcPr", SAFE_TCPR_CHILDREN, allowed_styles, None);
+                }
+                depth -= 1;
+            }
+            CellStep::ReadPara => {
+                if let Some(slice) = read_balanced_element_slice(raw_tc, &mut reader, elem_start) {
+                    paragraphs.push(extract_fallback_paragraph(
+                        slice,
+                        is_strict,
+                        allowed_styles,
+                        allowed_nums,
+                    ));
+                }
+                depth -= 1;
+            }
+        }
+    }
+
+    FallbackCell {
+        tc_pr_xml,
+        grid_span,
+        paragraphs,
+    }
+}
+
+fn parse_grid_span(raw_tc_pr: &str) -> Option<usize> {
+    let mut reader = NsReader::from_str(raw_tc_pr);
+    loop {
+        let (ns, event) = reader.read_resolved_event().ok()?;
+        match event {
+            Event::Start(ref e) | Event::Empty(ref e)
+                if is_word_elem(&ns, e.name()) && e.local_name().as_ref() == b"gridSpan" =>
+            {
+                return first_w_val_attr(e)?.trim().parse::<usize>().ok();
+            }
+            Event::Eof => return None,
+            _ => {}
+        }
+    }
+}
+
+fn extract_fallback_row(
+    raw_tr: &str,
+    is_strict: bool,
+    allowed_styles: Option<&HashSet<String>>,
+    allowed_nums: Option<&HashSet<String>>,
+) -> FallbackRow {
+    let mut reader = NsReader::from_str(raw_tr);
+    let mut depth = 0usize;
+    let mut skip_depth: Option<usize> = None;
+    let mut tr_pr_xml: Option<String> = None;
+    let mut cells = Vec::new();
+
+    loop {
+        let elem_start = reader.buffer_position() as usize;
+        enum RowStep {
+            Continue,
+            Break,
+            ReadTrPr,
+            ReadTc,
+        }
+        let step = {
+            let (ns, event) = match reader.read_resolved_event() {
+                Ok(pair) => pair,
+                Err(_) => break,
+            };
+            match event {
+                Event::Start(ref e) => {
+                    depth += 1;
+                    if skip_depth.is_some() {
+                        RowStep::Continue
+                    } else if is_mc_elem(&ns, e.name()) && e.local_name().as_ref() == b"Fallback" {
+                        skip_depth = Some(depth);
+                        RowStep::Continue
+                    } else if is_word_elem(&ns, e.name()) {
+                        match e.local_name().as_ref() {
+                            b"del" | b"moveFrom" => {
+                                skip_depth = Some(depth);
+                                RowStep::Continue
+                            }
+                            b"trPr" if depth == 2 => RowStep::ReadTrPr,
+                            b"tc" => RowStep::ReadTc,
+                            _ => RowStep::Continue,
+                        }
+                    } else {
+                        RowStep::Continue
+                    }
+                }
+                Event::End(_) => {
+                    if let Some(sd) = skip_depth
+                        && depth == sd
+                    {
+                        skip_depth = None;
+                    }
+                    depth = depth.saturating_sub(1);
+                    RowStep::Continue
+                }
+                Event::Eof => RowStep::Break,
+                _ => RowStep::Continue,
+            }
+        };
+        match step {
+            RowStep::Continue => {}
+            RowStep::Break => break,
+            RowStep::ReadTrPr => {
+                if let Some(slice) = read_balanced_element_slice(raw_tr, &mut reader, elem_start) {
+                    tr_pr_xml = sanitize_w_subtree(slice, "trPr", SAFE_TRPR_CHILDREN, None, None);
+                }
+                depth -= 1;
+            }
+            RowStep::ReadTc => {
+                if let Some(slice) = read_balanced_element_slice(raw_tr, &mut reader, elem_start) {
+                    cells.push(extract_cell_paragraphs(
+                        slice,
+                        is_strict,
+                        allowed_styles,
+                        allowed_nums,
+                    ));
+                }
+                depth -= 1;
+            }
+        }
+    }
+
+    let plain_text = cells
+        .iter()
+        .flat_map(|c| c.paragraphs.iter().map(|p| p.plain_text.as_str()))
+        .collect::<Vec<_>>()
+        .join("\t");
+    FallbackRow {
+        tr_pr_xml,
+        cells,
+        plain_text,
+    }
+}
+
+fn extract_fallback_table(
+    raw_tbl: &str,
+    is_strict: bool,
+    allowed_styles: Option<&HashSet<String>>,
+    allowed_nums: Option<&HashSet<String>>,
+) -> FallbackTable {
+    let mut reader = NsReader::from_str(raw_tbl);
+    let mut depth = 0usize;
+    let mut skip_depth: Option<usize> = None;
+    let mut tbl_pr_xml: Option<String> = None;
+    let mut tbl_grid_xml: Option<String> = None;
+    let mut rows = Vec::new();
+
+    loop {
+        let elem_start = reader.buffer_position() as usize;
+        enum TblStep {
+            Continue,
+            Break,
+            ReadTblPr,
+            ReadTblGrid,
+            ReadTr,
+        }
+        let step = {
+            let (ns, event) = match reader.read_resolved_event() {
+                Ok(pair) => pair,
+                Err(_) => break,
+            };
+            match event {
+                Event::Start(ref e) => {
+                    depth += 1;
+                    if skip_depth.is_some() {
+                        TblStep::Continue
+                    } else if is_mc_elem(&ns, e.name()) && e.local_name().as_ref() == b"Fallback" {
+                        skip_depth = Some(depth);
+                        TblStep::Continue
+                    } else if is_word_elem(&ns, e.name()) {
+                        match e.local_name().as_ref() {
+                            b"del" | b"moveFrom" => {
+                                skip_depth = Some(depth);
+                                TblStep::Continue
+                            }
+                            b"tblPr" if depth == 2 => TblStep::ReadTblPr,
+                            b"tblGrid" if depth == 2 => TblStep::ReadTblGrid,
+                            b"tr" => TblStep::ReadTr,
+                            _ => TblStep::Continue,
+                        }
+                    } else {
+                        TblStep::Continue
+                    }
+                }
+                Event::End(_) => {
+                    if let Some(sd) = skip_depth
+                        && depth == sd
+                    {
+                        skip_depth = None;
+                    }
+                    depth = depth.saturating_sub(1);
+                    TblStep::Continue
+                }
+                Event::Eof => TblStep::Break,
+                _ => TblStep::Continue,
+            }
+        };
+        match step {
+            TblStep::Continue => {}
+            TblStep::Break => break,
+            TblStep::ReadTblPr => {
+                if let Some(slice) = read_balanced_element_slice(raw_tbl, &mut reader, elem_start) {
+                    tbl_pr_xml = sanitize_w_subtree(
+                        slice,
+                        "tblPr",
+                        SAFE_TBLPR_CHILDREN,
+                        allowed_styles,
+                        None,
+                    );
+                }
+                depth -= 1;
+            }
+            TblStep::ReadTblGrid => {
+                if let Some(slice) = read_balanced_element_slice(raw_tbl, &mut reader, elem_start) {
+                    tbl_grid_xml = sanitize_w_subtree(slice, "tblGrid", &["gridCol"], None, None);
+                }
+                depth -= 1;
+            }
+            TblStep::ReadTr => {
+                if let Some(slice) = read_balanced_element_slice(raw_tbl, &mut reader, elem_start) {
+                    rows.push(extract_fallback_row(
+                        slice,
+                        is_strict,
+                        allowed_styles,
+                        allowed_nums,
+                    ));
+                }
+                depth -= 1;
+            }
+        }
+    }
+
+    let plain_text = rows
+        .iter()
+        .map(|r| r.plain_text.as_str())
+        .collect::<Vec<_>>()
+        .join("\n");
+    let raw_safe_xml = if !is_strict && raw_xml_is_verbatim_safe(raw_tbl) {
+        Some(raw_tbl.to_owned())
+    } else {
+        None
+    };
+    FallbackTable {
+        raw_safe_xml,
+        tbl_pr_xml,
+        tbl_grid_xml,
+        rows,
+        plain_text,
+    }
+}
+
+fn extract_fallback_body(
+    xml: &str,
+    allowed_styles: Option<&HashSet<String>>,
+    allowed_nums: Option<&HashSet<String>>,
+) -> Result<FallbackBody> {
+    let mut reader = NsReader::from_str(xml);
+    let mut is_strict = false;
+    let mut doc_open_tag = String::from(
+        "<w:document xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\" xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\">",
+    );
+    let mut sect_pr_xml: Option<String> = None;
+    let mut blocks = Vec::new();
+    let mut in_body = false;
+    let mut body_depth = 0usize;
+    let mut skip_depth: Option<usize> = None;
+
+    loop {
+        let elem_start = reader.buffer_position() as usize;
+        enum BodyStep {
+            Continue,
+            Break,
+            CaptureDocTag,
+            ReadPara,
+            ReadTbl,
+            ReadSectPr,
+        }
+        let step = {
+            let (ns, event) = reader
+                .read_resolved_event()
+                .map_err(|e| Error::Other(format!("invalid XML in document comparison: {e}")))?;
+            match event {
+                Event::Start(ref e) => {
+                    let local = e.local_name();
+                    if !in_body {
+                        if local.as_ref() == b"document" && is_word_ns(&ns) {
+                            is_strict = matches!(
+                                ns,
+                                ResolveResult::Bound(Namespace(b)) if b == STRICT_W_NS
+                            );
+                            if !is_strict {
+                                BodyStep::CaptureDocTag
+                            } else {
+                                BodyStep::Continue
+                            }
+                        } else if local.as_ref() == b"body" && is_word_ns(&ns) {
+                            in_body = true;
+                            body_depth = 1;
+                            BodyStep::Continue
+                        } else {
+                            BodyStep::Continue
+                        }
+                    } else {
+                        body_depth += 1;
+                        if skip_depth.is_some() {
+                            BodyStep::Continue
+                        } else if is_mc_ns(&ns) && local.as_ref() == b"Fallback" {
+                            skip_depth = Some(body_depth);
+                            BodyStep::Continue
+                        } else if is_word_ns(&ns) {
+                            match local.as_ref() {
+                                b"del" | b"moveFrom" => {
+                                    skip_depth = Some(body_depth);
+                                    BodyStep::Continue
+                                }
+                                b"p" => BodyStep::ReadPara,
+                                b"tbl" => BodyStep::ReadTbl,
+                                b"sectPr" if body_depth == 2 => BodyStep::ReadSectPr,
+                                _ => BodyStep::Continue,
+                            }
+                        } else {
+                            BodyStep::Continue
+                        }
+                    }
+                }
+                Event::End(_) if in_body => {
+                    if let Some(sd) = skip_depth
+                        && body_depth == sd
+                    {
+                        skip_depth = None;
+                    }
+                    body_depth = body_depth.saturating_sub(1);
+                    if body_depth == 0 {
+                        BodyStep::Break
+                    } else {
+                        BodyStep::Continue
+                    }
+                }
+                Event::Eof => BodyStep::Break,
+                _ => BodyStep::Continue,
+            }
+        };
+        match step {
+            BodyStep::Continue => {}
+            BodyStep::Break => break,
+            BodyStep::CaptureDocTag => {
+                let end = reader.buffer_position() as usize;
+                if let Some(tag_slice) = xml.get(elem_start..end)
+                    && let Some(open_idx) = tag_slice.rfind('<')
+                {
+                    doc_open_tag = tag_slice[open_idx..].to_owned();
+                }
+            }
+            BodyStep::ReadPara => {
+                if let Some(slice) = read_balanced_element_slice(xml, &mut reader, elem_start) {
+                    blocks.push(FallbackBlock::Paragraph(extract_fallback_paragraph(
+                        slice,
+                        is_strict,
+                        allowed_styles,
+                        allowed_nums,
+                    )));
+                }
+                body_depth -= 1;
+            }
+            BodyStep::ReadTbl => {
+                if let Some(slice) = read_balanced_element_slice(xml, &mut reader, elem_start) {
+                    blocks.push(FallbackBlock::Table(extract_fallback_table(
+                        slice,
+                        is_strict,
+                        allowed_styles,
+                        allowed_nums,
+                    )));
+                }
+                body_depth -= 1;
+            }
+            BodyStep::ReadSectPr => {
+                if let Some(slice) = read_balanced_element_slice(xml, &mut reader, elem_start)
+                    && !is_strict
+                {
+                    sect_pr_xml = sanitize_w_subtree(
+                        slice,
+                        "sectPr",
+                        &[
+                            "headerReference",
+                            "footerReference",
+                            "pgSz",
+                            "pgMar",
+                            "cols",
+                            "docGrid",
+                            "type",
+                            "pgNumType",
+                            "titlePg",
+                        ],
+                        None,
+                        None,
+                    );
+                }
+                body_depth -= 1;
+            }
+        }
+    }
+
+    Ok(FallbackBody {
+        is_strict,
+        doc_open_tag,
+        sect_pr_xml,
+        blocks,
+    })
+}
+
+fn lcs_diff<T: Eq>(left: &[T], right: &[T]) -> Vec<DiffOp> {
+    let mut prefix = 0usize;
+    while prefix < left.len() && prefix < right.len() && left[prefix] == right[prefix] {
+        prefix += 1;
+    }
+    let mut suffix = 0usize;
+    while suffix + prefix < left.len()
+        && suffix + prefix < right.len()
+        && left[left.len() - 1 - suffix] == right[right.len() - 1 - suffix]
+    {
+        suffix += 1;
+    }
+
+    let mut ops = Vec::with_capacity(left.len().max(right.len()));
+    for i in 0..prefix {
+        ops.push(DiffOp::Equal(i, i));
+    }
+
+    let l_mid = &left[prefix..left.len() - suffix];
+    let r_mid = &right[prefix..right.len() - suffix];
+
+    if l_mid.is_empty() {
+        for j in 0..r_mid.len() {
+            ops.push(DiffOp::Insert(prefix + j));
+        }
+    } else if r_mid.is_empty() {
+        for i in 0..l_mid.len() {
+            ops.push(DiffOp::Delete(prefix + i));
+        }
+    } else if l_mid.len().saturating_mul(r_mid.len()) <= 2_000_000 {
+        let m = l_mid.len();
+        let n = r_mid.len();
+        let stride = n + 1;
+        let mut dp = vec![0u32; (m + 1) * stride];
+        for i in (0..m).rev() {
+            for j in (0..n).rev() {
+                dp[i * stride + j] = if l_mid[i] == r_mid[j] {
+                    dp[(i + 1) * stride + (j + 1)] + 1
+                } else {
+                    dp[(i + 1) * stride + j].max(dp[i * stride + (j + 1)])
+                };
+            }
+        }
+        let (mut i, mut j) = (0usize, 0usize);
+        while i < m && j < n {
+            if l_mid[i] == r_mid[j] {
+                ops.push(DiffOp::Equal(prefix + i, prefix + j));
+                i += 1;
+                j += 1;
+            } else if dp[(i + 1) * stride + j] >= dp[i * stride + (j + 1)] {
+                ops.push(DiffOp::Delete(prefix + i));
+                i += 1;
+            } else {
+                ops.push(DiffOp::Insert(prefix + j));
+                j += 1;
+            }
+        }
+        while i < m {
+            ops.push(DiffOp::Delete(prefix + i));
+            i += 1;
+        }
+        while j < n {
+            ops.push(DiffOp::Insert(prefix + j));
+            j += 1;
+        }
+    } else {
+        for i in 0..l_mid.len() {
+            ops.push(DiffOp::Delete(prefix + i));
+        }
+        for j in 0..r_mid.len() {
+            ops.push(DiffOp::Insert(prefix + j));
+        }
+    }
+
+    let l_suf_start = left.len() - suffix;
+    let r_suf_start = right.len() - suffix;
+    for k in 0..suffix {
+        ops.push(DiffOp::Equal(l_suf_start + k, r_suf_start + k));
+    }
+    ops
+}
+
+fn word_jaccard(a: &str, b: &str) -> f64 {
+    let wa: HashSet<&str> = a.split_whitespace().collect();
+    let wb: HashSet<&str> = b.split_whitespace().collect();
+    if wa.is_empty() && wb.is_empty() {
+        return 1.0;
+    }
+    let inter = wa.intersection(&wb).count();
+    let union = wa.len() + wb.len() - inter;
+    if union == 0 {
+        0.0
+    } else {
+        inter as f64 / union as f64
+    }
+}
+
+fn tokenize_runs(
+    runs: &[FallbackRun],
+    granularity: ComparisonGranularity,
+) -> Vec<(Option<String>, String)> {
+    let mut tokens = Vec::new();
+    for run in runs {
+        if run.text.is_empty() {
+            continue;
+        }
+        match granularity {
+            ComparisonGranularity::Run => {
+                tokens.push((run.rpr_xml.clone(), run.text.clone()));
+            }
+            ComparisonGranularity::Character => {
+                for ch in run.text.chars() {
+                    tokens.push((run.rpr_xml.clone(), ch.to_string()));
+                }
+            }
+            ComparisonGranularity::Word => {
+                let mut cur = String::new();
+                let mut mode = 0u8; // 1 = word, 2 = ws
+                for ch in run.text.chars() {
+                    let ch_mode = if ch.is_alphanumeric() || ch == '_' {
+                        1
+                    } else if ch.is_whitespace() {
+                        2
+                    } else {
+                        3
+                    };
+                    if ch_mode == 3 {
+                        if !cur.is_empty() {
+                            tokens.push((run.rpr_xml.clone(), std::mem::take(&mut cur)));
+                            mode = 0;
+                        }
+                        tokens.push((run.rpr_xml.clone(), ch.to_string()));
+                    } else if ch_mode == mode {
+                        cur.push(ch);
+                    } else {
+                        if !cur.is_empty() {
+                            tokens.push((run.rpr_xml.clone(), std::mem::take(&mut cur)));
+                        }
+                        cur.push(ch);
+                        mode = ch_mode;
+                    }
+                }
+                if !cur.is_empty() {
+                    tokens.push((run.rpr_xml.clone(), cur));
+                }
+            }
+        }
+    }
+    tokens
+}
+
+fn alloc_rev_id(next_id: &mut i32) -> i32 {
+    let id = *next_id;
+    *next_id = next_id.saturating_add(1);
+    id
+}
+
+fn push_run_xml(out: &mut String, rpr_xml: Option<&str>, text: &str, deleted: bool) {
+    out.push_str("<w:r>");
+    if let Some(rpr) = rpr_xml {
+        out.push_str(rpr);
+    }
+    if deleted {
+        out.push_str("<w:delText xml:space=\"preserve\">");
+        out.push_str(&escape_xml_text(text));
+        out.push_str("</w:delText>");
+    } else {
+        out.push_str("<w:t xml:space=\"preserve\">");
+        out.push_str(&escape_xml_text(text));
+        out.push_str("</w:t>");
+    }
+    out.push_str("</w:r>");
+}
+
+fn emit_unchanged_paragraph(out: &mut String, para: &FallbackPara) {
+    if let Some(raw) = &para.raw_safe_xml {
+        out.push_str(raw);
+        return;
+    }
+    out.push_str("<w:p>");
+    if let Some(ppr) = &para.ppr_xml {
+        out.push_str(ppr);
+    }
+    for run in &para.runs {
+        push_run_xml(out, run.rpr_xml.as_deref(), &run.text, false);
+    }
+    out.push_str("</w:p>");
+}
+
+fn emit_whole_paragraph_rev(
+    out: &mut String,
+    para: &FallbackPara,
+    inserted: bool,
+    author_esc: &str,
+    timestamp_esc: &str,
+    next_id: &mut i32,
+) {
+    let tag = if inserted { "ins" } else { "del" };
+    out.push_str("<w:p>");
+    if let Some(ppr) = &para.ppr_xml {
+        out.push_str(ppr);
+    }
+    if !para.runs.is_empty() {
+        let id = alloc_rev_id(next_id);
+        out.push_str(&format!(
+            "<w:{tag} w:id=\"{id}\" w:author=\"{author_esc}\" w:date=\"{timestamp_esc}\">"
+        ));
+        for run in &para.runs {
+            push_run_xml(out, run.rpr_xml.as_deref(), &run.text, !inserted);
+        }
+        out.push_str(&format!("</w:{tag}>"));
+    }
+    out.push_str("</w:p>");
+}
+
+fn emit_diffed_paragraph(
+    out: &mut String,
+    base: &FallbackPara,
+    next: &FallbackPara,
+    granularity: ComparisonGranularity,
+    author_esc: &str,
+    timestamp_esc: &str,
+    next_id: &mut i32,
+) {
+    if base.plain_text == next.plain_text {
+        emit_unchanged_paragraph(out, base);
+        return;
+    }
+    let left_tokens = tokenize_runs(&base.runs, granularity);
+    let right_tokens = tokenize_runs(&next.runs, granularity);
+    let left_texts: Vec<&str> = left_tokens.iter().map(|(_, t)| t.as_str()).collect();
+    let right_texts: Vec<&str> = right_tokens.iter().map(|(_, t)| t.as_str()).collect();
+    let ops = lcs_diff(&left_texts, &right_texts);
+
+    // Coalesce consecutive ops of the same kind (0=equal, 1=del, 2=ins) with same rPr.
+    let mut segments: Vec<(u8, Option<String>, String)> = Vec::new();
+    for op in ops {
+        let (kind, rpr, txt) = match op {
+            DiffOp::Equal(_, j) => (0u8, right_tokens[j].0.as_ref(), right_tokens[j].1.as_str()),
+            DiffOp::Delete(i) => (1u8, left_tokens[i].0.as_ref(), left_tokens[i].1.as_str()),
+            DiffOp::Insert(j) => (2u8, right_tokens[j].0.as_ref(), right_tokens[j].1.as_str()),
+        };
+        if let Some(last) = segments.last_mut()
+            && last.0 == kind
+            && last.1.as_deref() == rpr.map(String::as_str)
+        {
+            last.2.push_str(txt);
+        } else {
+            segments.push((kind, rpr.cloned(), txt.to_owned()));
+        }
+    }
+
+    out.push_str("<w:p>");
+    let ppr = next.ppr_xml.as_deref().or(base.ppr_xml.as_deref());
+    if let Some(ppr) = ppr {
+        out.push_str(ppr);
+    }
+    let mut idx = 0usize;
+    while idx < segments.len() {
+        let kind = segments[idx].0;
+        if kind == 0 {
+            push_run_xml(out, segments[idx].1.as_deref(), &segments[idx].2, false);
+            idx += 1;
+            continue;
+        }
+        let tag = if kind == 2 { "ins" } else { "del" };
+        let id = alloc_rev_id(next_id);
+        out.push_str(&format!(
+            "<w:{tag} w:id=\"{id}\" w:author=\"{author_esc}\" w:date=\"{timestamp_esc}\">"
+        ));
+        while idx < segments.len() && segments[idx].0 == kind {
+            push_run_xml(out, segments[idx].1.as_deref(), &segments[idx].2, kind == 1);
+            idx += 1;
+        }
+        out.push_str(&format!("</w:{tag}>"));
+    }
+    out.push_str("</w:p>");
+}
+
+fn push_trpr_with_rev(
+    out: &mut String,
+    tr_pr: Option<&str>,
+    tag: Option<&str>,
+    author_esc: &str,
+    timestamp_esc: &str,
+    next_id: &mut i32,
+) {
+    let rev = tag.map(|t| {
+        let id = alloc_rev_id(next_id);
+        format!("<w:{t} w:id=\"{id}\" w:author=\"{author_esc}\" w:date=\"{timestamp_esc}\"/>")
+    });
+    match (tr_pr, rev) {
+        (Some(pr), Some(rv)) => {
+            if let Some(prefix) = pr.strip_suffix("</w:trPr>") {
+                out.push_str(prefix);
+                out.push_str(&rv);
+                out.push_str("</w:trPr>");
+            } else {
+                out.push_str("<w:trPr>");
+                out.push_str(&rv);
+                out.push_str("</w:trPr>");
+            }
+        }
+        (Some(pr), None) => out.push_str(pr),
+        (None, Some(rv)) => {
+            out.push_str("<w:trPr>");
+            out.push_str(&rv);
+            out.push_str("</w:trPr>");
+        }
+        (None, None) => {}
+    }
+}
+
+fn emit_whole_row_rev(
+    out: &mut String,
+    row: &FallbackRow,
+    inserted: bool,
+    author_esc: &str,
+    timestamp_esc: &str,
+    next_id: &mut i32,
+) {
+    let tag = if inserted { "ins" } else { "del" };
+    out.push_str("<w:tr>");
+    push_trpr_with_rev(
+        out,
+        row.tr_pr_xml.as_deref(),
+        Some(tag),
+        author_esc,
+        timestamp_esc,
+        next_id,
+    );
+    if row.cells.is_empty() {
+        out.push_str("<w:tc><w:p/></w:tc>");
+    } else {
+        for cell in &row.cells {
+            out.push_str("<w:tc>");
+            if let Some(tc_pr) = &cell.tc_pr_xml {
+                out.push_str(tc_pr);
+            }
+            if cell.paragraphs.is_empty() {
+                out.push_str("<w:p/>");
+            } else {
+                for p in &cell.paragraphs {
+                    emit_whole_paragraph_rev(out, p, inserted, author_esc, timestamp_esc, next_id);
+                }
+            }
+            out.push_str("</w:tc>");
+        }
+    }
+    out.push_str("</w:tr>");
+}
+
+fn emit_diffed_paragraph_slice(
+    out: &mut String,
+    left: &[FallbackPara],
+    right: &[FallbackPara],
+    granularity: ComparisonGranularity,
+    author_esc: &str,
+    timestamp_esc: &str,
+    next_id: &mut i32,
+) {
+    let l_keys: Vec<&str> = left.iter().map(|p| p.plain_text.as_str()).collect();
+    let r_keys: Vec<&str> = right.iter().map(|p| p.plain_text.as_str()).collect();
+    let ops = lcs_diff(&l_keys, &r_keys);
+    let mut i = 0usize;
+    while i < ops.len() {
+        if let DiffOp::Equal(li, _) = ops[i] {
+            emit_unchanged_paragraph(out, &left[li]);
+            i += 1;
+            continue;
+        }
+        let mut dels = Vec::new();
+        let mut inss = Vec::new();
+        while i < ops.len() && !matches!(ops[i], DiffOp::Equal(_, _)) {
+            match ops[i] {
+                DiffOp::Delete(li) => dels.push(li),
+                DiffOp::Insert(ri) => inss.push(ri),
+                DiffOp::Equal(_, _) => {}
+            }
+            i += 1;
+        }
+        let pairs = dels.len().min(inss.len());
+        for k in 0..pairs {
+            let lp = &left[dels[k]];
+            let rp = &right[inss[k]];
+            if pairs == 1 || word_jaccard(&lp.plain_text, &rp.plain_text) >= 0.25 {
+                emit_diffed_paragraph(out, lp, rp, granularity, author_esc, timestamp_esc, next_id);
+            } else {
+                emit_whole_paragraph_rev(out, lp, false, author_esc, timestamp_esc, next_id);
+                emit_whole_paragraph_rev(out, rp, true, author_esc, timestamp_esc, next_id);
+            }
+        }
+        for &li in &dels[pairs..] {
+            emit_whole_paragraph_rev(out, &left[li], false, author_esc, timestamp_esc, next_id);
+        }
+        for &ri in &inss[pairs..] {
+            emit_whole_paragraph_rev(out, &right[ri], true, author_esc, timestamp_esc, next_id);
+        }
+    }
+}
+
+fn ensure_tbl_grid(existing: Option<&str>, rows: &[&FallbackRow]) -> String {
+    let max_cols = rows
+        .iter()
+        .map(|r| r.cells.iter().map(|c| c.grid_span.max(1)).sum::<usize>())
+        .max()
+        .unwrap_or(1)
+        .max(1);
+    if let Some(grid) = existing
+        && grid.matches("<w:gridCol").count() >= max_cols
+    {
+        return grid.to_owned();
+    }
+    let col_w = (9360 / max_cols).max(720);
+    let mut out = String::from("<w:tblGrid>");
+    for _ in 0..max_cols {
+        out.push_str(&format!("<w:gridCol w:w=\"{col_w}\"/>"));
+    }
+    out.push_str("</w:tblGrid>");
+    out
+}
+
+fn emit_whole_table_rev(
+    out: &mut String,
+    table: &FallbackTable,
+    inserted: bool,
+    author_esc: &str,
+    timestamp_esc: &str,
+    next_id: &mut i32,
+) {
+    if table.rows.is_empty() {
+        return;
+    }
+    let row_refs: Vec<&FallbackRow> = table.rows.iter().collect();
+    out.push_str("<w:tbl>");
+    if let Some(pr) = &table.tbl_pr_xml {
+        out.push_str(pr);
+    } else {
+        out.push_str("<w:tblPr/>");
+    }
+    out.push_str(&ensure_tbl_grid(table.tbl_grid_xml.as_deref(), &row_refs));
+    for row in &table.rows {
+        emit_whole_row_rev(out, row, inserted, author_esc, timestamp_esc, next_id);
+    }
+    out.push_str("</w:tbl>");
+}
+
+fn emit_diffed_table(
+    out: &mut String,
+    base: &FallbackTable,
+    next: &FallbackTable,
+    granularity: ComparisonGranularity,
+    author_esc: &str,
+    timestamp_esc: &str,
+    next_id: &mut i32,
+) {
+    if base.plain_text == next.plain_text
+        && let Some(raw) = &base.raw_safe_xml
+    {
+        out.push_str(raw);
+        return;
+    }
+    let all_rows: Vec<&FallbackRow> = base.rows.iter().chain(next.rows.iter()).collect();
+    if all_rows.is_empty() {
+        return;
+    }
+    out.push_str("<w:tbl>");
+    if let Some(pr) = base.tbl_pr_xml.as_deref().or(next.tbl_pr_xml.as_deref()) {
+        out.push_str(pr);
+    } else {
+        out.push_str("<w:tblPr/>");
+    }
+    out.push_str(&ensure_tbl_grid(
+        base.tbl_grid_xml
+            .as_deref()
+            .or(next.tbl_grid_xml.as_deref()),
+        &all_rows,
+    ));
+
+    let l_keys: Vec<&str> = base.rows.iter().map(|r| r.plain_text.as_str()).collect();
+    let r_keys: Vec<&str> = next.rows.iter().map(|r| r.plain_text.as_str()).collect();
+    let ops = lcs_diff(&l_keys, &r_keys);
+    let mut idx = 0usize;
+    while idx < ops.len() {
+        if let DiffOp::Equal(li, _) = ops[idx] {
+            let row = &base.rows[li];
+            out.push_str("<w:tr>");
+            if let Some(tr_pr) = &row.tr_pr_xml {
+                out.push_str(tr_pr);
+            }
+            for cell in &row.cells {
+                out.push_str("<w:tc>");
+                if let Some(tc_pr) = &cell.tc_pr_xml {
+                    out.push_str(tc_pr);
+                }
+                if cell.paragraphs.is_empty() {
+                    out.push_str("<w:p/>");
+                } else {
+                    for p in &cell.paragraphs {
+                        emit_unchanged_paragraph(out, p);
+                    }
+                }
+                out.push_str("</w:tc>");
+            }
+            out.push_str("</w:tr>");
+            idx += 1;
+            continue;
+        }
+        let mut dels = Vec::new();
+        let mut inss = Vec::new();
+        while idx < ops.len() && !matches!(ops[idx], DiffOp::Equal(_, _)) {
+            match ops[idx] {
+                DiffOp::Delete(li) => dels.push(li),
+                DiffOp::Insert(ri) => inss.push(ri),
+                DiffOp::Equal(_, _) => {}
+            }
+            idx += 1;
+        }
+        let pairs = dels.len().min(inss.len());
+        for k in 0..pairs {
+            let lr = &base.rows[dels[k]];
+            let rr = &next.rows[inss[k]];
+            let same_shape = lr.cells.len() == rr.cells.len()
+                && lr
+                    .cells
+                    .iter()
+                    .zip(&rr.cells)
+                    .all(|(a, b)| a.grid_span == b.grid_span);
+            if same_shape && !lr.cells.is_empty() {
+                out.push_str("<w:tr>");
+                if let Some(tr_pr) = lr.tr_pr_xml.as_deref().or(rr.tr_pr_xml.as_deref()) {
+                    out.push_str(tr_pr);
+                }
+                for (lc, rc) in lr.cells.iter().zip(&rr.cells) {
+                    out.push_str("<w:tc>");
+                    if let Some(tc_pr) = lc.tc_pr_xml.as_deref().or(rc.tc_pr_xml.as_deref()) {
+                        out.push_str(tc_pr);
+                    }
+                    if lc.paragraphs.is_empty() && rc.paragraphs.is_empty() {
+                        out.push_str("<w:p/>");
+                    } else {
+                        emit_diffed_paragraph_slice(
+                            out,
+                            &lc.paragraphs,
+                            &rc.paragraphs,
+                            granularity,
+                            author_esc,
+                            timestamp_esc,
+                            next_id,
+                        );
+                    }
+                    out.push_str("</w:tc>");
+                }
+                out.push_str("</w:tr>");
+            } else {
+                emit_whole_row_rev(out, lr, false, author_esc, timestamp_esc, next_id);
+                emit_whole_row_rev(out, rr, true, author_esc, timestamp_esc, next_id);
+            }
+        }
+        for &li in &dels[pairs..] {
+            emit_whole_row_rev(
+                out,
+                &base.rows[li],
+                false,
+                author_esc,
+                timestamp_esc,
+                next_id,
+            );
+        }
+        for &ri in &inss[pairs..] {
+            emit_whole_row_rev(
+                out,
+                &next.rows[ri],
+                true,
+                author_esc,
+                timestamp_esc,
+                next_id,
+            );
+        }
+    }
+    out.push_str("</w:tbl>");
+}
+
+fn collect_style_ids(doc: &Document) -> HashSet<String> {
+    doc.styles
+        .styles
+        .iter()
+        .map(|s| s.style_id.clone())
+        .collect()
+}
+
+fn collect_num_ids(doc: &Document) -> HashSet<String> {
+    doc.numbering
+        .as_ref()
+        .map(|n| n.nums.iter().map(|num| num.num_id.to_string()).collect())
+        .unwrap_or_default()
+}
+
+fn build_fallback_document_xml(
+    base_body: &FallbackBody,
+    next_body: &FallbackBody,
+    granularity: ComparisonGranularity,
+    author_esc: &str,
+    timestamp_esc: &str,
+    mut next_id: i32,
+    canonical_root: bool,
+) -> String {
+    let mut out = String::with_capacity(8192);
+    out.push_str("<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>");
+    if canonical_root || base_body.is_strict {
+        out.push_str(
+            "<w:document xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\" xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\">",
+        );
+    } else {
+        out.push_str(&base_body.doc_open_tag);
+    }
+    out.push_str("<w:body>");
+
+    let l_keys: Vec<(u8, &str)> = base_body.blocks.iter().map(FallbackBlock::key).collect();
+    let r_keys: Vec<(u8, &str)> = next_body.blocks.iter().map(FallbackBlock::key).collect();
+    let ops = lcs_diff(&l_keys, &r_keys);
+
+    let mut idx = 0usize;
+    let mut emitted_any = false;
+    while idx < ops.len() {
+        if let DiffOp::Equal(li, _) = ops[idx] {
+            emitted_any = true;
+            match &base_body.blocks[li] {
+                FallbackBlock::Paragraph(p) => emit_unchanged_paragraph(&mut out, p),
+                FallbackBlock::Table(t) => {
+                    if let Some(raw) = &t.raw_safe_xml {
+                        out.push_str(raw);
+                    } else {
+                        emit_diffed_table(
+                            &mut out,
+                            t,
+                            t,
+                            granularity,
+                            author_esc,
+                            timestamp_esc,
+                            &mut next_id,
+                        );
+                    }
+                }
+            }
+            idx += 1;
+            continue;
+        }
+
+        let mut dels = Vec::new();
+        let mut inss = Vec::new();
+        while idx < ops.len() && !matches!(ops[idx], DiffOp::Equal(_, _)) {
+            match ops[idx] {
+                DiffOp::Delete(li) => dels.push(li),
+                DiffOp::Insert(ri) => inss.push(ri),
+                DiffOp::Equal(_, _) => {}
+            }
+            idx += 1;
+        }
+        emitted_any = true;
+
+        // Pair matching-kind blocks monotonically so neither base nor next order changes.
+        let mut paired: Vec<(usize, Option<usize>)> = Vec::with_capacity(dels.len());
+        let allow_pairing = dels.len().saturating_mul(inss.len()) <= 40_000;
+        let mut min_ins_pos = 0usize;
+        for &li in &dels {
+            let lb = &base_body.blocks[li];
+            let mut best_j: Option<(usize, f64)> = None;
+            if allow_pairing {
+                for (pos, &ri) in inss.iter().enumerate().skip(min_ins_pos) {
+                    let rb = &next_body.blocks[ri];
+                    let same_kind = matches!(
+                        (lb, rb),
+                        (FallbackBlock::Paragraph(_), FallbackBlock::Paragraph(_))
+                            | (FallbackBlock::Table(_), FallbackBlock::Table(_))
+                    );
+                    if !same_kind {
+                        continue;
+                    }
+                    let sim = word_jaccard(lb.plain_text(), rb.plain_text());
+                    let threshold = if dels.len() == 1 && inss.len() == 1 {
+                        0.0
+                    } else {
+                        0.25
+                    };
+                    if sim >= threshold && best_j.is_none_or(|(_, best)| sim > best) {
+                        best_j = Some((pos, sim));
+                    }
+                }
+            }
+            if let Some((pos, _)) = best_j {
+                min_ins_pos = pos + 1;
+                paired.push((li, Some(pos)));
+            } else {
+                paired.push((li, None));
+            }
+        }
+
+        let mut next_ins_pos = 0usize;
+        for (li, matched_pos) in paired {
+            if let Some(pos) = matched_pos {
+                while next_ins_pos < pos {
+                    match &next_body.blocks[inss[next_ins_pos]] {
+                        FallbackBlock::Paragraph(rp) => emit_whole_paragraph_rev(
+                            &mut out,
+                            rp,
+                            true,
+                            author_esc,
+                            timestamp_esc,
+                            &mut next_id,
+                        ),
+                        FallbackBlock::Table(rt) => emit_whole_table_rev(
+                            &mut out,
+                            rt,
+                            true,
+                            author_esc,
+                            timestamp_esc,
+                            &mut next_id,
+                        ),
+                    }
+                    next_ins_pos += 1;
+                }
+                next_ins_pos = pos + 1;
+            }
+            match (
+                &base_body.blocks[li],
+                matched_pos.map(|pos| &next_body.blocks[inss[pos]]),
+            ) {
+                (FallbackBlock::Paragraph(lp), Some(FallbackBlock::Paragraph(rp))) => {
+                    emit_diffed_paragraph(
+                        &mut out,
+                        lp,
+                        rp,
+                        granularity,
+                        author_esc,
+                        timestamp_esc,
+                        &mut next_id,
+                    );
+                }
+                (FallbackBlock::Table(lt), Some(FallbackBlock::Table(rt))) => {
+                    emit_diffed_table(
+                        &mut out,
+                        lt,
+                        rt,
+                        granularity,
+                        author_esc,
+                        timestamp_esc,
+                        &mut next_id,
+                    );
+                }
+                (FallbackBlock::Paragraph(lp), _) => {
+                    emit_whole_paragraph_rev(
+                        &mut out,
+                        lp,
+                        false,
+                        author_esc,
+                        timestamp_esc,
+                        &mut next_id,
+                    );
+                }
+                (FallbackBlock::Table(lt), _) => {
+                    emit_whole_table_rev(
+                        &mut out,
+                        lt,
+                        false,
+                        author_esc,
+                        timestamp_esc,
+                        &mut next_id,
+                    );
+                }
+            }
+        }
+        while next_ins_pos < inss.len() {
+            match &next_body.blocks[inss[next_ins_pos]] {
+                FallbackBlock::Paragraph(rp) => {
+                    emit_whole_paragraph_rev(
+                        &mut out,
+                        rp,
+                        true,
+                        author_esc,
+                        timestamp_esc,
+                        &mut next_id,
+                    );
+                }
+                FallbackBlock::Table(rt) => {
+                    emit_whole_table_rev(
+                        &mut out,
+                        rt,
+                        true,
+                        author_esc,
+                        timestamp_esc,
+                        &mut next_id,
+                    );
+                }
+            }
+            next_ins_pos += 1;
+        }
+    }
+
+    if !emitted_any {
+        out.push_str("<w:p/>");
+    }
+    if let Some(sect_pr) = &base_body.sect_pr_xml {
+        out.push_str(sect_pr);
+    } else {
+        out.push_str(
+            "<w:sectPr><w:pgSz w:w=\"12240\" w:h=\"15840\"/><w:pgMar w:top=\"1440\" w:right=\"1440\" w:bottom=\"1440\" w:left=\"1440\" w:header=\"720\" w:footer=\"720\" w:gutter=\"0\"/></w:sectPr>",
+        );
+    }
+    out.push_str("</w:body></w:document>");
+    out
+}
+
+fn compare_best_effort_fallback(
+    base_doc: &mut Document,
+    edited_doc: &Document,
+    author: &str,
+    timestamp: &str,
+    options: &ComparisonOptions,
+) -> Result<Vec<ComparisonDiagnostic>> {
+    let base_snapshot = comparison_input(base_doc)?;
+    let edited_snapshot = comparison_input(edited_doc)?;
+    let base_xml_bytes = base_snapshot
+        .package
+        .get_part(&base_snapshot.doc_part_name)
+        .ok_or_else(|| {
+            Error::Other(format!(
+                "missing main story {}",
+                base_snapshot.doc_part_name
+            ))
+        })?;
+    let edited_xml_bytes = edited_snapshot
+        .package
+        .get_part(&edited_snapshot.doc_part_name)
+        .ok_or_else(|| {
+            Error::Other(format!(
+                "missing main story {}",
+                edited_snapshot.doc_part_name
+            ))
+        })?;
+
+    let base_xml = std::str::from_utf8(base_xml_bytes).map_err(utf8_error)?;
+    let edited_xml = std::str::from_utf8(edited_xml_bytes).map_err(utf8_error)?;
+
+    let base_styles = collect_style_ids(&base_snapshot);
+    let base_nums = collect_num_ids(&base_snapshot);
+    let base_body = extract_fallback_body(base_xml, Some(&base_styles), Some(&base_nums))?;
+    let next_body = extract_fallback_body(edited_xml, Some(&base_styles), Some(&base_nums))?;
+
+    let next_id = word_ids_with_options(base_xml_bytes, options)
+        .unwrap_or_default()
+        .into_iter()
+        .max()
+        .unwrap_or(0)
+        .saturating_add(1);
+
+    let author_esc = escape_xml_text(author);
+    let timestamp_esc = escape_xml_text(timestamp);
+    let out = build_fallback_document_xml(
+        &base_body,
+        &next_body,
+        options.granularity,
+        &author_esc,
+        &timestamp_esc,
+        next_id,
+        false,
+    );
+
+    let (mut pkg, target_part) = if base_body.is_strict {
+        let fresh = Document::new();
+        (fresh.package, fresh.doc_part_name)
+    } else {
+        (
+            base_snapshot.package.clone(),
+            base_snapshot.doc_part_name.clone(),
+        )
+    };
+    pkg.set_part(&target_part, out.into_bytes());
+    let try_open_and_serialize = |candidate_pkg: OpcPackage| -> Result<Document> {
+        let mut doc = Document::from_opened_package(candidate_pkg, false, None)?;
+        let _ = doc.to_bytes()?;
+        Ok(doc)
+    };
+    let rebuilt = match try_open_and_serialize(pkg) {
+        Ok(doc) => doc,
+        Err(_) => {
+            // Re-emit without raw-copied blocks onto a clean Transitional package when
+            // source XML carries raw namespace/section/numbering constraints that fail re-parse or save.
+            let mut clean_base = base_body;
+            for block in &mut clean_base.blocks {
+                match block {
+                    FallbackBlock::Paragraph(p) => p.raw_safe_xml = None,
+                    FallbackBlock::Table(t) => {
+                        t.raw_safe_xml = None;
+                        for r in &mut t.rows {
+                            for c in &mut r.cells {
+                                for p in &mut c.paragraphs {
+                                    p.raw_safe_xml = None;
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            let clean_xml = build_fallback_document_xml(
+                &clean_base,
+                &next_body,
+                options.granularity,
+                &author_esc,
+                &timestamp_esc,
+                next_id,
+                true,
+            );
+            let mut clean_pkg = if clean_base.is_strict {
+                Document::new().package
+            } else {
+                base_snapshot.package.clone()
+            };
+            clean_pkg.set_part(&target_part, clean_xml.clone().into_bytes());
+            match try_open_and_serialize(clean_pkg) {
+                Ok(doc) => doc,
+                Err(_) => {
+                    clean_base.sect_pr_xml = None;
+                    let fresh_xml = build_fallback_document_xml(
+                        &clean_base,
+                        &next_body,
+                        options.granularity,
+                        &author_esc,
+                        &timestamp_esc,
+                        next_id,
+                        true,
+                    );
+                    let fresh = Document::new();
+                    let fresh_part = fresh.doc_part_name;
+                    let mut fresh_pkg = fresh.package;
+                    fresh_pkg.set_part(&fresh_part, fresh_xml.into_bytes());
+                    Document::from_opened_package(fresh_pkg, false, None)?
+                }
+            }
+        }
+    };
+    *base_doc = rebuilt;
+    Ok(vec![ComparisonDiagnostic {
+        location: "body".to_owned(),
+        message: "best-effort body-level comparison fallback used".to_owned(),
+    }])
 }
 
 #[cfg(test)]
@@ -39341,6 +44369,7 @@ mod tests {
                     paired_field_story: None,
                     leaf_publications: Vec::new(),
                     field_conversions: Vec::new(),
+                    resplit_styles: None,
                 };
                 let mut diagnostics = Vec::new();
                 paragraph_properties_xml(
@@ -39432,6 +44461,7 @@ mod tests {
                 paired_field_story: None,
                 leaf_publications: Vec::new(),
                 field_conversions: Vec::new(),
+                resplit_styles: None,
             };
             let earlier = ComparisonDiagnostic {
                 location: "earlier".into(),
@@ -39635,6 +44665,7 @@ mod tests {
                     paired_field_story: None,
                     leaf_publications: Vec::new(),
                     field_conversions: Vec::new(),
+                    resplit_styles: None,
                 };
                 let mut diagnostics = Vec::new();
                 let unchanged = compare_complex_paragraph(
@@ -39711,6 +44742,7 @@ mod tests {
             paired_field_story: None,
             leaf_publications: Vec::new(),
             field_conversions: Vec::new(),
+            resplit_styles: None,
         };
         let earlier = ComparisonDiagnostic {
             location: "earlier".into(),
@@ -41626,6 +46658,7 @@ mod tests {
             paired_field_story: None,
             leaf_publications: Vec::new(),
             field_conversions: Vec::new(),
+            resplit_styles: None,
         };
         let staged = paragraph_children_xml(paragraph, false, &metadata, None).unwrap();
         let destination = vec![("xmlns:w".into(), W_NS.into())];
@@ -41745,6 +46778,7 @@ mod tests {
                 paired_field_story: None,
                 leaf_publications: Vec::new(),
                 field_conversions: Vec::new(),
+                resplit_styles: None,
             }
         };
         let publish = |destination| {
@@ -41832,6 +46866,7 @@ mod tests {
             paired_field_story: None,
             leaf_publications: Vec::new(),
             field_conversions: Vec::new(),
+            resplit_styles: None,
         };
         let staged = paragraph_children_xml(&paragraph, false, &metadata, None).unwrap();
         let mut stage =
@@ -41919,6 +46954,7 @@ mod tests {
                 paired_field_story: None,
                 leaf_publications: Vec::new(),
                 field_conversions: Vec::new(),
+                resplit_styles: None,
             };
             // Exercise the same selected Whole preparation, not early deletion.
             let staged = paragraph_children_xml(paragraph, false, &metadata, None).unwrap();
@@ -42275,6 +47311,7 @@ mod tests {
                 paired_field_story: None,
                 leaf_publications: Vec::new(),
                 field_conversions: Vec::new(),
+                resplit_styles: None,
             };
             let before = paragraph.as_ref().clone();
             let staged = paragraph_children_xml(paragraph, false, &metadata, None).unwrap();
@@ -42564,6 +47601,7 @@ mod tests {
                     paired_field_story: None,
                     leaf_publications: Vec::new(),
                     field_conversions: Vec::new(),
+                    resplit_styles: None,
                 };
                 let tracked = compare_body(
                     [&original, &edited],
@@ -42970,6 +48008,7 @@ mod tests {
                 paired_field_story: None,
                 leaf_publications: Vec::new(),
                 field_conversions: Vec::new(),
+                resplit_styles: None,
             };
             let tracked = compare_body(
                 [&original, &edited],
@@ -43282,6 +48321,7 @@ mod tests {
             paired_field_story: None,
             leaf_publications: Vec::new(),
             field_conversions: Vec::new(),
+            resplit_styles: None,
         };
         let before = plain.clone();
         let inserted = inserted_paragraph(&plain, &mut metadata, None).unwrap();
@@ -43483,6 +48523,7 @@ mod tests {
                 paired_field_story: None,
                 leaf_publications: Vec::new(),
                 field_conversions: Vec::new(),
+                resplit_styles: None,
             };
             let tracked = compare_body(
                 [&original, &edited],
@@ -43746,6 +48787,7 @@ mod tests {
                 paired_field_story: None,
                 leaf_publications: Vec::new(),
                 field_conversions: Vec::new(),
+                resplit_styles: None,
             };
             let BodyContent::Paragraph(paragraph) = edited.document.body.content[2].as_ref() else {
                 unreachable!()
@@ -44097,6 +49139,7 @@ mod tests {
             paired_field_story: None,
             leaf_publications: Vec::new(),
             field_conversions: Vec::new(),
+            resplit_styles: None,
         };
         assert!(ordinary_whole_owner(opening, &metadata));
         assert!(ordinary_whole_owner(paragraph, &metadata));
@@ -47981,6 +53024,7 @@ mod tests {
                 paired_field_story: None,
                 leaf_publications: Vec::new(),
                 field_conversions: Vec::new(),
+                resplit_styles: None,
             };
             if variant == "older-frame" {
                 metadata.source_frames.push(SourceSnapshots::default());
@@ -48254,6 +53298,7 @@ mod tests {
             paired_field_story: None,
             leaf_publications: Vec::new(),
             field_conversions: Vec::new(),
+            resplit_styles: None,
         };
         let result =
             source_qualified_bookmark_noop(&models[0], &models[1], Some(&source[0]), &metadata)
@@ -49125,6 +54170,7 @@ mod tests {
                 paired_field_story: None,
                 leaf_publications: Vec::new(),
                 field_conversions: Vec::new(),
+                resplit_styles: None,
             };
             metadata.ids.drawing_part = Some(original.doc_part_name.clone());
             metadata.ids.drawing_allocator = Some(
@@ -52157,6 +57203,7 @@ mod tests {
             paired_field_story: None,
             leaf_publications: Vec::new(),
             field_conversions: Vec::new(),
+            resplit_styles: None,
         };
         let origins = Some([(ap.as_ref(), ar), (bp.as_ref(), br)]);
         let selections = [
@@ -53052,6 +58099,7 @@ mod tests {
                     paired_field_story: None,
                     leaf_publications: Vec::new(),
                     field_conversions: Vec::new(),
+                    resplit_styles: None,
                 };
                 if case == "missing-frame" {
                     metadata.source_frames.clear();
@@ -55273,6 +60321,7 @@ mod tests {
             paired_field_story: None,
             leaf_publications: Vec::new(),
             field_conversions: Vec::new(),
+            resplit_styles: None,
         };
         super::bind_note_reference_revisions(
             &mut document,
@@ -55402,6 +60451,7 @@ mod tests {
             vec![super::GuardItem {
                 content: "Drawing(CT_Drawing { huge model })".to_owned(),
                 property_markers: Vec::new(),
+                resplit: None,
                 hosts: Vec::new(),
                 fields: Vec::new(),
                 field_observations: Vec::new(),
@@ -55413,6 +60463,7 @@ mod tests {
             vec![super::GuardItem {
                 content: "different".to_owned(),
                 property_markers: Vec::new(),
+                resplit: None,
                 hosts: Vec::new(),
                 fields: Vec::new(),
                 field_observations: Vec::new(),
@@ -55526,9 +60577,9 @@ mod tests {
             &oxml_chart::ChartData {
                 categories: vec!["Q1".into(), "Q2".into(), "Q3".into()],
                 series: vec![
-                    ("North".into(), vec![12.0, value, 15.0]),
-                    ("South".into(), vec![9.0, 11.0, 10.0]),
-                    ("West".into(), vec![7.0, 8.0, 13.0]),
+                    crate::ChartSeries::new("North", vec![12.0, value, 15.0]),
+                    crate::ChartSeries::new("South", vec![9.0, 11.0, 10.0]),
+                    crate::ChartSeries::new("West", vec![7.0, 8.0, 13.0]),
                 ],
                 ..oxml_chart::ChartData::default()
             },
@@ -55769,7 +60820,7 @@ mod tests {
                 Length::inches(2.6),
                 &oxml_chart::ChartData {
                     categories: vec!["Q1".into(), "Q2".into(), "Q3".into()],
-                    series: vec![("North".into(), vec![12.0, 14.0, 15.0])],
+                    series: vec![crate::ChartSeries::new("North", vec![12.0, 14.0, 15.0])],
                     ..oxml_chart::ChartData::default()
                 },
             )
@@ -56064,7 +61115,7 @@ mod tests {
                 Length::inches(2.6),
                 &oxml_chart::ChartData {
                     categories: vec!["Q1".into()],
-                    series: vec![("Other".into(), vec![23.0])],
+                    series: vec![crate::ChartSeries::new("Other", vec![23.0])],
                     ..oxml_chart::ChartData::default()
                 },
             )
@@ -56126,6 +61177,7 @@ mod tests {
             name,
             &mapping,
             &mut copied,
+            None,
         )
         .unwrap();
         for target in mapping.values() {
@@ -56200,6 +61252,7 @@ mod tests {
                 paired_field_story: None,
                 leaf_publications: Vec::new(),
                 field_conversions: Vec::new(),
+                resplit_styles: None,
             };
             let replacement = paired_run_replacement(
                 [&left.runs[0], &right.runs[0]],
@@ -58014,6 +63067,7 @@ mod tests {
                         paired_field_story: None,
                         leaf_publications: Vec::new(),
                         field_conversions: Vec::new(),
+                        resplit_styles: None,
                     };
                     let replacement = paired_run_replacement(
                         [&left.runs[0], &right.runs[0]],
@@ -59492,6 +64546,7 @@ mod tests {
                 paired_field_story: None,
                 leaf_publications: Vec::new(),
                 field_conversions: Vec::new(),
+                resplit_styles: None,
             };
             let left =
                 std::str::from_utf8(original.package.get_part(&original.doc_part_name).unwrap())
@@ -59764,6 +64819,7 @@ mod tests {
                         paired_field_story: None,
                         leaf_publications: Vec::new(),
                         field_conversions: Vec::new(),
+                        resplit_styles: None,
                     };
                     let mut sources = SourceSnapshots {
                         story: "body".into(),
@@ -59989,6 +65045,7 @@ mod tests {
                     paired_field_story: None,
                     leaf_publications: Vec::new(),
                     field_conversions: Vec::new(),
+                    resplit_styles: None,
                 };
                 let left_xml = original.package.get_part(&original.doc_part_name).unwrap();
                 let right_xml = edited.package.get_part(&edited.doc_part_name).unwrap();
@@ -61957,6 +67014,7 @@ mod tests {
                 paired_field_story: None,
                 leaf_publications: Vec::new(),
                 field_conversions: Vec::new(),
+                resplit_styles: None,
             };
             for (role, ((model, content, bindings, base), document)) in
                 [(&left, &original), (&right, &edited)]
@@ -64202,6 +69260,7 @@ mod tests {
             paired_field_story: None,
             leaf_publications: Vec::new(),
             field_conversions: Vec::new(),
+            resplit_styles: None,
         };
         let left_xml = format!(
             r#"<w:p xmlns:w="{W_NS}" xmlns:x="urn:producer"><w:r><w:t x:slot="owned">Old</w:t></w:r></w:p>"#
@@ -71451,20 +76510,22 @@ mod tests {
                 "<w:p><w:r><w:t xml:space='preserve'>{prefix}</w:t></w:r><w:hyperlink w:anchor='target'><w:r><w:t>the site</w:t></w:r></w:hyperlink></w:p>"
             )
         };
+        // Generated `_Toc*`/`_Ref*` heading renumbering is reconciled by F-X421;
+        // non-generated custom bookmark renumbering still refuses atomically.
         let left = format!(
             "{}{}{}{}",
-            h("Alpha", 1, "_Toc1"),
+            h("Alpha", 1, "Custom1"),
             p("First body."),
-            h("Beta", 2, "_Toc2"),
+            h("Beta", 2, "Custom2"),
             p("Second body.")
         );
         let right = format!(
             "{}{}{}{}{}{}",
-            h("New", 1, "_Toc1"),
+            h("New", 1, "Custom1"),
             p("New body."),
-            h("Alpha", 2, "_Toc2"),
+            h("Alpha", 2, "Custom2"),
             p("First body."),
-            h("Beta", 3, "_Toc3"),
+            h("Beta", 3, "Custom3"),
             p("Second body.")
         );
         let mut cases = vec![("producer-renumbered".to_owned(), left, right, None)];
@@ -72514,6 +77575,7 @@ mod tests {
             paired_field_story: None,
             leaf_publications: Vec::new(),
             field_conversions: Vec::new(),
+            resplit_styles: None,
         };
         let old = [Some(&models[0])];
         let new = [Some(&models[1])];
@@ -73301,6 +78363,7 @@ mod tests {
                     paired_field_story: None,
                     leaf_publications: Vec::new(),
                     field_conversions: Vec::new(),
+                    resplit_styles: None,
                 };
                 let proof = make_metadata();
                 let source = [
@@ -73492,6 +78555,7 @@ mod tests {
                     paired_field_story: None,
                     leaf_publications: Vec::new(),
                     field_conversions: Vec::new(),
+                    resplit_styles: None,
                 };
                 for (side, document) in documents.iter().enumerate() {
                     let BodyContent::Paragraph(paragraph) =
@@ -78373,6 +83437,7 @@ mod tests {
             paired_field_story: None,
             leaf_publications: Vec::new(),
             field_conversions: Vec::new(),
+            resplit_styles: None,
         };
         let mut diagnostics = Vec::new();
         let xml = section_properties_xml(

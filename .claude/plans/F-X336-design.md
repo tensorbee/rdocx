@@ -1,12 +1,12 @@
 # F-X336, Render a scalar beside a field in a related-part template range
 
-**Status**: draft
+**Status**: completed
 **Sprint**: S96.2
 **Size**: S
 **Depends on**: F-X333
 **Test gate**: regression
 
-Design-only continuation on 2026-11-24, after reading the available F333 canonical-plan restoration HANDOVER, this sole plan, progress and ended current/refusal-boundary reviews. The original combined-custody HANDOVER absence and historical F4c receipts remain unchanged. This draft is not approved. The normal scalar, callback and physical-owner contract is reconciled below, while the actual same-part provider mechanism and post-provider F4c qualification remain unresolved. No source, prototype, runtime, status or provider-completion claim follows. A different actual agent must assess this continuation.
+Approved 2026-12-14 after the integrated F-X333 predecessor reproduced the Header and Footer refusal and the independent current contract pass 3 found zero defects, zero smells and zero nitpicks. The Approach governs implementation. Historical design notes retain their original source epochs.
 
 ## Problem
 
@@ -20,42 +20,110 @@ A physical range copied within one header/footer is different from allocating a 
 - HLD10 Native template paragraph around2908-2948, lexical scopes, physical related owners, existing formatter/count/atomicity contracts.
 - HLD04 scoped publication around2940-2978 and template copied identity around2230-2254, actual operation/physical Field provenance, finite work and no other-Field borrowing.
 - Original custody F-X333-design-contract-pass-1.md, D2/F4c and Outside scope: uncopied header2/20refusals and erroneous pooled-copy masking.
-- Historical F333 revision4 independent contract pass4, continued D2/quoted-tooltip physical-slot failures and F353 provider split. Preserve those original findings as history. Current governing F333 is restored drafte2fe78d8 with independent canonical assessment0 and selected Q432/Q433/Q434 reconciliation, not approved or available source.
-- Actual F331 LOCAL checkpoint and F362 current design/prototype boundaries, only through eventual actual F333 transitive completion. No rejected F333r4 or temporary F353 global UNC guard is an approved provider.
+- Historical F333 revision4 independent contract pass4, continued D2 and quoted-tooltip physical-slot failures and the F353 provider split. The restored draft e2fe78d8 and the Q432/Q433/Q434 reconciliation remain part of that history. The current provider contract is the subsequently approved F333 design.
+- Actual F331, F353 and F362 LOCAL provider checkpoints. F333 completion and ancestry remain the direct gate for the F336 claim.
 
 ## Dependency readiness
 
-Actual BACKLOG/CURRENT status remains F336 pending and its direct provider F333 pending. F333, F353 and F362 plans remain draft. F331 and F360 are done. The historical restored F333e2fe78d8 and earlier F353/F362 hashes below identify their read-time contract epochs, not the current whole-plan hashes. No status or formal edge is changed here.
+F336 remains pending and this design remains draft. F-X333 is
+integrated at `c0acbfb53` and its actual local provider checkpoint
+is recorded at `3174bab4b`. The sprint ancestry also contains the
+F-X353 checkpoint `93d09425f` and the F-X362 checkpoint
+`96012ddde`. F-X331 and F-X360 are done.
 
-Before F336 approval, the actual F333 contract and necessary provider contracts must close with concrete callable composition. Before claim, genuine completed transitive provider checkpoints must be ancestors of the claim Base. Private Q564 check/strict/compile/eight-body evidence supplies only its stated finite repeat/guard result, not production API availability, complete provider acceptance or this consumer's F4c success.
+Before F336 approval, recheck the representative on the integrated F333 source and close the actual same-part qualification and callable. Before claim, require the completed F333 and transitive checkpoints in the ancestry of the claim Base. The private Q564 evidence continues to cover its finite repeat and guard cases.
 
-The selected same-part design direction is provider-owned qualification of actual Source/range materialization at the earliest emitting producer, as specified below under Q-F336-2. Exact callable composition, eligibility and provider approval remain unresolved. The already adopted Q560 typed repeat outcome is a separate documentary error-transport direction, not local copy authority or acceptance. Its proposed method is absent from current canonical lower document.rs. Fresh-part eligibility does not automatically support an uncopied related-range copy. No new event signature is inferred from historical experiments. The provider and A6/A7 obligations remain binding. This normal continuation does not resume resource/funding/witness experiments, derive allowances or authorize any historical private runner.
+The integrated F-X333 source consumes the existing typed repeat, compose and namespace closure outcomes. The same-part design still needs its own exact selection and paid output correspondence at the earliest emitting producer. The fresh related-part copy and typed error channel do not supply that selection. The A6 and A7 scope, debit, and actual emission requirements remain open.
 
 ## Current evidence and source boundary
 
 The original review's predecessor and rejected prototypes are historical. It reports F4c unchanged input on refusal, two and20hitems. Its F4 copy mask and F1b/footer mask prove why pooled allowances are forbidden. These are not current canonical fixed or standalone-provider results.
 
-Current template replay uses actual related roots, imports selected ranges and replays copies through the shared functions. Current opaque Source/Field ownership and operation checks stay unchanged in this draft. F362 has selected lower read/current-installation/preservation/terminal contracts and bounded private qualification, including a finite existing read/preparation success. Those facts supply no particular F336 related-range result or current provider availability. Current source/config pins must be captured before any representative prototype.
+The F333 candidate captured in `/private/tmp/s962-f333-resume.6rlxmx8t/all-126-expanded-scope.log` (SHA-256 `9cfe0dde35ab5e0de8077a561dc75c38812652614b849c53746441eb70bcb9fa`) reports historical `F4c-header-range-no-copy v1` at line 26. It returns `invalid template: a rendered field needs more work than the template admitted`, keeps the input package byte-identical and calls no formatter. The copied Header and copied Footer donor controls at lines 25 and 27 retain the same refusal. This is an observed candidate corpus outcome. The bank failed its frozen snapshot comparison, and these rows supply neither a reservation trace nor the formal post-integration F333 predecessor.
 
-There is no new reproduction, Cargo artifact, public-source gate, mutant or native Word result in this continuation. The approval blocker remains the actual post-provider F4c mechanism and qualified physical occurrence route. The previously recorded resource/copy qualification is still unresolved and is not executed or extended here. Ordinary callable and physical-owner analysis does not resolve that mechanism or select another provider API.
+The earlier paired 67-unit trace belongs to its saved provider
+prefix. The later bank established each reproduced refusal. The
+integrated trace below establishes the current copy order and
+debit for the minimal controls.
+
+The exact 3174bab4b predecessor reaches a later source boundary for
+both minimal original-part formatter controls. The first typed refusal
+is the Body-envelope composition in
+`template_fragment_program_from_closed_source`, reached by
+`template_import_repeated_blocks` from the actual related range replay.
+The run records both original Header and Footer refusals in
+`/private/tmp/s962-f336-current.2rx4s6MS/actual-related-base-rerun.log`.
+Its SHA-256 is
+`3cb6dc6e68be424af1b4c585a14ff71b8ede997342ab55253166635e222ea2f5`.
+The wrapper must preserve its Body parsing and generated coordinate
+roles. Its internal kind is independent of the checked physical
+Header or Footer authority.
+
+The reservation-only trace shows the same sequence for both owners.
+Seventeen ordinary 67-byte copies charge against allowance 1,183.
+The next Body-envelope copy requests 67 bytes after 1,139 have
+been charged. There is no active part or selected Field segment.
+The first ordinary debit fits. The trace is
+`/private/tmp/s962-f336-current.2rx4s6MS/actual-related-budget.log`,
+SHA-256
+`1bb0220c923c3c5e373234bd4b9494a158b67d46776bd4ef80a94b3db6ed098c`.
+
 
 ## Approach
 
-Use existing template.rs, field.rs and document.rs consumers only if the final proven repair requires them. Lower provider edits belong to their separately revised approved contract, not a hidden F336 patch. No new product file, module, crate, trait, generic, flag, quota or public consumer API.
+F-X336 reuses the F-X353 reservation and F-X333 original related reader.
+It adds only the Lower coordination calls below and their Native consumers
+in existing files. The provider's debit, earning formula, operation
+identity and refusal precedence stay authoritative. This section governs
+the implementation over the earlier prototype alternatives.
 
-Before future authorized implementation qualification, require the exact uncopied-header witness and footer counterpart against actual approved provider source. This plan-only continuation does not launch that qualification. Keep the existing F362 inventory, F333/F353 copied-part and same-part consumer responsibilities separate, without inventing an entitlement or changing any recorded control. No actual acceptance, allowance derivation or historical experiment is supplied here.
+Use the checked original related grammar role for Header and Footer
+roots and their qualified nested programs. Its physical relationship
+owner, original package allocation and parent Source binding must agree.
+Enter the new range route only when an existing Repeat has a nonempty
+emitted copy. Empty or entirely omitted iterations retain their earlier
+ordinary work and earn no new grant. A derived continuation supplies
+its installed evidence and cannot offer another original ingress.
 
-Preferred policy is qualified reuse of the actual parent Source and selected absolute range during read inventory, with all actual output and namespace/normalization copies still charged. A copied local paragraph remains attached to its real original/current physical Field owner through actual range selection. It does not become a fresh original input because its destination part has the same name or bytes.
+Append the exact proved original intervals and Field handles to the
+existing per-Source roster using its fallible reservation. Sort and
+deduplicate once before the first copy consumes the roster. Reuse
+that ordered view across later copies. Select a local range with two
+binary bounds and inspect only the candidates within that range.
+Require complete containment and the existing source/image checks.
+The whole fresh-part route can still enumerate the complete roster.
+Selection alone registers no input or copy work.
 
-The actual canonical source order is selected-gap composition at template.rs1973, selected-item composition at1979, close_source_namespaces at1988, aggregate composition at1997 and repeat_source at2025. Lower document.rs7348-7368 prepares composition and reserves the actual publication copy before materialization. A mechanism only at repeat cannot qualify earlier emitted buffers. F362 retains actual inventory views but explicitly leaves selected normalization, namespace closure, repeat and output production charged. This source ordering identifies the required design seam, not the actual first failing producer of current F4c. No such runtime observation was made.
+The existing Lower `ScopedWordOperation` exposes these doc-hidden
+methods, each returning `Result<Result<ScopedWordSource>>` with
+the current typed work outcome.
 
-Q-F336-2 selects the existing F353 actual qualified materialization transaction as the provider-owned design direction for this same-part seam. It must establish exact operation, actual parent Source/absolute selected range, eligible physical Field and actual emitted-buffer correspondence at the earliest actual copy requiring that qualification. Every distinct qualifying materialization retains its own real reservation and once-only earning event. Preparation or a second request for the same event earns nothing. Existing source-range validation alone does not establish eligibility. The provider must close that correspondence and callable composition before F336 approval. Do not automatically pass a header/footer Field as an eligible retained-note producer or give all ordinary composition new credit. All intermediate namespace/aggregate/repeat work remains paid, with exact owner confinement and no duplicate grant.
+| Method | Operands and actual event |
+|---|---|
+| `compose_original_local_template_item_with_work_outcome` | `&mut self`, `source: &ScopedWordSource`, `range: Range<usize>`. Select checked original Field images within the item and reserve its ordinary debit without ambient Field spending. Install the earned proof only on the actual materialized buffer after success. |
+| `compose_sources_with_paid_template_related_fields` | `&mut self`, `pieces: &[(Option<&ScopedWordSource>, Range<usize>, &[u8])]`. Perform ordinary assembly and admission, then activate the complete installed rows in the assembled output for its actual reserve and materialization. |
+| `close_paid_template_related_source_namespaces` | `&mut self`, `source: ScopedWordSource`, `scope: &BTreeMap<String, String>`. Perform the existing namespace plan. An empty declaration set uses the existing move without activation. For an insertion, select complete installed rows in the original reservation evidence and carry their exact shifted images in the publication evidence. |
 
-If actual per-occurrence copy work needs explicit provider support, require an opaque operation-bound once-only physical range-copy event minted from the real validated execution/import. It must bind the exact eligible Field occurrence, actual selected Source/range and real emitted copy before its first charged clone, with eligibility and formula identical to the approved provider invariant. It cannot be keyed only by part name, loop ordinal, bookmark text, Source byte equality or ambient active story. A nonexistent copy gets no grant, replay grants nothing and A's allowance never pays B's Field. This is an unapproved design direction, not a new API or a claim that the current fresh-part event supports ranges. Exact signatures, eligibility, source roles, name/rename recipe, event lifetime and bounded bookkeeping remain an explicit approval blocker. The selected F353 transaction stages checked recipe/owner arithmetic and output capacity before the actual materialized buffer, then commits grant, exact owner debit, input delta and emitted work together. Failure commits no new transaction deltas. A pending old-only route retains its separately selected reached-old-work disposition. No retroactive grant, mutable global pool, extra copy or fallible postcommit completion is introduced. This consumer draft does not implement or approve that provider transaction.
+Scope selection failure enters the copy's metadata outcome through
+the existing reserve after its ordinary validation or refusal.
+A successful activation restores the previous scope on both
+outcomes. Namespace insertion uses its original coordinates for
+the reserve and its shifted coordinates for the output. A clipped
+image supplies no paid row.
 
-Retain exact canonical physical reference-slot recipes supplied by actual F360/F353. Scalar text changes only its own accepted text, Field instruction/cache/attributes keep their admitted semantics and Source lineage. A genuine local reference follows the correct copied bookmark. external HYPERLINK locations and tooltip/frame strings stay untouched. Do not solve copy matching by replacing every equal word in a Field interval.
+Carry this evidence through actual selected namespace, aggregate,
+repeat, packaging, Body wrapper, nested replay, formatter and final
+owner copies. The existing `repeat_paid_template_related_copy`
+consumes a completed local copy. The checked original related
+caller supplies the actual physical Header or Footer. The internal
+Body envelope keeps its existing parsing and generated coordinates.
 
-Q560 governs the selected error mapping. At the direct related-repeat producer call before template_import_repeated_blocks, consume the proposed typed outcome exactly as specified in the existing shared-outcome section below. Only its inner error receives the selected part-qualified template_error reason, using actual checked Header/Footer kind and current.part. Outer errors retain their original conversion, and no import, replay or callback follows that refusal. Do not classify an arbitrary render-entry error by variant/message or a later state query. The current legacy repeat_source result cannot supply this discriminator. Actual provider implementation and broader producer coverage remain pending, with no new transport or source selected here. Earlier composition and namespace closure are distinct reached producers. F333/F353 already select nested work outcomes for their proposed compose/rewrite methods, with only actual producer-classified normalized work in the inner error and all other failures outside. Propagate those outcomes to the immediate known owner without flattening or pretending they came from repeat. Namespace closure and other uncovered producers still need their actual typed boundary. The note-loader outer-old/inner-metadata shape has different semantics and cannot be substituted. F336 part qualification applies only where the actual checked related owner is available. No new signature or broader whole-render mapping is selected.
+For copied bookmarks use the shared F-X353 physical reference
+recipe. Keep cache bytes, inherited namespaces and unrelated
+instruction text. Map typed normalized-work refusal only at the
+actual selected related producer to
+`invalid template: a rendered field needs more work than the template admitted (part {actual_part})`.
+Other existing producer and callback errors retain their order and value.
 
 ## Consumer map
 
@@ -127,7 +195,11 @@ Earned local checks are actual related range/callback/identity/source/resource a
 - docs/hld/04-opc-and-packaging.md scoped template publication: only if a qualified local physical-copy mechanism is needed, state actual per-own-Field bounded work and no new-part/name shortcut, preserving Original/current/generated roles and real copy charges.
 - docs/hld/10-bindings-spec.md Native template paragraph: supported related-part local range/scalar-field behavior, existing counts/locations and named underived refusal, with all six actual owner kinds and unchanged binding signatures.
 
-A provider's public Source/event contract and its HLD belong to its separately reviewed design. Final file list and exact sentences must reconcile that actual contract before implementation, no duplicated competing policy.
+- docs/hld/14-development-backlog.md, align the delivered local range scope and test gate with the existing related Field provider.
+
+These files document the selected use of the existing provider
+account and the exact typed coordination calls.
+
 
 ## Risk routing
 
@@ -139,28 +211,34 @@ Expected unchanged subject to actual sample-source search, no new execution. Pre
 
 ## Implementation checklist
 
-- [ ] Close approved F333/provider contracts and actual same-part range event question, no dependency cycle.
-- [ ] Obtain precise post-provider F4c charge/caller and representative actual source proof before approval.
-- [ ] Concrete callable mechanism, eligibility/formula/named error owner and all local source/control obligations, different-agent contract review.
-- [ ] Actual completed provider ancestry, approved plan, own target/lease and genuine predecessor RED/control classification.
-- [ ] Scoped implementation/negative/restored/public/callback/Source tests and exact listed HLD updates.
+- [x] Confirm integrated F333 and completed provider ancestry. Close the actual same-part range event question without introducing a dependency cycle.
+- [x] Obtain the precise integrated F333 F4c charge and caller trace, plus representative actual source proof before approval.
+- [x] Concrete callable mechanism, eligibility/formula/named error owner and all local source/control obligations, different-agent contract review.
+- [x] Actual completed provider ancestry, approved plan, own target/lease and genuine predecessor RED/control classification.
+- [x] Scoped implementation/negative/restored/public/callback/Source tests and exact listed HLD updates.
 - [ ] Independent microscope, normal prepare/integrate and final integrated qualification/ledgers remain pending.
 
 ## Contract closure
 
-All original consumers and observable behaviors are retained. The exact provider source/range API, residual local copy cost, named-error mapping and potential same-part physical-copy event are unresolved. No approval or credit protocol is invented by this draft. It cannot be claimed or approved until those concrete blockers close. Historical F4c/pooled masks are preserved as evidence, not current source outcomes. No new outside finding is asserted.
+The predecessor, physical caller, typed results, bounded selected
+range lookup and three Lower copy seats are specified above.
+Q-F336-1 and Q-F336-2 use the measured ordinary debit and existing
+F-X353 transaction. Q-F336-3 and Q-F336-4 retain original and frozen
+current-model custody and typed refusal. The draft awaits independent
+approval. Every A1 to A9 obligation remains.
 
-## Open questions
+## Resolved design questions
 
-| ID | Scope | Recommendation/status |
+| ID | Scope | Current decision |
 |---|---|---|
-| Q-F336-1 | Inventory versus true local copy cost | Measure actual completed provider, borrow qualified reads and retain paid outputs. No quota or pooling, unverified |
-| Q-F336-2 | Local range without new OPC destination | Select provider-owned qualification of actual same-part Source/range materialization at the earliest emitting producer, using the selected F353 checked once-only actual-copy transaction. Preserve qualified inventory reuse and paid intermediate/output work. Exact callable/eligibility/provider approval and actual F4c proof remain blocking, with no new signature or name/ordinal shortcut |
-| Q-F336-3 | Underived versus authored current | Keep actual frozen current-model positive input distinct from unadmitted generated operation Field, with exact source/factory controls |
-| Q-F336-4 | Residual error | Reuse actual approved F333 template boundary and actual part/reason, not a new blanket error catch or public type |
+| Q-F336-1 | Inventory and copy costs | The integrated trace confirms seventeen ordinary debits before the Body envelope refuses. Keep the existing reads and every real copy charge. |
+| Q-F336-2 | Local range within one OPC owner | Use the typed original item, paid composition and namespace calls above with the existing F-X353 reserve. Preserve exact Source and image ownership through each real copy. |
+| Q-F336-3 | Underived and authored current Fields | Keep the frozen current-model control distinct from an unadmitted generated Field. Keep actual package and lower factory checks. |
+| Q-F336-4 | Residual refusal | Map the typed work result at each checked related producer with its actual physical part. Preserve unrelated and formatter errors. |
 
-INT adopts the directions under the standing ruling. No new user question, self-review or source slot is requested. Provider/actual prototype/independent approval remains required.
-
+The current approach supersedes the earlier candidate and readiness
+language in the historical amendments below. Independent approval
+of the complete draft remains due.
 
 ## Current provider epoch correction, Q-S961-INT-450
 
@@ -441,3 +519,78 @@ In that pinned epoch the earliest selected owner-range publication copy is progr
 Ordinary producer=None adds no installed-note association and does not imply all independently proven original map facts are Unknown. An uncopied header/footer cannot use the installed-note Some payload merely because both are related parts. This static census is not a blanket impossibility finding against the approved provider. Actual F362 inventory borrowing may remove avoidable copies, so re-census the earliest surviving producer on the real integrated provider prefix.
 
 Keep Q-F336-1 and Q-F336-2 open for that exact handback and source-backed composition. Preserve every mandatory positive, all original A1-A9, actual provider LOCAL/completion/ancestry, source and representative qualification before approval, true uncopied F4c, callbacks, reference/custody/own-Field/transaction and final gates. This acceptance closes only citation Q1802 and narrows the factual unresolved relation.
+
+## Current source preflight after inventory borrowing
+
+The original 6,174-byte fixture still matches its recorded hash.
+The minimum header and footer fixtures separately match their
+recorded 6,112-byte and 6,108-byte identities. The original
+contains two Body items as well as the original header's local
+range. Two header items yield four scalar occurrences. The two
+minimum fixtures each yield two and retain two PAGE fields.
+These are the existing expected outcomes for qualification.
+
+The qualified inventory borrows the actual related Source and range.
+In the F333 candidate, the original related grammar read can retain an
+accepted Field after the original select and close. The late copied
+destination has separate custody. The same-part selected item still
+needs explicit qualification and observation. Original callback locations,
+exact reopened PAGE content and the genuine copied-footer control remain
+required.
+
+### Historical original related packaging trace
+
+The earlier trace-only provider build kept all 63 public outcomes
+identical to the untraced control. The authentic simple PAGE
+at original bytes 403..470 first spends 67 ordinary units in
+the generated replay. Its next full demand of 67 refuses after
+the authoritative import enters `package_body_source_items`.
+Native replay still identifies the exact original Header or Footer.
+The later reservation sees the original Field range with no installed
+Field rows or active original key. The trace SHA-256 is
+`2ced59be4513a58457370079de7826d9467ec8389e86c152bd7e6cc9ed6981f0`.
+
+Recheck both seats after F333 lands and record the first exact
+refusal on that source. Keep the first ordinary debit at its real
+producer and attach proof only to the corresponding successful
+immutable output. Record the later per-item packaging reservation
+and checked owner separately from any earlier repeat refusal.
+The current source preflight and Approach above record the replacement
+trace and callable. Independent contract pass 3 accepted both.
+
+
+## S96.2 local qualification, 2026-12-14
+
+The original Header and Footer refused on integrated predecessor
+3174bab4b during the imported Body-envelope copy. The approved local
+item route now preserves the selected Field through each actual copy.
+The first copy pays ordinary work. Later materialized copies can spend
+their exact Field credit after ordinary work. The selected bookmark
+edits preserve the original instruction carriers and cached result
+properties, including the bold result of a split complex REF.
+
+The focused public controls cover default, first and even Header and
+Footer relationships, including disabled first and even settings,
+custom part names, zero through twenty items, nested table-cell
+ranges, scalar-free PAGE loops, and original formatter locations.
+The selected callback error leaves the package unchanged and a fresh
+retry succeeds. The Lower controls assert the exact initial grant and
+debits, XML closure and assembly, clipped and foreign inputs, a pending
+fault in a different item, and a generated Field alongside a paid one.
+
+The complete F-X333 126-case bank and F-X329 70-case bank pass. Only
+F4, F4c and F4d changed in the F-X333 bank. The now-qualified original
+Header renders and the existing verified bookmark associations stay
+intact. A separate unqualified Header Field still refuses with an
+actual copied Footer present. Retrying with the Header iteration
+omitted preserves the valid Footer copies. The focused F-X333 Lower
+control passes. Five independently compiled adverse variants exercise
+missing local ingress, omitted cached-result properties, whole
+instruction rewrites, spending during the first copy and pooling
+credit with a generated Field. Each fails its targeted assertion.
+
+The scoped regressions, changed-crate strict Clippy, formatting, prose
+and skill-adapter checks pass. The sprint-wide Native and installed
+oracles, Python and Word qualification, compatibility, hash harness
+and final sprint review remain pending. The local result qualifies the
+actual implementation prerequisite for F-X350 after integration.

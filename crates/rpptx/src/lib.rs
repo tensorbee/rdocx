@@ -24,7 +24,10 @@ use std::sync::Arc;
 #[cfg(feature = "render")]
 use diagram::{DiagramResources, ScopedDiagramResources};
 use oxml_chart::CT_ChartSpace;
-pub use oxml_chart::{ChartData, ChartKind, LegendPosition, LegendSettings, RgbColor};
+pub use oxml_chart::{
+    ChartData, ChartFont, ChartKind, ChartSeries, Crosses, LegendPosition, LegendSettings,
+    LineDash as ChartLineDash, MarkerStyle, MarkerSymbol, RgbColor, SeriesStyle, Trendline,
+};
 use oxml_core::OxmlError;
 pub use oxml_core::app_properties::AppProperties;
 pub use oxml_core::core_properties::CoreProperties;
@@ -3346,6 +3349,10 @@ fn stored_package_issues(original: &[u8], package: &OpcPackage) -> Vec<Validatio
     }
     issues.extend(stored_metadata_issues(original));
     issues.extend(stored_content_type_issues(package));
+    issues.extend(relationship_target_mode_issues(package));
+    issues.extend(chart_package_axis_issues(package, |part| {
+        package.get_part(part).map(<[u8]>::to_vec)
+    }));
     issues
 }
 
@@ -4161,6 +4168,247 @@ fn stored_content_type_issues(package: &OpcPackage) -> Vec<ValidationIssue> {
     issues
 }
 
+fn rels_part_path(source: &str) -> String {
+    if source == "/" {
+        return "/_rels/.rels".to_owned();
+    }
+    let name = source.strip_prefix('/').unwrap_or(source);
+    if let Some(pos) = name.rfind('/') {
+        format!("/{}/_rels/{}.rels", &name[..pos], &name[pos + 1..])
+    } else {
+        format!("/_rels/{name}.rels")
+    }
+}
+
+fn relationship_target_mode_issues(package: &OpcPackage) -> Vec<ValidationIssue> {
+    let mut issues = Vec::new();
+    let mut check = |source: &str, relationships: &Relationships| {
+        let part = rels_part_path(source);
+        for relationship in relationships.invalid_target_modes() {
+            issues.push(ValidationIssue::InvalidXmlChild {
+                part: part.clone(),
+                path: format!(
+                    "/Relationships/Relationship[@Id='{}']/@TargetMode",
+                    relationship.id
+                ),
+                message: format!(
+                    "invalid TargetMode {:?}, expected \"Internal\" or \"External\"",
+                    relationship.target_mode.as_deref().unwrap_or("")
+                ),
+            });
+        }
+    };
+    check("/", &package.package_rels);
+    let mut sources: Vec<&String> = package.part_rels.keys().collect();
+    sources.sort_unstable();
+    for source in sources {
+        if let Some(rels) = package.part_rels.get(source) {
+            check(source, rels);
+        }
+    }
+    issues
+}
+
+enum ChartPlotAreaChild {
+    Axis,
+    Plot(String),
+}
+
+fn chart_package_axis_issues<F>(package: &OpcPackage, mut get_xml: F) -> Vec<ValidationIssue>
+where
+    F: FnMut(&str) -> Option<Vec<u8>>,
+{
+    let mut chart_parts: HashMap<String, String> = HashMap::new();
+    for part_name in package.parts.keys() {
+        if package.content_types.content_type_for(part_name) == Some(content_types::CHART) {
+            chart_parts
+                .entry(part_name.to_ascii_lowercase())
+                .or_insert_with(|| part_name.clone());
+        }
+    }
+    let mut collect_rels = |source: &str, relationships: &Relationships| {
+        for relationship in &relationships.items {
+            if rel_types::is_same_relationship_type(&relationship.rel_type, rel_types::CHART)
+                && !relationship_is_external(relationship)
+            {
+                let target = OpcPackage::resolve_rel_target(source, &relationship.target);
+                chart_parts
+                    .entry(target.to_ascii_lowercase())
+                    .or_insert(target);
+            }
+        }
+    };
+    collect_rels("/", &package.package_rels);
+    let mut sources: Vec<&String> = package.part_rels.keys().collect();
+    sources.sort_unstable();
+    for source in sources {
+        if let Some(rels) = package.part_rels.get(source) {
+            collect_rels(source, rels);
+        }
+    }
+    let mut ordered_parts: Vec<String> = chart_parts.into_values().collect();
+    ordered_parts.sort_unstable();
+    let mut issues = Vec::new();
+    for part in ordered_parts {
+        let Some(xml) = get_xml(&part) else {
+            continue;
+        };
+        let Ok(decoded) = stored_decode_xml(&xml) else {
+            continue;
+        };
+        issues.extend(chart_axis_reference_issues(&part, decoded.as_bytes()));
+    }
+    issues
+}
+
+fn chart_axis_reference_issues(part: &str, xml: &[u8]) -> Vec<ValidationIssue> {
+    const CHART_AXES: &[&[u8]] = &[b"catAx", b"valAx", b"dateAx", b"serAx"];
+    const CHART_PLOTS: &[&[u8]] = &[
+        b"areaChart",
+        b"area3DChart",
+        b"lineChart",
+        b"line3DChart",
+        b"stockChart",
+        b"radarChart",
+        b"scatterChart",
+        b"pieChart",
+        b"pie3DChart",
+        b"doughnutChart",
+        b"barChart",
+        b"bar3DChart",
+        b"ofPieChart",
+        b"surfaceChart",
+        b"surface3DChart",
+        b"bubbleChart",
+    ];
+    const STRICT_CHART_NS: &[u8] = b"http://purl.oclc.org/ooxml/drawingml/chart";
+    let chart_ns = oxml_chart::C_NS.as_bytes();
+    let mut reader = NsReader::from_reader(xml);
+    let mut buffer = Vec::new();
+    let mut depth = 0usize;
+    let mut plot_area_depth: Option<usize> = None;
+    let mut active_child: Option<ChartPlotAreaChild> = None;
+    let mut declared_axes: HashSet<String> = HashSet::new();
+    let mut referenced_axes: Vec<(String, Option<String>)> = Vec::new();
+    let mut issues = Vec::new();
+
+    while let Ok((namespace, event)) = reader.read_resolved_event_into(&mut buffer) {
+        let is_chart = matches!(
+            namespace,
+            XmlResolveResult::Bound(XmlNamespace(uri)) if uri == chart_ns || uri == STRICT_CHART_NS
+        );
+        match event {
+            XmlEvent::Start(ref element) | XmlEvent::Empty(ref element) => {
+                let is_start = matches!(event, XmlEvent::Start(_));
+                let local = element.local_name();
+                if is_chart {
+                    if plot_area_depth.is_none() && local.as_ref() == b"plotArea" {
+                        if is_start {
+                            plot_area_depth = Some(depth);
+                            active_child = None;
+                            declared_axes.clear();
+                            referenced_axes.clear();
+                        }
+                    } else if let Some(pa_depth) = plot_area_depth {
+                        if depth == pa_depth + 1 && is_start {
+                            if CHART_AXES.contains(&local.as_ref()) {
+                                active_child = Some(ChartPlotAreaChild::Axis);
+                            } else if CHART_PLOTS.contains(&local.as_ref()) {
+                                active_child = Some(ChartPlotAreaChild::Plot(
+                                    String::from_utf8_lossy(local.as_ref()).into_owned(),
+                                ));
+                            } else {
+                                active_child = None;
+                            }
+                        } else if depth == pa_depth + 2 && local.as_ref() == b"axId" {
+                            let val = chart_unqualified_val(&reader, element);
+                            match &active_child {
+                                Some(ChartPlotAreaChild::Axis) => {
+                                    if let Some(id) = val {
+                                        declared_axes.insert(id);
+                                    }
+                                }
+                                Some(ChartPlotAreaChild::Plot(plot_name)) => {
+                                    referenced_axes.push((plot_name.clone(), val));
+                                }
+                                None => {}
+                            }
+                        }
+                    }
+                }
+                if is_start {
+                    depth += 1;
+                }
+            }
+            XmlEvent::End(_) => {
+                depth = depth.saturating_sub(1);
+                if let Some(pa_depth) = plot_area_depth {
+                    if depth == pa_depth + 1 {
+                        active_child = None;
+                    } else if depth == pa_depth {
+                        for (plot_name, ax_id) in referenced_axes.drain(..) {
+                            match ax_id {
+                                None => issues.push(ValidationIssue::InvalidXmlChild {
+                                    part: part.to_owned(),
+                                    path: format!("/chartSpace/chart/plotArea/{plot_name}/axId"),
+                                    message: format!(
+                                        "chart plot c:{plot_name} has c:axId without a val attribute"
+                                    ),
+                                }),
+                                Some(id)
+                                    if !declared_axes.contains(&id)
+                                        && !(id == "0"
+                                            && plot_name.ends_with("3DChart")
+                                            && declared_axes.len() >= 2) =>
+                                {
+                                    issues.push(ValidationIssue::InvalidXmlChild {
+                                        part: part.to_owned(),
+                                        path: format!(
+                                            "/chartSpace/chart/plotArea/{plot_name}/axId"
+                                        ),
+                                        message: format!(
+                                            "chart plot c:{plot_name} references undeclared axis id {id:?}"
+                                        ),
+                                    });
+                                }
+                                Some(_) => {}
+                            }
+                        }
+                        declared_axes.clear();
+                        active_child = None;
+                        plot_area_depth = None;
+                    }
+                }
+            }
+            XmlEvent::Eof => break,
+            _ => {}
+        }
+        buffer.clear();
+    }
+    issues
+}
+
+fn chart_unqualified_val(reader: &NsReader<&[u8]>, element: &XmlBytesStart<'_>) -> Option<String> {
+    for attribute in element.attributes().flatten() {
+        let (namespace, name) = reader.resolver().resolve_attribute(attribute.key);
+        if matches!(namespace, XmlResolveResult::Unbound) && name.as_ref() == b"val" {
+            let value = attribute
+                .decoded_and_normalized_value(XmlVersion::Implicit1_0, reader.decoder())
+                .ok()?;
+            let trimmed = value.trim();
+            if trimmed.is_empty() {
+                return None;
+            }
+            return Some(
+                trimmed
+                    .parse::<i64>()
+                    .map_or_else(|_| trimmed.to_owned(), |id| id.to_string()),
+            );
+        }
+    }
+    None
+}
+
 impl Presentation {
     /// Start an inactive actual Clone callee observation. Nested begin preserves it.
     #[cfg(all(test, debug_assertions))]
@@ -4533,6 +4781,37 @@ impl Presentation {
             output,
             PackageReadLimits::UNBOUNDED,
         )?)
+    }
+
+    /// Returns whether two presentations serialize identically for slide `slide_index`'s notes.
+    #[doc(hidden)]
+    pub fn slide_notes_equal_xml(&self, other: &Self, slide_index: usize) -> Result<bool> {
+        let a = self
+            .slides
+            .get(slide_index)
+            .and_then(|slide| slide.notes.as_ref());
+        let b = other
+            .slides
+            .get(slide_index)
+            .and_then(|slide| slide.notes.as_ref());
+        match (a, b) {
+            (None, None) => Ok(true),
+            (Some(a), Some(b)) => {
+                if a.part_name != b.part_name {
+                    return Ok(false);
+                }
+                let a_xml = a.notes.to_xml().map_err(|error| Error::MalformedPart {
+                    part_name: a.part_name.clone(),
+                    message: error.to_string(),
+                })?;
+                let b_xml = b.notes.to_xml().map_err(|error| Error::MalformedPart {
+                    part_name: b.part_name.clone(),
+                    message: error.to_string(),
+                })?;
+                Ok(a_xml == b_xml)
+            }
+            _ => Ok(false),
+        }
     }
 
     /// Whether this presentation and `other` save to the same bytes: what
@@ -5799,21 +6078,22 @@ impl Presentation {
                 package.package_rels.add(rel_types::CORE_PROPERTIES, target);
             }
         }
-        let presentation_changed = match self
-            .parsed
-            .as_deref()
-            .and_then(|parsed| parsed.presentation(&self.package, &self.presentation_part))
-        {
-            Some(parsed) => *parsed != self.presentation,
-            None => {
-                self.package
-                    .get_part(&self.presentation_part)
-                    .and_then(|xml| CT_Presentation::from_xml(xml).ok())
-                    .as_ref()
-                    != Some(&self.presentation)
-            }
-        };
-        if !preserve_unchanged_modelled_parts || presentation_changed {
+        let presentation_changed = !preserve_unchanged_modelled_parts
+            || match self
+                .parsed
+                .as_deref()
+                .and_then(|parsed| parsed.presentation(&self.package, &self.presentation_part))
+            {
+                Some(parsed) => *parsed != self.presentation,
+                None => {
+                    self.package
+                        .get_part(&self.presentation_part)
+                        .and_then(|xml| CT_Presentation::from_xml(xml).ok())
+                        .as_ref()
+                        != Some(&self.presentation)
+                }
+            };
+        if presentation_changed {
             package.set_part(
                 &self.presentation_part,
                 self.presentation
@@ -5938,15 +6218,16 @@ impl Presentation {
                 .filter(|parsed| parsed.holds_slide(record));
             let parsed_from =
                 |part: &str| parsed.is_some_and(|parsed| parsed.same_bytes(&self.package, part));
-            let slide_changed = !parsed_from(&record.part_name) && {
-                note_commit_work(|work| work.parsed += 1);
-                self.package
-                    .get_part(&record.part_name)
-                    .and_then(|xml| CT_Slide::from_xml(xml).ok())
-                    .as_ref()
-                    != Some(&record.slide)
-            };
-            if !preserve_unchanged_modelled_parts || slide_changed {
+            let should_write_slide = !preserve_unchanged_modelled_parts
+                || (!parsed_from(&record.part_name) && {
+                    note_commit_work(|work| work.parsed += 1);
+                    self.package
+                        .get_part(&record.part_name)
+                        .and_then(|xml| CT_Slide::from_xml(xml).ok())
+                        .as_ref()
+                        != Some(&record.slide)
+                });
+            if should_write_slide {
                 note_commit_work(|work| work.serialized += 1);
                 package.set_part(
                     &record.part_name,
@@ -5960,15 +6241,16 @@ impl Presentation {
                 );
             }
             if let Some(notes) = &record.notes {
-                let notes_changed = !parsed_from(&notes.part_name) && {
-                    note_commit_work(|work| work.parsed += 1);
-                    self.package
-                        .get_part(&notes.part_name)
-                        .and_then(|xml| CT_NotesSlide::from_xml(xml).ok())
-                        .as_ref()
-                        != Some(&notes.notes)
-                };
-                if !preserve_unchanged_modelled_parts || notes_changed {
+                let should_write_notes = !preserve_unchanged_modelled_parts
+                    || (!parsed_from(&notes.part_name) && {
+                        note_commit_work(|work| work.parsed += 1);
+                        self.package
+                            .get_part(&notes.part_name)
+                            .and_then(|xml| CT_NotesSlide::from_xml(xml).ok())
+                            .as_ref()
+                            != Some(&notes.notes)
+                    });
+                if should_write_notes {
                     note_commit_work(|work| work.serialized += 1);
                     package.set_part(
                         &notes.part_name,
@@ -6275,6 +6557,10 @@ impl Presentation {
                 }),
             }
         }
+        invalid_xml.extend(relationship_target_mode_issues(&self.package));
+        invalid_xml.extend(chart_package_axis_issues(&self.package, |part| {
+            self.current_part_xml(part)
+        }));
         duplicate_shape_ids
             .into_iter()
             .chain(out_of_range_slide_ids)
@@ -6445,6 +6731,58 @@ impl Presentation {
             .sum()
     }
 
+    /// Validates every slide/notes record that changed during text replacement
+    /// (plus any record not already proved by `self.parsed`), without cloning
+    /// the OPC package or re-serializing unchanged slides.
+    fn validate_replacement_candidate(&self, original: &Self) -> Result<()> {
+        if self.core_properties_dirty
+            && self
+                .package
+                .package_rels
+                .get_by_type(rel_types::CORE_PROPERTIES)
+                .is_none()
+            && self.package.contains_part(&self.core_properties_part_name)
+        {
+            return Err(Error::CorePropertiesPartCollision {
+                part_name: self.core_properties_part_name.clone(),
+            });
+        }
+        let Some(parsed) = self.parsed.as_deref() else {
+            self.staged_package(false)?;
+            return Ok(());
+        };
+        if self.slides.len() != original.slides.len() {
+            self.staged_package(false)?;
+            return Ok(());
+        }
+        for (record, orig) in self.slides.iter().zip(original.slides.iter()) {
+            let proved_unchanged = Arc::ptr_eq(record, orig)
+                && parsed.holds_slide(record)
+                && parsed.same_bytes(&self.package, &record.part_name)
+                && record
+                    .notes
+                    .as_ref()
+                    .is_none_or(|notes| parsed.same_bytes(&self.package, &notes.part_name));
+            if proved_unchanged {
+                continue;
+            }
+            record
+                .slide
+                .to_xml()
+                .map_err(|error| Error::MalformedPart {
+                    part_name: record.part_name.clone(),
+                    message: error.to_string(),
+                })?;
+            if let Some(notes) = &record.notes {
+                notes.notes.to_xml().map_err(|error| Error::MalformedPart {
+                    part_name: notes.part_name.clone(),
+                    message: error.to_string(),
+                })?;
+            }
+        }
+        Ok(())
+    }
+
     /// Replaces literal slide and speaker-note text on a staged candidate.
     ///
     /// The candidate is serialized before it replaces the live presentation,
@@ -6453,7 +6791,7 @@ impl Presentation {
         require_replacement_placeholder(placeholder)?;
         let mut candidate = self.clone();
         let count = candidate.replace_text(placeholder, value);
-        candidate.staged_package(false)?;
+        candidate.validate_replacement_candidate(self)?;
         *self = candidate;
         Ok(count)
     }
@@ -6486,7 +6824,7 @@ impl Presentation {
             }
             counts.push(found);
         }
-        candidate.staged_package(false)?;
+        candidate.validate_replacement_candidate(self)?;
         *self = candidate;
         Ok(Ok(counts))
     }
@@ -10185,6 +10523,7 @@ impl Presentation {
     /// which needs the `default-template` or `render` feature.
     pub fn set_notes_text(&mut self, slide_index: usize, text: &str) -> Result<()> {
         self.require_slide_index(slide_index)?;
+        reject_non_xml_text("set notes text", "notes text", text, true)?;
         if self.slides[slide_index].notes.is_some() {
             return slide_mut(self, slide_index).set_notes_text(text);
         }
@@ -10231,18 +10570,18 @@ impl Presentation {
                 "notes master global relationship disagrees with its owner",
             ));
         }
-        let before = self
-            .presentation
-            .to_xml()
-            .map_err(|error| footer_malformed(&self.presentation_part, error.to_string()))?;
         let mut presentation = self.presentation.clone();
         presentation
             .ensure_notes_master_relationship(&relationship.id)
             .map_err(|error| footer_malformed(&self.presentation_part, error.to_string()))?;
-        if presentation
-            .to_xml()
-            .map_err(|error| footer_malformed(&self.presentation_part, error.to_string()))?
-            != before
+        if presentation != self.presentation
+            && presentation
+                .to_xml()
+                .map_err(|error| footer_malformed(&self.presentation_part, error.to_string()))?
+                != self
+                    .presentation
+                    .to_xml()
+                    .map_err(|error| footer_malformed(&self.presentation_part, error.to_string()))?
         {
             for notes in self.slides.iter().filter_map(|slide| slide.notes.as_ref()) {
                 let explicit_same_master = self
@@ -23368,6 +23707,7 @@ impl<'a> SlideMut<'a> {
 
     /// Replaces speaker-note text while preserving its body placeholder.
     pub fn set_notes_text(&mut self, text: &str) -> Result<()> {
+        reject_non_xml_text("set notes text", "notes text", text, true)?;
         let notes = Arc::make_mut(&mut self.presentation.slides[self.index])
             .notes
             .as_mut()
@@ -24738,6 +25078,7 @@ impl<'a> ShapeMut<'a> {
                 shape_kind,
             });
         };
+        reject_non_xml_text("set text", "shape text", text, true)?;
         shape
             .text_body
             .get_or_insert_with(CT_TextBody::new)
@@ -25616,12 +25957,22 @@ impl<'a> TableCellMut<'a> {
     }
 
     /// Replaces the cell text with one paragraph per line, as
-    /// [`CT_TextBody::set_text`] describes.
+    /// [`CT_TextBody::set_text`] describes. Leaves the cell unchanged if
+    /// `text` contains an XML 1.0 illegal control character; use
+    /// [`Self::try_set_text`] to observe the refusal.
     pub fn set_text(&mut self, text: &str) {
+        let _ = self.try_set_text(text);
+    }
+
+    /// Replaces the cell text with one paragraph per line, refusing XML 1.0
+    /// illegal control characters without mutating cell state.
+    pub fn try_set_text(&mut self, text: &str) -> Result<()> {
+        reject_non_xml_text("set cell text", "cell text", text, true)?;
         self.cell_mut()
             .text_body
             .get_or_insert_with(CT_TextBody::new)
             .set_text(text);
+        Ok(())
     }
 
     /// Returns the cell text body for in-place mutation.
@@ -25965,9 +26316,19 @@ impl<'a> TextFrame<'a> {
     }
 
     /// Replaces the frame content with one paragraph per line, as
-    /// [`CT_TextBody::set_text`] describes.
+    /// [`CT_TextBody::set_text`] describes. Leaves the frame unchanged if
+    /// `text` contains an XML 1.0 illegal control character; use
+    /// [`Self::try_set_text`] to observe the refusal.
     pub fn set_text(&mut self, text: &str) {
+        let _ = self.try_set_text(text);
+    }
+
+    /// Replaces the frame content with one paragraph per line, refusing XML
+    /// 1.0 illegal control characters without mutating frame state.
+    pub fn try_set_text(&mut self, text: &str) -> Result<()> {
+        reject_non_xml_text("set text frame text", "text frame text", text, true)?;
         self.body.set_text(text);
+        Ok(())
     }
 
     /// Replaces literal text in this text body only and returns the count.
@@ -26161,6 +26522,28 @@ impl<'a> TextFrameRef<'a> {
     }
 }
 
+fn reject_non_xml_text(
+    operation: &'static str,
+    what: &str,
+    text: &str,
+    allow_vertical_tab_break: bool,
+) -> Result<()> {
+    if let Some((index, character)) = text.chars().enumerate().find(|(_, character)| {
+        !(oxml_core::xml::is_xml_1_0_character(*character)
+            || (allow_vertical_tab_break && *character == '\u{000B}'))
+    }) {
+        return Err(Error::InvalidShapeMutation {
+            operation,
+            message: format!(
+                "{what} holds U+{:04X} at character {}, a character XML 1.0 cannot carry",
+                u32::from(character),
+                index + 1
+            ),
+        });
+    }
+    Ok(())
+}
+
 fn coordinate_emu(value: &Coordinate32Value) -> Option<Emu> {
     match value {
         Coordinate32Value::Emu(value) => Some(Emu(i64::from(*value))),
@@ -26287,10 +26670,20 @@ pub struct TextParagraphMut<'a> {
 impl TextParagraphMut<'_> {
     /// Replaces fields, breaks, and runs with one regular run, split by an
     /// `a:br` at each line feed, CRLF pair or vertical tab, as python-pptx
-    /// assigns paragraph text.
+    /// assigns paragraph text. Leaves the paragraph unchanged if `text`
+    /// contains an XML 1.0 illegal control character; use
+    /// [`Self::try_set_text`] to observe the refusal.
     pub fn set_text(&mut self, text: &str) {
+        let _ = self.try_set_text(text);
+    }
+
+    /// Replaces fields, breaks, and runs with one regular run, refusing XML
+    /// 1.0 illegal control characters without mutating paragraph state.
+    pub fn try_set_text(&mut self, text: &str) -> Result<()> {
+        reject_non_xml_text("set paragraph text", "paragraph text", text, true)?;
         self.paragraph
             .set_text(&text.replace("\r\n", "\u{b}").replace('\n', "\u{b}"));
+        Ok(())
     }
 
     /// Appends a regular run after the existing ordered text choices.
@@ -26298,6 +26691,15 @@ impl TextParagraphMut<'_> {
         TextRunMut {
             run: self.paragraph.add_run(text),
         }
+    }
+
+    /// Appends a regular run after the existing ordered text choices, refusing
+    /// XML 1.0 illegal control characters without mutating paragraph state.
+    pub fn try_add_run(&mut self, text: &str) -> Result<TextRunMut<'_>> {
+        reject_non_xml_text("add run", "run text", text, false)?;
+        Ok(TextRunMut {
+            run: self.paragraph.add_run(text),
+        })
     }
 
     /// Returns one regular run for in-place mutation.
@@ -26364,8 +26766,18 @@ impl TextRunMut<'_> {
     }
 
     /// Replaces text while retaining the run's typed and unmodelled state.
+    /// Leaves the run unchanged if `text` contains an XML 1.0 illegal control
+    /// character; use [`Self::try_set_text`] to observe the refusal.
     pub fn set_text(&mut self, text: &str) {
+        let _ = self.try_set_text(text);
+    }
+
+    /// Replaces text while retaining the run's typed and unmodelled state,
+    /// refusing XML 1.0 illegal control characters without mutating run state.
+    pub fn try_set_text(&mut self, text: &str) -> Result<()> {
+        reject_non_xml_text("set run text", "run text", text, false)?;
         self.run.set_text(text);
+        Ok(())
     }
 
     /// Replaces the run's direct typed character properties.
@@ -30814,7 +31226,7 @@ fn render_source_shape_has_bounds(context: &ResolveCtx<'_>, item: &FlattenedItem
         ShapeTreeChild::Shape(shape) => context
             .effective_xfrm(shape)
             .as_ref()
-            .is_some_and(render_transform_has_bounds),
+            .is_some_and(render_connector_transform_has_bounds),
         ShapeTreeChild::Picture(picture) => {
             !picture.hidden()
                 && context
@@ -34000,7 +34412,7 @@ mod write_tests {
     fn fx215_native_data() -> ChartData {
         ChartData {
             categories: vec!["North".into(), "South".into()],
-            series: vec![("Revenue".into(), vec![10.0, 20.0])],
+            series: vec![ChartSeries::new("Revenue", vec![10.0, 20.0])],
             number_format: Some("0.00%".into()),
             ..ChartData::default()
         }
@@ -34031,8 +34443,8 @@ mod write_tests {
         ChartData {
             categories: vec!["East".into(), "West".into(), "Central".into()],
             series: vec![
-                ("Sales".into(), vec![0.15, 0.35, 0.65]),
-                ("Costs".into(), vec![0.05, 0.10, 0.20]),
+                ChartSeries::new("Sales", vec![0.15, 0.35, 0.65]),
+                ChartSeries::new("Costs", vec![0.05, 0.10, 0.20]),
             ],
             number_format: Some("0.000%".into()),
             ..ChartData::default()
@@ -34656,9 +35068,9 @@ mod write_tests {
             let (_, _, chart, workbook_id, _) = deck.chart_owner(0, id, "test").unwrap();
             let mut data = fx215_native_replacement();
             match mutation {
-                0 => data.series[0].1[0] = f64::NAN,
+                0 => data.series[0].values[0] = f64::NAN,
                 1 => {
-                    data.series[0].1.pop();
+                    data.series[0].values.pop();
                 }
                 2 => {
                     let rel = Arc::make_mut(&mut deck.package)
@@ -34845,8 +35257,8 @@ mod write_tests {
                 variants.push(("fewer", fewer));
             }
             let mut more = data.clone();
-            more.series.push((
-                "Added exact values".into(),
+            more.series.push(ChartSeries::new(
+                "Added exact values",
                 (0..more.categories.len())
                     .map(|index| 100.0 + index as f64)
                     .collect(),
@@ -34854,8 +35266,8 @@ mod write_tests {
             variants.push(("more", more));
             let mut categories = data;
             categories.categories.push("Added category".into());
-            for (_, values) in &mut categories.series {
-                values.push(777.0);
+            for entry in &mut categories.series {
+                entry.values.push(777.0);
             }
             variants.push(("categories", categories));
             for (label, replacement) in variants {
@@ -37597,7 +38009,7 @@ mod write_tests {
         }
         let data = ChartData {
             categories: vec!["North".into(), "South".into()],
-            series: vec![("Revenue".into(), vec![10.0, 20.0])],
+            series: vec![ChartSeries::new("Revenue", vec![10.0, 20.0])],
             ..ChartData::default()
         };
         let chart = deck

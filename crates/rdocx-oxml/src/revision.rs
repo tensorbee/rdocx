@@ -7,7 +7,6 @@ use quick_xml::{Reader, XmlVersion};
 
 use crate::content_control::{CT_Sdt, SdtContent};
 use crate::document::{BodyContent, CT_Document, CT_SectPr};
-use crate::namespace::W_NS;
 use crate::numbering::{parse_scoped_ppr, parse_scoped_rpr, word_prefixes_at};
 use crate::properties::{CT_PPr, CT_RPr, is_word_element};
 use crate::raw_xml::capture_empty_element;
@@ -224,6 +223,7 @@ impl RevisionSourceFacts {
             &prefixes,
             &mut self.runs,
             &mut self.revisions,
+            None,
             None,
         )
     }
@@ -603,6 +603,44 @@ impl RevisionHeader {
 }
 
 impl CT_Revision {
+    pub(crate) fn collect_held_input<'a>(
+        &'a self,
+        acquisition: &mut crate::document::HeldModelAcquisition<'a>,
+    ) -> crate::error::Result<()> {
+        use crate::document::{HeldModelNode as N, WordOwner};
+        let (kind, address) = WordOwner::Revision(self).key();
+        let owner = (u16::from(kind), address);
+        acquisition.raw_slot(owner, 0, 0, &self.raw_xml)?;
+        acquisition.context_strings(owner, 1, &self.parse_word_prefixes)?;
+        if let Some(paragraph) = &self.content_paragraph {
+            acquisition.enqueue(N::Word(WordOwner::Paragraph(paragraph.as_ref())))?;
+        }
+        for (_, revision) in &self.nested_revisions {
+            acquisition.enqueue(N::Word(WordOwner::Revision(revision)))?;
+        }
+        match &self.content {
+            RevisionContent::Runs(runs) => {
+                for run in runs {
+                    acquisition.enqueue(N::Word(WordOwner::Run(run)))?;
+                }
+            }
+            RevisionContent::Marker => {}
+            RevisionContent::PriorRunProperties(value) => {
+                acquisition.enqueue(N::RunProperties(value))?
+            }
+            RevisionContent::PriorParagraphProperties(value) => {
+                acquisition.enqueue(N::ParagraphProperties(value))?
+            }
+            RevisionContent::PriorTableProperties(value) => {
+                acquisition.enqueue(N::TableProperties(value))?
+            }
+            RevisionContent::PriorSectionProperties(value) => {
+                acquisition.enqueue(N::SectionProperties(value))?
+            }
+        }
+        Ok(())
+    }
+
     /// Borrow the stored revision record without rebuilding its typed projection.
     #[doc(hidden)]
     pub fn retained_xml(&self) -> &[u8] {
@@ -618,8 +656,16 @@ impl CT_Revision {
         word_prefixes: &[String],
         require_author: bool,
         input: Option<&crate::document::WordFieldInput>,
+        capture: Option<&crate::document::ParseCaptureWork<'_>>,
     ) -> crate::Result<Option<Self>> {
-        Self::from_raw_with_read_output(raw_xml, word_prefixes, require_author, input, None)
+        Self::from_raw_with_read_output(
+            raw_xml,
+            word_prefixes,
+            require_author,
+            input,
+            None,
+            capture,
+        )
     }
 
     pub(crate) fn from_raw_with_read_output(
@@ -628,6 +674,7 @@ impl CT_Revision {
         require_author: bool,
         input: Option<&crate::document::WordFieldInput>,
         output: Option<&mut crate::text::WordBlockSourceMaps>,
+        capture: Option<&crate::document::ParseCaptureWork<'_>>,
     ) -> crate::Result<Option<Self>> {
         if let Some(error) = input.and_then(crate::document::WordFieldInput::resource_failure) {
             return Err(error);
@@ -640,6 +687,7 @@ impl CT_Revision {
             require_author,
             input,
             staged.as_mut(),
+            capture,
         );
         if let Some(error) = input.and_then(crate::document::WordFieldInput::resource_failure) {
             return Err(error);
@@ -681,7 +729,14 @@ impl CT_Revision {
         require_author: bool,
         input: Option<&crate::document::WordFieldInput>,
     ) -> crate::Result<Self> {
-        Self::try_from_raw_with_read_output(raw_xml, word_prefixes, require_author, input, None)
+        Self::try_from_raw_with_read_output(
+            raw_xml,
+            word_prefixes,
+            require_author,
+            input,
+            None,
+            None,
+        )
     }
 
     fn try_from_raw_with_read_output(
@@ -690,6 +745,7 @@ impl CT_Revision {
         require_author: bool,
         input: Option<&crate::document::WordFieldInput>,
         output: Option<&mut crate::text::WordBlockSourceMaps>,
+        capture: Option<&crate::document::ParseCaptureWork<'_>>,
     ) -> crate::Result<Self> {
         #[cfg(test)]
         {
@@ -766,8 +822,9 @@ impl CT_Revision {
                 require_author,
                 input.map(crate::document::WordFieldInput::registry),
             )?;
-            let (paragraph, facts) =
-                parse_revision_content_with_facts(&raw_xml, &prefixes, copy_bound, input, output)?;
+            let (paragraph, facts) = parse_revision_content_with_facts(
+                &raw_xml, &prefixes, copy_bound, input, output, capture,
+            )?;
             let semantic_fields_pending = facts.simple_fields_deferred;
             let content = if facts.runs.is_empty() {
                 RevisionContent::Marker
@@ -783,7 +840,7 @@ impl CT_Revision {
         } else {
             let cursor = input.map(|input| input.cursor(&raw_xml)).transpose()?;
             let (content, nested_revisions) =
-                parse_content(&mut reader, kind, &prefixes, cursor.as_ref())?;
+                parse_content(&mut reader, kind, &prefixes, cursor.as_ref(), capture)?;
             (content, None, nested_revisions, false)
         };
         Ok(Self {
@@ -871,6 +928,21 @@ impl CT_Revision {
     /// The original raw XML remains the serializer's authority.
     #[doc(hidden)]
     pub fn physical_content_paragraph_mut(&mut self) -> crate::Result<Option<&mut CT_P>> {
+        self.physical_content_paragraph_mut_in(None)
+    }
+
+    #[doc(hidden)]
+    pub fn physical_content_paragraph_mut_with_body_work(
+        &mut self,
+        work: &crate::document::ParseCaptureWork<'_>,
+    ) -> crate::Result<Option<&mut CT_P>> {
+        self.physical_content_paragraph_mut_in(Some(work))
+    }
+
+    fn physical_content_paragraph_mut_in(
+        &mut self,
+        inherited: Option<&crate::document::ParseCaptureWork<'_>>,
+    ) -> crate::Result<Option<&mut CT_P>> {
         if !matches!(
             self.kind,
             RevisionKind::Insertion
@@ -880,19 +952,38 @@ impl CT_Revision {
         ) {
             return Ok(None);
         }
-        if self.content_paragraph.is_none() || self.semantic_fields_pending {
-            // This is the same successful revision reader's actual produced map.
-            // Forward its live registry, never register the view as new ingress.
+        let owned = if inherited.is_none() {
+            Some(crate::document::acquire_model_capture(&[
+                crate::document::HeldModelInput::Word(crate::document::WordOwner::Revision(self)),
+            ])?)
+        } else {
+            None
+        };
+        let capture = inherited.or(owned.as_ref());
+        let paragraph = if self.content_paragraph.is_none() || self.semantic_fields_pending {
+            // Forward only this actual original reader's live registry and map.
             let input = self.read_context.as_ref().and_then(|context| {
                 context.registry.upgrade().map(|registry| {
                     crate::document::WordFieldInput::produced(context.raw_map.clone(), registry)
                 })
             });
-            self.content_paragraph = Some(Arc::new(parse_accepted_revision_content(
+            Some(parse_accepted_revision_content(
                 &self.raw_xml,
                 &self.parse_word_prefixes,
                 input.as_ref(),
-            )?));
+                capture,
+            )?)
+        } else {
+            None
+        };
+        if let Some(capture) = capture {
+            capture.admit_namespace(0)?;
+        }
+        if let Some(owned) = &owned {
+            owned.finish()?;
+        }
+        if let Some(paragraph) = paragraph {
+            self.content_paragraph = Some(Arc::new(paragraph));
             self.semantic_fields_pending = false;
         }
         self.read_context = None;
@@ -973,7 +1064,7 @@ impl CT_Revision {
         }
         let mut reader = Reader::from_reader(self.raw_xml.as_slice());
         let root = match reader.read_event()? {
-            Event::Start(root) => root,
+            Event::Start(root) | Event::Empty(root) => root,
             _ => {
                 return Err(crate::OxmlError::MissingElement(
                     "revision source root".into(),
@@ -997,17 +1088,27 @@ impl CT_Revision {
     pub(crate) fn normalize_pending_fields_in(
         &mut self,
         work: &mut crate::text::WordOperationWork,
+        capture: Option<&crate::document::ParseCaptureWork<'_>>,
     ) -> crate::Result<()> {
         let Some(paragraph) = self.content_paragraph.as_deref() else {
+            if let Some(capture) = capture {
+                capture.admit_namespace(0)?;
+            }
             return Ok(());
         };
         if !self.accepted_fields_pending
             && !self.accepted_payload_pending
             && !paragraph.has_changed_field_owners()
         {
+            if let Some(capture) = capture {
+                capture.admit_namespace(0)?;
+            }
             return Ok(());
         }
         if !self.accepted_payload_pending && !paragraph.has_changed_field_owners() {
+            if let Some(capture) = capture {
+                capture.admit_namespace(0)?;
+            }
             self.accepted_fields_pending = false;
             return Ok(());
         }
@@ -1018,8 +1119,11 @@ impl CT_Revision {
                 .as_mut()
                 .expect("stored paragraph"),
         )
-        .normalize_field_owners_in(work)?;
-        candidate.refresh_accepted_content_in(work, None, false, None)?;
+        .normalize_field_owners_in(work, capture)?;
+        candidate.refresh_accepted_content_in(work, None, false, None, capture)?;
+        if let Some(capture) = capture {
+            capture.admit_namespace(0)?;
+        }
         *self = candidate;
         Ok(())
     }
@@ -1072,6 +1176,7 @@ impl CT_Revision {
             emission,
             true,
             self.content_paragraph.as_deref(),
+            None,
         )?;
         *self = candidate;
         Ok(true)
@@ -1164,7 +1269,7 @@ impl CT_Revision {
             return Ok(false);
         }
         if let Some(work) = work {
-            candidate.refresh_accepted_content_in(work, emission, true, None)?;
+            candidate.refresh_accepted_content_in(work, emission, true, None, None)?;
         } else {
             candidate.refresh_accepted_content()?;
         }
@@ -1279,7 +1384,7 @@ impl CT_Revision {
         })?;
         let mut work =
             crate::text::WordOperationWork::model_fields(paragraph.writer_field_roots())?;
-        self.refresh_accepted_content_in(&mut work, None, false, None)
+        self.refresh_accepted_content_in(&mut work, None, false, None, None)
     }
 
     fn refresh_accepted_content_in(
@@ -1288,13 +1393,16 @@ impl CT_Revision {
         emission: Option<&crate::text::FieldXmlEmission>,
         scoped: bool,
         clone_from: Option<&CT_P>,
+        capture: Option<&crate::document::ParseCaptureWork<'_>>,
     ) -> crate::Result<()> {
         let paragraph = self.content_paragraph.as_deref().ok_or_else(|| {
             crate::OxmlError::MissingElement("accepted revision paragraph".to_owned())
         })?;
         let mut reader = Reader::from_reader(self.raw_xml.as_slice());
         let own_prefixes = match reader.read_event()? {
-            Event::Start(root) => word_prefixes_at(&root, &self.parse_word_prefixes, None)?,
+            Event::Start(root) | Event::Empty(root) => {
+                word_prefixes_at(&root, &self.parse_word_prefixes, None)?
+            }
             _ => {
                 return Err(crate::OxmlError::MissingElement(
                     "revision source root".into(),
@@ -1329,6 +1437,7 @@ impl CT_Revision {
                     None,
                     emission,
                     None,
+                    capture,
                 )?;
                 (bytes, Some(map))
             } else {
@@ -1338,6 +1447,7 @@ impl CT_Revision {
                         Some(&crate::text::field_scope_bindings(&own_prefixes)),
                         active_work,
                         None,
+                        capture,
                     )?,
                     None,
                 )
@@ -1360,31 +1470,90 @@ impl CT_Revision {
         } else {
             emit(work)?
         };
-        let (content_start, content_end) = revision_content_bounds(&self.raw_xml)?;
-        let capacity = self
-            .raw_xml
-            .len()
-            .checked_sub(content_end - content_start)
-            .and_then(|bytes| bytes.checked_add(paragraph_xml.len()))
-            .ok_or_else(|| {
-                crate::OxmlError::InvalidValue("revision refresh source byte overflow".into())
-            })?;
-        if let Some(emission) = emission {
-            emission.reserve_inner_xml(capacity)?;
-        }
-        let mut updated = Vec::with_capacity(capacity);
-        updated.extend_from_slice(&self.raw_xml[..content_start]);
-        updated.extend_from_slice(&paragraph_xml);
-        updated.extend_from_slice(&self.raw_xml[content_end..]);
+        let span = revision_body_span(&self.raw_xml)?;
+        let updated = match &span {
+            RevisionBodySpan::Delimited {
+                content_start,
+                content_end,
+            } => {
+                let capacity = self
+                    .raw_xml
+                    .len()
+                    .checked_sub(content_end - content_start)
+                    .and_then(|bytes| bytes.checked_add(paragraph_xml.len()))
+                    .ok_or_else(|| {
+                        crate::OxmlError::InvalidValue(
+                            "revision refresh source byte overflow".into(),
+                        )
+                    })?;
+                if let Some(emission) = emission {
+                    emission.reserve_inner_xml(capacity)?;
+                }
+                let mut updated = Vec::with_capacity(capacity);
+                updated.extend_from_slice(&self.raw_xml[..*content_start]);
+                updated.extend_from_slice(&paragraph_xml);
+                updated.extend_from_slice(&self.raw_xml[*content_end..]);
+                updated
+            }
+            RevisionBodySpan::Empty {
+                slash_pos,
+                tag_name,
+            } => {
+                if paragraph_xml.is_empty() {
+                    self.raw_xml.clone()
+                } else {
+                    let capacity = slash_pos
+                        .checked_add(1)
+                        .and_then(|bytes| bytes.checked_add(paragraph_xml.len()))
+                        .and_then(|bytes| bytes.checked_add(tag_name.len() + 3))
+                        .ok_or_else(|| {
+                            crate::OxmlError::InvalidValue(
+                                "revision refresh source byte overflow".into(),
+                            )
+                        })?;
+                    if let Some(emission) = emission {
+                        emission.reserve_inner_xml(capacity)?;
+                    }
+                    let mut updated = Vec::with_capacity(capacity);
+                    updated.extend_from_slice(&self.raw_xml[..*slash_pos]);
+                    updated.push(b'>');
+                    updated.extend_from_slice(&paragraph_xml);
+                    updated.extend_from_slice(b"</");
+                    updated.extend_from_slice(tag_name);
+                    updated.push(b'>');
+                    updated
+                }
+            }
+        };
         let prefixes = self.parse_word_prefixes.clone();
         let require_author = self.require_author;
         let mut read_maps = crate::text::WordBlockSourceMaps::default();
         let mapped = if let (Some(body_map), Some(original_map)) = (paragraph_map, original_map) {
-            let map = crate::document::WordSourceMap::concat(&[
-                original_map.slice(0..content_start)?,
-                body_map,
-                original_map.slice(content_end..self.raw_xml.len())?,
-            ])?;
+            let map = match &span {
+                RevisionBodySpan::Delimited {
+                    content_start,
+                    content_end,
+                } => crate::document::WordSourceMap::concat(&[
+                    original_map.slice(0..*content_start)?,
+                    body_map,
+                    original_map.slice(*content_end..self.raw_xml.len())?,
+                ])?,
+                RevisionBodySpan::Empty {
+                    slash_pos,
+                    tag_name,
+                } => {
+                    if paragraph_xml.is_empty() {
+                        original_map.slice(0..self.raw_xml.len())?
+                    } else {
+                        crate::document::WordSourceMap::concat(&[
+                            original_map.slice(0..*slash_pos)?,
+                            crate::document::WordSourceMap::generated(1),
+                            body_map,
+                            crate::document::WordSourceMap::generated(tag_name.len() + 3),
+                        ])?
+                    }
+                }
+            };
             Some(crate::document::WordFieldInput::produced(
                 map,
                 Arc::clone(&work.field_origins),
@@ -1398,6 +1567,7 @@ impl CT_Revision {
             require_author,
             mapped.as_ref(),
             mapped.as_ref().map(|_| &mut read_maps),
+            capture,
         )?;
         if let Some(mapped) = &mapped {
             normalized.attach_read_context(mapped, read_maps);
@@ -1411,6 +1581,7 @@ impl CT_Revision {
                 &normalized.raw_xml,
                 &normalized.parse_word_prefixes,
                 mapped.as_ref(),
+                capture,
             )?));
             normalized.semantic_fields_pending = false;
         }
@@ -1442,11 +1613,12 @@ impl CT_Revision {
     pub(crate) fn write_xml_role_in<W: std::io::Write>(
         &self,
         writer: &mut quick_xml::Writer<W>,
-        role: crate::text::XmlWriteRole,
-        source_context: Option<&[(&str, &str)]>,
+        replay: &crate::text::PropertyReplayContext<'_>,
         work: &mut crate::text::WordOperationWork,
-        emission: Option<&crate::text::FieldXmlEmission>,
     ) -> crate::Result<()> {
+        let role = replay.role;
+        let source_context = replay.original;
+        let emission = replay.emission;
         if role == crate::text::XmlWriteRole::Source {
             let emitted = crate::text::emitted_bindings();
             let destination =
@@ -1465,7 +1637,10 @@ impl CT_Revision {
                 None
             };
             let _mapped = map
-                .map(|map| work.mapped_source_record(&self.raw_xml, map))
+                .map(|map| {
+                    work.field_xml_emission()
+                        .mapped_source_record(&self.raw_xml, map)
+                })
                 .transpose()?;
             if let Some(closure) = closure {
                 crate::text::write_retained_revision_source_root(
@@ -1503,13 +1678,17 @@ impl CT_Revision {
                 plan,
                 emission,
                 map.as_ref(),
+                None,
             )?;
             let _transport = emission
                 .filter(|_| prepaid)
                 .map(|emission| emission.prepaid_xml_transport(&produced))
                 .transpose()?;
             let _mapped = mapped
-                .map(|map| work.mapped_source_record(&produced, map))
+                .map(|map| {
+                    work.field_xml_emission()
+                        .mapped_source_record(&produced, map)
+                })
                 .transpose()?;
             writer.get_mut().write_all(&produced)?;
             Ok(())
@@ -1530,6 +1709,7 @@ impl CT_Revision {
                 &self.raw_xml,
                 foreign_word_namespace,
                 emission,
+                None,
             );
         }
 
@@ -1859,22 +2039,28 @@ fn collect_revision<'a>(revision: &'a CT_Revision, revisions: &mut Vec<&'a CT_Re
     }
 }
 
-pub(crate) fn prepare_semantic_paragraph_projection(value: &mut CT_P) -> crate::Result<()> {
+pub(crate) fn prepare_semantic_paragraph_projection(
+    value: &mut CT_P,
+    capture: Option<&crate::document::ParseCaptureWork<'_>>,
+) -> crate::Result<()> {
     for (_, _, revision) in &mut value.revisions {
-        if let Some(paragraph) = revision.physical_content_paragraph_mut()? {
-            prepare_semantic_paragraph_projection(paragraph)?;
+        if let Some(paragraph) = revision.physical_content_paragraph_mut_in(capture)? {
+            prepare_semantic_paragraph_projection(paragraph, capture)?;
         }
     }
     for (_, _, _, control) in &mut value.content_controls {
-        prepare_semantic_control_projection(control)?;
+        prepare_semantic_control_projection(control, capture)?;
     }
     for run in &mut value.runs {
-        prepare_semantic_run_projection(run)?;
+        prepare_semantic_run_projection(run, capture)?;
     }
     Ok(())
 }
 
-fn prepare_semantic_run_projection(value: &mut CT_R) -> crate::Result<()> {
+fn prepare_semantic_run_projection(
+    value: &mut CT_R,
+    capture: Option<&crate::document::ParseCaptureWork<'_>>,
+) -> crate::Result<()> {
     for drawing in value
         .content
         .iter_mut()
@@ -1893,10 +2079,10 @@ fn prepare_semantic_run_projection(value: &mut CT_R) -> crate::Result<()> {
             .and_then(|anchor| anchor.shape.as_mut());
         if let Some(shape) = shape {
             if let Some(body) = &mut shape.text_body {
-                prepare_semantic_body_projection(&mut body.content)?;
+                prepare_semantic_body_projection(&mut body.content, capture)?;
             } else {
                 for paragraph in &mut shape.text {
-                    prepare_semantic_paragraph_projection(paragraph)?;
+                    prepare_semantic_paragraph_projection(paragraph, capture)?;
                 }
             }
         }
@@ -1904,52 +2090,64 @@ fn prepare_semantic_run_projection(value: &mut CT_R) -> crate::Result<()> {
     Ok(())
 }
 
-fn prepare_semantic_control_projection(value: &mut CT_Sdt) -> crate::Result<()> {
+fn prepare_semantic_control_projection(
+    value: &mut CT_Sdt,
+    capture: Option<&crate::document::ParseCaptureWork<'_>>,
+) -> crate::Result<()> {
     for (_, revision) in value.physical_revisions_mut() {
-        if let Some(paragraph) = revision.physical_content_paragraph_mut()? {
-            prepare_semantic_paragraph_projection(paragraph)?;
+        if let Some(paragraph) = revision.physical_content_paragraph_mut_in(capture)? {
+            prepare_semantic_paragraph_projection(paragraph, capture)?;
         }
     }
     for child in &mut value.content {
         match child {
-            SdtContent::Paragraph(p) => prepare_semantic_paragraph_projection(p)?,
-            SdtContent::Table(t) => prepare_semantic_table_projection(t)?,
-            SdtContent::Row(r) => prepare_semantic_row_projection(r)?,
-            SdtContent::Cell(c) => prepare_semantic_cell_projection(c)?,
-            SdtContent::Run(r) => prepare_semantic_run_projection(r)?,
-            SdtContent::ContentControl(c) => prepare_semantic_control_projection(c)?,
+            SdtContent::Paragraph(p) => prepare_semantic_paragraph_projection(p, capture)?,
+            SdtContent::Table(t) => prepare_semantic_table_projection(t, capture)?,
+            SdtContent::Row(r) => prepare_semantic_row_projection(r, capture)?,
+            SdtContent::Cell(c) => prepare_semantic_cell_projection(c, capture)?,
+            SdtContent::Run(r) => prepare_semantic_run_projection(r, capture)?,
+            SdtContent::ContentControl(c) => prepare_semantic_control_projection(c, capture)?,
             SdtContent::RawXml(_) => {}
         }
     }
     Ok(())
 }
 
-fn prepare_semantic_table_projection(value: &mut CT_Tbl) -> crate::Result<()> {
+fn prepare_semantic_table_projection(
+    value: &mut CT_Tbl,
+    capture: Option<&crate::document::ParseCaptureWork<'_>>,
+) -> crate::Result<()> {
     for (_, _, control) in &mut value.content_controls {
-        prepare_semantic_control_projection(control)?;
+        prepare_semantic_control_projection(control, capture)?;
     }
     for row in &mut value.rows {
-        prepare_semantic_row_projection(row)?;
+        prepare_semantic_row_projection(row, capture)?;
     }
     Ok(())
 }
 
-fn prepare_semantic_row_projection(value: &mut CT_Row) -> crate::Result<()> {
+fn prepare_semantic_row_projection(
+    value: &mut CT_Row,
+    capture: Option<&crate::document::ParseCaptureWork<'_>>,
+) -> crate::Result<()> {
     for (_, _, control) in &mut value.content_controls {
-        prepare_semantic_control_projection(control)?;
+        prepare_semantic_control_projection(control, capture)?;
     }
     for cell in &mut value.cells {
-        prepare_semantic_cell_projection(cell)?;
+        prepare_semantic_cell_projection(cell, capture)?;
     }
     Ok(())
 }
 
-fn prepare_semantic_cell_projection(value: &mut CT_Tc) -> crate::Result<()> {
+fn prepare_semantic_cell_projection(
+    value: &mut CT_Tc,
+    capture: Option<&crate::document::ParseCaptureWork<'_>>,
+) -> crate::Result<()> {
     for content in &mut value.content {
         match content {
-            CellContent::Paragraph(p) => prepare_semantic_paragraph_projection(p)?,
-            CellContent::Table(t) => prepare_semantic_table_projection(t)?,
-            CellContent::ContentControl(c) => prepare_semantic_control_projection(c)?,
+            CellContent::Paragraph(p) => prepare_semantic_paragraph_projection(p, capture)?,
+            CellContent::Table(t) => prepare_semantic_table_projection(t, capture)?,
+            CellContent::ContentControl(c) => prepare_semantic_control_projection(c, capture)?,
         }
     }
     Ok(())
@@ -2018,15 +2216,16 @@ fn semantic_projection_may_touch(content: &BodyContent) -> bool {
 
 fn prepare_semantic_body_projection(
     values: &mut [std::sync::Arc<BodyContent>],
+    capture: Option<&crate::document::ParseCaptureWork<'_>>,
 ) -> crate::Result<()> {
     for value in values {
         if !semantic_projection_may_touch(value) {
             continue;
         }
         match std::sync::Arc::make_mut(value) {
-            BodyContent::Paragraph(p) => prepare_semantic_paragraph_projection(p)?,
-            BodyContent::Table(t) => prepare_semantic_table_projection(t)?,
-            BodyContent::ContentControl(c) => prepare_semantic_control_projection(c)?,
+            BodyContent::Paragraph(p) => prepare_semantic_paragraph_projection(p, capture)?,
+            BodyContent::Table(t) => prepare_semantic_table_projection(t, capture)?,
+            BodyContent::ContentControl(c) => prepare_semantic_control_projection(c, capture)?,
             BodyContent::RawXml(_) => {}
         }
     }
@@ -2037,13 +2236,14 @@ fn parse_accepted_revision_content(
     raw_xml: &[u8],
     word_prefixes: &[String],
     input: Option<&crate::document::WordFieldInput>,
+    capture: Option<&crate::document::ParseCaptureWork<'_>>,
 ) -> crate::Result<CT_P> {
     // The successful original revision reader owns these boundaries and scope.
     // This later semantic view is checked separately from its raw admission.
     let (content_start, content_end) = revision_content_bounds(raw_xml)?;
     let mut root_reader = Reader::from_reader(raw_xml);
     let prefixes = match root_reader.read_event()? {
-        Event::Start(root) => word_prefixes_at(&root, word_prefixes, None)?,
+        Event::Start(root) | Event::Empty(root) => word_prefixes_at(&root, word_prefixes, None)?,
         _ => {
             return Err(crate::OxmlError::MissingElement(
                 "revision source root".into(),
@@ -2053,7 +2253,7 @@ fn parse_accepted_revision_content(
     let bindings = crate::text::field_scope_bindings(&prefixes);
     let prefix = bindings
         .iter()
-        .find_map(|(prefix, uri)| (*uri == W_NS).then_some(*prefix))
+        .find_map(|(prefix, uri)| crate::namespace::is_word_namespace_str(uri).then_some(*prefix))
         .ok_or_else(|| crate::OxmlError::MissingElement("revision Word namespace".into()))?;
     let name = if prefix.is_empty() {
         "p".to_owned()
@@ -2099,20 +2299,26 @@ fn parse_accepted_revision_content(
             ));
         }
     };
-    let mut cursor = paragraph_input
+    let cursor = paragraph_input
         .as_ref()
         .map(|input| input.cursor(&paragraph_xml))
         .transpose()?;
+    let mut parse_context = Some(crate::document::WordParseContext {
+        body_lexicals: None,
+        namespace_read: None,
+        cursor,
+        capture,
+    });
     let mut paragraph = CT_P::from_xml_with_revision_facts(
         &mut reader,
         &prefixes,
         Some(&start),
         None,
-        cursor.as_mut(),
+        parse_context.as_mut(),
         None,
         None,
     )?;
-    prepare_semantic_paragraph_projection(&mut paragraph)?;
+    prepare_semantic_paragraph_projection(&mut paragraph, capture)?;
     Ok(paragraph)
 }
 
@@ -2122,6 +2328,7 @@ fn parse_revision_content_with_facts(
     copy_bound: (usize, usize),
     input: Option<&crate::document::WordFieldInput>,
     output: Option<&mut crate::text::WordBlockSourceMaps>,
+    capture: Option<&crate::document::ParseCaptureWork<'_>>,
 ) -> crate::Result<(CT_P, RevisionSourceFacts)> {
     let (content_start, content_end) = revision_content_bounds(raw_xml)?;
     let paragraph_input = input
@@ -2130,10 +2337,16 @@ fn parse_revision_content_with_facts(
     let mut paragraph_xml = Vec::from(b"<w:p>".as_slice());
     paragraph_xml.extend_from_slice(&raw_xml[content_start..content_end]);
     paragraph_xml.extend_from_slice(b"</w:p>");
-    let mut paragraph_controls = paragraph_input
+    let paragraph_controls = paragraph_input
         .as_ref()
         .map(|input| input.cursor(&paragraph_xml))
         .transpose()?;
+    let mut parse_context = Some(crate::document::WordParseContext {
+        body_lexicals: None,
+        namespace_read: None,
+        cursor: paragraph_controls,
+        capture,
+    });
     let mut paragraph_reader = Reader::from_reader(paragraph_xml.as_slice());
     let mut paragraph_buffer = Vec::new();
     match paragraph_reader.read_event_into(&mut paragraph_buffer)? {
@@ -2146,7 +2359,9 @@ fn parse_revision_content_with_facts(
                 &mut paragraph_reader,
                 word_prefixes,
                 Some(&start),
-                paragraph_controls.as_mut(),
+                parse_context
+                    .as_mut()
+                    .map(crate::document::WordParseContext::paragraph_inputs),
                 crate::text::WordParagraphReadOutput {
                     source_facts: Some(&mut facts),
                     extra_maps: output.as_ref().map(|_| &mut extras),
@@ -2175,13 +2390,37 @@ fn parse_revision_content_with_facts(
     }
 }
 
-fn revision_content_bounds(raw_xml: &[u8]) -> crate::Result<(usize, usize)> {
+enum RevisionBodySpan {
+    Delimited {
+        content_start: usize,
+        content_end: usize,
+    },
+    Empty {
+        slash_pos: usize,
+        tag_name: Vec<u8>,
+    },
+}
+
+fn revision_body_span(raw_xml: &[u8]) -> crate::Result<RevisionBodySpan> {
     let mut reader = Reader::from_reader(raw_xml);
     reader.config_mut().trim_text(false);
     let mut buffer = Vec::new();
     let content_start = loop {
         match reader.read_event_into(&mut buffer)? {
             Event::Start(_) => break reader.buffer_position() as usize,
+            Event::Empty(empty) => {
+                let end_pos = reader.buffer_position() as usize;
+                let slash_pos = raw_xml[..end_pos]
+                    .iter()
+                    .rposition(|&byte| byte == b'/')
+                    .ok_or_else(|| {
+                        crate::OxmlError::MissingElement("insertion close tag".to_owned())
+                    })?;
+                return Ok(RevisionBodySpan::Empty {
+                    slash_pos,
+                    tag_name: empty.name().as_ref().to_vec(),
+                });
+            }
             Event::Eof => {
                 return Err(crate::OxmlError::MissingElement(
                     "insertion element".to_owned(),
@@ -2197,14 +2436,27 @@ fn revision_content_bounds(raw_xml: &[u8]) -> crate::Result<(usize, usize)> {
         .rev()
         .find_map(|(index, byte)| (*byte == b'<').then_some(index))
         .ok_or_else(|| crate::OxmlError::MissingElement("insertion close tag".to_owned()))?;
-    Ok((content_start, content_end))
+    Ok(RevisionBodySpan::Delimited {
+        content_start,
+        content_end,
+    })
+}
+
+fn revision_content_bounds(raw_xml: &[u8]) -> crate::Result<(usize, usize)> {
+    match revision_body_span(raw_xml)? {
+        RevisionBodySpan::Delimited {
+            content_start,
+            content_end,
+        } => Ok((content_start, content_end)),
+        RevisionBodySpan::Empty { .. } => Ok((0, 0)),
+    }
 }
 
 fn ensure_revision_word_prefix_is_mutable(raw_xml: &[u8]) -> crate::Result<()> {
     let mut reader = Reader::from_reader(raw_xml);
     let mut buffer = Vec::new();
     let root = match reader.read_event_into(&mut buffer)? {
-        Event::Start(root) => root,
+        Event::Start(root) | Event::Empty(root) => root,
         _ => {
             return Err(crate::OxmlError::MissingElement(
                 "revision start".to_owned(),
@@ -2218,7 +2470,7 @@ fn ensure_revision_word_prefix_is_mutable(raw_xml: &[u8]) -> crate::Result<()> {
         }
         let namespace =
             attribute.decoded_and_normalized_value(XmlVersion::Implicit1_0, root.decoder())?;
-        if namespace.as_ref() != W_NS {
+        if !crate::namespace::is_word_namespace_str(namespace.as_ref()) {
             return Err(crate::OxmlError::InvalidValue(
                 "revision binds the reserved w prefix to a foreign namespace".to_owned(),
             ));
@@ -2263,6 +2515,7 @@ fn parse_content(
     kind: RevisionKind,
     word_prefixes: &[String],
     cursor: Option<&crate::document::ControlSourceCursor<'_>>,
+    capture: Option<&crate::document::ParseCaptureWork<'_>>,
 ) -> crate::Result<(RevisionContent, Vec<(usize, CT_Revision)>)> {
     let mut runs = Vec::new();
     let mut nested_revisions = Vec::new();
@@ -2287,15 +2540,24 @@ fn parse_content(
                         Some(&start),
                         None,
                         cursor,
+                        capture,
                     )?);
                 } else if action == RevisionContentAction::NestedRevision {
                     let raw = crate::raw_xml::capture_element(reader, &start)?;
                     let mapped = cursor.and_then(|cursor| {
-                        cursor.field_input(reader, event_start..reader.buffer_position(), &raw)
+                        cursor.field_input(
+                            crate::document::CursorReadPosition::from_slice(reader),
+                            event_start..reader.buffer_position(),
+                            &raw,
+                        )
                     });
-                    if let Some(revision) =
-                        CT_Revision::from_raw_with_input(raw, &prefixes, true, mapped.as_ref())?
-                    {
+                    if let Some(revision) = CT_Revision::from_raw_with_input(
+                        raw,
+                        &prefixes,
+                        true,
+                        mapped.as_ref(),
+                        capture,
+                    )? {
                         nested_revisions.push((runs.len(), revision));
                     }
                 } else if action == RevisionContentAction::Hyperlink {
@@ -2306,6 +2568,7 @@ fn parse_content(
                         &mut runs,
                         &mut nested_revisions,
                         cursor,
+                        capture,
                     )?;
                 } else if action == RevisionContentAction::PriorRunProperties {
                     let raw = crate::raw_xml::capture_element(reader, &start)?;
@@ -2372,11 +2635,19 @@ fn parse_content(
                 {
                     let raw = capture_empty_element(&start)?;
                     let mapped = cursor.and_then(|cursor| {
-                        cursor.field_input(reader, event_start..reader.buffer_position(), &raw)
+                        cursor.field_input(
+                            crate::document::CursorReadPosition::from_slice(reader),
+                            event_start..reader.buffer_position(),
+                            &raw,
+                        )
                     });
-                    if let Some(revision) =
-                        CT_Revision::from_raw_with_input(raw, &prefixes, true, mapped.as_ref())?
-                    {
+                    if let Some(revision) = CT_Revision::from_raw_with_input(
+                        raw,
+                        &prefixes,
+                        true,
+                        mapped.as_ref(),
+                        capture,
+                    )? {
                         nested_revisions.push((runs.len(), revision));
                     }
                 }
@@ -2423,6 +2694,7 @@ fn parse_run_content_container(
     runs: &mut Vec<CT_R>,
     nested_revisions: &mut Vec<(usize, CT_Revision)>,
     cursor: Option<&crate::document::ControlSourceCursor<'_>>,
+    capture: Option<&crate::document::ParseCaptureWork<'_>>,
 ) -> crate::Result<()> {
     let mut frames = vec![RunContainerFrame {
         closing_local: closing_local.to_vec(),
@@ -2450,15 +2722,24 @@ fn parse_run_content_container(
                         Some(&start),
                         None,
                         cursor,
+                        capture,
                     )?);
                 } else if action == RevisionContentAction::NestedRevision {
                     let raw = crate::raw_xml::capture_element(reader, &start)?;
                     let mapped = cursor.and_then(|cursor| {
-                        cursor.field_input(reader, event_start..reader.buffer_position(), &raw)
+                        cursor.field_input(
+                            crate::document::CursorReadPosition::from_slice(reader),
+                            event_start..reader.buffer_position(),
+                            &raw,
+                        )
                     });
-                    if let Some(revision) =
-                        CT_Revision::from_raw_with_input(raw, &prefixes, true, mapped.as_ref())?
-                    {
+                    if let Some(revision) = CT_Revision::from_raw_with_input(
+                        raw,
+                        &prefixes,
+                        true,
+                        mapped.as_ref(),
+                        capture,
+                    )? {
                         nested_revisions.push((runs.len(), revision));
                     }
                 } else if action == RevisionContentAction::Hyperlink {
@@ -2483,11 +2764,19 @@ fn parse_run_content_container(
                 {
                     let raw = capture_empty_element(&start)?;
                     let mapped = cursor.and_then(|cursor| {
-                        cursor.field_input(reader, event_start..reader.buffer_position(), &raw)
+                        cursor.field_input(
+                            crate::document::CursorReadPosition::from_slice(reader),
+                            event_start..reader.buffer_position(),
+                            &raw,
+                        )
                     });
-                    if let Some(revision) =
-                        CT_Revision::from_raw_with_input(raw, &prefixes, true, mapped.as_ref())?
-                    {
+                    if let Some(revision) = CT_Revision::from_raw_with_input(
+                        raw,
+                        &prefixes,
+                        true,
+                        mapped.as_ref(),
+                        capture,
+                    )? {
                         nested_revisions.push((runs.len(), revision));
                     }
                 }
@@ -2839,7 +3128,7 @@ mod tests {
         );
         let document = CT_Document::from_xml(xml.as_bytes()).unwrap();
         let mut copy = document.body.content.clone();
-        prepare_semantic_body_projection(&mut copy).unwrap();
+        prepare_semantic_body_projection(&mut copy, None).unwrap();
         let detached = (0..copy.len())
             .filter(|slot| !Arc::ptr_eq(&copy[*slot], &document.body.content[*slot]))
             .collect::<Vec<_>>();
@@ -2879,6 +3168,7 @@ mod tests {
             &["w".into()],
             &mut runs,
             &mut Vec::new(),
+            None,
             None,
         )
         .unwrap();
@@ -2992,7 +3282,7 @@ mod tests {
         assert_eq!(physical.parse_word_prefixes, context);
         assert_ne!(physical, baseline);
         assert_ne!(
-            CT_Revision::from_raw_with_input(raw.to_vec(), &context, false, None)
+            CT_Revision::from_raw_with_input(raw.to_vec(), &context, false, None, None)
                 .unwrap()
                 .unwrap(),
             baseline
@@ -3089,6 +3379,7 @@ mod tests {
                 &["w".into()],
                 true,
                 Some(&input),
+                None,
             );
             if resource {
                 assert_eq!(
@@ -3106,7 +3397,8 @@ mod tests {
                         valid.to_vec(),
                         &["w".into()],
                         true,
-                        Some(&next_input)
+                        Some(&next_input),
+                        None
                     )
                     .is_err()
                 );
@@ -4592,7 +4884,6 @@ mod tests {
                 (Some(a), Some(b)) => {
                     pairs.insert((Arc::as_ptr(a) as usize, Arc::as_ptr(b) as usize));
                     assert!(a.content_controls.is_empty() && b.content_controls.is_empty());
-                    assert!(a.rubies.is_empty() && b.rubies.is_empty());
                     assert_eq!(a.revisions.len(), b.revisions.len());
                     for ((_, _, a), (_, _, b)) in a.revisions.iter().zip(&b.revisions) {
                         pending.push((a, b));
@@ -4968,5 +5259,37 @@ mod tests {
         let after = REVISION_COMPARISON_TEST.with(|value| *value.borrow());
         assert_eq!((after.full, after.hits), (before.full + 1, before.hits));
         drop(scope);
+    }
+
+    #[test]
+    fn self_closing_revision_expands_cleanly_on_refresh() {
+        let raw = format!(
+            r#"<w:ins xmlns:w="{W_NS}" w:id="10" w:author="Author" w:date="2026-01-01T00:00:00Z"/>"#
+        );
+        let mut revision = CT_Revision::from_raw(raw.as_bytes().to_vec(), &[]).unwrap();
+        let paragraph = revision.physical_content_paragraph_mut().unwrap().unwrap();
+        assert!(paragraph.runs.is_empty());
+
+        // Empty refresh preserves self-closing tag verbatim.
+        revision.refresh_accepted_content().unwrap();
+        let still_empty = std::str::from_utf8(revision.retained_xml()).unwrap();
+        assert!(
+            still_empty.ends_with("/>"),
+            "expected self-closing tag, got: {still_empty}"
+        );
+
+        // Non-empty mutation expands <w:ins .../> into <w:ins ...>...</w:ins>.
+        let paragraph = revision.physical_content_paragraph_mut().unwrap().unwrap();
+        paragraph.add_run("Expanded");
+        revision.refresh_accepted_content().unwrap();
+        let expanded = std::str::from_utf8(revision.retained_xml())
+            .unwrap()
+            .to_owned();
+        assert!(expanded.starts_with("<w:ins "), "{expanded}");
+        assert!(expanded.ends_with("</w:ins>"), "{expanded}");
+        assert!(expanded.contains("Expanded"), "{expanded}");
+
+        let reopened = CT_Revision::from_raw(expanded.into_bytes(), &[]).unwrap();
+        assert_eq!(reopened.content_paragraph().unwrap().text(), "Expanded");
     }
 }

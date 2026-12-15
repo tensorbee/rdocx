@@ -1050,9 +1050,10 @@ impl PyCell {
             .current_path(&self.path)
             .ok_or_else(|| PyIndexError::new_err("cell owner is absent"))?;
         let mut candidate = presentation.inner.clone();
-        native_cell_mut_at(&mut candidate, &current)
-            .map(|mut cell| cell.set_text(value))
+        let mut cell = native_cell_mut_at(&mut candidate, &current)
             .ok_or_else(|| PyIndexError::new_err("cell index out of range"))?;
+        cell.try_set_text(value)
+            .map_err(|error| crate::rpptx_to_pyerr(py, error))?;
         let survivors = presentation.text_changed_owners(&self.path)?;
         let prepared = presentation.prepare_owners(
             &candidate,

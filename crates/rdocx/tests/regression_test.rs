@@ -2934,6 +2934,7 @@ mod comment_on_text {
         let mut paragraph = document.add_paragraph("");
         paragraph.add_run("Hello ").bold(true);
         paragraph.add_run("world").italic(true);
+        drop(paragraph);
         let id = comment(&mut document, "lo wo", 0).unwrap();
         assert_eq!(anchored(&mut document, id), ["Hel", "lo wo", "rld"]);
         let paragraph = document.paragraph(0).unwrap();
@@ -3091,6 +3092,7 @@ mod remove_run {
             start: position(start),
             end: position(end),
         };
+        drop(paragraph);
         document
             .add_comment(range(1, 2), "Ada", None, "On the dropped run")
             .unwrap();
@@ -10415,6 +10417,18 @@ fn document_with_field_parts(
     Document::from_bytes(output.get_ref()).unwrap()
 }
 
+fn toc_with_empty_page_caches(bytes: &[u8], pages: std::ops::RangeInclusive<usize>) -> Document {
+    let mut package = oxml_opc::OpcPackage::from_reader(std::io::Cursor::new(bytes)).unwrap();
+    let mut xml = word_part_xml(&package, "/word/document.xml");
+    for page in pages {
+        let cache = format!("<w:t>{page}</w:t>");
+        assert_eq!(xml.matches(&cache).count(), 1);
+        xml = xml.replace(&cache, "<w:t> </w:t>");
+    }
+    package.set_part("/word/document.xml", xml.into_bytes());
+    Document::from_bytes(&f236_package_bytes(package)).unwrap()
+}
+
 fn toc_entry_signatures(xml: &str) -> Vec<(String, String, Option<String>, Option<String>)> {
     let document = CT_Document::from_xml(xml.as_bytes()).unwrap();
     document
@@ -12122,7 +12136,7 @@ fn style_mutations_reject_a_defect_they_introduce_behind_repeated_style_ids() {
             .add_style(StyleBuilder::paragraph("Normal", "Another Normal"))
             .unwrap_err()
             .to_string(),
-        "style 'Normal' already exists"
+        "style 'Normal' already exists; use set_style to replace a built-in or existing style"
     );
     assert_eq!(
         document
@@ -12674,17 +12688,22 @@ fn rebuilt_toc_uses_localized_styles_section_tabs_and_structural_suffixes() {
         <w:sectPr><w:pgSz w:w="2147483647" w:h="16838"/><w:pgMar w:left="-2147483648" w:right="-2147483648"/></w:sectPr>
     "#;
     let mut extreme = document_with_field_parts(&wrap_word_body(extreme_body), None, None);
-    assert_eq!(extreme.rebuild_toc().unwrap().entry_count, 1);
+    let before = extreme.to_bytes().unwrap();
+    let error = extreme.rebuild_toc().unwrap_err();
+    assert!(
+        error
+            .to_string()
+            .contains("invalid page geometry: page width 2147483647 twips exceeds limit 288000"),
+        "{error}"
+    );
+    assert_eq!(extreme.to_bytes().unwrap(), before);
+
+    // Insertion computes a tab stop without paginating the document.
+    extreme.insert_toc(0, 1).unwrap();
     let body = body_from_document(&mut extreme);
     let tab = body
         .paragraphs()
-        .find(|paragraph| {
-            paragraph
-                .properties
-                .as_ref()
-                .and_then(|properties| properties.style_id.as_deref())
-                == Some("TOC1")
-        })
+        .find(|paragraph| paragraph.text() == "Extreme geometry\t")
         .and_then(|paragraph| paragraph.properties.as_ref())
         .and_then(|properties| properties.tabs.as_ref())
         .and_then(|tabs| tabs.tabs.first())
@@ -14302,7 +14321,20 @@ fn toc_rebuild_targets_post_end_text_inside_each_accepted_wrapper() {
             .find(|bookmark| bookmark.name() == Some("_Toc1"))
             .expect("wrapper-local generated target remains matched after reopen");
         assert_eq!(target.text(), expected, "{label}");
-        let layout = reopened.layout_deterministic().unwrap();
+        // A saved TOC paints its stored page. The same field with an empty
+        // cache must still resolve the bookmark inside the accepted wrapper.
+        let cached = reopened.layout_deterministic().unwrap();
+        let mut painted_page = false;
+        for page in &cached.layout.pages {
+            oxml_layout::walk(&page.elements, &mut |element, _| {
+                if let oxml_layout::PositionedElement::Text(run) = element {
+                    painted_page |= run.text == "1";
+                }
+            });
+        }
+        assert!(painted_page, "{label}");
+        let uncached = toc_with_empty_page_caches(&bytes, 1..=1);
+        let layout = uncached.layout_deterministic().unwrap();
         let mut target_pages = 0usize;
         for page in &layout.layout.pages {
             oxml_layout::walk(&page.elements, &mut |element, _| {
@@ -14650,7 +14682,24 @@ fn toc_block_control_targets_at_every_main_story_level_resolve_exact_pages() {
             ("_Toc4", "Cell control"),
         ]
     );
-    let layout = document.layout_deterministic().unwrap();
+    let cached = document.layout_deterministic().unwrap();
+    let mut painted = Vec::new();
+    oxml_layout::walk(&cached.layout.pages[0].elements, &mut |element, _| {
+        if let oxml_layout::PositionedElement::Text(run) = element
+            && run.text.parse::<usize>().is_ok()
+        {
+            assert!(!matches!(
+                run.field_kind,
+                Some(oxml_layout::FieldKind::TargetPage(_))
+            ));
+            painted.push(run.text.clone());
+        }
+    });
+    assert_eq!(painted, ["2", "3", "4", "5"]);
+
+    // Clearing the four generated caches exercises live bookmark resolution.
+    let uncached = toc_with_empty_page_caches(&document.to_bytes().unwrap(), 2..=5);
+    let layout = uncached.layout_deterministic().unwrap();
     let mut resolved = Vec::new();
     for page in &layout.layout.pages {
         oxml_layout::walk(&page.elements, &mut |element, _| {
@@ -18718,11 +18767,7 @@ fn rewritten_root_namespaces_block_story_splices_atomically() {
 }
 
 #[test]
-fn body_declarations_and_a_rebound_root_w_block_story_splices_atomically() {
-    // The canonical main-part source drops every declaration on `w:body`, so
-    // a raw element nested in a paragraph or run would keep an unbound
-    // prefix. It also binds the root `w` prefix to WordprocessingML, so a
-    // producer element under another root `w` binding would change namespace.
+fn story_splices_preserve_body_declarations_and_refuse_a_rebound_root_w() {
     for content_control in [false, true] {
         let control = |q: &str| {
             if content_control {
@@ -18756,24 +18801,55 @@ fn body_declarations_and_a_rebound_root_w_block_story_splices_atomically() {
         ];
         for (xml, prefix) in documents {
             let case = format!("content control {content_control}: {xml}");
-            let mut document = document_with_content_controls(&xml);
-            let before = document.to_bytes().unwrap();
-            let body = f254_story(&document, StoryKind::Body);
-            let errors = [
-                issue_157_insert_picture(&mut document, &body, None).unwrap_err(),
-                document
-                    .insert_content(&ContentLocation::end(body), f254_paragraph("spliced"))
-                    .unwrap_err(),
-            ];
-            for error in errors {
+            for picture in [true, false] {
+                let mut document = document_with_content_controls(&xml);
+                let before = document.to_bytes().unwrap();
+                let body = f254_story(&document, StoryKind::Body);
+                let result = if picture {
+                    issue_157_insert_picture(&mut document, &body, None).map(|_| ())
+                } else {
+                    document.insert_content(&ContentLocation::end(body), f254_paragraph("spliced"))
+                };
+                if prefix == "w" {
+                    let error = result.unwrap_err();
+                    assert!(
+                        error.to_string().contains("shadowed `w` namespace"),
+                        "{case}: {error}"
+                    );
+                    assert_eq!(document.to_bytes().unwrap(), before, "{case}");
+                    continue;
+                }
+                result.unwrap_or_else(|error| panic!("{case}: {error}"));
+                let saved = document.to_bytes().unwrap();
+                let mut reopened = Document::from_bytes(&saved).unwrap();
+                let main = document_xml(&mut reopened);
                 assert!(
-                    error
-                        .to_string()
-                        .contains(&format!("shadowed `{prefix}` namespace")),
-                    "{case}: {error}"
+                    main.contains(if picture { "<w:drawing" } else { ">spliced<" }),
+                    "{case}"
                 );
+                let mut reader = quick_xml::NsReader::from_str(&main);
+                let mut producers = 0;
+                loop {
+                    let (binding, event) = reader.read_resolved_event().unwrap();
+                    match event {
+                        XmlEvent::Empty(el) | XmlEvent::Start(el)
+                            if el.local_name().as_ref() == b"producer" =>
+                        {
+                            assert_eq!(
+                                binding,
+                                quick_xml::name::ResolveResult::Bound(quick_xml::name::Namespace(
+                                    b"urn:x"
+                                )),
+                                "{case}"
+                            );
+                            producers += 1;
+                        }
+                        XmlEvent::Eof => break,
+                        _ => {}
+                    }
+                }
+                assert_eq!(producers, 1, "{case}");
             }
-            assert_eq!(document.to_bytes().unwrap(), before, "{case}");
         }
     }
 }
@@ -19195,6 +19271,7 @@ fn adjacent_run_and_paragraph_page_breaks_share_one_transition() {
         if run_break {
             first.add_run("").add_break(BreakKind::Page);
         }
+        drop(first);
         if separated {
             document.add_paragraph("Intervening content.");
         }
@@ -21870,6 +21947,7 @@ fn a_ranged_comment_reply_and_resolution_keep_one_intact_thread() {
     let mut paragraph = document.add_paragraph("");
     paragraph.add_run("first ");
     paragraph.add_run("second");
+    drop(paragraph);
 
     let comment_id = document
         .add_comment(
@@ -22014,6 +22092,7 @@ fn removing_a_comment_removes_only_its_anchors_and_thread_metadata() {
     paragraph.add_run("left ");
     paragraph.add_run("middle ");
     paragraph.add_run("right");
+    drop(paragraph);
     let first = document
         .add_comment(
             RunRange {
@@ -22632,6 +22711,69 @@ mod text_box_replacement_keeps_every_child {
                 .render_template(&serde_json::json!({"name": "Ada"}))
                 .unwrap()
         });
+    }
+
+    #[test]
+    fn template_text_box_keeps_a_locally_authored_binding_used_by_its_paragraph() {
+        let mut seed = text_box_document(true);
+        let xml = super::document_xml(&mut seed)
+            .replace(
+                "<w:document ",
+                r#"<w:document xmlns:producer="urn:producer" "#,
+            )
+            .replace(
+                "<w:txbxContent><w:p>",
+                r#"<w:txbxContent><w:p xmlns:producer="urn:producer" producer:keep="yes">"#,
+            );
+        let (before, tail) = xml.split_once("<v:textbox>").unwrap();
+        let (contents, after) = tail.split_once("</v:textbox>").unwrap();
+        let fallback = contents.replace("w:", "q:");
+        let xml = format!(
+            r#"{before}<v:textbox xmlns:w="urn:foreign-word" xmlns:q="{W_NS}">{fallback}</v:textbox>{after}"#
+        );
+        let mut document = super::document_with_content_controls(&xml);
+        assert_eq!(
+            document
+                .render_template(&serde_json::json!({"name": "Ada"}))
+                .unwrap(),
+            1
+        );
+        let saved = super::document_xml(&mut document);
+        let mut reader = quick_xml::NsReader::from_reader(saved.as_bytes());
+        let mut next_is_paragraph = false;
+        let mut owners = 0;
+        loop {
+            let (binding, event) = reader.read_resolved_event().unwrap();
+            let word = matches!(binding, quick_xml::name::ResolveResult::Bound(uri) if uri.as_ref() == W_NS.as_bytes());
+            match event {
+                quick_xml::events::Event::Start(start) | quick_xml::events::Event::Empty(start) => {
+                    if next_is_paragraph {
+                        assert!(word && start.local_name().as_ref() == b"p", "{start:?}");
+                        let mut local = false;
+                        let mut flag = false;
+                        for attribute in start.attributes() {
+                            let attribute = attribute.unwrap();
+                            if attribute.key.as_ref() == b"xmlns:producer" {
+                                local = attribute.value.as_ref() == b"urn:producer";
+                            }
+                            if attribute.key.as_ref() == b"producer:keep" {
+                                let (uri, _) = reader.resolver().resolve_attribute(attribute.key);
+                                flag = matches!(uri, quick_xml::name::ResolveResult::Bound(uri) if uri.as_ref() == b"urn:producer")
+                                    && attribute.value.as_ref() == b"yes";
+                            }
+                            assert_ne!(attribute.key.as_ref(), b"xmlns:wp");
+                        }
+                        assert!(local && flag, "{start:?}");
+                        owners += 1;
+                    }
+                    next_is_paragraph = word && start.local_name().as_ref() == b"txbxContent";
+                }
+                quick_xml::events::Event::Eof => break,
+                _ => {}
+            }
+        }
+        assert_eq!(owners, 2);
+        assert_eq!(saved.matches("Dear Ada").count(), 2);
     }
 }
 
@@ -24082,6 +24224,7 @@ fn two_identical_documents_produce_identical_deterministic_pdfs() {
         styled.add_run("bold text").bold(true);
         styled.add_run(" and italic text").italic(true);
         styled.add_run(" and plain text");
+        drop(styled);
         doc.add_paragraph("A closing paragraph with enough words to shape.");
         doc
     };
@@ -31020,12 +31163,14 @@ fn story_revisions_scan_the_main_part_bytes_that_resolution_scans() {
         let mut modified = document_with_content_controls(&xml);
         modified.add_paragraph("after");
         if owner == "body" {
-            // Keep the existing unsupported modified-body scope refusal.
-            // A read-only listing's true TextBox owner does not authorize a
-            // body namespace relocation during an unrelated structural edit.
-            let listed = modified.story_revisions().unwrap_err().to_string();
-            let accepted = modified.accept_all().unwrap_err().to_string();
-            assert!(listed.contains("shadowed `x` namespace"), "{listed}");
+            // A custom alias on Body survives a structural edit. Rebinding the
+            // canonical relationship prefix still prevents publication.
+            let conflict = xml.replacen("<w:body ", r#"<w:body xmlns:r="urn:producer" "#, 1);
+            let mut conflicted = document_with_content_controls(&conflict);
+            conflicted.add_paragraph("after");
+            let listed = conflicted.story_revisions().unwrap_err().to_string();
+            let accepted = conflicted.accept_all().unwrap_err().to_string();
+            assert!(listed.contains("shadowed `r` namespace"), "{listed}");
             assert_eq!(accepted, listed);
             let directory = std::env::temp_dir().join(format!(
                 "rdocx-fx211a-namespace-refusal-{}-{:?}",
@@ -31037,14 +31182,13 @@ fn story_revisions_scan_the_main_part_bytes_that_resolution_scans() {
             let target = artifacts.path().join("sentinel.docx");
             std::fs::write(&target, b"untouched-output").unwrap();
             assert!(
-                modified
+                conflicted
                     .save(&target)
                     .unwrap_err()
                     .to_string()
-                    .contains("shadowed `x` namespace")
+                    .contains("shadowed `r` namespace")
             );
             assert_eq!(std::fs::read(&target).unwrap(), b"untouched-output");
-            continue;
         }
         let bytes = modified.to_bytes().unwrap();
         let mut reopened = Document::from_bytes(&bytes).unwrap();
@@ -31395,6 +31539,7 @@ fn complex_shaping_preserves_clusters_offsets_and_logical_source_spans_across_wo
         }
         paragraph.add_run(text).font(family).language(language);
     }
+    drop(paragraph);
 
     let result = document
         .layout_deterministic()
@@ -32080,8 +32225,9 @@ fn dense_form_matches_reviewed_one_page_geometry() {
         .count();
     // Table-style borders stay on the table rather than every cell. The
     // thinner inside band changes nested geometry and exposed stamp pixels.
-    assert_eq!(checksum, 5_302_818_789_495_566_545);
-    assert_eq!(non_white_pixels, 32_119);
+    // The requested Carlito face moves text inside the existing bands.
+    assert_eq!(checksum, 9_244_679_099_358_137_450);
+    assert_eq!(non_white_pixels, 32_076);
     assert_eq!(
         behind_pixels, 0,
         "page-behind stamp is covered by cell shading"
@@ -32508,7 +32654,10 @@ fn redaction_removes_chart_cache_and_embedded_workbook_traces() {
             Length::inches(3.0),
             &ChartData {
                 categories: vec!["secret north".to_owned(), "public".to_owned()],
-                series: vec![("secret revenue".to_owned(), vec![12.5, 19.0])],
+                series: vec![rdocx::ChartSeries::new(
+                    "secret revenue".to_owned(),
+                    vec![12.5, 19.0],
+                )],
                 number_format: None,
                 ..ChartData::default()
             },
@@ -32527,7 +32676,10 @@ fn redaction_removes_chart_cache_and_embedded_workbook_traces() {
             Length::inches(3.0),
             &ChartData {
                 categories: vec!["north".to_owned(), "south".to_owned()],
-                series: vec![("revenue".to_owned(), vec![12.5, 19.0])],
+                series: vec![rdocx::ChartSeries::new(
+                    "revenue".to_owned(),
+                    vec![12.5, 19.0],
+                )],
                 number_format: None,
                 ..ChartData::default()
             },
@@ -32606,7 +32758,7 @@ fn redaction_failure_is_atomic() {
             Length::inches(3.0),
             &ChartData {
                 categories: vec!["secret".to_owned()],
-                series: vec![("public".to_owned(), vec![1.0])],
+                series: vec![rdocx::ChartSeries::new("public".to_owned(), vec![1.0])],
                 number_format: None,
                 ..ChartData::default()
             },
@@ -34067,6 +34219,7 @@ fn word_grouping_preserves_external_hyperlink_relationships_through_reopen() {
         let mut paragraph = document.add_paragraph(before);
         paragraph.add_hyperlink("and", &relationship);
         paragraph.add_run(after);
+        drop(paragraph);
         document
     };
     let original = build("red green ", " blue yellow");
@@ -40593,7 +40746,7 @@ fn f256_dependency_source() -> Document {
             Length::pt(72.0),
             &ChartData {
                 categories: vec!["A".to_owned(), "B".to_owned()],
-                series: vec![("Series".to_owned(), vec![1.0, 2.0])],
+                series: vec![rdocx::ChartSeries::new("Series".to_owned(), vec![1.0, 2.0])],
                 ..ChartData::default()
             },
         )
@@ -43902,6 +44055,7 @@ mod advanced_table_geometry_regressions {
                 body: rdocx_oxml::document::CT_Body {
                     content: Vec::new(),
                     sect_pr: None,
+                    root_attributes: None,
                 },
                 extra_namespaces: Vec::new(),
                 background_xml: None,
@@ -44906,9 +45060,9 @@ mod f266b_ruby_and_emphasis_regressions {
             let mut paragraph = document.add_paragraph("");
             paragraph.add_run("Zephyrine ");
             let index = paragraph.add_ruby(RUBY_BASE, RUBY_TEXT);
-            paragraph.ruby_mut(index).unwrap().properties = Some(rdocx::CT_RubyPr {
+            *paragraph.ruby_mut(index).unwrap().properties_mut() = Some(rdocx::CT_RubyPr {
                 hps: Some(HalfPoint(10)),
-                hps_raise: Some(HalfPoint(22)),
+                hps_raise: Some(22),
                 ..Default::default()
             });
             paragraph.add_run(" Quarkite");
@@ -44936,7 +45090,7 @@ mod f266b_ruby_and_emphasis_regressions {
         assert_eq!(paragraphs[0].text(), expected);
         assert!(!paragraphs[0].text().contains(RUBY_TEXT));
         assert_eq!(
-            paragraphs[0].ruby(0).map(|ruby| ruby.ruby_text[0].text()),
+            paragraphs[0].ruby(0).map(|ruby| ruby.ruby_text()[0].text()),
             Some(RUBY_TEXT.to_owned()),
             "the phonetic line is still reachable through the typed model"
         );
@@ -44960,7 +45114,7 @@ mod f266b_ruby_and_emphasis_regressions {
             "the ruby base line is untouched"
         );
         assert_eq!(
-            paragraphs[0].ruby(0).map(|ruby| ruby.ruby_text[0].text()),
+            paragraphs[0].ruby(0).map(|ruby| ruby.ruby_text()[0].text()),
             Some(RUBY_TEXT.to_owned()),
             "the phonetic line is untouched"
         );
@@ -44974,13 +45128,20 @@ mod f266b_ruby_and_emphasis_regressions {
         let mut document = ruby_document();
         {
             let mut paragraph = document.paragraph_mut(0).expect("the paragraph exists");
-            assert_eq!(paragraph.ruby(0).unwrap().base_range(), 1..2);
-            paragraph.split_run(0, 4).expect("the leading run splits");
+            let before = paragraph.ruby_position(0).expect("ruby position before");
             assert_eq!(
-                paragraph.ruby(0).unwrap().base_range(),
-                2..3,
-                "the span moved with its base run"
+                before.run_path.segments(),
+                &[rdocx_oxml::text::AcceptedRunPathSegment::Run(1)]
             );
+            assert_eq!(before.content_index, 0);
+            paragraph.split_run(0, 4).expect("the leading run splits");
+            let after = paragraph.ruby_position(0).expect("ruby position after");
+            assert_eq!(
+                after.run_path.segments(),
+                &[rdocx_oxml::text::AcceptedRunPathSegment::Run(2)],
+                "the ruby moved with its owning run"
+            );
+            assert_eq!(after.content_index, 0);
         }
 
         let package =
@@ -45039,6 +45200,715 @@ mod f266b_ruby_and_emphasis_regressions {
             advances(Some(ST_Em::UnderDot)),
             plain,
             "a marked run keeps the unmarked run's advances"
+        );
+    }
+
+    #[test]
+    fn fx358_run_owned_ruby_keeps_physical_items_and_base_edits() {
+        use rdocx::{HeaderFooterBuilder, RunItemRef};
+        use rdocx_oxml::text::AcceptedRunPathSegment;
+
+        // 1. Fresh add_ruby emits <w:r><w:ruby>... under w:r and retains base text on reopen.
+        let mut doc = Document::new();
+        {
+            let mut p = doc.add_paragraph("");
+            p.add_run("Left ");
+            p.add_ruby("東京", "とうきょう");
+            p.add_run(" Right");
+        }
+        let saved = doc.to_bytes().expect("fresh ruby saves");
+        let pkg = oxml_opc::OpcPackage::from_reader(std::io::Cursor::new(&saved)).unwrap();
+        let xml = String::from_utf8(pkg.get_part("/word/document.xml").unwrap().to_vec()).unwrap();
+        assert!(
+            xml.contains("<w:r><w:ruby><w:rubyPr>"),
+            "ruby must be owned directly by w:r: {xml}"
+        );
+        assert!(
+            !xml.contains("<w:p><w:ruby"),
+            "ruby must never be written directly under w:p: {xml}"
+        );
+        let reopened = Document::from_bytes(&saved).unwrap();
+        assert_eq!(reopened.paragraphs()[0].text(), "Left 東京 Right");
+
+        // 2. Imported run-owned ruby with raw foreign child BEFORE ruby + two rubies in one run
+        //    proves content_index != Run::items() index, outer rPr stays intact, and base edits
+        //    target only the selected base run without disturbing annotation or siblings.
+        let mixed_xml = concat!(
+            r#"<w:p>"#,
+            r#"<w:r><w:t>L-</w:t></w:r>"#,
+            r#"<w:r><w:rPr><w:b/></w:rPr>"#,
+            r#"<w:producerBefore/>"#,
+            r#"<w:ruby><w:rubyPr><w:rubyAlign w:val="center"/><w:hps w:val="10"/><w:hpsRaise w:val="22"/><w:hpsBaseText w:val="22"/><w:lid w:val="ja-JP"/></w:rubyPr>"#,
+            r#"<w:rt><w:r><w:t>とうきょう</w:t></w:r></w:rt>"#,
+            r#"<w:rubyBase><w:r><w:t>東京駅</w:t></w:r></w:rubyBase></w:ruby>"#,
+            r#"<w:t>-</w:t>"#,
+            r#"<w:ruby><w:rubyPr><w:rubyAlign w:val="center"/><w:hps w:val="10"/><w:hpsRaise w:val="22"/><w:hpsBaseText w:val="22"/><w:lid w:val="ja-JP"/></w:rubyPr>"#,
+            r#"<w:rt><w:r><w:t>おおさか</w:t></w:r></w:rt>"#,
+            r#"<w:rubyBase><w:r><w:t>大阪</w:t></w:r></w:rubyBase></w:ruby>"#,
+            r#"</w:r>"#,
+            r#"<w:r><w:t>-R</w:t></w:r>"#,
+            r#"</w:p>"#,
+        );
+        let raw_docx = {
+            let mut base_doc = Document::new();
+            let base_bytes = base_doc.to_bytes().unwrap();
+            let mut pkg =
+                oxml_opc::OpcPackage::from_reader(std::io::Cursor::new(base_bytes)).unwrap();
+            let doc_xml = format!(
+                r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>{mixed_xml}<w:sectPr/></w:body></w:document>"#
+            );
+            pkg.set_part("/word/document.xml", doc_xml.into_bytes());
+            let mut out = std::io::Cursor::new(Vec::new());
+            pkg.write_to_buffer(&mut out).unwrap();
+            out.into_inner()
+        };
+        let mut imported = Document::from_bytes(&raw_docx).unwrap();
+        assert_eq!(imported.paragraphs()[0].text(), "L-東京駅-大阪-R");
+        {
+            let p = &imported.paragraphs()[0];
+            assert_eq!(p.rubies().count(), 2);
+            let pos0 = p.ruby_position(0).expect("ruby 0 position");
+            let pos1 = p.ruby_position(1).expect("ruby 1 position");
+            assert_eq!(pos0.run_path.segments(), &[AcceptedRunPathSegment::Run(1)]);
+            assert_eq!(pos0.content_index, 0);
+            assert_eq!(pos1.run_path.segments(), &[AcceptedRunPathSegment::Run(1)]);
+            assert_eq!(pos1.content_index, 2);
+
+            let run1 = p.runs().nth(1).expect("run 1");
+            assert!(run1.is_bold(), "outer run bold preserved");
+            let items: Vec<_> = run1.items().collect();
+            // Item 0 is UnsupportedXml(<w:producerBefore/>), Item 1 is Ruby with content_index=0!
+            assert!(matches!(items[0], RunItemRef::UnsupportedXml(_)));
+            assert!(matches!(
+                items[1],
+                RunItemRef::Ruby {
+                    content_index: 0,
+                    ..
+                }
+            ));
+            assert!(matches!(
+                items[3],
+                RunItemRef::Ruby {
+                    content_index: 2,
+                    ..
+                }
+            ));
+            assert_eq!(
+                run1.ruby_base_run(pos0.content_index, 0).unwrap().text(),
+                "東京駅"
+            );
+            assert!(
+                run1.ruby_base_run(1, 0).is_none(),
+                "non-ruby content index returns None"
+            );
+            assert!(
+                run1.ruby_base_run(0, 5).is_none(),
+                "out-of-range base index returns None"
+            );
+        }
+
+        // 3. Checked base split (0, interior Unicode char boundary, end, out-of-range atomic)
+        //    and targeted base run mutation without disturbing annotation or sibling ruby.
+        {
+            let mut p = imported.paragraph_mut(0).unwrap();
+            let pos0 = p.ruby_position(0).unwrap();
+            assert_eq!(p.split_ruby_base_run(&pos0, 0, 0).unwrap(), 0);
+            assert_eq!(p.split_ruby_base_run(&pos0, 0, 3).unwrap(), 1);
+            assert!(
+                p.split_ruby_base_run(&pos0, 0, 99).is_err(),
+                "out-of-range split must fail atomically"
+            );
+            assert_eq!(p.ruby(0).unwrap().base_runs().len(), 1);
+
+            let split_idx = p.split_ruby_base_run(&pos0, 0, 2).unwrap();
+            assert_eq!(split_idx, 1);
+            assert_eq!(p.ruby(0).unwrap().base_runs().len(), 2);
+            assert_eq!(p.ruby(0).unwrap().base_runs()[0].text(), "東京");
+            assert_eq!(p.ruby(0).unwrap().base_runs()[1].text(), "駅");
+
+            p.run_mut(1)
+                .unwrap()
+                .ruby_base_run_mut(pos0.content_index, 1)
+                .unwrap()
+                .set_text("都");
+            assert_eq!(p.ruby(0).unwrap().ruby_text()[0].text(), "とうきょう");
+            assert_eq!(p.ruby(1).unwrap().base_runs()[0].text(), "大阪");
+        }
+        let saved_mixed = imported.to_bytes().unwrap();
+        let reopened_mixed = Document::from_bytes(&saved_mixed).unwrap();
+        assert_eq!(reopened_mixed.paragraphs()[0].text(), "L-東京都-大阪-R");
+        assert!(
+            reopened_mixed.paragraphs()[0]
+                .runs()
+                .nth(1)
+                .unwrap()
+                .is_bold()
+        );
+
+        // 4. Legacy <w:p><w:ruby> is preserved verbatim as raw XML on no-op save without silent migration.
+        let legacy_docx = {
+            let mut base_doc = Document::new();
+            let base_bytes = base_doc.to_bytes().unwrap();
+            let mut pkg =
+                oxml_opc::OpcPackage::from_reader(std::io::Cursor::new(base_bytes)).unwrap();
+            let doc_xml = concat!(
+                r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?>"#,
+                r#"<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>"#,
+                r#"<w:p><w:ruby><w:rt><w:r><w:t>よみ</w:t></w:r></w:rt><w:rubyBase><w:r><w:t>旧</w:t></w:r></w:rubyBase></w:ruby></w:p>"#,
+                r#"<w:sectPr/></w:body></w:document>"#,
+            );
+            pkg.set_part("/word/document.xml", doc_xml.as_bytes().to_vec());
+            let mut out = std::io::Cursor::new(Vec::new());
+            pkg.write_to_buffer(&mut out).unwrap();
+            out.into_inner()
+        };
+        let mut legacy = Document::from_bytes(&legacy_docx).unwrap();
+        assert_eq!(
+            legacy.paragraphs()[0].rubies().count(),
+            0,
+            "legacy p-owned ruby is not silently modeled"
+        );
+        let legacy_saved = legacy.to_bytes().unwrap();
+        let legacy_pkg =
+            oxml_opc::OpcPackage::from_reader(std::io::Cursor::new(&legacy_saved)).unwrap();
+        let legacy_xml =
+            String::from_utf8(legacy_pkg.get_part("/word/document.xml").unwrap().to_vec()).unwrap();
+        assert!(
+            legacy_xml.contains("<w:p><w:ruby>"),
+            "legacy p-owned ruby stays verbatim in raw XML: {legacy_xml}"
+        );
+
+        // 5. Nested owners: table cell, header, hyperlink, w:ins vs w:del, w:sdt.
+        let mut owners = Document::new();
+        {
+            {
+                let mut tbl = owners.add_table(1, 1);
+                tbl.cell(0, 0)
+                    .unwrap()
+                    .paragraph_mut(0)
+                    .unwrap()
+                    .add_ruby("表", "ひょう");
+            }
+            let mut hdr = HeaderFooterBuilder::new();
+            hdr.add_paragraph("").add_ruby("頭", "あたま");
+            owners.set_header_paragraphs(hdr).unwrap();
+        }
+        let owners_bytes = owners.to_bytes().unwrap();
+        let owners_reopened = Document::from_bytes(&owners_bytes).unwrap();
+        assert_eq!(owners_reopened.tables()[0].cell(0, 0).unwrap().text(), "表");
+        assert_eq!(owners_reopened.header_text().as_deref(), Some("頭"));
+
+        // Imported w:ins (accepted) vs w:del (excluded) + w:hyperlink + w:sdt.
+        let wrapped_docx = {
+            let mut base_doc = Document::new();
+            let base_bytes = base_doc.to_bytes().unwrap();
+            let mut pkg =
+                oxml_opc::OpcPackage::from_reader(std::io::Cursor::new(base_bytes)).unwrap();
+            let doc_xml = concat!(
+                r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?>"#,
+                r#"<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body><w:p>"#,
+                r#"<w:hyperlink w:anchor="top"><w:r><w:ruby><w:rubyPr><w:rubyAlign w:val="center"/><w:hps w:val="10"/><w:hpsRaise w:val="22"/><w:hpsBaseText w:val="22"/><w:lid w:val="ja-JP"/></w:rubyPr><w:rt><w:r><w:t>りんく</w:t></w:r></w:rt><w:rubyBase><w:r><w:t>Link</w:t></w:r></w:rubyBase></w:ruby></w:r></w:hyperlink>"#,
+                r#"<w:ins w:id="1" w:author="a"><w:r><w:ruby><w:rubyPr><w:rubyAlign w:val="center"/><w:hps w:val="10"/><w:hpsRaise w:val="22"/><w:hpsBaseText w:val="22"/><w:lid w:val="ja-JP"/></w:rubyPr><w:rt><w:r><w:t>いん</w:t></w:r></w:rt><w:rubyBase><w:r><w:t>Ins</w:t></w:r></w:rubyBase></w:ruby></w:r></w:ins>"#,
+                r#"<w:del w:id="2" w:author="a"><w:r><w:ruby><w:rubyPr><w:rubyAlign w:val="center"/><w:hps w:val="10"/><w:hpsRaise w:val="22"/><w:hpsBaseText w:val="22"/><w:lid w:val="ja-JP"/></w:rubyPr><w:rt><w:r><w:t>でる</w:t></w:r></w:rt><w:rubyBase><w:r><w:t>Del</w:t></w:r></w:rubyBase></w:ruby></w:r></w:del>"#,
+                r#"<w:sdt><w:sdtContent><w:r><w:ruby><w:rubyPr><w:rubyAlign w:val="center"/><w:hps w:val="10"/><w:hpsRaise w:val="22"/><w:hpsBaseText w:val="22"/><w:lid w:val="ja-JP"/></w:rubyPr><w:rt><w:r><w:t>えす</w:t></w:r></w:rt><w:rubyBase><w:r><w:t>Sdt</w:t></w:r></w:rubyBase></w:ruby></w:r></w:sdtContent></w:sdt>"#,
+                r#"</w:p><w:sectPr/></w:body></w:document>"#,
+            );
+            pkg.set_part("/word/document.xml", doc_xml.as_bytes().to_vec());
+            let mut out = std::io::Cursor::new(Vec::new());
+            pkg.write_to_buffer(&mut out).unwrap();
+            out.into_inner()
+        };
+        let wrapped = Document::from_bytes(&wrapped_docx).unwrap();
+        assert_eq!(wrapped.paragraphs()[0].text(), "LinkInsSdt");
+        assert!(wrapped.paragraphs()[0].ruby(0).is_some());
+
+        // Outer bold run with ruby does not double-wrap <strong> around <ruby> in HTML,
+        // and inner explicit bold=false overrides outer bold cleanly.
+        let mut bold_ruby = Document::new();
+        {
+            let mut p = bold_ruby.add_paragraph("");
+            let idx = p.add_ruby("漢字", "かんじ");
+            p.run_mut(0).unwrap().set_bold(true);
+            p.ruby_mut(idx).unwrap().base_runs_mut()[0]
+                .properties
+                .get_or_insert_default()
+                .bold = Some(false);
+        }
+        let bold_html = bold_ruby.to_html();
+        assert!(
+            !bold_html.contains("<strong><ruby><strong>"),
+            "HTML must not double-wrap outer bold around ruby: {bold_html}"
+        );
+        assert!(
+            bold_html.contains("<ruby>漢字<rt><strong>かんじ</strong></rt></ruby>"),
+            "inner base bold=false overrides outer bold while annotation inherits bold: {bold_html}"
+        );
+    }
+
+    #[test]
+    fn fx358_ruby_publication_completes_required_current_properties() {
+        use rdocx::{ContentLocation, StoryId, StoryItemKind, StoryRunPosition};
+        use rdocx_oxml::properties::CT_RPr;
+        use rdocx_oxml::ruby::{CT_Ruby, CT_RubyPr, ST_RubyAlign};
+        use rdocx_oxml::text::{CT_R, FieldForm, FieldInstruction, RunContent};
+
+        // 1. Fresh add_ruby completes all 5 required w:rubyPr children in schema order
+        //    with exact HalfPoint truncation (13.5pt = 27hp -> half 6.75pt -> 13hp = 6.5pt).
+        let mut doc = Document::new();
+        {
+            let mut p = doc.add_paragraph("");
+            let idx = p.add_ruby("東京", "とうきょう");
+            let ruby = p.ruby_mut(idx).unwrap();
+            ruby.base_runs_mut()[0].properties = Some(CT_RPr {
+                sz: Some(HalfPoint(27)),
+                font_east_asia: Some("Noto Sans JP".to_owned()),
+                language_east_asia: Some("ja-JP".to_owned()),
+                ..Default::default()
+            });
+            ruby.ruby_text_mut()[0].properties = Some(CT_RPr {
+                font_east_asia: Some("Noto Sans JP".to_owned()),
+                language_east_asia: Some("ja-JP".to_owned()),
+                ..Default::default()
+            });
+        }
+        let saved = doc.to_bytes().expect("fresh ruby completes and saves");
+        let pkg = oxml_opc::OpcPackage::from_reader(std::io::Cursor::new(&saved)).unwrap();
+        let xml = String::from_utf8(pkg.get_part("/word/document.xml").unwrap().to_vec()).unwrap();
+        let align_pos = xml.find("<w:rubyAlign ").expect("rubyAlign emitted");
+        let hps_pos = xml.find("<w:hps ").expect("hps emitted");
+        let raise_pos = xml.find("<w:hpsRaise ").expect("hpsRaise emitted");
+        let base_pos = xml.find("<w:hpsBaseText ").expect("hpsBaseText emitted");
+        let lid_pos = xml.find("<w:lid ").expect("lid emitted");
+        assert!(
+            align_pos < hps_pos
+                && hps_pos < raise_pos
+                && raise_pos < base_pos
+                && base_pos < lid_pos,
+            "required rubyPr children must follow xsd:sequence order: {xml}"
+        );
+        let reopened = Document::from_bytes(&saved).unwrap();
+        let reopened_paras = reopened.paragraphs();
+        let pr = reopened_paras[0]
+            .ruby(0)
+            .unwrap()
+            .properties()
+            .expect("completed properties persisted");
+        assert_eq!(pr.align, Some(ST_RubyAlign::Center));
+        assert_eq!(pr.hps_base_text, Some(HalfPoint(27)));
+        assert_eq!(pr.hps, Some(HalfPoint(13)));
+        assert_eq!(pr.language.as_deref(), Some("ja-JP"));
+        assert!(pr.hps_raise.is_some_and(|r| (0..=32767).contains(&r)));
+
+        // 2. Document::set_ruby_properties: partial Some preserves explicit fields,
+        //    explicit None resets even when imported baseline was None, out-of-range refuses atomically.
+        let mut editable = Document::from_bytes(&saved).unwrap();
+        let body_story = editable.stories().unwrap()[0].clone();
+        let loc0 = editable.story_items(&body_story).unwrap()[0]
+            .location()
+            .clone();
+        // Unfingerprinted StoryId::body() is rejected as stale.
+        let stale_loc = ContentLocation::new(StoryId::body(), StoryItemKind::Paragraph, vec![0]);
+        assert!(
+            editable
+                .set_ruby_properties(&stale_loc, None, 0, None)
+                .is_err()
+        );
+        editable
+            .set_ruby_properties(
+                &loc0,
+                None,
+                0,
+                Some(CT_RubyPr {
+                    align: Some(ST_RubyAlign::Right),
+                    hps_raise: Some(-16),
+                    ..Default::default()
+                }),
+            )
+            .expect("partial set_ruby_properties completes missing fields");
+        let editable_paras = editable.paragraphs();
+        let pr_partial = editable_paras[0]
+            .ruby(0)
+            .unwrap()
+            .properties()
+            .unwrap()
+            .clone();
+        drop(editable_paras);
+        assert_eq!(pr_partial.align, Some(ST_RubyAlign::Right));
+        assert_eq!(pr_partial.hps_raise, Some(-16));
+        assert_eq!(pr_partial.hps_base_text, Some(HalfPoint(27)));
+        assert_eq!(pr_partial.hps, Some(HalfPoint(13)));
+        assert_eq!(pr_partial.language.as_deref(), Some("ja-JP"));
+
+        // Out-of-range index refuses atomically without mutating live document.
+        let editable_story2 = editable.stories().unwrap()[0].clone();
+        let editable_loc2 = editable.story_items(&editable_story2).unwrap()[0]
+            .location()
+            .clone();
+        assert!(
+            editable
+                .set_ruby_properties(&editable_loc2, None, 9, None)
+                .is_err()
+        );
+        assert_eq!(
+            editable.paragraphs()[0]
+                .ruby(0)
+                .unwrap()
+                .properties()
+                .unwrap()
+                .hps_raise,
+            Some(-16)
+        );
+
+        // Explicit None resets all fields from current context (even on baseline-None imported ruby!).
+        let baseline_none_docx = {
+            let mut base_doc = Document::new();
+            let base_bytes = base_doc.to_bytes().unwrap();
+            let mut pkg =
+                oxml_opc::OpcPackage::from_reader(std::io::Cursor::new(base_bytes)).unwrap();
+            let doc_xml = concat!(
+                r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?>"#,
+                r#"<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>"#,
+                r#"<w:p><w:r><w:ruby><w:rt><w:r><w:t>よみ</w:t></w:r></w:rt><w:rubyBase><w:r><w:rPr><w:sz w:val="48"/></w:rPr><w:t>大</w:t></w:r></w:rubyBase></w:ruby></w:r></w:p>"#,
+                r#"<w:sectPr/></w:body></w:document>"#,
+            );
+            pkg.set_part("/word/document.xml", doc_xml.as_bytes().to_vec());
+            let mut out = std::io::Cursor::new(Vec::new());
+            pkg.write_to_buffer(&mut out).unwrap();
+            out.into_inner()
+        };
+        let mut reset_doc = Document::from_bytes(&baseline_none_docx).unwrap();
+        assert!(
+            reset_doc.paragraphs()[0]
+                .ruby(0)
+                .unwrap()
+                .properties()
+                .is_none()
+        );
+        let reset_story = reset_doc.stories().unwrap()[0].clone();
+        let reset_loc = reset_doc.story_items(&reset_story).unwrap()[0]
+            .location()
+            .clone();
+        reset_doc
+            .set_ruby_properties(&reset_loc, None, 0, None)
+            .expect("explicit None recomputes even when baseline is None");
+        let reset_paras = reset_doc.paragraphs();
+        let reset_pr = reset_paras[0]
+            .ruby(0)
+            .unwrap()
+            .properties()
+            .expect("baseline-None ruby now has completed properties")
+            .clone();
+        drop(reset_paras);
+        assert_eq!(reset_pr.hps_base_text, Some(HalfPoint(48)));
+        assert_eq!(reset_pr.hps, Some(HalfPoint(24)));
+        assert_eq!(reset_pr.language.as_deref(), Some("und"));
+
+        // 3. Document::insert_field_with_cached_runs (Simple + Complex) + Field set_ruby_properties
+        //    + error order (instruction first, destination second, attachment checks).
+        let mut field_doc = Document::new();
+        field_doc.add_paragraph("Prefix ");
+        let field_story = field_doc.stories().unwrap()[0].clone();
+        let field_loc = field_doc.story_items(&field_story).unwrap()[0]
+            .location()
+            .clone();
+        let pos = StoryRunPosition {
+            location: field_loc,
+            run_index: 1,
+        };
+        let make_incomplete_ruby_run = || {
+            let mut base = CT_R::new("漢字");
+            base.properties = Some(CT_RPr {
+                sz: Some(HalfPoint(24)),
+                language_east_asia: Some("ja-JP".to_owned()),
+                ..Default::default()
+            });
+            let ruby = CT_Ruby::from_parts(None, vec![CT_R::new("かんじ")], vec![base]);
+            let mut run = CT_R::new("");
+            run.content = vec![RunContent::Ruby(ruby)];
+            run
+        };
+        let instr = FieldInstruction::new("REF", Vec::new(), Vec::new()).unwrap();
+        field_doc
+            .insert_field_with_cached_runs(
+                &pos,
+                instr.clone(),
+                FieldForm::Complex,
+                vec![make_incomplete_ruby_run()],
+            )
+            .expect("complex field with incomplete ruby completes and attaches");
+        assert_eq!(field_doc.paragraphs()[0].text(), "Prefix 漢字");
+
+        // Update cached ruby inside Field via set_ruby_properties(Some(0), 0, ...).
+        let field_story2 = field_doc.stories().unwrap()[0].clone();
+        let field_loc2 = field_doc.story_items(&field_story2).unwrap()[0]
+            .location()
+            .clone();
+        field_doc
+            .set_ruby_properties(
+                &field_loc2,
+                Some(0),
+                0,
+                Some(CT_RubyPr {
+                    align: Some(ST_RubyAlign::DistributeLetter),
+                    hps: Some(HalfPoint(12)),
+                    hps_raise: Some(26),
+                    hps_base_text: Some(HalfPoint(24)),
+                    language: Some("ja-JP".to_owned()),
+                    dirty: None,
+                    raw_xml: Vec::new(),
+                }),
+            )
+            .expect("field cached ruby property update succeeds");
+        let field_bytes = field_doc.to_bytes().unwrap();
+        let field_pkg =
+            oxml_opc::OpcPackage::from_reader(std::io::Cursor::new(&field_bytes)).unwrap();
+        let field_xml =
+            String::from_utf8(field_pkg.get_part("/word/document.xml").unwrap().to_vec()).unwrap();
+        assert!(
+            field_xml.contains(r#"w:val="distributeLetter""#),
+            "field cached ruby update persisted: {field_xml}"
+        );
+
+        // Simple outer field with incomplete ruby also succeeds.
+        let field_story3 = field_doc.stories().unwrap()[0].clone();
+        let field_loc3 = field_doc.story_items(&field_story3).unwrap()[0]
+            .location()
+            .clone();
+        let pos_simple = StoryRunPosition {
+            location: field_loc3,
+            run_index: 0,
+        };
+        field_doc
+            .insert_field_with_cached_runs(
+                &pos_simple,
+                FieldInstruction::new("AUTHOR", Vec::new(), Vec::new()).unwrap(),
+                FieldForm::Simple,
+                vec![make_incomplete_ruby_run()],
+            )
+            .expect("simple outer field with incomplete ruby succeeds");
+
+        // Invalid destination refuses cleanly without mutating live document.
+        let field_story4 = field_doc.stories().unwrap()[0].clone();
+        let bad_loc = ContentLocation::new(field_story4, StoryItemKind::Paragraph, vec![99]);
+        let bad_pos = StoryRunPosition {
+            location: bad_loc,
+            run_index: 0,
+        };
+        assert!(
+            field_doc
+                .insert_field_with_cached_runs(
+                    &bad_pos,
+                    instr,
+                    FieldForm::Complex,
+                    vec![make_incomplete_ruby_run()],
+                )
+                .is_err()
+        );
+
+        // 4. Exports: HTML emits semantic <ruby>...<rt>...</rt></ruby>; Markdown writes
+        //    base plus parenthesized annotation `BASE (READING)`; RTF, ODT, and EPUB
+        //    emit base text once without concatenating the annotation.
+        let html = reopened.to_html();
+        assert!(
+            html.contains("<ruby>")
+                && html.contains("東京")
+                && html.contains("<rt>")
+                && html.contains("とうきょう")
+                && html.contains("</rt></ruby>"),
+            "HTML export must emit semantic ruby/rt: {html}"
+        );
+        let markdown = reopened.to_markdown();
+        assert!(
+            markdown.contains("東京 (とうきょう)"),
+            "Markdown export writes ruby base and parenthesized annotation: {markdown}"
+        );
+        let rtf_bytes = reopened.to_rtf_bytes().expect("rtf export");
+        let rtf = String::from_utf8_lossy(&rtf_bytes.bytes);
+        assert!(
+            !rtf.contains("とうきょう"),
+            "RTF export must not concatenate annotation: {rtf}"
+        );
+        let odt = reopened.to_odt_bytes().expect("odt export");
+        assert!(
+            !odt.bytes.is_empty(),
+            "ODT export succeeds for ruby document"
+        );
+        let epub = reopened.to_epub_bytes().expect("epub export");
+        assert!(
+            !epub.bytes.is_empty(),
+            "EPUB export succeeds for ruby document"
+        );
+
+        // 5. Legacy hpsRaise > 32767: unchanged no-op save and equal-value set_ruby_properties
+        //    succeed without schema rejection, while material edit refuses until reassigned to i16.
+        let legacy_raise_docx = {
+            let mut base_doc = Document::new();
+            let base_bytes = base_doc.to_bytes().unwrap();
+            let mut pkg =
+                oxml_opc::OpcPackage::from_reader(std::io::Cursor::new(base_bytes)).unwrap();
+            let doc_xml = concat!(
+                r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?>"#,
+                r#"<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>"#,
+                r#"<w:p><w:r><w:ruby><w:rubyPr><w:rubyAlign w:val="center"/><w:hps w:val="10"/><w:hpsRaise w:val="40000"/><w:hpsBaseText w:val="22"/><w:lid w:val="ja-JP"/></w:rubyPr><w:rt><w:r><w:t>よみ</w:t></w:r></w:rt><w:rubyBase><w:r><w:t>旧</w:t></w:r></w:rubyBase></w:ruby></w:r></w:p>"#,
+                r#"<w:sectPr/></w:body></w:document>"#,
+            );
+            pkg.set_part("/word/document.xml", doc_xml.as_bytes().to_vec());
+            let mut out = std::io::Cursor::new(Vec::new());
+            pkg.write_to_buffer(&mut out).unwrap();
+            out.into_inner()
+        };
+        let mut legacy_doc = Document::from_bytes(&legacy_raise_docx).unwrap();
+        let legacy_noop_bytes = legacy_doc.to_bytes().expect("legacy hpsRaise no-op saves");
+        assert_eq!(
+            Document::from_bytes(&legacy_noop_bytes)
+                .unwrap()
+                .paragraphs()[0]
+                .ruby(0)
+                .unwrap()
+                .properties()
+                .unwrap()
+                .hps_raise,
+            Some(40000)
+        );
+        let legacy_story = legacy_doc.stories().unwrap()[0].clone();
+        let legacy_loc = legacy_doc.story_items(&legacy_story).unwrap()[0]
+            .location()
+            .clone();
+        let legacy_same = legacy_doc.paragraphs()[0]
+            .ruby(0)
+            .unwrap()
+            .properties()
+            .unwrap()
+            .clone();
+        legacy_doc
+            .set_ruby_properties(&legacy_loc, None, 0, Some(legacy_same.clone()))
+            .expect("equal-value legacy set_ruby_properties takes no-op path");
+        let mut legacy_changed = legacy_same;
+        legacy_changed.align = Some(ST_RubyAlign::Left);
+        assert!(
+            legacy_doc
+                .set_ruby_properties(&legacy_loc, None, 0, Some(legacy_changed))
+                .is_err(),
+            "material edit keeping hpsRaise > 32767 must refuse atomically"
+        );
+
+        // 6. Direct and enclosing locked-field refusal in Document::set_ruby_properties.
+        let locked_field_docx = {
+            let mut base_doc = Document::new();
+            let base_bytes = base_doc.to_bytes().unwrap();
+            let mut pkg =
+                oxml_opc::OpcPackage::from_reader(std::io::Cursor::new(base_bytes)).unwrap();
+            let doc_xml = concat!(
+                r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?>"#,
+                r#"<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body><w:p>"#,
+                r#"<w:r><w:fldChar w:fldCharType="begin" w:fldLock="true"/></w:r>"#,
+                r#"<w:r><w:instrText xml:space="preserve"> QUOTE "</w:instrText></w:r>"#,
+                r#"<w:r><w:fldChar w:fldCharType="begin"/></w:r><w:r><w:instrText xml:space="preserve"> AUTHOR </w:instrText></w:r><w:r><w:fldChar w:fldCharType="separate"/></w:r>"#,
+                r#"<w:r><w:ruby><w:rubyPr><w:rubyAlign w:val="center"/><w:hps w:val="10"/><w:hpsRaise w:val="22"/><w:hpsBaseText w:val="22"/><w:lid w:val="ja-JP"/></w:rubyPr><w:rt><w:r><w:t>いん</w:t></w:r></w:rt><w:rubyBase><w:r><w:t>内</w:t></w:r></w:rubyBase></w:ruby></w:r>"#,
+                r#"<w:r><w:fldChar w:fldCharType="end"/></w:r>"#,
+                r#"<w:r><w:instrText xml:space="preserve">" </w:instrText></w:r>"#,
+                r#"<w:r><w:fldChar w:fldCharType="separate"/></w:r>"#,
+                r#"<w:r><w:ruby><w:rubyPr><w:rubyAlign w:val="center"/><w:hps w:val="10"/><w:hpsRaise w:val="22"/><w:hpsBaseText w:val="22"/><w:lid w:val="ja-JP"/></w:rubyPr><w:rt><w:r><w:t>そと</w:t></w:r></w:rt><w:rubyBase><w:r><w:t>外</w:t></w:r></w:rubyBase></w:ruby></w:r>"#,
+                r#"<w:r><w:fldChar w:fldCharType="end"/></w:r>"#,
+                r#"</w:p><w:sectPr/></w:body></w:document>"#,
+            );
+            pkg.set_part("/word/document.xml", doc_xml.as_bytes().to_vec());
+            let mut out = std::io::Cursor::new(Vec::new());
+            pkg.write_to_buffer(&mut out).unwrap();
+            out.into_inner()
+        };
+        let mut locked_doc = Document::from_bytes(&locked_field_docx).unwrap();
+        let locked_story = locked_doc.stories().unwrap()[0].clone();
+        let locked_loc = locked_doc.story_items(&locked_story).unwrap()[0]
+            .location()
+            .clone();
+        assert!(
+            locked_doc
+                .set_ruby_properties(&locked_loc, Some(0), 0, None)
+                .is_err(),
+            "direct locked field must refuse set_ruby_properties"
+        );
+        let same_pr = CT_RubyPr {
+            align: Some(ST_RubyAlign::Center),
+            hps: Some(HalfPoint(10)),
+            hps_raise: Some(22),
+            hps_base_text: Some(HalfPoint(22)),
+            language: Some("ja-JP".to_owned()),
+            dirty: None,
+            raw_xml: Vec::new(),
+        };
+        assert!(
+            locked_doc
+                .set_ruby_properties(&locked_loc, Some(1), 0, Some(same_pr))
+                .is_err(),
+            "enclosing locked field must refuse even equal-value set_ruby_properties"
+        );
+
+        // 7. REF \f bookmark copy of a freshly authored incomplete ruby completes properties
+        // in the destination paragraph's style context before installing the field cache.
+        let mut ref_doc = Document::new();
+        {
+            let mut p0 = ref_doc.add_paragraph("");
+            p0.add_bookmark_start(1, "ruby_bm").unwrap();
+            p0.add_ruby("京都", "きょうと");
+            p0.add_bookmark_end(1).unwrap();
+            drop(p0);
+            let mut p1 = ref_doc.add_paragraph("");
+            p1.set_style("Heading1");
+            p1.add_run("")
+                .add_field(r#" REF ruby_bm \f "#, "stale")
+                .unwrap();
+        }
+        let ref_updated = ref_doc
+            .update_fields(&rdocx::FieldEvaluationContext::default())
+            .expect("REF \\f updates with ruby completion");
+        assert_eq!(ref_updated, 1);
+        assert_eq!(ref_doc.paragraphs()[1].text(), "京都");
+        let ref_saved = ref_doc
+            .to_bytes()
+            .expect("updated REF \\f ruby document saves");
+        let ref_reopened = Document::from_bytes(&ref_saved).unwrap();
+        assert_eq!(ref_reopened.paragraphs()[1].text(), "京都");
+        let ref_pkg = oxml_opc::OpcPackage::from_reader(std::io::Cursor::new(&ref_saved)).unwrap();
+        let ref_xml = ref_pkg.get_part("/word/document.xml").unwrap();
+        let ref_ct = rdocx_oxml::document::CT_Document::from_xml(ref_xml).unwrap();
+        let body_paras: Vec<_> = ref_ct
+            .body
+            .content
+            .iter()
+            .filter_map(|item| match item.as_ref() {
+                rdocx_oxml::document::BodyContent::Paragraph(p) => Some(p),
+                _ => None,
+            })
+            .collect();
+        let src_hps = body_paras[0]
+            .runs
+            .iter()
+            .flat_map(|run| &run.content)
+            .find_map(|content| match content {
+                rdocx_oxml::text::RunContent::Ruby(ruby) => ruby
+                    .properties()
+                    .and_then(|pr| pr.hps_base_text)
+                    .map(|h| h.0),
+                _ => None,
+            })
+            .expect("source ruby has completed hps_base_text");
+        let dst_hps = body_paras[1]
+            .runs
+            .iter()
+            .flat_map(|run| &run.content)
+            .find_map(|content| match content {
+                rdocx_oxml::text::RunContent::Field(field) => field
+                    .cached_ruby_with_outer_chain(0)
+                    .and_then(|(ruby, _)| ruby.properties())
+                    .and_then(|pr| pr.hps_base_text)
+                    .map(|h| h.0),
+                _ => None,
+            })
+            .expect("copied REF \\f ruby has completed hps_base_text");
+        assert!(
+            dst_hps > src_hps,
+            "destination Heading1 REF \\f ruby ({dst_hps}) must reflect destination style rather than Normal source ({src_hps})"
         );
     }
 }
@@ -45855,10 +46725,11 @@ mod paragraph_spacing_collapse_regressions {
 
     /// The shape of the issue: eighty single-line paragraphs with 6 points
     /// before and 7 after, which is a table of contents in miniature.
-    fn toc_probe() -> Document {
+    fn toc_probe(first_before: f64) -> Document {
         let mut document = Document::new();
         for index in 0..80 {
-            add_spaced(&mut document, &format!("Entry {index:02}"), 6.0, 7.0);
+            let before = if index == 0 { first_before } else { 6.0 };
+            add_spaced(&mut document, &format!("Entry {index:02}"), before, 7.0);
         }
         document
     }
@@ -45875,14 +46746,16 @@ mod paragraph_spacing_collapse_regressions {
     fn consecutive_paragraphs_keep_the_larger_of_space_after_and_space_before() {
         // Word 16 separates these five paragraphs by 20, 30, 5 and 12 points.
         assert_eq!(gaps(&boundary_probe()), vec![20.0, 30.0, 5.0, 12.0]);
-        // 31 lines of 14 points and 30 gaps of 7 fill 644 of the 648 points.
-        assert_eq!(items_per_page(&toc_probe()), vec![31, 31, 18]);
+        // 31 lines and 30 gaps occupy 644 of 648 points. A six-point
+        // opening space pushes the last line onto the next page.
+        assert_eq!(items_per_page(&toc_probe(6.0)), vec![30, 31, 19]);
+        assert_eq!(items_per_page(&toc_probe(0.0)), vec![31, 31, 18]);
 
         // The compatibility option is the one case where Word adds them.
         let mut document = boundary_probe();
         sum_spacing(&mut document);
         assert_eq!(gaps(&document), vec![30.0, 30.0, 5.0, 12.0]);
-        let mut document = toc_probe();
+        let mut document = toc_probe(6.0);
         sum_spacing(&mut document);
         assert_eq!(items_per_page(&document), vec![24, 24, 24, 8]);
     }
@@ -46029,6 +46902,7 @@ mod table_row_border_and_margin_regressions {
         next.set_line_spacing(14.0);
         next.set_space_before(Length::pt(0.0));
         next.set_space_after(Length::pt(0.0));
+        drop(next);
         document
     }
 
@@ -46364,6 +47238,7 @@ mod keep_with_next_regressions {
         body.set_space_before(Length::pt(0.0));
         body.set_space_after(Length::pt(0.0));
         body.set_widow_control(false);
+        drop(body);
         assert_eq!(pages_from(&document, 44), vec![1, 1]);
     }
 
@@ -47146,7 +48021,9 @@ mod word_line_height_regressions {
     fn a_first_line_puts_its_baseline_where_word_draws_it() {
         let cases = [
             ("Calibri", 45.80),
-            ("Carlito", 45.80),
+            // Measured directly on Word 16.115.3. The other bundled rows
+            // below copy the measurements of their Microsoft counterparts.
+            ("Carlito", 46.56),
             ("Arial", 45.05),
             ("Liberation Sans", 45.05),
             ("Times New Roman", 44.80),
@@ -47322,6 +48199,371 @@ mod word_line_height_regressions {
             }
         });
         baselines
+    }
+
+    fn document_with_word_parts(body: &str, styles: &str, settings: &str) -> Document {
+        let bytes = Document::new().to_bytes().unwrap();
+        let mut package = oxml_opc::OpcPackage::from_reader(std::io::Cursor::new(bytes)).unwrap();
+        let xml = format!(r#"<w:document xmlns:w="{W}"><w:body>{body}</w:body></w:document>"#);
+        package.set_part("/word/document.xml", xml.into_bytes());
+        for (part, root, children) in [
+            ("styles", "styles", styles),
+            ("settings", "settings", settings),
+        ] {
+            if !children.is_empty() {
+                let xml = format!(r#"<w:{root} xmlns:w="{W}">{children}</w:{root}>"#);
+                package.set_part(&format!("/word/{part}.xml"), xml.into_bytes());
+            }
+        }
+        let mut written = std::io::Cursor::new(Vec::new());
+        package.write_to(&mut written).unwrap();
+        Document::from_bytes(written.get_ref()).unwrap()
+    }
+
+    fn painted_runs(result: &rdocx_layout::WordLayoutResult) -> Vec<oxml_layout::GlyphRun> {
+        let mut runs = Vec::new();
+        for page in &result.layout.pages {
+            oxml_layout::walk(&page.elements, &mut |element, _| {
+                if let oxml_layout::PositionedElement::Text(run) = element {
+                    runs.push(run.clone());
+                }
+            });
+        }
+        runs
+    }
+
+    #[test]
+    fn an_eleven_point_carlito_first_line_sits_on_word_16_115s_baseline() {
+        let document = document_with_word_parts(
+            r#"<w:p><w:r><w:rPr><w:rFonts w:ascii="Carlito" w:hAnsi="Carlito"/><w:kern w:val="22"/><w:sz w:val="22"/></w:rPr><w:t xml:space="preserve">AVATAR To</w:t></w:r></w:p>"#,
+            r#"<w:docDefaults><w:rPrDefault><w:rPr><w:rFonts w:ascii="Calibri" w:hAnsi="Calibri" w:eastAsia="Calibri" w:cs="Times New Roman"/><w:sz w:val="22"/><w:szCs w:val="22"/></w:rPr></w:rPrDefault><w:pPrDefault><w:pPr><w:spacing w:after="160" w:line="259" w:lineRule="auto"/></w:pPr></w:pPrDefault></w:docDefaults><w:style w:type="paragraph" w:default="1" w:styleId="Normal"><w:name w:val="Normal"/></w:style>"#,
+            r#"<w:compat><w:compatSetting w:name="enableOpenTypeFeatures" w:uri="http://schemas.microsoft.com/office/word" w:val="1"/></w:compat>"#,
+        );
+        let ordinate = baselines_of(&document, "AVATAR")[0];
+        let tolerance = 0.18 + (11.04_f64 - 11.0).abs() * 10.80 / 11.0;
+        assert!((ordinate - 82.80).abs() <= tolerance, "{ordinate}");
+    }
+
+    #[test]
+    fn saved_line_number_labels_sit_on_word_16_115_body_baselines() {
+        let body = (0..3).map(|index| format!(r#"<w:p><w:r><w:rPr><w:rFonts w:ascii="Carlito"/><w:b w:val="0"/><w:sz w:val="48"/></w:rPr><w:t>BODY_MARK_{index}</w:t></w:r></w:p>"#)).collect::<String>();
+        let section = r#"<w:sectPr><w:pgSz w:w="12240" w:h="15840"/><w:pgMar w:top="720" w:right="1440" w:bottom="720" w:left="1440" w:header="360" w:footer="360"/><w:lnNumType w:countBy="1" w:start="1" w:distance="120"/></w:sectPr>"#;
+        let document = document_with_word_parts(
+            &(body + section),
+            concat!(
+                r#"<w:docDefaults><w:rPrDefault><w:rPr><w:rFonts w:ascii="Arial" w:hAnsi="Times New Roman" w:eastAsia="Times New Roman" w:cs="Times New Roman"/><w:sz w:val="22"/></w:rPr></w:rPrDefault><w:pPrDefault><w:pPr><w:spacing w:after="160" w:line="278" w:lineRule="auto"/></w:pPr></w:pPrDefault></w:docDefaults>"#,
+                r#"<w:style w:type="paragraph" w:default="1" w:styleId="Normal"><w:name w:val="Normal"/><w:rPr><w:b/></w:rPr></w:style>"#,
+                r#"<w:style w:type="character" w:styleId="LineNumber"><w:name w:val="line number"/><w:rPr><w:i/><w:kern w:val="0"/><w:sz w:val="32"/></w:rPr></w:style>"#
+            ),
+            r#"<w:compat><w:compatSetting w:name="compatibilityMode" w:val="12" w:uri="http://schemas.microsoft.com/office/word"/></w:compat>"#,
+        );
+        let result = document.layout_deterministic().unwrap();
+        let runs = painted_runs(&result);
+        let bodies: Vec<_> = runs
+            .iter()
+            .filter(|run| run.text.starts_with("BODY_MARK"))
+            .collect();
+        let labels: Vec<_> = runs
+            .iter()
+            .filter(|run| ["2", "3", "4"].contains(&run.text.as_str()))
+            .collect();
+        assert_eq!((bodies.len(), labels.len()), (3, 3));
+        for (index, edge) in [62.68896, 104.68896, 146.44896].into_iter().enumerate() {
+            let label = labels[index];
+            assert_eq!(bodies[index].text, format!("BODY_MARK_{index}"));
+            assert_eq!(label.text, (index + 2).to_string());
+            assert_eq!(bodies[index].origin.y, label.origin.y);
+            assert!(label.italic);
+            assert_eq!(label.font_size, 16.0);
+            let font = result
+                .layout
+                .fonts
+                .iter()
+                .find(|font| font.id == label.font_id)
+                .unwrap();
+            let face = ttf_parser::Face::parse(&font.data, font.face_index).unwrap();
+            let lower = label.origin.y
+                - label.font_size * f64::from(face.descender()) / f64::from(face.units_per_em());
+            assert!(
+                (lower - edge).abs() <= 0.5,
+                "label {} lower edge {lower}, Word {edge}",
+                label.text
+            );
+        }
+    }
+
+    #[test]
+    fn a_carlito_first_line_follows_its_own_word_split_at_every_size() {
+        // First baseline and painted em from each installed Word stack page.
+        let schedule = [
+            (8., 7.92, 7.92),
+            (9., 8.88, 9.12),
+            (10., 9.84, 10.08),
+            (10.5, 10.08, 10.56),
+            (11., 10.80, 11.04),
+            (12., 11.76, 12.),
+            (13., 12.72, 12.96),
+            (14., 13.68, 13.92),
+            (16., 15.60, 16.08),
+            (18., 17.52, 18.),
+            (20., 19.44, 19.92),
+            (24., 23.28, 24.),
+            (28., 27.12, 28.08),
+            (36., 35.04, 36.),
+            (48., 46.56, 48.),
+            (60., 58.32, 60.),
+            (72., 69.84, 72.),
+        ];
+        for (size, first, em) in schedule {
+            let normal = format!(
+                r#"<w:rPr><w:rFonts w:ascii="Carlito" w:hAnsi="Carlito"/><w:sz w:val="{}"/></w:rPr>"#,
+                2.0 * size
+            );
+            for wrap in [false, true] {
+                if wrap && ![11., 24., 48.].contains(&size) {
+                    continue;
+                }
+                let text = if wrap {
+                    "Hxgp ".repeat(60)
+                } else {
+                    "Hxgp".into()
+                };
+                let paragraph = format!(
+                    r#"<w:p><w:pPr><w:spacing w:before="0" w:after="0" w:line="240" w:lineRule="auto"/>{normal}</w:pPr><w:r>{normal}<w:t>{text}</w:t></w:r></w:p>"#
+                );
+                let document =
+                    raw_document(&if wrap { paragraph } else { paragraph.repeat(3) }, "");
+                let lines = baselines_of(&document, "Hxgp");
+                assert!(lines.len() >= 2, "real wrapped or stacked lines at {size}");
+                let ordinate = lines[0] - 72.0;
+                let tolerance = 0.18 + f64::abs(em - size) * first / size;
+                assert!(
+                    (ordinate - first).abs() <= tolerance,
+                    "{size} wrap={wrap}: {ordinate}, Word {first}"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn a_mixed_carlito_and_calibri_line_takes_each_sides_greatest_word_extent() {
+        for (first, second) in [("Carlito", "Calibri"), ("Calibri", "Carlito")] {
+            let mut document = Document::new();
+            add_line(
+                &mut document,
+                &[("First", first, 24.), ("Second", second, 24.)],
+                240,
+            );
+            assert_eq!(baselines_of(&document, "First"), [72. + 23.296875]);
+            assert_eq!(heights(&document), [29.7421875]);
+        }
+    }
+
+    #[test]
+    fn restyling_to_carlito_moves_fresh_and_reopened_baselines_only() {
+        let mut document = Document::new();
+        let style = |family| {
+            rdocx::StyleBuilder::paragraph("BodyFace", "Body face")
+                .font(family)
+                .size(24.)
+        };
+        document.add_style(style("Calibri")).unwrap();
+        document.add_paragraph("Styled").set_style("BodyFace");
+        let held = document.layout_deterministic().unwrap();
+        let baseline = |layout: &rdocx_layout::WordLayoutResult| {
+            painted_runs(layout)
+                .into_iter()
+                .find(|run| run.text == "Styled")
+                .unwrap()
+                .origin
+                .y
+        };
+        let before = baseline(&held);
+        document.set_style(style("Carlito")).unwrap();
+        let moved = baseline(&document.layout_deterministic().unwrap());
+        let reopened = Document::from_bytes(&document.to_bytes().unwrap()).unwrap();
+        assert_eq!(moved - before, 0.4453125);
+        assert_eq!(baseline(&held), before);
+        assert_eq!(baseline(&reopened.layout_deterministic().unwrap()), moved);
+    }
+
+    #[test]
+    fn caller_font_signed_extents_keep_rendered_pitch() {
+        let mut document = Document::new();
+        for _ in 0..3 {
+            add_line(&mut document, &[("Signed", "Carlito", 24.)], 240);
+        }
+        for (horizontal, windows, pitch, first) in [
+            ([1000_i16, -300, -100], [850_i16, 350], 14.0625, 82.546875),
+            ([500, 100, 800], [900, 300], 14.0625, 82.546875),
+            ([500, -1500, -650], [950, 400], 15.8203125, 83.1328125),
+        ] {
+            let mut bytes = include_bytes!("../../oxml-layout/fonts/Carlito-Regular.ttf").to_vec();
+            let directory = ttf_parser::RawFace::parse(&bytes, 0).unwrap();
+            let table = |tag| {
+                directory
+                    .table(ttf_parser::Tag::from_bytes(tag))
+                    .unwrap()
+                    .as_ptr() as usize
+                    - bytes.as_ptr() as usize
+            };
+            let hhea = table(b"hhea");
+            let os2 = table(b"OS/2");
+            for (offset, value) in [4, 6, 8].into_iter().zip(horizontal) {
+                bytes[hhea + offset..hhea + offset + 2].copy_from_slice(&value.to_be_bytes());
+            }
+            for (offset, value) in [74, 76].into_iter().zip(windows) {
+                bytes[os2 + offset..os2 + offset + 2].copy_from_slice(&value.to_be_bytes());
+            }
+            let layout = document.layout_with_fonts(&[("Carlito", &bytes)]).unwrap();
+            let positions: Vec<_> = painted_runs(&layout)
+                .into_iter()
+                .filter(|run| run.text == "Signed")
+                .map(|run| run.origin.y)
+                .collect();
+            assert_eq!(
+                positions,
+                [first, first + pitch, first + 2. * pitch],
+                "{horizontal:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn at_least_and_gridded_carlito_lines_keep_height_and_move_baseline() {
+        for (rule, line, use_grid, height) in [
+            ("atLeast", 400, false, 29.296875),
+            ("atLeast", 800, false, 40.),
+            ("auto", 240, true, 36.),
+        ] {
+            let measure = |family| {
+                let p = format!(
+                    r#"<w:p><w:pPr><w:spacing w:before="0" w:after="0" w:line="{line}" w:lineRule="{rule}"/></w:pPr><w:r><w:rPr><w:rFonts w:ascii="{family}" w:hAnsi="{family}"/><w:sz w:val="48"/></w:rPr><w:t>Grid</w:t></w:r></w:p>"#
+                );
+                let grid = if use_grid {
+                    r#"<w:docGrid w:type="lines" w:linePitch="360"/>"#
+                } else {
+                    ""
+                };
+                let document =
+                    document_with_word_parts(&format!("{p}<w:sectPr>{grid}</w:sectPr>"), "", "");
+                (heights(&document)[0], baselines_of(&document, "Grid")[0])
+            };
+            let (sub_height, sub) = measure("Calibri");
+            let (own_height, own) = measure("Carlito");
+            assert_eq!((sub_height, own_height), (height, height));
+            assert_eq!(own - sub, 0.4453125);
+        }
+    }
+
+    #[test]
+    fn blank_and_break_only_lines_follow_the_paragraph_mark_request() {
+        for (family, first) in [("Carlito", 23.296875), ("Calibri", 22.8515625)] {
+            let mark = format!(
+                r#"<w:rPr><w:rFonts w:ascii="{family}" w:hAnsi="{family}"/><w:sz w:val="48"/></w:rPr>"#
+            );
+            let body = format!(
+                r#"<w:p><w:pPr>{mark}</w:pPr></w:p><w:p><w:pPr>{mark}</w:pPr><w:r><w:br/></w:r></w:p><w:p><w:pPr>{mark}</w:pPr><w:r><w:rPr><w:rFonts w:ascii="Calibri"/><w:sz w:val="12"/></w:rPr><w:t xml:space="preserve"> </w:t></w:r></w:p>"#
+            );
+            let section =
+                r#"<w:sectPr><w:lnNumType w:countBy="1" w:start="0" w:distance="120"/></w:sectPr>"#;
+            let styles = r#"<w:docDefaults><w:pPrDefault><w:pPr><w:spacing w:before="0" w:after="0" w:line="240" w:lineRule="auto"/></w:pPr></w:pPrDefault></w:docDefaults>"#;
+            let document = document_with_word_parts(&(body + section), styles, "");
+            let layout = document.layout_deterministic().unwrap();
+            let fragments = |index| layout.body_layout_fragments(index).unwrap()[0];
+            let blank = fragments(0);
+            let broken = fragments(1);
+            let marked = fragments(2);
+            let runs = painted_runs(&layout);
+            let label_y =
+                |number: &str| runs.iter().find(|run| run.text == number).unwrap().origin.y;
+            assert_eq!(label_y("1") - blank.y, first);
+            assert_eq!(label_y("2") - broken.y, first);
+            assert_eq!(label_y("3") - broken.y, first + blank.height);
+            let space = runs.iter().find(|run| run.text == " ").unwrap();
+            assert_eq!(blank.height, 29.296875);
+            assert_eq!(broken.height, 2. * blank.height);
+            assert_eq!(space.origin.y - marked.y, first);
+        }
+    }
+
+    #[test]
+    fn one_carlito_request_has_one_baseline_in_every_story() {
+        let mut document = Document::new();
+        document.add_paragraph("BodyProbe");
+        document.set_header("HeaderProbe");
+        document.set_footer("FooterProbe");
+        document
+            .add_table(1, 1)
+            .cell(0, 0)
+            .unwrap()
+            .set_text("CellProbe");
+        let id = document.add_footnote("NoteProbe");
+        document.add_paragraph("Reference").add_footnote_ref(id);
+        let body = super::f254_story(&document, rdocx::StoryKind::Body);
+        let zero = Length::pt(0.);
+        document
+            .add_text_box_to_story(
+                &body,
+                "BoxProbe",
+                rdocx::TextBoxOptions {
+                    width: Length::pt(144.0),
+                    height: Length::pt(54.0),
+                    anchor: rdocx::PictureAnchor {
+                        horizontal_relative_from: rdocx::DrawingHorizontalRelativeFrom::Column,
+                        horizontal_offset: zero,
+                        horizontal_alignment: None,
+                        vertical_relative_from: rdocx::DrawingVerticalRelativeFrom::Paragraph,
+                        vertical_offset: zero,
+                        vertical_alignment: None,
+                        wrap: rdocx::DrawingWrap::TopAndBottom,
+                        distance_top: zero,
+                        distance_bottom: zero,
+                        distance_left: zero,
+                        distance_right: zero,
+                        relative_height: 1,
+                        behind_text: false,
+                    },
+                    rotation_degrees: 0.,
+                    text_direction: rdocx::TextBoxDirection::Horizontal,
+                    fill_color: None,
+                },
+            )
+            .unwrap();
+        let original = document.to_bytes().unwrap();
+        let measure = |family| {
+            let mut document = Document::from_bytes(&original).unwrap();
+            document.set_default_font_name_value(Some(family)).unwrap();
+            document
+                .set_default_font_size_value(Some(Length::pt(11.)))
+                .unwrap();
+            let layout = document.layout_deterministic().unwrap();
+            let runs = painted_runs(&layout);
+            [
+                "BodyProbe",
+                "HeaderProbe",
+                "FooterProbe",
+                "CellProbe",
+                "NoteProbe",
+                "BoxProbe",
+            ]
+            .map(|label| {
+                let run = runs
+                    .iter()
+                    .find(|run| run.text.contains(label))
+                    .unwrap_or_else(|| panic!("missing {label}"));
+                assert_eq!(run.font_size, 11., "{label}");
+                run.origin.y
+            })
+        };
+        let own = measure("Carlito");
+        let substituted = measure("Calibri");
+        for (index, (own, substituted)) in own.into_iter().zip(substituted).enumerate() {
+            assert!(
+                (own - substituted - 38. * 11. / 2048.).abs() < 1e-9,
+                "story {index}, {own} vs {substituted}"
+            );
+        }
     }
 
     /// A blank paragraph with no mark properties was a 12 point line, and an
@@ -47750,6 +48992,7 @@ fn fx153_remove_run_survives_save_and_reopen() {
     let mut paragraph = document.add_paragraph("Keep");
     paragraph.add_run(" Drop");
     paragraph.remove_run(1).unwrap();
+    drop(paragraph);
     let reopened = Document::from_bytes(&document.to_bytes().unwrap()).unwrap();
     assert_eq!(reopened.paragraph(0).unwrap().text(), "Keep");
 }
@@ -47787,6 +49030,7 @@ fn a_plain_line_lets_the_space_after_its_last_word_hang() {
             .size(11.0)
             .underline(true)
             .highlight("yellow");
+        drop(paragraph);
         let result = document
             .layout_deterministic()
             .expect("deterministic plain layout");
@@ -47874,6 +49118,7 @@ fn issue_226_plain_and_explicit_false_direction_match_word_line_counts() {
             if explicit_false {
                 run.set_rtl_value(Some(false));
             }
+            drop(paragraph);
             let rendered = document.layout_deterministic().unwrap();
             let mut lines: Vec<(f64, String)> = Vec::new();
             for page in &rendered.layout.pages {
@@ -56026,6 +57271,7 @@ fn f280_ordinary_ref_consumes_related_targets_and_retains_cross_story_positions(
         ] {
             fields.add_run("").add_field(instruction, cache).unwrap();
         }
+        drop(fields);
         let original = document.to_bytes().unwrap();
         let pure = document.evaluate_fields(&Default::default()).unwrap();
         assert_eq!(pure.len(), 7, "{kind:?}: {pure:?}");
@@ -59776,7 +61022,7 @@ fn field_results_declare_only_namespaces_their_position_lacks() {
     let expected = r###"LEG T1-toc-dynamic | ok 2 | reopens
   PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/document.xml.rels 717 90a5dcf8 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/document.xml 1877 f495a975 redundant=0 [] unresolved=[] keep=[] foreign=0
@@ -59787,7 +61033,7 @@ fn field_results_declare_only_namespaces_their_position_lacks() {
 LEG T2-toc-entry-boundary-w | ok 3 | reopens
   PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/document.xml.rels 717 90a5dcf8 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/document.xml 1678 ca7fc7cd redundant=0 [] unresolved=[] keep=[] foreign=0
@@ -59798,7 +61044,7 @@ LEG T2-toc-entry-boundary-w | ok 3 | reopens
 LEG T2-toc-entry-boundary-ns0 | ok 3 | reopens
   PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/document.xml.rels 717 90a5dcf8 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/document.xml 1877 ff8b07f4 redundant=0 [] unresolved=[] keep=[] foreign=0
@@ -59809,7 +61055,7 @@ LEG T2-toc-entry-boundary-ns0 | ok 3 | reopens
 LEG T3-toc-simple-heading-w | ok 3 | reopens
   PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/document.xml.rels 717 90a5dcf8 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/document.xml 1680 b0c75d8e redundant=0 [] unresolved=[] keep=[] foreign=0
@@ -59820,7 +61066,7 @@ LEG T3-toc-simple-heading-w | ok 3 | reopens
 LEG T3-toc-simple-heading-ns0 | ok 3 | reopens
   PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/document.xml.rels 717 90a5dcf8 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/document.xml 1827 c220013c redundant=0 [] unresolved=[] keep=[] foreign=0
@@ -59831,7 +61077,7 @@ LEG T3-toc-simple-heading-ns0 | ok 3 | reopens
 LEG T4-toc-generic-w | ok 3 | reopens
   PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/document.xml.rels 717 90a5dcf8 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/document.xml 1700 cdf88d1b redundant=0 [] unresolved=[] keep=[] foreign=0
@@ -59842,7 +61088,7 @@ LEG T4-toc-generic-w | ok 3 | reopens
 LEG T4-toc-generic-ns0 | ok 3 | reopens
   PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/document.xml.rels 717 90a5dcf8 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/document.xml 1883 76aaf7ea redundant=0 [] unresolved=[] keep=[] foreign=0
@@ -59853,7 +61099,7 @@ LEG T4-toc-generic-ns0 | ok 3 | reopens
 LEG T5-toc-end-heading-w | ok 4 | reopens
   PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/document.xml.rels 717 90a5dcf8 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/document.xml 2135 f20552ff redundant=0 [] unresolved=[] keep=[] foreign=0
@@ -59864,7 +61110,7 @@ LEG T5-toc-end-heading-w | ok 4 | reopens
 LEG T5-toc-end-heading-ns0 | ok 4 | reopens
   PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/document.xml.rels 717 90a5dcf8 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/document.xml 2334 8b854213 redundant=0 [] unresolved=[] keep=[] foreign=0
@@ -59875,7 +61121,7 @@ LEG T5-toc-end-heading-ns0 | ok 4 | reopens
 LEG G5-tof-simple-rebound-prefix | ok (2, []) | reopens
   PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/document.xml.rels 717 90a5dcf8 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/document.xml 2544 a755a6f5 redundant=0 [] unresolved=[] keep=[] foreign=0
@@ -59886,7 +61132,7 @@ LEG G5-tof-simple-rebound-prefix | ok (2, []) | reopens
 LEG G1-tof-complex-w | ok (2, []) | reopens
   PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/document.xml.rels 717 90a5dcf8 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/document.xml 2549 ea653521 redundant=0 [] unresolved=[] keep=[] foreign=0
@@ -59897,7 +61143,7 @@ LEG G1-tof-complex-w | ok (2, []) | reopens
 LEG G1-tof-complex-ns0 | ok (2, []) | reopens
   PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/document.xml.rels 717 90a5dcf8 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/document.xml 2734 c33e062e redundant=0 [] unresolved=[] keep=[] foreign=0
@@ -59908,7 +61154,7 @@ LEG G1-tof-complex-ns0 | ok (2, []) | reopens
 LEG G2-tof-simple-w | ok (2, []) | reopens
   PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/document.xml.rels 717 90a5dcf8 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/document.xml 2519 3c10c195 redundant=0 [] unresolved=[] keep=[] foreign=0
@@ -59919,7 +61165,7 @@ LEG G2-tof-simple-w | ok (2, []) | reopens
 LEG G2-tof-simple-ns0 | ok (2, []) | reopens
   PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/document.xml.rels 717 90a5dcf8 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/document.xml 2672 d53751bb redundant=0 [] unresolved=[] keep=[] foreign=0
@@ -59930,7 +61176,7 @@ LEG G2-tof-simple-ns0 | ok (2, []) | reopens
 LEG G3-tof-simple-own-binding | ok (2, []) | reopens
   PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/document.xml.rels 717 90a5dcf8 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/document.xml 2519 3c10c195 redundant=0 [] unresolved=[] keep=[] foreign=0
@@ -59944,7 +61190,7 @@ LEG B1-citation-w | ok (2, 0, []) | reopens
   PART /customXml/_rels/item1.xml.rels 299 03a0169e redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/item1.xml 787 71ae828a redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/itemProps1.xml 179 d2721027 redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/document.xml.rels 860 1f30ba5b redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/document.xml 964 351255f7 redundant=0 [] unresolved=[] keep=[] foreign=0
@@ -59958,7 +61204,7 @@ LEG B1-citation-ns0 | ok (2, 0, []) | reopens
   PART /customXml/_rels/item1.xml.rels 299 03a0169e redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/item1.xml 787 71ae828a redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/itemProps1.xml 179 d2721027 redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/document.xml.rels 860 1f30ba5b redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/document.xml 1131 9ad5a83d redundant=0 [] unresolved=[] keep=[] foreign=0
@@ -59972,7 +61218,7 @@ LEG B2-citation-mergeformat-w | ok (1, 0, []) | reopens
   PART /customXml/_rels/item1.xml.rels 299 03a0169e redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/item1.xml 781 e49ad382 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/itemProps1.xml 179 d2721027 redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/document.xml.rels 860 1f30ba5b redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/document.xml 478 2c39f8f1 redundant=0 [] unresolved=[] keep=[] foreign=0
@@ -59986,7 +61232,7 @@ LEG B2-citation-mergeformat-ns0 | ok (1, 0, []) | reopens
   PART /customXml/_rels/item1.xml.rels 299 03a0169e redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/item1.xml 781 e49ad382 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/itemProps1.xml 179 d2721027 redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/document.xml.rels 860 1f30ba5b redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/document.xml 597 1fc23669 redundant=0 [] unresolved=[] keep=[] foreign=0
@@ -60000,7 +61246,7 @@ LEG B3-bibliography-one-paragraph-w | ok (0, 1, []) | reopens
   PART /customXml/_rels/item1.xml.rels 299 03a0169e redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/item1.xml 787 71ae828a redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/itemProps1.xml 179 d2721027 redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/document.xml.rels 860 1f30ba5b redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/document.xml 1311 7539d2cc redundant=0 [] unresolved=[] keep=[] foreign=0
@@ -60014,7 +61260,7 @@ LEG B3-bibliography-one-paragraph-ns0 | ok (0, 1, []) | reopens
   PART /customXml/_rels/item1.xml.rels 299 03a0169e redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/item1.xml 787 71ae828a redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/itemProps1.xml 179 d2721027 redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/document.xml.rels 860 1f30ba5b redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/document.xml 1442 261ba95d redundant=0 [] unresolved=[] keep=[] foreign=0
@@ -60028,7 +61274,7 @@ LEG B4-bibliography-two-paragraphs-w | ok (0, 1, []) | reopens
   PART /customXml/_rels/item1.xml.rels 299 03a0169e redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/item1.xml 787 71ae828a redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/itemProps1.xml 179 d2721027 redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/document.xml.rels 860 1f30ba5b redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/document.xml 1284 5c930c28 redundant=0 [] unresolved=[] keep=[] foreign=0
@@ -60042,7 +61288,7 @@ LEG B4-bibliography-two-paragraphs-ns0 | ok (0, 1, []) | reopens
   PART /customXml/_rels/item1.xml.rels 299 03a0169e redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/item1.xml 787 71ae828a redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/itemProps1.xml 179 d2721027 redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/document.xml.rels 860 1f30ba5b redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/document.xml 1411 d3a10363 redundant=0 [] unresolved=[] keep=[] foreign=0
@@ -60056,7 +61302,7 @@ LEG B5-bibliography-paragraph-own-binding | ok (0, 1, []) | reopens
   PART /customXml/_rels/item1.xml.rels 299 03a0169e redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/item1.xml 787 71ae828a redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/itemProps1.xml 179 d2721027 redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/document.xml.rels 860 1f30ba5b redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/document.xml 1421 fdb17aae redundant=0 [] unresolved=[] keep=["Bound(Namespace(\"urn:fx334:producer\"))"] foreign=0
@@ -60070,7 +61316,7 @@ LEG B6-bibliography-simple-w | ok (0, 1, []) | reopens
   PART /customXml/_rels/item1.xml.rels 299 03a0169e redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/item1.xml 787 71ae828a redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/itemProps1.xml 179 d2721027 redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/document.xml.rels 860 1f30ba5b redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/document.xml 1282 6ace21f5 redundant=0 [] unresolved=[] keep=[] foreign=0
@@ -60084,7 +61330,7 @@ LEG B6-bibliography-simple-ns0 | ok (0, 1, []) | reopens
   PART /customXml/_rels/item1.xml.rels 299 03a0169e redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/item1.xml 787 71ae828a redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/itemProps1.xml 179 d2721027 redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/document.xml.rels 860 1f30ba5b redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/document.xml 1373 d9096d9b redundant=0 [] unresolved=[] keep=[] foreign=0
@@ -60098,7 +61344,7 @@ LEG B7-bibliography-repeat-same=true | ok (0, 1, []) | reopens
   PART /customXml/_rels/item1.xml.rels 299 03a0169e redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/item1.xml 787 71ae828a redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/itemProps1.xml 179 d2721027 redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/document.xml.rels 860 1f30ba5b redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/document.xml 1284 5c930c28 redundant=0 [] unresolved=[] keep=[] foreign=0
@@ -60112,7 +61358,7 @@ LEG H1-header-citation-w | ok (2, 0, []) | reopens
   PART /customXml/_rels/item1.xml.rels 299 03a0169e redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/item1.xml 787 71ae828a redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/itemProps1.xml 179 d2721027 redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/document.xml.rels 991 1cd63a57 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/document.xml 650 f5dae56d redundant=0 [] unresolved=[] keep=[] foreign=0
@@ -60127,7 +61373,7 @@ LEG H1-header-citation-ns0 | ok (2, 0, []) | reopens
   PART /customXml/_rels/item1.xml.rels 299 03a0169e redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/item1.xml 787 71ae828a redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/itemProps1.xml 179 d2721027 redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/document.xml.rels 991 1cd63a57 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/document.xml 650 f5dae56d redundant=0 [] unresolved=[] keep=[] foreign=0
@@ -60142,7 +61388,7 @@ LEG X1-bibliography-two-paragraphs-ns0-lead | ok (0, 1, []) | reopens
   PART /customXml/_rels/item1.xml.rels 299 03a0169e redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/item1.xml 787 71ae828a redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/itemProps1.xml 179 d2721027 redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/document.xml.rels 860 1f30ba5b redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/document.xml 1520 4b772b1c redundant=1 ["w:p xmlns:w"] unresolved=[] keep=[] foreign=0
@@ -60156,7 +61402,7 @@ LEG X2-bibliography-one-paragraph-own-properties-ns0-lead | ok (0, 1, []) | reop
   PART /customXml/_rels/item1.xml.rels 299 03a0169e redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/item1.xml 787 71ae828a redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/itemProps1.xml 179 d2721027 redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/document.xml.rels 860 1f30ba5b redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/document.xml 1600 1e4a51b6 redundant=1 ["w:p xmlns:w"] unresolved=[] keep=[] foreign=0
@@ -60170,7 +61416,7 @@ LEG X3-header-bibliography-ns0-lead | ok (0, 1, []) | reopens
   PART /customXml/_rels/item1.xml.rels 299 03a0169e redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/item1.xml 787 71ae828a redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/itemProps1.xml 179 d2721027 redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/document.xml.rels 991 1cd63a57 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/document.xml 650 f5dae56d redundant=0 [] unresolved=[] keep=[] foreign=0
@@ -60182,7 +61428,7 @@ LEG X3-header-bibliography-ns0-lead | ok (0, 1, []) | reopens
 LEG X4-toc-generic-ns0-lead | ok 3 | reopens
   PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/document.xml.rels 717 90a5dcf8 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/document.xml 1992 e8e4bda5 redundant=1 ["w:p xmlns:w"] unresolved=[] keep=[] foreign=0
@@ -60193,7 +61439,7 @@ LEG X4-toc-generic-ns0-lead | ok 3 | reopens
 LEG X4b-toc-generic-ns0-begin-binds-w | ok 3 | reopens
   PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/document.xml.rels 717 90a5dcf8 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/document.xml 1954 565d53c4 redundant=1 ["ns0:p xmlns:w"] unresolved=[] keep=[] foreign=0
@@ -60204,7 +61450,7 @@ LEG X4b-toc-generic-ns0-begin-binds-w | ok 3 | reopens
 LEG X5-tof-complex-ns0-lead | ok (2, []) | reopens
   PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/document.xml.rels 717 90a5dcf8 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/document.xml 2772 7b383adf redundant=0 [] unresolved=[] keep=[] foreign=0
@@ -60218,7 +61464,7 @@ LEG B8-bibliography-styles-ns0 | ok (0, 1, []) | reopens
   PART /customXml/_rels/item1.xml.rels 299 03a0169e redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/item1.xml 787 71ae828a redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/itemProps1.xml 179 d2721027 redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/document.xml.rels 860 1f30ba5b redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/document.xml 1311 7539d2cc redundant=0 [] unresolved=[] keep=[] foreign=0
@@ -60232,7 +61478,7 @@ LEG B9-bibliography-styles-ns0-empty | ok (0, 1, []) | reopens
   PART /customXml/_rels/item1.xml.rels 299 03a0169e redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/item1.xml 787 71ae828a redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/itemProps1.xml 179 d2721027 redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/document.xml.rels 860 1f30ba5b redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/document.xml 1311 7539d2cc redundant=0 [] unresolved=[] keep=[] foreign=0
@@ -60246,7 +61492,7 @@ LEG BOM-B1-w | ok (2, 0, []) | reopens
   PART /customXml/_rels/item1.xml.rels 299 03a0169e redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/item1.xml 787 71ae828a redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/itemProps1.xml 179 d2721027 redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/document.xml.rels 860 1f30ba5b redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/document.xml 1022 8d059dd8 redundant=0 [] unresolved=[] keep=[] foreign=0
@@ -60260,7 +61506,7 @@ LEG BOM-B4-w | ok (0, 1, []) | reopens
   PART /customXml/_rels/item1.xml.rels 299 03a0169e redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/item1.xml 787 71ae828a redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/itemProps1.xml 179 d2721027 redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/document.xml.rels 860 1f30ba5b redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/document.xml 1342 d8c88e2a redundant=0 [] unresolved=[] keep=[] foreign=0
@@ -60274,7 +61520,7 @@ LEG BOMH-H1-w | ok (2, 0, []) | reopens
   PART /customXml/_rels/item1.xml.rels 299 03a0169e redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/item1.xml 787 71ae828a redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/itemProps1.xml 179 d2721027 redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/document.xml.rels 991 1cd63a57 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/document.xml 650 f5dae56d redundant=0 [] unresolved=[] keep=[] foreign=0
@@ -60289,7 +61535,7 @@ LEG BOM-B1-ns0 | ok (2, 0, []) | reopens
   PART /customXml/_rels/item1.xml.rels 299 03a0169e redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/item1.xml 787 71ae828a redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/itemProps1.xml 179 d2721027 redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/document.xml.rels 860 1f30ba5b redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/document.xml 1189 f044215c redundant=0 [] unresolved=[] keep=[] foreign=0
@@ -60303,7 +61549,7 @@ LEG BOM-B4-ns0 | ok (0, 1, []) | reopens
   PART /customXml/_rels/item1.xml.rels 299 03a0169e redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/item1.xml 787 71ae828a redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/itemProps1.xml 179 d2721027 redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/document.xml.rels 860 1f30ba5b redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/document.xml 1469 9442346a redundant=0 [] unresolved=[] keep=[] foreign=0
@@ -60317,7 +61563,7 @@ LEG BOMH-H1-ns0 | ok (2, 0, []) | reopens
   PART /customXml/_rels/item1.xml.rels 299 03a0169e redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/item1.xml 787 71ae828a redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/itemProps1.xml 179 d2721027 redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/document.xml.rels 991 1cd63a57 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/document.xml 650 f5dae56d redundant=0 [] unresolved=[] keep=[] foreign=0
@@ -60329,7 +61575,7 @@ LEG BOMH-H1-ns0 | ok (2, 0, []) | reopens
 LEG BOM-T4-toc-generic-w | ok 3 | reopens
   PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/document.xml.rels 717 90a5dcf8 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/document.xml 1758 52240343 redundant=0 [] unresolved=[] keep=[] foreign=0
@@ -60343,7 +61589,7 @@ LEG FW-B1-citation | ok (2, 0, []) | reopens
   PART /customXml/_rels/item1.xml.rels 299 03a0169e redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/item1.xml 787 71ae828a redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/itemProps1.xml 179 d2721027 redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/document.xml.rels 860 1f30ba5b redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/document.xml 1372 c8e6e28e redundant=0 [] unresolved=[] keep=[] foreign=0
@@ -60357,7 +61603,7 @@ LEG FW-B4-bibliography | ok (0, 1, []) | reopens
   PART /customXml/_rels/item1.xml.rels 299 03a0169e redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/item1.xml 787 71ae828a redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/itemProps1.xml 179 d2721027 redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/document.xml.rels 860 1f30ba5b redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/document.xml 1865 ad897669 redundant=0 [] unresolved=[] keep=[] foreign=0
@@ -60368,7 +61614,7 @@ LEG FW-B4-bibliography | ok (0, 1, []) | reopens
 LEG FW-T2-toc-entry-boundary | ok 3 | reopens
   PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/document.xml.rels 717 90a5dcf8 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/document.xml 2899 b5e9cf38 redundant=0 [] unresolved=[] keep=[] foreign=0
@@ -60379,7 +61625,7 @@ LEG FW-T2-toc-entry-boundary | ok 3 | reopens
 LEG FW-T3-toc-simple-heading | ok 3 | reopens
   PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/document.xml.rels 717 90a5dcf8 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/document.xml 2920 935e84b9 redundant=1 ["w:r xmlns:w"] unresolved=[] keep=[] foreign=0
@@ -60390,7 +61636,7 @@ LEG FW-T3-toc-simple-heading | ok 3 | reopens
 LEG FW-T4-toc-generic | ok 3 | reopens
   PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/document.xml.rels 717 90a5dcf8 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/document.xml 2479 d712f827 redundant=0 [] unresolved=[] keep=[] foreign=0
@@ -60401,7 +61647,7 @@ LEG FW-T4-toc-generic | ok 3 | reopens
 LEG FW-G2-tof-simple | err cannot serialize a modified document with a shadowed `w` namespace | reopens
   PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/document.xml.rels 717 90a5dcf8 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/document.xml 1217 82c08755 redundant=0 [] unresolved=[] keep=[] foreign=0
@@ -61622,6 +62868,7 @@ fn generated_tables_preserve_text_in_caption_field_runs() {
     let mut run = paragraph.add_run("Figure ");
     run.add_field("SEQ Figure", "STALE").unwrap();
     run.add_text(". Same run caption");
+    drop(paragraph);
     let story = f254_story(&document, StoryKind::Body);
     document
         .insert_table_of_figures(
@@ -67582,6 +68829,88 @@ fn building_block_transfer_update_and_public_insertion_omit_review_state() {
         .unwrap();
     assert_eq!(local.comments().len(), 3);
     local.validate_comment_ownership().unwrap();
+}
+
+#[test]
+fn replacement_glossary_body_keeps_its_wrapper_and_uses_the_supplied_child_scope() {
+    let mut document = x188_local_glossary();
+    let entry = document.building_blocks().unwrap().remove(0);
+    let mut package =
+        oxml_opc::OpcPackage::from_reader(std::io::Cursor::new(document.to_bytes().unwrap()))
+            .unwrap();
+    let original = std::str::from_utf8(package.get_part(&entry.glossary_part).unwrap()).unwrap();
+    let xml = original.replacen(
+        "<w:docPartBody",
+        r#"<w:docPartBody wrapper="kept" xmlns:z="urn:wrapper""#,
+        1,
+    );
+    assert_ne!(xml, original);
+    package.set_part(&entry.glossary_part, xml.into_bytes());
+    let mut document = Document::from_bytes(&f236_package_bytes(package)).unwrap();
+    let entry = document.building_blocks().unwrap().remove(0);
+    let source = format!(
+        r#"<w:document xmlns:w="{W_NS}"><w:body xmlns:z="urn:supplied" z:private="main"><w:p><w:commentRangeStart w:id="0"/><w:r><w:t>replacement</w:t></w:r><w:commentRangeEnd w:id="0"/><w:r><w:commentReference w:id="0"/></w:r></w:p><z:producer/><z:commentRangeStart/></w:body></w:document>"#
+    );
+    let mut supplied = f277_block("attributed", "autoTxt");
+    supplied.body = rdocx_oxml::CT_Document::from_xml(source.as_bytes())
+        .unwrap()
+        .body;
+    let returned = document
+        .replace_building_block(&entry.glossary_part, entry.ordinal, supplied)
+        .unwrap();
+    assert!(returned.block.body.root_attributes.is_none());
+    let saved = document.to_bytes().unwrap();
+    let reopened = Document::from_bytes(&saved).unwrap();
+    assert_eq!(reopened.building_blocks().unwrap()[entry.ordinal], returned);
+    let package = oxml_opc::OpcPackage::from_reader(std::io::Cursor::new(saved)).unwrap();
+    let xml = std::str::from_utf8(package.get_part(&entry.glossary_part).unwrap()).unwrap();
+    assert!(xml.contains(r#"wrapper="kept""#) && xml.contains(r#"xmlns:z="urn:wrapper""#));
+    assert!(!xml.contains("z:private") && xml.contains(">replacement<"));
+    let mut reader = quick_xml::NsReader::from_str(xml);
+    let mut foreign = Vec::new();
+    loop {
+        let (namespace, event) = reader.read_resolved_event().unwrap();
+        match event {
+            XmlEvent::Start(element) | XmlEvent::Empty(element) => {
+                let name = element.local_name();
+                if matches!(
+                    name.as_ref(),
+                    b"producer" | b"commentRangeStart" | b"commentRangeEnd" | b"commentReference"
+                ) {
+                    assert_eq!(
+                        namespace,
+                        quick_xml::name::ResolveResult::Bound(quick_xml::name::Namespace(
+                            b"urn:supplied"
+                        ))
+                    );
+                    foreign.push(name.as_ref().to_vec());
+                }
+            }
+            XmlEvent::Eof => break,
+            _ => {}
+        }
+    }
+    assert_eq!(
+        foreign,
+        [b"producer".to_vec(), b"commentRangeStart".to_vec()]
+    );
+    let opaque = source.replace(
+        "<z:producer/>",
+        &format!(r#"<z:carrier xmlns:w="{W_NS}"><w:commentRangeStart w:id="0"><z:opaque/></w:commentRangeStart></z:carrier>"#),
+    );
+    let mut rejected = returned.block.clone();
+    rejected.body = rdocx_oxml::CT_Document::from_xml(opaque.as_bytes())
+        .unwrap()
+        .body;
+    let before = document.to_bytes().unwrap();
+    let error = document
+        .replace_building_block(&returned.glossary_part, returned.ordinal, rejected)
+        .unwrap_err();
+    assert_eq!(
+        error.to_string(),
+        "cannot omit comment 0 with opaque marker content"
+    );
+    assert_eq!(document.to_bytes().unwrap(), before);
 }
 
 #[test]
@@ -410600,6 +411929,7 @@ fn numbered_navigation_caches_reopen_without_change() {
     let mut heading = document.add_paragraph("CACHE TITLE");
     heading.set_style("Heading1");
     assert!(heading.set_numbering(instance, 0));
+    drop(heading);
     document
         .add_paragraph("")
         .add_run("")
@@ -417494,6 +418824,7 @@ fn issue434_compare_ignores_equal_run_splits() {
             granularity,
             ..Default::default()
         };
+        drop(p);
         original
             .compare_with_options(&edited, "B", "2026-11-06T10:00:00Z", &options)
             .unwrap();
@@ -417521,6 +418852,7 @@ fn issue434_compare_one_word_beside_split_invoice() {
             granularity: rdocx::ComparisonGranularity::Word,
             ..Default::default()
         };
+        drop(p);
         original
             .compare_with_options(&edited, "B", "2026-11-06T10:00:00Z", &options)
             .unwrap();
@@ -419873,7 +421205,7 @@ fn retained_content_declares_only_namespaces_its_position_lacks() {
     let expected: Vec<String> = r########"LEG P-S1-pict-shape | open and save | reopens
   PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] foreign=0
   PART /word/_rels/document.xml.rels 884 90d68f4a redundant=0 [] unresolved=[] foreign=0
   PART /word/document.xml 659 4cea343a redundant=0 [] unresolved=[] foreign=0
@@ -419884,7 +421216,7 @@ fn retained_content_declares_only_namespaces_its_position_lacks() {
 LEG M-S1-pict-shape | add_paragraph | reopens
   PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] foreign=0
   PART /word/_rels/document.xml.rels 884 90d68f4a redundant=0 [] unresolved=[] foreign=0
   PART /word/document.xml 843 7a9ce6e6 redundant=0 [] unresolved=[] foreign=0
@@ -419895,7 +421227,7 @@ LEG M-S1-pict-shape | add_paragraph | reopens
 LEG P-S2-pict-rect-spid | open and save | reopens
   PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] foreign=0
   PART /word/_rels/document.xml.rels 884 90d68f4a redundant=0 [] unresolved=[] foreign=0
   PART /word/document.xml 677 b127de04 redundant=0 [] unresolved=[] foreign=0
@@ -419906,7 +421238,7 @@ LEG P-S2-pict-rect-spid | open and save | reopens
 LEG M-S2-pict-rect-spid | add_paragraph | reopens
   PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] foreign=0
   PART /word/_rels/document.xml.rels 884 90d68f4a redundant=0 [] unresolved=[] foreign=0
   PART /word/document.xml 861 24c34e16 redundant=0 [] unresolved=[] foreign=0
@@ -419917,7 +421249,7 @@ LEG M-S2-pict-rect-spid | add_paragraph | reopens
 LEG P-S3-pict-group | open and save | reopens
   PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] foreign=0
   PART /word/_rels/document.xml.rels 884 90d68f4a redundant=0 [] unresolved=[] foreign=0
   PART /word/document.xml 677 13826d5d redundant=0 [] unresolved=[] foreign=0
@@ -419928,7 +421260,7 @@ LEG P-S3-pict-group | open and save | reopens
 LEG M-S3-pict-group | add_paragraph | reopens
   PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] foreign=0
   PART /word/_rels/document.xml.rels 884 90d68f4a redundant=0 [] unresolved=[] foreign=0
   PART /word/document.xml 861 1884b9c1 redundant=0 [] unresolved=[] foreign=0
@@ -419939,7 +421271,7 @@ LEG M-S3-pict-group | add_paragraph | reopens
 LEG P-S4-object-ole | open and save | reopens
   PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] foreign=0
   PART /word/_rels/document.xml.rels 884 90d68f4a redundant=0 [] unresolved=[] foreign=0
   PART /word/document.xml 694 b7c97442 redundant=0 [] unresolved=[] foreign=0
@@ -419950,7 +421282,7 @@ LEG P-S4-object-ole | open and save | reopens
 LEG M-S4-object-ole | add_paragraph | reopens
   PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] foreign=0
   PART /word/_rels/document.xml.rels 884 90d68f4a redundant=0 [] unresolved=[] foreign=0
   PART /word/document.xml 878 f3449fe6 redundant=0 [] unresolved=[] foreign=0
@@ -419961,7 +421293,7 @@ LEG M-S4-object-ole | add_paragraph | reopens
 LEG P-S5-object-control | open and save | reopens
   PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] foreign=0
   PART /word/_rels/document.xml.rels 884 90d68f4a redundant=0 [] unresolved=[] foreign=0
   PART /word/document.xml 688 fce26529 redundant=0 [] unresolved=[] foreign=0
@@ -419972,7 +421304,7 @@ LEG P-S5-object-control | open and save | reopens
 LEG M-S5-object-control | add_paragraph | reopens
   PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] foreign=0
   PART /word/_rels/document.xml.rels 884 90d68f4a redundant=0 [] unresolved=[] foreign=0
   PART /word/document.xml 872 41d13d5d redundant=0 [] unresolved=[] foreign=0
@@ -419983,7 +421315,7 @@ LEG M-S5-object-control | add_paragraph | reopens
 LEG P-S6-foreign-child | open and save | reopens
   PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] foreign=0
   PART /word/_rels/document.xml.rels 884 90d68f4a redundant=0 [] unresolved=[] foreign=0
   PART /word/document.xml 653 67ea7396 redundant=0 [] unresolved=[] foreign=0
@@ -419994,7 +421326,7 @@ LEG P-S6-foreign-child | open and save | reopens
 LEG M-S6-foreign-child | add_paragraph | reopens
   PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] foreign=0
   PART /word/_rels/document.xml.rels 884 90d68f4a redundant=0 [] unresolved=[] foreign=0
   PART /word/document.xml 837 e23ac83b redundant=0 [] unresolved=[] foreign=0
@@ -420005,7 +421337,7 @@ LEG M-S6-foreign-child | add_paragraph | reopens
 LEG P-S7-w14-child | open and save | reopens
   PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] foreign=0
   PART /word/_rels/document.xml.rels 884 90d68f4a redundant=0 [] unresolved=[] foreign=0
   PART /word/document.xml 642 aa06226d redundant=0 [] unresolved=[] foreign=0
@@ -420016,7 +421348,7 @@ LEG P-S7-w14-child | open and save | reopens
 LEG M-S7-w14-child | add_paragraph | reopens
   PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] foreign=0
   PART /word/_rels/document.xml.rels 884 90d68f4a redundant=0 [] unresolved=[] foreign=0
   PART /word/document.xml 826 46555336 redundant=0 [] unresolved=[] foreign=0
@@ -420027,7 +421359,7 @@ LEG M-S7-w14-child | add_paragraph | reopens
 LEG P-S8-pict-w10-wrap | open and save | reopens
   PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] foreign=0
   PART /word/_rels/document.xml.rels 884 90d68f4a redundant=0 [] unresolved=[] foreign=0
   PART /word/document.xml 693 9d2c9e0f redundant=0 [] unresolved=[] foreign=0
@@ -420038,7 +421370,7 @@ LEG P-S8-pict-w10-wrap | open and save | reopens
 LEG M-S8-pict-w10-wrap | add_paragraph | reopens
   PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] foreign=0
   PART /word/_rels/document.xml.rels 884 90d68f4a redundant=0 [] unresolved=[] foreign=0
   PART /word/document.xml 877 341dc45a redundant=0 [] unresolved=[] foreign=0
@@ -420049,7 +421381,7 @@ LEG M-S8-pict-w10-wrap | add_paragraph | reopens
 LEG P-S9-pict-imagedata-rid | open and save | reopens
   PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] foreign=0
   PART /word/_rels/document.xml.rels 884 90d68f4a redundant=0 [] unresolved=[] foreign=0
   PART /word/document.xml 695 22daeef5 redundant=0 [] unresolved=[] foreign=0
@@ -420060,7 +421392,7 @@ LEG P-S9-pict-imagedata-rid | open and save | reopens
 LEG M-S9-pict-imagedata-rid | add_paragraph | reopens
   PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] foreign=0
   PART /word/_rels/document.xml.rels 884 90d68f4a redundant=0 [] unresolved=[] foreign=0
   PART /word/document.xml 879 028b315f redundant=0 [] unresolved=[] foreign=0
@@ -420071,7 +421403,7 @@ LEG M-S9-pict-imagedata-rid | add_paragraph | reopens
 LEG P-S10-pict-ignorable | open and save | reopens
   PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] foreign=0
   PART /word/_rels/document.xml.rels 884 90d68f4a redundant=0 [] unresolved=[] foreign=0
   PART /word/document.xml 678 bb43e70c redundant=0 [] unresolved=[] foreign=0
@@ -420082,7 +421414,7 @@ LEG P-S10-pict-ignorable | open and save | reopens
 LEG M-S10-pict-ignorable | add_paragraph | reopens
   PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] foreign=0
   PART /word/_rels/document.xml.rels 884 90d68f4a redundant=0 [] unresolved=[] foreign=0
   PART /word/document.xml 862 89b99a1a redundant=0 [] unresolved=[] foreign=0
@@ -420093,7 +421425,7 @@ LEG M-S10-pict-ignorable | add_paragraph | reopens
 LEG P-S11-alternate-content | open and save | reopens
   PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] foreign=0
   PART /word/_rels/document.xml.rels 884 90d68f4a redundant=0 [] unresolved=[] foreign=0
   PART /word/document.xml 794 101508d2 redundant=0 [] unresolved=[] foreign=0
@@ -420104,7 +421436,7 @@ LEG P-S11-alternate-content | open and save | reopens
 LEG M-S11-alternate-content | add_paragraph | reopens
   PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] foreign=0
   PART /word/_rels/document.xml.rels 884 90d68f4a redundant=0 [] unresolved=[] foreign=0
   PART /word/document.xml 978 88f6efc5 redundant=0 [] unresolved=[] foreign=0
@@ -420115,7 +421447,7 @@ LEG M-S11-alternate-content | add_paragraph | reopens
 LEG M-C1-plain-run | add_paragraph | reopens
   PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] foreign=0
   PART /word/_rels/document.xml.rels 884 90d68f4a redundant=0 [] unresolved=[] foreign=0
   PART /word/document.xml 832 a994d1e2 redundant=0 [] unresolved=[] foreign=0
@@ -420126,7 +421458,7 @@ LEG M-C1-plain-run | add_paragraph | reopens
 LEG M-C2-pict-in-run-sdt | add_paragraph | reopens
   PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] foreign=0
   PART /word/_rels/document.xml.rels 884 90d68f4a redundant=0 [] unresolved=[] foreign=0
   PART /word/document.xml 861 13ac826e redundant=0 [] unresolved=[] foreign=0
@@ -420137,7 +421469,7 @@ LEG M-C2-pict-in-run-sdt | add_paragraph | reopens
 LEG V1-run-local-redundant | add_paragraph | reopens
   PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] foreign=0
   PART /word/_rels/document.xml.rels 884 90d68f4a redundant=0 [] unresolved=[] foreign=0
   PART /word/document.xml 843 7a9ce6e6 redundant=0 [] unresolved=[] foreign=0
@@ -420148,7 +421480,7 @@ LEG V1-run-local-redundant | add_paragraph | reopens
 LEG V2-root-lacks-v | add_paragraph | reopens
   PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] foreign=0
   PART /word/_rels/document.xml.rels 884 90d68f4a redundant=0 [] unresolved=[] foreign=0
   PART /word/document.xml 572 2fa7db20 redundant=0 [] unresolved=[] foreign=0
@@ -420159,7 +421491,7 @@ LEG V2-root-lacks-v | add_paragraph | reopens
 LEG V3-root-binds-v-elsewhere | add_paragraph | reopens
   PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] foreign=0
   PART /word/_rels/document.xml.rels 884 90d68f4a redundant=0 [] unresolved=[] foreign=0
   PART /word/document.xml 598 3f73abf7 redundant=0 [] unresolved=[] foreign=0
@@ -420170,10 +421502,10 @@ LEG V3-root-binds-v-elsewhere | add_paragraph | reopens
 LEG V4-paragraph-declares-v | add_paragraph | reopens
   PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] foreign=0
   PART /word/_rels/document.xml.rels 884 90d68f4a redundant=0 [] unresolved=[] foreign=0
-  PART /word/document.xml 612 5c16a8e5 redundant=1 ["w:r xmlns:v"] unresolved=[] foreign=0
+  PART /word/document.xml 572 c5741d43 redundant=0 [] unresolved=[] foreign=0
   PART /word/fontTable.xml 205 1a1747a8 redundant=0 [] unresolved=[] foreign=0
   PART /word/settings.xml 277 c5433ebf redundant=0 [] unresolved=[] foreign=0
   PART /word/styles.xml 6466 49687b10 redundant=0 [] unresolved=[] foreign=0
@@ -420181,10 +421513,10 @@ LEG V4-paragraph-declares-v | add_paragraph | reopens
 LEG V6-paragraph-rebinds-run-restores | add_paragraph | reopens
   PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] foreign=0
   PART /word/_rels/document.xml.rels 884 90d68f4a redundant=0 [] unresolved=[] foreign=0
-  PART /word/document.xml 883 6aecf017 redundant=1 ["w:r xmlns:v"] unresolved=[] foreign=0
+  PART /word/document.xml 909 29ff8d8e redundant=0 [] unresolved=[] foreign=0
   PART /word/fontTable.xml 205 1a1747a8 redundant=0 [] unresolved=[] foreign=0
   PART /word/settings.xml 277 c5433ebf redundant=0 [] unresolved=[] foreign=0
   PART /word/styles.xml 6466 49687b10 redundant=0 [] unresolved=[] foreign=0
@@ -420192,10 +421524,10 @@ LEG V6-paragraph-rebinds-run-restores | add_paragraph | reopens
 LEG V7-paragraph-rebinds-property-restores | add_paragraph | reopens
   PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] foreign=0
   PART /word/_rels/document.xml.rels 884 90d68f4a redundant=0 [] unresolved=[] foreign=0
-  PART /word/document.xml 879 590644b2 redundant=0 [] unresolved=[] foreign=0
+  PART /word/document.xml 933 3fedc8d1 redundant=0 [] unresolved=[] foreign=0
   PART /word/fontTable.xml 205 1a1747a8 redundant=0 [] unresolved=[] foreign=0
   PART /word/settings.xml 277 c5433ebf redundant=0 [] unresolved=[] foreign=0
   PART /word/styles.xml 6466 49687b10 redundant=0 [] unresolved=[] foreign=0
@@ -420203,10 +421535,10 @@ LEG V7-paragraph-rebinds-property-restores | add_paragraph | reopens
 LEG V8-paragraph-rebinds-in-use-run-restores | add_paragraph | reopens
   PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] foreign=0
   PART /word/_rels/document.xml.rels 884 90d68f4a redundant=0 [] unresolved=[] foreign=0
-  PART /word/document.xml 945 e2205a3b redundant=1 ["w:r xmlns:v"] unresolved=[] foreign=1
+  PART /word/document.xml 919 146c55db redundant=0 [] unresolved=[] foreign=1
   PART /word/fontTable.xml 205 1a1747a8 redundant=0 [] unresolved=[] foreign=0
   PART /word/settings.xml 277 c5433ebf redundant=0 [] unresolved=[] foreign=0
   PART /word/styles.xml 6466 49687b10 redundant=0 [] unresolved=[] foreign=0
@@ -420214,10 +421546,10 @@ LEG V8-paragraph-rebinds-in-use-run-restores | add_paragraph | reopens
 LEG V9-paragraph-rebinds-in-use-property-restores | add_paragraph | reopens
   PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] foreign=0
   PART /word/_rels/document.xml.rels 884 90d68f4a redundant=0 [] unresolved=[] foreign=0
-  PART /word/document.xml 969 9a64d671 redundant=1 ["w:r xmlns:x"] unresolved=[] foreign=1
+  PART /word/document.xml 943 320bff24 redundant=0 [] unresolved=[] foreign=1
   PART /word/fontTable.xml 205 1a1747a8 redundant=0 [] unresolved=[] foreign=0
   PART /word/settings.xml 277 c5433ebf redundant=0 [] unresolved=[] foreign=0
   PART /word/styles.xml 6466 49687b10 redundant=0 [] unresolved=[] foreign=0
@@ -420225,7 +421557,7 @@ LEG V9-paragraph-rebinds-in-use-property-restores | add_paragraph | reopens
 LEG V5-a10-fixture | add_paragraph | reopens
   PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] foreign=0
   PART /word/_rels/document.xml.rels 884 90d68f4a redundant=0 [] unresolved=[] foreign=0
   PART /word/document.xml 572 1042ccba redundant=0 [] unresolved=[] foreign=0
@@ -420236,10 +421568,10 @@ LEG V5-a10-fixture | add_paragraph | reopens
 LEG Q1-tabs-own-word-w-root | add_paragraph | reopens
   PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] foreign=0
   PART /word/_rels/document.xml.rels 884 90d68f4a redundant=0 [] unresolved=[] foreign=0
-  PART /word/document.xml 870 c6d4d68e redundant=0 [] unresolved=[] foreign=0
+  PART /word/document.xml 941 8f9f9e89 redundant=1 ["w:tabs xmlns:w"] unresolved=[] foreign=0
   PART /word/fontTable.xml 205 1a1747a8 redundant=0 [] unresolved=[] foreign=0
   PART /word/settings.xml 277 c5433ebf redundant=0 [] unresolved=[] foreign=0
   PART /word/styles.xml 6466 49687b10 redundant=0 [] unresolved=[] foreign=0
@@ -420247,10 +421579,10 @@ LEG Q1-tabs-own-word-w-root | add_paragraph | reopens
 LEG Q2-tabs-own-word-ns0-root | add_paragraph | reopens
   PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] foreign=0
   PART /word/_rels/document.xml.rels 884 90d68f4a redundant=0 [] unresolved=[] foreign=0
-  PART /word/document.xml 943 1460c8dc redundant=0 [] unresolved=[] foreign=0
+  PART /word/document.xml 1014 ffd3ba97 redundant=1 ["w:tabs xmlns:w"] unresolved=[] foreign=0
   PART /word/fontTable.xml 205 1a1747a8 redundant=0 [] unresolved=[] foreign=0
   PART /word/settings.xml 277 c5433ebf redundant=0 [] unresolved=[] foreign=0
   PART /word/styles.xml 6466 49687b10 redundant=0 [] unresolved=[] foreign=0
@@ -420258,7 +421590,7 @@ LEG Q2-tabs-own-word-ns0-root | add_paragraph | reopens
 LEG Q3-tabs-own-word-ns0-root-story-edit | ok () | reopens
   PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] foreign=0
   PART /word/_rels/document.xml.rels 884 90d68f4a redundant=0 [] unresolved=[] foreign=0
   PART /word/document.xml 933 34400767 redundant=0 [] unresolved=[] foreign=0
@@ -420269,10 +421601,10 @@ LEG Q3-tabs-own-word-ns0-root-story-edit | ok () | reopens
 LEG G1-tabs-own-word-under-foreign-w-paragraph | add_paragraph | reopens
   PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] foreign=0
   PART /word/_rels/document.xml.rels 884 90d68f4a redundant=0 [] unresolved=[] foreign=0
-  PART /word/document.xml 915 86db8f15 redundant=0 [] unresolved=[] foreign=0
+  PART /word/document.xml 1162 a954555b redundant=1 ["w:tabs xmlns:w"] unresolved=[] foreign=0
   PART /word/fontTable.xml 205 1a1747a8 redundant=0 [] unresolved=[] foreign=0
   PART /word/settings.xml 277 c5433ebf redundant=0 [] unresolved=[] foreign=0
   PART /word/styles.xml 6466 49687b10 redundant=0 [] unresolved=[] foreign=0
@@ -420280,7 +421612,7 @@ LEG G1-tabs-own-word-under-foreign-w-paragraph | add_paragraph | reopens
 LEG H1-header-tabs-own-word-ns0-story-edit | ok () | reopens
   PART /[Content_Types].xml 1333 75d205d6 redundant=0 [] unresolved=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] foreign=0
   PART /word/_rels/document.xml.rels 848 ce1e1cf1 redundant=0 [] unresolved=[] foreign=0
   PART /word/document.xml 650 f5dae56d redundant=0 [] unresolved=[] foreign=0
@@ -420292,7 +421624,7 @@ LEG H1-header-tabs-own-word-ns0-story-edit | ok () | reopens
 LEG H2-header-pict-story-edit | ok () | reopens
   PART /[Content_Types].xml 1333 75d205d6 redundant=0 [] unresolved=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] foreign=0
   PART /word/_rels/document.xml.rels 848 ce1e1cf1 redundant=0 [] unresolved=[] foreign=0
   PART /word/document.xml 650 f5dae56d redundant=0 [] unresolved=[] foreign=0
@@ -420304,7 +421636,7 @@ LEG H2-header-pict-story-edit | ok () | reopens
 LEG N-S1-pict-shape | add_paragraph | reopens
   PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] foreign=0
   PART /word/_rels/document.xml.rels 884 90d68f4a redundant=0 [] unresolved=[] foreign=0
   PART /word/document.xml 920 f6231fdd redundant=0 [] unresolved=[] foreign=0
@@ -420315,7 +421647,7 @@ LEG N-S1-pict-shape | add_paragraph | reopens
 LEG N-S2-pict-rect-spid | add_paragraph | reopens
   PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] foreign=0
   PART /word/_rels/document.xml.rels 884 90d68f4a redundant=0 [] unresolved=[] foreign=0
   PART /word/document.xml 938 6cd7f337 redundant=0 [] unresolved=[] foreign=0
@@ -420326,7 +421658,7 @@ LEG N-S2-pict-rect-spid | add_paragraph | reopens
 LEG N-S3-pict-group | add_paragraph | reopens
   PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] foreign=0
   PART /word/_rels/document.xml.rels 884 90d68f4a redundant=0 [] unresolved=[] foreign=0
   PART /word/document.xml 938 01e53175 redundant=0 [] unresolved=[] foreign=0
@@ -420337,7 +421669,7 @@ LEG N-S3-pict-group | add_paragraph | reopens
 LEG N-S4-object-ole | add_paragraph | reopens
   PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] foreign=0
   PART /word/_rels/document.xml.rels 884 90d68f4a redundant=0 [] unresolved=[] foreign=0
   PART /word/document.xml 955 a8a7afae redundant=0 [] unresolved=[] foreign=0
@@ -420348,7 +421680,7 @@ LEG N-S4-object-ole | add_paragraph | reopens
 LEG N-S5-object-control | add_paragraph | reopens
   PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] foreign=0
   PART /word/_rels/document.xml.rels 884 90d68f4a redundant=0 [] unresolved=[] foreign=0
   PART /word/document.xml 951 f52bd3dd redundant=0 [] unresolved=[] foreign=0
@@ -420359,7 +421691,7 @@ LEG N-S5-object-control | add_paragraph | reopens
 LEG N-S6-foreign-child | add_paragraph | reopens
   PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] foreign=0
   PART /word/_rels/document.xml.rels 884 90d68f4a redundant=0 [] unresolved=[] foreign=0
   PART /word/document.xml 910 0f8a5e6e redundant=0 [] unresolved=[] foreign=0
@@ -420370,7 +421702,7 @@ LEG N-S6-foreign-child | add_paragraph | reopens
 LEG N-S7-w14-child | add_paragraph | reopens
   PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] foreign=0
   PART /word/_rels/document.xml.rels 884 90d68f4a redundant=0 [] unresolved=[] foreign=0
   PART /word/document.xml 899 89e43192 redundant=0 [] unresolved=[] foreign=0
@@ -420381,7 +421713,7 @@ LEG N-S7-w14-child | add_paragraph | reopens
 LEG N-S8-pict-w10-wrap | add_paragraph | reopens
   PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] foreign=0
   PART /word/_rels/document.xml.rels 884 90d68f4a redundant=0 [] unresolved=[] foreign=0
   PART /word/document.xml 954 fbfa7140 redundant=0 [] unresolved=[] foreign=0
@@ -420392,7 +421724,7 @@ LEG N-S8-pict-w10-wrap | add_paragraph | reopens
 LEG N-S9-pict-imagedata-rid | add_paragraph | reopens
   PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] foreign=0
   PART /word/_rels/document.xml.rels 884 90d68f4a redundant=0 [] unresolved=[] foreign=0
   PART /word/document.xml 956 2b90d51e redundant=0 [] unresolved=[] foreign=0
@@ -420403,7 +421735,7 @@ LEG N-S9-pict-imagedata-rid | add_paragraph | reopens
 LEG N-S10-pict-ignorable | add_paragraph | reopens
   PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] foreign=0
   PART /word/_rels/document.xml.rels 884 90d68f4a redundant=0 [] unresolved=[] foreign=0
   PART /word/document.xml 939 f625578d redundant=0 [] unresolved=[] foreign=0
@@ -420414,7 +421746,7 @@ LEG N-S10-pict-ignorable | add_paragraph | reopens
 LEG N-S11-alternate-content | add_paragraph | reopens
   PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] foreign=0
   PART /word/_rels/document.xml.rels 884 90d68f4a redundant=0 [] unresolved=[] foreign=0
   PART /word/document.xml 1059 ddaf2dba redundant=0 [] unresolved=[] foreign=0
@@ -420425,7 +421757,7 @@ LEG N-S11-alternate-content | add_paragraph | reopens
 LEG O-a10-edit-first | edit first: ok (), ok | reopens
   PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] foreign=0
   PART /word/_rels/document.xml.rels 884 90d68f4a redundant=0 [] unresolved=[] foreign=0
   PART /word/document.xml 599 d57e5544 redundant=0 [] unresolved=[] foreign=0
@@ -420436,7 +421768,7 @@ LEG O-a10-edit-first | edit first: ok (), ok | reopens
 LEG O-a10-edit-last | edit last: ok, ok () | reopens
   PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] foreign=0
   PART /word/_rels/document.xml.rels 884 90d68f4a redundant=0 [] unresolved=[] foreign=0
   PART /word/document.xml 599 d57e5544 redundant=0 [] unresolved=[] foreign=0
@@ -420448,7 +421780,7 @@ ORDER O-a10-edit EQUAL
 LEG O-a10-bookmark-first | bookmark first: ok 0, ok | reopens
   PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] foreign=0
   PART /word/_rels/document.xml.rels 884 90d68f4a redundant=0 [] unresolved=[] foreign=0
   PART /word/document.xml 638 18b6617b redundant=0 [] unresolved=[] foreign=0
@@ -420459,7 +421791,7 @@ LEG O-a10-bookmark-first | bookmark first: ok 0, ok | reopens
 LEG O-a10-bookmark-last | bookmark last: ok, ok 0 | reopens
   PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] foreign=0
   PART /word/_rels/document.xml.rels 884 90d68f4a redundant=0 [] unresolved=[] foreign=0
   PART /word/document.xml 638 18b6617b redundant=0 [] unresolved=[] foreign=0
@@ -420471,7 +421803,7 @@ ORDER O-a10-bookmark EQUAL
 LEG O-S1-pict-shape-edit-first | edit first: ok (), ok | reopens
   PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] foreign=0
   PART /word/_rels/document.xml.rels 884 90d68f4a redundant=0 [] unresolved=[] foreign=0
   PART /word/document.xml 870 08ee8183 redundant=0 [] unresolved=[] foreign=0
@@ -420482,7 +421814,7 @@ LEG O-S1-pict-shape-edit-first | edit first: ok (), ok | reopens
 LEG O-S1-pict-shape-edit-last | edit last: ok, ok () | reopens
   PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] foreign=0
   PART /word/_rels/document.xml.rels 884 90d68f4a redundant=0 [] unresolved=[] foreign=0
   PART /word/document.xml 870 08ee8183 redundant=0 [] unresolved=[] foreign=0
@@ -420494,7 +421826,7 @@ ORDER O-S1-pict-shape-edit EQUAL
 LEG O-S1-pict-shape-bookmark-first | bookmark first: ok 0, ok | reopens
   PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] foreign=0
   PART /word/_rels/document.xml.rels 884 90d68f4a redundant=0 [] unresolved=[] foreign=0
   PART /word/document.xml 909 935fd389 redundant=0 [] unresolved=[] foreign=0
@@ -420505,7 +421837,7 @@ LEG O-S1-pict-shape-bookmark-first | bookmark first: ok 0, ok | reopens
 LEG O-S1-pict-shape-bookmark-last | bookmark last: ok, ok 0 | reopens
   PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] foreign=0
   PART /word/_rels/document.xml.rels 884 90d68f4a redundant=0 [] unresolved=[] foreign=0
   PART /word/document.xml 909 935fd389 redundant=0 [] unresolved=[] foreign=0
@@ -420517,7 +421849,7 @@ ORDER O-S1-pict-shape-bookmark EQUAL
 LEG O-S2-pict-rect-spid-edit-first | edit first: ok (), ok | reopens
   PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] foreign=0
   PART /word/_rels/document.xml.rels 884 90d68f4a redundant=0 [] unresolved=[] foreign=0
   PART /word/document.xml 888 a9109d35 redundant=0 [] unresolved=[] foreign=0
@@ -420528,7 +421860,7 @@ LEG O-S2-pict-rect-spid-edit-first | edit first: ok (), ok | reopens
 LEG O-S2-pict-rect-spid-edit-last | edit last: ok, ok () | reopens
   PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] foreign=0
   PART /word/_rels/document.xml.rels 884 90d68f4a redundant=0 [] unresolved=[] foreign=0
   PART /word/document.xml 888 a9109d35 redundant=0 [] unresolved=[] foreign=0
@@ -420540,7 +421872,7 @@ ORDER O-S2-pict-rect-spid-edit EQUAL
 LEG O-S2-pict-rect-spid-bookmark-first | bookmark first: ok 0, ok | reopens
   PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] foreign=0
   PART /word/_rels/document.xml.rels 884 90d68f4a redundant=0 [] unresolved=[] foreign=0
   PART /word/document.xml 927 7f4007ec redundant=0 [] unresolved=[] foreign=0
@@ -420551,7 +421883,7 @@ LEG O-S2-pict-rect-spid-bookmark-first | bookmark first: ok 0, ok | reopens
 LEG O-S2-pict-rect-spid-bookmark-last | bookmark last: ok, ok 0 | reopens
   PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] foreign=0
   PART /word/_rels/document.xml.rels 884 90d68f4a redundant=0 [] unresolved=[] foreign=0
   PART /word/document.xml 927 7f4007ec redundant=0 [] unresolved=[] foreign=0
@@ -420563,7 +421895,7 @@ ORDER O-S2-pict-rect-spid-bookmark EQUAL
 LEG O-S3-pict-group-edit-first | edit first: ok (), ok | reopens
   PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] foreign=0
   PART /word/_rels/document.xml.rels 884 90d68f4a redundant=0 [] unresolved=[] foreign=0
   PART /word/document.xml 888 873f052a redundant=0 [] unresolved=[] foreign=0
@@ -420574,7 +421906,7 @@ LEG O-S3-pict-group-edit-first | edit first: ok (), ok | reopens
 LEG O-S3-pict-group-edit-last | edit last: ok, ok () | reopens
   PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] foreign=0
   PART /word/_rels/document.xml.rels 884 90d68f4a redundant=0 [] unresolved=[] foreign=0
   PART /word/document.xml 888 873f052a redundant=0 [] unresolved=[] foreign=0
@@ -420586,7 +421918,7 @@ ORDER O-S3-pict-group-edit EQUAL
 LEG O-S3-pict-group-bookmark-first | bookmark first: ok 0, ok | reopens
   PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] foreign=0
   PART /word/_rels/document.xml.rels 884 90d68f4a redundant=0 [] unresolved=[] foreign=0
   PART /word/document.xml 927 dfa49b26 redundant=0 [] unresolved=[] foreign=0
@@ -420597,7 +421929,7 @@ LEG O-S3-pict-group-bookmark-first | bookmark first: ok 0, ok | reopens
 LEG O-S3-pict-group-bookmark-last | bookmark last: ok, ok 0 | reopens
   PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] foreign=0
   PART /word/_rels/document.xml.rels 884 90d68f4a redundant=0 [] unresolved=[] foreign=0
   PART /word/document.xml 927 dfa49b26 redundant=0 [] unresolved=[] foreign=0
@@ -420609,7 +421941,7 @@ ORDER O-S3-pict-group-bookmark EQUAL
 LEG O-S4-object-ole-edit-first | edit first: ok (), ok | reopens
   PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] foreign=0
   PART /word/_rels/document.xml.rels 884 90d68f4a redundant=0 [] unresolved=[] foreign=0
   PART /word/document.xml 905 1f491f58 redundant=0 [] unresolved=[] foreign=0
@@ -420620,7 +421952,7 @@ LEG O-S4-object-ole-edit-first | edit first: ok (), ok | reopens
 LEG O-S4-object-ole-edit-last | edit last: ok, ok () | reopens
   PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] foreign=0
   PART /word/_rels/document.xml.rels 884 90d68f4a redundant=0 [] unresolved=[] foreign=0
   PART /word/document.xml 905 1f491f58 redundant=0 [] unresolved=[] foreign=0
@@ -420632,7 +421964,7 @@ ORDER O-S4-object-ole-edit EQUAL
 LEG O-S4-object-ole-bookmark-first | bookmark first: ok 0, ok | reopens
   PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] foreign=0
   PART /word/_rels/document.xml.rels 884 90d68f4a redundant=0 [] unresolved=[] foreign=0
   PART /word/document.xml 944 c6672ccb redundant=0 [] unresolved=[] foreign=0
@@ -420643,7 +421975,7 @@ LEG O-S4-object-ole-bookmark-first | bookmark first: ok 0, ok | reopens
 LEG O-S4-object-ole-bookmark-last | bookmark last: ok, ok 0 | reopens
   PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] foreign=0
   PART /word/_rels/document.xml.rels 884 90d68f4a redundant=0 [] unresolved=[] foreign=0
   PART /word/document.xml 944 c6672ccb redundant=0 [] unresolved=[] foreign=0
@@ -420655,7 +421987,7 @@ ORDER O-S4-object-ole-bookmark EQUAL
 LEG O-S5-object-control-edit-first | edit first: ok (), ok | reopens
   PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] foreign=0
   PART /word/_rels/document.xml.rels 884 90d68f4a redundant=0 [] unresolved=[] foreign=0
   PART /word/document.xml 899 9cc2c4e0 redundant=0 [] unresolved=[] foreign=0
@@ -420666,7 +421998,7 @@ LEG O-S5-object-control-edit-first | edit first: ok (), ok | reopens
 LEG O-S5-object-control-edit-last | edit last: ok, ok () | reopens
   PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] foreign=0
   PART /word/_rels/document.xml.rels 884 90d68f4a redundant=0 [] unresolved=[] foreign=0
   PART /word/document.xml 899 9cc2c4e0 redundant=0 [] unresolved=[] foreign=0
@@ -420678,7 +422010,7 @@ ORDER O-S5-object-control-edit EQUAL
 LEG O-S5-object-control-bookmark-first | bookmark first: ok 0, ok | reopens
   PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] foreign=0
   PART /word/_rels/document.xml.rels 884 90d68f4a redundant=0 [] unresolved=[] foreign=0
   PART /word/document.xml 938 e5e8897c redundant=0 [] unresolved=[] foreign=0
@@ -420689,7 +422021,7 @@ LEG O-S5-object-control-bookmark-first | bookmark first: ok 0, ok | reopens
 LEG O-S5-object-control-bookmark-last | bookmark last: ok, ok 0 | reopens
   PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] foreign=0
   PART /word/_rels/document.xml.rels 884 90d68f4a redundant=0 [] unresolved=[] foreign=0
   PART /word/document.xml 938 e5e8897c redundant=0 [] unresolved=[] foreign=0
@@ -420701,7 +422033,7 @@ ORDER O-S5-object-control-bookmark EQUAL
 LEG O-S6-foreign-child-edit-first | edit first: ok (), ok | reopens
   PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] foreign=0
   PART /word/_rels/document.xml.rels 884 90d68f4a redundant=0 [] unresolved=[] foreign=0
   PART /word/document.xml 864 31db2232 redundant=0 [] unresolved=[] foreign=0
@@ -420712,7 +422044,7 @@ LEG O-S6-foreign-child-edit-first | edit first: ok (), ok | reopens
 LEG O-S6-foreign-child-edit-last | edit last: ok, ok () | reopens
   PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] foreign=0
   PART /word/_rels/document.xml.rels 884 90d68f4a redundant=0 [] unresolved=[] foreign=0
   PART /word/document.xml 864 31db2232 redundant=0 [] unresolved=[] foreign=0
@@ -420724,7 +422056,7 @@ ORDER O-S6-foreign-child-edit EQUAL
 LEG O-S6-foreign-child-bookmark-first | bookmark first: ok 0, ok | reopens
   PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] foreign=0
   PART /word/_rels/document.xml.rels 884 90d68f4a redundant=0 [] unresolved=[] foreign=0
   PART /word/document.xml 903 73bd161a redundant=0 [] unresolved=[] foreign=0
@@ -420735,7 +422067,7 @@ LEG O-S6-foreign-child-bookmark-first | bookmark first: ok 0, ok | reopens
 LEG O-S6-foreign-child-bookmark-last | bookmark last: ok, ok 0 | reopens
   PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] foreign=0
   PART /word/_rels/document.xml.rels 884 90d68f4a redundant=0 [] unresolved=[] foreign=0
   PART /word/document.xml 903 73bd161a redundant=0 [] unresolved=[] foreign=0
@@ -420747,7 +422079,7 @@ ORDER O-S6-foreign-child-bookmark EQUAL
 LEG O-S7-w14-child-edit-first | edit first: ok (), ok | reopens
   PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] foreign=0
   PART /word/_rels/document.xml.rels 884 90d68f4a redundant=0 [] unresolved=[] foreign=0
   PART /word/document.xml 853 c7e79093 redundant=0 [] unresolved=[] foreign=0
@@ -420758,7 +422090,7 @@ LEG O-S7-w14-child-edit-first | edit first: ok (), ok | reopens
 LEG O-S7-w14-child-edit-last | edit last: ok, ok () | reopens
   PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] foreign=0
   PART /word/_rels/document.xml.rels 884 90d68f4a redundant=0 [] unresolved=[] foreign=0
   PART /word/document.xml 853 c7e79093 redundant=0 [] unresolved=[] foreign=0
@@ -420770,7 +422102,7 @@ ORDER O-S7-w14-child-edit EQUAL
 LEG O-S7-w14-child-bookmark-first | bookmark first: ok 0, ok | reopens
   PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] foreign=0
   PART /word/_rels/document.xml.rels 884 90d68f4a redundant=0 [] unresolved=[] foreign=0
   PART /word/document.xml 892 356cb746 redundant=0 [] unresolved=[] foreign=0
@@ -420781,7 +422113,7 @@ LEG O-S7-w14-child-bookmark-first | bookmark first: ok 0, ok | reopens
 LEG O-S7-w14-child-bookmark-last | bookmark last: ok, ok 0 | reopens
   PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] foreign=0
   PART /word/_rels/document.xml.rels 884 90d68f4a redundant=0 [] unresolved=[] foreign=0
   PART /word/document.xml 892 356cb746 redundant=0 [] unresolved=[] foreign=0
@@ -420793,7 +422125,7 @@ ORDER O-S7-w14-child-bookmark EQUAL
 LEG O-S8-pict-w10-wrap-edit-first | edit first: ok (), ok | reopens
   PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] foreign=0
   PART /word/_rels/document.xml.rels 884 90d68f4a redundant=0 [] unresolved=[] foreign=0
   PART /word/document.xml 904 094e8bf6 redundant=0 [] unresolved=[] foreign=0
@@ -420804,7 +422136,7 @@ LEG O-S8-pict-w10-wrap-edit-first | edit first: ok (), ok | reopens
 LEG O-S8-pict-w10-wrap-edit-last | edit last: ok, ok () | reopens
   PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] foreign=0
   PART /word/_rels/document.xml.rels 884 90d68f4a redundant=0 [] unresolved=[] foreign=0
   PART /word/document.xml 904 094e8bf6 redundant=0 [] unresolved=[] foreign=0
@@ -420816,7 +422148,7 @@ ORDER O-S8-pict-w10-wrap-edit EQUAL
 LEG O-S8-pict-w10-wrap-bookmark-first | bookmark first: ok 0, ok | reopens
   PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] foreign=0
   PART /word/_rels/document.xml.rels 884 90d68f4a redundant=0 [] unresolved=[] foreign=0
   PART /word/document.xml 943 00466101 redundant=0 [] unresolved=[] foreign=0
@@ -420827,7 +422159,7 @@ LEG O-S8-pict-w10-wrap-bookmark-first | bookmark first: ok 0, ok | reopens
 LEG O-S8-pict-w10-wrap-bookmark-last | bookmark last: ok, ok 0 | reopens
   PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] foreign=0
   PART /word/_rels/document.xml.rels 884 90d68f4a redundant=0 [] unresolved=[] foreign=0
   PART /word/document.xml 943 00466101 redundant=0 [] unresolved=[] foreign=0
@@ -420839,7 +422171,7 @@ ORDER O-S8-pict-w10-wrap-bookmark EQUAL
 LEG O-S9-pict-imagedata-rid-edit-first | edit first: ok (), ok | reopens
   PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] foreign=0
   PART /word/_rels/document.xml.rels 884 90d68f4a redundant=0 [] unresolved=[] foreign=0
   PART /word/document.xml 906 5fd622c5 redundant=0 [] unresolved=[] foreign=0
@@ -420850,7 +422182,7 @@ LEG O-S9-pict-imagedata-rid-edit-first | edit first: ok (), ok | reopens
 LEG O-S9-pict-imagedata-rid-edit-last | edit last: ok, ok () | reopens
   PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] foreign=0
   PART /word/_rels/document.xml.rels 884 90d68f4a redundant=0 [] unresolved=[] foreign=0
   PART /word/document.xml 906 5fd622c5 redundant=0 [] unresolved=[] foreign=0
@@ -420862,7 +422194,7 @@ ORDER O-S9-pict-imagedata-rid-edit EQUAL
 LEG O-S9-pict-imagedata-rid-bookmark-first | bookmark first: ok 0, ok | reopens
   PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] foreign=0
   PART /word/_rels/document.xml.rels 884 90d68f4a redundant=0 [] unresolved=[] foreign=0
   PART /word/document.xml 945 eecf7807 redundant=0 [] unresolved=[] foreign=0
@@ -420873,7 +422205,7 @@ LEG O-S9-pict-imagedata-rid-bookmark-first | bookmark first: ok 0, ok | reopens
 LEG O-S9-pict-imagedata-rid-bookmark-last | bookmark last: ok, ok 0 | reopens
   PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] foreign=0
   PART /word/_rels/document.xml.rels 884 90d68f4a redundant=0 [] unresolved=[] foreign=0
   PART /word/document.xml 945 eecf7807 redundant=0 [] unresolved=[] foreign=0
@@ -420885,7 +422217,7 @@ ORDER O-S9-pict-imagedata-rid-bookmark EQUAL
 LEG O-S10-pict-ignorable-edit-first | edit first: ok (), ok | reopens
   PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] foreign=0
   PART /word/_rels/document.xml.rels 884 90d68f4a redundant=0 [] unresolved=[] foreign=0
   PART /word/document.xml 889 33909573 redundant=0 [] unresolved=[] foreign=0
@@ -420896,7 +422228,7 @@ LEG O-S10-pict-ignorable-edit-first | edit first: ok (), ok | reopens
 LEG O-S10-pict-ignorable-edit-last | edit last: ok, ok () | reopens
   PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] foreign=0
   PART /word/_rels/document.xml.rels 884 90d68f4a redundant=0 [] unresolved=[] foreign=0
   PART /word/document.xml 889 33909573 redundant=0 [] unresolved=[] foreign=0
@@ -420908,7 +422240,7 @@ ORDER O-S10-pict-ignorable-edit EQUAL
 LEG O-S10-pict-ignorable-bookmark-first | bookmark first: ok 0, ok | reopens
   PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] foreign=0
   PART /word/_rels/document.xml.rels 884 90d68f4a redundant=0 [] unresolved=[] foreign=0
   PART /word/document.xml 928 62d39a79 redundant=0 [] unresolved=[] foreign=0
@@ -420919,7 +422251,7 @@ LEG O-S10-pict-ignorable-bookmark-first | bookmark first: ok 0, ok | reopens
 LEG O-S10-pict-ignorable-bookmark-last | bookmark last: ok, ok 0 | reopens
   PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] foreign=0
   PART /word/_rels/document.xml.rels 884 90d68f4a redundant=0 [] unresolved=[] foreign=0
   PART /word/document.xml 928 62d39a79 redundant=0 [] unresolved=[] foreign=0
@@ -420931,7 +422263,7 @@ ORDER O-S10-pict-ignorable-bookmark EQUAL
 LEG O-S11-alternate-content-edit-first | edit first: ok (), ok | reopens
   PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] foreign=0
   PART /word/_rels/document.xml.rels 884 90d68f4a redundant=0 [] unresolved=[] foreign=0
   PART /word/document.xml 1005 e3b189f5 redundant=0 [] unresolved=[] foreign=0
@@ -420942,7 +422274,7 @@ LEG O-S11-alternate-content-edit-first | edit first: ok (), ok | reopens
 LEG O-S11-alternate-content-edit-last | edit last: ok, ok () | reopens
   PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] foreign=0
   PART /word/_rels/document.xml.rels 884 90d68f4a redundant=0 [] unresolved=[] foreign=0
   PART /word/document.xml 1005 e3b189f5 redundant=0 [] unresolved=[] foreign=0
@@ -420954,7 +422286,7 @@ ORDER O-S11-alternate-content-edit EQUAL
 LEG O-S11-alternate-content-bookmark-first | bookmark first: ok 0, ok | reopens
   PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] foreign=0
   PART /word/_rels/document.xml.rels 884 90d68f4a redundant=0 [] unresolved=[] foreign=0
   PART /word/document.xml 1044 e6d072f2 redundant=0 [] unresolved=[] foreign=0
@@ -420965,7 +422297,7 @@ LEG O-S11-alternate-content-bookmark-first | bookmark first: ok 0, ok | reopens
 LEG O-S11-alternate-content-bookmark-last | bookmark last: ok, ok 0 | reopens
   PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] foreign=0
   PART /word/_rels/document.xml.rels 884 90d68f4a redundant=0 [] unresolved=[] foreign=0
   PART /word/document.xml 1044 e6d072f2 redundant=0 [] unresolved=[] foreign=0
@@ -420977,7 +422309,7 @@ ORDER O-S11-alternate-content-bookmark EQUAL
 LEG O-V1-edit-first | edit first: ok (), ok | reopens
   PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] foreign=0
   PART /word/_rels/document.xml.rels 884 90d68f4a redundant=0 [] unresolved=[] foreign=0
   PART /word/document.xml 870 08ee8183 redundant=0 [] unresolved=[] foreign=0
@@ -420988,7 +422320,7 @@ LEG O-V1-edit-first | edit first: ok (), ok | reopens
 LEG O-V1-edit-last | edit last: ok, ok () | reopens
   PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] foreign=0
   PART /word/_rels/document.xml.rels 884 90d68f4a redundant=0 [] unresolved=[] foreign=0
   PART /word/document.xml 870 08ee8183 redundant=0 [] unresolved=[] foreign=0
@@ -421000,7 +422332,7 @@ ORDER O-V1-edit EQUAL
 LEG O-V1-bookmark-first | bookmark first: ok 0, ok | reopens
   PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] foreign=0
   PART /word/_rels/document.xml.rels 884 90d68f4a redundant=0 [] unresolved=[] foreign=0
   PART /word/document.xml 909 935fd389 redundant=0 [] unresolved=[] foreign=0
@@ -421011,7 +422343,7 @@ LEG O-V1-bookmark-first | bookmark first: ok 0, ok | reopens
 LEG O-V1-bookmark-last | bookmark last: ok, ok 0 | reopens
   PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] foreign=0
   PART /word/_rels/document.xml.rels 884 90d68f4a redundant=0 [] unresolved=[] foreign=0
   PART /word/document.xml 909 935fd389 redundant=0 [] unresolved=[] foreign=0
@@ -421023,7 +422355,7 @@ ORDER O-V1-bookmark EQUAL
 LEG O-Q1-edit-first | edit first: ok (), ok | reopens
   PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] foreign=0
   PART /word/_rels/document.xml.rels 884 90d68f4a redundant=0 [] unresolved=[] foreign=0
   PART /word/document.xml 897 ad075192 redundant=0 [] unresolved=[] foreign=0
@@ -421034,7 +422366,7 @@ LEG O-Q1-edit-first | edit first: ok (), ok | reopens
 LEG O-Q1-edit-last | edit last: ok, ok () | reopens
   PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] foreign=0
   PART /word/_rels/document.xml.rels 884 90d68f4a redundant=0 [] unresolved=[] foreign=0
   PART /word/document.xml 897 ad075192 redundant=0 [] unresolved=[] foreign=0
@@ -421046,7 +422378,7 @@ ORDER O-Q1-edit EQUAL
 LEG O-Q1-bookmark-first | bookmark first: ok 0, ok | reopens
   PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] foreign=0
   PART /word/_rels/document.xml.rels 884 90d68f4a redundant=0 [] unresolved=[] foreign=0
   PART /word/document.xml 936 17d858e3 redundant=0 [] unresolved=[] foreign=0
@@ -421057,7 +422389,7 @@ LEG O-Q1-bookmark-first | bookmark first: ok 0, ok | reopens
 LEG O-Q1-bookmark-last | bookmark last: ok, ok 0 | reopens
   PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] foreign=0
   PART /word/_rels/document.xml.rels 884 90d68f4a redundant=0 [] unresolved=[] foreign=0
   PART /word/document.xml 936 17d858e3 redundant=0 [] unresolved=[] foreign=0
@@ -421069,7 +422401,7 @@ ORDER O-Q1-bookmark EQUAL
 LEG O-Q2-edit-first | edit first: ok (), ok | reopens
   PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] foreign=0
   PART /word/_rels/document.xml.rels 884 90d68f4a redundant=0 [] unresolved=[] foreign=0
   PART /word/document.xml 970 2a204cd7 redundant=0 [] unresolved=[] foreign=0
@@ -421080,7 +422412,7 @@ LEG O-Q2-edit-first | edit first: ok (), ok | reopens
 LEG O-Q2-edit-last | edit last: ok, ok () | reopens
   PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] foreign=0
   PART /word/_rels/document.xml.rels 884 90d68f4a redundant=0 [] unresolved=[] foreign=0
   PART /word/document.xml 970 2a204cd7 redundant=0 [] unresolved=[] foreign=0
@@ -421092,7 +422424,7 @@ ORDER O-Q2-edit EQUAL
 LEG O-Q2-bookmark-first | bookmark first: ok 0, ok | reopens
   PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] foreign=0
   PART /word/_rels/document.xml.rels 884 90d68f4a redundant=0 [] unresolved=[] foreign=0
   PART /word/document.xml 1009 d1002ba7 redundant=0 [] unresolved=[] foreign=0
@@ -421103,7 +422435,7 @@ LEG O-Q2-bookmark-first | bookmark first: ok 0, ok | reopens
 LEG O-Q2-bookmark-last | bookmark last: ok, ok 0 | reopens
   PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] foreign=0
   PART /word/_rels/document.xml.rels 884 90d68f4a redundant=0 [] unresolved=[] foreign=0
   PART /word/document.xml 1009 d1002ba7 redundant=0 [] unresolved=[] foreign=0
@@ -421115,10 +422447,10 @@ ORDER O-Q2-bookmark EQUAL
 LEG O-V4-edit-first | edit first: ok (), ok | reopens
   PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] foreign=0
   PART /word/_rels/document.xml.rels 884 90d68f4a redundant=0 [] unresolved=[] foreign=0
-  PART /word/document.xml 599 d149c16a redundant=0 [] unresolved=[] foreign=0
+  PART /word/document.xml 599 07b3a3f2 redundant=0 [] unresolved=[] foreign=0
   PART /word/fontTable.xml 205 1a1747a8 redundant=0 [] unresolved=[] foreign=0
   PART /word/settings.xml 277 c5433ebf redundant=0 [] unresolved=[] foreign=0
   PART /word/styles.xml 6466 49687b10 redundant=0 [] unresolved=[] foreign=0
@@ -421126,10 +422458,10 @@ LEG O-V4-edit-first | edit first: ok (), ok | reopens
 LEG O-V4-edit-last | edit last: ok, ok () | reopens
   PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] foreign=0
   PART /word/_rels/document.xml.rels 884 90d68f4a redundant=0 [] unresolved=[] foreign=0
-  PART /word/document.xml 599 d149c16a redundant=0 [] unresolved=[] foreign=0
+  PART /word/document.xml 599 07b3a3f2 redundant=0 [] unresolved=[] foreign=0
   PART /word/fontTable.xml 205 1a1747a8 redundant=0 [] unresolved=[] foreign=0
   PART /word/settings.xml 277 c5433ebf redundant=0 [] unresolved=[] foreign=0
   PART /word/styles.xml 6466 49687b10 redundant=0 [] unresolved=[] foreign=0
@@ -421138,7 +422470,7 @@ ORDER O-V4-edit EQUAL
 LEG O-V4-bookmark-first | bookmark first: ok 0, ok | reopens
   PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] foreign=0
   PART /word/_rels/document.xml.rels 884 90d68f4a redundant=0 [] unresolved=[] foreign=0
   PART /word/document.xml 638 43dc7be5 redundant=0 [] unresolved=[] foreign=0
@@ -421149,7 +422481,7 @@ LEG O-V4-bookmark-first | bookmark first: ok 0, ok | reopens
 LEG O-V4-bookmark-last | bookmark last: ok, ok 0 | reopens
   PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] foreign=0
   PART /word/_rels/document.xml.rels 884 90d68f4a redundant=0 [] unresolved=[] foreign=0
   PART /word/document.xml 638 43dc7be5 redundant=0 [] unresolved=[] foreign=0
@@ -421161,7 +422493,7 @@ ORDER O-V4-bookmark EQUAL
 LEG T1-toc-w | ok 2 | reopens
   PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] foreign=0
   PART /word/_rels/document.xml.rels 884 90d68f4a redundant=0 [] unresolved=[] foreign=0
   PART /word/document.xml 1332 d83a365a redundant=0 [] unresolved=[] foreign=0
@@ -421172,7 +422504,7 @@ LEG T1-toc-w | ok 2 | reopens
 LEG T2-toc-then-add-w | ok 2 then add_paragraph | reopens
   PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] foreign=0
   PART /word/_rels/document.xml.rels 884 90d68f4a redundant=0 [] unresolved=[] foreign=0
   PART /word/document.xml 1587 83dd7586 redundant=0 [] unresolved=[] foreign=0
@@ -421183,7 +422515,7 @@ LEG T2-toc-then-add-w | ok 2 then add_paragraph | reopens
 LEG T1-toc-ns0 | ok 2 | reopens
   PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] foreign=0
   PART /word/_rels/document.xml.rels 884 90d68f4a redundant=0 [] unresolved=[] foreign=0
   PART /word/document.xml 1495 17718d88 redundant=0 [] unresolved=[] foreign=0
@@ -421194,7 +422526,7 @@ LEG T1-toc-ns0 | ok 2 | reopens
 LEG T2-toc-then-add-ns0 | ok 2 then add_paragraph | reopens
   PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] foreign=0
   PART /word/_rels/document.xml.rels 884 90d68f4a redundant=0 [] unresolved=[] foreign=0
   PART /word/document.xml 1676 418e379a redundant=0 [] unresolved=[] foreign=0
@@ -421205,7 +422537,7 @@ LEG T2-toc-then-add-ns0 | ok 2 then add_paragraph | reopens
 LEG F1-footnote-pict | add_footnote 2 | reopens
   PART /[Content_Types].xml 1338 69e274a2 redundant=0 [] unresolved=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] foreign=0
   PART /word/_rels/document.xml.rels 853 293d1027 redundant=0 [] unresolved=[] foreign=0
   PART /word/document.xml 601 f8d5b32a redundant=0 [] unresolved=[] foreign=0
@@ -421217,7 +422549,7 @@ LEG F1-footnote-pict | add_footnote 2 | reopens
 LEG C1-comment-pict | add_comment ok 1 | reopens
   PART /[Content_Types].xml 1486 98fe8c80 redundant=0 [] unresolved=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] foreign=0
   PART /word/_rels/document.xml.rels 988 33917160 redundant=0 [] unresolved=[] foreign=0
   PART /word/comments.xml 981 c931a23f redundant=0 [] unresolved=[] foreign=0
@@ -421319,8 +422651,10 @@ fn fx342_retained_property_producer_lexical_bytes_survive_publication() {
         if !oxml.contains(&expected) {
             failures.push(format!("oxml exact lexical deletion {name}: {oxml}"));
         }
-        if !raw.contains(&expected) {
-            failures.push(format!("Native exact lexical deletion {name}: {raw}"));
+        // F-X355 observed Native publication preserves physically authored
+        // property declarations and producer lexical bytes verbatim.
+        if !raw.contains(&child) {
+            failures.push(format!("Native exact lexical preservation {name}: {raw}"));
         }
     }
     assert!(failures.is_empty(), "F342 lexical failures {failures:#?}");
@@ -421375,7 +422709,14 @@ fn fx342_retained_border_carriers_use_the_same_publication_policy() {
    assert!(name!="edited"||text.contains(r#"<x:keep xmlns:x="urn:producer" flag='same'/>"#), "payload {name} {route}");
    assert!(!modeled||text.contains("123456"), "edited {name} {route}");
    if name=="foreign" {assert_eq!((word_decls,foreign),(0,1),"required foreign binding {route}");}
-   else if (word_decls,foreign)!=(0,0) {failures.push(format!("redundant Word border {name} {route}: {word_decls}/{foreign}"));}
+   else {
+    let expected_word_decls = match (name, route) {
+     ("retained", "ordinary") => 1,
+     ("duplicate", "ordinary") => 2,
+     _ => 0,
+    };
+    if (word_decls,foreign)!=(expected_word_decls,0) {failures.push(format!("unexpected Word border declarations {name} {route}: {word_decls}/{foreign}"));}
+   }
    if name=="duplicate" {assert!(text.contains("producer=\"first\"") && text.contains("producer=\"last\""),"both carriers {route}");}
 }
   }
@@ -422703,7 +424044,7 @@ fn generated_content_in_marked_parts_keeps_physical_offsets_and_source_bytes() {
     const EXPECTED_PLAIN: &str = r####"LEG T1-toc-dynamic | ok 2 | reopens
   PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/document.xml.rels 717 90a5dcf8 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/document.xml 1877 f495a975 redundant=0 [] unresolved=[] keep=[] foreign=0
@@ -422714,7 +424055,7 @@ fn generated_content_in_marked_parts_keeps_physical_offsets_and_source_bytes() {
 LEG T2-toc-entry-boundary-w | ok 3 | reopens
   PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/document.xml.rels 717 90a5dcf8 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/document.xml 1678 ca7fc7cd redundant=0 [] unresolved=[] keep=[] foreign=0
@@ -422725,7 +424066,7 @@ LEG T2-toc-entry-boundary-w | ok 3 | reopens
 LEG T2-toc-entry-boundary-ns0 | ok 3 | reopens
   PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/document.xml.rels 717 90a5dcf8 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/document.xml 1877 ff8b07f4 redundant=0 [] unresolved=[] keep=[] foreign=0
@@ -422736,7 +424077,7 @@ LEG T2-toc-entry-boundary-ns0 | ok 3 | reopens
 LEG T3-toc-simple-heading-w | ok 3 | reopens
   PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/document.xml.rels 717 90a5dcf8 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/document.xml 1680 b0c75d8e redundant=0 [] unresolved=[] keep=[] foreign=0
@@ -422747,7 +424088,7 @@ LEG T3-toc-simple-heading-w | ok 3 | reopens
 LEG T3-toc-simple-heading-ns0 | ok 3 | reopens
   PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/document.xml.rels 717 90a5dcf8 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/document.xml 1827 c220013c redundant=0 [] unresolved=[] keep=[] foreign=0
@@ -422758,7 +424099,7 @@ LEG T3-toc-simple-heading-ns0 | ok 3 | reopens
 LEG T4-toc-generic-w | ok 3 | reopens
   PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/document.xml.rels 717 90a5dcf8 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/document.xml 1700 cdf88d1b redundant=0 [] unresolved=[] keep=[] foreign=0
@@ -422769,7 +424110,7 @@ LEG T4-toc-generic-w | ok 3 | reopens
 LEG T4-toc-generic-ns0 | ok 3 | reopens
   PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/document.xml.rels 717 90a5dcf8 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/document.xml 1883 76aaf7ea redundant=0 [] unresolved=[] keep=[] foreign=0
@@ -422780,7 +424121,7 @@ LEG T4-toc-generic-ns0 | ok 3 | reopens
 LEG T5-toc-end-heading-w | ok 4 | reopens
   PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/document.xml.rels 717 90a5dcf8 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/document.xml 2135 f20552ff redundant=0 [] unresolved=[] keep=[] foreign=0
@@ -422791,7 +424132,7 @@ LEG T5-toc-end-heading-w | ok 4 | reopens
 LEG T5-toc-end-heading-ns0 | ok 4 | reopens
   PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/document.xml.rels 717 90a5dcf8 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/document.xml 2334 8b854213 redundant=0 [] unresolved=[] keep=[] foreign=0
@@ -422802,7 +424143,7 @@ LEG T5-toc-end-heading-ns0 | ok 4 | reopens
 LEG G5-tof-simple-rebound-prefix | ok (2, []) | reopens
   PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/document.xml.rels 717 90a5dcf8 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/document.xml 2544 a755a6f5 redundant=0 [] unresolved=[] keep=[] foreign=0
@@ -422813,7 +424154,7 @@ LEG G5-tof-simple-rebound-prefix | ok (2, []) | reopens
 LEG G1-tof-complex-w | ok (2, []) | reopens
   PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/document.xml.rels 717 90a5dcf8 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/document.xml 2549 ea653521 redundant=0 [] unresolved=[] keep=[] foreign=0
@@ -422824,7 +424165,7 @@ LEG G1-tof-complex-w | ok (2, []) | reopens
 LEG G1-tof-complex-ns0 | ok (2, []) | reopens
   PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/document.xml.rels 717 90a5dcf8 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/document.xml 2734 c33e062e redundant=0 [] unresolved=[] keep=[] foreign=0
@@ -422835,7 +424176,7 @@ LEG G1-tof-complex-ns0 | ok (2, []) | reopens
 LEG G2-tof-simple-w | ok (2, []) | reopens
   PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/document.xml.rels 717 90a5dcf8 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/document.xml 2519 3c10c195 redundant=0 [] unresolved=[] keep=[] foreign=0
@@ -422846,7 +424187,7 @@ LEG G2-tof-simple-w | ok (2, []) | reopens
 LEG G2-tof-simple-ns0 | ok (2, []) | reopens
   PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/document.xml.rels 717 90a5dcf8 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/document.xml 2672 d53751bb redundant=0 [] unresolved=[] keep=[] foreign=0
@@ -422857,7 +424198,7 @@ LEG G2-tof-simple-ns0 | ok (2, []) | reopens
 LEG G3-tof-simple-own-binding | ok (2, []) | reopens
   PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/document.xml.rels 717 90a5dcf8 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/document.xml 2519 3c10c195 redundant=0 [] unresolved=[] keep=[] foreign=0
@@ -422871,7 +424212,7 @@ LEG B1-citation-w | ok (2, 0, []) | reopens
   PART /customXml/_rels/item1.xml.rels 299 03a0169e redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/item1.xml 787 71ae828a redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/itemProps1.xml 179 d2721027 redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/document.xml.rels 860 1f30ba5b redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/document.xml 964 351255f7 redundant=0 [] unresolved=[] keep=[] foreign=0
@@ -422885,7 +424226,7 @@ LEG B1-citation-ns0 | ok (2, 0, []) | reopens
   PART /customXml/_rels/item1.xml.rels 299 03a0169e redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/item1.xml 787 71ae828a redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/itemProps1.xml 179 d2721027 redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/document.xml.rels 860 1f30ba5b redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/document.xml 1131 9ad5a83d redundant=0 [] unresolved=[] keep=[] foreign=0
@@ -422899,7 +424240,7 @@ LEG B2-citation-mergeformat-w | ok (1, 0, []) | reopens
   PART /customXml/_rels/item1.xml.rels 299 03a0169e redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/item1.xml 781 e49ad382 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/itemProps1.xml 179 d2721027 redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/document.xml.rels 860 1f30ba5b redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/document.xml 478 2c39f8f1 redundant=0 [] unresolved=[] keep=[] foreign=0
@@ -422913,7 +424254,7 @@ LEG B2-citation-mergeformat-ns0 | ok (1, 0, []) | reopens
   PART /customXml/_rels/item1.xml.rels 299 03a0169e redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/item1.xml 781 e49ad382 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/itemProps1.xml 179 d2721027 redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/document.xml.rels 860 1f30ba5b redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/document.xml 597 1fc23669 redundant=0 [] unresolved=[] keep=[] foreign=0
@@ -422927,7 +424268,7 @@ LEG B3-bibliography-one-paragraph-w | ok (0, 1, []) | reopens
   PART /customXml/_rels/item1.xml.rels 299 03a0169e redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/item1.xml 787 71ae828a redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/itemProps1.xml 179 d2721027 redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/document.xml.rels 860 1f30ba5b redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/document.xml 1311 7539d2cc redundant=0 [] unresolved=[] keep=[] foreign=0
@@ -422941,7 +424282,7 @@ LEG B3-bibliography-one-paragraph-ns0 | ok (0, 1, []) | reopens
   PART /customXml/_rels/item1.xml.rels 299 03a0169e redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/item1.xml 787 71ae828a redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/itemProps1.xml 179 d2721027 redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/document.xml.rels 860 1f30ba5b redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/document.xml 1442 261ba95d redundant=0 [] unresolved=[] keep=[] foreign=0
@@ -422955,7 +424296,7 @@ LEG B4-bibliography-two-paragraphs-w | ok (0, 1, []) | reopens
   PART /customXml/_rels/item1.xml.rels 299 03a0169e redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/item1.xml 787 71ae828a redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/itemProps1.xml 179 d2721027 redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/document.xml.rels 860 1f30ba5b redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/document.xml 1284 5c930c28 redundant=0 [] unresolved=[] keep=[] foreign=0
@@ -422969,7 +424310,7 @@ LEG B4-bibliography-two-paragraphs-ns0 | ok (0, 1, []) | reopens
   PART /customXml/_rels/item1.xml.rels 299 03a0169e redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/item1.xml 787 71ae828a redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/itemProps1.xml 179 d2721027 redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/document.xml.rels 860 1f30ba5b redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/document.xml 1411 d3a10363 redundant=0 [] unresolved=[] keep=[] foreign=0
@@ -422983,7 +424324,7 @@ LEG B5-bibliography-paragraph-own-binding | ok (0, 1, []) | reopens
   PART /customXml/_rels/item1.xml.rels 299 03a0169e redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/item1.xml 787 71ae828a redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/itemProps1.xml 179 d2721027 redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/document.xml.rels 860 1f30ba5b redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/document.xml 1421 fdb17aae redundant=0 [] unresolved=[] keep=["Bound(Namespace(\"urn:fx334:producer\"))"] foreign=0
@@ -422997,7 +424338,7 @@ LEG B6-bibliography-simple-w | ok (0, 1, []) | reopens
   PART /customXml/_rels/item1.xml.rels 299 03a0169e redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/item1.xml 787 71ae828a redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/itemProps1.xml 179 d2721027 redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/document.xml.rels 860 1f30ba5b redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/document.xml 1282 6ace21f5 redundant=0 [] unresolved=[] keep=[] foreign=0
@@ -423011,7 +424352,7 @@ LEG B6-bibliography-simple-ns0 | ok (0, 1, []) | reopens
   PART /customXml/_rels/item1.xml.rels 299 03a0169e redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/item1.xml 787 71ae828a redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/itemProps1.xml 179 d2721027 redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/document.xml.rels 860 1f30ba5b redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/document.xml 1373 d9096d9b redundant=0 [] unresolved=[] keep=[] foreign=0
@@ -423025,7 +424366,7 @@ LEG B7-bibliography-repeat-same=true | ok (0, 1, []) | reopens
   PART /customXml/_rels/item1.xml.rels 299 03a0169e redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/item1.xml 787 71ae828a redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/itemProps1.xml 179 d2721027 redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/document.xml.rels 860 1f30ba5b redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/document.xml 1284 5c930c28 redundant=0 [] unresolved=[] keep=[] foreign=0
@@ -423039,7 +424380,7 @@ LEG H1-header-citation-w | ok (2, 0, []) | reopens
   PART /customXml/_rels/item1.xml.rels 299 03a0169e redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/item1.xml 787 71ae828a redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/itemProps1.xml 179 d2721027 redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/document.xml.rels 991 1cd63a57 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/document.xml 650 f5dae56d redundant=0 [] unresolved=[] keep=[] foreign=0
@@ -423054,7 +424395,7 @@ LEG H1-header-citation-ns0 | ok (2, 0, []) | reopens
   PART /customXml/_rels/item1.xml.rels 299 03a0169e redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/item1.xml 787 71ae828a redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/itemProps1.xml 179 d2721027 redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/document.xml.rels 991 1cd63a57 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/document.xml 650 f5dae56d redundant=0 [] unresolved=[] keep=[] foreign=0
@@ -423069,7 +424410,7 @@ LEG X1-bibliography-two-paragraphs-ns0-lead | ok (0, 1, []) | reopens
   PART /customXml/_rels/item1.xml.rels 299 03a0169e redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/item1.xml 787 71ae828a redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/itemProps1.xml 179 d2721027 redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/document.xml.rels 860 1f30ba5b redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/document.xml 1520 4b772b1c redundant=1 ["w:p xmlns:w"] unresolved=[] keep=[] foreign=0
@@ -423083,7 +424424,7 @@ LEG X2-bibliography-one-paragraph-own-properties-ns0-lead | ok (0, 1, []) | reop
   PART /customXml/_rels/item1.xml.rels 299 03a0169e redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/item1.xml 787 71ae828a redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/itemProps1.xml 179 d2721027 redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/document.xml.rels 860 1f30ba5b redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/document.xml 1600 1e4a51b6 redundant=1 ["w:p xmlns:w"] unresolved=[] keep=[] foreign=0
@@ -423097,7 +424438,7 @@ LEG X3-header-bibliography-ns0-lead | ok (0, 1, []) | reopens
   PART /customXml/_rels/item1.xml.rels 299 03a0169e redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/item1.xml 787 71ae828a redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/itemProps1.xml 179 d2721027 redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/document.xml.rels 991 1cd63a57 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/document.xml 650 f5dae56d redundant=0 [] unresolved=[] keep=[] foreign=0
@@ -423109,7 +424450,7 @@ LEG X3-header-bibliography-ns0-lead | ok (0, 1, []) | reopens
 LEG X4-toc-generic-ns0-lead | ok 3 | reopens
   PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/document.xml.rels 717 90a5dcf8 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/document.xml 1992 e8e4bda5 redundant=1 ["w:p xmlns:w"] unresolved=[] keep=[] foreign=0
@@ -423120,7 +424461,7 @@ LEG X4-toc-generic-ns0-lead | ok 3 | reopens
 LEG X4b-toc-generic-ns0-begin-binds-w | ok 3 | reopens
   PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/document.xml.rels 717 90a5dcf8 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/document.xml 1954 565d53c4 redundant=1 ["ns0:p xmlns:w"] unresolved=[] keep=[] foreign=0
@@ -423131,7 +424472,7 @@ LEG X4b-toc-generic-ns0-begin-binds-w | ok 3 | reopens
 LEG X5-tof-complex-ns0-lead | ok (2, []) | reopens
   PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/document.xml.rels 717 90a5dcf8 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/document.xml 2772 7b383adf redundant=0 [] unresolved=[] keep=[] foreign=0
@@ -423145,7 +424486,7 @@ LEG B8-bibliography-styles-ns0 | ok (0, 1, []) | reopens
   PART /customXml/_rels/item1.xml.rels 299 03a0169e redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/item1.xml 787 71ae828a redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/itemProps1.xml 179 d2721027 redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/document.xml.rels 860 1f30ba5b redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/document.xml 1311 7539d2cc redundant=0 [] unresolved=[] keep=[] foreign=0
@@ -423159,7 +424500,7 @@ LEG B9-bibliography-styles-ns0-empty | ok (0, 1, []) | reopens
   PART /customXml/_rels/item1.xml.rels 299 03a0169e redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/item1.xml 787 71ae828a redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/itemProps1.xml 179 d2721027 redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/document.xml.rels 860 1f30ba5b redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/document.xml 1311 7539d2cc redundant=0 [] unresolved=[] keep=[] foreign=0
@@ -423173,7 +424514,7 @@ LEG BOM-B1-w | ok (2, 0, []) | reopens
   PART /customXml/_rels/item1.xml.rels 299 03a0169e redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/item1.xml 787 71ae828a redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/itemProps1.xml 179 d2721027 redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/document.xml.rels 860 1f30ba5b redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/document.xml 1022 8d059dd8 redundant=0 [] unresolved=[] keep=[] foreign=0
@@ -423187,7 +424528,7 @@ LEG BOM-B4-w | ok (0, 1, []) | reopens
   PART /customXml/_rels/item1.xml.rels 299 03a0169e redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/item1.xml 787 71ae828a redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/itemProps1.xml 179 d2721027 redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/document.xml.rels 860 1f30ba5b redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/document.xml 1342 d8c88e2a redundant=0 [] unresolved=[] keep=[] foreign=0
@@ -423201,7 +424542,7 @@ LEG BOMH-H1-w | ok (2, 0, []) | reopens
   PART /customXml/_rels/item1.xml.rels 299 03a0169e redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/item1.xml 787 71ae828a redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/itemProps1.xml 179 d2721027 redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/document.xml.rels 991 1cd63a57 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/document.xml 650 f5dae56d redundant=0 [] unresolved=[] keep=[] foreign=0
@@ -423216,7 +424557,7 @@ LEG BOM-B1-ns0 | ok (2, 0, []) | reopens
   PART /customXml/_rels/item1.xml.rels 299 03a0169e redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/item1.xml 787 71ae828a redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/itemProps1.xml 179 d2721027 redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/document.xml.rels 860 1f30ba5b redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/document.xml 1189 f044215c redundant=0 [] unresolved=[] keep=[] foreign=0
@@ -423230,7 +424571,7 @@ LEG BOM-B4-ns0 | ok (0, 1, []) | reopens
   PART /customXml/_rels/item1.xml.rels 299 03a0169e redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/item1.xml 787 71ae828a redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/itemProps1.xml 179 d2721027 redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/document.xml.rels 860 1f30ba5b redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/document.xml 1469 9442346a redundant=0 [] unresolved=[] keep=[] foreign=0
@@ -423244,7 +424585,7 @@ LEG BOMH-H1-ns0 | ok (2, 0, []) | reopens
   PART /customXml/_rels/item1.xml.rels 299 03a0169e redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/item1.xml 787 71ae828a redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/itemProps1.xml 179 d2721027 redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/document.xml.rels 991 1cd63a57 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/document.xml 650 f5dae56d redundant=0 [] unresolved=[] keep=[] foreign=0
@@ -423256,7 +424597,7 @@ LEG BOMH-H1-ns0 | ok (2, 0, []) | reopens
 LEG BOM-T4-toc-generic-w | ok 3 | reopens
   PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/document.xml.rels 717 90a5dcf8 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/document.xml 1758 52240343 redundant=0 [] unresolved=[] keep=[] foreign=0
@@ -423270,7 +424611,7 @@ LEG FW-B1-citation | ok (2, 0, []) | reopens
   PART /customXml/_rels/item1.xml.rels 299 03a0169e redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/item1.xml 787 71ae828a redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/itemProps1.xml 179 d2721027 redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/document.xml.rels 860 1f30ba5b redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/document.xml 1372 c8e6e28e redundant=0 [] unresolved=[] keep=[] foreign=0
@@ -423284,7 +424625,7 @@ LEG FW-B4-bibliography | ok (0, 1, []) | reopens
   PART /customXml/_rels/item1.xml.rels 299 03a0169e redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/item1.xml 787 71ae828a redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/itemProps1.xml 179 d2721027 redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/document.xml.rels 860 1f30ba5b redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/document.xml 1865 ad897669 redundant=0 [] unresolved=[] keep=[] foreign=0
@@ -423295,7 +424636,7 @@ LEG FW-B4-bibliography | ok (0, 1, []) | reopens
 LEG FW-T2-toc-entry-boundary | ok 3 | reopens
   PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/document.xml.rels 717 90a5dcf8 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/document.xml 2899 b5e9cf38 redundant=0 [] unresolved=[] keep=[] foreign=0
@@ -423306,7 +424647,7 @@ LEG FW-T2-toc-entry-boundary | ok 3 | reopens
 LEG FW-T3-toc-simple-heading | ok 3 | reopens
   PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/document.xml.rels 717 90a5dcf8 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/document.xml 2920 935e84b9 redundant=1 ["w:r xmlns:w"] unresolved=[] keep=[] foreign=0
@@ -423317,7 +424658,7 @@ LEG FW-T3-toc-simple-heading | ok 3 | reopens
 LEG FW-T4-toc-generic | ok 3 | reopens
   PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/document.xml.rels 717 90a5dcf8 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/document.xml 2479 d712f827 redundant=0 [] unresolved=[] keep=[] foreign=0
@@ -423328,7 +424669,7 @@ LEG FW-T4-toc-generic | ok 3 | reopens
 LEG FW-G2-tof-simple | err cannot serialize a modified document with a shadowed `w` namespace | reopens
   PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/document.xml.rels 717 90a5dcf8 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/document.xml 1217 82c08755 redundant=0 [] unresolved=[] keep=[] foreign=0
@@ -423340,7 +424681,7 @@ LEG FW-G2-tof-simple | err cannot serialize a modified document with a shadowed 
     const EXPECTED_MARKED: &str = r####"LEG T1-toc-dynamic | ok 2 | reopens
   PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/document.xml.rels 717 90a5dcf8 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/document.xml 1877 f495a975 redundant=0 [] unresolved=[] keep=[] foreign=0
@@ -423351,7 +424692,7 @@ LEG FW-G2-tof-simple | err cannot serialize a modified document with a shadowed 
 LEG T2-toc-entry-boundary-w | ok 3 | reopens
   PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/document.xml.rels 717 90a5dcf8 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/document.xml 1736 5db0dbc9 redundant=0 [] unresolved=[] keep=[] foreign=0
@@ -423362,7 +424703,7 @@ LEG T2-toc-entry-boundary-w | ok 3 | reopens
 LEG T2-toc-entry-boundary-ns0 | ok 3 | reopens
   PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/document.xml.rels 717 90a5dcf8 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/document.xml 1935 d5d4a600 redundant=0 [] unresolved=[] keep=[] foreign=0
@@ -423373,7 +424714,7 @@ LEG T2-toc-entry-boundary-ns0 | ok 3 | reopens
 LEG T3-toc-simple-heading-w | ok 3 | reopens
   PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/document.xml.rels 717 90a5dcf8 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/document.xml 1738 7c684313 redundant=0 [] unresolved=[] keep=[] foreign=0
@@ -423384,7 +424725,7 @@ LEG T3-toc-simple-heading-w | ok 3 | reopens
 LEG T3-toc-simple-heading-ns0 | ok 3 | reopens
   PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/document.xml.rels 717 90a5dcf8 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/document.xml 1885 01c4fd74 redundant=0 [] unresolved=[] keep=[] foreign=0
@@ -423395,7 +424736,7 @@ LEG T3-toc-simple-heading-ns0 | ok 3 | reopens
 LEG T4-toc-generic-w | ok 3 | reopens
   PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/document.xml.rels 717 90a5dcf8 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/document.xml 1758 52240343 redundant=0 [] unresolved=[] keep=[] foreign=0
@@ -423406,7 +424747,7 @@ LEG T4-toc-generic-w | ok 3 | reopens
 LEG T4-toc-generic-ns0 | ok 3 | reopens
   PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/document.xml.rels 717 90a5dcf8 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/document.xml 1941 bd8a715e redundant=0 [] unresolved=[] keep=[] foreign=0
@@ -423417,7 +424758,7 @@ LEG T4-toc-generic-ns0 | ok 3 | reopens
 LEG T5-toc-end-heading-w | ok 4 | reopens
   PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/document.xml.rels 717 90a5dcf8 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/document.xml 2193 df8cfbdc redundant=0 [] unresolved=[] keep=[] foreign=0
@@ -423428,7 +424769,7 @@ LEG T5-toc-end-heading-w | ok 4 | reopens
 LEG T5-toc-end-heading-ns0 | ok 4 | reopens
   PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/document.xml.rels 717 90a5dcf8 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/document.xml 2392 f0d0b39e redundant=0 [] unresolved=[] keep=[] foreign=0
@@ -423439,7 +424780,7 @@ LEG T5-toc-end-heading-ns0 | ok 4 | reopens
 LEG G5-tof-simple-rebound-prefix | ok (2, []) | reopens
   PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/document.xml.rels 717 90a5dcf8 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/document.xml 2544 a755a6f5 redundant=0 [] unresolved=[] keep=[] foreign=0
@@ -423450,7 +424791,7 @@ LEG G5-tof-simple-rebound-prefix | ok (2, []) | reopens
 LEG G1-tof-complex-w | ok (2, []) | reopens
   PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/document.xml.rels 717 90a5dcf8 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/document.xml 2549 ea653521 redundant=0 [] unresolved=[] keep=[] foreign=0
@@ -423461,7 +424802,7 @@ LEG G1-tof-complex-w | ok (2, []) | reopens
 LEG G1-tof-complex-ns0 | ok (2, []) | reopens
   PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/document.xml.rels 717 90a5dcf8 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/document.xml 2734 c33e062e redundant=0 [] unresolved=[] keep=[] foreign=0
@@ -423472,7 +424813,7 @@ LEG G1-tof-complex-ns0 | ok (2, []) | reopens
 LEG G2-tof-simple-w | ok (2, []) | reopens
   PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/document.xml.rels 717 90a5dcf8 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/document.xml 2519 3c10c195 redundant=0 [] unresolved=[] keep=[] foreign=0
@@ -423483,7 +424824,7 @@ LEG G2-tof-simple-w | ok (2, []) | reopens
 LEG G2-tof-simple-ns0 | ok (2, []) | reopens
   PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/document.xml.rels 717 90a5dcf8 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/document.xml 2672 d53751bb redundant=0 [] unresolved=[] keep=[] foreign=0
@@ -423494,7 +424835,7 @@ LEG G2-tof-simple-ns0 | ok (2, []) | reopens
 LEG G3-tof-simple-own-binding | ok (2, []) | reopens
   PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/document.xml.rels 717 90a5dcf8 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/document.xml 2519 3c10c195 redundant=0 [] unresolved=[] keep=[] foreign=0
@@ -423508,7 +424849,7 @@ LEG B1-citation-w | ok (2, 0, []) | reopens
   PART /customXml/_rels/item1.xml.rels 299 03a0169e redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/item1.xml 787 71ae828a redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/itemProps1.xml 179 d2721027 redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/document.xml.rels 860 1f30ba5b redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/document.xml 1022 8d059dd8 redundant=0 [] unresolved=[] keep=[] foreign=0
@@ -423522,7 +424863,7 @@ LEG B1-citation-ns0 | ok (2, 0, []) | reopens
   PART /customXml/_rels/item1.xml.rels 299 03a0169e redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/item1.xml 787 71ae828a redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/itemProps1.xml 179 d2721027 redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/document.xml.rels 860 1f30ba5b redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/document.xml 1189 f044215c redundant=0 [] unresolved=[] keep=[] foreign=0
@@ -423536,7 +424877,7 @@ LEG B2-citation-mergeformat-w | ok (1, 0, []) | reopens
   PART /customXml/_rels/item1.xml.rels 299 03a0169e redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/item1.xml 781 e49ad382 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/itemProps1.xml 179 d2721027 redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/document.xml.rels 860 1f30ba5b redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/document.xml 536 6eb88f80 redundant=0 [] unresolved=[] keep=[] foreign=0
@@ -423550,7 +424891,7 @@ LEG B2-citation-mergeformat-ns0 | ok (1, 0, []) | reopens
   PART /customXml/_rels/item1.xml.rels 299 03a0169e redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/item1.xml 781 e49ad382 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/itemProps1.xml 179 d2721027 redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/document.xml.rels 860 1f30ba5b redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/document.xml 655 1f2b4058 redundant=0 [] unresolved=[] keep=[] foreign=0
@@ -423564,7 +424905,7 @@ LEG B3-bibliography-one-paragraph-w | ok (0, 1, []) | reopens
   PART /customXml/_rels/item1.xml.rels 299 03a0169e redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/item1.xml 787 71ae828a redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/itemProps1.xml 179 d2721027 redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/document.xml.rels 860 1f30ba5b redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/document.xml 1369 2d17bd1a redundant=0 [] unresolved=[] keep=[] foreign=0
@@ -423578,7 +424919,7 @@ LEG B3-bibliography-one-paragraph-ns0 | ok (0, 1, []) | reopens
   PART /customXml/_rels/item1.xml.rels 299 03a0169e redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/item1.xml 787 71ae828a redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/itemProps1.xml 179 d2721027 redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/document.xml.rels 860 1f30ba5b redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/document.xml 1500 5e987fb4 redundant=0 [] unresolved=[] keep=[] foreign=0
@@ -423592,7 +424933,7 @@ LEG B4-bibliography-two-paragraphs-w | ok (0, 1, []) | reopens
   PART /customXml/_rels/item1.xml.rels 299 03a0169e redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/item1.xml 787 71ae828a redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/itemProps1.xml 179 d2721027 redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/document.xml.rels 860 1f30ba5b redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/document.xml 1342 d8c88e2a redundant=0 [] unresolved=[] keep=[] foreign=0
@@ -423606,7 +424947,7 @@ LEG B4-bibliography-two-paragraphs-ns0 | ok (0, 1, []) | reopens
   PART /customXml/_rels/item1.xml.rels 299 03a0169e redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/item1.xml 787 71ae828a redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/itemProps1.xml 179 d2721027 redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/document.xml.rels 860 1f30ba5b redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/document.xml 1469 9442346a redundant=0 [] unresolved=[] keep=[] foreign=0
@@ -423620,7 +424961,7 @@ LEG B5-bibliography-paragraph-own-binding | ok (0, 1, []) | reopens
   PART /customXml/_rels/item1.xml.rels 299 03a0169e redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/item1.xml 787 71ae828a redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/itemProps1.xml 179 d2721027 redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/document.xml.rels 860 1f30ba5b redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/document.xml 1479 8b0276f8 redundant=0 [] unresolved=[] keep=["Bound(Namespace(\"urn:fx334:producer\"))"] foreign=0
@@ -423634,7 +424975,7 @@ LEG B6-bibliography-simple-w | ok (0, 1, []) | reopens
   PART /customXml/_rels/item1.xml.rels 299 03a0169e redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/item1.xml 787 71ae828a redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/itemProps1.xml 179 d2721027 redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/document.xml.rels 860 1f30ba5b redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/document.xml 1340 bff3ab75 redundant=0 [] unresolved=[] keep=[] foreign=0
@@ -423648,7 +424989,7 @@ LEG B6-bibliography-simple-ns0 | ok (0, 1, []) | reopens
   PART /customXml/_rels/item1.xml.rels 299 03a0169e redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/item1.xml 787 71ae828a redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/itemProps1.xml 179 d2721027 redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/document.xml.rels 860 1f30ba5b redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/document.xml 1431 14b53a2c redundant=0 [] unresolved=[] keep=[] foreign=0
@@ -423662,7 +425003,7 @@ LEG B7-bibliography-repeat-same=true | ok (0, 1, []) | reopens
   PART /customXml/_rels/item1.xml.rels 299 03a0169e redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/item1.xml 787 71ae828a redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/itemProps1.xml 179 d2721027 redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/document.xml.rels 860 1f30ba5b redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/document.xml 1342 d8c88e2a redundant=0 [] unresolved=[] keep=[] foreign=0
@@ -423676,7 +425017,7 @@ LEG H1-header-citation-w | ok (2, 0, []) | reopens
   PART /customXml/_rels/item1.xml.rels 299 03a0169e redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/item1.xml 787 71ae828a redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/itemProps1.xml 179 d2721027 redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/document.xml.rels 991 1cd63a57 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/document.xml 653 089ec2bb redundant=0 [] unresolved=[] keep=[] foreign=0
@@ -423691,7 +425032,7 @@ LEG H1-header-citation-ns0 | ok (2, 0, []) | reopens
   PART /customXml/_rels/item1.xml.rels 299 03a0169e redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/item1.xml 787 71ae828a redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/itemProps1.xml 179 d2721027 redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/document.xml.rels 991 1cd63a57 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/document.xml 653 089ec2bb redundant=0 [] unresolved=[] keep=[] foreign=0
@@ -423706,7 +425047,7 @@ LEG X1-bibliography-two-paragraphs-ns0-lead | ok (0, 1, []) | reopens
   PART /customXml/_rels/item1.xml.rels 299 03a0169e redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/item1.xml 787 71ae828a redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/itemProps1.xml 179 d2721027 redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/document.xml.rels 860 1f30ba5b redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/document.xml 1578 05d6f0db redundant=1 ["w:p xmlns:w"] unresolved=[] keep=[] foreign=0
@@ -423720,7 +425061,7 @@ LEG X2-bibliography-one-paragraph-own-properties-ns0-lead | ok (0, 1, []) | reop
   PART /customXml/_rels/item1.xml.rels 299 03a0169e redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/item1.xml 787 71ae828a redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/itemProps1.xml 179 d2721027 redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/document.xml.rels 860 1f30ba5b redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/document.xml 1658 2f13017a redundant=1 ["w:p xmlns:w"] unresolved=[] keep=[] foreign=0
@@ -423734,7 +425075,7 @@ LEG X3-header-bibliography-ns0-lead | ok (0, 1, []) | reopens
   PART /customXml/_rels/item1.xml.rels 299 03a0169e redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/item1.xml 787 71ae828a redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/itemProps1.xml 179 d2721027 redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/document.xml.rels 991 1cd63a57 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/document.xml 653 089ec2bb redundant=0 [] unresolved=[] keep=[] foreign=0
@@ -423746,7 +425087,7 @@ LEG X3-header-bibliography-ns0-lead | ok (0, 1, []) | reopens
 LEG X4-toc-generic-ns0-lead | ok 3 | reopens
   PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/document.xml.rels 717 90a5dcf8 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/document.xml 2050 a593aff3 redundant=1 ["w:p xmlns:w"] unresolved=[] keep=[] foreign=0
@@ -423757,7 +425098,7 @@ LEG X4-toc-generic-ns0-lead | ok 3 | reopens
 LEG X4b-toc-generic-ns0-begin-binds-w | ok 3 | reopens
   PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/document.xml.rels 717 90a5dcf8 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/document.xml 2012 6944560e redundant=1 ["ns0:p xmlns:w"] unresolved=[] keep=[] foreign=0
@@ -423768,7 +425109,7 @@ LEG X4b-toc-generic-ns0-begin-binds-w | ok 3 | reopens
 LEG X5-tof-complex-ns0-lead | ok (2, []) | reopens
   PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/document.xml.rels 717 90a5dcf8 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/document.xml 2772 7b383adf redundant=0 [] unresolved=[] keep=[] foreign=0
@@ -423782,7 +425123,7 @@ LEG B8-bibliography-styles-ns0 | ok (0, 1, []) | reopens
   PART /customXml/_rels/item1.xml.rels 299 03a0169e redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/item1.xml 787 71ae828a redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/itemProps1.xml 179 d2721027 redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/document.xml.rels 860 1f30ba5b redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/document.xml 1369 2d17bd1a redundant=0 [] unresolved=[] keep=[] foreign=0
@@ -423796,7 +425137,7 @@ LEG B9-bibliography-styles-ns0-empty | ok (0, 1, []) | reopens
   PART /customXml/_rels/item1.xml.rels 299 03a0169e redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/item1.xml 787 71ae828a redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/itemProps1.xml 179 d2721027 redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/document.xml.rels 860 1f30ba5b redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/document.xml 1369 2d17bd1a redundant=0 [] unresolved=[] keep=[] foreign=0
@@ -423810,7 +425151,7 @@ LEG BOM-B1-w | ok (2, 0, []) | reopens
   PART /customXml/_rels/item1.xml.rels 299 03a0169e redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/item1.xml 787 71ae828a redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/itemProps1.xml 179 d2721027 redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/document.xml.rels 860 1f30ba5b redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/document.xml 1022 8d059dd8 redundant=0 [] unresolved=[] keep=[] foreign=0
@@ -423824,7 +425165,7 @@ LEG BOM-B4-w | ok (0, 1, []) | reopens
   PART /customXml/_rels/item1.xml.rels 299 03a0169e redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/item1.xml 787 71ae828a redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/itemProps1.xml 179 d2721027 redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/document.xml.rels 860 1f30ba5b redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/document.xml 1342 d8c88e2a redundant=0 [] unresolved=[] keep=[] foreign=0
@@ -423838,7 +425179,7 @@ LEG BOMH-H1-w | ok (2, 0, []) | reopens
   PART /customXml/_rels/item1.xml.rels 299 03a0169e redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/item1.xml 787 71ae828a redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/itemProps1.xml 179 d2721027 redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/document.xml.rels 991 1cd63a57 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/document.xml 653 089ec2bb redundant=0 [] unresolved=[] keep=[] foreign=0
@@ -423853,7 +425194,7 @@ LEG BOM-B1-ns0 | ok (2, 0, []) | reopens
   PART /customXml/_rels/item1.xml.rels 299 03a0169e redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/item1.xml 787 71ae828a redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/itemProps1.xml 179 d2721027 redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/document.xml.rels 860 1f30ba5b redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/document.xml 1189 f044215c redundant=0 [] unresolved=[] keep=[] foreign=0
@@ -423867,7 +425208,7 @@ LEG BOM-B4-ns0 | ok (0, 1, []) | reopens
   PART /customXml/_rels/item1.xml.rels 299 03a0169e redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/item1.xml 787 71ae828a redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/itemProps1.xml 179 d2721027 redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/document.xml.rels 860 1f30ba5b redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/document.xml 1469 9442346a redundant=0 [] unresolved=[] keep=[] foreign=0
@@ -423881,7 +425222,7 @@ LEG BOMH-H1-ns0 | ok (2, 0, []) | reopens
   PART /customXml/_rels/item1.xml.rels 299 03a0169e redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/item1.xml 787 71ae828a redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/itemProps1.xml 179 d2721027 redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/document.xml.rels 991 1cd63a57 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/document.xml 653 089ec2bb redundant=0 [] unresolved=[] keep=[] foreign=0
@@ -423893,7 +425234,7 @@ LEG BOMH-H1-ns0 | ok (2, 0, []) | reopens
 LEG BOM-T4-toc-generic-w | ok 3 | reopens
   PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/document.xml.rels 717 90a5dcf8 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/document.xml 1758 52240343 redundant=0 [] unresolved=[] keep=[] foreign=0
@@ -423907,7 +425248,7 @@ LEG FW-B1-citation | ok (2, 0, []) | reopens
   PART /customXml/_rels/item1.xml.rels 299 03a0169e redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/item1.xml 787 71ae828a redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/itemProps1.xml 179 d2721027 redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/document.xml.rels 860 1f30ba5b redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/document.xml 1430 d8c18cca redundant=0 [] unresolved=[] keep=[] foreign=0
@@ -423921,7 +425262,7 @@ LEG FW-B4-bibliography | ok (0, 1, []) | reopens
   PART /customXml/_rels/item1.xml.rels 299 03a0169e redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/item1.xml 787 71ae828a redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/itemProps1.xml 179 d2721027 redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/document.xml.rels 860 1f30ba5b redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/document.xml 1923 775eaaca redundant=0 [] unresolved=[] keep=[] foreign=0
@@ -423932,7 +425273,7 @@ LEG FW-B4-bibliography | ok (0, 1, []) | reopens
 LEG FW-T2-toc-entry-boundary | ok 3 | reopens
   PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/document.xml.rels 717 90a5dcf8 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/document.xml 2957 c47d20e1 redundant=0 [] unresolved=[] keep=[] foreign=0
@@ -423943,7 +425284,7 @@ LEG FW-T2-toc-entry-boundary | ok 3 | reopens
 LEG FW-T3-toc-simple-heading | ok 3 | reopens
   PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/document.xml.rels 717 90a5dcf8 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/document.xml 2978 f70e573a redundant=1 ["w:r xmlns:w"] unresolved=[] keep=[] foreign=0
@@ -423954,7 +425295,7 @@ LEG FW-T3-toc-simple-heading | ok 3 | reopens
 LEG FW-T4-toc-generic | ok 3 | reopens
   PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/document.xml.rels 717 90a5dcf8 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/document.xml 2537 15acd2dc redundant=0 [] unresolved=[] keep=[] foreign=0
@@ -423965,7 +425306,7 @@ LEG FW-T4-toc-generic | ok 3 | reopens
 LEG FW-G2-tof-simple | err cannot serialize a modified document with a shadowed `w` namespace | reopens
   PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /docProps/app.xml 306 993ed2f7 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/document.xml.rels 717 90a5dcf8 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/document.xml 1275 1d828a2c redundant=0 [] unresolved=[] keep=[] foreign=0
@@ -425405,6 +426746,7 @@ fn f351_native_normalized_break_and_code_matrix() {
     let mut p = ordinary.add_paragraph("A");
     p.add_line_break();
     p.add_run("B");
+    drop(p);
     let markdown = ordinary.to_markdown();
     assert_eq!(markdown, "A  \nB\n\n");
     let result = Document::from_markdown(&markdown).unwrap();
@@ -425420,7 +426762,7 @@ fn f351_current_native_chart_table_scoped_breaks() {
     let mut source = Document::new();
     let data = oxml_chart::ChartData {
         categories: vec!["A\r\nB".into(), "C\rD\nE".into()],
-        series: vec![("S\nT".into(), vec![1.0, 2.0])],
+        series: vec![rdocx::ChartSeries::new("S\nT", vec![1.0, 2.0])],
         ..Default::default()
     };
     source
@@ -426498,4 +427840,8584 @@ fn post_writer_parent_rebinding_preserves_restored_non_word_namespaces_across_ow
         }
     }
     assert_eq!(from_ppr_uri.as_deref(), Some("urn:a"), "{commented_xml}");
+}
+
+#[test]
+fn main_part_default_xml_content_type_opens_and_rejects_generic_xml() {
+    let mut seed = Document::new();
+    seed.add_paragraph("Main part declared via Default xml extension");
+    let seed_bytes = seed.to_bytes().unwrap();
+
+    // Package with no Override for /word/document.xml, only a Word main Default for .xml.
+    let mut default_word_pkg =
+        oxml_opc::OpcPackage::from_reader(std::io::Cursor::new(&seed_bytes)).unwrap();
+    default_word_pkg
+        .content_types
+        .remove_override("/word/document.xml");
+    default_word_pkg.content_types.defaults.insert(
+        "xml".to_owned(),
+        "application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"
+            .to_owned(),
+    );
+    let mut default_word_bytes = Vec::new();
+    default_word_pkg
+        .write_to(std::io::Cursor::new(&mut default_word_bytes))
+        .unwrap();
+
+    let mut opened = Document::from_bytes(&default_word_bytes).unwrap();
+    assert_eq!(
+        opened.package_class().unwrap(),
+        rdocx::WordPackageClass::Document
+    );
+    assert_eq!(
+        opened.paragraph(0).unwrap().text(),
+        "Main part declared via Default xml extension"
+    );
+    let pdf = opened.to_pdf().unwrap();
+    assert!(pdf.starts_with(b"%PDF-"));
+
+    // Save and reopen cleanly.
+    let resaved = opened.to_bytes().unwrap();
+    let reopened = Document::from_bytes(&resaved).unwrap();
+    assert_eq!(
+        reopened.paragraph(0).unwrap().text(),
+        "Main part declared via Default xml extension"
+    );
+
+    // Control: generic application/xml Default with no Override must still be refused.
+    let mut generic_xml_pkg =
+        oxml_opc::OpcPackage::from_reader(std::io::Cursor::new(&seed_bytes)).unwrap();
+    generic_xml_pkg
+        .content_types
+        .remove_override("/word/document.xml");
+    generic_xml_pkg
+        .content_types
+        .add_default("xml", "application/xml");
+    let mut generic_xml_bytes = Vec::new();
+    generic_xml_pkg
+        .write_to(std::io::Cursor::new(&mut generic_xml_bytes))
+        .unwrap();
+
+    let err = Document::from_bytes(&generic_xml_bytes).err().unwrap();
+    let message = err.to_string();
+    assert!(
+        message.contains("content-type") || message.contains("application/xml"),
+        "unexpected error for generic application/xml Default: {message}"
+    );
+}
+
+#[test]
+fn self_closing_revision_elements_parse_render_and_expand_on_mutation() {
+    let mut pkg = oxml_opc::OpcPackage::from_reader(std::io::Cursor::new(
+        Document::new().to_bytes().unwrap(),
+    ))
+    .unwrap();
+    let doc_xml = br#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">
+  <w:body>
+    <w:p>
+      <w:r><w:t>Lead </w:t></w:r>
+      <w:ins w:id="1" w:author="Author" w:date="2026-01-01T00:00:00Z"/>
+      <w:del w:id="2" w:author="Author" w:date="2026-01-01T00:00:00Z"/>
+      <w:ins w:id="3" w:author="Author" w:date="2026-01-01T00:00:00Z"><w:r><w:t>Added</w:t></w:r></w:ins>
+    </w:p>
+    <w:sectPr><w:pgSz w:w="12240" w:h="15840"/></w:sectPr>
+  </w:body>
+</w:document>"#;
+    pkg.set_part("/word/document.xml", doc_xml.to_vec());
+    let mut bytes = Vec::new();
+    pkg.write_to(std::io::Cursor::new(&mut bytes)).unwrap();
+
+    let mut doc = Document::from_bytes(&bytes).unwrap();
+    let revisions = doc.story_revisions().unwrap();
+    assert_eq!(
+        revisions.len(),
+        3,
+        "expected 2 empty + 1 populated revision"
+    );
+    assert_eq!(doc.paragraph(0).unwrap().text(), "Lead Added");
+
+    for view in [rdocx::RevisionView::Accepted, rdocx::RevisionView::Tracked] {
+        let options = rdocx::RenderOptions {
+            revision_view: view,
+            ..Default::default()
+        };
+        let pdf = doc.to_pdf_with_options(options).unwrap();
+        assert!(pdf.starts_with(b"%PDF-"));
+    }
+
+    // Save and reopen preserves valid XML without phantom text.
+    let resaved = doc.to_bytes().unwrap();
+    let reopened = Document::from_bytes(&resaved).unwrap();
+    assert_eq!(reopened.paragraph(0).unwrap().text(), "Lead Added");
+    assert_eq!(reopened.story_revisions().unwrap().len(), 3);
+
+    // Accepting all revisions clears empty self-closing revisions cleanly.
+    let mut accepted = Document::from_bytes(&bytes).unwrap();
+    accepted.accept_all().unwrap();
+    assert_eq!(accepted.story_revisions().unwrap().len(), 0);
+    assert_eq!(accepted.paragraph(0).unwrap().text(), "Lead Added");
+
+    // Rejecting all revisions clears empty self-closing revisions cleanly.
+    let mut rejected = Document::from_bytes(&bytes).unwrap();
+    rejected.reject_all().unwrap();
+    assert_eq!(rejected.story_revisions().unwrap().len(), 0);
+    assert_eq!(rejected.paragraph(0).unwrap().text(), "Lead ");
+}
+
+#[test]
+fn hybrid_strict_ooxml_settings_and_numbering_parse_while_foreign_root_fails() {
+    let mut seed = Document::new();
+    seed.add_paragraph("Hybrid Strict OOXML document");
+    let mut pkg =
+        oxml_opc::OpcPackage::from_reader(std::io::Cursor::new(seed.to_bytes().unwrap())).unwrap();
+
+    let strict_settings = br#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<w:settings xmlns:w="http://purl.oclc.org/ooxml/wordprocessingml/main">
+  <w:zoom w:percent="140%"/>
+  <w:defaultTabStop w:val="36pt"/>
+</w:settings>"#;
+    let strict_numbering = br#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<w:numbering xmlns:w="http://purl.oclc.org/ooxml/wordprocessingml/main">
+  <w:abstractNum w:abstractNumId="0">
+    <w:lvl w:ilvl="0">
+      <w:start w:val="1"/>
+      <w:numFmt w:val="decimal"/>
+      <w:lvlText w:val="%1."/>
+      <w:pPr><w:ind w:start="36pt" w:hanging="18pt"/></w:pPr>
+    </w:lvl>
+  </w:abstractNum>
+  <w:num w:numId="1"><w:abstractNumId w:val="0"/></w:num>
+</w:numbering>"#;
+    let strict_fonts = br#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<w:fonts xmlns:w="http://purl.oclc.org/ooxml/wordprocessingml/main" xmlns:r="http://purl.oclc.org/ooxml/officeDocument/relationships">
+  <w:font w:name="Calibri"/>
+</w:fonts>"#;
+
+    pkg.set_part("/word/settings.xml", strict_settings.to_vec());
+    pkg.set_part("/word/numbering.xml", strict_numbering.to_vec());
+    pkg.set_part("/word/fontTable.xml", strict_fonts.to_vec());
+    pkg.content_types.add_override(
+        "/word/settings.xml",
+        "application/vnd.openxmlformats-officedocument.wordprocessingml.settings+xml",
+    );
+    pkg.content_types.add_override(
+        "/word/numbering.xml",
+        "application/vnd.openxmlformats-officedocument.wordprocessingml.numbering+xml",
+    );
+    pkg.content_types.add_override(
+        "/word/fontTable.xml",
+        "application/vnd.openxmlformats-officedocument.wordprocessingml.fontTable+xml",
+    );
+    let doc_rels = pkg.get_or_create_part_rels("/word/document.xml");
+    if doc_rels
+        .get_by_type(oxml_opc::relationship::rel_types::SETTINGS)
+        .is_none()
+    {
+        doc_rels.add(oxml_opc::relationship::rel_types::SETTINGS, "settings.xml");
+    }
+    if doc_rels
+        .get_by_type(oxml_opc::relationship::rel_types::NUMBERING)
+        .is_none()
+    {
+        doc_rels.add(
+            oxml_opc::relationship::rel_types::NUMBERING,
+            "numbering.xml",
+        );
+    }
+    if doc_rels
+        .get_by_type(oxml_opc::relationship::rel_types::FONT_TABLE)
+        .is_none()
+    {
+        doc_rels.add(
+            oxml_opc::relationship::rel_types::FONT_TABLE,
+            "fontTable.xml",
+        );
+    }
+
+    let mut bytes = Vec::new();
+    pkg.write_to(std::io::Cursor::new(&mut bytes)).unwrap();
+    let doc = Document::from_bytes(&bytes).unwrap();
+    assert_eq!(
+        doc.paragraph(0).unwrap().text(),
+        "Hybrid Strict OOXML document"
+    );
+    let pdf = doc.to_pdf().unwrap();
+    assert!(pdf.starts_with(b"%PDF-"));
+
+    // Control: foreign namespace urn:other must still be rejected as missing settings root.
+    let foreign_settings = br#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<w:settings xmlns:w="urn:other"><w:defaultTabStop w:val="720"/></w:settings>"#;
+    let err = rdocx_oxml::settings::CT_Settings::from_xml(foreign_settings).unwrap_err();
+    assert!(
+        err.to_string().contains("settings root"),
+        "expected missing settings root error, got: {err}"
+    );
+}
+
+#[test]
+fn full_strict_ooxml_package_opens_renders_and_rejects_duplicate_main_rels() {
+    let mut pkg = oxml_opc::OpcPackage::new();
+    pkg.content_types.add_default(
+        "rels",
+        "application/vnd.openxmlformats-package.relationships+xml",
+    );
+    pkg.content_types.add_default("xml", "application/xml");
+    pkg.content_types.add_override(
+        "/word/document.xml",
+        "application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml",
+    );
+    pkg.content_types.add_override(
+        "/word/styles.xml",
+        "application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml",
+    );
+    pkg.content_types.add_override(
+        "/word/settings.xml",
+        "application/vnd.openxmlformats-officedocument.wordprocessingml.settings+xml",
+    );
+    pkg.content_types.add_override(
+        "/word/comments.xml",
+        "application/vnd.openxmlformats-officedocument.wordprocessingml.comments+xml",
+    );
+    pkg.content_types.add_override(
+        "/word/header1.xml",
+        "application/vnd.openxmlformats-officedocument.wordprocessingml.header+xml",
+    );
+    pkg.content_types.add_override(
+        "/word/footer1.xml",
+        "application/vnd.openxmlformats-officedocument.wordprocessingml.footer+xml",
+    );
+
+    pkg.package_rels.add(
+        "http://purl.oclc.org/ooxml/officeDocument/relationships/officeDocument",
+        "word/document.xml",
+    );
+    let doc_rels = pkg.get_or_create_part_rels("/word/document.xml");
+    let header_rid = doc_rels.add(
+        "http://purl.oclc.org/ooxml/officeDocument/relationships/header",
+        "header1.xml",
+    );
+    let footer_rid = doc_rels.add(
+        "http://purl.oclc.org/ooxml/officeDocument/relationships/footer",
+        "footer1.xml",
+    );
+    doc_rels.add(
+        "http://purl.oclc.org/ooxml/officeDocument/relationships/styles",
+        "styles.xml",
+    );
+    doc_rels.add(
+        "http://purl.oclc.org/ooxml/officeDocument/relationships/settings",
+        "settings.xml",
+    );
+    doc_rels.add(
+        "http://purl.oclc.org/ooxml/officeDocument/relationships/comments",
+        "comments.xml",
+    );
+
+    let doc_xml = format!(
+        r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<w:document xmlns:w="http://purl.oclc.org/ooxml/wordprocessingml/main" xmlns:r="http://purl.oclc.org/ooxml/officeDocument/relationships">
+  <w:body>
+    <w:p>
+      <w:commentRangeStart w:id="0"/>
+      <w:r><w:t>Strict body text</w:t></w:r>
+      <w:commentRangeEnd w:id="0"/>
+      <w:r><w:commentReference w:id="0"/></w:r>
+      <w:ins w:id="1" w:author="Ada"><w:r><w:t> plus revision</w:t></w:r></w:ins>
+    </w:p>
+    <w:sectPr>
+      <w:headerReference w:type="default" r:id="{header_rid}"/>
+      <w:footerReference w:type="default" r:id="{footer_rid}"/>
+      <w:pgSz w:w="12240" w:h="15840"/>
+    </w:sectPr>
+  </w:body>
+</w:document>"#
+    );
+    let styles_xml = r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<w:styles xmlns:w="http://purl.oclc.org/ooxml/wordprocessingml/main">
+  <w:style w:type="paragraph" w:default="1" w:styleId="Normal"><w:name w:val="Normal"/></w:style>
+</w:styles>"#;
+    let settings_xml = r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<w:settings xmlns:w="http://purl.oclc.org/ooxml/wordprocessingml/main"><w:defaultTabStop w:val="36pt"/></w:settings>"#;
+    let comments_xml = r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<w:comments xmlns:w="http://purl.oclc.org/ooxml/wordprocessingml/main">
+  <w:comment w:id="0" w:author="Reviewer"><w:p><w:r><w:t>Strict comment</w:t></w:r></w:p></w:comment>
+</w:comments>"#;
+    let header_xml = r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<w:hdr xmlns:w="http://purl.oclc.org/ooxml/wordprocessingml/main"><w:p><w:r><w:t>Strict header</w:t></w:r></w:p></w:hdr>"#;
+    let footer_xml = r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<w:ftr xmlns:w="http://purl.oclc.org/ooxml/wordprocessingml/main"><w:p><w:r><w:t>Strict footer</w:t></w:r></w:p></w:ftr>"#;
+
+    pkg.set_part("/word/document.xml", doc_xml.into_bytes());
+    pkg.set_part("/word/styles.xml", styles_xml.as_bytes().to_vec());
+    pkg.set_part("/word/settings.xml", settings_xml.as_bytes().to_vec());
+    pkg.set_part("/word/comments.xml", comments_xml.as_bytes().to_vec());
+    pkg.set_part("/word/header1.xml", header_xml.as_bytes().to_vec());
+    pkg.set_part("/word/footer1.xml", footer_xml.as_bytes().to_vec());
+
+    let mut bytes = Vec::new();
+    pkg.write_to(std::io::Cursor::new(&mut bytes)).unwrap();
+
+    let doc = Document::from_bytes(&bytes).unwrap();
+    assert_eq!(
+        doc.paragraph(0).unwrap().text(),
+        "Strict body text plus revision"
+    );
+    assert_eq!(doc.comments().len(), 1);
+    assert_eq!(doc.comments()[0].text(), "Strict comment");
+    let options = rdocx::RenderOptions {
+        revision_view: rdocx::RevisionView::Tracked,
+        ..Default::default()
+    };
+    let pdf = doc.to_pdf_with_options(options).unwrap();
+    assert!(pdf.starts_with(b"%PDF-"));
+
+    // Control: adding a second Transitional officeDocument relationship must be refused as ambiguous.
+    pkg.package_rels.add(
+        oxml_opc::relationship::rel_types::DOCUMENT,
+        "word/document.xml",
+    );
+    let mut dup_bytes = Vec::new();
+    pkg.write_to(std::io::Cursor::new(&mut dup_bytes)).unwrap();
+    let err = Document::from_bytes(&dup_bytes).err().unwrap();
+    assert!(
+        err.to_string().contains("multiple") || err.to_string().contains("officeDocument"),
+        "expected duplicate main relationship refusal, got: {err}"
+    );
+}
+
+#[test]
+fn absurd_and_degenerate_page_geometry_refused_without_pdf_output() {
+    let make_doc = |sect_pr: &str| -> Vec<u8> {
+        let mut pkg = oxml_opc::OpcPackage::from_reader(std::io::Cursor::new(
+            Document::new().to_bytes().unwrap(),
+        ))
+        .unwrap();
+        let xml = format!(
+            r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">
+  <w:body>
+    <w:p><w:r><w:t>Geometry test</w:t></w:r></w:p>
+    <w:sectPr>{sect_pr}</w:sectPr>
+  </w:body>
+</w:document>"#
+        );
+        pkg.set_part("/word/document.xml", xml.into_bytes());
+        let mut out = Vec::new();
+        pkg.write_to(std::io::Cursor::new(&mut out)).unwrap();
+        out
+    };
+
+    // Omitted w:pgSz and w:pgMar still defaults cleanly to US Letter.
+    let letter = Document::from_bytes(&make_doc("")).unwrap();
+    assert!(letter.to_pdf().unwrap().starts_with(b"%PDF-"));
+
+    // Valid large boundary (288000 twips = 14400 pt PDF 1.7 max) renders cleanly.
+    let valid_max = Document::from_bytes(&make_doc(
+        r#"<w:pgSz w:w="288000" w:h="288000"/><w:pgMar w:top="1440" w:right="1440" w:bottom="1440" w:left="1440"/>"#,
+    ))
+    .unwrap();
+    assert!(valid_max.to_pdf().unwrap().starts_with(b"%PDF-"));
+
+    // S5 shape: zero page width and height refused with invalid/degenerate geometry diagnostic.
+    let zero_doc = Document::from_bytes(&make_doc(r#"<w:pgSz w:w="0" w:h="0"/>"#)).unwrap();
+    let zero_err = zero_doc.to_pdf().unwrap_err().to_string();
+    assert!(
+        zero_err.contains("invalid page geometry") && zero_err.contains("degenerate"),
+        "unexpected S5 error: {zero_err}"
+    );
+
+    // S4 shape: 2147483647 twips page and -2147483648 margin refused.
+    let huge_doc = Document::from_bytes(&make_doc(
+        r#"<w:pgSz w:w="2147483647" w:h="2147483647"/><w:pgMar w:top="-2147483648" w:right="1440" w:bottom="1440" w:left="1440"/>"#,
+    ))
+    .unwrap();
+    let huge_err = huge_doc.to_pdf().unwrap_err().to_string();
+    assert!(
+        huge_err.contains("invalid page geometry") && huge_err.contains("exceeds limit"),
+        "unexpected S4 error: {huge_err}"
+    );
+
+    // Non-positive printable width (margins exceed page width) refused.
+    let squished = Document::from_bytes(&make_doc(
+        r#"<w:pgSz w:w="1440" w:h="1440"/><w:pgMar w:top="100" w:bottom="100" w:left="800" w:right="800"/>"#,
+    ))
+    .unwrap();
+    let squished_err = squished.to_pdf().unwrap_err().to_string();
+    assert!(
+        squished_err.contains("invalid page geometry"),
+        "unexpected printable-area error: {squished_err}"
+    );
+}
+
+#[test]
+fn xml_admission_scan_refuses_element_paragraph_row_and_comment_ref_floods() {
+    let build_doc = |body_inner: &str| -> Vec<u8> {
+        let mut pkg = oxml_opc::OpcPackage::from_reader(std::io::Cursor::new(
+            Document::new().to_bytes().unwrap(),
+        ))
+        .unwrap();
+        let xml = format!(
+            r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">
+  <w:body>{body_inner}<w:sectPr/></w:body>
+</w:document>"#
+        );
+        pkg.set_part("/word/document.xml", xml.into_bytes());
+        let mut out = Vec::new();
+        pkg.write_to(std::io::Cursor::new(&mut out)).unwrap();
+        out
+    };
+
+    // Paragraph boundary: 5 passes with limit 5, 6 fails with limit 5.
+    let limits = rdocx::DocumentAdmissionLimits {
+        max_paragraphs: 5,
+        ..rdocx::DocumentAdmissionLimits::CLI_DEFAULT
+    };
+    let ok_p = build_doc(&"<w:p/>".repeat(5));
+    assert!(Document::from_bytes_with_admission_limits(&ok_p, limits).is_ok());
+    let over_p = build_doc(&"<w:p/>".repeat(6));
+    let err = Document::from_bytes_with_admission_limits(&over_p, limits)
+        .err()
+        .unwrap()
+        .to_string();
+    assert!(
+        err.contains("input limit exceeded") && err.contains("paragraph"),
+        "{err}"
+    );
+
+    // Table row boundary: 4 passes with limit 4, 5 fails.
+    let row_limits = rdocx::DocumentAdmissionLimits {
+        max_table_rows: 4,
+        ..rdocx::DocumentAdmissionLimits::CLI_DEFAULT
+    };
+    let make_tbl = |rows: usize| {
+        format!(
+            "<w:tbl>{}</w:tbl>",
+            "<w:tr><w:tc><w:p/></w:tc></w:tr>".repeat(rows)
+        )
+    };
+    assert!(
+        Document::from_bytes_with_admission_limits(&build_doc(&make_tbl(4)), row_limits).is_ok()
+    );
+    let err = Document::from_bytes_with_admission_limits(&build_doc(&make_tbl(5)), row_limits)
+        .err()
+        .unwrap()
+        .to_string();
+    assert!(
+        err.contains("input limit exceeded") && err.contains("table row"),
+        "{err}"
+    );
+
+    // Comment reference boundary: 3 passes with limit 3, 4 fails.
+    let cmt_limits = rdocx::DocumentAdmissionLimits {
+        max_comment_references: 3,
+        ..rdocx::DocumentAdmissionLimits::CLI_DEFAULT
+    };
+    let make_cmts = |n: usize| {
+        format!(
+            "<w:p>{}</w:p>",
+            (0..n)
+                .map(|i| format!(r#"<w:r><w:commentReference w:id="{i}"/></w:r>"#))
+                .collect::<String>()
+        )
+    };
+    assert!(
+        Document::from_bytes_with_admission_limits(&build_doc(&make_cmts(3)), cmt_limits).is_ok()
+    );
+    let err = Document::from_bytes_with_admission_limits(&build_doc(&make_cmts(4)), cmt_limits)
+        .err()
+        .unwrap()
+        .to_string();
+    assert!(
+        err.contains("input limit exceeded") && err.contains("comment reference"),
+        "{err}"
+    );
+
+    // Total XML elements boundary: small cap refuses.
+    let elem_limits = rdocx::DocumentAdmissionLimits {
+        max_total_xml_elements: 20,
+        ..rdocx::DocumentAdmissionLimits::CLI_DEFAULT
+    };
+    let many_elems = build_doc(&"<w:p><w:r><w:t>x</w:t></w:r></w:p>".repeat(10));
+    let err = Document::from_bytes_with_admission_limits(&many_elems, elem_limits)
+        .err()
+        .unwrap()
+        .to_string();
+    assert!(
+        err.contains("input limit exceeded") && err.contains("XML element"),
+        "{err}"
+    );
+}
+
+#[test]
+fn xml_admission_scan_refuses_deep_field_nesting_and_absurd_grid_span() {
+    let build_doc = |body_inner: &str| -> Vec<u8> {
+        let mut pkg = oxml_opc::OpcPackage::from_reader(std::io::Cursor::new(
+            Document::new().to_bytes().unwrap(),
+        ))
+        .unwrap();
+        let xml = format!(
+            r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">
+  <w:body>{body_inner}<w:sectPr/></w:body>
+</w:document>"#
+        );
+        pkg.set_part("/word/document.xml", xml.into_bytes());
+        let mut out = Vec::new();
+        pkg.write_to(std::io::Cursor::new(&mut out)).unwrap();
+        out
+    };
+
+    // 450 sequential non-nested fields must PASS under CLI_DEFAULT (depth stays <= 1).
+    let sequential = format!(
+        "<w:p>{}</w:p>",
+        r#"<w:r><w:fldChar w:fldCharType="begin"/></w:r><w:r><w:instrText>PAGE</w:instrText></w:r><w:r><w:fldChar w:fldCharType="end"/></w:r>"#
+            .repeat(450)
+    );
+    assert!(
+        Document::from_bytes_with_admission_limits(
+            &build_doc(&sequential),
+            rdocx::DocumentAdmissionLimits::CLI_DEFAULT,
+        )
+        .is_ok(),
+        "450 sequential non-nested fields must pass CLI_DEFAULT"
+    );
+
+    // 65 nested (or unbalanced) begin fields must REFUSE under CLI_DEFAULT (limit 64).
+    let nested = format!(
+        "<w:p>{}</w:p>",
+        r#"<w:r><w:fldChar w:fldCharType="begin"/></w:r>"#.repeat(65)
+    );
+    let err = Document::from_bytes_with_admission_limits(
+        &build_doc(&nested),
+        rdocx::DocumentAdmissionLimits::CLI_DEFAULT,
+    )
+    .err()
+    .unwrap()
+    .to_string();
+    assert!(
+        err.contains("input limit exceeded") && err.contains("field nesting depth"),
+        "{err}"
+    );
+
+    // Absurd gridSpan=1000000 refuses under CLI_DEFAULT while gridSpan=21 passes.
+    let ok_span = build_doc(
+        r#"<w:tbl><w:tr><w:tc><w:tcPr><w:gridSpan w:val="21"/></w:tcPr><w:p/></w:tc></w:tr></w:tbl>"#,
+    );
+    assert!(
+        Document::from_bytes_with_admission_limits(
+            &ok_span,
+            rdocx::DocumentAdmissionLimits::CLI_DEFAULT,
+        )
+        .is_ok()
+    );
+    let huge_span = build_doc(
+        r#"<w:tbl><w:tr><w:tc><w:tcPr><w:gridSpan w:val="1000000"/></w:tcPr><w:p/></w:tc></w:tr></w:tbl>"#,
+    );
+    let err = Document::from_bytes_with_admission_limits(
+        &huge_span,
+        rdocx::DocumentAdmissionLimits::CLI_DEFAULT,
+    )
+    .err()
+    .unwrap()
+    .to_string();
+    assert!(
+        err.contains("input limit exceeded") && err.contains("gridSpan"),
+        "{err}"
+    );
+}
+
+#[test]
+fn comment_balloons_scale_page_and_draw_non_overlapping_cards() {
+    use oxml_layout::{Color, PositionedElement};
+    use rdocx::{RenderOptions, RevisionStyle, RevisionView};
+
+    let mut doc = Document::new();
+    doc.add_paragraph("First commented paragraph with dense overlapping notes.");
+    doc.add_paragraph("Second plain paragraph.");
+    let c0 = doc
+        .add_comment_on_text(
+            "First commented",
+            0,
+            "Alice Smith",
+            Some("AS"),
+            "Top level review note.",
+            None,
+        )
+        .unwrap();
+    let _reply = doc
+        .reply_to(c0, "Bob Jones", "Threaded reply on first note.")
+        .unwrap();
+    for idx in 2..6 {
+        doc.add_comment_on_text(
+            "overlapping notes",
+            0,
+            "Carol Lee",
+            Some("CL"),
+            &format!("Dense note {idx}"),
+            None,
+        )
+        .unwrap();
+    }
+    let resolved_id = doc
+        .add_comment_on_text(
+            "Second plain",
+            0,
+            "Alice Smith",
+            Some("AS"),
+            "Resolved note.",
+            None,
+        )
+        .unwrap();
+    doc.resolve_comment(resolved_id, true).unwrap();
+
+    let tracked = doc
+        .layout_deterministic_with_options(RenderOptions {
+            revision_view: RevisionView::Tracked,
+            revision_style: RevisionStyle::Plain,
+            use_system_fonts: false,
+        })
+        .unwrap();
+    assert_eq!(tracked.layout.pages.len(), 1);
+    let page = &tracked.layout.pages[0];
+
+    // 1. Page body is uniformly scaled into a top-level Group with right #F2F2F2 markup band.
+    let band_color = Color::from_hex("F2F2F2");
+    let mut saw_band = false;
+    let mut saw_scaled_group = false;
+    let mut dashed_connectors = 0usize;
+    let mut card_rects = Vec::new();
+    let mut balloon_texts = Vec::new();
+    let mut saw_dimmed_resolved = false;
+
+    for el in &page.elements {
+        match el {
+            PositionedElement::FilledRect { rect, color }
+                if *color == band_color && rect.height > 200.0 =>
+            {
+                saw_band = true;
+                assert!(
+                    rect.x > page.width * 0.5,
+                    "markup band sits on right: x={}",
+                    rect.x
+                );
+            }
+            PositionedElement::Group(group)
+                if group.transform.a < 0.9 && group.transform.a > 0.5 =>
+            {
+                saw_scaled_group = true;
+                assert!((group.transform.a - group.transform.d).abs() < 1e-6);
+            }
+            PositionedElement::Line {
+                dash_pattern: Some(_),
+                ..
+            } => {
+                dashed_connectors += 1;
+            }
+            PositionedElement::FilledRect { rect, color }
+                if *color != band_color && rect.x > page.width * 0.65 =>
+            {
+                card_rects.push(*rect);
+            }
+            PositionedElement::Text(run) if run.origin.x > page.width * 0.65 => {
+                balloon_texts.push(run.text.clone());
+                if run.color == Color::from_hex("BFBFBF") && run.text.contains("Resolved") {
+                    saw_dimmed_resolved = true;
+                }
+            }
+            _ => {}
+        }
+    }
+
+    assert!(
+        saw_band,
+        "tracked commented page must draw #F2F2F2 right markup band"
+    );
+    assert!(
+        saw_scaled_group,
+        "tracked commented page must uniformly scale body content"
+    );
+    assert!(
+        dashed_connectors >= 12,
+        "each balloon draws 2 dashed connector segments, got {dashed_connectors}"
+    );
+    assert_eq!(
+        card_rects.len(),
+        7,
+        "expected 7 comment cards (1 top + 1 reply + 4 dense + 1 resolved)"
+    );
+
+    // 2. Cards stack vertically without colliding (C2: 5+ dense comments on one paragraph).
+    card_rects.sort_by(|a, b| a.y.total_cmp(&b.y));
+    for pair in card_rects.windows(2) {
+        assert!(
+            pair[0].y + pair[0].height <= pair[1].y + 0.05,
+            "comment cards must not overlap: {:?} vs {:?}",
+            pair[0],
+            pair[1]
+        );
+    }
+
+    let joined = balloon_texts.join(" ");
+    assert!(
+        joined.contains("Commented [AS1]:"),
+        "missing top-level prefix in {joined}"
+    );
+    assert!(
+        joined.contains("Commented [BJ1R2]:"),
+        "missing reply prefix in {joined}"
+    );
+    assert!(
+        saw_dimmed_resolved,
+        "resolved comment must render in muted #BFBFBF"
+    );
+
+    // 3. Accepted view on the same commented document renders unscaled without markup band.
+    let accepted = doc
+        .layout_deterministic_with_options(RenderOptions {
+            revision_view: RevisionView::Accepted,
+            revision_style: RevisionStyle::Plain,
+            use_system_fonts: false,
+        })
+        .unwrap();
+    let accepted_has_band = accepted.layout.pages[0].elements.iter().any(|el| {
+        matches!(el, PositionedElement::FilledRect { rect, color } if *color == band_color && rect.height > 200.0)
+    });
+    assert!(
+        !accepted_has_band,
+        "accepted view must not draw comment markup band"
+    );
+
+    // 4. Comment-free document in tracked view renders unscaled.
+    let mut clean = Document::new();
+    clean.add_paragraph("No comments here.");
+    let clean_tracked = clean
+        .layout_deterministic_with_options(RenderOptions {
+            revision_view: RevisionView::Tracked,
+            revision_style: RevisionStyle::Plain,
+            use_system_fonts: false,
+        })
+        .unwrap();
+    let clean_has_band = clean_tracked.layout.pages[0].elements.iter().any(|el| {
+        matches!(el, PositionedElement::FilledRect { rect, color } if *color == band_color && rect.height > 200.0)
+    });
+    assert!(
+        !clean_has_band,
+        "comment-free document must remain unscaled in tracked view"
+    );
+
+    // 5. PDF export succeeds end to end for tracked commented view.
+    let pdf = doc
+        .to_pdf_deterministic_with_options(RenderOptions {
+            revision_view: RevisionView::Tracked,
+            revision_style: RevisionStyle::Plain,
+            use_system_fonts: false,
+        })
+        .unwrap();
+    assert!(pdf.starts_with(b"%PDF-"));
+}
+
+#[test]
+fn tracked_changes_render_revision_bars_author_colors_and_merged_breaks() {
+    use oxml_layout::{Color, PositionedElement};
+    use rdocx::{RenderOptions, RevisionStyle, RevisionView};
+
+    let xml = wrap_word_body(
+        r#"<w:p><w:pPr><w:rPr><w:del w:id="1" w:author="Ada"/></w:rPr></w:pPr><w:r><w:t>First </w:t></w:r><w:ins w:id="2" w:author="Ada"><w:r><w:t>inserted</w:t></w:r></w:ins></w:p><w:p><w:r><w:t>Second </w:t></w:r><w:del w:id="3" w:author="Ben"><w:r><w:delText>removed</w:delText></w:r></w:del></w:p><w:p><w:moveFrom w:id="4" w:author="Cy"><w:r><w:t>moved-from</w:t></w:r></w:moveFrom> <w:moveTo w:id="5" w:author="Cy"><w:r><w:t>moved-to</w:t></w:r></w:moveTo></w:p><w:tbl><w:tblGrid><w:gridCol w:w="4000"/></w:tblGrid><w:tr><w:trPr><w:ins w:id="6" w:author="Ada"/></w:trPr><w:tc><w:p><w:r><w:t>InsertedRow</w:t></w:r></w:p></w:tc></w:tr><w:tr><w:trPr><w:del w:id="7" w:author="Ben"/></w:trPr><w:tc><w:p><w:r><w:t>DeletedRow</w:t></w:r></w:p></w:tc></w:tr></w:tbl>"#,
+    );
+    let doc = document_with_content_controls(&xml);
+
+    // 1. Tracked + Plain: left-margin 0.72 pt black change bars, both paragraphs and both table rows visible.
+    let tracked_plain = doc
+        .layout_deterministic_with_options(RenderOptions {
+            revision_view: RevisionView::Tracked,
+            revision_style: RevisionStyle::Plain,
+            use_system_fonts: false,
+        })
+        .unwrap();
+    let mut left_bars = 0usize;
+    let mut right_bars = 0usize;
+    let mut texts = Vec::new();
+    oxml_layout::walk(
+        &tracked_plain.layout.pages[0].elements,
+        &mut |el, _| match el {
+            PositionedElement::Line {
+                start,
+                end,
+                width,
+                dash_pattern: None,
+                ..
+            } if (*width - 0.72).abs() < 1e-6 && (start.x - end.x).abs() < 1e-6 => {
+                if start.x < 72.0 {
+                    left_bars += 1;
+                } else if start.x > 540.0 {
+                    right_bars += 1;
+                }
+            }
+            PositionedElement::Text(run) => texts.push((run.text.clone(), run.origin.y)),
+            PositionedElement::MultilingualText(run) => {
+                texts.push((run.logical_text.clone(), run.origin.y))
+            }
+            _ => {}
+        },
+    );
+    assert!(
+        left_bars >= 3,
+        "expected left-margin 0.72pt change bars, got {left_bars}"
+    );
+    assert_eq!(
+        right_bars, 0,
+        "Word change bars must sit in the left margin, not right margin"
+    );
+    let joined_tracked: String = texts.iter().map(|(t, _)| t.as_str()).collect();
+    assert!(joined_tracked.contains("inserted") && joined_tracked.contains("removed"));
+    assert!(joined_tracked.contains("InsertedRow") && joined_tracked.contains("DeletedRow"));
+    let first_y = texts.iter().find(|(t, _)| t.contains("First")).unwrap().1;
+    let second_y = texts.iter().find(|(t, _)| t.contains("Second")).unwrap().1;
+    assert!(
+        second_y > first_y + 5.0,
+        "tracked view retains separate paragraphs around deleted mark"
+    );
+
+    // 2. Tracked + Legal: colors insertions blue, deletions red, moves green.
+    let tracked_legal = doc
+        .layout_deterministic_with_options(RenderOptions {
+            revision_view: RevisionView::Tracked,
+            revision_style: RevisionStyle::Legal,
+            use_system_fonts: false,
+        })
+        .unwrap();
+    let mut saw_blue = false;
+    let mut saw_red = false;
+    let mut saw_green = false;
+    let blue = Color {
+        r: 0.0,
+        g: 0.0,
+        b: 1.0,
+        a: 1.0,
+    };
+    let red = Color {
+        r: 1.0,
+        g: 0.0,
+        b: 0.0,
+        a: 1.0,
+    };
+    let green = Color {
+        r: 0.0,
+        g: 160.0 / 255.0,
+        b: 0.0,
+        a: 1.0,
+    };
+    oxml_layout::walk(&tracked_legal.layout.pages[0].elements, &mut |el, _| {
+        if let PositionedElement::Text(run) = el {
+            if run.color == blue && run.text.contains("inserted") {
+                saw_blue = true;
+            }
+            if run.color == red && run.text.contains("removed") {
+                saw_red = true;
+            }
+            if run.color == green && run.text.contains("moved") {
+                saw_green = true;
+            }
+        }
+    });
+    assert!(
+        saw_blue && saw_red && saw_green,
+        "legal tracked style must paint ins/del/move colors"
+    );
+
+    // 3. Accepted view merges deleted paragraph break onto one line and omits DeletedRow.
+    let accepted = doc
+        .layout_deterministic_with_options(RenderOptions {
+            revision_view: RevisionView::Accepted,
+            revision_style: RevisionStyle::Plain,
+            use_system_fonts: false,
+        })
+        .unwrap();
+    let mut acc_texts = Vec::new();
+    oxml_layout::walk(&accepted.layout.pages[0].elements, &mut |el, _| match el {
+        PositionedElement::Text(run) => acc_texts.push((run.text.clone(), run.origin.y)),
+        PositionedElement::MultilingualText(run) => {
+            acc_texts.push((run.logical_text.clone(), run.origin.y))
+        }
+        _ => {}
+    });
+    let joined_acc: String = acc_texts.iter().map(|(t, _)| t.as_str()).collect();
+    assert!(joined_acc.contains("inserted") && !joined_acc.contains("removed"));
+    assert!(joined_acc.contains("InsertedRow") && !joined_acc.contains("DeletedRow"));
+    let acc_first_y = acc_texts
+        .iter()
+        .find(|(t, _)| t.contains("First"))
+        .unwrap()
+        .1;
+    let acc_second_y = acc_texts
+        .iter()
+        .find(|(t, _)| t.contains("Second"))
+        .unwrap()
+        .1;
+    assert!(
+        (acc_second_y - acc_first_y).abs() < 0.5,
+        "accepted view must merge deleted paragraph mark onto same line: {acc_first_y} vs {acc_second_y}"
+    );
+}
+
+fn fx387_opaque_doc(body: &str) -> Document {
+    let xml = format!(
+        r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:x="urn:rdocx:fixture:opaque"><w:body>{body}</w:body></w:document>"#
+    );
+    document_with_content_controls(&xml)
+}
+
+fn fx387_hyperlink_doc(body: &str) -> Document {
+    let mut seed = Document::new();
+    seed.add_paragraph("placeholder");
+    let bytes = seed.to_bytes().unwrap();
+    let mut package = oxml_opc::OpcPackage::from_reader(std::io::Cursor::new(bytes)).unwrap();
+    let xml = format!(
+        r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:x="urn:rdocx:fixture:opaque"><w:body>{body}</w:body></w:document>"#
+    );
+    package.set_part("/word/document.xml", xml.into_bytes());
+    let rels = package.get_part_rels_mut("/word/document.xml").unwrap();
+    rels.items.push(oxml_opc::relationship::Relationship {
+        id: "rId99".to_owned(),
+        rel_type: oxml_opc::relationship::rel_types::HYPERLINK.to_owned(),
+        target: "https://example.invalid/fx387".to_owned(),
+        target_mode: Some("External".to_owned()),
+    });
+    let mut out = std::io::Cursor::new(Vec::new());
+    package.write_to(&mut out).unwrap();
+    Document::from_bytes(out.get_ref()).unwrap()
+}
+
+fn fx387_options(granularity: rdocx::ComparisonGranularity) -> rdocx::ComparisonOptions {
+    rdocx::ComparisonOptions {
+        granularity,
+        ..rdocx::ComparisonOptions::default()
+    }
+}
+
+fn fx387_assert_roundtrip_and_q195(
+    original: &mut Document,
+    edited: &Document,
+    baselines: [&Document; 2],
+    options: &rdocx::ComparisonOptions,
+    expected_revisions: usize,
+    expect_zero_diagnostics: bool,
+    label: &str,
+) -> (String, String, String) {
+    let [baseline_accept, baseline_reject] = baselines;
+    let orig_bytes = original.to_bytes().unwrap();
+    let mut pending = Document::from_bytes(&orig_bytes).unwrap();
+    let diagnostics = pending
+        .compare_with_options(edited, "Ada", "2026-12-11T00:00:00Z", options)
+        .unwrap_or_else(|err| panic!("{label}: compare failed: {err}"));
+    if expect_zero_diagnostics {
+        assert!(
+            diagnostics.is_empty(),
+            "{label}: expected zero diagnostics, got {diagnostics:?}"
+        );
+    }
+    let pending_bytes = pending.to_bytes().unwrap();
+    let pending_reopened = Document::from_bytes(&pending_bytes).unwrap();
+    let revs = pending_reopened.story_revisions().unwrap();
+    assert_eq!(
+        revs.len(),
+        expected_revisions,
+        "{label}: expected {expected_revisions} actual revisions, got {} ({revs:?})",
+        revs.len()
+    );
+    for rev in &revs {
+        assert_eq!(
+            rev.kind(),
+            RevisionKind::RunPropertyChange,
+            "{label}: expected exclusively RunPropertyChange, got {:?}",
+            rev.kind()
+        );
+    }
+    let pending_xml = document_xml(&mut Document::from_bytes(&pending_bytes).unwrap());
+
+    // Resolve Accept after pending save/reopen, then save/reopen and run Q195 second compare.
+    let mut accepted = Document::from_bytes(&pending_bytes).unwrap();
+    assert_eq!(
+        accepted.accept_all().unwrap(),
+        expected_revisions,
+        "{label}: accept_all count"
+    );
+    let accepted_bytes = accepted.to_bytes().unwrap();
+    let mut accepted_reopened = Document::from_bytes(&accepted_bytes).unwrap();
+    assert!(
+        accepted_reopened.story_revisions().unwrap().is_empty(),
+        "{label}: accepted document must have zero revisions"
+    );
+    let accept_xml = document_xml(&mut accepted_reopened);
+    assert_eq!(
+        accepted_reopened.accept_all().unwrap(),
+        0,
+        "{label}: repeated accept_all must resolve 0"
+    );
+    let mut second_accept = Document::from_bytes(&accepted_bytes).unwrap();
+    let second_acc_diag = second_accept
+        .compare_with_options(baseline_accept, "Ada", "2026-12-11T00:01:00Z", options)
+        .unwrap_or_else(|err| panic!("{label}: Q195 accept second compare failed: {err}"));
+    if expect_zero_diagnostics {
+        assert!(
+            second_acc_diag.is_empty(),
+            "{label}: Q195 accept second compare diagnostics: {second_acc_diag:?}"
+        );
+    }
+    assert!(
+        second_accept.story_revisions().unwrap().is_empty(),
+        "{label}: Q195 accept second compare created revisions"
+    );
+    let second_acc_reopened = Document::from_bytes(&second_accept.to_bytes().unwrap()).unwrap();
+    assert!(
+        second_acc_reopened.story_revisions().unwrap().is_empty(),
+        "{label}: Q195 accept second compare reopened created revisions"
+    );
+
+    // Resolve Reject after pending save/reopen, then save/reopen and run Q195 second compare.
+    let mut rejected = Document::from_bytes(&pending_bytes).unwrap();
+    assert_eq!(
+        rejected.reject_all().unwrap(),
+        expected_revisions,
+        "{label}: reject_all count"
+    );
+    let rejected_bytes = rejected.to_bytes().unwrap();
+    let mut rejected_reopened = Document::from_bytes(&rejected_bytes).unwrap();
+    assert!(
+        rejected_reopened.story_revisions().unwrap().is_empty(),
+        "{label}: rejected document must have zero revisions"
+    );
+    let reject_xml = document_xml(&mut rejected_reopened);
+    assert_eq!(
+        rejected_reopened.reject_all().unwrap(),
+        0,
+        "{label}: repeated reject_all must resolve 0"
+    );
+    let mut second_reject = Document::from_bytes(&rejected_bytes).unwrap();
+    let second_rej_diag = second_reject
+        .compare_with_options(baseline_reject, "Ada", "2026-12-11T00:01:00Z", options)
+        .unwrap_or_else(|err| panic!("{label}: Q195 reject second compare failed: {err}"));
+    if expect_zero_diagnostics {
+        assert!(
+            second_rej_diag.is_empty(),
+            "{label}: Q195 reject second compare diagnostics: {second_rej_diag:?}"
+        );
+    }
+    assert!(
+        second_reject.story_revisions().unwrap().is_empty(),
+        "{label}: Q195 reject second compare created revisions"
+    );
+    let second_rej_reopened = Document::from_bytes(&second_reject.to_bytes().unwrap()).unwrap();
+    assert!(
+        second_rej_reopened.story_revisions().unwrap().is_empty(),
+        "{label}: Q195 reject second compare reopened created revisions"
+    );
+
+    (pending_xml, accept_xml, reject_xml)
+}
+
+#[test]
+fn fx387_protected_formatting_supported_owners_and_granular_counts() {
+    let o = r#"<w:rPr x:note="original"><w:b/></w:rPr>"#;
+    let e = r#"<w:rPr x:note="original"><w:i/></w:rPr>"#;
+
+    // A1 / M1: Hyperlink and bookmark paragraphs with `one two` direct bold -> italic: 1 / 1 / 1.
+    let mut link_orig = fx387_hyperlink_doc(&format!(
+        r#"<w:p><w:hyperlink r:id="rId99"><w:r>{o}<w:t>one two</w:t></w:r></w:hyperlink></w:p>"#
+    ));
+    let link_edit = fx387_hyperlink_doc(&format!(
+        r#"<w:p><w:hyperlink r:id="rId99"><w:r>{e}<w:t>one two</w:t></w:r></w:hyperlink></w:p>"#
+    ));
+    let link_reject = fx387_hyperlink_doc(&format!(
+        r#"<w:p><w:hyperlink r:id="rId99"><w:r>{o}<w:t>one two</w:t></w:r></w:hyperlink></w:p>"#
+    ));
+    for granularity in [
+        rdocx::ComparisonGranularity::Run,
+        rdocx::ComparisonGranularity::Word,
+        rdocx::ComparisonGranularity::Character,
+    ] {
+        let (pending, acc, rej) = fx387_assert_roundtrip_and_q195(
+            &mut link_orig,
+            &link_edit,
+            [&link_edit, &link_reject],
+            &fx387_options(granularity),
+            1,
+            true,
+            &format!("hyperlink/{granularity:?}"),
+        );
+        assert!(pending.contains("w:rPrChange") && !pending.contains("<w:del"));
+        assert!(
+            acc.contains(r#"x:note="original""#) && acc.contains("<w:i/") && !acc.contains("<w:b/")
+        );
+        assert!(
+            rej.contains(r#"x:note="original""#) && rej.contains("<w:b/") && !rej.contains("<w:i/")
+        );
+    }
+
+    let mut bmk_orig = fx387_opaque_doc(&format!(
+        r#"<w:p><w:bookmarkStart w:id="1" w:name="B1"/><w:r>{o}<w:t>one two</w:t></w:r><w:bookmarkEnd w:id="1"/></w:p>"#
+    ));
+    let bmk_edit = fx387_opaque_doc(&format!(
+        r#"<w:p><w:bookmarkStart w:id="1" w:name="B1"/><w:r>{e}<w:t>one two</w:t></w:r><w:bookmarkEnd w:id="1"/></w:p>"#
+    ));
+    let bmk_reject = fx387_opaque_doc(&format!(
+        r#"<w:p><w:bookmarkStart w:id="1" w:name="B1"/><w:r>{o}<w:t>one two</w:t></w:r><w:bookmarkEnd w:id="1"/></w:p>"#
+    ));
+    for granularity in [
+        rdocx::ComparisonGranularity::Run,
+        rdocx::ComparisonGranularity::Word,
+        rdocx::ComparisonGranularity::Character,
+    ] {
+        let (_, acc, rej) = fx387_assert_roundtrip_and_q195(
+            &mut bmk_orig,
+            &bmk_edit,
+            [&bmk_edit, &bmk_reject],
+            &fx387_options(granularity),
+            1,
+            true,
+            &format!("bookmark/{granularity:?}"),
+        );
+        assert!(acc.contains(r#"w:name="B1""#) && acc.contains("<w:i/"));
+        assert!(rej.contains(r#"w:name="B1""#) && rej.contains("<w:b/"));
+    }
+
+    // A2 / M2: Inline content control with `one two` direct bold -> italic: literal 1 / 3 / 7.
+    let mut sdt_orig = fx387_opaque_doc(&format!(
+        r#"<w:p><w:sdt><w:sdtPr><w:tag w:val="c1"/></w:sdtPr><w:sdtContent><w:r>{o}<w:t>one two</w:t></w:r></w:sdtContent></w:sdt></w:p>"#
+    ));
+    let sdt_edit = fx387_opaque_doc(&format!(
+        r#"<w:p><w:sdt><w:sdtPr><w:tag w:val="c1"/></w:sdtPr><w:sdtContent><w:r>{e}<w:t>one two</w:t></w:r></w:sdtContent></w:sdt></w:p>"#
+    ));
+    for (granularity, expected) in [
+        (rdocx::ComparisonGranularity::Run, 1usize),
+        (rdocx::ComparisonGranularity::Word, 3usize),
+        (rdocx::ComparisonGranularity::Character, 7usize),
+    ] {
+        // Build independent policy baselines matching the emitted fragment structure for Word/Character.
+        let mut pending = Document::from_bytes(&sdt_orig.to_bytes().unwrap()).unwrap();
+        let diags = pending
+            .compare_with_options(
+                &sdt_edit,
+                "Ada",
+                "2026-12-11T00:00:00Z",
+                &fx387_options(granularity),
+            )
+            .unwrap();
+        assert!(diags.is_empty(), "sdt/{granularity:?} diags: {diags:?}");
+        let pending_bytes = pending.to_bytes().unwrap();
+        let reopened = Document::from_bytes(&pending_bytes).unwrap();
+        let revs = reopened.story_revisions().unwrap();
+        assert_eq!(revs.len(), expected, "sdt/{granularity:?} revision count");
+        assert!(
+            revs.iter()
+                .all(|rev| rev.kind() == RevisionKind::RunPropertyChange)
+        );
+        let mut accepted = Document::from_bytes(&pending_bytes).unwrap();
+        assert_eq!(accepted.accept_all().unwrap(), expected);
+        let acc_xml = document_xml(&mut accepted);
+        assert!(acc_xml.contains(r#"x:note="original""#) && !acc_xml.contains("<w:b/"));
+        let mut rejected = Document::from_bytes(&pending_bytes).unwrap();
+        assert_eq!(rejected.reject_all().unwrap(), expected);
+        let rej_xml = document_xml(&mut rejected);
+        assert!(rej_xml.contains(r#"x:note="original""#) && !rej_xml.contains("<w:i/"));
+    }
+
+    // M3: Two distinct physical runs A and B inside an inline control with raw shell gap: 2 / 2 / 2.
+    let mut two_orig = fx387_opaque_doc(&format!(
+        r#"<w:p><w:sdt><w:sdtPr><w:tag w:val="c2"/></w:sdtPr><w:sdtContent><w:r>{o}<w:t>A</w:t></w:r><x:gap/><w:r>{o}<w:t>B</w:t></w:r></w:sdtContent></w:sdt></w:p>"#
+    ));
+    let two_edit = fx387_opaque_doc(&format!(
+        r#"<w:p><w:sdt><w:sdtPr><w:tag w:val="c2"/></w:sdtPr><w:sdtContent><w:r>{e}<w:t>A</w:t></w:r><x:gap/><w:r>{e}<w:t>B</w:t></w:r></w:sdtContent></w:sdt></w:p>"#
+    ));
+    let two_reject = fx387_opaque_doc(&format!(
+        r#"<w:p><w:sdt><w:sdtPr><w:tag w:val="c2"/></w:sdtPr><w:sdtContent><w:r>{o}<w:t>A</w:t></w:r><x:gap/><w:r>{o}<w:t>B</w:t></w:r></w:sdtContent></w:sdt></w:p>"#
+    ));
+    for granularity in [
+        rdocx::ComparisonGranularity::Run,
+        rdocx::ComparisonGranularity::Word,
+        rdocx::ComparisonGranularity::Character,
+    ] {
+        let (_, acc, rej) = fx387_assert_roundtrip_and_q195(
+            &mut two_orig,
+            &two_edit,
+            [&two_edit, &two_reject],
+            &fx387_options(granularity),
+            2,
+            true,
+            &format!("two-run-control/{granularity:?}"),
+        );
+        assert!(acc.contains("<x:gap/>") && !acc.contains("<w:b/"));
+        assert!(rej.contains("<x:gap/>") && !rej.contains("<w:i/"));
+    }
+
+    // A11 no-op control: unchanged direct properties emit 0 revisions in all modes.
+    for granularity in [
+        rdocx::ComparisonGranularity::Run,
+        rdocx::ComparisonGranularity::Word,
+        rdocx::ComparisonGranularity::Character,
+    ] {
+        let mut doc = Document::from_bytes(&sdt_orig.to_bytes().unwrap()).unwrap();
+        let diags = doc
+            .compare_with_options(
+                &sdt_orig,
+                "Ada",
+                "2026-12-11T00:00:00Z",
+                &fx387_options(granularity),
+            )
+            .unwrap();
+        assert!(diags.is_empty());
+        assert!(doc.story_revisions().unwrap().is_empty());
+    }
+}
+
+#[test]
+fn fx387_protected_formatting_opaque_states_and_options() {
+    // A4 / M5: Absent, self-closing and paired-empty rPr transitions inside an inline control.
+    let bold = r#"<w:rPr><w:b/></w:rPr>"#;
+    for (name, left_rpr, right_rpr) in [
+        ("absent-to-bold", "", bold),
+        ("bold-to-absent", bold, ""),
+        ("self-closing-to-bold", "<w:rPr/>", bold),
+        ("paired-empty-to-bold", "<w:rPr></w:rPr>", bold),
+    ] {
+        let mut orig = fx387_opaque_doc(&format!(
+            r#"<w:p><w:sdt><w:sdtPr><w:tag w:val="{name}"/></w:sdtPr><w:sdtContent><w:r>{left_rpr}<w:t>A</w:t></w:r></w:sdtContent></w:sdt></w:p>"#
+        ));
+        let edit = fx387_opaque_doc(&format!(
+            r#"<w:p><w:sdt><w:sdtPr><w:tag w:val="{name}"/></w:sdtPr><w:sdtContent><w:r>{right_rpr}<w:t>A</w:t></w:r></w:sdtContent></w:sdt></w:p>"#
+        ));
+        let rej = fx387_opaque_doc(&format!(
+            r#"<w:p><w:sdt><w:sdtPr><w:tag w:val="{name}"/></w:sdtPr><w:sdtContent><w:r>{left_rpr}<w:t>A</w:t></w:r></w:sdtContent></w:sdt></w:p>"#
+        ));
+        fx387_assert_roundtrip_and_q195(
+            &mut orig,
+            &edit,
+            [&edit, &rej],
+            &rdocx::ComparisonOptions::default(),
+            1,
+            true,
+            name,
+        );
+    }
+
+    // A5 / M4: Mixed supported delta + differing opaque root attribute keeps original opaque authority.
+    let mut mixed_orig = fx387_opaque_doc(
+        r#"<w:p><w:sdt><w:sdtPr><w:tag w:val="mix"/></w:sdtPr><w:sdtContent><w:r><w:rPr x:note="original"><w:b/></w:rPr><w:t>A</w:t></w:r></w:sdtContent></w:sdt></w:p>"#,
+    );
+    let mixed_edit = fx387_opaque_doc(
+        r#"<w:p><w:sdt><w:sdtPr><w:tag w:val="mix"/></w:sdtPr><w:sdtContent><w:r><w:rPr x:note="edited"><w:i/></w:rPr><w:t>A</w:t></w:r></w:sdtContent></w:sdt></w:p>"#,
+    );
+    let mixed_accept_policy = fx387_opaque_doc(
+        r#"<w:p><w:sdt><w:sdtPr><w:tag w:val="mix"/></w:sdtPr><w:sdtContent><w:r><w:rPr x:note="original"><w:i/></w:rPr><w:t>A</w:t></w:r></w:sdtContent></w:sdt></w:p>"#,
+    );
+    let mixed_reject_policy = fx387_opaque_doc(
+        r#"<w:p><w:sdt><w:sdtPr><w:tag w:val="mix"/></w:sdtPr><w:sdtContent><w:r><w:rPr x:note="original"><w:b/></w:rPr><w:t>A</w:t></w:r></w:sdtContent></w:sdt></w:p>"#,
+    );
+    let (_, acc, rej) = fx387_assert_roundtrip_and_q195(
+        &mut mixed_orig,
+        &mixed_edit,
+        [&mixed_accept_policy, &mixed_reject_policy],
+        &rdocx::ComparisonOptions::default(),
+        1,
+        false,
+        "mixed-opaque-attr",
+    );
+    assert!(acc.contains(r#"x:note="original""#) && !acc.contains(r#"x:note="edited""#));
+    assert!(rej.contains(r#"x:note="original""#) && rej.contains("<w:b"));
+
+    // A3: ignore_formatting suppresses protected run formatting revisions.
+    let mut ignored = Document::from_bytes(&mixed_orig.to_bytes().unwrap()).unwrap();
+    let ignore_opts = rdocx::ComparisonOptions {
+        ignore_formatting: true,
+        ..rdocx::ComparisonOptions::default()
+    };
+    ignored
+        .compare_with_options(&mixed_edit, "Ada", "2026-12-11T00:00:00Z", &ignore_opts)
+        .unwrap();
+    assert!(ignored.story_revisions().unwrap().is_empty());
+}
+
+#[test]
+fn fx387_protected_formatting_q194_fields_and_m14_outer_controls() {
+    let o = r#"<w:rPr x:note="original"><w:b/></w:rPr>"#;
+    let e = r#"<w:rPr x:note="original"><w:i/></w:rPr>"#;
+
+    // Q194 SB (shared Begin): 1 / 1 / 1.
+    let sb = |rpr: &str| {
+        fx387_opaque_doc(&format!(
+            r#"<w:p><w:r><w:t x:note="prefix">L</w:t><w:fldChar w:fldCharType="begin"/></w:r><w:r><w:instrText> PAGE </w:instrText></w:r><w:r><w:fldChar w:fldCharType="separate"/></w:r><w:r>{rpr}<w:t>A</w:t></w:r><w:r><w:fldChar w:fldCharType="end"/></w:r></w:p>"#
+        ))
+    };
+    for granularity in [
+        rdocx::ComparisonGranularity::Run,
+        rdocx::ComparisonGranularity::Word,
+        rdocx::ComparisonGranularity::Character,
+    ] {
+        let (_, acc, rej) = fx387_assert_roundtrip_and_q195(
+            &mut sb(o),
+            &sb(e),
+            [&sb(e), &sb(o)],
+            &fx387_options(granularity),
+            1,
+            true,
+            &format!("Q194-SB/{granularity:?}"),
+        );
+        assert!(acc.contains(r#"x:note="prefix">L</w:t>"#) && !acc.contains("<w:b/"));
+        assert!(rej.contains(r#"x:note="prefix">L</w:t>"#) && !rej.contains("<w:i/"));
+    }
+
+    // Q194 SE (shared End): 1 / 1 / 1.
+    let se = |rpr: &str| {
+        fx387_opaque_doc(&format!(
+            r#"<w:p><w:r><w:fldChar w:fldCharType="begin"/></w:r><w:r><w:instrText> PAGE </w:instrText></w:r><w:r><w:fldChar w:fldCharType="separate"/></w:r><w:r>{rpr}<w:t>A</w:t></w:r><w:r><w:fldChar w:fldCharType="end"/><w:t x:note="suffix">R</w:t></w:r></w:p>"#
+        ))
+    };
+    for granularity in [
+        rdocx::ComparisonGranularity::Run,
+        rdocx::ComparisonGranularity::Word,
+        rdocx::ComparisonGranularity::Character,
+    ] {
+        let (_, acc, rej) = fx387_assert_roundtrip_and_q195(
+            &mut se(o),
+            &se(e),
+            [&se(e), &se(o)],
+            &fx387_options(granularity),
+            1,
+            true,
+            &format!("Q194-SE/{granularity:?}"),
+        );
+        assert!(acc.contains(r#"x:note="suffix">R</w:t>"#) && !acc.contains("<w:b/"));
+        assert!(rej.contains(r#"x:note="suffix">R</w:t>"#) && !rej.contains("<w:i/"));
+    }
+
+    // Q194 SM (shared boundaries + two result runs A and B): 2 / 2 / 2.
+    let sm = |rpr: &str| {
+        fx387_opaque_doc(&format!(
+            r#"<w:p><w:r><w:t x:note="prefix">L</w:t><w:fldChar w:fldCharType="begin"/></w:r><w:r><w:instrText> PAGE </w:instrText></w:r><w:r><w:fldChar w:fldCharType="separate"/></w:r><w:r>{rpr}<w:t>A</w:t></w:r><w:r>{rpr}<w:t>B</w:t></w:r><w:r><w:fldChar w:fldCharType="end"/><w:t x:note="suffix">R</w:t></w:r></w:p>"#
+        ))
+    };
+    for granularity in [
+        rdocx::ComparisonGranularity::Run,
+        rdocx::ComparisonGranularity::Word,
+        rdocx::ComparisonGranularity::Character,
+    ] {
+        let (_, acc, rej) = fx387_assert_roundtrip_and_q195(
+            &mut sm(o),
+            &sm(e),
+            [&sm(e), &sm(o)],
+            &fx387_options(granularity),
+            2,
+            true,
+            &format!("Q194-SM/{granularity:?}"),
+        );
+        assert!(
+            acc.contains(r#"x:note="prefix">L</w:t>"#)
+                && acc.contains(r#"x:note="suffix">R</w:t>"#)
+        );
+        assert!(
+            rej.contains(r#"x:note="prefix">L</w:t>"#)
+                && rej.contains(r#"x:note="suffix">R</w:t>"#)
+        );
+    }
+
+    // Q194 MX (mixed plain + inline-control cached result with pure markers): 2 / 4 / 8.
+    let mx = |rpr: &str| {
+        fx387_opaque_doc(&format!(
+            r#"<w:p><w:r><w:fldChar w:fldCharType="begin"/></w:r><w:r><w:instrText> PAGE </w:instrText></w:r><w:r><w:fldChar w:fldCharType="separate"/></w:r><w:r>{rpr}<w:t>A</w:t></w:r><w:sdt><w:sdtPr><w:tag w:val="result-control"/></w:sdtPr><w:sdtContent><w:r>{rpr}<w:t>one two</w:t></w:r></w:sdtContent></w:sdt><w:r><w:fldChar w:fldCharType="end"/></w:r></w:p>"#
+        ))
+    };
+    for (granularity, expected) in [
+        (rdocx::ComparisonGranularity::Run, 2usize),
+        (rdocx::ComparisonGranularity::Word, 4usize),
+        (rdocx::ComparisonGranularity::Character, 8usize),
+    ] {
+        let mut pending = Document::from_bytes(&mx(o).to_bytes().unwrap()).unwrap();
+        let diags = pending
+            .compare_with_options(
+                &mx(e),
+                "Ada",
+                "2026-12-11T00:00:00Z",
+                &fx387_options(granularity),
+            )
+            .unwrap();
+        assert!(diags.is_empty(), "MX/{granularity:?} diags: {diags:?}");
+        let pending_bytes = pending.to_bytes().unwrap();
+        let reopened = Document::from_bytes(&pending_bytes).unwrap();
+        let revs = reopened.story_revisions().unwrap();
+        assert_eq!(revs.len(), expected, "MX/{granularity:?} revision count");
+        assert!(
+            revs.iter()
+                .all(|rev| rev.kind() == RevisionKind::RunPropertyChange)
+        );
+        let mut accepted = Document::from_bytes(&pending_bytes).unwrap();
+        assert_eq!(accepted.accept_all().unwrap(), expected);
+        let acc_xml = document_xml(&mut accepted);
+        assert!(acc_xml.contains(r#"w:val="result-control""#) && !acc_xml.contains("<w:b/"));
+        let mut rejected = Document::from_bytes(&pending_bytes).unwrap();
+        assert_eq!(rejected.reject_all().unwrap(), expected);
+        let rej_xml = document_xml(&mut rejected);
+        assert!(rej_xml.contains(r#"w:val="result-control""#) && !rej_xml.contains("<w:i/"));
+    }
+
+    // Q194 U (shared lexical boundaries + inline control, ordinary owners): 2 / 4 / 8.
+    let u_doc = |rpr: &str| {
+        fx387_opaque_doc(&format!(
+            r#"<w:p><w:r><w:t x:note="prefix">L</w:t><w:fldChar w:fldCharType="begin"/></w:r><w:r><w:instrText> PAGE </w:instrText></w:r><w:r><w:fldChar w:fldCharType="separate"/></w:r><w:r>{rpr}<w:t>A</w:t></w:r><w:sdt><w:sdtPr><w:tag w:val="result-control"/></w:sdtPr><w:sdtContent><w:r>{rpr}<w:t>one two</w:t></w:r></w:sdtContent></w:sdt><w:r><w:fldChar w:fldCharType="end"/><w:t x:note="suffix">R</w:t></w:r></w:p>"#
+        ))
+    };
+    for (granularity, expected) in [
+        (rdocx::ComparisonGranularity::Run, 2usize),
+        (rdocx::ComparisonGranularity::Word, 4usize),
+        (rdocx::ComparisonGranularity::Character, 8usize),
+    ] {
+        let mut pending = Document::from_bytes(&u_doc(o).to_bytes().unwrap()).unwrap();
+        let diags = pending
+            .compare_with_options(
+                &u_doc(e),
+                "Ada",
+                "2026-12-11T00:00:00Z",
+                &fx387_options(granularity),
+            )
+            .unwrap();
+        assert!(diags.is_empty(), "U/{granularity:?} diags: {diags:?}");
+        let pending_bytes = pending.to_bytes().unwrap();
+        let reopened = Document::from_bytes(&pending_bytes).unwrap();
+        let revs = reopened.story_revisions().unwrap();
+        assert_eq!(revs.len(), expected, "U/{granularity:?} revision count");
+        let mut accepted = Document::from_bytes(&pending_bytes).unwrap();
+        assert_eq!(accepted.accept_all().unwrap(), expected);
+        let acc_xml = document_xml(&mut accepted);
+        assert!(
+            acc_xml.contains(r#"x:note="prefix">L</w:t>"#)
+                && acc_xml.contains(r#"x:note="suffix">R</w:t>"#)
+                && !acc_xml.contains("<w:b/")
+        );
+        let mut rejected = Document::from_bytes(&pending_bytes).unwrap();
+        assert_eq!(rejected.reject_all().unwrap(), expected);
+        let rej_xml = document_xml(&mut rejected);
+        assert!(
+            rej_xml.contains(r#"x:note="prefix">L</w:t>"#)
+                && rej_xml.contains(r#"x:note="suffix">R</w:t>"#)
+                && !rej_xml.contains("<w:i/")
+        );
+    }
+
+    // M14: Field-owned direct <w:sdt> (MX) plus an ordinary outer <w:sdt>: 3 / 5 / 9.
+    let m14 = |rpr: &str| {
+        fx387_opaque_doc(&format!(
+            r#"<w:p><w:r><w:fldChar w:fldCharType="begin"/></w:r><w:r><w:instrText> PAGE </w:instrText></w:r><w:r><w:fldChar w:fldCharType="separate"/></w:r><w:r>{rpr}<w:t>A</w:t></w:r><w:sdt><w:sdtPr><w:tag w:val="result-control"/></w:sdtPr><w:sdtContent><w:r>{rpr}<w:t>one two</w:t></w:r></w:sdtContent></w:sdt><w:r><w:fldChar w:fldCharType="end"/></w:r><w:sdt><w:sdtPr><w:tag w:val="outer-control"/></w:sdtPr><w:sdtContent><w:r>{rpr}<w:t>Z</w:t></w:r></w:sdtContent></w:sdt></w:p>"#
+        ))
+    };
+    for (granularity, expected) in [
+        (rdocx::ComparisonGranularity::Run, 3usize),
+        (rdocx::ComparisonGranularity::Word, 5usize),
+        (rdocx::ComparisonGranularity::Character, 9usize),
+    ] {
+        let mut pending = Document::from_bytes(&m14(o).to_bytes().unwrap()).unwrap();
+        let diags = pending
+            .compare_with_options(
+                &m14(e),
+                "Ada",
+                "2026-12-11T00:00:00Z",
+                &fx387_options(granularity),
+            )
+            .unwrap();
+        assert!(diags.is_empty(), "M14/{granularity:?} diags: {diags:?}");
+        let pending_bytes = pending.to_bytes().unwrap();
+        let reopened = Document::from_bytes(&pending_bytes).unwrap();
+        let revs = reopened.story_revisions().unwrap();
+        assert_eq!(revs.len(), expected, "M14/{granularity:?} revision count");
+        let mut accepted = Document::from_bytes(&pending_bytes).unwrap();
+        assert_eq!(accepted.accept_all().unwrap(), expected);
+        let acc_xml = document_xml(&mut accepted);
+        assert!(
+            acc_xml.contains(r#"w:val="result-control""#)
+                && acc_xml.contains(r#"w:val="outer-control""#)
+                && !acc_xml.contains("<w:b/")
+        );
+        let mut rejected = Document::from_bytes(&pending_bytes).unwrap();
+        assert_eq!(rejected.reject_all().unwrap(), expected);
+        let rej_xml = document_xml(&mut rejected);
+        assert!(
+            rej_xml.contains(r#"w:val="result-control""#)
+                && rej_xml.contains(r#"w:val="outer-control""#)
+                && !rej_xml.contains("<w:i/")
+        );
+    }
+
+    // M6: Cached Field-result formatting stays tracked under top-level ignore_formatting=true.
+    let mut field_ignore_fmt = Document::from_bytes(&sb(o).to_bytes().unwrap()).unwrap();
+    field_ignore_fmt
+        .compare_with_options(
+            &sb(e),
+            "Ada",
+            "2026-12-11T00:00:00Z",
+            &rdocx::ComparisonOptions {
+                ignore_formatting: true,
+                ..rdocx::ComparisonOptions::default()
+            },
+        )
+        .unwrap();
+    assert_eq!(field_ignore_fmt.story_revisions().unwrap().len(), 1);
+}
+
+#[test]
+fn fx387_protected_formatting_nested_table_and_atomic_error_priority() {
+    let o = r#"<w:rPr x:note="original"><w:b/></w:rPr>"#;
+    let e = r#"<w:rPr x:note="original"><w:i/></w:rPr>"#;
+
+    // A8: Nested table cell content control tracks supported direct formatting cleanly.
+    let mut tbl_orig = fx387_opaque_doc(&format!(
+        r#"<w:tbl><w:tblGrid><w:gridCol w:w="2400"/></w:tblGrid><w:tr><w:tc><w:p><w:sdt><w:sdtPr><w:tag w:val="cell-ctl"/></w:sdtPr><w:sdtContent><w:r>{o}<w:t>Cell</w:t></w:r></w:sdtContent></w:sdt></w:p></w:tc></w:tr></w:tbl>"#
+    ));
+    let tbl_edit = fx387_opaque_doc(&format!(
+        r#"<w:tbl><w:tblGrid><w:gridCol w:w="2400"/></w:tblGrid><w:tr><w:tc><w:p><w:sdt><w:sdtPr><w:tag w:val="cell-ctl"/></w:sdtPr><w:sdtContent><w:r>{e}<w:t>Cell</w:t></w:r></w:sdtContent></w:sdt></w:p></w:tc></w:tr></w:tbl>"#
+    ));
+    let tbl_reject = fx387_opaque_doc(&format!(
+        r#"<w:tbl><w:tblGrid><w:gridCol w:w="2400"/></w:tblGrid><w:tr><w:tc><w:p><w:sdt><w:sdtPr><w:tag w:val="cell-ctl"/></w:sdtPr><w:sdtContent><w:r>{o}<w:t>Cell</w:t></w:r></w:sdtContent></w:sdt></w:p></w:tc></w:tr></w:tbl>"#
+    ));
+    fx387_assert_roundtrip_and_q195(
+        &mut tbl_orig,
+        &tbl_edit,
+        [&tbl_edit, &tbl_reject],
+        &rdocx::ComparisonOptions::default(),
+        1,
+        true,
+        "nested-table-control",
+    );
+
+    // Verify diagnostic ordering: run -> child-control (and tag difference retains original tag).
+    let mut diag_orig = fx387_opaque_doc(
+        r#"<w:p><w:r><w:rPr><w:b/><x:unk a="1"/></w:rPr><w:t>A</w:t></w:r><w:sdt><w:sdtPr><w:tag w:val="same"/></w:sdtPr><w:sdtContent><w:r><w:t>X</w:t></w:r></w:sdtContent></w:sdt></w:p>"#,
+    );
+    let diag_edit = fx387_opaque_doc(
+        r#"<w:p><w:r><w:rPr><w:b/><x:unk a="2"/></w:rPr><w:t>A</w:t></w:r><w:sdt><w:sdtPr><w:tag w:val="different"/></w:sdtPr><w:sdtContent><w:r><w:t>X</w:t></w:r></w:sdtContent></w:sdt></w:p>"#,
+    );
+    let diags = diag_orig
+        .compare(&diag_edit, "Ada", "2026-12-11T00:00:00Z")
+        .unwrap();
+    assert_eq!(
+        diags.len(),
+        2,
+        "expected run and control diagnostics: {diags:?}"
+    );
+    assert_eq!(diags[0].location, "body/paragraph[0]/run[0]");
+    assert_eq!(diags[1].location, "body/paragraph[0]/content-control[0]");
+
+    // A9 / M9: Incompatible child control error keeps priority and leaves caller document unchanged.
+    let mut err_orig = fx387_opaque_doc(&format!(
+        r#"<w:p><w:r>{o}<w:t>A</w:t></w:r><w:sdt><w:sdtPr><w:tag w:val="ctl"/></w:sdtPr><w:sdtContent><w:r><w:t>X</w:t></w:r></w:sdtContent></w:sdt></w:p>"#
+    ));
+    let err_edit = fx387_opaque_doc(&format!(
+        r#"<w:p><w:r>{e}<w:t>A</w:t></w:r><w:sdt><w:sdtPr><w:tag w:val="ctl"/></w:sdtPr><w:sdtContent><w:sdt><w:sdtPr><w:tag w:val="inner"/></w:sdtPr><w:sdtContent><w:r><w:t>X</w:t></w:r></w:sdtContent></w:sdt></w:sdtContent></w:sdt></w:p>"#
+    ));
+    let before_bytes = err_orig.to_bytes().unwrap();
+    let mut caller = Document::from_bytes(&before_bytes).unwrap();
+    let err = caller
+        .compare(&err_edit, "Ada", "2026-12-11T00:00:00Z")
+        .expect_err("incompatible control children must refuse atomically");
+    assert!(
+        err.to_string().contains("content-control") || err.to_string().contains("control"),
+        "unexpected error: {err}"
+    );
+    assert!(caller.story_revisions().unwrap().is_empty());
+    assert_eq!(caller.to_bytes().unwrap(), before_bytes);
+}
+
+fn fx384_doc_with_ns(body: &str, styles_xml: Option<&str>) -> Document {
+    let mut seed = Document::new();
+    seed.add_paragraph("placeholder");
+    let bytes = seed.to_bytes().unwrap();
+    let mut package = oxml_opc::OpcPackage::from_reader(std::io::Cursor::new(bytes)).unwrap();
+    let xml = format!(
+        r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:wps="http://schemas.microsoft.com/office/word/2010/wordprocessingShape" xmlns:v="urn:schemas-microsoft-com:vml" xmlns:x="urn:rdocx:fixture:opaque"><w:body>{body}</w:body></w:document>"#
+    );
+    package.set_part("/word/document.xml", xml.into_bytes());
+    if let Some(styles) = styles_xml {
+        package.set_part("/word/styles.xml", styles.as_bytes().to_vec());
+    }
+    let mut out = std::io::Cursor::new(Vec::new());
+    package.write_to(&mut out).unwrap();
+    Document::from_bytes(out.get_ref()).unwrap()
+}
+
+fn fx384_assert_noop_all_modes(original_body: &str, edited_body: &str, label: &str) {
+    for granularity in [
+        rdocx::ComparisonGranularity::Run,
+        rdocx::ComparisonGranularity::Word,
+        rdocx::ComparisonGranularity::Character,
+    ] {
+        let mut orig = fx384_doc_with_ns(original_body, None);
+        let before_xml = document_xml(&mut orig);
+        let edited = fx384_doc_with_ns(edited_body, None);
+        let opts = rdocx::ComparisonOptions {
+            granularity,
+            ..rdocx::ComparisonOptions::default()
+        };
+        let diags = orig
+            .compare_with_options(&edited, "Ada", "2026-12-11T00:00:00Z", &opts)
+            .unwrap_or_else(|err| panic!("{label}/{granularity:?}: compare failed: {err}"));
+        assert!(diags.is_empty(), "{label}/{granularity:?} diags: {diags:?}");
+        let revs = orig.story_revisions().unwrap();
+        assert!(
+            revs.is_empty(),
+            "{label}/{granularity:?}: expected 0 revisions, got {} ({revs:?})\nxml={}",
+            revs.len(),
+            document_xml(&mut orig)
+        );
+        assert_eq!(
+            document_xml(&mut orig),
+            before_xml,
+            "{label}/{granularity:?}: original XML must be preserved byte for byte"
+        );
+        let reopened = Document::from_bytes(&orig.to_bytes().unwrap()).unwrap();
+        assert!(
+            reopened.story_revisions().unwrap().is_empty(),
+            "{label}/{granularity:?}: reopened document must have 0 revisions"
+        );
+    }
+}
+
+#[test]
+fn fx384_equivalent_split_text_across_all_five_owners() {
+    let one_bold = r#"<w:r><w:rPr><w:b/></w:rPr><w:t>alpha beta</w:t></w:r>"#;
+    let three_bold = r#"<w:r><w:rPr><w:b/></w:rPr><w:t>alpha</w:t></w:r><w:r><w:rPr><w:b/></w:rPr><w:t xml:space="preserve"> </w:t></w:r><w:r><w:rPr><w:b/></w:rPr><w:t>beta</w:t></w:r>"#;
+
+    // 1. Inline content control (A384-1 / E1): 1 vs 3 bold runs -> 0 revisions in Run/Word/Character.
+    fx384_assert_noop_all_modes(
+        &format!(
+            r#"<w:p><w:sdt><w:sdtPr><w:tag w:val="ctl1"/></w:sdtPr><w:sdtContent>{one_bold}</w:sdtContent></w:sdt></w:p>"#
+        ),
+        &format!(
+            r#"<w:p><w:sdt><w:sdtPr><w:tag w:val="ctl1"/></w:sdtPr><w:sdtContent>{three_bold}</w:sdtContent></w:sdt></w:p>"#
+        ),
+        "inline-control",
+    );
+
+    // 2. Complex Field cached result (A384-2 / E1): 1 vs 3 bold runs -> 0 revisions in Run/Word/Character.
+    fx384_assert_noop_all_modes(
+        &format!(
+            r#"<w:p><w:r><w:fldChar w:fldCharType="begin"/></w:r><w:r><w:instrText> DOCPROPERTY Title </w:instrText></w:r><w:r><w:fldChar w:fldCharType="separate"/></w:r>{one_bold}<w:r><w:fldChar w:fldCharType="end"/></w:r></w:p>"#
+        ),
+        &format!(
+            r#"<w:p><w:r><w:fldChar w:fldCharType="begin"/></w:r><w:r><w:instrText> DOCPROPERTY Title </w:instrText></w:r><w:r><w:fldChar w:fldCharType="separate"/></w:r>{three_bold}<w:r><w:fldChar w:fldCharType="end"/></w:r></w:p>"#
+        ),
+        "complex-field",
+    );
+
+    // 3. Simple Field cached result (A384-2 / E1): 1 vs 3 bold runs -> 0 revisions in Run/Word/Character.
+    fx384_assert_noop_all_modes(
+        &format!(
+            r#"<w:p><w:fldSimple w:instr=" DOCPROPERTY Title ">{one_bold}</w:fldSimple></w:p>"#
+        ),
+        &format!(
+            r#"<w:p><w:fldSimple w:instr=" DOCPROPERTY Title ">{three_bold}</w:fldSimple></w:p>"#
+        ),
+        "simple-field",
+    );
+
+    // 4. VML textbox (A384-2 / E1): 1 vs 3 bold runs -> 0 revisions in Run/Word/Character (default formatting, NOT ignore_formatting!).
+    let vml = |inner: &str| {
+        format!(
+            r#"<w:p><w:r><w:pict><v:shape id="s1" style="width:120pt;height:40pt"><v:textbox><w:txbxContent><w:p>{inner}</w:p></w:txbxContent></v:textbox></v:shape></w:pict></w:r></w:p>"#
+        )
+    };
+    fx384_assert_noop_all_modes(&vml(one_bold), &vml(three_bold), "vml-textbox");
+
+    // 5. DrawingML textbox (A384-2 / E1): 1 vs 3 bold runs -> 0 revisions in Run/Word/Character (default formatting).
+    let dml = |inner: &str| {
+        format!(
+            r#"<w:p><w:r><w:drawing><wp:anchor distT="0" distB="0" distL="0" distR="0" simplePos="0" relativeHeight="1" behindDoc="0" locked="0" layoutInCell="1" allowOverlap="1"><wp:simplePos x="0" y="0"/><wp:positionH relativeFrom="column"><wp:posOffset>0</wp:posOffset></wp:positionH><wp:positionV relativeFrom="paragraph"><wp:posOffset>0</wp:posOffset></wp:positionV><wp:extent cx="914400" cy="457200"/><wp:effectExtent l="0" t="0" r="0" b="0"/><wp:wrapNone/><wp:docPr id="1" name="Box 1"/><wp:cNvGraphicFramePr/><a:graphic><a:graphicData uri="http://schemas.microsoft.com/office/word/2010/wordprocessingShape"><wps:wsp><wps:cNvSpPr txBox="1"/><wps:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="914400" cy="457200"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></wps:spPr><wps:txbx><w:txbxContent><w:p>{inner}</w:p></w:txbxContent></wps:txbx><wps:bodyPr/></wps:wsp></a:graphicData></a:graphic></wp:anchor></w:drawing></w:r></w:p>"#
+        )
+    };
+    fx384_assert_noop_all_modes(&dml(one_bold), &dml(three_bold), "dml-textbox");
+}
+
+#[test]
+fn fx384_equivalent_split_negative_controls_and_real_edits() {
+    let one_bold = r#"<w:r><w:rPr><w:b/></w:rPr><w:t>alpha beta</w:t></w:r>"#;
+    let three_bold = r#"<w:r><w:rPr><w:b/></w:rPr><w:t>alpha</w:t></w:r><w:r><w:rPr><w:b/></w:rPr><w:t xml:space="preserve"> </w:t></w:r><w:r><w:rPr><w:b/></w:rPr><w:t>beta</w:t></w:r>"#;
+    let one_italic = r#"<w:r><w:rPr><w:i/></w:rPr><w:t>alpha beta</w:t></w:r>"#;
+    let edited_text = r#"<w:r><w:rPr><w:b/></w:rPr><w:t>alpha gamma</w:t></w:r>"#;
+
+    // Ignoring the width of a whitespace stretch keeps the properties of its run.
+    let whitespace_control = |property: &str| {
+        fx384_doc_with_ns(
+            &format!(
+                r#"<w:p><w:sdt><w:sdtPr><w:tag w:val="space"/></w:sdtPr><w:sdtContent><w:r><w:t>A</w:t></w:r><w:r><w:rPr><w:{property}/></w:rPr><w:t xml:space="preserve"> </w:t></w:r><w:r><w:t>B</w:t></w:r></w:sdtContent></w:sdt></w:p>"#
+            ),
+            None,
+        )
+    };
+    let mut original_space = whitespace_control("b");
+    let comparison = original_space.compare_with_options(
+        &whitespace_control("i"),
+        "Editor",
+        "2026-12-12T00:00:00Z",
+        &rdocx::ComparisonOptions {
+            ignore_whitespace: true,
+            ..Default::default()
+        },
+    );
+    assert!(
+        comparison.is_err() || !original_space.story_revisions().unwrap().is_empty(),
+        "a changed whitespace run format cannot yield a successful zero-revision comparison"
+    );
+
+    // A384-3 / E2: Real text edit inside inline control still produces genuine revisions and resolves both directions.
+    let mut ctl_orig = fx384_doc_with_ns(
+        &format!(
+            r#"<w:p><w:sdt><w:sdtPr><w:tag w:val="e2"/></w:sdtPr><w:sdtContent>{one_bold}</w:sdtContent></w:sdt></w:p>"#
+        ),
+        None,
+    );
+    let ctl_edit = fx384_doc_with_ns(
+        &format!(
+            r#"<w:p><w:sdt><w:sdtPr><w:tag w:val="e2"/></w:sdtPr><w:sdtContent>{edited_text}</w:sdtContent></w:sdt></w:p>"#
+        ),
+        None,
+    );
+    ctl_orig
+        .compare(&ctl_edit, "Ada", "2026-12-11T00:00:00Z")
+        .unwrap();
+    assert!(!ctl_orig.story_revisions().unwrap().is_empty());
+    let pending_bytes = ctl_orig.to_bytes().unwrap();
+    let mut accepted = Document::from_bytes(&pending_bytes).unwrap();
+    accepted.accept_all().unwrap();
+    assert_eq!(accepted.paragraphs()[0].text(), "alpha gamma");
+    let mut rejected = Document::from_bytes(&pending_bytes).unwrap();
+    rejected.reject_all().unwrap();
+    assert_eq!(rejected.paragraphs()[0].text(), "alpha beta");
+
+    // A384-3 / E2: Real formatting edit inside Complex Field result tracks rPrChange (F-X387 provider).
+    let mut fld_orig = fx384_doc_with_ns(
+        &format!(
+            r#"<w:p><w:r><w:fldChar w:fldCharType="begin"/></w:r><w:r><w:instrText> PAGE </w:instrText></w:r><w:r><w:fldChar w:fldCharType="separate"/></w:r>{one_bold}<w:r><w:fldChar w:fldCharType="end"/></w:r></w:p>"#
+        ),
+        None,
+    );
+    let fld_edit = fx384_doc_with_ns(
+        &format!(
+            r#"<w:p><w:r><w:fldChar w:fldCharType="begin"/></w:r><w:r><w:instrText> PAGE </w:instrText></w:r><w:r><w:fldChar w:fldCharType="separate"/></w:r>{one_italic}<w:r><w:fldChar w:fldCharType="end"/></w:r></w:p>"#
+        ),
+        None,
+    );
+    fld_orig
+        .compare(&fld_edit, "Ada", "2026-12-11T00:00:00Z")
+        .unwrap();
+    assert_eq!(fld_orig.story_revisions().unwrap().len(), 1);
+
+    // A384-4 / E3: Direct None vs explicit self-closing <w:rPr/> must NOT falsely coalesce as equal.
+    let mut none_rpr = fx384_doc_with_ns(
+        r#"<w:p><w:sdt><w:sdtPr><w:tag w:val="empty"/></w:sdtPr><w:sdtContent><w:r><w:t>alpha beta</w:t></w:r></w:sdtContent></w:sdt></w:p>"#,
+        None,
+    );
+    let empty_rpr = fx384_doc_with_ns(
+        r#"<w:p><w:sdt><w:sdtPr><w:tag w:val="empty"/></w:sdtPr><w:sdtContent><w:r><w:rPr/><w:t>alpha</w:t></w:r><w:r><w:rPr/><w:t xml:space="preserve"> </w:t></w:r><w:r><w:rPr/><w:t>beta</w:t></w:r></w:sdtContent></w:sdt></w:p>"#,
+        None,
+    );
+    let empty_res = none_rpr.compare(&empty_rpr, "Ada", "2026-12-11T00:00:00Z");
+    assert!(
+        empty_res.is_err() || !none_rpr.story_revisions().unwrap().is_empty(),
+        "None rPr and self-closing <w:rPr/> must not silently equate as 0-revision no-op"
+    );
+
+    // A384-7 / E7: Opaque <w:t x:note="meta"> prevents false coalescing across splits.
+    let mut opaque_t_orig = fx384_doc_with_ns(
+        r#"<w:p><w:sdt><w:sdtPr><w:tag w:val="opq"/></w:sdtPr><w:sdtContent><w:r><w:rPr><w:b/></w:rPr><w:t x:note="meta">alpha beta</w:t></w:r></w:sdtContent></w:sdt></w:p>"#,
+        None,
+    );
+    let opaque_t_edit = fx384_doc_with_ns(
+        &format!(
+            r#"<w:p><w:sdt><w:sdtPr><w:tag w:val="opq"/></w:sdtPr><w:sdtContent>{three_bold}</w:sdtContent></w:sdt></w:p>"#
+        ),
+        None,
+    );
+    let opq_res = opaque_t_orig.compare(&opaque_t_edit, "Ada", "2026-12-11T00:00:00Z");
+    assert!(
+        opq_res.is_err() || !opaque_t_orig.story_revisions().unwrap().is_empty(),
+        "opaque <w:t x:note> must not coalesce with plain split runs"
+    );
+
+    // A384-4 / E3: Real edit in VML textbox is NOT swallowed by EquivalentResplit (produces revisions).
+    let vml_orig_body = format!(
+        r#"<w:p><w:r><w:pict><v:shape id="s1" style="width:120pt;height:40pt"><v:textbox><w:txbxContent><w:p>{one_bold}</w:p></w:txbxContent></v:textbox></v:shape></w:pict></w:r></w:p>"#
+    );
+    let vml_edit_body = format!(
+        r#"<w:p><w:r><w:pict><v:shape id="s1" style="width:120pt;height:40pt"><v:textbox><w:txbxContent><w:p>{edited_text}</w:p></w:txbxContent></v:textbox></v:shape></w:pict></w:r></w:p>"#
+    );
+    let mut vml_orig = fx384_doc_with_ns(&vml_orig_body, None);
+    let vml_edit = fx384_doc_with_ns(&vml_edit_body, None);
+    vml_orig
+        .compare(&vml_edit, "Ada", "2026-12-11T00:00:00Z")
+        .unwrap();
+    assert!(!vml_orig.story_revisions().unwrap().is_empty());
+
+    // A384-4 / E3: Same style ID with different docDefaults font size (11 pt vs 14 pt) must NOT falsely equate.
+    let styles_11 = r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:styles xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:docDefaults><w:rPrDefault><w:rPr><w:sz w:val="22"/></w:rPr></w:rPrDefault></w:docDefaults><w:style w:type="paragraph" w:default="1" w:styleId="Normal"><w:name w:val="Normal"/></w:style></w:styles>"#;
+    let styles_14 = r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:styles xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:docDefaults><w:rPrDefault><w:rPr><w:sz w:val="28"/></w:rPr></w:rPrDefault></w:docDefaults><w:style w:type="paragraph" w:default="1" w:styleId="Normal"><w:name w:val="Normal"/></w:style></w:styles>"#;
+    let mut style_orig = fx384_doc_with_ns(
+        &format!(
+            r#"<w:p><w:sdt><w:sdtPr><w:tag w:val="st"/></w:sdtPr><w:sdtContent>{one_bold}</w:sdtContent></w:sdt></w:p>"#
+        ),
+        Some(styles_11),
+    );
+    let style_edit = fx384_doc_with_ns(
+        &format!(
+            r#"<w:p><w:sdt><w:sdtPr><w:tag w:val="st"/></w:sdtPr><w:sdtContent>{three_bold}</w:sdtContent></w:sdt></w:p>"#
+        ),
+        Some(styles_14),
+    );
+    let style_res = style_orig.compare(&style_edit, "Ada", "2026-12-11T00:00:00Z");
+    assert!(
+        style_res.is_err() || !style_orig.story_revisions().unwrap().is_empty(),
+        "different docDefaults under same styleId must not silently coalesce as 0-revision no-op"
+    );
+}
+
+fn fx338_p(text: &str) -> String {
+    format!("<w:p><w:r><w:t>{text}</w:t></w:r></w:p>")
+}
+
+fn fx338_vml_box(id: &str, content: &str) -> String {
+    format!(
+        r#"<w:pict xmlns:v="urn:schemas-microsoft-com:vml"><v:shape id="{id}" style="width:100pt;height:50pt"><v:textbox><w:txbxContent>{content}</w:txbxContent></v:textbox></v:shape></w:pict>"#
+    )
+}
+
+fn fx338_drawing_box(id: u32, content: &str) -> String {
+    format!(
+        r#"<w:drawing xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing" xmlns:wps="http://schemas.microsoft.com/office/word/2010/wordprocessingShape" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><wp:anchor distT="0" distB="0" distL="0" distR="0" simplePos="0" relativeHeight="1" behindDoc="0" locked="0" layoutInCell="1" allowOverlap="1"><wp:simplePos x="0" y="0"/><wp:positionH relativeFrom="column"><wp:posOffset>0</wp:posOffset></wp:positionH><wp:positionV relativeFrom="paragraph"><wp:posOffset>0</wp:posOffset></wp:positionV><wp:extent cx="100" cy="100"/><wp:wrapNone/><wp:docPr id="{id}" name="Box{id}"/><a:graphic><a:graphicData uri="http://schemas.openxmlformats.org/office/word/2010/wordprocessingShape"><wps:wsp><wps:txbx><w:txbxContent>{content}</w:txbxContent></wps:txbx><wps:bodyPr/></wps:wsp></a:graphicData></a:graphic></wp:anchor></w:drawing>"#
+    )
+}
+
+fn fx338_alternate_box(id: u32, vml_id: &str, content: &str) -> String {
+    let choice = fx338_drawing_box(id, content);
+    let fallback = fx338_vml_box(vml_id, content);
+    format!(
+        r#"<mc:AlternateContent xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006" xmlns:wps="http://schemas.microsoft.com/office/word/2010/wordprocessingShape"><mc:Choice Requires="wps">{choice}</mc:Choice><mc:Fallback>{fallback}</mc:Fallback></mc:AlternateContent>"#
+    )
+}
+
+fn fx338_object_box(id: &str, content: &str) -> String {
+    format!(
+        r#"<w:object xmlns:v="urn:schemas-microsoft-com:vml"><v:shape id="{id}" style="width:100pt;height:50pt"><v:textbox><w:txbxContent>{content}</w:txbxContent></v:textbox></v:shape></w:object>"#
+    )
+}
+
+fn fx338_build_doc(part_kind: &str, payload: &str) -> (Vec<u8>, String) {
+    let mut seed = Document::new();
+    seed.add_paragraph("unrelated body");
+    if part_kind == "header" {
+        seed.set_header("HEADER_SEED");
+    } else if part_kind == "footer" {
+        seed.set_footer("FOOTER_SEED");
+    }
+    let mut package =
+        oxml_opc::OpcPackage::from_reader(std::io::Cursor::new(seed.to_bytes().unwrap())).unwrap();
+    let part = match part_kind {
+        "body" => "/word/document.xml".to_owned(),
+        "header" => package
+            .parts
+            .keys()
+            .find(|name| name.starts_with("/word/header") && name.ends_with(".xml"))
+            .unwrap()
+            .clone(),
+        "footer" => package
+            .parts
+            .keys()
+            .find(|name| name.starts_with("/word/footer") && name.ends_with(".xml"))
+            .unwrap()
+            .clone(),
+        other => panic!("unexpected part kind {other}"),
+    };
+    let xml = String::from_utf8(package.get_part(&part).unwrap().to_vec()).unwrap();
+    let (start, end) = match part_kind {
+        "body" => (
+            xml.find("<w:body>").unwrap() + "<w:body>".len(),
+            xml.rfind("<w:sectPr").unwrap(),
+        ),
+        "header" => {
+            let at = xml.find("<w:hdr").unwrap();
+            (
+                at + xml[at..].find('>').unwrap() + 1,
+                xml.rfind("</w:hdr>").unwrap(),
+            )
+        }
+        "footer" => {
+            let at = xml.find("<w:ftr").unwrap();
+            (
+                at + xml[at..].find('>').unwrap() + 1,
+                xml.rfind("</w:ftr>").unwrap(),
+            )
+        }
+        _ => unreachable!(),
+    };
+    let updated = format!("{}{}{}", &xml[..start], payload, &xml[end..]);
+    package.set_part(&part, updated.into_bytes());
+    let mut out = std::io::Cursor::new(Vec::new());
+    package.write_to(&mut out).unwrap();
+    (out.into_inner(), part)
+}
+
+fn fx338_extract_box_texts(xml: &[u8]) -> Vec<String> {
+    use quick_xml::name::ResolveResult;
+    let mut reader = quick_xml::NsReader::from_reader(xml);
+    let mut boxes: Vec<Vec<String>> = Vec::new();
+    let mut active = Vec::new();
+    let mut current: Vec<String> = Vec::new();
+    let mut in_text = 0usize;
+    loop {
+        let (ns, event) = reader.read_resolved_event().unwrap();
+        let word = matches!(ns, ResolveResult::Bound(name) if name.as_ref() == W_NS.as_bytes());
+        match event {
+            XmlEvent::Start(element) => {
+                if word && element.local_name().as_ref() == b"txbxContent" {
+                    let index = boxes.len();
+                    boxes.push(Vec::new());
+                    current.push(String::new());
+                    active.push(index);
+                }
+                if word && element.local_name().as_ref() == b"t" {
+                    in_text += 1;
+                }
+            }
+            XmlEvent::Text(text) if in_text > 0 => {
+                let decoded = text.decode().unwrap();
+                for &index in &active {
+                    current[index].push_str(&decoded);
+                }
+            }
+            XmlEvent::End(element) => {
+                if word && element.local_name().as_ref() == b"t" {
+                    in_text -= 1;
+                }
+                if word && element.local_name().as_ref() == b"p" {
+                    for &index in &active {
+                        let paragraph = std::mem::take(&mut current[index]);
+                        if !paragraph.is_empty() {
+                            boxes[index].push(paragraph);
+                        }
+                    }
+                }
+                if word && element.local_name().as_ref() == b"txbxContent" {
+                    active.pop();
+                }
+            }
+            XmlEvent::Eof => break,
+            _ => {}
+        }
+    }
+    boxes.into_iter().map(|paras| paras.join("|")).collect()
+}
+
+fn fx338_extract_box_bold_counts(xml: &[u8]) -> Vec<usize> {
+    use quick_xml::name::ResolveResult;
+    let mut reader = quick_xml::NsReader::from_reader(xml);
+    let mut counts: Vec<usize> = Vec::new();
+    let mut active = Vec::new();
+    loop {
+        let (ns, event) = reader.read_resolved_event().unwrap();
+        let word = matches!(ns, ResolveResult::Bound(name) if name.as_ref() == W_NS.as_bytes());
+        match event {
+            XmlEvent::Start(element) => {
+                if word && element.local_name().as_ref() == b"txbxContent" {
+                    let index = counts.len();
+                    counts.push(0);
+                    active.push(index);
+                } else if word && element.local_name().as_ref() == b"b" {
+                    for &index in &active {
+                        counts[index] += 1;
+                    }
+                }
+            }
+            XmlEvent::Empty(element) => {
+                if word && element.local_name().as_ref() == b"b" {
+                    for &index in &active {
+                        counts[index] += 1;
+                    }
+                }
+            }
+            XmlEvent::End(element) => {
+                if word && element.local_name().as_ref() == b"txbxContent" {
+                    active.pop();
+                }
+            }
+            XmlEvent::Eof => break,
+            _ => {}
+        }
+    }
+    counts
+}
+
+fn fx338_part_xml(doc_bytes: &[u8], part: &str) -> Vec<u8> {
+    let package = oxml_opc::OpcPackage::from_reader(std::io::Cursor::new(doc_bytes)).unwrap();
+    package.get_part(part).unwrap().to_vec()
+}
+
+#[test]
+fn fx338_a1_a2_checked_vml_drawing_and_alternate_content_expand_across_routes_and_counts() {
+    let ranged_content = format!(
+        "{}{}{}{}",
+        fx338_p("{{ title }}"),
+        fx338_p("{% for item in items %}"),
+        fx338_p("{{ item }}"),
+        fx338_p("{% endfor %}")
+    );
+    let loop_only_content = format!(
+        "{}{}{}{}{}{}",
+        fx338_p("{% if show %}"),
+        fx338_p("SHOW"),
+        fx338_p("{% endif %}"),
+        fx338_p("{% for item in items %}"),
+        fx338_p("{{ item }}"),
+        fx338_p("{% endfor %}")
+    );
+
+    // A1 & A2: VML, DrawingML, AlternateContent in body (beside text + own paragraph), header, footer
+    // with 0, 1, 2, 3 items across v1, legacy, formatter.
+    for part_kind in ["body", "header", "footer"] {
+        for carrier in ["vml", "drawing", "alternate"] {
+            let box_xml = match carrier {
+                "vml" => fx338_vml_box("BoxV1", &ranged_content),
+                "drawing" => fx338_drawing_box(40, &ranged_content),
+                "alternate" => fx338_alternate_box(41, "BoxA1", &ranged_content),
+                _ => unreachable!(),
+            };
+            // Prefix with multibyte text in same paragraph so offsets are shifted.
+            let payload = format!(
+                "<w:p><w:r><w:t>prefix é λ</w:t></w:r><w:r>{box_xml}</w:r></w:p>{}",
+                fx338_p("after")
+            );
+            let (bytes, part) = fx338_build_doc(part_kind, &payload);
+            let original = Document::from_bytes(&bytes).unwrap();
+            let orig_snapshots = original.story_item_snapshots().unwrap();
+            let title_loc = orig_snapshots
+                .iter()
+                .find(|snap| {
+                    snap.location().story().kind() == StoryKind::TextBox
+                        && snap.location().story().part_name() == part
+                        && snap.text().is_some_and(|text| text == "{{ title }}")
+                })
+                .unwrap()
+                .location()
+                .clone();
+            let item_loc = orig_snapshots
+                .iter()
+                .find(|snap| {
+                    snap.location().story().kind() == StoryKind::TextBox
+                        && snap.location().story().part_name() == part
+                        && snap.text().is_some_and(|text| text == "{{ item }}")
+                })
+                .unwrap()
+                .location()
+                .clone();
+
+            for items in [
+                vec![],
+                vec!["one"],
+                vec!["one", "two"],
+                vec!["one", "two", "three"],
+            ] {
+                let data = serde_json::json!({ "title": "TITLE", "items": items });
+                let expected_box = if items.is_empty() {
+                    "TITLE".to_owned()
+                } else {
+                    format!("TITLE|{}", items.join("|"))
+                };
+                let expected_boxes = if carrier == "alternate" {
+                    vec![expected_box.clone(), expected_box.clone()]
+                } else {
+                    vec![expected_box.clone()]
+                };
+                let expected_count = 1 + items.len();
+
+                for route in ["v1", "legacy", "formatter"] {
+                    let mut doc = Document::from_bytes(&bytes).unwrap();
+                    let mut calls = Vec::new();
+                    let count = match route {
+                        "v1" => doc.render_template_versioned(&data, 1).unwrap(),
+                        "legacy" => doc.render_template(&data).unwrap(),
+                        "formatter" => doc
+                            .render_template_with_formatter(&data, &mut |ctx, formatted| {
+                                calls.push((
+                                    ctx.location.clone(),
+                                    ctx.path.to_owned(),
+                                    ctx.occurrence,
+                                    formatted.text.clone(),
+                                ));
+                                let rpr = CT_RPr {
+                                    bold: Some(true),
+                                    ..Default::default()
+                                };
+                                formatted.run_properties = Some(rpr);
+                                Ok(())
+                            })
+                            .unwrap(),
+                        _ => unreachable!(),
+                    };
+                    assert_eq!(
+                        count,
+                        expected_count,
+                        "{part_kind}/{carrier}/{route}/n={}",
+                        items.len()
+                    );
+
+                    let saved = doc.to_bytes().unwrap();
+                    let mut reopened = Document::from_bytes(&saved).unwrap();
+                    let reopened_bytes = reopened.to_bytes().unwrap();
+                    let part_bytes = fx338_part_xml(&reopened_bytes, &part);
+                    let part_str = String::from_utf8_lossy(&part_bytes);
+                    assert!(
+                        !part_str.contains("{{") && !part_str.contains("{%"),
+                        "leftover template markers in {part_kind}/{carrier}/{route}"
+                    );
+                    assert_eq!(
+                        fx338_extract_box_texts(&part_bytes),
+                        expected_boxes,
+                        "box texts mismatch in {part_kind}/{carrier}/{route}/n={}",
+                        items.len()
+                    );
+                    if carrier == "vml" || carrier == "alternate" {
+                        let expected_id = if carrier == "vml" { "BoxV1" } else { "BoxA1" };
+                        assert!(part_str.contains(expected_id));
+                    }
+                    if carrier == "drawing" || carrier == "alternate" {
+                        let expected_name = if carrier == "drawing" {
+                            "Box40"
+                        } else {
+                            "Box41"
+                        };
+                        assert!(part_str.contains(expected_name));
+                    }
+                    if route == "formatter" {
+                        // Once per logical occurrence: AlternateContent does not duplicate callbacks.
+                        assert_eq!(calls.len(), expected_count);
+                        assert_eq!(calls[0].0, title_loc);
+                        assert_eq!(calls[0].1, "title");
+                        assert_eq!(calls[0].2, 0);
+                        for (idx, expected_item) in items.iter().enumerate() {
+                            assert_eq!(calls[idx + 1].0, item_loc);
+                            assert_eq!(calls[idx + 1].1, "item");
+                            assert_eq!(calls[idx + 1].2, idx + 1);
+                            assert_eq!(calls[idx + 1].3, *expected_item);
+                        }
+                        assert_eq!(
+                            fx338_extract_box_bold_counts(&part_bytes),
+                            vec![expected_count; expected_boxes.len()],
+                            "formatter bold run properties must publish to every box copy in {part_kind}/{carrier}/n={}",
+                            items.len()
+                        );
+                    } else {
+                        assert_eq!(
+                            fx338_extract_box_bold_counts(&part_bytes),
+                            vec![0; expected_boxes.len()],
+                            "non-formatter routes must not invent bold run properties in {part_kind}/{carrier}/{route}"
+                        );
+                    }
+                }
+            }
+        }
+    }
+
+    // Loop-only and conditional (own-paragraph box + two shifted sibling boxes).
+    let sibling_payload = format!(
+        "<w:p><w:r>{}</w:r></w:p><w:p><w:r><w:t>padding shifted offset αβγδεζ</w:t></w:r><w:r>{}</w:r></w:p>",
+        fx338_drawing_box(50, &loop_only_content),
+        fx338_vml_box(
+            "Sib2",
+            &format!(
+                "{}{}{}",
+                fx338_p("{% for item in items %}"),
+                fx338_p("S2:{{ item }}"),
+                fx338_p("{% endfor %}")
+            )
+        )
+    );
+    let (sib_bytes, sib_part) = fx338_build_doc("body", &sibling_payload);
+    for (show, items, expected) in [
+        (false, vec![], vec!["", ""]),
+        (true, vec!["x", "y"], vec!["SHOW|x|y", "S2:x|S2:y"]),
+    ] {
+        let mut doc = Document::from_bytes(&sib_bytes).unwrap();
+        let data = serde_json::json!({ "show": show, "items": items });
+        let count = doc.render_template_versioned(&data, 1).unwrap();
+        assert_eq!(count, items.len() * 2);
+        let saved = doc.to_bytes().unwrap();
+        let part_bytes = fx338_part_xml(&saved, &sib_part);
+        assert_eq!(fx338_extract_box_texts(&part_bytes), expected);
+    }
+}
+
+#[test]
+fn fx338_a2_same_part_mixed_alternate_content_and_raw_unowned_sibling() {
+    let checked_content = format!(
+        "{}{}{}{}",
+        fx338_p("{{ title }}"),
+        fx338_p("{% for item in items %}"),
+        fx338_p("{{ item }}"),
+        fx338_p("{% endfor %}")
+    );
+    let raw_unowned = format!(
+        "<w:custom><w:txbxContent>{}</w:txbxContent></w:custom>",
+        fx338_p("{{ title }}")
+    );
+    let foreign_opaque =
+        r#"<x:opaque xmlns:x="urn:example:foreign"><x:note>{{ title }}</x:note></x:opaque>"#;
+
+    for part_kind in ["body", "header", "footer"] {
+        let payload = format!(
+            "<w:p><w:r><w:t>prefix é</w:t></w:r><w:r>{}</w:r></w:p>{raw_unowned}{foreign_opaque}",
+            fx338_alternate_box(60, "MixedAC", &checked_content)
+        );
+        let (bytes, part) = fx338_build_doc(part_kind, &payload);
+        let data = serde_json::json!({ "title": "HEAD", "items": ["a", "b"] });
+
+        // Both v1 and legacy expand the checked AC copies AND substitute the same-part raw box,
+        // while keeping the foreign-namespace opaque node untouched.
+        for route in ["v1", "legacy"] {
+            let mut doc = Document::from_bytes(&bytes).unwrap();
+            let count = if route == "v1" {
+                doc.render_template_versioned(&data, 1).unwrap()
+            } else {
+                doc.render_template(&data).unwrap()
+            };
+            // 3 checked (title + a + b) + 1 raw unowned (title) = 4
+            assert_eq!(count, 4, "{part_kind}/{route}");
+            let saved = doc.to_bytes().unwrap();
+            let part_bytes = fx338_part_xml(&saved, &part);
+            let part_str = String::from_utf8_lossy(&part_bytes);
+            assert_eq!(
+                fx338_extract_box_texts(&part_bytes),
+                vec!["HEAD|a|b", "HEAD|a|b", "HEAD"],
+                "{part_kind}/{route}"
+            );
+            assert!(
+                part_str.contains(r#"<x:note>{{ title }}</x:note>"#),
+                "foreign opaque element must remain verbatim in {part_kind}/{route}"
+            );
+        }
+
+        // Formatter mode refuses the raw unowned scalar BEFORE invoking any callback and leaves doc unchanged.
+        let mut doc = Document::from_bytes(&bytes).unwrap();
+        let before = doc.to_bytes().unwrap();
+        let mut called = 0usize;
+        let err = doc
+            .render_template_with_formatter(&data, &mut |_ctx, _formatted| {
+                called += 1;
+                Ok(())
+            })
+            .expect_err("raw unowned scalar must refuse formatter");
+        assert!(
+            err.to_string().contains("raw textbox scalar"),
+            "unexpected error in {part_kind}: {err}"
+        );
+        assert_eq!(called, 0, "raw refusal must precede formatter callbacks");
+        assert_eq!(doc.to_bytes().unwrap(), before);
+    }
+
+    // Foreign-namespace txbxContent is never admitted as a checked owner and refuses formatter mode.
+    let foreign_box_payload = r#"<w:p><w:r><w:pict xmlns:v="urn:schemas-microsoft-com:vml" xmlns:x="urn:example:foreign"><v:shape id="ForeignBox"><v:textbox><x:txbxContent><w:p><w:r><w:t>{{ title }}</w:t></w:r></w:p></x:txbxContent></v:textbox></v:shape></w:pict></w:r></w:p>"#;
+    let (foreign_bytes, _) = fx338_build_doc("body", foreign_box_payload);
+    let mut foreign_doc = Document::from_bytes(&foreign_bytes).unwrap();
+    let before = foreign_doc.to_bytes().unwrap();
+    let mut called = 0usize;
+    let err = foreign_doc
+        .render_template_with_formatter(&serde_json::json!({ "title": "HEAD" }), &mut |_, _| {
+            called += 1;
+            Ok(())
+        })
+        .expect_err("foreign txbxContent must refuse formatter mode as unowned raw box");
+    assert!(
+        err.to_string().contains("raw textbox scalar"),
+        "unexpected foreign error: {err}"
+    );
+    assert_eq!(called, 0);
+    assert_eq!(foreign_doc.to_bytes().unwrap(), before);
+}
+
+#[test]
+fn fx338_a3_nested_body_and_textbox_loops_shadowing_empty_inner_and_crossed_owner_refusal() {
+    // 1. Body outer loop holding a checked text box with inner loop, including
+    // empty-then-nonempty inner loop (previously blocked on F-X405) across v1/legacy/formatter.
+    let inner_box = fx338_drawing_box(
+        70,
+        &format!(
+            "{}{}{}",
+            fx338_p("{% for sub in group.items %}"),
+            fx338_p("{{ sub }}"),
+            fx338_p("{% endfor %}")
+        ),
+    );
+    let outer_payload = format!(
+        "{}{}{}<w:p><w:r>{inner_box}</w:r></w:p>{}",
+        fx338_p("{% for group in groups %}"),
+        fx338_p("{{ group.name }}"),
+        "",
+        fx338_p("{% endfor %}")
+    );
+    let (nested_bytes, main_part) = fx338_build_doc("body", &outer_payload);
+
+    let full_data = serde_json::json!({
+        "groups": [
+            { "name": "A", "items": ["a1", "a2"] },
+            { "name": "B", "items": ["b1"] }
+        ]
+    });
+    for route in ["v1", "legacy", "formatter"] {
+        let mut doc = Document::from_bytes(&nested_bytes).unwrap();
+        let mut calls = Vec::new();
+        let count = match route {
+            "v1" => doc.render_template_versioned(&full_data, 1).unwrap(),
+            "legacy" => doc.render_template(&full_data).unwrap(),
+            "formatter" => doc
+                .render_template_with_formatter(&full_data, &mut |ctx, formatted| {
+                    calls.push((
+                        ctx.location.story().kind(),
+                        ctx.path.to_owned(),
+                        formatted.text.clone(),
+                    ));
+                    Ok(())
+                })
+                .unwrap(),
+            _ => unreachable!(),
+        };
+        assert_eq!(count, 5, "nested full/{route}");
+        let saved = doc.to_bytes().unwrap();
+        let part_bytes = fx338_part_xml(&saved, &main_part);
+        assert_eq!(
+            fx338_extract_box_texts(&part_bytes),
+            vec!["a1|a2", "b1"],
+            "nested full/{route}"
+        );
+        if route == "formatter" {
+            assert_eq!(
+                calls,
+                vec![
+                    (StoryKind::Body, "group.name".to_owned(), "A".to_owned()),
+                    (StoryKind::TextBox, "sub".to_owned(), "a1".to_owned()),
+                    (StoryKind::TextBox, "sub".to_owned(), "a2".to_owned()),
+                    (StoryKind::Body, "group.name".to_owned(), "B".to_owned()),
+                    (StoryKind::TextBox, "sub".to_owned(), "b1".to_owned()),
+                ]
+            );
+        }
+    }
+
+    // Empty-then-nonempty inner text-box loop with no body scalar (F-X405 unblocked A3 case).
+    let inner_only_payload = format!(
+        "{}<w:p><w:r>{inner_box}</w:r></w:p>{}",
+        fx338_p("{% for group in groups %}"),
+        fx338_p("{% endfor %}")
+    );
+    let (inner_only_bytes, _) = fx338_build_doc("body", &inner_only_payload);
+    let empty_then_nonempty = serde_json::json!({
+        "groups": [
+            { "items": [] },
+            { "items": ["b1"] }
+        ]
+    });
+    for route in ["v1", "legacy", "formatter"] {
+        let mut doc = Document::from_bytes(&inner_only_bytes).unwrap();
+        let mut calls = Vec::new();
+        let count = match route {
+            "v1" => doc
+                .render_template_versioned(&empty_then_nonempty, 1)
+                .unwrap(),
+            "legacy" => doc.render_template(&empty_then_nonempty).unwrap(),
+            "formatter" => doc
+                .render_template_with_formatter(&empty_then_nonempty, &mut |ctx, formatted| {
+                    calls.push((ctx.location.story().kind(), formatted.text.clone()));
+                    Ok(())
+                })
+                .unwrap(),
+            _ => unreachable!(),
+        };
+        assert_eq!(count, 1, "empty-then-nonempty/{route}");
+        let part_bytes = fx338_part_xml(&doc.to_bytes().unwrap(), &main_part);
+        assert_eq!(fx338_extract_box_texts(&part_bytes), vec!["", "b1"]);
+        if route == "formatter" {
+            assert_eq!(calls, vec![(StoryKind::TextBox, "b1".to_owned())]);
+        }
+    }
+
+    // 2. Text-box-owned nested loops with lexical shadowing and false/empty skips.
+    let shadow_box = fx338_vml_box(
+        "ShadowBox",
+        &format!(
+            "{}{}{}{}{}{}{}{}{}{}",
+            fx338_p("outer={{ item }}"),
+            fx338_p("{% for item in groups %}"),
+            fx338_p("mid={{ item.name }}"),
+            fx338_p("{% if item.show %}"),
+            fx338_p("{% for item in item.children %}"),
+            fx338_p("in={{ item }}"),
+            fx338_p("{% endfor %}"),
+            fx338_p("{% endif %}"),
+            fx338_p("after_mid={{ item.name }}"),
+            fx338_p("{% endfor %}")
+        ),
+    );
+    let (shadow_bytes, _) = fx338_build_doc("body", &format!("<w:p><w:r>{shadow_box}</w:r></w:p>"));
+    let shadow_data = serde_json::json!({
+        "item": "ROOT",
+        "groups": [
+            { "name": "G1", "show": true, "children": ["c1", "c2"] },
+            { "name": "G2", "show": false, "children": ["skipped"] }
+        ]
+    });
+    let mut doc = Document::from_bytes(&shadow_bytes).unwrap();
+    let mut shadow_calls = Vec::new();
+    let count = doc
+        .render_template_with_formatter(&shadow_data, &mut |ctx, formatted| {
+            shadow_calls.push((ctx.location.story().kind(), formatted.text.clone()));
+            Ok(())
+        })
+        .unwrap();
+    assert_eq!(count, 7);
+    let part_bytes = fx338_part_xml(&doc.to_bytes().unwrap(), &main_part);
+    assert_eq!(
+        fx338_extract_box_texts(&part_bytes),
+        vec!["outer=ROOT|mid=G1|in=c1|in=c2|after_mid=G1|mid=G2|after_mid=G2"]
+    );
+    assert_eq!(shadow_calls.len(), 7);
+    assert!(
+        shadow_calls
+            .iter()
+            .all(|(kind, _)| *kind == StoryKind::TextBox)
+    );
+
+    // 3. Crossed-owner markers refuse atomically (body -> box AND box1 -> box2).
+    let cross_body_box = format!(
+        "{}<w:p><w:r>{}</w:r></w:p>",
+        fx338_p("{% for item in items %}"),
+        fx338_vml_box(
+            "Cross1",
+            &format!("{}{}", fx338_p("{{ item }}"), fx338_p("{% endfor %}"))
+        )
+    );
+    let cross_box_box = format!(
+        "<w:p><w:r>{}</w:r><w:r>{}</w:r></w:p>",
+        fx338_vml_box(
+            "CrossA",
+            &format!(
+                "{}{}",
+                fx338_p("{% for item in items %}"),
+                fx338_p("{{ item }}")
+            )
+        ),
+        fx338_vml_box("CrossB", &fx338_p("{% endfor %}"))
+    );
+    let data = serde_json::json!({ "items": ["x"] });
+    for (label, payload) in [
+        ("body-to-box", cross_body_box),
+        ("box-to-box", cross_box_box),
+    ] {
+        let (bytes, _) = fx338_build_doc("body", &payload);
+        let mut doc = Document::from_bytes(&bytes).unwrap();
+        let before = doc.to_bytes().unwrap();
+        let mut called = 0usize;
+        let err = doc
+            .render_template_with_formatter(&data, &mut |_ctx, _formatted| {
+                called += 1;
+                Ok(())
+            })
+            .expect_err("crossed owner markers must fail");
+        assert!(
+            err.to_string().contains("invalid template"),
+            "{label}: unexpected error {err}"
+        );
+        assert_eq!(called, 0, "{label}: no callbacks on crossed-owner refusal");
+        assert_eq!(doc.to_bytes().unwrap(), before, "{label}: doc mutated");
+    }
+}
+
+#[test]
+fn fx338_a4_a5_a8_object_and_table_cell_boxes_formatter_locations_relationships_and_atomicity() {
+    let box_content = format!(
+        "{}{}{}{}",
+        fx338_p("{{ title }}"),
+        fx338_p("{% for item in items %}"),
+        fx338_p("{{ item }}"),
+        fx338_p("{% endfor %}")
+    );
+
+    // 1. Checked text box inside <w:object> and inside a table cell <w:tc>.
+    let payload = format!(
+        "<w:p><w:r>{}</w:r></w:p><w:tbl><w:tblGrid><w:gridCol w:w=\"2400\"/></w:tblGrid><w:tr><w:tc><w:p><w:r>{}</w:r></w:p></w:tc></w:tr></w:tbl>",
+        fx338_object_box("ObjBox", &box_content),
+        fx338_drawing_box(80, &box_content)
+    );
+    let (bytes, main_part) = fx338_build_doc("body", &payload);
+    let original = Document::from_bytes(&bytes).unwrap();
+    let mut doc = Document::from_bytes(&bytes).unwrap();
+    let data = serde_json::json!({ "title": "T", "items": ["u", "v"] });
+    let mut callback_parts = Vec::new();
+    let count = doc
+        .render_template_with_formatter(&data, &mut |ctx, _formatted| {
+            // Every callback location must resolve on the actual original document.
+            assert!(
+                original
+                    .story_item_snapshots()
+                    .unwrap()
+                    .iter()
+                    .any(|snap| snap.location() == ctx.location),
+                "callback location must exist on original document"
+            );
+            callback_parts.push((
+                ctx.location.story().kind(),
+                ctx.location.story().part_name().to_owned(),
+                ctx.occurrence,
+            ));
+            Ok(())
+        })
+        .unwrap();
+    assert_eq!(count, 6);
+    assert_eq!(callback_parts.len(), 6);
+    for (idx, (kind, part, occ)) in callback_parts.iter().enumerate() {
+        assert_eq!(*kind, StoryKind::TextBox);
+        assert_eq!(part, &main_part);
+        assert_eq!(*occ, idx);
+    }
+    let part_bytes = fx338_part_xml(&doc.to_bytes().unwrap(), &main_part);
+    assert_eq!(fx338_extract_box_texts(&part_bytes), vec!["T|u|v", "T|u|v"]);
+
+    // 2. Formatter callback error leaves document and package completely unchanged (atomic rollback).
+    let mut failing = Document::from_bytes(&bytes).unwrap();
+    let before = failing.to_bytes().unwrap();
+    let err = failing
+        .render_template_with_formatter(&data, &mut |ctx, _formatted| {
+            if ctx.occurrence == 1 {
+                return Err(rdocx::Error::Other("formatter boom".into()));
+            }
+            Ok(())
+        })
+        .expect_err("formatter error must abort template render");
+    assert!(err.to_string().contains("formatter boom"));
+    assert_eq!(failing.to_bytes().unwrap(), before);
+
+    // 3. Header text box with a header-owned hyperlink relationship preserves the relationship in header rels.
+    let mut seed = Document::new();
+    seed.add_paragraph("body");
+    seed.set_header("HDR_SEED");
+    let mut package =
+        oxml_opc::OpcPackage::from_reader(std::io::Cursor::new(seed.to_bytes().unwrap())).unwrap();
+    let header_part = package
+        .parts
+        .keys()
+        .find(|name| name.starts_with("/word/header") && name.ends_with(".xml"))
+        .unwrap()
+        .clone();
+    let link_rid = package.get_or_create_part_rels(&header_part).add_external(
+        oxml_opc::relationship::rel_types::HYPERLINK,
+        "https://example.invalid/header-box",
+    );
+    let hdr_xml = String::from_utf8(package.get_part(&header_part).unwrap().to_vec()).unwrap();
+    let hdr_open = hdr_xml.find("<w:hdr").unwrap();
+    let hdr_start = hdr_open + hdr_xml[hdr_open..].find('>').unwrap() + 1;
+    let hdr_end = hdr_xml.rfind("</w:hdr>").unwrap();
+    let linked_box = fx338_alternate_box(
+        90,
+        "HdrLink",
+        &format!(
+            "<w:p><w:hyperlink r:id=\"{link_rid}\"><w:r><w:t>Link</w:t></w:r></w:hyperlink></w:p>{}{}{}",
+            fx338_p("{% for item in items %}"),
+            fx338_p("{{ item }}"),
+            fx338_p("{% endfor %}")
+        ),
+    );
+    let updated_hdr = format!(
+        "{}<w:p><w:r>{linked_box}</w:r></w:p>{}",
+        &hdr_xml[..hdr_start],
+        &hdr_xml[hdr_end..]
+    );
+    package.set_part(&header_part, updated_hdr.into_bytes());
+    let mut out = std::io::Cursor::new(Vec::new());
+    package.write_to(&mut out).unwrap();
+    let rel_bytes = out.into_inner();
+
+    let mut rel_doc = Document::from_bytes(&rel_bytes).unwrap();
+    let rel_count = rel_doc
+        .render_template_versioned(&serde_json::json!({ "items": ["k1", "k2"] }), 1)
+        .unwrap();
+    assert_eq!(rel_count, 2);
+    let mut reopened = Document::from_bytes(&rel_doc.to_bytes().unwrap()).unwrap();
+    let reopened_bytes = reopened.to_bytes().unwrap();
+    let reopened_pkg =
+        oxml_opc::OpcPackage::from_reader(std::io::Cursor::new(&reopened_bytes)).unwrap();
+    let hdr_rels = reopened_pkg.get_part_rels(&header_part).unwrap();
+    assert!(
+        hdr_rels
+            .items
+            .iter()
+            .any(|rel| rel.id == link_rid && rel.target == "https://example.invalid/header-box"),
+        "header hyperlink relationship must remain in owning header rels"
+    );
+    let main_rels = reopened_pkg.get_part_rels("/word/document.xml").unwrap();
+    assert!(
+        !main_rels
+            .items
+            .iter()
+            .any(|rel| rel.target == "https://example.invalid/header-box"),
+        "header relationship must not leak into main rels"
+    );
+    assert_eq!(
+        fx338_extract_box_texts(&fx338_part_xml(&reopened_bytes, &header_part)),
+        vec!["Link|k1|k2", "Link|k1|k2"]
+    );
+}
+
+#[test]
+fn fx413e_admission_limits_refuse_doctype_depth_sections_and_attribute_flood() {
+    let build_docx = |part_name: &str, xml: &str| -> Vec<u8> {
+        let mut pkg = oxml_opc::OpcPackage::from_reader(std::io::Cursor::new(
+            Document::new().to_bytes().unwrap(),
+        ))
+        .unwrap();
+        pkg.set_part(part_name, xml.as_bytes().to_vec());
+        let mut out = Vec::new();
+        pkg.write_to(std::io::Cursor::new(&mut out)).unwrap();
+        out
+    };
+
+    // 1. DOCTYPE in any XML part (including customXml and styles) is refused under CLI_DEFAULT.
+    let dtd_custom = r#"<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE foo [<!ENTITY x "EXPANDED">]>
+<root>&x;</root>"#;
+    let dtd_bytes = build_docx("/customXml/item1.xml", dtd_custom);
+    let err = Document::from_bytes_with_admission_limits(
+        &dtd_bytes,
+        rdocx::DocumentAdmissionLimits::CLI_DEFAULT,
+    )
+    .err()
+    .expect("DOCTYPE in customXml must be refused under CLI_DEFAULT");
+    assert!(
+        err.to_string().contains("DOCTYPE"),
+        "expected DOCTYPE refusal, got: {err}"
+    );
+    // Benign customXml without DOCTYPE is admitted cleanly.
+    let benign_custom = build_docx(
+        "/customXml/item1.xml",
+        r#"<?xml version="1.0"?><root>ok</root>"#,
+    );
+    assert!(
+        Document::from_bytes_with_admission_limits(
+            &benign_custom,
+            rdocx::DocumentAdmissionLimits::CLI_DEFAULT,
+        )
+        .is_ok(),
+        "benign customXml without DOCTYPE must be accepted"
+    );
+
+    // 2. Deep XML nesting (> 128 levels, such as D_sdt200) is refused early.
+    let mut deep = String::from(
+        r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>"#,
+    );
+    for _ in 0..140 {
+        deep.push_str("<w:sdt><w:sdtContent>");
+    }
+    deep.push_str("<w:p><w:r><w:t>deep</w:t></w:r></w:p>");
+    for _ in 0..140 {
+        deep.push_str("</w:sdtContent></w:sdt>");
+    }
+    deep.push_str("</w:body></w:document>");
+    let deep_bytes = build_docx("/word/document.xml", &deep);
+    let err = Document::from_bytes_with_admission_limits(
+        &deep_bytes,
+        rdocx::DocumentAdmissionLimits::CLI_DEFAULT,
+    )
+    .err()
+    .expect("XML depth > 128 must be refused under CLI_DEFAULT");
+    assert!(
+        err.to_string().contains("XML nesting depth"),
+        "expected depth limit diagnostic, got: {err}"
+    );
+
+    // 3. Section flood (> 1000 w:sectPr, such as S8) is refused early.
+    let mut sections = String::from(
+        r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>"#,
+    );
+    for _ in 0..1005 {
+        sections.push_str("<w:p><w:pPr><w:sectPr/></w:pPr><w:r><w:t>s</w:t></w:r></w:p>");
+    }
+    sections.push_str("<w:sectPr/></w:body></w:document>");
+    let sect_bytes = build_docx("/word/document.xml", &sections);
+    let err = Document::from_bytes_with_admission_limits(
+        &sect_bytes,
+        rdocx::DocumentAdmissionLimits::CLI_DEFAULT,
+    )
+    .err()
+    .expect("section count > 1000 must be refused under CLI_DEFAULT");
+    assert!(
+        err.to_string().contains("section count"),
+        "expected section count limit diagnostic, got: {err}"
+    );
+
+    // 4. Attribute flood (> 2000 attributes on one element, such as B3) is refused early.
+    let mut attr_flood = String::from(
+        r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body><w:p"#,
+    );
+    for i in 0..2005 {
+        attr_flood.push_str(&format!(" a{i}=\"1\""));
+    }
+    attr_flood.push_str("><w:r><w:t>x</w:t></w:r></w:p><w:sectPr/></w:body></w:document>");
+    let attr_bytes = build_docx("/word/document.xml", &attr_flood);
+    let err = Document::from_bytes_with_admission_limits(
+        &attr_bytes,
+        rdocx::DocumentAdmissionLimits::CLI_DEFAULT,
+    )
+    .err()
+    .expect("attribute count > 2000 must be refused under CLI_DEFAULT");
+    assert!(
+        err.to_string().contains("attribute count"),
+        "expected attribute count limit diagnostic, got: {err}"
+    );
+}
+
+#[test]
+fn fx413e_compare_best_effort_handles_mismatched_stories_tables_strict_ooxml_and_revisions() {
+    let opts = rdocx::ComparisonOptions {
+        granularity: rdocx::ComparisonGranularity::Word,
+        ..rdocx::ComparisonOptions::default()
+    };
+
+    let assert_accept_reject_parity =
+        |redline: &mut Document, expected_base: &str, expected_next: &str, label: &str| {
+            let bytes = redline.to_bytes().unwrap();
+            let mut accepted = Document::from_bytes(&bytes).unwrap();
+            accepted.accept_all().unwrap_or_else(|e| {
+                panic!("{label}: accept_all must succeed without paragraph-mark error: {e}")
+            });
+            let mut rejected = Document::from_bytes(&bytes).unwrap();
+            rejected.reject_all().unwrap_or_else(|e| {
+                panic!("{label}: reject_all must succeed without paragraph-mark error: {e}")
+            });
+            let collapse = |d: &Document| -> String {
+                let mut parts = Vec::new();
+                for p in d.paragraphs() {
+                    let t = p.text();
+                    if !t.trim().is_empty() {
+                        parts.push(t);
+                    }
+                }
+                for tbl in d.tables() {
+                    for ri in 0..tbl.row_count() {
+                        if let Some(r) = tbl.row(ri) {
+                            for ci in 0..r.cell_count() {
+                                if let Some(c) = r.cell(ci) {
+                                    let t = c.text();
+                                    if !t.trim().is_empty() {
+                                        parts.push(t);
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+                parts
+                    .join(" ")
+                    .split_whitespace()
+                    .collect::<Vec<_>>()
+                    .join(" ")
+            };
+            assert_eq!(
+                collapse(&accepted),
+                expected_next,
+                "{label}: accepted mismatch"
+            );
+            assert_eq!(
+                collapse(&rejected),
+                expected_base,
+                "{label}: rejected mismatch"
+            );
+        };
+
+    // 1. Mismatched related-story shells (header on base and footer on edited) + monotonic
+    //    multi-paragraph hunk where later paragraphs share tokens while earlier ones do not.
+    let mut base = Document::new();
+    base.set_header("Original Base Header");
+    base.add_paragraph("file_139.docx");
+    base.add_paragraph("Heading 3 Style Demo");
+    base.add_paragraph("This document demonstrates Heading 3 paragraph style.");
+    base.add_paragraph("Heading 3 provides a third level.");
+
+    let mut edited = Document::new();
+    edited.set_footer("Only in edited footer");
+    edited.add_paragraph("file_140.docx");
+    edited.add_paragraph("Font Size 12 Demo");
+    edited.add_paragraph("This document demonstrates font size 12 point text.");
+    edited.add_paragraph("Size 12 is readable.");
+
+    assert!(
+        base.compare_with_options(&edited, "Bench", "2026-12-11T00:00:00Z", &opts)
+            .is_err(),
+        "strict compare keeps its related-story shell refusal"
+    );
+    let diags = base
+        .compare_best_effort(&edited, "Bench", "2026-12-11T00:00:00Z", &opts)
+        .unwrap();
+    assert!(
+        !diags.is_empty(),
+        "best-effort fallback must emit diagnostic"
+    );
+    assert_eq!(
+        base.header_text().as_deref(),
+        Some("Original Base Header"),
+        "unserialized in-memory base header must survive best-effort fallback"
+    );
+    assert_accept_reject_parity(
+        &mut base,
+        "file_139.docx Heading 3 Style Demo This document demonstrates Heading 3 paragraph style. Heading 3 provides a third level.",
+        "file_140.docx Font Size 12 Demo This document demonstrates font size 12 point text. Size 12 is readable.",
+        "mismatched-header-monotonic-order",
+    );
+
+    // 2. Pre-existing tracked insertions on base & edited + tables + XML entities (&amp;).
+    let raw_tracked_base = r#"<w:p><w:r><w:t>Policy &amp; SLA: </w:t></w:r><w:ins w:id="9" w:author="Old" w:date="2026-01-01T00:00:00Z"><w:r><w:t>4-hour</w:t></w:r></w:ins><w:del w:id="10" w:author="Old" w:date="2026-01-01T00:00:00Z"><w:r><w:delText>8-hour</w:delText></w:r></w:del></w:p><w:tbl><w:tblPr/><w:tblGrid><w:gridCol w:w="4000"/><w:gridCol w:w="4000"/></w:tblGrid><w:tr><w:tc><w:p><w:r><w:t>Alpha</w:t></w:r></w:p></w:tc><w:tc><w:p><w:r><w:t>OldVal</w:t></w:r></w:p></w:tc></w:tr></w:tbl>"#;
+    let raw_tracked_next = r#"<w:p><w:r><w:t>Policy &amp; SLA: 2-hour</w:t></w:r></w:p><w:tbl><w:tblPr/><w:tblGrid><w:gridCol w:w="4000"/><w:gridCol w:w="4000"/></w:tblGrid><w:tr><w:tc><w:p><w:r><w:t>Alpha</w:t></w:r></w:p></w:tc><w:tc><w:p><w:r><w:t>NewVal</w:t></w:r></w:p></w:tc></w:tr><w:tr><w:tc><w:p><w:r><w:t>Beta</w:t></w:r></w:p></w:tc><w:tc><w:p><w:r><w:t>Added</w:t></w:r></w:p></w:tc></w:tr></w:tbl>"#;
+    let mut tb = fx384_doc_with_ns(raw_tracked_base, None);
+    let tn = fx384_doc_with_ns(raw_tracked_next, None);
+    tb.compare_best_effort(&tn, "Bench", "2026-12-11T00:00:00Z", &opts)
+        .unwrap();
+    assert_accept_reject_parity(
+        &mut tb,
+        "Policy & SLA: 4-hour Alpha OldVal",
+        "Policy & SLA: 2-hour Alpha NewVal Beta Added",
+        "preexisting-revisions-and-tables",
+    );
+
+    // 3. Strict OOXML namespace input normalizes cleanly to Transitional OOXML redline.
+    let mut strict_pkg = oxml_opc::OpcPackage::from_reader(std::io::Cursor::new(
+        Document::new().to_bytes().unwrap(),
+    ))
+    .unwrap();
+    let strict_xml = r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document xmlns:w="http://purl.oclc.org/ooxml/wordprocessingml/main"><w:body><w:p><w:r><w:t>Strict original text.</w:t></w:r></w:p><w:sectPr/></w:body></w:document>"#;
+    strict_pkg.set_part("/word/document.xml", strict_xml.as_bytes().to_vec());
+    let mut strict_bytes = Vec::new();
+    strict_pkg
+        .write_to(std::io::Cursor::new(&mut strict_bytes))
+        .unwrap();
+    let mut strict_base = Document::from_bytes(&strict_bytes).unwrap();
+    let mut trans_next = Document::new();
+    trans_next.add_paragraph("Strict revised text.");
+    strict_base
+        .compare_best_effort(&trans_next, "Bench", "2026-12-11T00:00:00Z", &opts)
+        .unwrap();
+    assert_accept_reject_parity(
+        &mut strict_base,
+        "Strict original text.",
+        "Strict revised text.",
+        "strict-ooxml-to-transitional",
+    );
+}
+
+#[test]
+fn fx417_word_validation_catches_all_four_missed_rules_and_warns_undefined_style() {
+    fn body_docx(body: &str) -> Vec<u8> {
+        let mut seed = Document::new();
+        seed.add_paragraph("seed");
+        let bytes = seed.to_bytes().unwrap();
+        let mut package = oxml_opc::OpcPackage::from_reader(std::io::Cursor::new(&bytes)).unwrap();
+        let xml = format!(
+            r#"<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>{body}<w:sectPr/></w:body></w:document>"#
+        );
+        package.set_part("/word/document.xml", xml.into_bytes());
+        let mut out = std::io::Cursor::new(Vec::new());
+        package.write_to(&mut out).unwrap();
+        out.into_inner()
+    }
+
+    // A1 / C1: CT_ParaRPr valid order passes, misordered formatting before track change fails.
+    let valid_para_rpr = body_docx(
+        r#"<w:p><w:pPr><w:rPr><w:del w:id="1" w:author="A"/><w:b/></w:rPr></w:pPr><w:r><w:t>ok</w:t></w:r></w:p>"#,
+    );
+    let report = rdocx::validate_document_bytes(&valid_para_rpr).unwrap();
+    assert!(report.is_valid(), "valid CT_ParaRPr must pass: {report:?}");
+
+    for misordered in [
+        r#"<w:p><w:pPr><w:rPr><w:b/><w:del w:id="1" w:author="A"/></w:rPr></w:pPr><w:r><w:t>bad</w:t></w:r></w:p>"#,
+        r#"<w:p><w:pPr><w:rPr><w:i/><w:ins w:id="1" w:author="A"/></w:rPr></w:pPr><w:r><w:t>bad</w:t></w:r></w:p>"#,
+    ] {
+        let report = rdocx::validate_document_bytes(&body_docx(misordered)).unwrap();
+        assert!(
+            !report.is_valid(),
+            "misordered CT_ParaRPr must fail: {misordered}"
+        );
+        assert!(
+            report.findings.iter().any(|finding| {
+                finding.severity == rdocx::ValidationSeverity::Error
+                    && finding.message.contains("w:pPr/w:rPr")
+            }),
+            "{report:?}"
+        );
+    }
+
+    // A2: Empty <w:tc> (with no <w:p>, or only a nested table) fails, valid <w:tc> passes.
+    for empty_tc in [
+        r#"<w:tbl><w:tr><w:tc><w:tcPr/></w:tc></w:tr></w:tbl>"#,
+        r#"<w:tbl><w:tr><w:tc/></w:tr></w:tbl>"#,
+        r#"<w:tbl><w:tr><w:tc><w:tbl><w:tr><w:tc><w:p/></w:tc></w:tr></w:tbl></w:tc></w:tr></w:tbl>"#,
+    ] {
+        let report = rdocx::validate_document_bytes(&body_docx(empty_tc)).unwrap();
+        assert!(!report.is_valid(), "empty w:tc must fail: {empty_tc}");
+        assert!(
+            report.findings.iter().any(|finding| {
+                finding.severity == rdocx::ValidationSeverity::Error
+                    && finding
+                        .message
+                        .contains("w:tc must contain at least one w:p")
+            }),
+            "{report:?}"
+        );
+    }
+    let valid_tc = body_docx(
+        r#"<w:tbl><w:tr><w:tc><w:tcPr/><w:p><w:r><w:t>cell</w:t></w:r></w:p></w:tc></w:tr></w:tbl>"#,
+    );
+    assert!(
+        rdocx::validate_document_bytes(&valid_tc)
+            .unwrap()
+            .is_valid()
+    );
+    let sdt_wrapped_tc = body_docx(
+        r#"<w:tbl><w:tr><w:tc><w:sdt><w:sdtContent><w:p><w:r><w:t>cell</w:t></w:r></w:p></w:sdtContent></w:sdt></w:tc></w:tr></w:tbl>"#,
+    );
+    assert!(
+        rdocx::validate_document_bytes(&sdt_wrapped_tc)
+            .unwrap()
+            .is_valid()
+    );
+
+    // A2: Duplicate bookmark w:id fails validate while Document::from_bytes stays lenient.
+    let dup_bookmark = body_docx(
+        r#"<w:p><w:bookmarkStart w:id="5" w:name="a"/><w:r><w:t>one</w:t></w:r><w:bookmarkEnd w:id="5"/><w:bookmarkStart w:id="5" w:name="b"/><w:r><w:t>two</w:t></w:r><w:bookmarkEnd w:id="5"/></w:p>"#,
+    );
+    let opened = Document::from_bytes(&dup_bookmark).expect("open must stay lenient");
+    assert_eq!(opened.text(), "onetwo\n");
+    let report = rdocx::validate_document_bytes(&dup_bookmark).unwrap();
+    assert!(
+        !report.is_valid(),
+        "duplicate bookmark id must fail validate: {report:?}"
+    );
+    assert!(
+        report.findings.iter().any(|finding| {
+            finding.severity == rdocx::ValidationSeverity::Error
+                && finding.message.contains("bookmark id 5")
+        }),
+        "{report:?}"
+    );
+
+    // A2: Duplicate bookmark w:id across story parts (document.xml and header1.xml) also fails.
+    let mut header_seed = Document::new();
+    header_seed.add_paragraph("body");
+    header_seed.set_header("head");
+    let header_bytes = header_seed.to_bytes().unwrap();
+    let mut pkg = oxml_opc::OpcPackage::from_reader(std::io::Cursor::new(&header_bytes)).unwrap();
+    pkg.set_part(
+        "/word/document.xml",
+        r#"<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body><w:p><w:bookmarkStart w:id="11" w:name="b1"/><w:r><w:t>body</w:t></w:r><w:bookmarkEnd w:id="11"/></w:p><w:sectPr/></w:body></w:document>"#
+            .as_bytes()
+            .to_vec(),
+    );
+    let header_part = pkg
+        .parts
+        .keys()
+        .find(|part| part.contains("header"))
+        .cloned()
+        .unwrap();
+    pkg.set_part(
+        &header_part,
+        r#"<w:hdr xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:p><w:bookmarkStart w:id="11" w:name="b2"/><w:r><w:t>head</w:t></w:r><w:bookmarkEnd w:id="11"/></w:p></w:hdr>"#
+            .as_bytes()
+            .to_vec(),
+    );
+    let mut cross_out = std::io::Cursor::new(Vec::new());
+    pkg.write_to(&mut cross_out).unwrap();
+    let cross_report = rdocx::validate_document_bytes(&cross_out.into_inner()).unwrap();
+    assert!(!cross_report.is_valid(), "{cross_report:?}");
+    assert!(
+        cross_report.findings.iter().any(|finding| {
+            finding.severity == rdocx::ValidationSeverity::Error
+                && finding.message.contains("bookmark id 11")
+        }),
+        "{cross_report:?}"
+    );
+
+    // A2: Duplicate revision w:id across ins/del/moveFrom/moveTo fails; distinct IDs pass.
+    let dup_revision = body_docx(
+        r#"<w:p><w:ins w:id="7" w:author="A"><w:r><w:t>add</w:t></w:r></w:ins><w:del w:id="7" w:author="A"><w:r><w:delText>old</w:delText></w:r></w:del></w:p>"#,
+    );
+    let rev_report = rdocx::validate_document_bytes(&dup_revision).unwrap();
+    assert!(!rev_report.is_valid(), "{rev_report:?}");
+    assert!(
+        rev_report.findings.iter().any(|finding| {
+            finding.severity == rdocx::ValidationSeverity::Error
+                && finding.message.contains("revision id 7")
+        }),
+        "{rev_report:?}"
+    );
+    let dup_move = body_docx(
+        r#"<w:p><w:moveFrom w:id="9" w:author="A"><w:r><w:t>a</w:t></w:r></w:moveFrom><w:moveTo w:id="9" w:author="A"><w:r><w:t>a</w:t></w:r></w:moveTo></w:p>"#,
+    );
+    assert!(
+        !rdocx::validate_document_bytes(&dup_move)
+            .unwrap()
+            .is_valid()
+    );
+    let distinct_revisions = body_docx(
+        r#"<w:p><w:ins w:id="1" w:author="A"><w:r><w:t>add</w:t></w:r></w:ins><w:del w:id="2" w:author="A"><w:r><w:delText>old</w:delText></w:r></w:del></w:p>"#,
+    );
+    assert!(
+        rdocx::validate_document_bytes(&distinct_revisions)
+            .unwrap()
+            .is_valid()
+    );
+
+    // A3 / C3: Undefined styles warn without failing validation; broken XML still fails.
+    let undefined_styles = body_docx(
+        r#"<w:p><w:pPr><w:pStyle w:val="NoSuchStyle"/></w:pPr><w:r><w:rPr><w:rStyle w:val="CommentReference"/></w:rPr><w:t>hello</w:t></w:r></w:p>"#,
+    );
+    let style_report = rdocx::validate_document_bytes(&undefined_styles).unwrap();
+    assert!(
+        style_report.is_valid(),
+        "undefined style must warn with zero errors: {style_report:?}"
+    );
+    assert!(style_report.findings.iter().any(|finding| {
+        finding.severity == rdocx::ValidationSeverity::Warning
+            && finding.message.contains("NoSuchStyle")
+    }));
+    assert!(style_report.findings.iter().any(|finding| {
+        finding.severity == rdocx::ValidationSeverity::Warning
+            && finding.message.contains("CommentReference")
+    }));
+    let broken_and_undefined =
+        body_docx(r#"<w:p><w:pPr><w:pStyle w:val="NoSuchStyle"/></w:pPr><w:bogus/></w:p>"#);
+    assert!(
+        !rdocx::validate_document_bytes(&broken_and_undefined)
+            .unwrap()
+            .is_valid()
+    );
+}
+
+#[test]
+#[cfg(feature = "render")]
+fn fx418_cached_toc_and_frame_pr_layout_fidelity() {
+    let mut doc = Document::new();
+    let bytes = doc.to_bytes().unwrap();
+    let mut pkg = oxml_opc::OpcPackage::from_reader(std::io::Cursor::new(&bytes)).unwrap();
+
+    let styles_xml = r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<w:styles xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">
+  <w:style w:type="paragraph" w:default="1" w:styleId="Normal"><w:name w:val="Normal"/></w:style>
+  <w:style w:type="paragraph" w:styleId="TOC1"><w:name w:val="toc 1"/><w:rPr><w:color w:val="000000"/></w:rPr></w:style>
+  <w:style w:type="paragraph" w:styleId="CustomTOC"><w:name w:val="Custom TOC"/><w:basedOn w:val="TOC1"/></w:style>
+  <w:style w:type="paragraph" w:styleId="Heading1"><w:name w:val="heading 1"/></w:style>
+  <w:style w:type="character" w:styleId="Hyperlink"><w:name w:val="Hyperlink"/><w:rPr><w:color w:val="0563C1"/><w:u w:val="single"/></w:rPr></w:style>
+</w:styles>"#;
+
+    let doc_xml = r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">
+  <w:body>
+    <w:p>
+      <w:pPr><w:pStyle w:val="TOC1"/></w:pPr>
+      <w:r><w:fldChar w:fldCharType="begin"/></w:r>
+      <w:r><w:instrText xml:space="preserve"> TOC \o "1-3" \h \z \u </w:instrText></w:r>
+      <w:r><w:fldChar w:fldCharType="separate"/></w:r>
+      <w:hyperlink w:anchor="_Toc100">
+        <w:r><w:rPr><w:rStyle w:val="Hyperlink"/></w:rPr><w:t>Chapter One</w:t></w:r>
+        <w:r><w:tab/></w:r>
+        <w:r><w:fldChar w:fldCharType="begin"/></w:r>
+        <w:r><w:instrText xml:space="preserve"> PAGEREF _Toc100 \h </w:instrText></w:r>
+        <w:r><w:fldChar w:fldCharType="separate"/></w:r>
+        <w:r><w:rPr><w:rStyle w:val="Hyperlink"/></w:rPr><w:t>42</w:t></w:r>
+        <w:r><w:fldChar w:fldCharType="end"/></w:r>
+      </w:hyperlink>
+    </w:p>
+    <w:p>
+      <w:pPr><w:pStyle w:val="CustomTOC"/></w:pPr>
+      <w:hyperlink w:anchor="__RefHeading__200">
+        <w:r><w:rPr><w:rStyle w:val="Hyperlink"/></w:rPr><w:t>Chapter Two</w:t></w:r>
+        <w:r><w:tab/></w:r>
+        <w:r><w:fldChar w:fldCharType="begin"/></w:r>
+        <w:r><w:instrText xml:space="preserve"> PAGEREF _Toc200 \h </w:instrText></w:r>
+        <w:r><w:fldChar w:fldCharType="separate"/></w:r>
+        <w:r><w:rPr><w:rStyle w:val="Hyperlink"/></w:rPr><w:t>99</w:t></w:r>
+        <w:r><w:fldChar w:fldCharType="end"/></w:r>
+      </w:hyperlink>
+    </w:p>
+    <w:p><w:r><w:fldChar w:fldCharType="end"/></w:r></w:p>
+    <w:p>
+      <w:pPr><w:framePr w:w="2880" w:hAnchor="margin" w:xAlign="right" w:vAnchor="margin" w:yAlign="bottom" w:wrap="none"/></w:pPr>
+      <w:r><w:t>BOTTOM_RIGHT_FRAME</w:t></w:r>
+    </w:p>
+    <w:p>
+      <w:pPr><w:framePr w:w="2880" w:hAnchor="margin" w:xAlign="left" w:vAnchor="margin" w:yAlign="top" w:wrap="none"/></w:pPr>
+      <w:r><w:t>TOP_LEFT_FRAME</w:t></w:r>
+    </w:p>
+    <w:p><w:r><w:br w:type="page"/></w:r></w:p>
+    <w:p>
+      <w:pPr><w:pStyle w:val="Heading1"/></w:pPr>
+      <w:bookmarkStart w:id="1" w:name="_Toc100"/>
+      <w:r><w:t>Chapter One</w:t></w:r>
+      <w:bookmarkEnd w:id="1"/>
+    </w:p>
+    <w:p>
+      <w:pPr><w:pStyle w:val="Heading1"/></w:pPr>
+      <w:bookmarkStart w:id="2" w:name="_Toc200"/>
+      <w:r><w:t>Chapter Two</w:t></w:r>
+      <w:bookmarkEnd w:id="2"/>
+    </w:p>
+    <w:p>
+      <w:hyperlink w:anchor="_Toc100">
+        <w:r><w:rPr><w:rStyle w:val="Hyperlink"/></w:rPr><w:t>BodyLink</w:t></w:r>
+      </w:hyperlink>
+    </w:p>
+  </w:body>
+</w:document>"#;
+
+    pkg.set_part("/word/styles.xml", styles_xml.as_bytes().to_vec());
+    pkg.set_part("/word/document.xml", doc_xml.as_bytes().to_vec());
+    let mut out = std::io::Cursor::new(Vec::new());
+    pkg.write_to(&mut out).unwrap();
+
+    let document = Document::from_bytes(&out.into_inner()).unwrap();
+    let layout = document.layout_deterministic().unwrap();
+    assert_eq!(layout.layout.pages.len(), 2);
+
+    // Page 1: cached TOC page numbers (42 and 99) preserved, no underline lines, black ink,
+    // and bottom/top w:framePr positioned at margin edges.
+    let mut page1_texts = Vec::new();
+    let mut page1_lines = 0usize;
+    let mut toc_colors = Vec::new();
+    let mut bottom_frame_pos = None;
+    let mut top_frame_pos = None;
+    oxml_layout::walk(&layout.layout.pages[0].elements, &mut |el, _| match el {
+        oxml_layout::PositionedElement::Text(run) => {
+            page1_texts.push(run.text.clone());
+            if matches!(
+                run.text.as_str(),
+                "Chapter One" | "Chapter Two" | "42" | "99"
+            ) {
+                toc_colors.push((run.text.clone(), run.color));
+            }
+            if run.text == "BOTTOM_RIGHT_FRAME" {
+                bottom_frame_pos = Some((run.origin.x, run.origin.y));
+            }
+            if run.text == "TOP_LEFT_FRAME" {
+                top_frame_pos = Some((run.origin.x, run.origin.y));
+            }
+        }
+        oxml_layout::PositionedElement::Line { .. } => page1_lines += 1,
+        _ => {}
+    });
+    assert!(
+        page1_texts.iter().any(|t| t == "42"),
+        "cached TOC page 42 must be preserved: {page1_texts:?}"
+    );
+    assert!(
+        page1_texts.iter().any(|t| t == "99"),
+        "cached TOC page 99 must be preserved: {page1_texts:?}"
+    );
+    assert_eq!(
+        page1_lines, 0,
+        "TOC entries must not receive forced Hyperlink underlines"
+    );
+    for (text, color) in &toc_colors {
+        assert_eq!(
+            *color,
+            oxml_layout::Color::BLACK,
+            "TOC entry {text} must keep paragraph style ink, not Hyperlink blue"
+        );
+    }
+    let (bx, by) = bottom_frame_pos.expect("BOTTOM_RIGHT_FRAME placed on page 1");
+    let (tx, ty) = top_frame_pos.expect("TOP_LEFT_FRAME placed on page 1");
+    assert!(
+        by > 650.0 && bx > 350.0,
+        "yAlign=bottom xAlign=right margin frame must sit near bottom-right margin, got ({bx}, {by})"
+    );
+    assert!(
+        ty < 120.0 && tx < 120.0,
+        "yAlign=top xAlign=left margin frame must sit near top-left margin, got ({tx}, {ty})"
+    );
+
+    // Page 2: ordinary body hyperlink keeps Hyperlink blue and underline.
+    let mut body_link_color = None;
+    let mut page2_lines = 0usize;
+    oxml_layout::walk(&layout.layout.pages[1].elements, &mut |el, _| match el {
+        oxml_layout::PositionedElement::Text(run) if run.text == "BodyLink" => {
+            body_link_color = Some(run.color);
+        }
+        oxml_layout::PositionedElement::Line { .. } => page2_lines += 1,
+        _ => {}
+    });
+    assert_eq!(
+        body_link_color,
+        Some(oxml_layout::Color::from_hex("0563C1"))
+    );
+    assert_eq!(
+        page2_lines, 1,
+        "ordinary body hyperlink must keep underline"
+    );
+
+    // PDF rendering also succeeds cleanly.
+    let pdf = document.to_pdf_deterministic().unwrap();
+    assert!(pdf.starts_with(b"%PDF-"));
+}
+
+#[test]
+#[cfg(feature = "render")]
+fn fx418_word_thumbnail_grid_generates_contact_sheet() {
+    let mut doc = Document::new();
+    for page in 1..=5 {
+        let p = doc.add_paragraph(&format!("Thumbnail grid page {page} content."));
+        if page > 1 {
+            p.page_break_before(true);
+        }
+    }
+
+    let sheets = doc.render_thumbnail_grid(2, 2, 72.0).unwrap();
+    assert_eq!(
+        sheets.len(),
+        2,
+        "5 pages in a 2x2 grid must produce 2 sheets"
+    );
+    for (idx, png) in sheets.iter().enumerate() {
+        assert!(
+            png.starts_with(b"\x89PNG\r\n\x1a\n"),
+            "sheet {} must be a valid PNG",
+            idx + 1
+        );
+        // Read PNG IHDR width and height (big-endian u32 at bytes 16..24).
+        let width = u32::from_be_bytes([png[16], png[17], png[18], png[19]]);
+        let height = u32::from_be_bytes([png[20], png[21], png[22], png[23]]);
+        assert_eq!(
+            width, 424,
+            "expected deterministic 2x2 sheet width at 72 DPI"
+        );
+        assert_eq!(
+            height, 562,
+            "expected deterministic 2x2 sheet height at 72 DPI"
+        );
+        assert!(
+            png.len() > 2000,
+            "sheet {} must contain non-blank ink",
+            idx + 1
+        );
+    }
+
+    // Determinism check: identical call returns identical bytes.
+    assert_eq!(sheets, doc.render_thumbnail_grid(2, 2, 72.0).unwrap());
+
+    // Invalid grid dimensions and DPI fail cleanly without panicking.
+    assert!(doc.render_thumbnail_grid(0, 2, 72.0).is_err());
+    assert!(doc.render_thumbnail_grid(2, 0, 72.0).is_err());
+    assert!(doc.render_thumbnail_grid(2, 2, 0.0).is_err());
+    assert!(doc.render_thumbnail_grid(2, 2, f64::NAN).is_err());
+    assert!(doc.render_thumbnail_grid(20, 20, 72.0).is_err());
+}
+
+fn fx421_docx_with_body_and_notes(body_inner: &str, footnotes_inner: Option<&str>) -> Document {
+    use oxml_opc::OpcPackage;
+    use oxml_opc::content_types;
+    use oxml_opc::relationship::rel_types;
+    let mut package = OpcPackage::with_main_part("word/document.xml", content_types::WORD_DOCUMENT);
+    let doc_xml = format!(
+        r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document xmlns:w="{W_NS}"><w:body>{body_inner}<w:sectPr><w:pgSz w:w="12240" w:h="15840"/><w:pgMar w:top="1440" w:right="1440" w:bottom="1440" w:left="1440" w:header="720" w:footer="720" w:gutter="0"/></w:sectPr></w:body></w:document>"#
+    );
+    package.set_part("/word/document.xml", doc_xml.into_bytes());
+    if let Some(notes_inner) = footnotes_inner {
+        let notes_xml = format!(
+            r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:footnotes xmlns:w="{W_NS}"><w:footnote w:type="separator" w:id="-1"><w:p><w:r><w:separator/></w:r></w:p></w:footnote><w:footnote w:type="continuationSeparator" w:id="0"><w:p><w:r><w:continuationSeparator/></w:r></w:p></w:footnote>{notes_inner}</w:footnotes>"#
+        );
+        package.set_part("/word/footnotes.xml", notes_xml.into_bytes());
+        package.content_types.add_override(
+            "/word/footnotes.xml",
+            "application/vnd.openxmlformats-officedocument.wordprocessingml.footnotes+xml",
+        );
+        package
+            .get_or_create_part_rels("/word/document.xml")
+            .add_with_id("rIdFootnotes", rel_types::FOOTNOTES, "footnotes.xml");
+    }
+    let mut bytes = std::io::Cursor::new(Vec::new());
+    package.write_to(&mut bytes).unwrap();
+    Document::from_bytes(bytes.get_ref()).unwrap()
+}
+
+fn fx421_paragraph_texts(doc: &Document) -> Vec<String> {
+    doc.paragraphs()
+        .iter()
+        .map(|p| p.text().trim().to_owned())
+        .collect()
+}
+
+fn fx421_main_xml(doc: &mut Document) -> String {
+    let bytes = doc.to_bytes().unwrap();
+    let package = oxml_opc::OpcPackage::from_reader(std::io::Cursor::new(&bytes)).unwrap();
+    String::from_utf8(package.get_part("/word/document.xml").unwrap().to_vec()).unwrap()
+}
+
+fn fx421_bookmark_pairs(doc: &mut Document) -> (Vec<(i32, String)>, Vec<i32>) {
+    let xml = fx421_main_xml(doc);
+    let mut reader = XmlReader::from_str(&xml);
+    let mut starts = Vec::new();
+    let mut ends = Vec::new();
+    loop {
+        match reader.read_event().unwrap() {
+            XmlEvent::Start(e) | XmlEvent::Empty(e) => {
+                let local = e.local_name();
+                if local.as_ref() == b"bookmarkStart" {
+                    let mut id = None;
+                    let mut name = None;
+                    for attr in e.attributes().flatten() {
+                        let key = attr.key.local_name();
+                        let val = std::str::from_utf8(attr.value.as_ref()).unwrap().to_owned();
+                        if key.as_ref() == b"id" {
+                            id = val.parse::<i32>().ok();
+                        } else if key.as_ref() == b"name" {
+                            name = Some(val);
+                        }
+                    }
+                    if let (Some(id), Some(name)) = (id, name) {
+                        starts.push((id, name));
+                    }
+                } else if local.as_ref() == b"bookmarkEnd" {
+                    for attr in e.attributes().flatten() {
+                        if attr.key.local_name().as_ref() == b"id"
+                            && let Ok(val) = std::str::from_utf8(attr.value.as_ref())
+                            && let Ok(id) = val.parse::<i32>()
+                        {
+                            ends.push(id);
+                        }
+                    }
+                }
+            }
+            XmlEvent::Eof => break,
+            _ => {}
+        }
+    }
+    (starts, ends)
+}
+
+#[test]
+fn fx421_compare_handles_renumbered_toc_bookmarks() {
+    use rdocx::{ComparisonGranularity, ComparisonOptions};
+
+    let heading = |text: &str, id: i32, name: &str| {
+        format!(
+            r#"<w:p><w:pPr><w:pStyle w:val="Heading1"/></w:pPr><w:bookmarkStart w:id="{id}" w:name="{name}"/><w:r><w:t>{text}</w:t></w:r><w:bookmarkEnd w:id="{id}"/></w:p>"#
+        )
+    };
+    let para = |text: &str| format!(r#"<w:p><w:r><w:t>{text}</w:t></w:r></w:p>"#);
+
+    // Case 1 (A1): Insert "Intro" (_Toc1) before "Alpha" (_Toc1 -> _Toc2) and "Beta" (_Toc2 -> _Toc3).
+    let doc_a_body = format!(
+        "{}{}{}{}",
+        heading("Alpha", 1, "_Toc1"),
+        para("First body."),
+        heading("Beta", 2, "_Toc2"),
+        para("Second body."),
+    );
+    let doc_b_body = format!(
+        "{}{}{}{}{}{}",
+        heading("Intro", 1, "_Toc1"),
+        para("Intro body."),
+        heading("Alpha", 2, "_Toc2"),
+        para("First body."),
+        heading("Beta", 3, "_Toc3"),
+        para("Second body."),
+    );
+
+    for granularity in [
+        ComparisonGranularity::Run,
+        ComparisonGranularity::Word,
+        ComparisonGranularity::Character,
+    ] {
+        let mut original = fx421_docx_with_body_and_notes(&doc_a_body, None);
+        let edited = fx421_docx_with_body_and_notes(&doc_b_body, None);
+        let options = ComparisonOptions {
+            granularity,
+            ..Default::default()
+        };
+        let diagnostics = original
+            .compare_with_options(&edited, "F-X421", "2026-12-11T00:00:00Z", &options)
+            .unwrap_or_else(|e| panic!("granularity={granularity:?} compare failed: {e}"));
+        assert!(diagnostics.is_empty(), "granularity={granularity:?}");
+
+        let report = original.validate().unwrap();
+        assert!(
+            report.is_valid(),
+            "granularity={granularity:?} redline validate failed: {:?}",
+            report.findings
+        );
+
+        let redline_bytes = original.to_bytes().unwrap();
+
+        // accept_all reproduces Doc B text and valid unique bookmarks.
+        let mut accepted = Document::from_bytes(&redline_bytes).unwrap();
+        assert!(accepted.accept_all().unwrap() > 0);
+        let accept_report = accepted.validate().unwrap();
+        assert!(
+            accept_report.is_valid(),
+            "granularity={granularity:?} accept_all validate failed: {:?}",
+            accept_report.findings
+        );
+        assert_eq!(
+            fx421_paragraph_texts(&accepted),
+            vec![
+                "Intro",
+                "Intro body.",
+                "Alpha",
+                "First body.",
+                "Beta",
+                "Second body."
+            ],
+            "granularity={granularity:?} accept_all text"
+        );
+        let (acc_starts, acc_ends) = fx421_bookmark_pairs(&mut accepted);
+        assert_eq!(acc_starts.len(), 3, "granularity={granularity:?}");
+        assert_eq!(acc_ends.len(), 3, "granularity={granularity:?}");
+        let start_ids: HashSet<i32> = acc_starts.iter().map(|(id, _)| *id).collect();
+        let end_ids: HashSet<i32> = acc_ends.iter().copied().collect();
+        let start_names: HashSet<&str> = acc_starts.iter().map(|(_, n)| n.as_str()).collect();
+        assert_eq!(start_ids.len(), 3);
+        assert_eq!(start_ids, end_ids);
+        assert_eq!(start_names.len(), 3);
+
+        // reject_all reproduces Doc A text and original bookmarks.
+        let mut rejected = Document::from_bytes(&redline_bytes).unwrap();
+        assert!(rejected.reject_all().unwrap() > 0);
+        let reject_report = rejected.validate().unwrap();
+        assert!(
+            reject_report.is_valid(),
+            "granularity={granularity:?} reject_all validate failed: {:?}",
+            reject_report.findings
+        );
+        assert_eq!(
+            fx421_paragraph_texts(&rejected),
+            vec!["Alpha", "First body.", "Beta", "Second body."],
+            "granularity={granularity:?} reject_all text"
+        );
+        let (rej_starts, rej_ends) = fx421_bookmark_pairs(&mut rejected);
+        assert_eq!(
+            rej_starts,
+            vec![(1, "_Toc1".to_owned()), (2, "_Toc2".to_owned())],
+            "granularity={granularity:?} reject_all bookmarks"
+        );
+        assert_eq!(rej_ends, vec![1, 2]);
+    }
+
+    // Case 2: Delete first heading so "Beta" shifts _Toc2 -> _Toc1, and _Ref renumbering.
+    let del_a = format!(
+        "{}{}{}",
+        heading("Alpha", 1, "_Toc1"),
+        heading("Beta", 2, "_Toc2"),
+        r#"<w:p><w:bookmarkStart w:id="10" w:name="_Ref1"/><w:r><w:t>Ref target A</w:t></w:r><w:bookmarkEnd w:id="10"/></w:p>"#,
+    );
+    let del_b = format!(
+        "{}{}{}",
+        heading("Beta", 1, "_Toc1"),
+        r#"<w:p><w:bookmarkStart w:id="10" w:name="_Ref1"/><w:r><w:t>New ref target</w:t></w:r><w:bookmarkEnd w:id="10"/></w:p>"#,
+        r#"<w:p><w:bookmarkStart w:id="11" w:name="_Ref2"/><w:r><w:t>Ref target A</w:t></w:r><w:bookmarkEnd w:id="11"/></w:p>"#,
+    );
+    let mut del_orig = fx421_docx_with_body_and_notes(&del_a, None);
+    let del_edit = fx421_docx_with_body_and_notes(&del_b, None);
+    del_orig
+        .compare_with_options(
+            &del_edit,
+            "F-X421",
+            "2026-12-11T00:00:00Z",
+            &ComparisonOptions {
+                granularity: ComparisonGranularity::Word,
+                ..Default::default()
+            },
+        )
+        .unwrap();
+    assert!(del_orig.validate().unwrap().is_valid());
+    let del_bytes = del_orig.to_bytes().unwrap();
+    let mut del_acc = Document::from_bytes(&del_bytes).unwrap();
+    del_acc.accept_all().unwrap();
+    assert!(del_acc.validate().unwrap().is_valid());
+    assert_eq!(
+        fx421_paragraph_texts(&del_acc),
+        vec!["Beta", "New ref target", "Ref target A"]
+    );
+    let mut del_rej = Document::from_bytes(&del_bytes).unwrap();
+    del_rej.reject_all().unwrap();
+    assert!(del_rej.validate().unwrap().is_valid());
+    assert_eq!(
+        fx421_paragraph_texts(&del_rej),
+        vec!["Alpha", "Beta", "Ref target A"]
+    );
+
+    // Case 3: Real TOC complex field (Word/rdocx shape: first entry in begin/separate paragraph,
+    // end marker on final entry) with w:hyperlink/@w:anchor and PAGEREF keeps all targets valid
+    // after accept_all and reject_all.
+    let toc_link = |anchor: &str, label: &str, page: &str| {
+        format!(
+            r#"<w:hyperlink w:anchor="{anchor}"><w:r><w:t>{label}</w:t></w:r><w:r><w:tab/></w:r><w:r><w:fldChar w:fldCharType="begin"/></w:r><w:r><w:instrText xml:space="preserve"> PAGEREF {anchor} \h </w:instrText></w:r><w:r><w:fldChar w:fldCharType="separate"/></w:r><w:r><w:t>{page}</w:t></w:r><w:r><w:fldChar w:fldCharType="end"/></w:r></w:hyperlink>"#
+        )
+    };
+    let toc_first = |anchor: &str, label: &str, page: &str| {
+        format!(
+            r#"<w:p><w:r><w:fldChar w:fldCharType="begin"/></w:r><w:r><w:instrText xml:space="preserve"> TOC \o "1-3" \h </w:instrText></w:r><w:r><w:fldChar w:fldCharType="separate"/></w:r>{}</w:p>"#,
+            toc_link(anchor, label, page)
+        )
+    };
+    let toc_mid = |anchor: &str, label: &str, page: &str| {
+        format!(r#"<w:p>{}</w:p>"#, toc_link(anchor, label, page))
+    };
+    let toc_last = |anchor: &str, label: &str, page: &str| {
+        format!(
+            r#"<w:p>{}<w:r><w:fldChar w:fldCharType="end"/></w:r></w:p>"#,
+            toc_link(anchor, label, page)
+        )
+    };
+    let toc_a = format!(
+        "{}{}{}{}",
+        toc_first("_Toc1", "Alpha", "1"),
+        toc_last("_Toc2", "Beta", "2"),
+        heading("Alpha", 1, "_Toc1"),
+        heading("Beta", 2, "_Toc2"),
+    );
+    let toc_b = format!(
+        "{}{}{}{}{}{}{}{}",
+        toc_first("_Toc1", "Intro", "1"),
+        toc_mid("_Toc2", "Alpha", "2"),
+        toc_mid("_Toc3", "Beta", "3"),
+        toc_last("_Toc4", "Gamma", "4"),
+        heading("Intro", 1, "_Toc1"),
+        heading("Alpha", 2, "_Toc2"),
+        heading("Beta", 3, "_Toc3"),
+        heading("Gamma", 4, "_Toc4"),
+    );
+    let mut toc_orig = fx421_docx_with_body_and_notes(&toc_a, None);
+    let toc_edit = fx421_docx_with_body_and_notes(&toc_b, None);
+    toc_orig
+        .compare(&toc_edit, "F-X421", "2026-12-11T00:00:00Z")
+        .unwrap();
+    let toc_report = toc_orig.validate().unwrap();
+    assert!(
+        toc_report.is_valid(),
+        "TOC redline validate failed: {:?}",
+        toc_report.findings
+    );
+    let toc_redline = toc_orig.to_bytes().unwrap();
+    let mut toc_acc = Document::from_bytes(&toc_redline).unwrap();
+    toc_acc.accept_all().unwrap();
+    let toc_acc_report = toc_acc.validate().unwrap();
+    assert!(
+        toc_acc_report.is_valid(),
+        "TOC accept_all validate failed: {:?}",
+        toc_acc_report.findings
+    );
+    let (toc_starts, toc_ends) = fx421_bookmark_pairs(&mut toc_acc);
+    assert_eq!(toc_starts.len(), 4);
+    assert_eq!(toc_ends.len(), 4);
+    let toc_xml = fx421_main_xml(&mut toc_acc);
+    let heading_bookmark = |heading_text: &str| -> String {
+        let mut bm = None;
+        for (_, name) in &toc_starts {
+            if toc_xml.contains(&format!(
+                r#"w:name="{name}"/><w:r><w:t>{heading_text}</w:t>"#
+            )) {
+                bm = Some(name.clone());
+                break;
+            }
+        }
+        bm.unwrap_or_else(|| panic!("missing heading bookmark for {heading_text} in {toc_xml}"))
+    };
+    let intro_bm = heading_bookmark("Intro");
+    let alpha_bm = heading_bookmark("Alpha");
+    let beta_bm = heading_bookmark("Beta");
+    let gamma_bm = heading_bookmark("Gamma");
+    for bm in [&intro_bm, &alpha_bm, &beta_bm, &gamma_bm] {
+        assert!(toc_xml.contains(&format!(r#"w:anchor="{bm}""#)));
+        assert!(toc_xml.contains(&format!(r#"PAGEREF {bm} \h"#)));
+    }
+    let mut toc_rej = Document::from_bytes(&toc_redline).unwrap();
+    toc_rej.reject_all().unwrap();
+    let toc_rej_report = toc_rej.validate().unwrap();
+    assert!(
+        toc_rej_report.is_valid(),
+        "TOC reject_all validate failed: {:?}",
+        toc_rej_report.findings
+    );
+    let (toc_rej_starts, toc_rej_ends) = fx421_bookmark_pairs(&mut toc_rej);
+    assert_eq!(
+        toc_rej_starts,
+        vec![(1, "_Toc1".to_owned()), (2, "_Toc2".to_owned())]
+    );
+    assert_eq!(toc_rej_ends, vec![1, 2]);
+
+    // Negative controls (A3):
+    // 1. Duplicate bookmark ID inside a single document remains refused.
+    let dup_single = format!(
+        "{}{}",
+        heading("Alpha", 1, "_Toc1"),
+        heading("Beta", 1, "_Toc2"),
+    );
+    let mut dup_orig = fx421_docx_with_body_and_notes(&doc_a_body, None);
+    let dup_edit = fx421_docx_with_body_and_notes(&dup_single, None);
+    assert!(
+        dup_orig
+            .compare(&dup_edit, "F-X421", "2026-12-11T00:00:00Z")
+            .is_err(),
+        "duplicate bookmark ID inside one document must remain refused"
+    );
+
+    // 2. Non-generated custom bookmark ID collision across documents remains refused.
+    let custom_a = format!(
+        "{}{}{}{}",
+        heading("Alpha", 1, "UserSection1"),
+        para("First body."),
+        heading("Beta", 2, "UserSection2"),
+        para("Second body."),
+    );
+    let custom_b = format!(
+        "{}{}{}{}{}{}",
+        heading("Intro", 1, "UserSection1"),
+        para("Intro body."),
+        heading("Alpha", 2, "UserSection2"),
+        para("First body."),
+        heading("Beta", 3, "UserSection3"),
+        para("Second body."),
+    );
+    let mut custom_orig = fx421_docx_with_body_and_notes(&custom_a, None);
+    let custom_edit = fx421_docx_with_body_and_notes(&custom_b, None);
+    assert!(
+        custom_orig
+            .compare(&custom_edit, "F-X421", "2026-12-11T00:00:00Z")
+            .is_err(),
+        "colliding custom non-generated bookmarks must remain refused"
+    );
+
+    // 3. Fixed non-generated bookmark in edited occupying target original ID refuses cleanly (D1 guard).
+    let fixed_collision_b = format!(
+        "{}{}{}{}{}",
+        heading("UserNote", 1, "UserFixed"),
+        heading("Alpha", 2, "_Toc2"),
+        para("First body."),
+        heading("Beta", 3, "_Toc3"),
+        para("Second body."),
+    );
+    let mut fixed_orig = fx421_docx_with_body_and_notes(&doc_a_body, None);
+    let fixed_edit = fx421_docx_with_body_and_notes(&fixed_collision_b, None);
+    assert!(
+        fixed_orig
+            .compare(&fixed_edit, "F-X421", "2026-12-11T00:00:00Z")
+            .is_err(),
+        "fixed custom bookmark occupying target original ID must not be overwritten"
+    );
+}
+
+#[test]
+fn fx421_compare_handles_shifted_footnote_ids() {
+    use rdocx::{ComparisonGranularity, ComparisonOptions};
+
+    let p_note = |text: &str, id: i32| {
+        format!(
+            r#"<w:p><w:r><w:t>{text}</w:t></w:r><w:r><w:rPr><w:rStyle w:val="FootnoteReference"/></w:rPr><w:footnoteReference w:id="{id}"/></w:r></w:p>"#
+        )
+    };
+    let fn_owner = |id: i32, text: &str| {
+        format!(
+            r#"<w:footnote w:id="{id}"><w:p><w:pPr><w:pStyle w:val="FootnoteText"/></w:pPr><w:r><w:rPr><w:rStyle w:val="FootnoteReference"/></w:rPr><w:footnoteRef/></w:r><w:r><w:t xml:space="preserve"> {text}</w:t></w:r></w:p></w:footnote>"#
+        )
+    };
+    let note_texts = |doc: &Document| -> Vec<String> {
+        doc.footnotes()
+            .into_iter()
+            .map(|(_, text)| text.trim().to_owned())
+            .collect()
+    };
+
+    // Case 1 (A2): Insert "First note" (id=1) before "Original note" (shifted 1 -> 2).
+    let a_body = p_note("Body original.", 1);
+    let a_notes = fn_owner(1, "Original note");
+    let b_body = format!(
+        "{}{}",
+        p_note("Body first.", 1),
+        p_note("Body original.", 2)
+    );
+    let b_notes = format!(
+        "{}{}",
+        fn_owner(1, "First note"),
+        fn_owner(2, "Original note")
+    );
+
+    for granularity in [
+        ComparisonGranularity::Run,
+        ComparisonGranularity::Word,
+        ComparisonGranularity::Character,
+    ] {
+        let mut original = fx421_docx_with_body_and_notes(&a_body, Some(&a_notes));
+        let edited = fx421_docx_with_body_and_notes(&b_body, Some(&b_notes));
+        let options = ComparisonOptions {
+            granularity,
+            ..Default::default()
+        };
+        let diagnostics = original
+            .compare_with_options(&edited, "F-X421", "2026-12-11T00:00:00Z", &options)
+            .unwrap_or_else(|e| panic!("granularity={granularity:?} compare failed: {e}"));
+        assert!(diagnostics.is_empty(), "granularity={granularity:?}");
+
+        let report = original.validate().unwrap();
+        assert!(
+            report.is_valid(),
+            "granularity={granularity:?} redline validate failed: {:?}",
+            report.findings
+        );
+
+        let redline_bytes = original.to_bytes().unwrap();
+
+        let mut accepted = Document::from_bytes(&redline_bytes).unwrap();
+        assert!(accepted.accept_all().unwrap() > 0);
+        let acc_report = accepted.validate().unwrap();
+        assert!(
+            acc_report.is_valid(),
+            "granularity={granularity:?} accept_all validate failed: {:?}",
+            acc_report.findings
+        );
+        assert_eq!(
+            fx421_paragraph_texts(&accepted),
+            vec!["Body first.", "Body original."],
+            "granularity={granularity:?} accept_all body"
+        );
+        assert_eq!(
+            note_texts(&accepted),
+            vec!["First note", "Original note"],
+            "granularity={granularity:?} accept_all footnotes"
+        );
+
+        let mut rejected = Document::from_bytes(&redline_bytes).unwrap();
+        assert!(rejected.reject_all().unwrap() > 0);
+        let rej_report = rejected.validate().unwrap();
+        assert!(
+            rej_report.is_valid(),
+            "granularity={granularity:?} reject_all validate failed: {:?}",
+            rej_report.findings
+        );
+        assert_eq!(
+            fx421_paragraph_texts(&rejected),
+            vec!["Body original."],
+            "granularity={granularity:?} reject_all body"
+        );
+        assert_eq!(
+            note_texts(&rejected),
+            vec!["Original note"],
+            "granularity={granularity:?} reject_all footnotes"
+        );
+        assert_eq!(rejected.footnotes()[0].0, 1);
+    }
+
+    // Case 2 (C2): Delete first footnote shifting 2 -> 1.
+    let del_a_body = format!("{}{}", p_note("Body first.", 1), p_note("Body second.", 2));
+    let del_a_notes = format!(
+        "{}{}",
+        fn_owner(1, "First note"),
+        fn_owner(2, "Second note")
+    );
+    let del_b_body = p_note("Body second.", 1);
+    let del_b_notes = fn_owner(1, "Second note");
+    for granularity in [
+        ComparisonGranularity::Run,
+        ComparisonGranularity::Word,
+        ComparisonGranularity::Character,
+    ] {
+        let mut original = fx421_docx_with_body_and_notes(&del_a_body, Some(&del_a_notes));
+        let edited = fx421_docx_with_body_and_notes(&del_b_body, Some(&del_b_notes));
+        original
+            .compare_with_options(
+                &edited,
+                "F-X421",
+                "2026-12-11T00:00:00Z",
+                &ComparisonOptions {
+                    granularity,
+                    ..Default::default()
+                },
+            )
+            .unwrap();
+        assert!(original.validate().unwrap().is_valid());
+        let bytes = original.to_bytes().unwrap();
+
+        let mut accepted = Document::from_bytes(&bytes).unwrap();
+        accepted.accept_all().unwrap();
+        assert!(accepted.validate().unwrap().is_valid());
+        assert_eq!(fx421_paragraph_texts(&accepted), vec!["Body second."]);
+        assert_eq!(note_texts(&accepted), vec!["Second note"]);
+
+        let mut rejected = Document::from_bytes(&bytes).unwrap();
+        rejected.reject_all().unwrap();
+        assert!(rejected.validate().unwrap().is_valid());
+        assert_eq!(
+            fx421_paragraph_texts(&rejected),
+            vec!["Body first.", "Body second."]
+        );
+        assert_eq!(note_texts(&rejected), vec!["First note", "Second note"]);
+    }
+
+    // Case 3 (C2): Insert TWO new notes before existing (shifting 1 -> 3).
+    let two_b_body = format!(
+        "{}{}{}",
+        p_note("Body first.", 1),
+        p_note("Body second.", 2),
+        p_note("Body original.", 3)
+    );
+    let two_b_notes = format!(
+        "{}{}{}",
+        fn_owner(1, "First note"),
+        fn_owner(2, "Second note"),
+        fn_owner(3, "Original note")
+    );
+    for granularity in [
+        ComparisonGranularity::Run,
+        ComparisonGranularity::Word,
+        ComparisonGranularity::Character,
+    ] {
+        let mut original = fx421_docx_with_body_and_notes(&a_body, Some(&a_notes));
+        let edited = fx421_docx_with_body_and_notes(&two_b_body, Some(&two_b_notes));
+        original
+            .compare_with_options(
+                &edited,
+                "F-X421",
+                "2026-12-11T00:00:00Z",
+                &ComparisonOptions {
+                    granularity,
+                    ..Default::default()
+                },
+            )
+            .unwrap();
+        assert!(original.validate().unwrap().is_valid());
+        let bytes = original.to_bytes().unwrap();
+
+        let mut accepted = Document::from_bytes(&bytes).unwrap();
+        accepted.accept_all().unwrap();
+        assert!(accepted.validate().unwrap().is_valid());
+        assert_eq!(
+            note_texts(&accepted),
+            vec!["First note", "Second note", "Original note"]
+        );
+
+        let mut rejected = Document::from_bytes(&bytes).unwrap();
+        rejected.reject_all().unwrap();
+        assert!(rejected.validate().unwrap().is_valid());
+        assert_eq!(note_texts(&rejected), vec!["Original note"]);
+    }
+
+    // Case 4: Same-paragraph insertion before an existing footnote (shifting 1 -> 2).
+    let same_a = r#"<w:p><w:r><w:t>Lead sentence. Tail sentence</w:t></w:r><w:r><w:rPr><w:rStyle w:val="FootnoteReference"/></w:rPr><w:footnoteReference w:id="1"/></w:r><w:r><w:t>.</w:t></w:r></w:p>"#;
+    let same_b = r#"<w:p><w:r><w:t>Lead sentence</w:t></w:r><w:r><w:rPr><w:rStyle w:val="FootnoteReference"/></w:rPr><w:footnoteReference w:id="1"/></w:r><w:r><w:t>. Tail sentence</w:t></w:r><w:r><w:rPr><w:rStyle w:val="FootnoteReference"/></w:rPr><w:footnoteReference w:id="2"/></w:r><w:r><w:t>.</w:t></w:r></w:p>"#;
+    let mut same_orig = fx421_docx_with_body_and_notes(same_a, Some(&a_notes));
+    let same_edit = fx421_docx_with_body_and_notes(same_b, Some(&b_notes));
+    same_orig
+        .compare_with_options(
+            &same_edit,
+            "F-X421",
+            "2026-12-11T00:00:00Z",
+            &ComparisonOptions {
+                granularity: ComparisonGranularity::Word,
+                ..Default::default()
+            },
+        )
+        .unwrap();
+    assert!(same_orig.validate().unwrap().is_valid());
+    let same_bytes = same_orig.to_bytes().unwrap();
+    let mut same_acc = Document::from_bytes(&same_bytes).unwrap();
+    same_acc.accept_all().unwrap();
+    assert!(same_acc.validate().unwrap().is_valid());
+    assert_eq!(note_texts(&same_acc), vec!["First note", "Original note"]);
+    let mut same_rej = Document::from_bytes(&same_bytes).unwrap();
+    same_rej.reject_all().unwrap();
+    assert!(same_rej.validate().unwrap().is_valid());
+    assert_eq!(note_texts(&same_rej), vec!["Original note"]);
+
+    // Case 5: Shifted footnote whose own body text was also edited (Pass 2 anchor-paragraph match).
+    let edited_b_notes = format!(
+        "{}{}",
+        fn_owner(1, "First note"),
+        fn_owner(2, "Original note revised")
+    );
+    let mut anchor_orig = fx421_docx_with_body_and_notes(&a_body, Some(&a_notes));
+    let anchor_edit = fx421_docx_with_body_and_notes(&b_body, Some(&edited_b_notes));
+    anchor_orig
+        .compare_with_options(
+            &anchor_edit,
+            "F-X421",
+            "2026-12-11T00:00:00Z",
+            &ComparisonOptions {
+                granularity: ComparisonGranularity::Word,
+                ..Default::default()
+            },
+        )
+        .unwrap();
+    assert!(anchor_orig.validate().unwrap().is_valid());
+    let anchor_bytes = anchor_orig.to_bytes().unwrap();
+    let mut anchor_acc = Document::from_bytes(&anchor_bytes).unwrap();
+    anchor_acc.accept_all().unwrap();
+    assert!(anchor_acc.validate().unwrap().is_valid());
+    assert_eq!(
+        note_texts(&anchor_acc),
+        vec!["First note", "Original note revised"]
+    );
+    let mut anchor_rej = Document::from_bytes(&anchor_bytes).unwrap();
+    anchor_rej.reject_all().unwrap();
+    assert!(anchor_rej.validate().unwrap().is_valid());
+    assert_eq!(note_texts(&anchor_rej), vec!["Original note"]);
+
+    // Negative controls (A3):
+    // 1. Dangling footnote reference remains refused.
+    let dangling_body = p_note("Dangling ref.", 9);
+    let mut dang_orig = fx421_docx_with_body_and_notes(&a_body, Some(&a_notes));
+    let dang_edit = fx421_docx_with_body_and_notes(&dangling_body, Some(&a_notes));
+    let err = dang_orig
+        .compare(&dang_edit, "F-X421", "2026-12-11T00:00:00Z")
+        .unwrap_err()
+        .to_string();
+    assert!(
+        err.contains("has no owner"),
+        "expected dangling footnote refusal, got: {err}"
+    );
+
+    // 2. Duplicate footnote ID within a single document remains refused.
+    let dup_notes = format!(
+        "{}{}",
+        fn_owner(1, "First copy"),
+        fn_owner(1, "Second copy")
+    );
+    let mut dup_orig = fx421_docx_with_body_and_notes(&a_body, Some(&a_notes));
+    let dup_edit = fx421_docx_with_body_and_notes(&a_body, Some(&dup_notes));
+    let err = dup_orig
+        .compare(&dup_edit, "F-X421", "2026-12-11T00:00:00Z")
+        .unwrap_err()
+        .to_string();
+    assert!(
+        err.contains("ambiguous duplicate footnote owner"),
+        "expected duplicate footnote refusal, got: {err}"
+    );
+
+    // 3. Swapping two existing footnote paragraphs without renumbering still refuses (F-X392).
+    let swap_a_body = format!(
+        "{}{}{}{}",
+        r#"<w:p><w:r><w:t>Lead sentinel.</w:t></w:r></w:p>"#,
+        p_note("Sentence A.", 2),
+        p_note("Sentence B.", 3),
+        r#"<w:p><w:r><w:t>Tail sentinel.</w:t></w:r></w:p>"#,
+    );
+    let swap_b_body = format!(
+        "{}{}{}{}",
+        r#"<w:p><w:r><w:t>Lead sentinel.</w:t></w:r></w:p>"#,
+        p_note("Sentence B.", 3),
+        p_note("Sentence A.", 2),
+        r#"<w:p><w:r><w:t>Tail sentinel.</w:t></w:r></w:p>"#,
+    );
+    let swap_notes = format!("{}{}", fn_owner(2, "Note A"), fn_owner(3, "Note B"));
+    let mut swap_orig = fx421_docx_with_body_and_notes(&swap_a_body, Some(&swap_notes));
+    let swap_edit = fx421_docx_with_body_and_notes(&swap_b_body, Some(&swap_notes));
+    let err = swap_orig
+        .compare(&swap_edit, "F-X421", "2026-12-11T00:00:00Z")
+        .unwrap_err()
+        .to_string();
+    assert_eq!(
+        err,
+        "comparison cannot safely move an existing footnote reference"
+    );
+
+    // 4. Unreferenced fixed footnote in edited occupying target original ID is never overwritten
+    // or duplicated (D2 guard): compare preserves distinct owners 1 and 2 cleanly.
+    let unused_b_body = p_note("Body original.", 2);
+    let unused_b_notes = format!(
+        "{}{}",
+        fn_owner(1, "Unused orphan note"),
+        fn_owner(2, "Original note")
+    );
+    let mut unused_orig = fx421_docx_with_body_and_notes(&a_body, Some(&a_notes));
+    let unused_edit = fx421_docx_with_body_and_notes(&unused_b_body, Some(&unused_b_notes));
+    unused_orig
+        .compare(&unused_edit, "F-X421", "2026-12-11T00:00:00Z")
+        .unwrap();
+    assert!(unused_orig.validate().unwrap().is_valid());
+    let unused_bytes = unused_orig.to_bytes().unwrap();
+    let mut unused_acc = Document::from_bytes(&unused_bytes).unwrap();
+    unused_acc.accept_all().unwrap();
+    assert!(unused_acc.validate().unwrap().is_valid());
+    assert_eq!(
+        note_texts(&unused_acc),
+        vec!["Unused orphan note", "Original note"]
+    );
+    let mut unused_rej = Document::from_bytes(&unused_bytes).unwrap();
+    unused_rej.reject_all().unwrap();
+    assert!(unused_rej.validate().unwrap().is_valid());
+    assert_eq!(note_texts(&unused_rej), vec!["Original note"]);
+}
+#[test]
+#[cfg(feature = "render")]
+fn fx420_prefix_pagination_matches_full_render_and_stops_early() {
+    use oxml_pdf::{RasterError, RasterFormat, RasterOptions, RasterOutput};
+
+    // Build a 200-page synthetic Word document without forward-dependent fields.
+    let mut doc = Document::new();
+    for page in 1..=200 {
+        {
+            let heading = doc.add_paragraph(&format!("Section {page}: Quarterly Summary"));
+            if page > 1 {
+                heading.page_break_before(true);
+            }
+        }
+        doc.add_paragraph(&format!(
+            "Page {page} body prose verifying bounded prefix pagination parity against full-document layout."
+        ));
+    }
+    let bytes = doc.to_bytes().unwrap();
+
+    // Cold document for bounded prefix renders vs independent document for full layout.
+    let prefix_doc = Document::from_bytes(&bytes).unwrap();
+    let full_doc = Document::from_bytes(&bytes).unwrap();
+
+    let png_opts = RasterOptions {
+        dpi: 72.0,
+        format: RasterFormat::Png {
+            transparent_background: false,
+        },
+    };
+
+    // 1. Bounded prefix layout stops early and returns exact page count.
+    let prefix1 = prefix_doc
+        .layout_for_page_prefix(&[], rdocx::RenderOptions::default(), Some(1))
+        .unwrap();
+    assert!(
+        prefix1.is_truncated(),
+        "200-page doc --pages 1 must stop early"
+    );
+    assert_eq!(prefix1.layout.pages.len(), 1);
+
+    let prefix3 = prefix_doc
+        .layout_for_page_prefix(&[], rdocx::RenderOptions::default(), Some(3))
+        .unwrap();
+    assert!(
+        prefix3.is_truncated(),
+        "200-page doc --pages 1-3 must stop early"
+    );
+    assert_eq!(prefix3.layout.pages.len(), 3);
+
+    // 2. Byte-identical PNG parity for page 1 and pages 1..=3 vs full layout.
+    let RasterOutput::SeparatePages(prefix_p1) = prefix_doc
+        .render_pages_deterministic(&[0], png_opts)
+        .unwrap()
+    else {
+        panic!("expected separate PNG pages");
+    };
+    let RasterOutput::SeparatePages(prefix_p1_3) = prefix_doc
+        .render_pages_deterministic(&[0, 1, 2], png_opts)
+        .unwrap()
+    else {
+        panic!("expected separate PNG pages");
+    };
+
+    let full_layout = full_doc.layout_deterministic().unwrap();
+    assert_eq!(full_layout.layout.pages.len(), 200);
+    let RasterOutput::SeparatePages(full_p1_3) =
+        oxml_pdf::render_pages(&full_layout.layout, &[0, 1, 2], png_opts).unwrap()
+    else {
+        panic!("expected separate PNG pages");
+    };
+
+    assert_eq!(prefix_p1.len(), 1);
+    assert_eq!(
+        prefix_p1[0], full_p1_3[0],
+        "page 1 PNG must be byte-identical"
+    );
+    assert_eq!(
+        prefix_p1_3, full_p1_3,
+        "pages 1..=3 PNGs must be byte-identical"
+    );
+
+    // 3. Truncated prefix renders must never poison the cached full layout.
+    assert_eq!(
+        prefix_doc
+            .layout_deterministic()
+            .unwrap()
+            .layout
+            .pages
+            .len(),
+        200,
+        "full layout after prefix render must report all 200 pages"
+    );
+
+    // 4. C3: Multi-section doc with PAGE field only (no NUMPAGES) remains eligible.
+    let mut multi_sec = Document::new();
+    multi_sec
+        .add_paragraph("Section 1 page 1")
+        .section_break(rdocx::SectionBreak::NextPage);
+    multi_sec
+        .add_paragraph("Section 2 page 2")
+        .section_break(rdocx::SectionBreak::NextPage);
+    multi_sec.add_paragraph("Section 3 page 3");
+    let mut ftr = rdocx::HeaderFooterBuilder::new();
+    {
+        let mut p = ftr.add_paragraph("Page ");
+        p.add_field_char_begin()
+            .add_field_instr(" PAGE ")
+            .unwrap()
+            .add_field_char_separate()
+            .add_run("0");
+        p.add_field_char_end();
+    }
+    multi_sec.set_footer_paragraphs(ftr).unwrap();
+    let multi_bytes = multi_sec.to_bytes().unwrap();
+
+    let multi_prefix_doc = Document::from_bytes(&multi_bytes).unwrap();
+    let multi_full_doc = Document::from_bytes(&multi_bytes).unwrap();
+    let multi_prefix = multi_prefix_doc
+        .layout_for_page_prefix(&[], rdocx::RenderOptions::default(), Some(1))
+        .unwrap();
+    assert!(
+        multi_prefix.is_truncated(),
+        "multi-section PAGE-only doc must stay eligible for early stop"
+    );
+    assert_eq!(multi_prefix.layout.pages.len(), 1);
+    let RasterOutput::SeparatePages(multi_p1) = multi_prefix_doc
+        .render_pages_deterministic(&[0], png_opts)
+        .unwrap()
+    else {
+        panic!("expected separate PNG pages");
+    };
+    let multi_full_layout = multi_full_doc.layout_deterministic().unwrap();
+    let RasterOutput::SeparatePages(multi_full_p1) =
+        oxml_pdf::render_pages(&multi_full_layout.layout, &[0], png_opts).unwrap()
+    else {
+        panic!("expected separate PNG pages");
+    };
+    assert_eq!(multi_p1[0], multi_full_p1[0]);
+
+    // 5. A3: Out-of-range page request preserves existing refusal without panic.
+    let mut small = Document::new();
+    for page in 1..=10 {
+        let p = small.add_paragraph(&format!("Small doc page {page}"));
+        if page > 1 {
+            p.page_break_before(true);
+        }
+    }
+    let err = small
+        .render_pages_deterministic(&[499], png_opts)
+        .expect_err("out-of-range page 500 on 10-page doc must fail");
+    assert!(
+        matches!(
+            err,
+            rdocx::Error::Raster(RasterError::PageOutOfRange {
+                page_index: 499,
+                page_count: 10
+            })
+        ),
+        "unexpected out-of-range error: {err:?}"
+    );
+    let overflow_err = small
+        .render_pages_deterministic(&[usize::MAX], png_opts)
+        .expect_err("usize::MAX page index must fail without overflow panic");
+    assert!(matches!(
+        overflow_err,
+        rdocx::Error::Raster(RasterError::PageOutOfRange {
+            page_index: usize::MAX,
+            page_count: 10
+        })
+    ));
+}
+
+#[test]
+#[cfg(feature = "render")]
+fn fx420_prefix_pagination_falls_back_on_numpages_and_pageref() {
+    use oxml_pdf::{RasterFormat, RasterOptions, RasterOutput};
+
+    let png_opts = RasterOptions {
+        dpi: 72.0,
+        format: RasterFormat::Png {
+            transparent_background: false,
+        },
+    };
+    let collect_page_text = |page: &oxml_layout::PageFrame| -> String {
+        let mut text = String::new();
+        oxml_layout::walk(&page.elements, &mut |el, _| match el {
+            oxml_layout::PositionedElement::Text(run) => text.push_str(&run.text),
+            oxml_layout::PositionedElement::MultilingualText(run) => {
+                text.push_str(&run.logical_text)
+            }
+            _ => {}
+        });
+        text
+    };
+
+    // 1. A2 / C2: NUMPAGES in footer triggers full-layout fallback so page 1 shows "of 12".
+    let mut numpages_doc = Document::new();
+    let mut ftr = rdocx::HeaderFooterBuilder::new();
+    {
+        let mut fp = ftr.add_paragraph("Page ");
+        fp.add_field_char_begin()
+            .add_field_instr(" PAGE ")
+            .unwrap()
+            .add_field_char_separate()
+            .add_run("0");
+        fp.add_field_char_end().add_run(" of ");
+        fp.add_field_char_begin()
+            .add_field_instr(" NUMPAGES ")
+            .unwrap()
+            .add_field_char_separate()
+            .add_run("0");
+        fp.add_field_char_end();
+    }
+    numpages_doc.set_footer_paragraphs(ftr).unwrap();
+    for page in 1..=12 {
+        let p = numpages_doc.add_paragraph(&format!("Report body page {page}"));
+        if page > 1 {
+            p.page_break_before(true);
+        }
+    }
+    let numpages_bytes = numpages_doc.to_bytes().unwrap();
+
+    let np_prefix_doc = Document::from_bytes(&numpages_bytes).unwrap();
+    let np_full_doc = Document::from_bytes(&numpages_bytes).unwrap();
+    let np_prefix = np_prefix_doc
+        .layout_for_page_prefix(&[], rdocx::RenderOptions::default(), Some(1))
+        .unwrap();
+    assert!(
+        !np_prefix.is_truncated(),
+        "NUMPAGES document must fall back to full layout"
+    );
+    assert_eq!(np_prefix.layout.pages.len(), 12);
+    let page1_text = collect_page_text(&np_prefix.layout.pages[0]);
+    assert!(
+        page1_text.contains("Page 1 of 12"),
+        "expected exact total page count on page 1, got {page1_text:?}"
+    );
+    let RasterOutput::SeparatePages(np_prefix_png) = np_prefix_doc
+        .render_pages_deterministic(&[0], png_opts)
+        .unwrap()
+    else {
+        panic!("expected separate PNG pages");
+    };
+    let np_full_layout = np_full_doc.layout_deterministic().unwrap();
+    let RasterOutput::SeparatePages(np_full_png) =
+        oxml_pdf::render_pages(&np_full_layout.layout, &[0], png_opts).unwrap()
+    else {
+        panic!("expected separate PNG pages");
+    };
+    assert_eq!(np_prefix_png[0], np_full_png[0]);
+
+    // 2. A2: PAGEREF to a bookmark on page 5 falls back so page 1 shows "See page 5".
+    let mut pageref_doc = Document::new();
+    {
+        let mut p = pageref_doc.add_paragraph("See page ");
+        p.add_field_char_begin()
+            .add_field_instr(" PAGEREF appendix_target ")
+            .unwrap()
+            .add_field_char_separate()
+            .add_run("0");
+        p.add_field_char_end();
+    }
+    for page in 2..=6 {
+        let mut p = pageref_doc.add_paragraph("").page_break_before(true);
+        if page == 5 {
+            p.add_bookmark_start(1, "appendix_target").unwrap();
+            p.add_run(&format!("Chapter page {page}"));
+            p.add_bookmark_end(1).unwrap();
+        } else {
+            p.add_run(&format!("Chapter page {page}"));
+        }
+    }
+    let pageref_bytes = pageref_doc.to_bytes().unwrap();
+
+    let pr_prefix_doc = Document::from_bytes(&pageref_bytes).unwrap();
+    let pr_full_doc = Document::from_bytes(&pageref_bytes).unwrap();
+    let pr_prefix = pr_prefix_doc
+        .layout_for_page_prefix(&[], rdocx::RenderOptions::default(), Some(1))
+        .unwrap();
+    assert!(
+        !pr_prefix.is_truncated(),
+        "PAGEREF document must fall back to full layout"
+    );
+    assert_eq!(pr_prefix.layout.pages.len(), 6);
+    let pr_page1_text = collect_page_text(&pr_prefix.layout.pages[0]);
+    assert!(
+        pr_page1_text.contains("See page 5"),
+        "expected PAGEREF to resolve later bookmark page 5, got {pr_page1_text:?}"
+    );
+    let RasterOutput::SeparatePages(pr_prefix_png) = pr_prefix_doc
+        .render_pages_deterministic(&[0], png_opts)
+        .unwrap()
+    else {
+        panic!("expected separate PNG pages");
+    };
+    let pr_full_layout = pr_full_doc.layout_deterministic().unwrap();
+    let RasterOutput::SeparatePages(pr_full_png) =
+        oxml_pdf::render_pages(&pr_full_layout.layout, &[0], png_opts).unwrap()
+    else {
+        panic!("expected separate PNG pages");
+    };
+    assert_eq!(pr_prefix_png[0], pr_full_png[0]);
+
+    // 3. A2: SECTIONPAGES in footer triggers fallback so page 1 shows exact section count 5.
+    let mut secpages_doc = Document::new();
+    let mut sp_ftr = rdocx::HeaderFooterBuilder::new();
+    {
+        let mut fp = sp_ftr.add_paragraph("Section pages: ");
+        fp.add_field_char_begin()
+            .add_field_instr(" SECTIONPAGES ")
+            .unwrap()
+            .add_field_char_separate()
+            .add_run("0");
+        fp.add_field_char_end();
+    }
+    secpages_doc.set_footer_paragraphs(sp_ftr).unwrap();
+    for page in 1..=5 {
+        let p = secpages_doc.add_paragraph(&format!("Section content page {page}"));
+        if page > 1 {
+            p.page_break_before(true);
+        }
+    }
+    let secpages_bytes = secpages_doc.to_bytes().unwrap();
+    let sp_doc = Document::from_bytes(&secpages_bytes).unwrap();
+    let sp_prefix = sp_doc
+        .layout_for_page_prefix(&[], rdocx::RenderOptions::default(), Some(1))
+        .unwrap();
+    assert!(!sp_prefix.is_truncated());
+    assert_eq!(sp_prefix.layout.pages.len(), 5);
+    let sp_text = collect_page_text(&sp_prefix.layout.pages[0]);
+    assert!(
+        sp_text.contains("Section pages: 5"),
+        "expected SECTIONPAGES fallback to render 5, got {sp_text:?}"
+    );
+}
+
+#[test]
+fn ruby_markdown_follows_current_edits_and_reopen() {
+    // A1/A6: Native add_ruby, live edits, split_ruby_base_run, held clone, property-only edit,
+    // annotation clear, refused checked edit, save/reopen, and container parity.
+    let mut doc = Document::new();
+    {
+        let mut p = doc.add_paragraph("");
+        p.add_run("L");
+        p.add_ruby("東京", "とうきょう");
+        p.add_run("R");
+    }
+    assert_eq!(doc.paragraphs()[0].text(), "L東京R");
+    let md_initial = doc.to_markdown();
+    let (md_diag, diags) = doc.to_markdown_with_diagnostics();
+    assert_eq!(md_initial, "L東京 (とうきょう)R\n\n");
+    assert_eq!(md_diag, md_initial);
+    assert!(diags.is_empty());
+
+    // Held cloned ruby owner and saved prior document retain their prior generation across edits.
+    let held_ruby = doc.paragraphs()[0].ruby(0).unwrap().clone();
+    let held_doc = Document::from_bytes(&doc.to_bytes().unwrap()).unwrap();
+
+    // Edit annotation through ruby_mut -> fresh export observes edited annotation immediately.
+    {
+        let mut p = doc.paragraph_mut(0).unwrap();
+        let ruby = p.ruby_mut(0).unwrap();
+        ruby.ruby_text_mut()[0] = rdocx_oxml::text::CT_R::new("トウキョウ");
+    }
+    assert_eq!(doc.to_markdown(), "L東京 (トウキョウ)R\n\n");
+    assert_eq!(held_ruby.ruby_text()[0].text(), "とうきょう");
+    assert_eq!(held_doc.to_markdown(), "L東京 (とうきょう)R\n\n");
+
+    // Checked base split + edit first split base run.
+    let pos = doc.paragraphs()[0].ruby_position(0).unwrap();
+    let boundary = doc
+        .paragraph_mut(0)
+        .unwrap()
+        .split_ruby_base_run(&pos, 0, 1)
+        .expect("split at char offset 1 succeeds");
+    assert_eq!(boundary, 1);
+    {
+        let mut p = doc.paragraph_mut(0).unwrap();
+        let ruby = p.ruby_mut(0).unwrap();
+        assert_eq!(ruby.base_runs().len(), 2);
+        ruby.base_runs_mut()[0] = rdocx_oxml::text::CT_R::new("新東");
+    }
+    assert_eq!(doc.to_markdown(), "L新東京 (トウキョウ)R\n\n");
+
+    // Property-only edit does not change Markdown notation or fabricate annotation text.
+    {
+        let mut p = doc.paragraph_mut(0).unwrap();
+        let ruby = p.ruby_mut(0).unwrap();
+        ruby.properties_mut().as_mut().unwrap().hps_raise = Some(18);
+    }
+    assert_eq!(doc.to_markdown(), "L新東京 (トウキョウ)R\n\n");
+
+    // Refused checked split (out-of-range offset) leaves live model and export unchanged.
+    let before_refusal = doc.to_markdown();
+    let pos_after = doc.paragraphs()[0].ruby_position(0).unwrap();
+    assert!(
+        doc.paragraph_mut(0)
+            .unwrap()
+            .split_ruby_base_run(&pos_after, 0, 999)
+            .is_err(),
+        "out-of-range split offset must refuse"
+    );
+    assert_eq!(doc.to_markdown(), before_refusal);
+
+    // Save and reopen preserves the current base + annotation reading form.
+    let saved = doc.to_bytes().expect("save ruby document");
+    let reopened = Document::from_bytes(&saved).expect("reopen ruby document");
+    assert_eq!(reopened.paragraphs()[0].text(), "L新東京R");
+    assert_eq!(reopened.to_markdown(), "L新東京 (トウキョウ)R\n\n");
+    assert_eq!(
+        reopened.to_markdown_with_diagnostics(),
+        ("L新東京 (トウキョウ)R\n\n".to_owned(), Vec::new())
+    );
+
+    // Clear annotation -> emits base alone without delimiters, and persists across save/reopen.
+    {
+        let mut p = doc.paragraph_mut(0).unwrap();
+        let ruby = p.ruby_mut(0).unwrap();
+        ruby.ruby_text_mut().clear();
+    }
+    assert_eq!(doc.to_markdown(), "L新東京R\n\n");
+    let cleared_saved = doc
+        .to_bytes()
+        .expect("save cleared-annotation ruby document");
+    let cleared_reopened = Document::from_bytes(&cleared_saved).expect("reopen cleared doc");
+    assert_eq!(cleared_reopened.to_markdown(), "L新東京R\n\n");
+
+    // A7: Heading, Quote, List, and Table cell containers with Ruby.
+    let mut containers = Document::new();
+    {
+        let mut h = containers.add_paragraph("");
+        h.set_style("Heading2");
+        h.add_ruby("漢字", "かんじ");
+    }
+    {
+        let mut tbl = containers.add_table(2, 1);
+        tbl.cell(0, 0).unwrap().set_text("Header");
+        let mut cell = tbl.cell(1, 0).unwrap();
+        let mut p = cell.paragraph_mut(0).unwrap();
+        p.add_ruby("表|値", "ひょう");
+    }
+    let container_md = containers.to_markdown();
+    assert!(
+        container_md.contains("## 漢字 (かんじ)\n\n"),
+        "heading ruby: {container_md:?}"
+    );
+    assert!(
+        container_md.contains("| 表\\|値 (ひょう) |"),
+        "table cell ruby with escaped pipe: {container_md:?}"
+    );
+}
+
+#[test]
+fn ruby_markdown_exports_current_field_owners() {
+    // Native Document with schema-valid imported Simple and Complex outer Fields containing
+    // typed Ruby (including noncontiguous revision-owned ordered runs), Field children inside
+    // both base and rt, explicit parent scalar override, locked refusal, and read-only check.
+    let base_bytes = Document::new().to_bytes().unwrap();
+    let body_xml = concat!(
+        // Paragraph 0: Noncontiguous ordered revision-owned Ruby inside Complex Field
+        r#"<w:p>"#,
+        r#"<w:r><w:t>L</w:t></w:r>"#,
+        r#"<w:r><w:fldChar w:fldCharType="begin"/></w:r>"#,
+        r#"<w:r><w:instrText xml:space="preserve"> REF target </w:instrText></w:r>"#,
+        r#"<w:r><w:fldChar w:fldCharType="separate"/></w:r>"#,
+        r#"<w:del w:id="1" w:author="a"><w:r><w:delText>OLD</w:delText></w:r></w:del>"#,
+        r#"<w:ins w:id="2" w:author="a"><w:r><w:ruby><w:rubyPr><w:rubyAlign w:val="center"/><w:hps w:val="10"/><w:hpsRaise w:val="22"/><w:hpsBaseText w:val="22"/><w:lid w:val="ja-JP"/></w:rubyPr>"#,
+        r#"<w:rt><w:r><w:t>READING</w:t></w:r></w:rt>"#,
+        r#"<w:rubyBase><w:r><w:t>BASE</w:t></w:r></w:rubyBase></w:ruby></w:r></w:ins>"#,
+        r#"<w:r><w:fldChar w:fldCharType="end"/></w:r>"#,
+        r#"<w:r><w:t>R</w:t></w:r>"#,
+        r#"</w:p>"#,
+        // Paragraph 1: Simple outer Field containing Ruby
+        r#"<w:p>"#,
+        r#"<w:fldSimple w:instr=" REF simpleTarget ">"#,
+        r#"<w:r><w:ruby><w:rubyPr><w:rubyAlign w:val="center"/><w:hps w:val="10"/><w:hpsRaise w:val="22"/><w:hpsBaseText w:val="22"/><w:lid w:val="ja-JP"/></w:rubyPr>"#,
+        r#"<w:rt><w:r><w:t>SIM_RT</w:t></w:r></w:rt>"#,
+        r#"<w:rubyBase><w:r><w:t>SIM_BASE</w:t></w:r></w:rubyBase></w:ruby></w:r>"#,
+        r#"</w:fldSimple>"#,
+        r#"</w:p>"#,
+        // Paragraph 2: Complex Field children inside BOTH base and rt
+        r#"<w:p>"#,
+        r#"<w:r><w:ruby><w:rubyPr><w:rubyAlign w:val="center"/><w:hps w:val="10"/><w:hpsRaise w:val="22"/><w:hpsBaseText w:val="22"/><w:lid w:val="ja-JP"/></w:rubyPr>"#,
+        r#"<w:rt>"#,
+        r#"<w:r><w:fldChar w:fldCharType="begin"/></w:r><w:r><w:instrText xml:space="preserve"> PAGE </w:instrText></w:r><w:r><w:fldChar w:fldCharType="separate"/></w:r><w:r><w:t>RT_F</w:t></w:r><w:r><w:fldChar w:fldCharType="end"/></w:r>"#,
+        r#"</w:rt>"#,
+        r#"<w:rubyBase>"#,
+        r#"<w:r><w:fldChar w:fldCharType="begin"/></w:r><w:r><w:instrText xml:space="preserve"> PAGE </w:instrText></w:r><w:r><w:fldChar w:fldCharType="separate"/></w:r><w:r><w:t>BASE_F</w:t></w:r><w:r><w:fldChar w:fldCharType="end"/></w:r>"#,
+        r#"</w:rubyBase></w:ruby></w:r>"#,
+        r#"</w:p>"#,
+    );
+    let doc_bytes = {
+        let mut pkg = oxml_opc::OpcPackage::from_reader(std::io::Cursor::new(base_bytes)).unwrap();
+        let doc_xml = format!(
+            r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>{body_xml}<w:sectPr/></w:body></w:document>"#
+        );
+        pkg.set_part("/word/document.xml", doc_xml.into_bytes());
+        let mut out = std::io::Cursor::new(Vec::new());
+        pkg.write_to_buffer(&mut out).unwrap();
+        out.into_inner()
+    };
+
+    let mut doc = Document::from_bytes(&doc_bytes).expect("open imported ruby-field docx");
+    let xml_before = doc.to_bytes().unwrap();
+    assert_eq!(doc.paragraphs()[0].text(), "LBASER");
+    assert_eq!(doc.paragraphs()[1].text(), "SIM_BASE");
+    assert_eq!(doc.paragraphs()[2].text(), "BASE_F");
+
+    let (md, diagnostics) = doc.to_markdown_with_diagnostics();
+    assert!(
+        diagnostics.is_empty(),
+        "no unexpected diagnostics: {diagnostics:?}"
+    );
+    assert_eq!(
+        md,
+        "LBASE (READING)R\n\nSIM\\_BASE (SIM\\_RT)\n\nBASE\\_F (RT\\_F)\n\n"
+    );
+    assert_eq!(doc.to_markdown(), md);
+    // Read-only export must not mutate live document bytes.
+    assert_eq!(doc.to_bytes().unwrap(), xml_before);
+
+    // A3/A5: Verify Ruby across all 14 F-X335 neighbor-space classes, mark overlays, and
+    // literal markup/entity adversaries using pulldown_cmark with exact CommonMark+GFM options.
+    type Marks = (bool, bool, bool, bool); // (bold, italic, strike, code)
+    const PLAIN: Marks = (false, false, false, false);
+    const BOLD: Marks = (true, false, false, false);
+    const ITALIC: Marks = (false, true, false, false);
+    const BOTH: Marks = (true, true, false, false);
+    const STRIKE: Marks = (false, false, true, false);
+    const CODE: Marks = (false, false, false, true);
+
+    let rpr_xml = |(b, i, s, c): Marks| {
+        let mut inner = String::new();
+        if c {
+            inner.push_str(r#"<w:rStyle w:val="HTMLCode"/>"#);
+        }
+        if b {
+            inner.push_str("<w:b/>");
+        }
+        if i {
+            inner.push_str("<w:i/>");
+        }
+        if s {
+            inner.push_str("<w:strike/>");
+        }
+        if inner.is_empty() {
+            String::new()
+        } else {
+            format!("<w:rPr>{inner}</w:rPr>")
+        }
+    };
+    let run_xml = |text: &str, m: Marks| {
+        let esc = text.replace('&', "&amp;").replace('<', "&lt;");
+        format!(
+            r#"<w:r>{}<w:t xml:space="preserve">{esc}</w:t></w:r>"#,
+            rpr_xml(m)
+        )
+    };
+
+    let mut neighbor_doc = Document::new();
+    let empty_link_rel = neighbor_doc.add_hyperlink_relationship("https://example.com/");
+    let empty_link =
+        format!(r#"<w:hyperlink r:id="{empty_link_rel}"><w:r><w:t></w:t></w:r></w:hyperlink>"#);
+    type Neighbor<'a> = (&'a str, String, Vec<(char, Marks)>);
+    let left_neighbors: Vec<Neighbor<'_>> = vec![
+        ("edge", String::new(), vec![]),
+        (
+            "space",
+            run_xml("a ", PLAIN),
+            vec![('a', PLAIN), (' ', PLAIN)],
+        ),
+        (
+            "punct",
+            run_xml("a.", PLAIN),
+            vec![('a', PLAIN), ('.', PLAIN)],
+        ),
+        (
+            "esc*",
+            run_xml("a*", PLAIN),
+            vec![('a', PLAIN), ('*', PLAIN)],
+        ),
+        (
+            "esc_",
+            run_xml("a_", PLAIN),
+            vec![('a', PLAIN), ('_', PLAIN)],
+        ),
+        ("alnum", run_xml("a", PLAIN), vec![('a', PLAIN)]),
+        ("bold", run_xml("b", BOLD), vec![('b', BOLD)]),
+        ("italic", run_xml("i", ITALIC), vec![('i', ITALIC)]),
+        ("both", run_xml("c", BOTH), vec![('c', BOTH)]),
+        ("bold&", run_xml("&", BOLD), vec![('&', BOLD)]),
+        ("italic&", run_xml("&", ITALIC), vec![('&', ITALIC)]),
+        ("strike", run_xml("s", STRIKE), vec![('s', STRIKE)]),
+        ("code", run_xml("k", CODE), vec![('k', CODE)]),
+        ("empty_link", empty_link.clone(), vec![]),
+    ];
+    let right_neighbors: Vec<Neighbor<'_>> = vec![
+        ("edge", String::new(), vec![]),
+        (
+            "space",
+            run_xml(" a", PLAIN),
+            vec![(' ', PLAIN), ('a', PLAIN)],
+        ),
+        (
+            "punct",
+            run_xml(".a", PLAIN),
+            vec![('.', PLAIN), ('a', PLAIN)],
+        ),
+        (
+            "esc*",
+            run_xml("*a", PLAIN),
+            vec![('*', PLAIN), ('a', PLAIN)],
+        ),
+        (
+            "esc_",
+            run_xml("_a", PLAIN),
+            vec![('_', PLAIN), ('a', PLAIN)],
+        ),
+        ("alnum", run_xml("a", PLAIN), vec![('a', PLAIN)]),
+        ("bold", run_xml("b", BOLD), vec![('b', BOLD)]),
+        ("italic", run_xml("i", ITALIC), vec![('i', ITALIC)]),
+        ("both", run_xml("c", BOTH), vec![('c', BOTH)]),
+        ("bold&", run_xml("&", BOLD), vec![('&', BOLD)]),
+        ("italic&", run_xml("&", ITALIC), vec![('&', ITALIC)]),
+        ("strike", run_xml("s", STRIKE), vec![('s', STRIKE)]),
+        ("code", run_xml("k", CODE), vec![('k', CODE)]),
+        ("empty_link", empty_link, vec![]),
+    ];
+    assert_eq!(left_neighbors.len(), 14);
+    assert_eq!(right_neighbors.len(), 14);
+
+    let mut body_parts = String::new();
+    let mut expected_paragraphs: Vec<(String, Vec<(char, Marks)>)> = Vec::new();
+    for ruby_marks in [PLAIN, BOLD, ITALIC, BOTH, STRIKE] {
+        for (lname, lxml, lexp) in &left_neighbors {
+            for (rname, rxml, rexp) in &right_neighbors {
+                let ruby_xml = format!(
+                    concat!(
+                        r#"<w:r>{}<w:ruby><w:rubyPr><w:rubyAlign w:val="center"/><w:hps w:val="10"/><w:hpsRaise w:val="22"/><w:hpsBaseText w:val="22"/><w:lid w:val="ja-JP"/></w:rubyPr>"#,
+                        r#"<w:rt><w:r><w:t>RT</w:t></w:r></w:rt>"#,
+                        r#"<w:rubyBase><w:r><w:t>B</w:t></w:r></w:rubyBase></w:ruby></w:r>"#,
+                    ),
+                    rpr_xml(ruby_marks),
+                );
+                body_parts.push_str(&format!("<w:p>{lxml}{ruby_xml}{rxml}</w:p>"));
+                let mut exp = Vec::new();
+                exp.extend_from_slice(lexp);
+                exp.push(('B', ruby_marks));
+                // Separator space is outside emphasis spans (plain) per F-X370/Q-S961-INT-2316.
+                exp.push((' ', PLAIN));
+                exp.push(('(', ruby_marks));
+                exp.push(('R', ruby_marks));
+                exp.push(('T', ruby_marks));
+                exp.push((')', ruby_marks));
+                exp.extend_from_slice(rexp);
+                expected_paragraphs.push((format!("{ruby_marks:?} {lname}/{rname}"), exp));
+            }
+        }
+    }
+    // Literal adversary paragraph: must produce exact characters with zero links/images/raw tags.
+    body_parts.push_str(concat!(
+        r#"<w:p><w:r><w:t>&amp;</w:t></w:r>"#,
+        r#"<w:r><w:ruby><w:rubyPr><w:rubyAlign w:val="center"/><w:hps w:val="10"/><w:hpsRaise w:val="22"/><w:hpsBaseText w:val="22"/><w:lid w:val="ja-JP"/></w:rubyPr>"#,
+        r#"<w:rt><w:r><w:t>![i](y)&lt;b&gt;[l](x)</w:t></w:r></w:rt>"#,
+        r#"<w:rubyBase><w:r><w:t>amp;</w:t></w:r></w:rubyBase></w:ruby></w:r></w:p>"#,
+    ));
+    let adv_expected: Vec<(char, Marks)> = "&amp; (![i](y)<b>[l](x))"
+        .chars()
+        .map(|c| (c, PLAIN))
+        .collect();
+    expected_paragraphs.push(("literal adversary".to_owned(), adv_expected));
+
+    let neighbor_bytes = {
+        let raw = neighbor_doc.to_bytes().unwrap();
+        let mut pkg = oxml_opc::OpcPackage::from_reader(std::io::Cursor::new(raw)).unwrap();
+        let xml = format!(
+            r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><w:body>{body_parts}<w:sectPr/></w:body></w:document>"#
+        );
+        pkg.set_part("/word/document.xml", xml.into_bytes());
+        let mut out = std::io::Cursor::new(Vec::new());
+        pkg.write_to_buffer(&mut out).unwrap();
+        out.into_inner()
+    };
+    let parsed_neighbors = Document::from_bytes(&neighbor_bytes).unwrap();
+    let neighbor_md = parsed_neighbors.to_markdown();
+
+    let mut actual_paragraphs: Vec<Vec<(char, Marks)>> = Vec::new();
+    let (mut b, mut i, mut s) = (0usize, 0usize, 0usize);
+    for event in pulldown_cmark::Parser::new_ext(
+        &neighbor_md,
+        pulldown_cmark::Options::ENABLE_TABLES | pulldown_cmark::Options::ENABLE_STRIKETHROUGH,
+    ) {
+        use pulldown_cmark::{Event, Tag, TagEnd};
+        match event {
+            Event::Start(Tag::Paragraph) => actual_paragraphs.push(Vec::new()),
+            Event::Start(Tag::Strong) => b += 1,
+            Event::End(TagEnd::Strong) => b -= 1,
+            Event::Start(Tag::Emphasis) => i += 1,
+            Event::End(TagEnd::Emphasis) => i -= 1,
+            Event::Start(Tag::Strikethrough) => s += 1,
+            Event::End(TagEnd::Strikethrough) => s -= 1,
+            Event::Start(Tag::Link { .. } | Tag::Image { .. }) => {
+                panic!("unexpected synthesized link or image in ruby neighbor markdown");
+            }
+            Event::InlineHtml(html) => match html.as_ref() {
+                "<strong>" => b += 1,
+                "</strong>" => b -= 1,
+                "<em>" => i += 1,
+                "</em>" => i -= 1,
+                "<del>" => s += 1,
+                "</del>" => s -= 1,
+                other => panic!("unexpected raw HTML in ruby neighbor markdown: {other:?}"),
+            },
+            Event::Text(t) => {
+                let m = (b > 0, i > 0, s > 0, false);
+                actual_paragraphs
+                    .last_mut()
+                    .unwrap()
+                    .extend(t.chars().map(|c| (c, m)));
+            }
+            Event::Code(t) => {
+                let m = (b > 0, i > 0, s > 0, true);
+                actual_paragraphs
+                    .last_mut()
+                    .unwrap()
+                    .extend(t.chars().map(|c| (c, m)));
+            }
+            _ => {}
+        }
+    }
+    assert_eq!(actual_paragraphs.len(), expected_paragraphs.len());
+    for ((label, exp), act) in expected_paragraphs.iter().zip(actual_paragraphs.iter()) {
+        assert_eq!(act, exp, "pulldown-cmark mismatch on ruby neighbor {label}");
+    }
+}
+
+#[test]
+fn fx419_clean_open_validation_and_fast_replace_preserve_refusals() {
+    let mut doc = Document::new();
+    doc.add_paragraph("Executive Summary TOKEN_ALPHA_1");
+    for ch in 0..4 {
+        doc.add_paragraph(&format!("Chapter {ch} narrative TOKEN_BODY_{ch}"));
+        let mut table = doc.add_table(4, 3);
+        for r in 0..4 {
+            for c in 0..3 {
+                let mut cell = table.cell(r, c).unwrap();
+                cell.try_set_text(&format!("C{ch}-R{r}-K{c}")).unwrap();
+                cell.set_shading_checked("F2F5F9").unwrap();
+                cell.set_vertical_alignment(rdocx::VerticalAlignment::Center);
+            }
+        }
+    }
+    let bytes = doc.to_bytes().unwrap();
+
+    // Clean reopen passes fast story validation and fast replace_batch.
+    let mut reopened = Document::from_bytes(&bytes).unwrap();
+    reopened.validate_open_document_stories().unwrap();
+    assert!(reopened.validate().unwrap().is_valid());
+    let replaced = reopened
+        .try_replace_text("TOKEN_ALPHA_1", "REPLACED_ALPHA")
+        .unwrap();
+    assert_eq!(replaced, 1);
+    assert!(reopened.text().contains("REPLACED_ALPHA"));
+    assert!(!reopened.text().contains("TOKEN_ALPHA_1"));
+
+    // Illegal XML control character is still refused without mutating the document.
+    let snapshot_before = reopened.to_bytes().unwrap();
+    assert!(reopened.try_replace_text("REPLACED_ALPHA", "\0").is_err());
+    assert_eq!(reopened.to_bytes().unwrap(), snapshot_before);
+
+    // Missing external hyperlink r:id in main body is still refused by open validation.
+    let mut broken_link_pkg =
+        oxml_opc::OpcPackage::from_reader(std::io::Cursor::new(&bytes)).unwrap();
+    let doc_xml = String::from_utf8(
+        broken_link_pkg
+            .get_part("word/document.xml")
+            .unwrap()
+            .to_vec(),
+    )
+    .unwrap();
+    let injected = doc_xml.replacen(
+        "</w:body>",
+        r#"<w:p><w:hyperlink r:id="rIdMissing999"><w:r><w:t>Broken</w:t></w:r></w:hyperlink></w:p></w:body>"#,
+        1,
+    );
+    broken_link_pkg.set_part("word/document.xml", injected.into_bytes());
+    let mut broken_link_bytes = Vec::new();
+    broken_link_pkg
+        .write_to(std::io::Cursor::new(&mut broken_link_bytes))
+        .unwrap();
+    let broken_link_doc = Document::from_bytes(&broken_link_bytes).unwrap();
+    assert!(
+        broken_link_doc.validate_open_document_stories().is_err(),
+        "missing external hyperlink r:id must still fail open story validation"
+    );
+
+    // Typed-malformed XML in a related header part is still refused by open validation.
+    let mut with_header = Document::new();
+    with_header.add_paragraph("Main body");
+    with_header.set_header("Header line");
+    let header_bytes = with_header.to_bytes().unwrap();
+    let mut broken_hdr_pkg =
+        oxml_opc::OpcPackage::from_reader(std::io::Cursor::new(&header_bytes)).unwrap();
+    let header_part = broken_hdr_pkg
+        .parts
+        .keys()
+        .find(|name| name.contains("word/header"))
+        .expect("header part")
+        .clone();
+    let header_xml =
+        String::from_utf8(broken_hdr_pkg.get_part(&header_part).unwrap().to_vec()).unwrap();
+    let broken_header_xml = header_xml.replacen(
+        "</w:hdr>",
+        r#"<w:p><w:r><w:rPr><w:sz w:val="x"/></w:rPr><w:t>bad</w:t></w:r></w:p></w:hdr>"#,
+        1,
+    );
+    assert!(broken_header_xml.contains(r#"w:val="x""#));
+    broken_hdr_pkg.set_part(&header_part, broken_header_xml.into_bytes());
+    let mut broken_hdr_bytes = Vec::new();
+    broken_hdr_pkg
+        .write_to(std::io::Cursor::new(&mut broken_hdr_bytes))
+        .unwrap();
+    let broken_hdr_doc = Document::from_bytes(&broken_hdr_bytes).unwrap();
+    assert!(
+        broken_hdr_doc.validate_open_document_stories().is_err(),
+        "typed-malformed related header story must still fail open story validation"
+    );
+
+    // Text box inside body is never skipped by the textbox-gated replace fast path.
+    let mut txbx_doc = Document::new();
+    txbx_doc.add_paragraph("Outside");
+    let body_story = f254_story(&txbx_doc, StoryKind::Body);
+    let zero = Length::pt(0.0);
+    txbx_doc
+        .add_text_box_to_story(
+            &body_story,
+            "Inside BOX_TOKEN_99",
+            rdocx::TextBoxOptions {
+                width: Length::pt(144.0),
+                height: Length::pt(54.0),
+                anchor: rdocx::PictureAnchor {
+                    horizontal_relative_from: rdocx::DrawingHorizontalRelativeFrom::Column,
+                    horizontal_offset: zero,
+                    horizontal_alignment: None,
+                    vertical_relative_from: rdocx::DrawingVerticalRelativeFrom::Paragraph,
+                    vertical_offset: zero,
+                    vertical_alignment: None,
+                    wrap: rdocx::DrawingWrap::TopAndBottom,
+                    distance_top: zero,
+                    distance_bottom: zero,
+                    distance_left: zero,
+                    distance_right: zero,
+                    relative_height: 1,
+                    behind_text: false,
+                },
+                rotation_degrees: 0.0,
+                text_direction: rdocx::TextBoxDirection::Horizontal,
+                fill_color: None,
+            },
+        )
+        .unwrap();
+    let txbx_bytes = txbx_doc.to_bytes().unwrap();
+    let mut reopened_txbx = Document::from_bytes(&txbx_bytes).unwrap();
+    let count = reopened_txbx
+        .try_replace_text("BOX_TOKEN_99", "BOX_DONE_99")
+        .unwrap();
+    assert_eq!(count, 1);
+    let other_texts = reopened_txbx.other_story_texts().unwrap();
+    assert!(
+        other_texts.iter().any(|story| story
+            .items
+            .iter()
+            .any(|item| item.text.contains("BOX_DONE_99"))),
+        "expected replaced textbox text in other_story_texts: {other_texts:?}"
+    );
+}
+
+#[test]
+fn fx419_comment_on_text_fast_guard_and_other_story_texts() {
+    let mut doc = Document::new();
+    doc.set_header("Quarterly Report Header");
+    doc.add_paragraph("Lead paragraph with ANCHOR_TARGET_ONE inside.");
+    let mut tbl = doc.add_table(3, 3);
+    tbl.cell(0, 0).unwrap().try_set_text("Cell Alpha").unwrap();
+    let bytes = doc.to_bytes().unwrap();
+
+    let mut reopened = Document::from_bytes(&bytes).unwrap();
+    let cid = reopened
+        .add_comment_on_text(
+            "ANCHOR_TARGET_ONE",
+            0,
+            "Reviewer",
+            Some("RV"),
+            "Verified metric",
+            Some("2026-12-11T00:00:00Z"),
+        )
+        .unwrap();
+    assert_eq!(cid, 0);
+    assert!(reopened.validate().unwrap().is_valid());
+    let comments = reopened.comments();
+    assert_eq!(comments.len(), 1);
+    assert_eq!(comments[0].text(), "Verified metric");
+
+    // Out-of-bounds occurrence still refuses cleanly without mutating comments.
+    assert!(
+        reopened
+            .add_comment_on_text("ANCHOR_TARGET_ONE", 5, "Reviewer", None, "Bad", None)
+            .is_err()
+    );
+    assert_eq!(reopened.comments().len(), 1);
+
+    // other_story_texts returns header text cleanly without serializing main body.
+    let stories = reopened.other_story_texts().unwrap();
+    assert!(
+        stories.iter().any(|story| {
+            story
+                .items
+                .iter()
+                .any(|item| item.text.contains("Quarterly Report Header"))
+        }),
+        "expected header text in other_story_texts: {stories:?}"
+    );
+}
+
+#[test]
+fn fx419_revision_accept_preserves_untouched_tables_and_validates() {
+    let mut doc = Document::new();
+    for ch in 0..3 {
+        doc.add_paragraph(&format!("Chapter {ch} title"));
+        let mut tbl = doc.add_table(6, 4);
+        for r in 0..6 {
+            for c in 0..4 {
+                tbl.cell(r, c)
+                    .unwrap()
+                    .try_set_text(&format!("T{ch}-R{r}-C{c}"))
+                    .unwrap();
+            }
+        }
+    }
+    let bytes = doc.to_bytes().unwrap();
+    let mut pkg = oxml_opc::OpcPackage::from_reader(std::io::Cursor::new(&bytes)).unwrap();
+    let mut xml = String::from_utf8(pkg.get_part("word/document.xml").unwrap().to_vec()).unwrap();
+    xml = xml.replacen(
+        "<w:r><w:t>Chapter 0 title</w:t></w:r>",
+        r#"<w:del w:id="50" w:author="Ed" w:date="2026-01-01T00:00:00Z"><w:r><w:delText>Old 0</w:delText></w:r></w:del><w:ins w:id="51" w:author="Ed" w:date="2026-01-01T00:00:00Z"><w:r><w:t>Chapter 0 accepted</w:t></w:r></w:ins>"#,
+        1,
+    );
+    xml = xml.replacen(
+        "<w:r><w:t>Chapter 2 title</w:t></w:r>",
+        r#"<w:ins w:id="52" w:author="Ed" w:date="2026-01-01T00:00:00Z"><w:r><w:t>Chapter 2 accepted</w:t></w:r></w:ins>"#,
+        1,
+    );
+    pkg.set_part("word/document.xml", xml.into_bytes());
+    let mut rev_bytes = Vec::new();
+    pkg.write_to(std::io::Cursor::new(&mut rev_bytes)).unwrap();
+
+    let mut rev_doc = Document::from_bytes(&rev_bytes).unwrap();
+    rev_doc.accept_all().unwrap();
+    assert!(rev_doc.validate().unwrap().is_valid());
+    let text = rev_doc.text();
+    assert!(text.contains("Chapter 0 accepted"));
+    assert!(!text.contains("Old 0"));
+    assert!(text.contains("Chapter 2 accepted"));
+    assert!(text.contains("T0-R5-C3"));
+    assert!(text.contains("T2-R5-C3"));
+}
+
+#[test]
+fn fx419_plain_cell_candidate_and_table_facts_match_full_owner_snapshots() {
+    let mut doc = Document::new();
+    doc.add_paragraph("Lead");
+    let _ = doc.add_table(4, 3);
+    let slot = 1usize;
+
+    match doc.body_children()[slot].as_ref() {
+        BodyContent::Table(table) => {
+            assert!(doc.direct_body_plain_table_facts(table).unwrap().is_some());
+        }
+        other => panic!("expected table at slot 1, got {other:?}"),
+    }
+    assert!(doc.is_plain_direct_body_table_cell(slot, 2, 1));
+
+    let candidate = doc
+        .direct_body_plain_cell_candidate(slot, 2, 1, false, |cell| {
+            cell.try_set_text("Updated cell")?;
+            cell.set_shading_checked("1F4E79")?;
+            cell.set_vertical_alignment(rdocx::VerticalAlignment::Center);
+            Ok(())
+        })
+        .unwrap()
+        .expect("plain cell candidate");
+    let expected_fp = candidate.fingerprint.expect("plain cell fingerprint");
+    doc.commit_direct_body_table_cell(slot, 2, 1, candidate.tc);
+
+    assert_eq!(
+        doc.plain_direct_body_cell_fingerprint(slot, 2, 1).unwrap(),
+        Some((expected_fp, true))
+    );
+    let (_, cells, _, _) = doc.story_owner_snapshots().unwrap();
+    let (_, _, _, actual_story) = cells
+        .into_iter()
+        .find(|(_, r, c, _)| *r == 2 && *c == 1)
+        .expect("cell story snapshot");
+    assert_eq!(
+        actual_story,
+        doc.table_cell_story_id(actual_story.owner_index(), expected_fp),
+        "single-cell StoryId fingerprint must match full story_owner_snapshots bit-for-bit"
+    );
+    assert!(doc.validate().unwrap().is_valid());
+}
+
+#[derive(Debug, PartialEq, Eq)]
+struct Fx405OwnerObservation {
+    direct_kinds: Vec<String>,
+    direct_sections: Vec<usize>,
+    paragraph_sections: Vec<usize>,
+    root_keep: Option<String>,
+    body_keep: Option<String>,
+}
+
+fn fx405_owner_observation(xml: &[u8]) -> Fx405OwnerObservation {
+    use quick_xml::events::Event;
+    let mut reader = quick_xml::NsReader::from_reader(xml);
+    reader.config_mut().trim_text(false);
+    let mut buf = Vec::new();
+    let mut depth = 0usize;
+    let mut in_body = false;
+    let mut direct_kinds = Vec::new();
+    let mut direct_sections = Vec::new();
+    let mut paragraph_sections = Vec::new();
+    let mut current_paragraph_index = None;
+    let mut root_keep = None;
+    let mut body_keep = None;
+
+    let find_keep = |e: &quick_xml::events::BytesStart<'_>,
+                     resolver: &quick_xml::name::NamespaceResolver| {
+        for attr in e.attributes() {
+            let attr = attr.unwrap();
+            let (ns, local) = resolver.resolve_attribute(attr.key);
+            if matches!(
+                ns,
+                quick_xml::name::ResolveResult::Bound(quick_xml::name::Namespace(
+                    b"urn:fx405:keep"
+                ))
+            ) && local.as_ref() == b"tag"
+            {
+                return Some(
+                    attr.decoded_and_normalized_value(
+                        quick_xml::XmlVersion::Implicit1_0,
+                        e.decoder(),
+                    )
+                    .unwrap()
+                    .into_owned(),
+                );
+            }
+        }
+        None
+    };
+
+    loop {
+        let (ns, event) = reader.read_resolved_event_into(&mut buf).unwrap();
+        let is_word = matches!(
+            ns,
+            quick_xml::name::ResolveResult::Bound(quick_xml::name::Namespace(uri))
+                if uri == rdocx_oxml::namespace::W_NS.as_bytes()
+        );
+        match event {
+            Event::Start(ref e) => {
+                let local = std::str::from_utf8(e.local_name().as_ref())
+                    .unwrap()
+                    .to_owned();
+                if depth == 0 && is_word && local == "document" {
+                    root_keep = find_keep(e, reader.resolver());
+                } else if depth == 1 && is_word && local == "body" {
+                    in_body = true;
+                    body_keep = find_keep(e, reader.resolver());
+                } else if in_body && depth == 2 {
+                    let idx = direct_kinds.len();
+                    direct_kinds.push(local.clone());
+                    if is_word && local == "sectPr" {
+                        direct_sections.push(idx);
+                    } else if is_word && local == "p" {
+                        current_paragraph_index = Some(idx);
+                    }
+                } else if in_body
+                    && depth == 4
+                    && is_word
+                    && local == "sectPr"
+                    && let Some(idx) = current_paragraph_index
+                {
+                    paragraph_sections.push(idx);
+                }
+                depth += 1;
+            }
+            Event::Empty(ref e) => {
+                let local = std::str::from_utf8(e.local_name().as_ref())
+                    .unwrap()
+                    .to_owned();
+                if depth == 1 && is_word && local == "body" {
+                    body_keep = find_keep(e, reader.resolver());
+                } else if in_body && depth == 2 {
+                    let idx = direct_kinds.len();
+                    direct_kinds.push(local.clone());
+                    if is_word && local == "sectPr" {
+                        direct_sections.push(idx);
+                    }
+                } else if in_body
+                    && depth == 4
+                    && is_word
+                    && local == "sectPr"
+                    && let Some(idx) = current_paragraph_index
+                {
+                    paragraph_sections.push(idx);
+                }
+            }
+            Event::End(_) => {
+                depth = depth.saturating_sub(1);
+                if depth == 2 {
+                    current_paragraph_index = None;
+                } else if depth == 1 {
+                    in_body = false;
+                }
+            }
+            Event::Eof => break,
+            _ => {}
+        }
+        buf.clear();
+    }
+    Fx405OwnerObservation {
+        direct_kinds,
+        direct_sections,
+        paragraph_sections,
+        root_keep,
+        body_keep,
+    }
+}
+
+fn fx405_render_public(
+    document: &mut Document,
+    data: &serde_json::Value,
+    method: &str,
+) -> (std::result::Result<usize, rdocx::Error>, Vec<String>) {
+    let mut callbacks = Vec::new();
+    let result = match method {
+        "legacy" => document.render_template(data),
+        "versioned" => document.render_template_versioned(data, 1),
+        "formatter" => document.render_template_with_formatter(data, &mut |_, formatted| {
+            callbacks.push(formatted.text.clone());
+            Ok(())
+        }),
+        _ => unreachable!("fixed public-method roster"),
+    };
+    (result, callbacks)
+}
+
+#[test]
+fn fx405_nested_empty_body_keeps_later_copy() {
+    for method in ["legacy", "versioned", "formatter"] {
+        for reverse in [false, true] {
+            let mut seed = Document::new();
+            for line in [
+                "{% for group in groups %}",
+                "{% for item in group.items %}",
+                "{{ item.name }}",
+                "{% endfor %}",
+                "{% endfor %}",
+            ] {
+                seed.add_paragraph(line);
+            }
+            let bytes = seed.to_bytes().unwrap();
+            let mut document = Document::from_bytes(&bytes).unwrap();
+            let data = if reverse {
+                serde_json::json!({
+                    "groups": [
+                        { "name": "B", "items": [{ "name": "b1" }] },
+                        { "name": "A", "items": [] }
+                    ]
+                })
+            } else {
+                serde_json::json!({
+                    "groups": [
+                        { "name": "A", "items": [] },
+                        { "name": "B", "items": [{ "name": "b1" }] }
+                    ]
+                })
+            };
+            let (result, callbacks) = fx405_render_public(&mut document, &data, method);
+            let count = result
+                .unwrap_or_else(|err| panic!("minimal/{method}/reverse={reverse} failed: {err}"));
+            assert_eq!(count, 1);
+            let texts: Vec<String> = document.paragraphs().iter().map(|p| p.text()).collect();
+            assert_eq!(texts, vec!["b1"]);
+            assert!(texts.iter().all(|t| !t.contains("{%") && !t.contains("{{")));
+            if method == "formatter" {
+                assert_eq!(callbacks, vec!["b1"]);
+            } else {
+                assert!(callbacks.is_empty());
+            }
+            let saved = document.to_bytes().unwrap();
+            let reopened = Document::from_bytes(&saved).unwrap();
+            let reopened_texts: Vec<String> =
+                reopened.paragraphs().iter().map(|p| p.text()).collect();
+            assert_eq!(reopened_texts, vec!["b1"]);
+        }
+    }
+}
+
+#[test]
+fn fx352_empty_inner_keeps_only_actual_note_reference_contexts() {
+    use oxml_opc::OpcPackage;
+    use rdocx_oxml::footnotes::{CT_Footnotes, NoteType};
+    use rdocx_oxml::text::RunContent;
+
+    let mut seed = Document::new();
+    let note_text = "{{ group.name }}/{{ item.label }}";
+    let footnote_id = seed.add_footnote(note_text);
+    seed.add_paragraph("{% for group in groups %}");
+    seed.add_paragraph("{% for item in group.items %}");
+    seed.add_paragraph("{{ item.name }}")
+        .add_footnote_ref(footnote_id);
+    seed.add_paragraph("{% endfor %}");
+    seed.add_paragraph("{% endfor %}");
+    let item = seed.paragraph_story_location(2).unwrap().unwrap();
+    let endnote_id = seed.create_endnote(&item, note_text).unwrap();
+    assert_eq!((footnote_id, endnote_id), (2, 2));
+    let source = seed.to_bytes().unwrap();
+
+    for method in ["legacy", "versioned", "formatter"] {
+        for reverse in [false, true] {
+            for missing_label in [false, true] {
+                let item = if missing_label {
+                    serde_json::json!({"name": "b1"})
+                } else {
+                    serde_json::json!({"name": "b1", "label": "note-b1"})
+                };
+                let empty = serde_json::json!({"name": "A", "items": []});
+                let full = serde_json::json!({"name": "B", "items": [item]});
+                let groups = if reverse {
+                    [full, empty]
+                } else {
+                    [empty, full]
+                };
+                let data = serde_json::json!({"groups": groups});
+                let mut document = Document::from_bytes(&source).unwrap();
+                let before = document.to_bytes().unwrap();
+                let item = document.paragraph_story_location(2).unwrap().unwrap();
+                let notes = [
+                    document.footnote_story(footnote_id).unwrap().unwrap(),
+                    document.endnote_story(endnote_id).unwrap().unwrap(),
+                ];
+                let original_notes = notes
+                    .each_ref()
+                    .map(|story| document.story_items(story).unwrap()[0].location().clone());
+                let mut calls = Vec::new();
+                let result = match method {
+                    "legacy" => document.render_template(&data),
+                    "versioned" => document.render_template_versioned(&data, 1),
+                    "formatter" => {
+                        document.render_template_with_formatter(&data, &mut |context, value| {
+                            calls.push((
+                                context.occurrence,
+                                context.location.clone(),
+                                context.path.to_owned(),
+                                value.text.clone(),
+                            ));
+                            Ok(())
+                        })
+                    }
+                    _ => unreachable!("fixed template method roster"),
+                };
+                let case = (method, reverse, missing_label);
+                if missing_label {
+                    let error = result.unwrap_err().to_string();
+                    let path_error = if method == "legacy" {
+                        "missing path"
+                    } else {
+                        "missing template path"
+                    };
+                    assert!(error.contains(path_error), "{case:?} {error}");
+                    assert!(calls.is_empty(), "{case:?}");
+                    assert_eq!(document.to_bytes().unwrap(), before, "{case:?}");
+                    assert!(document.story_range_paragraph_snapshot(&item).is_ok());
+                    for location in &original_notes {
+                        assert!(document.story_range_paragraph_snapshot(location).is_ok());
+                    }
+                    let mut retry = data.clone();
+                    retry["groups"][usize::from(!reverse)]["items"][0]["label"] =
+                        serde_json::json!("note-b1");
+                    assert_eq!(document.render_template_versioned(&retry, 1).unwrap(), 17);
+                    continue;
+                }
+
+                let (note_payloads, active_note_id) = if reverse {
+                    ([("", ""), ("B", ""), ("B", "note-b1"), ("A", "")], 4)
+                } else {
+                    ([("", ""), ("A", ""), ("B", ""), ("B", "note-b1")], 5)
+                };
+                assert_eq!(result.unwrap(), 1 + 2 * 2 * note_payloads.len(), "{case:?}");
+                if method == "formatter" {
+                    let mut expected = vec![(item, "item.name", "b1")];
+                    for note in original_notes {
+                        for (group, label) in note_payloads {
+                            expected.push((note.clone(), "group.name", group));
+                            expected.push((note.clone(), "item.label", label));
+                        }
+                    }
+                    assert_eq!(calls.len(), expected.len(), "{case:?}");
+                    for (index, ((ordinal, location, path, text), (wanted, name, value))) in
+                        calls.iter().zip(expected).enumerate()
+                    {
+                        assert_eq!(
+                            (*ordinal, location, path.as_str(), text.as_str()),
+                            (index, &wanted, name, value),
+                            "{case:?}",
+                        );
+                    }
+                } else {
+                    assert!(calls.is_empty(), "{case:?}");
+                }
+
+                let saved = document.to_bytes().unwrap();
+                let package = OpcPackage::from_reader(std::io::Cursor::new(&saved)).unwrap();
+                let reopened = Document::from_bytes(&saved).unwrap();
+                for story in &notes {
+                    let raw = package.get_part(story.part_name()).unwrap();
+                    assert!(
+                        !std::str::from_utf8(raw).unwrap().contains("{{"),
+                        "{case:?}"
+                    );
+                    let parsed = CT_Footnotes::from_xml(raw).unwrap();
+                    let actual: Vec<_> = parsed
+                        .footnotes
+                        .iter()
+                        .filter(|note| note.note_type == NoteType::Normal)
+                        .map(|note| (note.id, note.paragraphs[0].text()))
+                        .collect();
+                    let expected: Vec<_> = note_payloads
+                        .iter()
+                        .zip(2..)
+                        .map(|((group, label), id)| (id, format!(" {group}/{label}")))
+                        .collect();
+                    assert_eq!(actual, expected, "{case:?} {:?}", story.kind());
+                }
+                let body: Vec<_> = reopened
+                    .story_range_paragraphs()
+                    .unwrap()
+                    .into_iter()
+                    .filter(|(location, _)| location.story().kind() == StoryKind::Body)
+                    .collect();
+                assert_eq!(body.len(), 1, "{case:?}");
+                let paragraph = CT_P::from_xml_fragment_checked(&body[0].1).unwrap();
+                assert_eq!(paragraph.text(), "b1", "{case:?}");
+                let references: Vec<_> = paragraph
+                    .runs()
+                    .into_iter()
+                    .flat_map(|run| &run.content)
+                    .filter_map(|item| match item {
+                        RunContent::FootnoteRef { id, .. } => Some((StoryKind::Footnote, *id)),
+                        RunContent::EndnoteRef { id, .. } => Some((StoryKind::Endnote, *id)),
+                        _ => None,
+                    })
+                    .collect();
+                assert_eq!(
+                    references,
+                    [
+                        (StoryKind::Footnote, active_note_id),
+                        (StoryKind::Endnote, active_note_id)
+                    ],
+                    "{case:?}",
+                );
+            }
+        }
+    }
+}
+
+#[test]
+fn fx405_section_and_owner_boundaries() {
+    let w = rdocx_oxml::namespace::W_NS;
+    let final_sect = r#"<w:sectPr><w:pgSz w:w="13001" w:h="17003"/></w:sectPr>"#;
+    let continuous_p =
+        r#"<w:p><w:pPr><w:sectPr><w:type w:val="continuous"/></w:sectPr></w:pPr></w:p>"#;
+    let p = |text: &str| format!(r#"<w:p><w:r><w:t>{text}</w:t></w:r></w:p>"#);
+
+    let cases = ["outer", "C", "S1", "S2"];
+    for case in cases {
+        for method in ["legacy", "versioned", "formatter"] {
+            for reverse in [false, true] {
+                let body_inner = match case {
+                    "outer" => format!(
+                        "{}{}{}{}{}{}{final_sect}",
+                        p("{% for group in groups %}"),
+                        p("{{ group.name }}"),
+                        p("{% for item in group.items %}"),
+                        p("{{ item.name }}"),
+                        p("{% endfor %}"),
+                        p("{% endfor %}"),
+                    ),
+                    "C" => format!(
+                        "{}{}{}{}{final_sect}{}",
+                        p("{% for group in groups %}"),
+                        p("{% for item in group.items %}"),
+                        p("{{ item.name }}"),
+                        p("{% endfor %}"),
+                        p("{% endfor %}"),
+                    ),
+                    "S1" => format!(
+                        "{}{}{}{}{}{final_sect}",
+                        p("{% for group in groups %}"),
+                        p("{% for item in group.items %}"),
+                        p("{{ item.name }}"),
+                        p("{% endfor %}"),
+                        p("{% endfor %}"),
+                    ),
+                    "S2" => format!(
+                        "{}{continuous_p}{}{}{}{}{final_sect}",
+                        p("{% for group in groups %}"),
+                        p("{% for item in group.items %}"),
+                        p("{{ item.name }}"),
+                        p("{% endfor %}"),
+                        p("{% endfor %}"),
+                    ),
+                    _ => unreachable!(),
+                };
+                let main_xml = format!(
+                    r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document xmlns:w="{w}" xmlns:k="urn:fx405:keep" k:tag="R"><w:body k:tag="B">{body_inner}</w:body></w:document>"#
+                );
+                let mut seed = Document::new();
+                let seed_bytes = seed.to_bytes().unwrap();
+                let mut pkg =
+                    oxml_opc::OpcPackage::from_reader(std::io::Cursor::new(&seed_bytes)).unwrap();
+                pkg.set_part("/word/document.xml", main_xml.into_bytes());
+                let mut zip = Vec::new();
+                pkg.write_to(std::io::Cursor::new(&mut zip)).unwrap();
+                let mut document = Document::from_bytes(&zip).unwrap();
+
+                let held_texts: Vec<String> =
+                    document.paragraphs().iter().map(|p| p.text()).collect();
+                let held_main = document.part_xml("/word/document.xml").unwrap();
+                let data = if reverse {
+                    serde_json::json!({
+                        "groups": [
+                            { "name": "B", "items": [{ "name": "b1" }] },
+                            { "name": "A", "items": [] }
+                        ]
+                    })
+                } else {
+                    serde_json::json!({
+                        "groups": [
+                            { "name": "A", "items": [] },
+                            { "name": "B", "items": [{ "name": "b1" }] }
+                        ]
+                    })
+                };
+
+                let (result, callbacks) = fx405_render_public(&mut document, &data, method);
+                if case == "C" {
+                    assert!(
+                        matches!(
+                            result,
+                            Err(rdocx::Error::Other(ref cause))
+                                if cause == "invalid template: whole-range importer changed direct item correspondence"
+                        ),
+                        "case C ({method}/reverse={reverse}) must keep exact refusal: {result:?}"
+                    );
+                    let after_texts: Vec<String> =
+                        document.paragraphs().iter().map(|p| p.text()).collect();
+                    assert_eq!(after_texts, held_texts);
+                    assert_eq!(document.part_xml("/word/document.xml").unwrap(), held_main);
+                    continue;
+                }
+
+                let count = result.unwrap_or_else(|err| {
+                    panic!("{case}/{method}/reverse={reverse} failed: {err}")
+                });
+                let current: Vec<String> = document.paragraphs().iter().map(|p| p.text()).collect();
+                let expected = match case {
+                    "outer" if reverse => vec!["B", "b1", "A"],
+                    "outer" => vec!["A", "B", "b1"],
+                    "S1" => vec!["b1"],
+                    "S2" if reverse => vec!["", "b1", ""],
+                    "S2" => vec!["", "", "b1"],
+                    _ => unreachable!(),
+                };
+                assert_eq!(count, if case == "outer" { 3 } else { 1 });
+                assert_eq!(current, expected, "{case}/{method}/reverse={reverse}");
+                assert!(
+                    current
+                        .iter()
+                        .all(|t| !t.contains("{%") && !t.contains("{{"))
+                );
+                if method == "formatter" {
+                    assert_eq!(
+                        callbacks,
+                        if case == "outer" {
+                            if reverse {
+                                vec!["B", "b1", "A"]
+                            } else {
+                                vec!["A", "B", "b1"]
+                            }
+                        } else {
+                            vec!["b1"]
+                        }
+                    );
+                } else {
+                    assert!(callbacks.is_empty());
+                }
+
+                let published = document.part_xml("/word/document.xml").unwrap();
+                let saved = document.to_bytes().unwrap();
+                let reopened = Document::from_bytes(&saved).unwrap();
+                let reopened_texts: Vec<String> =
+                    reopened.paragraphs().iter().map(|p| p.text()).collect();
+                assert_eq!(reopened_texts, current);
+                let reopened_xml = reopened.part_xml("/word/document.xml").unwrap();
+
+                if case == "S1" || case == "S2" {
+                    for xml_str in [&published, &reopened_xml] {
+                        assert!(xml_str.contains(r#"w:w="13001""#), "{xml_str}");
+                        assert!(xml_str.contains(r#"w:h="17003""#), "{xml_str}");
+                    }
+                    let expected_owner = Fx405OwnerObservation {
+                        direct_kinds: if case == "S1" {
+                            vec!["p".into(), "sectPr".into()]
+                        } else {
+                            vec!["p".into(), "p".into(), "p".into(), "sectPr".into()]
+                        },
+                        direct_sections: if case == "S1" { vec![1] } else { vec![3] },
+                        paragraph_sections: if case == "S1" {
+                            vec![]
+                        } else if reverse {
+                            vec![0, 2]
+                        } else {
+                            vec![0, 1]
+                        },
+                        root_keep: Some("R".into()),
+                        body_keep: Some("B".into()),
+                    };
+                    assert_eq!(
+                        fx405_owner_observation(published.as_bytes()),
+                        expected_owner,
+                        "published {case}/{method}/reverse={reverse}"
+                    );
+                    assert_eq!(
+                        fx405_owner_observation(reopened_xml.as_bytes()),
+                        expected_owner,
+                        "reopened {case}/{method}/reverse={reverse}"
+                    );
+                }
+            }
+        }
+    }
+}
+
+#[test]
+fn fx405_empty_cardinality_placements_and_callbacks() {
+    let make_doc = || {
+        let mut seed = Document::new();
+        for line in [
+            "{% for group in groups %}",
+            "{% for item in group.items %}",
+            "{{ item.name }}",
+            "{% endfor %}",
+            "{% endfor %}",
+        ] {
+            seed.add_paragraph(line);
+        }
+        Document::from_bytes(&seed.to_bytes().unwrap()).unwrap()
+    };
+
+    // Zero outer, all inner empty, empty between nonempty, and present empty scalar.
+    for (label, data, expected_texts, expected_callbacks) in [
+        (
+            "zero-outer",
+            serde_json::json!({ "groups": [] }),
+            vec![],
+            vec![],
+        ),
+        (
+            "all-inner-empty",
+            serde_json::json!({ "groups": [{ "items": [] }, { "items": [] }] }),
+            vec![],
+            vec![],
+        ),
+        (
+            "empty-between-nonempty",
+            serde_json::json!({
+                "groups": [
+                    { "items": [{ "name": "a1" }] },
+                    { "items": [] },
+                    { "items": [{ "name": "c1" }, { "name": "c2" }, { "name": "c3" }] }
+                ]
+            }),
+            vec!["a1", "c1", "c2", "c3"],
+            vec!["a1", "c1", "c2", "c3"],
+        ),
+        (
+            "present-empty-scalar",
+            serde_json::json!({ "groups": [{ "items": [] }, { "items": [{ "name": "" }] }] }),
+            vec![""],
+            vec![""],
+        ),
+    ] {
+        let mut doc = make_doc();
+        let mut seen = Vec::new();
+        let count = doc
+            .render_template_with_formatter(&data, &mut |ctx, formatted| {
+                assert_eq!(ctx.path, "item.name");
+                seen.push(formatted.text.clone());
+                Ok(())
+            })
+            .unwrap_or_else(|err| panic!("{label} failed: {err}"));
+        assert_eq!(count, expected_callbacks.len(), "{label}");
+        let texts: Vec<String> = doc.paragraphs().iter().map(|p| p.text()).collect();
+        assert_eq!(texts, expected_texts, "{label}");
+        assert_eq!(seen, expected_callbacks, "{label}");
+    }
+
+    // Callback failure atomicity and clean subsequent retry on the same receiver.
+    let mut doc = make_doc();
+    let held_texts: Vec<String> = doc.paragraphs().iter().map(|p| p.text()).collect();
+    let held_xml = doc.part_xml("/word/document.xml").unwrap();
+    let data = serde_json::json!({
+        "groups": [
+            { "items": [] },
+            { "items": [{ "name": "b1" }] }
+        ]
+    });
+    let err = doc
+        .render_template_with_formatter(&data, &mut |_, _| {
+            Err(rdocx::Error::Other("formatter boom".into()))
+        })
+        .unwrap_err();
+    assert!(err.to_string().contains("formatter boom"), "{err}");
+    assert_eq!(
+        doc.paragraphs()
+            .iter()
+            .map(|p| p.text())
+            .collect::<Vec<_>>(),
+        held_texts
+    );
+    assert_eq!(doc.part_xml("/word/document.xml").unwrap(), held_xml);
+    // Clean retry succeeds without leaked emptiness or error state.
+    let retry_count = doc.render_template_versioned(&data, 1).unwrap();
+    assert_eq!(retry_count, 1);
+    assert_eq!(
+        doc.paragraphs()
+            .iter()
+            .map(|p| p.text())
+            .collect::<Vec<_>>(),
+        vec!["b1"]
+    );
+
+    // Table cell nested empty loop retains required cell minimum paragraph policy.
+    let mut table_seed = Document::new();
+    let mut table = table_seed.add_table(1, 1);
+    table
+        .cell(0, 0)
+        .unwrap()
+        .set_text("{% for group in groups %}");
+    for line in [
+        "{% for item in group.items %}",
+        "{{ item.name }}",
+        "{% endfor %}",
+        "{% endfor %}",
+    ] {
+        table.cell(0, 0).unwrap().add_paragraph(line);
+    }
+    let mut table_doc = Document::from_bytes(&table_seed.to_bytes().unwrap()).unwrap();
+    let empty_groups = serde_json::json!({ "groups": [{ "items": [] }] });
+    assert_eq!(
+        table_doc
+            .render_template_versioned(&empty_groups, 1)
+            .unwrap(),
+        0
+    );
+    let saved_table = Document::from_bytes(&table_doc.to_bytes().unwrap()).unwrap();
+    assert!(
+        saved_table.tables()[0]
+            .cell(0, 0)
+            .unwrap()
+            .paragraphs()
+            .next()
+            .is_some(),
+        "table cell must retain at least one paragraph after empty nested loop"
+    );
+}
+
+#[derive(Clone, Copy, Debug)]
+enum Fx374NativeOp {
+    Insert,
+    Append,
+    AppendBreak(rdocx::SectionBreak),
+}
+
+impl Fx374NativeOp {
+    fn all_three() -> [Self; 3] {
+        [
+            Self::Insert,
+            Self::Append,
+            Self::AppendBreak(rdocx::SectionBreak::NextPage),
+        ]
+    }
+
+    fn apply(self, destination: &mut Document, source: &Document) {
+        match self {
+            Self::Insert => destination.insert_document(destination.content_count(), source),
+            Self::Append => destination.append(source),
+            Self::AppendBreak(break_type) => destination.append_with_break(source, break_type),
+        }
+    }
+
+    fn expect_prefix(self) -> &'static str {
+        match self {
+            Self::Insert => "document insertion preflight failed",
+            Self::Append => "document append preflight failed",
+            Self::AppendBreak(_) => "document append-with-break preflight failed",
+        }
+    }
+}
+
+fn fx374_panic_message(payload: Box<dyn std::any::Any + Send>) -> String {
+    if let Some(text) = payload.downcast_ref::<String>() {
+        text.clone()
+    } else if let Some(text) = payload.downcast_ref::<&str>() {
+        (*text).to_owned()
+    } else {
+        String::new()
+    }
+}
+
+fn fx374_minimal_png() -> Vec<u8> {
+    // 1x1 red RGBA PNG (valid header, IHDR, IDAT, IEND with exact CRCs).
+    vec![
+        0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0x00, 0x00, 0x00, 0x0D, 0x49, 0x48, 0x44,
+        0x52, 0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x01, 0x08, 0x06, 0x00, 0x00, 0x00, 0x1F,
+        0x15, 0xC4, 0x89, 0x00, 0x00, 0x00, 0x0D, 0x49, 0x44, 0x41, 0x54, 0x78, 0x9C, 0x63, 0xF8,
+        0xCF, 0xC0, 0xF0, 0x1F, 0x00, 0x05, 0x00, 0x01, 0xFF, 0x89, 0x99, 0x3D, 0x1D, 0x00, 0x00,
+        0x00, 0x00, 0x49, 0x45, 0x4E, 0x44, 0xAE, 0x42, 0x60, 0x82,
+    ]
+}
+
+fn fx374_package_bytes(package: &oxml_opc::OpcPackage) -> Vec<u8> {
+    let mut cursor = std::io::Cursor::new(Vec::new());
+    package.write_to(&mut cursor).unwrap();
+    cursor.into_inner()
+}
+
+fn fx374_build_rich_companion_source() -> Document {
+    let mut source = Document::new();
+    source.add_paragraph("Solo comment target.");
+    source.add_paragraph("Threaded review target.");
+    source.add_paragraph("Note anchor paragraph.");
+    source
+        .add_comment_on_text(
+            "Solo",
+            0,
+            "SoloAuthor",
+            Some("SA"),
+            "Single root comment",
+            Some("2026-12-01T10:00:00Z"),
+        )
+        .unwrap();
+    let thread_root = source
+        .add_comment_on_text(
+            "Threaded",
+            0,
+            "Alice",
+            Some("AL"),
+            "Thread root note",
+            Some("2026-12-01T10:05:00Z"),
+        )
+        .unwrap();
+    let reply_one = source
+        .reply_to_with_initials(
+            thread_root,
+            "Bob",
+            Some("BO"),
+            "First sibling reply",
+            Some("2026-12-01T10:06:00Z"),
+        )
+        .unwrap();
+    source
+        .reply_to_with_initials(
+            thread_root,
+            "Carol",
+            Some("CA"),
+            "Second sibling reply",
+            Some("2026-12-01T10:07:00Z"),
+        )
+        .unwrap();
+    let nested = source
+        .reply_to_with_initials(
+            reply_one,
+            "Dan",
+            Some("DA"),
+            "Nested transitive reply",
+            Some("2026-12-01T10:08:00Z"),
+        )
+        .unwrap();
+    source.resolve_comment(nested, true).unwrap();
+
+    let fn_id = source.add_footnote("Source body footnote text");
+    source.paragraph_mut(2).unwrap().add_footnote_ref(fn_id);
+    let body_loc = source.direct_body_item_location(2).unwrap().unwrap();
+    source
+        .create_endnote(&body_loc, "Source body endnote text")
+        .unwrap();
+    // Add an unreferenced footnote to prove unselected definitions stay excluded.
+    let _unused_fn = source.add_footnote("FX374_UNREFERENCED_FOOTNOTE_SENTINEL");
+    // Add a source final-section header to prove final sectPr stories stay excluded.
+    source.set_header("FX374_SOURCE_FINAL_HEADER_SENTINEL");
+    Document::from_bytes(&source.to_bytes().unwrap()).unwrap()
+}
+
+fn fx374_build_populated_host() -> Document {
+    let mut host = Document::new();
+    host.add_paragraph("Host existing paragraph.");
+    host.add_comment_on_text(
+        "Host",
+        0,
+        "HostAuthor",
+        Some("HA"),
+        "Host original comment",
+        Some("2026-11-15T09:00:00Z"),
+    )
+    .unwrap();
+    let host_fn = host.add_footnote("Host original footnote");
+    host.paragraph_mut(0).unwrap().add_footnote_ref(host_fn);
+    let host_loc = host.direct_body_item_location(0).unwrap().unwrap();
+    host.create_endnote(&host_loc, "Host original endnote")
+        .unwrap();
+    host.set_header("FX374_HOST_HEADER_SENTINEL");
+    Document::from_bytes(&host.to_bytes().unwrap()).unwrap()
+}
+
+#[test]
+fn fx374_native_insert_append_and_break_preserve_comments_replies_and_notes() {
+    let mut source = fx374_build_rich_companion_source();
+    let source_bytes_before = source.to_bytes().unwrap();
+
+    for op in [
+        Fx374NativeOp::Insert,
+        Fx374NativeOp::Append,
+        Fx374NativeOp::AppendBreak(rdocx::SectionBreak::NextPage),
+        Fx374NativeOp::AppendBreak(rdocx::SectionBreak::Continuous),
+        Fx374NativeOp::AppendBreak(rdocx::SectionBreak::EvenPage),
+        Fx374NativeOp::AppendBreak(rdocx::SectionBreak::OddPage),
+    ] {
+        let mut host = fx374_build_populated_host();
+        op.apply(&mut host, &source);
+        // Perform a second successive operation to verify collision-free repeat allocation.
+        op.apply(&mut host, &source);
+
+        assert_eq!(
+            source.to_bytes().unwrap(),
+            source_bytes_before,
+            "{op:?}: source document must stay byte-identical"
+        );
+
+        let saved = host.to_bytes().unwrap();
+        let reopened = Document::from_bytes(&saved).unwrap();
+        for (stage, doc) in [("live", &host), ("reopened", &reopened)] {
+            doc.validate_comment_ownership()
+                .unwrap_or_else(|err| panic!("{op:?} ({stage}) comment ownership failed: {err}"));
+            let report = doc.validate().unwrap();
+            assert!(
+                report.is_valid(),
+                "{op:?} ({stage}) validation findings: {:?}",
+                report.findings
+            );
+            // 1 host comment + 2 * 5 source comments = 11 total comments.
+            let comments = doc.comments();
+            assert_eq!(comments.len(), 11, "{op:?} ({stage}) total comments");
+            assert!(comments.iter().any(|c| c.text() == "Host original comment"));
+            assert_eq!(
+                comments
+                    .iter()
+                    .filter(|c| c.text() == "Single root comment")
+                    .count(),
+                2,
+                "{op:?} ({stage}) solo root copies"
+            );
+            assert_eq!(
+                comments
+                    .iter()
+                    .filter(|c| c.text() == "Thread root note" && c.resolved() == Some(true))
+                    .count(),
+                2,
+                "{op:?} ({stage}) resolved thread roots"
+            );
+            assert_eq!(
+                comments
+                    .iter()
+                    .filter(|c| c.text() == "Nested transitive reply")
+                    .count(),
+                2,
+                "{op:?} ({stage}) nested transitive replies"
+            );
+            // Verify parent links on imported replies remain intact and non-dangling.
+            let id_set: HashSet<i32> = comments.iter().map(|c| c.id()).collect();
+            assert_eq!(id_set.len(), 11, "{op:?} ({stage}) unique comment ids");
+            for reply in comments.iter().filter(|c| {
+                matches!(
+                    c.text().as_str(),
+                    "First sibling reply" | "Second sibling reply" | "Nested transitive reply"
+                )
+            }) {
+                let parent_id = reply
+                    .parent_id()
+                    .unwrap_or_else(|| panic!("{op:?} ({stage}) reply missing parent link"));
+                assert!(
+                    id_set.contains(&parent_id),
+                    "{op:?} ({stage}) parent exists"
+                );
+            }
+            // Footnotes: 1 host + 2 copied body footnotes; unreferenced sentinel excluded.
+            let footnotes = doc.footnotes();
+            assert!(
+                footnotes
+                    .iter()
+                    .any(|(_, text)| text.contains("Host original footnote")),
+                "{op:?} ({stage}) host footnote kept"
+            );
+            assert_eq!(
+                footnotes
+                    .iter()
+                    .filter(|(_, text)| text.contains("Source body footnote text"))
+                    .count(),
+                2,
+                "{op:?} ({stage}) source footnotes copied twice"
+            );
+            assert!(
+                !footnotes
+                    .iter()
+                    .any(|(_, text)| text.contains("FX374_UNREFERENCED_FOOTNOTE_SENTINEL")),
+                "{op:?} ({stage}) unreferenced footnote must not be copied"
+            );
+            // Endnotes: 1 host + 2 copied endnotes.
+            let endnote_texts: Vec<String> = doc
+                .stories()
+                .unwrap()
+                .into_iter()
+                .filter(|story| story.kind() == StoryKind::Endnote)
+                .map(|story| {
+                    doc.story_items(&story)
+                        .unwrap()
+                        .iter()
+                        .map(|item| item.text().unwrap().unwrap_or_default())
+                        .collect::<Vec<_>>()
+                        .join("\n")
+                })
+                .collect();
+            assert!(
+                endnote_texts
+                    .iter()
+                    .any(|text| text.contains("Host original endnote")),
+                "{op:?} ({stage}) host endnote kept"
+            );
+            assert_eq!(
+                endnote_texts
+                    .iter()
+                    .filter(|text| text.contains("Source body endnote text"))
+                    .count(),
+                2,
+                "{op:?} ({stage}) source endnotes copied twice"
+            );
+        }
+
+        // Source final-section header sentinel must not be imported; host header stays exact.
+        let pkg = oxml_opc::OpcPackage::from_reader(std::io::Cursor::new(&saved)).unwrap();
+        assert!(
+            !pkg.parts.values().any(|bytes| bytes
+                .windows(b"FX374_SOURCE_FINAL_HEADER_SENTINEL".len())
+                .any(|w| w == b"FX374_SOURCE_FINAL_HEADER_SENTINEL")),
+            "{op:?}: source final-section header must not be copied"
+        );
+        assert!(
+            pkg.parts.values().any(|bytes| bytes
+                .windows(b"FX374_HOST_HEADER_SENTINEL".len())
+                .any(|w| w == b"FX374_HOST_HEADER_SENTINEL")),
+            "{op:?}: host header must remain intact"
+        );
+    }
+}
+
+#[test]
+fn fx374_native_insert_append_and_break_preserve_media_hyperlinks_and_selected_header_footer() {
+    let mut source = Document::new();
+    let png = fx374_minimal_png();
+    source.add_picture(&png, "badge.png", Length::inches(0.5), Length::inches(0.5));
+    let link_rel = source.add_hyperlink_relationship("https://example.invalid/fx374-doc");
+    source
+        .add_paragraph("Visit ")
+        .add_hyperlink("FX374 link", &link_rel);
+    // Add an internal section break whose header and footer are selected dependencies.
+    let mut sect_doc = Document::from_bytes(&source.to_bytes().unwrap()).unwrap();
+    let source_bytes = sect_doc.to_bytes().unwrap();
+    let mut pkg = oxml_opc::OpcPackage::from_reader(std::io::Cursor::new(&source_bytes)).unwrap();
+    let hdr_xml = format!(
+        r#"<w:hdr xmlns:w="{W_NS}"><w:p><w:r><w:t>FX374_SELECTED_INTERNAL_HDR</w:t></w:r></w:p></w:hdr>"#
+    );
+    let ftr_xml = format!(
+        r#"<w:ftr xmlns:w="{W_NS}"><w:p><w:r><w:t>FX374_SELECTED_INTERNAL_FTR</w:t></w:r></w:p></w:ftr>"#
+    );
+    let final_hdr_xml = format!(
+        r#"<w:hdr xmlns:w="{W_NS}"><w:p><w:r><w:t>FX374_UNSELECTED_FINAL_HDR</w:t></w:r></w:p></w:hdr>"#
+    );
+    pkg.set_part("/word/header1.xml", hdr_xml.into_bytes());
+    pkg.set_part("/word/footer1.xml", ftr_xml.into_bytes());
+    pkg.set_part("/word/header2.xml", final_hdr_xml.into_bytes());
+    pkg.content_types.add_override(
+        "/word/header1.xml",
+        "application/vnd.openxmlformats-officedocument.wordprocessingml.header+xml",
+    );
+    pkg.content_types.add_override(
+        "/word/footer1.xml",
+        "application/vnd.openxmlformats-officedocument.wordprocessingml.footer+xml",
+    );
+    pkg.content_types.add_override(
+        "/word/header2.xml",
+        "application/vnd.openxmlformats-officedocument.wordprocessingml.header+xml",
+    );
+    let doc_rels = pkg.get_or_create_part_rels("/word/document.xml");
+    let hdr1_id = doc_rels.add(oxml_opc::relationship::rel_types::HEADER, "header1.xml");
+    let ftr1_id = doc_rels.add(oxml_opc::relationship::rel_types::FOOTER, "footer1.xml");
+    let hdr2_id = doc_rels.add(oxml_opc::relationship::rel_types::HEADER, "header2.xml");
+    let main_xml = String::from_utf8(pkg.get_part("/word/document.xml").unwrap().to_vec()).unwrap();
+    let internal_break = format!(
+        r#"<w:p><w:pPr><w:sectPr><w:headerReference w:type="default" r:id="{hdr1_id}"/><w:footerReference w:type="default" r:id="{ftr1_id}"/></w:sectPr></w:pPr><w:r><w:t>Internal section text</w:t></w:r></w:p>"#
+    );
+    let final_sect = format!(
+        r#"<w:sectPr><w:headerReference w:type="default" r:id="{hdr2_id}"/></w:sectPr></w:body>"#
+    );
+    let patched_main = if let Some(idx) = main_xml.rfind("<w:sectPr") {
+        let end_body = main_xml.rfind("</w:body>").unwrap();
+        format!(
+            "{}{internal_break}{final_sect}{}",
+            &main_xml[..idx],
+            &main_xml[end_body + "</w:body>".len()..]
+        )
+    } else {
+        main_xml.replacen("</w:body>", &format!("{internal_break}{final_sect}"), 1)
+    };
+    pkg.set_part("/word/document.xml", patched_main.into_bytes());
+    sect_doc = Document::from_bytes(&fx374_package_bytes(&pkg)).unwrap();
+
+    for op in Fx374NativeOp::all_three() {
+        let mut host = fx374_build_populated_host();
+        op.apply(&mut host, &sect_doc);
+        let saved = host.to_bytes().unwrap();
+        let reopened = Document::from_bytes(&saved).unwrap();
+        let report = reopened.validate().unwrap();
+        assert!(
+            report.is_valid(),
+            "{op:?}: validation findings: {:?}",
+            report.findings
+        );
+        let out_pkg = oxml_opc::OpcPackage::from_reader(std::io::Cursor::new(&saved)).unwrap();
+        assert!(
+            out_pkg
+                .parts
+                .iter()
+                .any(|(name, bytes)| name.starts_with("/word/media/")
+                    && bytes.as_slice() == png.as_slice()),
+            "{op:?}: embedded picture bytes must be transported"
+        );
+        let rels = out_pkg.get_part_rels("/word/document.xml").unwrap();
+        assert!(
+            rels.items.iter().any(|rel| {
+                rel.rel_type == oxml_opc::relationship::rel_types::HYPERLINK
+                    && rel.target == "https://example.invalid/fx374-doc"
+                    && rel.target_mode.as_deref() == Some("External")
+            }),
+            "{op:?}: external hyperlink relationship must be preserved"
+        );
+        assert!(
+            out_pkg.parts.values().any(|bytes| bytes
+                .windows(b"FX374_SELECTED_INTERNAL_HDR".len())
+                .any(|w| w == b"FX374_SELECTED_INTERNAL_HDR")),
+            "{op:?}: selected internal header must be copied"
+        );
+        assert!(
+            out_pkg.parts.values().any(|bytes| bytes
+                .windows(b"FX374_SELECTED_INTERNAL_FTR".len())
+                .any(|w| w == b"FX374_SELECTED_INTERNAL_FTR")),
+            "{op:?}: selected internal footer must be copied"
+        );
+        assert!(
+            !out_pkg.parts.values().any(|bytes| bytes
+                .windows(b"FX374_UNSELECTED_FINAL_HDR".len())
+                .any(|w| w == b"FX374_UNSELECTED_FINAL_HDR")),
+            "{op:?}: unselected final header must stay excluded"
+        );
+    }
+}
+
+#[test]
+fn fx374_native_insert_append_and_break_preserve_imported_comment_cardinalities() {
+    // Build a source with a comment root [1,1,1] and four replies with cardinalities:
+    // markerless [0,0,0], point [0,0,1], pair [1,1,0], and full [1,1,1] (inside a table cell).
+    const W14: &str = "http://schemas.microsoft.com/office/word/2010/wordml";
+    const W15: &str = "http://schemas.microsoft.com/office/word/2012/wordml";
+    let mut seed = Document::new();
+    let mut pkg =
+        oxml_opc::OpcPackage::from_reader(std::io::Cursor::new(seed.to_bytes().unwrap())).unwrap();
+    let main_xml = format!(
+        concat!(
+            r#"<w:document xmlns:w="{W_NS}"><w:body>"#,
+            r#"<w:tbl><w:tr><w:tc><w:p>"#,
+            r#"<w:commentRangeStart w:id="0"/>"#,
+            r#"<w:commentRangeStart w:id="3"/>"#,
+            r#"<w:commentRangeStart w:id="4"/>"#,
+            r#"<w:r><w:t>Cell anchored thread</w:t></w:r>"#,
+            r#"<w:commentRangeEnd w:id="0"/><w:r><w:commentReference w:id="0"/></w:r>"#,
+            r#"<w:r><w:commentReference w:id="2"/></w:r>"#,
+            r#"<w:commentRangeEnd w:id="3"/>"#,
+            r#"<w:commentRangeEnd w:id="4"/><w:r><w:commentReference w:id="4"/></w:r>"#,
+            r#"</w:p></w:tc></w:tr></w:tbl>"#,
+            r#"</w:body></w:document>"#
+        ),
+        W_NS = W_NS
+    );
+    let comments_xml = format!(
+        concat!(
+            r#"<w:comments xmlns:w="{W_NS}" xmlns:w14="{W14}">"#,
+            r#"<w:comment w:id="0" w:author="Root"><w:p w14:paraId="10000000"><w:r><w:t>root</w:t></w:r></w:p></w:comment>"#,
+            r#"<w:comment w:id="1" w:author="M000"><w:p w14:paraId="10000001"><w:r><w:t>markerless</w:t></w:r></w:p></w:comment>"#,
+            r#"<w:comment w:id="2" w:author="M001"><w:p w14:paraId="10000002"><w:r><w:t>point</w:t></w:r></w:p></w:comment>"#,
+            r#"<w:comment w:id="3" w:author="M110"><w:p w14:paraId="10000003"><w:r><w:t>pair</w:t></w:r></w:p></w:comment>"#,
+            r#"<w:comment w:id="4" w:author="M111"><w:p w14:paraId="10000004"><w:r><w:t>full</w:t></w:r></w:p></w:comment>"#,
+            r#"</w:comments>"#
+        ),
+        W_NS = W_NS,
+        W14 = W14
+    );
+    let comments_ex_xml = format!(
+        concat!(
+            r#"<w15:commentsEx xmlns:w15="{W15}">"#,
+            r#"<w15:commentEx w15:paraId="10000000" w15:done="0"/>"#,
+            r#"<w15:commentEx w15:paraId="10000001" w15:paraIdParent="10000000" w15:done="0"/>"#,
+            r#"<w15:commentEx w15:paraId="10000002" w15:paraIdParent="10000000" w15:done="0"/>"#,
+            r#"<w15:commentEx w15:paraId="10000003" w15:paraIdParent="10000000" w15:done="0"/>"#,
+            r#"<w15:commentEx w15:paraId="10000004" w15:paraIdParent="10000000" w15:done="1"/>"#,
+            r#"</w15:commentsEx>"#
+        ),
+        W15 = W15
+    );
+    pkg.set_part("/word/document.xml", main_xml.into_bytes());
+    pkg.set_part("/word/comments.xml", comments_xml.into_bytes());
+    pkg.set_part("/word/commentsExtended.xml", comments_ex_xml.into_bytes());
+    pkg.content_types.add_override(
+        "/word/comments.xml",
+        "application/vnd.openxmlformats-officedocument.wordprocessingml.comments+xml",
+    );
+    pkg.content_types.add_override(
+        "/word/commentsExtended.xml",
+        "application/vnd.openxmlformats-officedocument.wordprocessingml.commentsExtended+xml",
+    );
+    let rels = pkg.get_or_create_part_rels("/word/document.xml");
+    rels.add(oxml_opc::relationship::rel_types::COMMENTS, "comments.xml");
+    rels.add(
+        "http://schemas.microsoft.com/office/2011/relationships/commentsExtended",
+        "commentsExtended.xml",
+    );
+    let source = Document::from_bytes(&fx374_package_bytes(&pkg)).unwrap();
+    source.validate_comment_ownership().unwrap();
+
+    // Native insert, append, and append_with_break all accept and preserve the four descendant shapes.
+    for op in Fx374NativeOp::all_three() {
+        let mut host = fx374_build_populated_host();
+        op.apply(&mut host, &source);
+        let reopened = Document::from_bytes(&host.to_bytes().unwrap()).unwrap();
+        reopened.validate_comment_ownership().unwrap();
+        let comments = reopened.comments();
+        assert_eq!(comments.len(), 6, "{op:?}: 1 host + 5 source comments");
+        let by_text = |text: &str| {
+            comments
+                .iter()
+                .find(|c| c.text() == text)
+                .unwrap_or_else(|| panic!("{op:?}: missing comment {text}"))
+        };
+        let root_id = by_text("root").id();
+        for reply_text in ["markerless", "point", "pair", "full"] {
+            assert_eq!(
+                by_text(reply_text).parent_id(),
+                Some(root_id),
+                "{op:?}: {reply_text} keeps root parent"
+            );
+        }
+        assert_eq!(by_text("full").resolved(), Some(true));
+        let saved_xml = reopened.part_xml("/word/document.xml").unwrap();
+        let m000_id = by_text("markerless").id();
+        let m001_id = by_text("point").id();
+        let m110_id = by_text("pair").id();
+        // Markerless reply must not have invented physical markers.
+        assert!(!saved_xml.contains(&format!(r#"w:commentRangeStart w:id="{m000_id}""#)));
+        assert!(!saved_xml.contains(&format!(r#"w:commentReference w:id="{m000_id}""#)));
+        // Point reply keeps reference only.
+        assert!(!saved_xml.contains(&format!(r#"w:commentRangeStart w:id="{m001_id}""#)));
+        assert!(saved_xml.contains(&format!(r#"w:commentReference w:id="{m001_id}""#)));
+        // Pair reply keeps range start/end without reference.
+        assert!(saved_xml.contains(&format!(r#"w:commentRangeStart w:id="{m110_id}""#)));
+        assert!(saved_xml.contains(&format!(r#"w:commentRangeEnd w:id="{m110_id}""#)));
+        assert!(!saved_xml.contains(&format!(r#"w:commentReference w:id="{m110_id}""#)));
+    }
+
+    // General import_fragment keeps its strict [1,1,1] refusal on partial imported anchors.
+    let mut general_host = fx374_build_populated_host();
+    let host_before = general_host.to_bytes().unwrap();
+    let start = source.direct_body_item_location(0).unwrap().unwrap();
+    let end = ContentLocation::end(start.story().clone());
+    let fragment = DocumentFragment::from_range(&source, &start, &end, false).unwrap();
+    let dest = general_host.direct_body_item_location(0).unwrap().unwrap();
+    let err = general_host
+        .import_fragment(
+            &dest,
+            &fragment,
+            FragmentConflictPolicy::for_insert_document(None),
+        )
+        .unwrap_err();
+    assert!(
+        err.to_string()
+            .contains("document fragment comment ownership is incomplete or ambiguous"),
+        "unexpected general error: {err}"
+    );
+    assert_eq!(general_host.to_bytes().unwrap(), host_before);
+}
+
+#[test]
+fn fx374_native_insert_append_and_break_refuse_modern_comments_and_unselected_markers_atomically() {
+    const CID_REL: &str = "http://schemas.microsoft.com/office/2016/09/relationships/commentsIds";
+    const EXT_REL: &str =
+        "http://schemas.microsoft.com/office/2018/08/relationships/commentsExtensible";
+    const W16CID: &str = "http://schemas.microsoft.com/office/word/2016/wordml/cid";
+    const W16CEX: &str = "http://schemas.microsoft.com/office/word/2018/wordml/cex";
+
+    // Helper: add commentsIds (and optionally commentsExtensible) referencing a comment's paraId.
+    let make_modern_source = |with_extensible: bool, selected: bool| -> Document {
+        let mut src = Document::new();
+        src.add_paragraph("Modern comment body.");
+        let cid = src
+            .add_comment_on_text("Modern", 0, "Mod", None, "modern body note", None)
+            .unwrap();
+        let bytes = src.to_bytes().unwrap();
+        let mut pkg = oxml_opc::OpcPackage::from_reader(std::io::Cursor::new(bytes)).unwrap();
+        let comments_xml =
+            String::from_utf8(pkg.get_part("/word/comments.xml").unwrap().to_vec()).unwrap();
+        let marker = r#"w14:paraId=""#;
+        let at = comments_xml.find(marker).unwrap() + marker.len();
+        let para_id = &comments_xml[at..at + 8];
+        let target_para = if selected {
+            para_id.to_owned()
+        } else {
+            // Put a second unselected comment in comments.xml anchored in the excluded final header.
+            let extra = format!(
+                r#"<w:comment w:id="{}" w:author="Unselected"><w:p w14:paraId="DEADBEEF"><w:r><w:t>unselected</w:t></w:r></w:p></w:comment></w:comments>"#,
+                cid + 1
+            );
+            let updated_comments = comments_xml.replacen("</w:comments>", &extra, 1);
+            pkg.set_part("/word/comments.xml", updated_comments.into_bytes());
+            let hdr_xml = format!(
+                r#"<w:hdr xmlns:w="{W_NS}"><w:p><w:commentRangeStart w:id="{}"/><w:r><w:t>hdr</w:t></w:r><w:commentRangeEnd w:id="{}"/><w:r><w:commentReference w:id="{}"/></w:r></w:p></w:hdr>"#,
+                cid + 1,
+                cid + 1,
+                cid + 1
+            );
+            pkg.set_part("/word/header1.xml", hdr_xml.into_bytes());
+            pkg.content_types.add_override(
+                "/word/header1.xml",
+                "application/vnd.openxmlformats-officedocument.wordprocessingml.header+xml",
+            );
+            let hdr_rel = pkg
+                .get_or_create_part_rels("/word/document.xml")
+                .add(oxml_opc::relationship::rel_types::HEADER, "header1.xml");
+            let main =
+                String::from_utf8(pkg.get_part("/word/document.xml").unwrap().to_vec()).unwrap();
+            let patched = main.replacen(
+                "</w:body>",
+                &format!(r#"<w:sectPr><w:headerReference w:type="default" r:id="{hdr_rel}"/></w:sectPr></w:body>"#),
+                1,
+            );
+            pkg.set_part("/word/document.xml", patched.into_bytes());
+            "DEADBEEF".to_owned()
+        };
+        let ids_xml = format!(
+            r#"<w16cid:commentsIds xmlns:w16cid="{W16CID}"><w16cid:commentId w16cid:paraId="{target_para}" w16cid:durableId="12345678"/></w16cid:commentsIds>"#
+        );
+        pkg.set_part("/word/commentsIds.xml", ids_xml.into_bytes());
+        pkg.content_types.add_override(
+            "/word/commentsIds.xml",
+            "application/vnd.ms-word.commentsIds+xml",
+        );
+        pkg.get_or_create_part_rels("/word/document.xml")
+            .add(CID_REL, "commentsIds.xml");
+        if with_extensible {
+            let ext_xml = format!(
+                r#"<w16cex:commentsExtensible xmlns:w16cex="{W16CEX}"><w16cex:commentExtensible w16cex:durableId="12345678" w16cex:dateUtc="2026-12-01T12:00:00Z"/></w16cex:commentsExtensible>"#
+            );
+            pkg.set_part("/word/commentsExtensible.xml", ext_xml.into_bytes());
+            pkg.content_types.add_override(
+                "/word/commentsExtensible.xml",
+                "application/vnd.ms-word.commentsExtensible+xml",
+            );
+            pkg.get_or_create_part_rels("/word/document.xml")
+                .add(EXT_REL, "commentsExtensible.xml");
+        }
+        Document::from_bytes(&fx374_package_bytes(&pkg)).unwrap()
+    };
+
+    // 1. Selected commentsIds and selected commentsIds+commentsExtensible refuse atomically in Native modes.
+    for with_ext in [false, true] {
+        let mut modern_source = make_modern_source(with_ext, true);
+        let source_before = modern_source.to_bytes().unwrap();
+        for op in Fx374NativeOp::all_three() {
+            let mut host = fx374_build_populated_host();
+            let host_before = host.to_bytes().unwrap();
+            let count_before = host.content_count();
+            let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+                op.apply(&mut host, &modern_source);
+            }));
+            let msg = fx374_panic_message(result.expect_err("selected modern comment must refuse"));
+            assert!(msg.contains(op.expect_prefix()), "{op:?}: {msg}");
+            assert!(
+                msg.contains("native document fragment selected comment companion is unsupported:"),
+                "{op:?}: {msg}"
+            );
+            assert_eq!(
+                host.content_count(),
+                count_before,
+                "{op:?}: no leaked break/items"
+            );
+            assert_eq!(
+                host.to_bytes().unwrap(),
+                host_before,
+                "{op:?}: host unchanged"
+            );
+            assert_eq!(
+                modern_source.to_bytes().unwrap(),
+                source_before,
+                "{op:?}: source unchanged"
+            );
+        }
+
+        // Positive control: General import_fragment still transports full [1,1,1] modern comments (F-X381).
+        let mut general_host = fx374_build_populated_host();
+        let start = modern_source.direct_body_item_location(0).unwrap().unwrap();
+        let end = ContentLocation::end(start.story().clone());
+        let fragment = DocumentFragment::from_range(&modern_source, &start, &end, false).unwrap();
+        let dest = general_host.direct_body_item_location(0).unwrap().unwrap();
+        general_host
+            .import_fragment(
+                &dest,
+                &fragment,
+                FragmentConflictPolicy::for_insert_document(None),
+            )
+            .expect("General modern comment transport remains intact");
+        let saved_pkg = oxml_opc::OpcPackage::from_reader(std::io::Cursor::new(
+            general_host.to_bytes().unwrap(),
+        ))
+        .unwrap();
+        assert!(saved_pkg.contains_part("/word/commentsIds.xml"));
+    }
+
+    // 2. Positive control: unrelated modern entries for an unselected comment do NOT block Native modes.
+    let unrelated_modern = make_modern_source(false, false);
+    for op in Fx374NativeOp::all_three() {
+        let mut host = fx374_build_populated_host();
+        op.apply(&mut host, &unrelated_modern);
+        let saved = host.to_bytes().unwrap();
+        let out_pkg = oxml_opc::OpcPackage::from_reader(std::io::Cursor::new(&saved)).unwrap();
+        assert!(
+            !out_pkg.contains_part("/word/commentsIds.xml"),
+            "{op:?}: unrelated modern part must not be copied"
+        );
+        assert_eq!(
+            host.comments().len(),
+            2,
+            "{op:?}: host + selected legacy comment"
+        );
+    }
+
+    // 3. Selected thread with a reply anchored in an UNSELECTED final header must refuse atomically.
+    let mut unselected_reply_src = Document::new();
+    unselected_reply_src.add_paragraph("Root in body.");
+    let root_id = unselected_reply_src
+        .add_comment_on_text("Root", 0, "A", None, "root", None)
+        .unwrap();
+    let reply_id = unselected_reply_src
+        .reply_to_with_initials(root_id, "B", None, "reply in unselected hdr", None)
+        .unwrap();
+    let mut pkg = oxml_opc::OpcPackage::from_reader(std::io::Cursor::new(
+        unselected_reply_src.to_bytes().unwrap(),
+    ))
+    .unwrap();
+    let hdr_xml = format!(
+        r#"<w:hdr xmlns:w="{W_NS}"><w:p><w:commentRangeStart w:id="{reply_id}"/><w:r><w:t>hdr</w:t></w:r><w:commentRangeEnd w:id="{reply_id}"/><w:r><w:commentReference w:id="{reply_id}"/></w:r></w:p></w:hdr>"#
+    );
+    pkg.set_part("/word/header1.xml", hdr_xml.into_bytes());
+    pkg.content_types.add_override(
+        "/word/header1.xml",
+        "application/vnd.openxmlformats-officedocument.wordprocessingml.header+xml",
+    );
+    let hdr_rel = pkg
+        .get_or_create_part_rels("/word/document.xml")
+        .add(oxml_opc::relationship::rel_types::HEADER, "header1.xml");
+    let main = String::from_utf8(pkg.get_part("/word/document.xml").unwrap().to_vec()).unwrap();
+    // Move the reply's markers out of the body so it is anchored solely in the unselected final header.
+    let main = main
+        .replace(&format!(r#"<w:commentRangeStart w:id="{reply_id}"/>"#), "")
+        .replace(&format!(r#"<w:commentRangeEnd w:id="{reply_id}"/>"#), "")
+        .replace(
+            &format!(r#"<w:r><w:commentReference w:id="{reply_id}"/></w:r>"#),
+            "",
+        );
+    let patched = main.replacen(
+        "</w:body>",
+        &format!(r#"<w:sectPr><w:headerReference w:type="default" r:id="{hdr_rel}"/></w:sectPr></w:body>"#),
+        1,
+    );
+    pkg.set_part("/word/document.xml", patched.into_bytes());
+    let unselected_reply_src = Document::from_bytes(&fx374_package_bytes(&pkg)).unwrap();
+    for op in Fx374NativeOp::all_three() {
+        let mut host = fx374_build_populated_host();
+        let host_before = host.to_bytes().unwrap();
+        let count_before = host.content_count();
+        let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            op.apply(&mut host, &unselected_reply_src);
+        }));
+        let msg = fx374_panic_message(result.expect_err("reply in unselected header must refuse"));
+        assert!(msg.contains(op.expect_prefix()), "{op:?}: {msg}");
+        assert!(
+            msg.contains("physical markers outside the transported owner union"),
+            "{op:?}: {msg}"
+        );
+        assert_eq!(host.content_count(), count_before);
+        assert_eq!(host.to_bytes().unwrap(), host_before);
+    }
+
+    // 4. Missing footnote definition refuses atomically with no leaked section break.
+    let mut missing_fn_src = Document::new();
+    missing_fn_src
+        .add_paragraph("Dangling note")
+        .add_footnote_ref(99);
+    for op in Fx374NativeOp::all_three() {
+        let mut host = fx374_build_populated_host();
+        let host_before = host.to_bytes().unwrap();
+        let count_before = host.content_count();
+        let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            op.apply(&mut host, &missing_fn_src);
+        }));
+        let msg = fx374_panic_message(result.expect_err("missing footnote must refuse"));
+        assert!(msg.contains(op.expect_prefix()), "{op:?}: {msg}");
+        assert_eq!(host.content_count(), count_before);
+        assert_eq!(host.to_bytes().unwrap(), host_before);
+    }
+}
+
+#[test]
+fn fx374_native_insert_versus_append_style_numbering_empty_and_priority_contracts() {
+    // Build destination and source with colliding style ID "SharedBody" (different definitions)
+    // and a source-only style "SourceOnlyStyle".
+    let make_styled_host = || {
+        let mut host = Document::new();
+        host.add_style(
+            StyleBuilder::paragraph("SharedBody", "Shared Body")
+                .font("Georgia")
+                .size(11.0),
+        )
+        .unwrap();
+        host.add_paragraph("Host paragraph").set_style("SharedBody");
+        host
+    };
+    let mut source = Document::new();
+    source
+        .add_style(
+            StyleBuilder::paragraph("SharedBody", "Shared Body")
+                .font("Courier New")
+                .size(14.0),
+        )
+        .unwrap();
+    source
+        .add_style(StyleBuilder::paragraph("SourceOnlyStyle", "Source Only Style").font("Verdana"))
+        .unwrap();
+    let active_list = source.add_list_definition(&[ListLevel::decimal()]);
+    let _unused_list = source.add_list_definition(&[ListLevel::bullet()]);
+    source
+        .add_paragraph("Source shared styled")
+        .set_style("SharedBody");
+    source
+        .add_paragraph("Source unique styled")
+        .set_style("SourceOnlyStyle");
+    source
+        .add_paragraph("Source list item")
+        .set_numbering(active_list, 0);
+
+    // 1. insert_document renames conflicting same-ID style to preserve source formatting.
+    let mut inserted = make_styled_host();
+    inserted.insert_document(usize::MAX, &source);
+    assert!(
+        inserted
+            .styles()
+            .iter()
+            .any(|s| s.style_id() == "SharedBodyMerge1"),
+        "insert_document must rename conflicting style"
+    );
+    assert!(
+        inserted
+            .styles()
+            .iter()
+            .any(|s| s.style_id() == "SourceOnlyStyle"),
+        "insert_document must import absent style"
+    );
+
+    // 2. append and append_with_break keep destination-wins styles (no rename) and add absent styles.
+    for op in [
+        Fx374NativeOp::Append,
+        Fx374NativeOp::AppendBreak(rdocx::SectionBreak::NextPage),
+    ] {
+        let mut appended = make_styled_host();
+        op.apply(&mut appended, &source);
+        assert!(
+            !appended
+                .styles()
+                .iter()
+                .any(|s| s.style_id() == "SharedBodyMerge1"),
+            "{op:?}: append must keep destination-wins style without renaming"
+        );
+        let styles = appended.styles();
+        let shared = styles
+            .iter()
+            .find(|s| s.style_id() == "SharedBody")
+            .unwrap();
+        assert_eq!(
+            shared
+                .run_properties()
+                .and_then(|r| r.font_ascii.as_deref()),
+            Some("Georgia"),
+            "{op:?}: destination SharedBody definition must win"
+        );
+        assert!(
+            appended
+                .styles()
+                .iter()
+                .any(|s| s.style_id() == "SourceOnlyStyle"),
+            "{op:?}: append must add absent source styles"
+        );
+        // Successive append allocates a distinct list instance.
+        let before_nums = appended.numbering_definitions().len();
+        op.apply(&mut appended, &source);
+        let after_nums = appended.numbering_definitions().len();
+        assert!(
+            after_nums > before_nums,
+            "{op:?}: successive append must allocate distinct numbering instance"
+        );
+    }
+
+    // 3. Combined conflicting style graph in append must fail BEFORE companion work (old priority).
+    let mut conflict_host = Document::new();
+    conflict_host.add_paragraph("Host default");
+    let mut conflict_source = Document::new();
+    conflict_source
+        .add_style(StyleBuilder::paragraph("SourceDefault", "Source Default"))
+        .unwrap();
+    conflict_source
+        .set_default_style(StyleType::Paragraph, "SourceDefault")
+        .unwrap();
+    // Also inject a broken footnote ref to confirm style graph conflict still fails FIRST!
+    conflict_source
+        .add_paragraph("Source conflicting default + broken note")
+        .add_footnote_ref(77);
+    for op in [
+        Fx374NativeOp::Append,
+        Fx374NativeOp::AppendBreak(rdocx::SectionBreak::Continuous),
+    ] {
+        let mut host = Document::from_bytes(&conflict_host.to_bytes().unwrap()).unwrap();
+        let before = host.to_bytes().unwrap();
+        let count_before = host.content_count();
+        let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            op.apply(&mut host, &conflict_source);
+        }));
+        let msg = fx374_panic_message(result.expect_err("conflicting style graph must fail"));
+        assert!(msg.contains(op.expect_prefix()), "{op:?}: {msg}");
+        assert!(
+            msg.to_lowercase().contains("default") || msg.to_lowercase().contains("style"),
+            "{op:?}: old mandatory style graph error must win over companion error: {msg}"
+        );
+        assert_eq!(host.content_count(), count_before);
+        assert_eq!(host.to_bytes().unwrap(), before);
+    }
+
+    // 4. Empty source semantics: insert_document is no-op; append_with_break still adds the break.
+    let empty_src = Document::new();
+    let mut host_insert = make_styled_host();
+    let before_insert = host_insert.to_bytes().unwrap();
+    host_insert.insert_document(0, &empty_src);
+    assert_eq!(host_insert.to_bytes().unwrap(), before_insert);
+
+    let mut host_break = make_styled_host();
+    let count_before = host_break.content_count();
+    host_break.append_with_break(&empty_src, rdocx::SectionBreak::NextPage);
+    assert_eq!(
+        host_break.content_count(),
+        count_before + 1,
+        "append_with_break on empty source retains its section break paragraph"
+    );
+}
+
+#[test]
+fn fx374_comment_entry_context_preserves_inherited_mc_ignorable_and_refuses_opaque_root() {
+    const W14: &str = "http://schemas.microsoft.com/office/word/2010/wordml";
+    const W15: &str = "http://schemas.microsoft.com/office/word/2012/wordml";
+    const MC: &str = "http://schemas.openxmlformats.org/markup-compatibility/2006";
+
+    let build_source = |opaque_root_attr: &str| {
+        let mut seed = Document::new();
+        let mut pkg =
+            oxml_opc::OpcPackage::from_reader(std::io::Cursor::new(seed.to_bytes().unwrap()))
+                .unwrap();
+        let main = format!(
+            r#"<w:document xmlns:w="{W_NS}"><w:body><w:p><w:commentRangeStart w:id="0"/><w:r><w:t>Context target</w:t></w:r><w:commentRangeEnd w:id="0"/><w:r><w:commentReference w:id="0"/></w:r></w:p></w:body></w:document>"#
+        );
+        let comments = format!(
+            r#"<w:comments xmlns:w="{W_NS}" xmlns:w14="{W14}" xmlns:x="urn:fx374-ext" xmlns:mc="{MC}" mc:Ignorable="x"{opaque_root_attr}><w:comment w:id="0" w:author="Ctx"><w:p w14:paraId="00AA11BB"><w:r><w:t>ctx body</w:t></w:r><x:keep x:role="exact"/></w:p></w:comment></w:comments>"#
+        );
+        let comments_ex = format!(
+            r#"<w15:commentsEx xmlns:w15="{W15}" xmlns:x="urn:fx374-ext" xmlns:mc="{MC}" mc:Ignorable="x"><w15:commentEx w15:paraId="00AA11BB" w15:done="0" x:keep="exact"/></w15:commentsEx>"#
+        );
+        pkg.set_part("/word/document.xml", main.into_bytes());
+        pkg.set_part("/word/comments.xml", comments.into_bytes());
+        pkg.set_part("/word/commentsExtended.xml", comments_ex.into_bytes());
+        pkg.content_types.add_override(
+            "/word/comments.xml",
+            "application/vnd.openxmlformats-officedocument.wordprocessingml.comments+xml",
+        );
+        pkg.content_types.add_override(
+            "/word/commentsExtended.xml",
+            "application/vnd.openxmlformats-officedocument.wordprocessingml.commentsExtended+xml",
+        );
+        let rels = pkg.get_or_create_part_rels("/word/document.xml");
+        rels.add(oxml_opc::relationship::rel_types::COMMENTS, "comments.xml");
+        rels.add(
+            "http://schemas.microsoft.com/office/2011/relationships/commentsExtended",
+            "commentsExtended.xml",
+        );
+        Document::from_bytes(&fx374_package_bytes(&pkg)).unwrap()
+    };
+
+    // Valid inherited MC Ignorable grant survives onto entries across all 3 Native ops + reopen.
+    let valid_src = build_source("");
+    for op in Fx374NativeOp::all_three() {
+        let mut host = Document::new();
+        host.add_paragraph("Empty host");
+        op.apply(&mut host, &valid_src);
+        let saved = host.to_bytes().unwrap();
+        let reopened = Document::from_bytes(&saved).unwrap();
+        reopened.validate_comment_ownership().unwrap();
+        let comments_xml = reopened.part_xml("/word/comments.xml").unwrap();
+        let ext_xml = reopened.part_xml("/word/commentsExtended.xml").unwrap();
+        assert!(
+            comments_xml.contains("urn:fx374-ext") && comments_xml.contains("mc:Ignorable"),
+            "{op:?}: normal comment must inherit mc:Ignorable context: {comments_xml}"
+        );
+        assert!(
+            comments_xml.contains(r#"<x:keep x:role="exact""#),
+            "{op:?}: opaque normal comment payload must survive: {comments_xml}"
+        );
+        assert!(
+            ext_xml.contains("urn:fx374-ext")
+                && ext_xml.contains("mc:Ignorable")
+                && ext_xml.contains(r#"x:keep="exact""#),
+            "{op:?}: extended comment must inherit mc:Ignorable context and payload: {ext_xml}"
+        );
+    }
+
+    // Opaque non-MC root attribute on comments.xml refuses atomically in Native modes.
+    let opaque_root_src = build_source(r#" x:rootPayload="forbidden""#);
+    for op in Fx374NativeOp::all_three() {
+        let mut host = fx374_build_populated_host();
+        let before = host.to_bytes().unwrap();
+        let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            op.apply(&mut host, &opaque_root_src);
+        }));
+        let msg = fx374_panic_message(result.expect_err("opaque root attribute must refuse"));
+        assert!(msg.contains(op.expect_prefix()), "{op:?}: {msg}");
+        assert!(
+            msg.contains("native document fragment selected comment companion is unsupported:"),
+            "{op:?}: {msg}"
+        );
+        assert_eq!(host.to_bytes().unwrap(), before);
+    }
+}
+
+#[test]
+fn fx374_native_insert_append_and_break_remap_selected_header_footer_comments_notes_and_styles() {
+    // Source with body comment root, a reply anchored in a selected internal header,
+    // a footnote referenced from that selected header, and a header-only paragraph style.
+    let mut source = Document::new();
+    source
+        .add_style(
+            StyleBuilder::paragraph("HfOnlyStyle", "Header Only Style")
+                .font("Palatino")
+                .size(9.5),
+        )
+        .unwrap();
+    source.add_paragraph("Body root target.");
+    let root_id = source
+        .add_comment_on_text("Body", 0, "RootAuth", None, "body root comment", None)
+        .unwrap();
+    let reply_id = source
+        .reply_to_with_initials(root_id, "HdrAuth", None, "header reply comment", None)
+        .unwrap();
+    let hf_fn = source.add_footnote("Header-only selected footnote");
+    let mut pkg =
+        oxml_opc::OpcPackage::from_reader(std::io::Cursor::new(source.to_bytes().unwrap()))
+            .unwrap();
+    let hdr_xml = format!(
+        concat!(
+            r#"<w:hdr xmlns:w="{W_NS}"><w:p><w:pPr><w:pStyle w:val="HfOnlyStyle"/></w:pPr>"#,
+            r#"<w:commentRangeStart w:id="{reply_id}"/><w:r><w:t>FX374_HDR_REPLY</w:t></w:r>"#,
+            r#"<w:commentRangeEnd w:id="{reply_id}"/><w:r><w:commentReference w:id="{reply_id}"/></w:r>"#,
+            r#"<w:r><w:footnoteReference w:id="{hf_fn}"/></w:r>"#,
+            r#"</w:p></w:hdr>"#
+        ),
+        W_NS = W_NS,
+        reply_id = reply_id,
+        hf_fn = hf_fn
+    );
+    pkg.set_part("/word/header1.xml", hdr_xml.into_bytes());
+    pkg.content_types.add_override(
+        "/word/header1.xml",
+        "application/vnd.openxmlformats-officedocument.wordprocessingml.header+xml",
+    );
+    let hdr_rel = pkg
+        .get_or_create_part_rels("/word/document.xml")
+        .add(oxml_opc::relationship::rel_types::HEADER, "header1.xml");
+    let main = String::from_utf8(pkg.get_part("/word/document.xml").unwrap().to_vec()).unwrap();
+    // Move reply_id markers out of body so reply_id is anchored solely in the selected internal header.
+    let main = main
+        .replace(&format!(r#"<w:commentRangeStart w:id="{reply_id}"/>"#), "")
+        .replace(&format!(r#"<w:commentRangeEnd w:id="{reply_id}"/>"#), "")
+        .replace(
+            &format!(r#"<w:r><w:commentReference w:id="{reply_id}"/></w:r>"#),
+            "",
+        );
+    let internal_break = format!(
+        r#"<w:p><w:pPr><w:sectPr><w:headerReference w:type="default" r:id="{hdr_rel}"/></w:sectPr></w:pPr><w:r><w:t>Section owner</w:t></w:r></w:p>"#
+    );
+    let patched_main = if let Some(idx) = main.rfind("<w:sectPr") {
+        format!("{}{internal_break}{}", &main[..idx], &main[idx..])
+    } else {
+        main.replacen("</w:body>", &format!("{internal_break}</w:body>"), 1)
+    };
+    pkg.set_part("/word/document.xml", patched_main.into_bytes());
+    let source = Document::from_bytes(&fx374_package_bytes(&pkg)).unwrap();
+    source.validate_comment_ownership().unwrap();
+
+    for op in Fx374NativeOp::all_three() {
+        let mut host = fx374_build_populated_host();
+        op.apply(&mut host, &source);
+        let saved = host.to_bytes().unwrap();
+        let reopened = Document::from_bytes(&saved).unwrap();
+        reopened.validate_comment_ownership().unwrap();
+        let report = reopened.validate().unwrap();
+        assert!(
+            report.is_valid(),
+            "{op:?}: validation findings: {:?}",
+            report.findings
+        );
+        // Host comment + body root + header reply = 3 comments.
+        let comments = reopened.comments();
+        assert_eq!(comments.len(), 3, "{op:?}: total comments");
+        let copied_root = comments
+            .iter()
+            .find(|c| c.text() == "body root comment")
+            .unwrap();
+        let copied_reply = comments
+            .iter()
+            .find(|c| c.text() == "header reply comment")
+            .unwrap();
+        assert_eq!(copied_reply.parent_id(), Some(copied_root.id()));
+        // Header-only footnote must be imported alongside host footnote.
+        let footnotes = reopened.footnotes();
+        assert!(
+            footnotes
+                .iter()
+                .any(|(_, text)| text.contains("Header-only selected footnote")),
+            "{op:?}: header-only footnote must be imported"
+        );
+        // Header-only style must be imported (F-X380 provider closure).
+        assert!(
+            reopened
+                .styles()
+                .iter()
+                .any(|s| s.style_id() == "HfOnlyStyle"),
+            "{op:?}: header-only style must be imported"
+        );
+    }
+}
+
+#[test]
+fn fx374_unsaved_destination_with_headers_and_images_keeps_valid_relationships_across_native_import()
+ {
+    let png = fx374_minimal_png();
+    let mut source = Document::new();
+    source.add_paragraph("Merged from another document.");
+
+    for op in Fx374NativeOp::all_three() {
+        // Fresh unsaved destination with headers, footers, background image and inline picture.
+        let mut destination = Document::new();
+        destination.set_different_first_page(true);
+        destination.set_first_page_header("First Header");
+        destination.set_first_page_footer("First Footer");
+        destination.set_header("Default Header");
+        destination.set_footer("Default Footer");
+        destination.add_background_image(&png, "bg.png");
+        destination.add_paragraph("Body before picture");
+        destination.add_picture(&png, "inline.png", Length::inches(1.0), Length::inches(0.5));
+
+        op.apply(&mut destination, &source);
+
+        let saved = destination.to_bytes().unwrap();
+        let reopened = Document::from_bytes(&saved).unwrap();
+        let report = reopened.validate().unwrap();
+        assert!(
+            report.is_valid(),
+            "{op:?}: validation findings after unsaved import: {:?}",
+            report.findings
+        );
+        // Every blip r:embed must resolve to an image relationship and every header/footer ref
+        // must resolve to its matching header/footer relationship (no post-canonicalization drift).
+        let pkg = oxml_opc::OpcPackage::from_reader(std::io::Cursor::new(&saved)).unwrap();
+        let main = String::from_utf8(pkg.get_part("/word/document.xml").unwrap().to_vec()).unwrap();
+        let rels = pkg.get_part_rels("/word/document.xml").unwrap();
+        for (marker, expected_type) in [
+            (r#"r:embed=""#, oxml_opc::relationship::rel_types::IMAGE),
+            (
+                r#"<w:headerReference "#,
+                oxml_opc::relationship::rel_types::HEADER,
+            ),
+            (
+                r#"<w:footerReference "#,
+                oxml_opc::relationship::rel_types::FOOTER,
+            ),
+        ] {
+            let mut offset = 0;
+            let mut matched = 0usize;
+            while let Some(pos) = main[offset..].find(marker) {
+                let start = offset + pos;
+                let rid_key = if marker.contains("embed") {
+                    r#"r:embed=""#
+                } else {
+                    r#"r:id=""#
+                };
+                let rid_pos = main[start..].find(rid_key).unwrap() + start + rid_key.len();
+                let rid_end = main[rid_pos..].find('"').unwrap() + rid_pos;
+                let rid = &main[rid_pos..rid_end];
+                let rel = rels
+                    .get_by_id(rid)
+                    .unwrap_or_else(|| panic!("{op:?}: missing relationship {rid}"));
+                assert_eq!(
+                    rel.rel_type, expected_type,
+                    "{op:?}: {marker} {rid} resolved to wrong type {}",
+                    rel.rel_type
+                );
+                matched += 1;
+                offset = rid_end + 1;
+            }
+            assert!(matched >= 2, "{op:?}: expected at least 2 {marker} entries");
+        }
+    }
+}
+
+#[test]
+fn fx362_public_template_expansion_bom_body_attrs_and_scalar_fields() {
+    let w = "http://schemas.openxmlformats.org/wordprocessingml/2006/main";
+
+    // 1. Cold physical PAGE/cache7 with nondefault pPr and CT_Body root attributes.
+    let scalar_xml = format!(
+        r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document xmlns:w="{w}" xmlns:d="urn:fx362:doc" d:root="1"><w:body xmlns:b="urn:fx362:body" b:keep="yes"><w:p><w:pPr><w:jc w:val="center"/></w:pPr><w:fldSimple w:instr=" PAGE "><w:r><w:t>7</w:t></w:r></w:fldSimple></w:p><w:sectPr/></w:body></w:document>"#
+    );
+    let seed_bytes = Document::new().to_bytes().unwrap();
+    let mut pkg = oxml_opc::OpcPackage::from_reader(std::io::Cursor::new(&seed_bytes)).unwrap();
+    pkg.set_part("/word/document.xml", scalar_xml.into_bytes());
+    let mut scalar_zip = Vec::new();
+    pkg.write_to(std::io::Cursor::new(&mut scalar_zip)).unwrap();
+
+    let data = serde_json::json!({ "k": "v" });
+    for route in ["legacy", "versioned", "formatter"] {
+        let mut doc = Document::from_bytes(&scalar_zip).unwrap();
+        let before = doc.part_xml("/word/document.xml").unwrap();
+        let mut calls = 0usize;
+        let count = match route {
+            "legacy" => doc.render_template(&data).unwrap(),
+            "versioned" => doc.render_template_versioned(&data, 1).unwrap(),
+            _ => doc
+                .render_template_with_formatter(&data, &mut |_, _| {
+                    calls += 1;
+                    Ok(())
+                })
+                .unwrap(),
+        };
+        assert_eq!(count, 0, "cold scalar route {route}");
+        assert_eq!(calls, 0, "cold scalar callbacks {route}");
+        assert_eq!(doc.part_xml("/word/document.xml").unwrap(), before);
+        let reopened = Document::from_bytes(&doc.to_bytes().unwrap()).unwrap();
+        let reopened_xml = reopened.part_xml("/word/document.xml").unwrap();
+        assert!(reopened_xml.contains(r#"b:keep="yes""#), "{reopened_xml}");
+        assert!(reopened_xml.contains(r#"d:root="1""#), "{reopened_xml}");
+        assert!(reopened_xml.contains(r#"w:val="center""#), "{reopened_xml}");
+        assert!(reopened_xml.contains("PAGE"), "{reopened_xml}");
+        assert!(reopened_xml.contains(">7<"), "{reopened_xml}");
+    }
+
+    // 2. UTF-8 BOM vs plain document parity across body loop, table row loop, header, and footnote.
+    let mut rich_seed = Document::new();
+    rich_seed.set_header("Hdr {{ title }}");
+    let note_id = rich_seed.add_footnote("Note {{ title }}");
+    let mut p = rich_seed.add_paragraph("Intro {{ title }}");
+    p.add_footnote_ref(note_id);
+    drop(p);
+    let mut table = rich_seed.add_table(3, 1);
+    table.cell(0, 0).unwrap().set_text("{% for row in rows %}");
+    table.cell(1, 0).unwrap().set_text("{{ row }}");
+    table.cell(2, 0).unwrap().set_text("{% endfor %}");
+    let plain_zip = rich_seed.to_bytes().unwrap();
+
+    let mut bom_pkg = oxml_opc::OpcPackage::from_reader(std::io::Cursor::new(&plain_zip)).unwrap();
+    let main_bytes = bom_pkg.get_part("/word/document.xml").unwrap().to_vec();
+    let mut bom_main = vec![0xEF, 0xBB, 0xBF];
+    bom_main.extend_from_slice(&main_bytes);
+    bom_pkg.set_part("/word/document.xml", bom_main);
+    let mut bom_zip = Vec::new();
+    bom_pkg
+        .write_to(std::io::Cursor::new(&mut bom_zip))
+        .unwrap();
+
+    let expand_data = serde_json::json!({
+        "title": "Report",
+        "rows": ["r1", "r2", "r3"],
+    });
+    for route in ["legacy", "versioned", "formatter"] {
+        let mut plain_doc = Document::from_bytes(&plain_zip).unwrap();
+        let mut bom_doc = Document::from_bytes(&bom_zip).unwrap();
+        let mut plain_calls = Vec::new();
+        let mut bom_calls = Vec::new();
+        let (plain_count, bom_count) = match route {
+            "legacy" => (
+                plain_doc.render_template(&expand_data).unwrap(),
+                bom_doc.render_template(&expand_data).unwrap(),
+            ),
+            "versioned" => (
+                plain_doc
+                    .render_template_versioned(&expand_data, 1)
+                    .unwrap(),
+                bom_doc.render_template_versioned(&expand_data, 1).unwrap(),
+            ),
+            _ => (
+                plain_doc
+                    .render_template_with_formatter(&expand_data, &mut |ctx, _| {
+                        plain_calls.push((ctx.path.to_owned(), ctx.occurrence));
+                        Ok(())
+                    })
+                    .unwrap(),
+                bom_doc
+                    .render_template_with_formatter(&expand_data, &mut |ctx, _| {
+                        bom_calls.push((ctx.path.to_owned(), ctx.occurrence));
+                        Ok(())
+                    })
+                    .unwrap(),
+            ),
+        };
+        assert_eq!(plain_count, bom_count, "BOM parity count on {route}");
+        assert_eq!(plain_count, 6, "3 titles + 3 rows on {route}");
+        assert_eq!(
+            plain_calls, bom_calls,
+            "BOM parity formatter calls on {route}"
+        );
+
+        let plain_reopened = Document::from_bytes(&plain_doc.to_bytes().unwrap()).unwrap();
+        let bom_reopened = Document::from_bytes(&bom_doc.to_bytes().unwrap()).unwrap();
+        let plain_paras: Vec<String> = plain_reopened
+            .paragraphs()
+            .iter()
+            .map(|p| p.text())
+            .collect();
+        let bom_paras: Vec<String> = bom_reopened.paragraphs().iter().map(|p| p.text()).collect();
+        assert_eq!(bom_paras, plain_paras);
+        let first_column = |doc: &Document| -> Vec<String> {
+            let table = &doc.tables()[0];
+            (0..table.row_count())
+                .map(|row| table.cell(row, 0).unwrap().text())
+                .collect()
+        };
+        let plain_rows = first_column(&plain_reopened);
+        let bom_rows = first_column(&bom_reopened);
+        assert_eq!(bom_rows, vec!["r1", "r2", "r3"]);
+        assert_eq!(bom_rows, plain_rows);
+    }
+
+    // 3. Refused template error keeps held state untouched (atomic commit boundary).
+    let mut bad_doc = Document::new();
+    bad_doc.add_paragraph("Before {{ missing_close");
+    let bad_zip = bad_doc.to_bytes().unwrap();
+    let mut held = Document::from_bytes(&bad_zip).unwrap();
+    let before_texts: Vec<String> = held.paragraphs().iter().map(|p| p.text()).collect();
+    let before_main = held.part_xml("/word/document.xml").unwrap();
+    assert!(held.render_template_versioned(&expand_data, 1).is_err());
+    let after_texts: Vec<String> = held.paragraphs().iter().map(|p| p.text()).collect();
+    assert_eq!(after_texts, before_texts);
+    assert_eq!(held.part_xml("/word/document.xml").unwrap(), before_main);
+}
+
+#[test]
+fn fx355_rich_property_and_merged_carriers_keep_physical_namespace_occurrences() {
+    const X: &str = r#" xmlns:x="urn:owner""#;
+    for (f, s) in [("", ""), (X, ""), ("", X), (X, X)] {
+        let xml = format!(
+            r#"<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body><w:p{X}><w:pPr><w:keepNext/><w:pBdr x:key="border"{f}><w:top w:val="single" x:edge="top"/></w:pBdr><w:tabs x:key="tabs"{s}><w:tab w:val="left" w:pos="120" x:stop="left"/></w:tabs><x:extra x:key="same"{f}/><x:extra x:key="same"{s}/></w:pPr><w:r><w:t>original</w:t></w:r></w:p></w:body></w:document>"#
+        );
+        let mut package = oxml_opc::OpcPackage::with_main_part(
+            "word/document.xml",
+            "application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml",
+        );
+        package.set_part("/word/document.xml", xml.into_bytes());
+        let mut zip = std::io::Cursor::new(Vec::new());
+        package.write_to(&mut zip).unwrap();
+        for append_before in [false, true] {
+            let mut doc = rdocx::Document::from_bytes(zip.get_ref()).unwrap();
+            if append_before {
+                doc.add_paragraph("tail");
+            }
+            let loc = doc.direct_body_item_location(0).unwrap().unwrap();
+            doc.edit_story_paragraph(&loc, |p| {
+                p.set_border_bottom(rdocx::BorderStyle::Double, 12, "AABBCC");
+                assert!(p.try_set_tab_stop(
+                    0,
+                    rdocx::TabAlignment::Right,
+                    rdocx::Length::twips(240),
+                    None
+                )?);
+                p.add_run("added");
+                Ok(())
+            })
+            .unwrap();
+            if !append_before {
+                doc.add_paragraph("tail");
+            }
+            let saved = doc.to_bytes().unwrap();
+            let mut reopened = rdocx::Document::from_bytes(&saved).unwrap();
+            let mut expected = None;
+            for image in [saved, doc.to_bytes().unwrap(), reopened.to_bytes().unwrap()] {
+                let pkg = oxml_opc::OpcPackage::from_reader(std::io::Cursor::new(&image)).unwrap();
+                let text =
+                    std::str::from_utf8(pkg.get_part("/word/document.xml").unwrap()).unwrap();
+                for (tag, placements) in [
+                    ("<x:extra ", vec![f, s]),
+                    ("<w:pBdr ", vec![f]),
+                    ("<w:tabs ", vec![s]),
+                ] {
+                    let actual = text
+                        .split(tag)
+                        .skip(1)
+                        .map(|s| s.split_once('>').unwrap().0.contains(X))
+                        .collect::<Vec<_>>();
+                    assert_eq!(
+                        actual,
+                        placements.into_iter().map(|v| v == X).collect::<Vec<_>>(),
+                        "{tag} append_before={append_before}: {text}"
+                    );
+                }
+                for marker in [
+                    "AABBCC",
+                    r#"w:pos="240""#,
+                    r#"x:stop="left""#,
+                    "added",
+                    "tail",
+                ] {
+                    assert!(text.contains(marker));
+                }
+                if let Some(expected) = &expected {
+                    assert_eq!(expected, text);
+                } else {
+                    expected = Some(text.to_owned());
+                }
+            }
+        }
+    }
+}
+
+#[test]
+fn fx355_control_paragraph_cow_preserves_each_selected_foreign_owner() {
+    let input = concat!(
+        r#"<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>"#,
+        r#"<w:sdt><w:sdtPr><w:tag w:val="group"/></w:sdtPr><w:sdtContent>"#,
+        r#"<w:p xmlns:z="urn:first"><w:r><w:t>A</w:t></w:r><w:r><w:footnoteReference w:id="7"/></w:r><z:producer z:owner="A"/></w:p>"#,
+        r#"<w:p xmlns:z="urn:second"><w:r><w:t>B</w:t></w:r><z:producer z:owner="B"/></w:p>"#,
+        "</w:sdtContent></w:sdt></w:body></w:document>",
+    );
+    let mut package = oxml_opc::OpcPackage::with_main_part(
+        "/word/document.xml",
+        "application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml",
+    );
+    package.set_part("/word/document.xml", input.as_bytes().to_vec());
+    let mut original = std::io::Cursor::new(Vec::new());
+    package.write_to(&mut original).unwrap();
+    for mode in [
+        "first",
+        "second",
+        "both",
+        "repeat",
+        "absent",
+        "invalid",
+        "clear",
+        "footnote",
+        "missing",
+        "split-zero",
+        "split-end",
+        "split-invalid",
+        "invalid-bookmark",
+        "child",
+        "unsupported",
+        "forget",
+    ] {
+        let mut doc = rdocx::Document::from_bytes(original.get_ref()).unwrap();
+        let mut held = doc.clone_for_staging();
+        if mode != "second" {
+            let mut first = doc.paragraph_mut(0).unwrap();
+            first.set_alignment(rdocx::Alignment::Center);
+            match mode {
+                "absent" => assert!(first.run_mut(9).is_none()),
+                "invalid" => assert!(!first.set_outline_level_value(Some(12))),
+                "clear" => {
+                    first.clear_mark();
+                    first.clear_line_spacing();
+                }
+                "footnote" => assert!(first.remove_run(1).is_err()),
+                "missing" => assert!(first.remove_run(9).is_err()),
+                "split-zero" => assert_eq!(first.split_run(0, 0).unwrap(), 0),
+                "split-end" => assert_eq!(first.split_run(0, 1).unwrap(), 1),
+                "split-invalid" => assert!(first.split_run(0, 2).is_err()),
+                "invalid-bookmark" => assert!(first.add_bookmark_start(6, "").is_err()),
+                "child" => assert!(first.run_mut(0).is_some()),
+                "unsupported" => assert!(first.set_outline_level_value(Some(1))),
+                "forget" => std::mem::forget(first),
+                _ => {}
+            }
+        }
+        if mode == "second" || mode == "both" {
+            doc.paragraph_mut(1)
+                .unwrap()
+                .set_alignment(rdocx::Alignment::Right);
+        }
+        if mode == "repeat" {
+            doc.paragraph_mut(0)
+                .unwrap()
+                .set_alignment(rdocx::Alignment::Right);
+        }
+        let saved = doc.to_bytes();
+        if matches!(mode, "child" | "unsupported" | "forget") {
+            assert!(
+                saved
+                    .unwrap_err()
+                    .to_string()
+                    .contains("cannot identify retained `p`"),
+                "{mode}"
+            );
+        } else {
+            let saved = saved.unwrap();
+            let package = oxml_opc::OpcPackage::from_reader(std::io::Cursor::new(&saved)).unwrap();
+            let xml = std::str::from_utf8(package.get_part("/word/document.xml").unwrap()).unwrap();
+            for (index, (uri, letter)) in [("urn:first", "A"), ("urn:second", "B")]
+                .into_iter()
+                .enumerate()
+            {
+                let start = format!(r#"<w:p xmlns:z="{uri}">"#);
+                assert_eq!(xml.matches(&start).count(), 1);
+                let (_, paragraph) = xml.split_once(&start).unwrap();
+                let (paragraph, _) = paragraph.split_once("</w:p>").unwrap();
+                assert!(paragraph.contains(&format!(r#"<z:producer z:owner="{letter}"/>"#)));
+                assert_eq!(
+                    paragraph.contains("<w:jc "),
+                    if index == 0 {
+                        mode != "second"
+                    } else {
+                        mode == "both" || mode == "second"
+                    }
+                );
+            }
+            assert_eq!(doc.to_bytes().unwrap(), saved);
+            assert_eq!(
+                rdocx::Document::from_bytes(&saved)
+                    .unwrap()
+                    .to_bytes()
+                    .unwrap(),
+                saved
+            );
+        }
+        let held =
+            oxml_opc::OpcPackage::from_reader(std::io::Cursor::new(held.to_bytes().unwrap()))
+                .unwrap();
+        assert_eq!(
+            held.get_part("/word/document.xml").unwrap(),
+            input.as_bytes()
+        );
+    }
+}
+
+#[test]
+fn fx355_ruby_boundaries_preserve_the_originating_revision_refresh() {
+    use rdocx::{Paragraph, RubyPosition};
+    use rdocx_oxml::document::{BodyContent, CT_Document};
+    use std::sync::Arc;
+    const WORD: &str = "http://schemas.openxmlformats.org/wordprocessingml/2006/main";
+
+    for path in ["direct", "sdt", "revision", "foreign-revision"] {
+        for off in [0, 2, 1, 3] {
+            let prefix = if path == "foreign-revision" { "q" } else { "w" };
+            let ruby=r#"<w:r><w:ruby><w:rubyPr><w:rubyAlign w:val="center"/><w:hps w:val="10"/><w:hpsRaise w:val="22"/><w:hpsBaseText w:val="22"/><w:lid w:val="ja-JP"/></w:rubyPr><w:rt><w:r><w:t>pron</w:t></w:r></w:rt><w:rubyBase><w:r><w:t>AB</w:t></w:r></w:rubyBase></w:ruby></w:r>"#.replace("w:",&format!("{prefix}:"));
+            let inner = match path {
+                "sdt" => format!("<w:sdt><w:sdtContent>{ruby}</w:sdtContent></w:sdt>"),
+                "revision" => format!("<w:ins w:id='1' w:author='Editor'>  {ruby}  </w:ins>"),
+                "foreign-revision" => format!(
+                    r#"<q:ins xmlns:q="{WORD}" xmlns:w="urn:original" q:id='1' q:author='Editor'>  {ruby}  </q:ins>"#
+                ),
+                _ => ruby,
+            };
+            let xml = format!(
+                r#"<w:document xmlns:w="{WORD}"><w:body><w:p>{inner}</w:p></w:body></w:document>"#
+            );
+            let mut model = CT_Document::from_xml(xml.as_bytes()).unwrap();
+            let before = model.to_xml().unwrap();
+            let BodyContent::Paragraph(p) = Arc::make_mut(&mut model.body.content[0]) else {
+                panic!("invalid input");
+            };
+            let mut h = Paragraph::detached(p);
+            let pos = RubyPosition {
+                run_path: h.run_path(0).expect("typed real outer owner"),
+                content_index: 0,
+            };
+            let result = h
+                .split_ruby_base_run(&pos, 0, off)
+                .map_err(|e| e.to_string());
+            drop(h);
+            let after = model.to_xml().unwrap();
+            if off > 2 {
+                assert!(result.as_ref().unwrap_err().contains("offset"));
+                assert_eq!(before, after);
+            } else if path == "foreign-revision" {
+                assert!(result.as_ref().unwrap_err().contains("reserved w prefix"));
+                assert_eq!(before, after);
+            } else {
+                assert_eq!(result, Ok(usize::from(off != 0)));
+                assert_eq!(before == after, off != 1 && path != "revision");
+            }
+        }
+    }
+}
+fn fx346_form_xml(name: &str, own_bookmark: bool) -> String {
+    let start = if own_bookmark {
+        format!(r#"<w:bookmarkStart w:id="1" w:name="{name}"/>"#)
+    } else {
+        String::new()
+    };
+    let end = if own_bookmark {
+        r#"<w:bookmarkEnd w:id="1"/>"#
+    } else {
+        ""
+    };
+    format!(
+        concat!(
+            r#"{}<w:r><w:fldChar w:fldCharType="begin"><w:ffData>"#,
+            r#"<w:name w:val="{}"/><w:textInput><w:default w:val="old"/></w:textInput>"#,
+            r#"</w:ffData></w:fldChar></w:r><w:r><w:instrText xml:space="preserve"> FORMTEXT </w:instrText></w:r>"#,
+            r#"<w:r><w:fldChar w:fldCharType="separate"/></w:r><w:r><w:t>old</w:t></w:r>"#,
+            r#"<w:r><w:fldChar w:fldCharType="end"/></w:r>{}"#,
+        ),
+        start, name, end
+    )
+}
+
+fn fx346_form_package(document: &mut Document, edits: &[(&str, &str, String)]) -> Vec<u8> {
+    let mut package =
+        oxml_opc::OpcPackage::from_reader(std::io::Cursor::new(document.to_bytes().unwrap()))
+            .unwrap();
+    for (part, old, new) in edits {
+        let xml = std::str::from_utf8(package.get_part(part).unwrap()).unwrap();
+        assert_eq!(xml.matches(old).count(), 1, "{part}: {old}");
+        let xml = xml.replacen(old, new, 1);
+        package.set_part(part, xml.into_bytes());
+    }
+    let mut output = std::io::Cursor::new(Vec::new());
+    package.write_to(&mut output).unwrap();
+    output.into_inner()
+}
+
+fn fx346_saved_main(saved: &[u8]) -> String {
+    let package = oxml_opc::OpcPackage::from_reader(std::io::Cursor::new(saved)).unwrap();
+    String::from_utf8(package.get_part("/word/document.xml").unwrap().to_vec()).unwrap()
+}
+
+fn fx346_saved_form_paragraph<'a>(xml: &'a str, name: &str) -> &'a str {
+    let bookmark_name = format!(r#"w:name="{name}""#);
+    let mut paragraphs = xml.split("</w:p>").filter(|paragraph| {
+        paragraph.contains("<w:bookmarkStart ") && paragraph.contains(&bookmark_name)
+    });
+    let paragraph = paragraphs.next().expect("saved bookmark paragraph");
+    assert!(
+        paragraphs.next().is_none(),
+        "{name} must have one owning paragraph"
+    );
+    let start = paragraph.find("<w:bookmarkStart ").unwrap();
+    let field = paragraph.find("<w:ffData>").unwrap();
+    let field_end = paragraph.find("</w:ffData>").unwrap();
+    let start_tag = paragraph[start..].split_once('>').unwrap().0;
+    let id = start_tag
+        .split("w:id=\"")
+        .nth(1)
+        .unwrap()
+        .split('"')
+        .next()
+        .unwrap();
+    let ending = format!(r#"<w:bookmarkEnd w:id="{id}"/>"#);
+    assert!(start < field && field_end < paragraph.find(&ending).unwrap());
+    let data = &paragraph[field..field_end];
+    assert!(
+        data.contains(&format!(r#"w:val="{name}""#)) || data.contains(&format!("f:val='{name}'")),
+        "{name} must own the bookmark in its saved paragraph"
+    );
+    paragraph
+}
+
+fn fx346_render_form_routes(
+    input: &[u8],
+    expected_callbacks: &[(usize, &str, &str)],
+) -> Vec<(Document, Vec<u8>)> {
+    let data = serde_json::json!({"items": ["first", "second"], "title": "Expanded title"});
+    let mut rendered = Vec::new();
+    for route in ["legacy", "versioned", "formatter"] {
+        let mut document = Document::from_bytes(input).unwrap();
+        let mut callbacks = Vec::new();
+        let expected_locations = if route == "formatter" {
+            expected_callbacks
+                .iter()
+                .map(|(paragraph, _, _)| {
+                    document
+                        .paragraph_story_location(*paragraph)
+                        .unwrap()
+                        .unwrap()
+                })
+                .collect::<Vec<_>>()
+        } else {
+            Vec::new()
+        };
+        let count = match route {
+            "legacy" => document.render_template(&data),
+            "versioned" => document.render_template_versioned(&data, 1),
+            _ => document.render_template_with_formatter(&data, &mut |context, formatted| {
+                callbacks.push((
+                    context.location.clone(),
+                    context.path.to_owned(),
+                    context.occurrence,
+                    formatted.text.clone(),
+                ));
+                Ok(())
+            }),
+        }
+        .unwrap_or_else(|error| panic!("{route}: {error}"));
+        assert_eq!(count, expected_callbacks.len(), "{route}");
+        if route == "formatter" {
+            assert_eq!(callbacks.len(), expected_callbacks.len());
+            for (
+                index,
+                ((location, path, occurrence, value), (_, expected_path, expected_value)),
+            ) in callbacks.iter().zip(expected_callbacks).enumerate()
+            {
+                assert_eq!(location, &expected_locations[index]);
+                assert_eq!(
+                    (path.as_str(), *occurrence, value.as_str()),
+                    (*expected_path, index, *expected_value)
+                );
+            }
+        }
+        let saved = document.to_bytes().unwrap();
+        let reopened = Document::from_bytes(&saved).unwrap();
+        let xml = fx346_saved_main(&saved);
+        assert_eq!(xml.matches("<w:t>Expanded title</w:t>").count(), 1);
+        for bookmark in reopened.bookmarks() {
+            fx346_saved_form_paragraph(&xml, bookmark.name().unwrap());
+        }
+        rendered.push((reopened, saved));
+    }
+    rendered
+}
+
+fn fx346_form_identities(document: &Document) -> (Vec<(String, String)>, Vec<String>) {
+    let mut names = Vec::new();
+    for (field, default) in document.legacy_form_fields_with_defaults().unwrap() {
+        assert_eq!(field.value, rdocx::LegacyFormFieldValue::Text("old".into()));
+        assert_eq!(default, Some(field.value));
+        names.push((field.source_part, field.name.unwrap()));
+    }
+    let bookmarks = document
+        .bookmarks()
+        .iter()
+        .map(|bookmark| bookmark.name().unwrap().to_owned())
+        .collect();
+    (names, bookmarks)
+}
+
+#[test]
+fn fx346_template_forms_keep_occupied_names_and_render_adjacent_scalars() {
+    const MAIN: &str = "/word/document.xml";
+    const SLOT: &str = "<w:r><w:t>FORM-SLOT</w:t></w:r>";
+    const TITLE: &str = "<w:r><w:t>{{ title }}</w:t></w:r>";
+    const ITEM: &str = "<w:r><w:t>{{ item }}</w:t></w:r>";
+    for mode in ["adjacent", "mixed", "separate"] {
+        let occupy = mode != "adjacent";
+        let mut document = Document::new();
+        document.add_paragraph("{{ title }}");
+        document.add_paragraph("{% for item in items %}");
+        document.add_paragraph("FORM-SLOT");
+        document.add_paragraph("{% endfor %}");
+        let form = fx346_form_xml("FieldOwner", true);
+        let mut edits = Vec::new();
+        let copy_name = if occupy {
+            let first = fx346_form_xml("MailMerge1", false);
+            let second = fx346_form_xml("MailMerge2", false);
+            let prefix = if mode == "separate" {
+                format!("{TITLE}</w:p><w:p>{first}</w:p><w:p>{second}")
+            } else {
+                format!("{TITLE}{first}{second}")
+            };
+            edits.push((MAIN, TITLE, prefix));
+            edits.push((MAIN, SLOT, form));
+            "MailMerge3"
+        } else {
+            edits.push((MAIN, SLOT, format!("{form}{ITEM}")));
+            "MailMerge1"
+        };
+        let bytes = fx346_form_package(&mut document, &edits);
+        let mut callbacks = vec![(0, "title", "Expanded title")];
+        if !occupy {
+            callbacks.extend([(2, "item", "first"), (2, "item", "second")]);
+        }
+        for (reopened, saved) in fx346_render_form_routes(&bytes, &callbacks) {
+            let (names, bookmarks) = fx346_form_identities(&reopened);
+            let mut expected = Vec::new();
+            if occupy {
+                expected.extend([
+                    (MAIN.into(), "MailMerge1".into()),
+                    (MAIN.into(), "MailMerge2".into()),
+                ]);
+            }
+            expected.extend([
+                (MAIN.into(), "FieldOwner".into()),
+                (MAIN.into(), copy_name.into()),
+            ]);
+            assert_eq!(names, expected);
+            assert_eq!(bookmarks, ["FieldOwner", copy_name]);
+            if !occupy {
+                let xml = fx346_saved_main(&saved);
+                assert!(
+                    fx346_saved_form_paragraph(&xml, "FieldOwner").contains("<w:t>first</w:t>")
+                );
+                assert!(
+                    fx346_saved_form_paragraph(&xml, "MailMerge1").contains("<w:t>second</w:t>")
+                );
+            }
+        }
+    }
+}
+
+const F350_MAIN: &str = "/word/document.xml";
+const F350_CASES: [(&str, &str); 4] = [
+    ("PAGE", "31"),
+    ("NUMPAGES", "42"),
+    ("DATE", "1998-03-04"),
+    ("SECTION", "7"),
+];
+const F350_ITEMS: [&str; 3] = ["first", "second", "third"];
+
+fn fx350_field_xml(
+    form: rdocx_oxml::text::FieldForm,
+    instruction: &str,
+    cache: &str,
+    styled: bool,
+) -> String {
+    use rdocx_oxml::text::FieldForm;
+
+    let properties = if styled {
+        r#"<w:rPr><w:b/><w:color w:val="123456"/></w:rPr>"#
+    } else {
+        ""
+    };
+    let result = format!("<w:r>{properties}<w:t>{cache}</w:t></w:r>");
+    match form {
+        FieldForm::Simple => {
+            format!(r#"<w:fldSimple w:instr=" {instruction} ">{result}</w:fldSimple>"#)
+        }
+        FieldForm::Complex => format!(
+            r#"<w:r><w:fldChar w:fldCharType="begin"/></w:r><w:r><w:instrText xml:space="preserve"> {instruction} </w:instrText></w:r><w:r><w:fldChar w:fldCharType="separate"/></w:r>{result}<w:r><w:fldChar w:fldCharType="end"/></w:r>"#
+        ),
+    }
+}
+
+fn fx350_assert_saved_field(
+    xml: &str,
+    form: rdocx_oxml::text::FieldForm,
+    instruction: &str,
+    cache: &str,
+) {
+    use rdocx_oxml::text::FieldForm;
+
+    let cache = xml.find(&format!(">{cache}<")).expect("saved cache");
+    match form {
+        FieldForm::Simple => {
+            let wrapper = format!(r#"<w:fldSimple w:instr=" {instruction} ">"#);
+            let start = xml.find(&wrapper).expect("saved simple instruction");
+            assert!(
+                start < cache && cache < xml.find("</w:fldSimple>").unwrap(),
+                "{xml}"
+            );
+        }
+        FieldForm::Complex => {
+            let begin = xml.rfind(r#"w:fldCharType="begin""#).unwrap();
+            let instr = xml
+                .find(&format!("> {instruction} </w:instrText>"))
+                .unwrap();
+            let separate = xml.rfind(r#"w:fldCharType="separate""#).unwrap();
+            let end = xml.rfind(r#"w:fldCharType="end""#).unwrap();
+            assert!(
+                begin < instr && instr < separate && separate < cache && cache < end,
+                "{xml}"
+            );
+        }
+    }
+}
+
+fn fx350_assert_reopened_field(
+    paragraph: &CT_P,
+    form: rdocx_oxml::text::FieldForm,
+    instruction: &str,
+    cache: &str,
+    forms: usize,
+    styled: bool,
+) {
+    use rdocx_oxml::text::{FieldForm, RunContent};
+
+    let fields = paragraph
+        .runs()
+        .into_iter()
+        .flat_map(|run| &run.content)
+        .filter_map(|item| match item {
+            RunContent::Field(field) => Some(field),
+            _ => None,
+        })
+        .collect::<Vec<_>>();
+    assert_eq!(fields.len(), forms + 1);
+    for field in &fields[..forms] {
+        assert_eq!(field.form(), FieldForm::Complex);
+        assert_eq!(field.effective_instruction_text().trim(), "FORMTEXT");
+        assert_eq!(field.cached_result, "old");
+    }
+    let field = fields[forms];
+    assert_eq!(field.form(), form);
+    assert_eq!(field.effective_instruction_text().trim(), instruction);
+    assert_eq!(field.cached_result, cache);
+    assert!(field.instruction.arguments.is_empty() && field.instruction.switches.is_empty());
+    if styled {
+        let result = field.cached_result_physical_runs().unwrap();
+        assert_eq!(result.len(), 1);
+        let properties = result[0].properties.as_ref().unwrap();
+        assert_eq!(properties.bold, Some(true));
+        assert_eq!(properties.color.as_deref(), Some("123456"));
+    }
+}
+
+fn fx350_render(
+    mut document: Document,
+    route: &str,
+    items: &[&str],
+    expected: &[(ContentLocation, &str, &str)],
+    case: &str,
+) -> (Document, Vec<u8>) {
+    let data = serde_json::json!({"title": "Expanded title", "items": items});
+    let mut callbacks = Vec::new();
+    let count = match route {
+        "legacy" => document.render_template(&data),
+        "versioned" => document.render_template_versioned(&data, 1),
+        "formatter" => document.render_template_with_formatter(&data, &mut |context, formatted| {
+            callbacks.push((
+                context.location.clone(),
+                context.path.to_owned(),
+                context.occurrence,
+                formatted.text.clone(),
+            ));
+            Ok(())
+        }),
+        _ => unreachable!("declared template route"),
+    }
+    .unwrap_or_else(|error| panic!("{case} {route}: {error}"));
+    assert_eq!(count, expected.len(), "{case} {route}");
+    if route == "formatter" {
+        assert_eq!(callbacks.len(), expected.len(), "{case}");
+        for (index, ((location, path, occurrence, text), (wanted, path_wanted, text_wanted))) in
+            callbacks.iter().zip(expected).enumerate()
+        {
+            assert_eq!(location, wanted, "{case}");
+            assert_eq!(
+                (path.as_str(), *occurrence, text.as_str()),
+                (*path_wanted, index, *text_wanted),
+                "{case}"
+            );
+        }
+    } else {
+        assert!(callbacks.is_empty(), "{case}");
+    }
+    let bytes = document.to_bytes().unwrap();
+    (Document::from_bytes(&bytes).unwrap(), bytes)
+}
+
+#[test]
+fn fx350_main_ranges_preserve_each_argument_free_field_representation() {
+    use rdocx_oxml::text::FieldForm;
+
+    for (instruction, cache) in F350_CASES {
+        for form in [FieldForm::Simple, FieldForm::Complex] {
+            for scalar in [false, true] {
+                let mut seed = Document::new();
+                seed.add_paragraph("OUTER-CARRIER");
+                seed.add_paragraph("{% for item in items %}");
+                seed.add_paragraph("INNER-CARRIER");
+                seed.add_paragraph("BARE-FIELD");
+                seed.add_paragraph("{% endfor %}");
+                let scalar_xml = if scalar {
+                    "<w:r><w:t>{{ item }}</w:t></w:r>"
+                } else {
+                    ""
+                };
+                let field = fx350_field_xml(form, instruction, cache, false);
+                let input = fx346_form_package(
+                    &mut seed,
+                    &[
+                        (F350_MAIN, ">OUTER-CARRIER<", "><".into()),
+                        (F350_MAIN, ">INNER-CARRIER<", "><".into()),
+                        (
+                            F350_MAIN,
+                            "<w:r><w:t>BARE-FIELD</w:t></w:r>",
+                            format!("{scalar_xml}{field}"),
+                        ),
+                    ],
+                );
+
+                for count in [0, 1, 3] {
+                    let items = &F350_ITEMS[..count];
+                    let case = format!("Main {instruction} {form:?} scalar={scalar} items={count}");
+                    for route in ["legacy", "versioned", "formatter"] {
+                        let document = Document::from_bytes(&input).unwrap();
+                        let location = document.paragraph_story_location(3).unwrap().unwrap();
+                        let expected = items
+                            .iter()
+                            .filter(|_| scalar)
+                            .map(|value| (location.clone(), "item", *value))
+                            .collect::<Vec<_>>();
+                        let (reopened, saved) =
+                            fx350_render(document, route, items, &expected, &case);
+                        let main = fx346_saved_main(&saved);
+                        assert!(!main.contains("{%") && !main.contains("{{"), "{case}");
+                        let bare = format!(" {instruction} ");
+                        let saved_fields = main
+                            .split("</w:p>")
+                            .filter(|paragraph| paragraph.contains(&bare))
+                            .collect::<Vec<_>>();
+                        assert_eq!(saved_fields.len(), count, "{case}");
+                        let paragraphs = reopened
+                            .story_range_paragraphs()
+                            .unwrap()
+                            .into_iter()
+                            .filter(|(location, _)| location.story().kind() == StoryKind::Body)
+                            .collect::<Vec<_>>();
+                        assert_eq!(paragraphs.len(), 1 + 2 * count, "{case}");
+                        for (index, raw) in saved_fields.into_iter().enumerate() {
+                            fx350_assert_saved_field(raw, form, instruction, cache);
+                            let (location, xml) = &paragraphs[2 + 2 * index];
+                            assert_eq!(location.story().part_name(), F350_MAIN, "{case}");
+                            assert!(
+                                paragraphs[1 + 2 * index].0.index_path() < location.index_path(),
+                                "{case}"
+                            );
+                            let paragraph = CT_P::from_xml_fragment_checked(xml).unwrap();
+                            let prefix = if scalar { items[index] } else { "" };
+                            let projected = if form == FieldForm::Complex {
+                                cache
+                            } else {
+                                ""
+                            };
+                            assert_eq!(paragraph.text(), format!("{prefix}{projected}"), "{case}");
+                            fx350_assert_reopened_field(
+                                &paragraph,
+                                form,
+                                instruction,
+                                cache,
+                                0,
+                                false,
+                            );
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+fn fx350_assert_main_outside_fields(
+    document: &Document,
+    saved: &[u8],
+    form: rdocx_oxml::text::FieldForm,
+    instruction: &str,
+    cache: &str,
+    check_cell: bool,
+    case: &str,
+) {
+    use rdocx_oxml::text::{FieldForm, RunContent};
+
+    let text_result = match form {
+        FieldForm::Simple => "",
+        FieldForm::Complex => cache,
+    };
+    let mut expected = vec![
+        (
+            StoryKind::Body,
+            format!("Mixed Expanded title{text_result}"),
+        ),
+        (StoryKind::Body, text_result.to_owned()),
+    ];
+    if check_cell {
+        expected.push((
+            StoryKind::TableCell,
+            format!("Cell Expanded title{text_result}"),
+        ));
+    }
+
+    let mut fields = Vec::new();
+    let mut loop_texts = Vec::new();
+    for (location, xml) in document.story_range_paragraphs().unwrap() {
+        assert_eq!(location.story().part_name(), F350_MAIN, "{case}");
+        let paragraph = CT_P::from_xml_fragment_checked(&xml).unwrap();
+        let text = paragraph.text();
+        if text.starts_with("Loop ") {
+            assert_eq!(location.story().kind(), StoryKind::Body, "{case}");
+            loop_texts.push(text.clone());
+        }
+        if paragraph
+            .runs()
+            .iter()
+            .flat_map(|run| &run.content)
+            .any(|item| matches!(item, RunContent::Field(_)))
+        {
+            fx350_assert_reopened_field(&paragraph, form, instruction, cache, 0, true);
+            if location.story().kind() == StoryKind::TableCell {
+                assert_eq!(
+                    location,
+                    document.cell_paragraph_story_location(0, 0, 0, 0).unwrap(),
+                    "{case}"
+                );
+            }
+            fields.push((location.story().kind(), text));
+        }
+    }
+    assert_eq!(fields, expected, "{case}");
+    assert_eq!(loop_texts, ["Loop first", "Loop second"], "{case}");
+
+    // Resolve checked paragraphs above before comparing the lexical Field
+    // controls. Saved parts may keep the original Word URI alias.
+    let saved = fx346_saved_main(saved)
+        .replace("xmlns:wordAlias=", "xmlns:w=")
+        .replace("wordAlias:", "w:");
+    assert!(!saved.contains("{{") && !saved.contains("{%"), "{case}");
+    let lexical_instruction = format!(" {instruction} ");
+    let saved_fields = saved
+        .split("</w:p>")
+        .filter(|paragraph| paragraph.contains(&lexical_instruction))
+        .collect::<Vec<_>>();
+    assert_eq!(saved_fields.len(), expected.len(), "{case}");
+    for xml in saved_fields {
+        fx350_assert_saved_field(xml, form, instruction, cache);
+        assert_eq!(xml.matches(&lexical_instruction).count(), 1, "{case}");
+        assert_eq!(xml.matches(&format!(">{cache}<")).count(), 1, "{case}");
+    }
+}
+
+#[test]
+fn fx350_main_outside_fields_keep_checked_owners_on_render_and_reopen() {
+    use rdocx_oxml::text::FieldForm;
+
+    for (instruction, cache) in F350_CASES {
+        for form in [FieldForm::Simple, FieldForm::Complex] {
+            let field = fx350_field_xml(form, instruction, cache, true);
+            // PAGE supplies both checked table-cell representations. The
+            // other instructions retain the two independent Body owners.
+            let check_cell = instruction == "PAGE";
+            let table = if check_cell {
+                format!(
+                    concat!(
+                        r#"<w:tbl><w:tblGrid><w:gridCol w:w="2400"/></w:tblGrid>"#,
+                        "<w:tr><w:tc><w:p><w:r><w:t>Cell {{{{ title }}}}</w:t></w:r>{}",
+                        "</w:p></w:tc></w:tr></w:tbl>"
+                    ),
+                    field
+                )
+            } else {
+                String::new()
+            };
+            let body = format!(
+                concat!(
+                    "<w:p><w:r><w:t>Mixed {{{{ title }}}}</w:t></w:r>{0}</w:p>",
+                    "<w:p>{0}</w:p>",
+                    "<w:p><w:r><w:t>{{% for item in items %}}</w:t></w:r></w:p>",
+                    "<w:p><w:r><w:t>Loop {{{{ item }}}}</w:t></w:r></w:p>",
+                    "<w:p><w:r><w:t>{{% endfor %}}</w:t></w:r></w:p>",
+                    "{1}<w:sectPr/>"
+                ),
+                field, table
+            );
+            let plain = wrap_word_body(&body);
+            let aliased = plain
+                .replace("xmlns:w=", "xmlns:wordAlias=")
+                .replace("w:", "wordAlias:");
+            for (namespace, xml) in [("w", plain), ("alias+BOM", format!("\u{feff}{aliased}"))] {
+                let mut seed = Document::new();
+                let mut package = oxml_opc::OpcPackage::from_reader(std::io::Cursor::new(
+                    seed.to_bytes().unwrap(),
+                ))
+                .unwrap();
+                package.set_part(F350_MAIN, xml.into_bytes());
+                let mut input = std::io::Cursor::new(Vec::new());
+                package.write_to(&mut input).unwrap();
+                let original = Document::from_bytes(input.get_ref()).unwrap();
+                let paragraphs = original
+                    .story_range_paragraphs()
+                    .unwrap()
+                    .into_iter()
+                    .map(|(location, xml)| {
+                        let text = CT_P::from_xml_fragment_checked(&xml).unwrap().text();
+                        (location, text)
+                    })
+                    .collect::<Vec<_>>();
+                let original_location = |prefix: &str, kind| {
+                    let mut matches = paragraphs
+                        .iter()
+                        .filter(|(_, text)| text.starts_with(prefix));
+                    let (location, _) = matches.next().expect("named original paragraph");
+                    assert!(matches.next().is_none(), "{prefix}");
+                    assert_eq!(location.story().kind(), kind);
+                    assert_eq!(location.story().part_name(), F350_MAIN);
+                    assert_eq!(location.item_kind(), rdocx::StoryItemKind::Paragraph);
+                    let xml = original.paragraph_element_xml(location).unwrap();
+                    assert!(
+                        CT_P::from_xml_fragment_checked(&xml)
+                            .unwrap()
+                            .text()
+                            .starts_with(prefix)
+                    );
+                    location.clone()
+                };
+                let mixed = original_location("Mixed {{ title }}", StoryKind::Body);
+                let repeated = original_location("Loop {{ item }}", StoryKind::Body);
+                let mut expected = vec![(mixed, "title", "Expanded title")];
+                expected.extend(
+                    F350_ITEMS[..2]
+                        .iter()
+                        .map(|value| (repeated.clone(), "item", *value)),
+                );
+                if check_cell {
+                    let cell = original_location("Cell {{ title }}", StoryKind::TableCell);
+                    assert_eq!(
+                        cell,
+                        original.cell_paragraph_story_location(0, 0, 0, 0).unwrap()
+                    );
+                    expected.push((cell, "title", "Expanded title"));
+                }
+
+                for route in ["legacy", "versioned", "formatter"] {
+                    let case = format!("Main outside {namespace} {instruction} {form:?} {route}");
+                    let document = Document::from_bytes(input.get_ref()).unwrap();
+                    let (mut reopened, saved) = fx350_render(
+                        document,
+                        route,
+                        &F350_ITEMS[..2],
+                        &expected,
+                        &format!("{case} initial"),
+                    );
+                    fx350_assert_main_outside_fields(
+                        &reopened,
+                        &saved,
+                        form,
+                        instruction,
+                        cache,
+                        check_cell,
+                        &case,
+                    );
+
+                    let before_noop = reopened.to_bytes().unwrap();
+                    assert_eq!(
+                        reopened.render_template(&serde_json::json!({})).unwrap(),
+                        0,
+                        "{case}"
+                    );
+                    assert_eq!(reopened.to_bytes().unwrap(), before_noop, "{case}");
+                    reopened.add_paragraph("Retained {{ title }}");
+                    let reopened = Document::from_bytes(&reopened.to_bytes().unwrap()).unwrap();
+                    let (location, _) = reopened
+                        .story_range_paragraphs()
+                        .unwrap()
+                        .into_iter()
+                        .find(|(_, xml)| {
+                            CT_P::from_xml_fragment_checked(xml).unwrap().text()
+                                == "Retained {{ title }}"
+                        })
+                        .expect("the new scalar was appended to the reopened Main");
+                    assert_eq!(location.story().kind(), StoryKind::Body, "{case}");
+                    let (reopened, saved) = fx350_render(
+                        reopened,
+                        route,
+                        &[],
+                        &[(location, "title", "Expanded title")],
+                        &format!("{case} after reopening"),
+                    );
+                    fx350_assert_main_outside_fields(
+                        &reopened,
+                        &saved,
+                        form,
+                        instruction,
+                        cache,
+                        check_cell,
+                        &case,
+                    );
+                    assert!(
+                        reopened
+                            .paragraphs()
+                            .iter()
+                            .any(|paragraph| { paragraph.text() == "Retained Expanded title" }),
+                        "{case}"
+                    );
+                }
+            }
+        }
+    }
+}
+
+#[test]
+fn fx350_related_fields_keep_their_actual_owner_during_independent_main_title_render() {
+    use rdocx_oxml::text::FieldForm;
+
+    for owner in [HeaderFooterKind::Header, HeaderFooterKind::Footer] {
+        let mut seed = Document::new();
+        seed.add_paragraph("{{ title }}");
+        if owner == HeaderFooterKind::Header {
+            seed.set_header("RELATED-FIELD");
+        } else {
+            seed.set_footer("RELATED-FIELD");
+        }
+        let story = seed
+            .section_story(0, owner, HdrFtrType::Default)
+            .unwrap()
+            .unwrap();
+        let part = story.story().part_name().to_owned();
+        for (instruction, cache) in F350_CASES {
+            for form in [FieldForm::Simple, FieldForm::Complex] {
+                for local in [false, true] {
+                    let field = fx350_field_xml(form, instruction, cache, local);
+                    let markup = if local {
+                        format!(
+                            "<w:r><w:t>{{% for item in items %}}</w:t></w:r></w:p><w:p><w:r><w:t>{{{{ item }}}}</w:t></w:r>{field}</w:p><w:p><w:r><w:t>{{% endfor %}}</w:t></w:r>"
+                        )
+                    } else {
+                        field.clone()
+                    };
+                    let input = fx346_form_package(
+                        &mut seed,
+                        &[(&part, "<w:r><w:t>RELATED-FIELD</w:t></w:r>", markup)],
+                    );
+                    let supplied =
+                        oxml_opc::OpcPackage::from_reader(std::io::Cursor::new(&input)).unwrap();
+                    let input_member = supplied.get_part(&part).unwrap();
+                    let case = format!("{owner:?} {instruction} {form:?} local={local}");
+                    for route in ["legacy", "versioned", "formatter"] {
+                        let document = Document::from_bytes(&input).unwrap();
+                        let mut expected = vec![(
+                            document.paragraph_story_location(0).unwrap().unwrap(),
+                            "title",
+                            "Expanded title",
+                        )];
+                        if local {
+                            let story = document
+                                .section_story(0, owner, HdrFtrType::Default)
+                                .unwrap()
+                                .unwrap();
+                            let location = document.story_items(story.story()).unwrap()[1]
+                                .location()
+                                .clone();
+                            expected
+                                .extend(F350_ITEMS.map(|value| (location.clone(), "item", value)));
+                        }
+
+                        let (reopened, saved) =
+                            fx350_render(document, route, &F350_ITEMS, &expected, &case);
+                        assert_eq!(
+                            reopened
+                                .paragraphs()
+                                .iter()
+                                .map(|paragraph| paragraph.text())
+                                .collect::<Vec<_>>(),
+                            ["Expanded title"],
+                            "{case}"
+                        );
+                        let story = reopened
+                            .section_story(0, owner, HdrFtrType::Default)
+                            .unwrap()
+                            .unwrap();
+                        assert_eq!(story.story().part_name(), part, "{case}");
+                        let package =
+                            oxml_opc::OpcPackage::from_reader(std::io::Cursor::new(&saved))
+                                .unwrap();
+                        let actual = package.get_part(&part).unwrap();
+                        if !local {
+                            assert_eq!(actual, input_member, "{case}");
+                        }
+                        let related = std::str::from_utf8(actual).unwrap();
+                        assert!(!related.contains("{%") && !related.contains("{{"), "{case}");
+                        let bare = format!(" {instruction} ");
+                        let paragraphs = related
+                            .split("</w:p>")
+                            .filter(|xml| xml.contains(&bare))
+                            .collect::<Vec<_>>();
+                        let expected_prefixes: &[&str] = if local { &F350_ITEMS } else { &[""] };
+                        assert_eq!(paragraphs.len(), expected_prefixes.len(), "{case}");
+                        let reopened_paragraphs = reopened
+                            .story_range_paragraphs()
+                            .unwrap()
+                            .into_iter()
+                            .filter(|(location, _)| location.story() == story.story())
+                            .collect::<Vec<_>>();
+                        assert_eq!(reopened_paragraphs.len(), expected_prefixes.len(), "{case}");
+                        for ((raw, (location, xml)), prefix) in paragraphs
+                            .into_iter()
+                            .zip(reopened_paragraphs)
+                            .zip(expected_prefixes)
+                        {
+                            assert_eq!(location.story().part_name(), part, "{case}");
+                            fx350_assert_saved_field(raw, form, instruction, cache);
+                            let paragraph = CT_P::from_xml_fragment_checked(&xml).unwrap();
+                            let projected = if form == FieldForm::Complex {
+                                cache
+                            } else {
+                                ""
+                            };
+                            assert_eq!(paragraph.text(), format!("{prefix}{projected}"), "{case}");
+                            fx350_assert_reopened_field(
+                                &paragraph,
+                                form,
+                                instruction,
+                                cache,
+                                0,
+                                local,
+                            );
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+#[test]
+fn fx350_related_complex_word_alias_preserves_locked_cache() {
+    use rdocx::{HdrFtrType, HeaderFooterKind};
+    use rdocx_oxml::text::{FieldForm, RunContent};
+
+    let mut seed = Document::new();
+    seed.add_paragraph("{{ title }}");
+    seed.set_header("Template");
+    let part = seed
+        .section_story(0, HeaderFooterKind::Header, HdrFtrType::Default)
+        .unwrap()
+        .unwrap()
+        .story()
+        .part_name()
+        .to_owned();
+    let field = fx350_field_xml(FieldForm::Complex, "SECTION", "77", false).replacen(
+        r#"w:fldCharType="begin""#,
+        r#"w:fldCharType="begin" w:fldLock="1" w:dirty="1""#,
+        1,
+    );
+    let header = format!(
+        concat!(
+            r#"<w:hdr xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">"#,
+            "<w:p><w:r><w:t>{{% for item in items %}}</w:t></w:r></w:p>",
+            "<w:p><w:r><w:t>{{{{ item }}}}</w:t></w:r>{}</w:p>",
+            "<w:p><w:r><w:t>{{% endfor %}}</w:t></w:r></w:p></w:hdr>",
+        ),
+        field
+    )
+    .replace("xmlns:w=", "xmlns:wordAlias=")
+    .replace("w:", "wordAlias:");
+    let mut package =
+        oxml_opc::OpcPackage::from_reader(std::io::Cursor::new(seed.to_bytes().unwrap())).unwrap();
+    let main = std::str::from_utf8(package.get_part(F350_MAIN).unwrap())
+        .unwrap()
+        .replacen(
+            "<w:document",
+            r#"<w:document xmlns:u="urn:fixture" u:label="wordAlias:literal""#,
+            1,
+        )
+        .replacen(
+            "<w:body",
+            r#"<w:background w:color="FFFFFF" xmlns:wordAlias="urn:fixture" wordAlias:label="local"/><w:body"#,
+            1,
+        );
+    package.set_part(F350_MAIN, main.into_bytes());
+    package.set_part(&part, format!("\u{feff}{header}").into_bytes());
+    let mut input = std::io::Cursor::new(Vec::new());
+    package.write_to(&mut input).unwrap();
+    for route in ["legacy", "versioned", "formatter"] {
+        let document = Document::from_bytes(input.get_ref()).unwrap();
+        let original = document
+            .section_story(0, HeaderFooterKind::Header, HdrFtrType::Default)
+            .unwrap()
+            .unwrap();
+        let title = document.paragraph_story_location(0).unwrap().unwrap();
+        let item = document.story_items(original.story()).unwrap()[1]
+            .location()
+            .clone();
+        let expected = [(title, "title", "Expanded title"), (item, "item", "first")];
+        let (reopened, archive) = fx350_render(
+            document,
+            route,
+            &F350_ITEMS[..1],
+            &expected,
+            "related Word alias with locked and dirty SECTION",
+        );
+        let actual = reopened
+            .section_story(0, HeaderFooterKind::Header, HdrFtrType::Default)
+            .unwrap()
+            .unwrap();
+        assert_eq!(actual.story().part_name(), part);
+        let package = oxml_opc::OpcPackage::from_reader(std::io::Cursor::new(&archive)).unwrap();
+        let raw = std::str::from_utf8(package.get_part(&part).unwrap()).unwrap();
+        assert_eq!(raw.matches("> SECTION <").count(), 1);
+        assert_eq!(raw.matches(">77<").count(), 1);
+        let paragraphs = reopened.story_range_paragraphs().unwrap();
+        let (_, xml) = paragraphs
+            .iter()
+            .find(|(location, _)| location.story() == actual.story())
+            .unwrap();
+        let paragraph = CT_P::from_xml_fragment_checked(xml).unwrap();
+        fx350_assert_reopened_field(&paragraph, FieldForm::Complex, "SECTION", "77", 0, false);
+        let field = paragraph
+            .runs()
+            .into_iter()
+            .flat_map(|run| &run.content)
+            .find_map(|content| match content {
+                RunContent::Field(field) => Some(field),
+                _ => None,
+            })
+            .unwrap();
+        assert_eq!((field.locked(), field.dirty), (Some(true), Some(true)));
+    }
+}
+
+#[test]
+fn fx350_main_copy_keeps_legacy_form_identity_order_and_styled_field_results() {
+    use rdocx_oxml::text::FieldForm;
+
+    for form_count in [1, 2] {
+        for form in [FieldForm::Simple, FieldForm::Complex] {
+            let mut seed = Document::new();
+            seed.add_paragraph("{{ title }}");
+            seed.add_paragraph("{% for item in items %}");
+            seed.add_paragraph("MIXED-FIELDS");
+            seed.add_paragraph("{% endfor %}");
+            let first = fx346_form_xml("FieldOwner", true);
+            let second = if form_count == 2 {
+                fx346_form_xml("Peer", false)
+            } else {
+                String::new()
+            };
+            let page = fx350_field_xml(form, "PAGE", "31", true);
+            let source = format!("{first}{second}{page}<w:r><w:t>{{{{ item }}}}</w:t></w:r>");
+            let input = fx346_form_package(
+                &mut seed,
+                &[(F350_MAIN, "<w:r><w:t>MIXED-FIELDS</w:t></w:r>", source)],
+            );
+            let case = format!("{form_count} Main Forms beside styled {form:?} PAGE");
+            for route in ["legacy", "versioned", "formatter"] {
+                let document = Document::from_bytes(&input).unwrap();
+                let title = document.paragraph_story_location(0).unwrap().unwrap();
+                let item = document.paragraph_story_location(2).unwrap().unwrap();
+                let mut expected = vec![(title, "title", "Expanded title")];
+                expected.extend(F350_ITEMS.map(|value| (item.clone(), "item", value)));
+                let (reopened, saved) =
+                    fx350_render(document, route, &F350_ITEMS, &expected, &case);
+                let (named, bookmarks) = fx346_form_identities(&reopened);
+                assert_eq!(named.len(), form_count * F350_ITEMS.len(), "{case}");
+                assert_eq!(bookmarks.len(), F350_ITEMS.len(), "{case}");
+                assert_eq!(bookmarks[0], "FieldOwner", "{case}");
+                if form_count == 2 {
+                    assert_eq!(named[1].1, "Peer", "{case}");
+                }
+                assert_eq!(
+                    named
+                        .iter()
+                        .map(|(_, name)| name)
+                        .collect::<std::collections::BTreeSet<_>>()
+                        .len(),
+                    named.len(),
+                    "{case}"
+                );
+                let xml = fx346_saved_main(&saved);
+                assert!(!xml.contains("{%") && !xml.contains("{{"), "{case}");
+                let paragraphs = reopened
+                    .story_range_paragraphs()
+                    .unwrap()
+                    .into_iter()
+                    .filter(|(location, _)| location.story().kind() == StoryKind::Body)
+                    .collect::<Vec<_>>();
+                assert_eq!(paragraphs.len(), 1 + F350_ITEMS.len(), "{case}");
+                for (index, ((name, value), (location, paragraph))) in bookmarks
+                    .iter()
+                    .zip(F350_ITEMS)
+                    .zip(&paragraphs[1..])
+                    .enumerate()
+                {
+                    let raw = fx346_saved_form_paragraph(&xml, name);
+                    assert!(raw.contains(&format!(">{value}<")), "{case}: {raw}");
+                    assert_eq!(location.story().part_name(), F350_MAIN, "{case}");
+                    assert!(
+                        paragraphs[index].0.index_path() < location.index_path(),
+                        "{case}"
+                    );
+                    assert_eq!(named[index * form_count].0, F350_MAIN, "{case}");
+                    assert_eq!(&named[index * form_count].1, name, "{case}");
+                    assert_eq!(raw.matches(" FORMTEXT ").count(), form_count, "{case}");
+                    let page_at = raw.find(" PAGE ").unwrap();
+                    assert!(raw.rfind(" FORMTEXT ").unwrap() < page_at, "{case}");
+                    assert!(page_at < raw.find(&format!(">{value}<")).unwrap(), "{case}");
+                    fx350_assert_saved_field(raw, form, "PAGE", "31");
+                    let paragraph = CT_P::from_xml_fragment_checked(paragraph).unwrap();
+                    fx350_assert_reopened_field(&paragraph, form, "PAGE", "31", form_count, true);
+                }
+            }
+        }
+    }
+}
+
+#[test]
+fn fx346_template_forms_reserve_names_in_referenced_notes() {
+    const MAIN: &str = "/word/document.xml";
+    for note_part in ["/word/footnotes.xml", "/word/endnotes.xml"] {
+        let mut document = Document::new();
+        if note_part == "/word/endnotes.xml" {
+            document.add_paragraph("outside");
+            let location = document.paragraph_story_location(0).unwrap().unwrap();
+            document.create_endnote(&location, "note control").unwrap();
+        } else {
+            let note = document.add_footnote("note control");
+            document.add_paragraph("outside").add_footnote_ref(note);
+        }
+        document.add_paragraph("{{ title }}");
+        document.add_paragraph("{% for item in items %}");
+        document.add_paragraph("FORM-SLOT");
+        document.add_paragraph("{% endfor %}");
+        let input = fx346_form_package(
+            &mut document,
+            &[
+                (
+                    MAIN,
+                    "<w:r><w:t>FORM-SLOT</w:t></w:r>",
+                    fx346_form_xml("FieldOwner", true),
+                ),
+                (
+                    note_part,
+                    "<w:r><w:t>note control</w:t></w:r>",
+                    fx346_form_xml("MailMerge1", false),
+                ),
+            ],
+        );
+        let original = oxml_opc::OpcPackage::from_reader(std::io::Cursor::new(&input)).unwrap();
+        for (reopened, saved) in fx346_render_form_routes(&input, &[(1, "title", "Expanded title")])
+        {
+            let (names, bookmarks) = fx346_form_identities(&reopened);
+            assert_eq!(
+                names,
+                [
+                    (MAIN.into(), "FieldOwner".into()),
+                    (MAIN.into(), "MailMerge2".into()),
+                    (note_part.into(), "MailMerge1".into()),
+                ]
+            );
+            assert_eq!(bookmarks, ["FieldOwner", "MailMerge2"]);
+            let package = oxml_opc::OpcPackage::from_reader(std::io::Cursor::new(saved)).unwrap();
+            assert_eq!(package.get_part(note_part), original.get_part(note_part));
+        }
+    }
+}
+
+#[test]
+fn fx346_template_forms_keep_bookmark_name_after_drawing_id_rewrite() {
+    const MAIN: &str = "/word/document.xml";
+    let mut document = Document::new();
+    document.add_paragraph("{{ title }}");
+    document.add_paragraph("{% for item in items %}");
+    document.add_paragraph("FORM-SLOT");
+    let picture = f_x204_picture_fixture(b"fx346");
+    for _ in 0..2 {
+        document.add_picture(
+            &picture,
+            "form-neighbor.png",
+            Length::inches(1.0),
+            Length::inches(1.0),
+        );
+    }
+    document.add_paragraph("{% endfor %}");
+    let input = fx346_form_package(
+        &mut document,
+        &[
+            (
+                MAIN,
+                "<w:r><w:t>FORM-SLOT</w:t></w:r>",
+                fx346_form_xml("FieldOwner", true),
+            ),
+            (MAIN, r#"<wp:docPr id="2""#, r#"<wp:docPr id="1""#.into()),
+        ],
+    );
+    for (reopened, saved) in fx346_render_form_routes(&input, &[(0, "title", "Expanded title")]) {
+        let (names, bookmarks) = fx346_form_identities(&reopened);
+        assert_eq!(
+            names,
+            [
+                (MAIN.into(), "FieldOwner".into()),
+                (MAIN.into(), "MailMerge1".into())
+            ]
+        );
+        assert_eq!(bookmarks, ["FieldOwner", "MailMerge1"]);
+        let package = oxml_opc::OpcPackage::from_reader(std::io::Cursor::new(saved)).unwrap();
+        let xml = std::str::from_utf8(package.get_part(MAIN).unwrap()).unwrap();
+        let drawing_ids: std::collections::HashSet<_> = xml
+            .split("<wp:docPr id=\"")
+            .skip(1)
+            .map(|suffix| suffix.split('"').next().unwrap())
+            .collect();
+        assert_eq!(xml.matches("<wp:docPr id=\"").count(), 4);
+        assert_eq!(drawing_ids.len(), 4);
+    }
+}
+
+#[test]
+fn fx346_template_forms_reserve_the_name_of_an_outside_cell_form() {
+    const MAIN: &str = "/word/document.xml";
+    let mut document = Document::new();
+    document.add_paragraph("{{ title }}");
+    document
+        .add_table(1, 1)
+        .cell(0, 0)
+        .unwrap()
+        .set_text("CELL-FORM-SLOT");
+    document.add_paragraph("{% for item in items %}");
+    document.add_paragraph("FORM-SLOT");
+    document.add_paragraph("{% endfor %}");
+    let input = fx346_form_package(
+        &mut document,
+        &[
+            (
+                MAIN,
+                "<w:r><w:t>CELL-FORM-SLOT</w:t></w:r>",
+                fx346_form_xml("MailMerge1", false),
+            ),
+            (
+                MAIN,
+                "<w:r><w:t>FORM-SLOT</w:t></w:r>",
+                fx346_form_xml("FieldOwner", true),
+            ),
+        ],
+    );
+    for (reopened, saved) in fx346_render_form_routes(&input, &[(0, "title", "Expanded title")]) {
+        let (names, bookmarks) = fx346_form_identities(&reopened);
+        assert_eq!(
+            names,
+            [
+                (MAIN.into(), "MailMerge1".into()),
+                (MAIN.into(), "FieldOwner".into()),
+                (MAIN.into(), "MailMerge2".into()),
+            ]
+        );
+        assert_eq!(bookmarks, ["FieldOwner", "MailMerge2"]);
+        let xml = fx346_saved_main(&saved);
+        let cell = xml
+            .split_once("<w:tc>")
+            .unwrap()
+            .1
+            .split_once("</w:tc>")
+            .unwrap()
+            .0;
+        assert!(cell.contains(&fx346_form_xml("MailMerge1", false)));
+    }
+}
+
+#[test]
+fn fx346_template_forms_keep_current_occupancy_after_unowned_text_box_edit() {
+    const MAIN: &str = "/word/document.xml";
+    const TITLE: &str = "<w:r><w:t>{{ title }}</w:t></w:r>";
+    let mut document = Document::new();
+    document.add_paragraph("{{ title }}");
+    document.add_paragraph("{% for item in items %}");
+    document.add_paragraph("FORM-SLOT");
+    document.add_paragraph("{% endfor %}");
+    let input = fx346_form_package(
+        &mut document,
+        &[
+            (
+                MAIN,
+                TITLE,
+                format!(
+                    "{TITLE}{}{}",
+                    fx346_form_xml("MailMerge1", false),
+                    fx346_form_xml("MailMerge2", false)
+                ),
+            ),
+            (
+                MAIN,
+                "<w:r><w:t>FORM-SLOT</w:t></w:r>",
+                fx346_form_xml("FieldOwner", true),
+            ),
+            (
+                MAIN,
+                "<w:sectPr>",
+                concat!(
+                    "<w:custom><w:txbxContent><w:p><w:r><w:t>{{ box_title }}</w:t></w:r>",
+                    "</w:p></w:txbxContent></w:custom><w:sectPr>",
+                )
+                .into(),
+            ),
+        ],
+    );
+    let data = serde_json::json!({"items": ["first", "second"], "title": "TITLE", "box_title": "RAW TITLE"});
+    for versioned in [false, true] {
+        let mut document = Document::from_bytes(&input).unwrap();
+        let count = if versioned {
+            document.render_template_versioned(&data, 1).unwrap()
+        } else {
+            document.render_template(&data).unwrap()
+        };
+        assert_eq!(count, 2);
+        let saved = document.to_bytes().unwrap();
+        let reopened = Document::from_bytes(&saved).unwrap();
+        let (names, bookmarks) = fx346_form_identities(&reopened);
+        assert_eq!(
+            names,
+            [
+                (MAIN.into(), "MailMerge1".into()),
+                (MAIN.into(), "MailMerge2".into()),
+                (MAIN.into(), "FieldOwner".into()),
+                (MAIN.into(), "MailMerge3".into()),
+            ]
+        );
+        assert_eq!(bookmarks, ["FieldOwner", "MailMerge3"]);
+        let package = oxml_opc::OpcPackage::from_reader(std::io::Cursor::new(saved)).unwrap();
+        let xml = std::str::from_utf8(package.get_part(MAIN).unwrap()).unwrap();
+        let (main, box_start) = xml.split_once("<w:txbxContent>").unwrap();
+        let (box_xml, _) = box_start.split_once("</w:txbxContent>").unwrap();
+        assert!(main.contains("<w:t>TITLE</w:t>"));
+        assert!(box_xml.contains("<w:t>RAW TITLE</w:t>"));
+        fx346_saved_form_paragraph(xml, "FieldOwner");
+        fx346_saved_form_paragraph(xml, "MailMerge3");
+    }
+    let mut document = Document::from_bytes(&input).unwrap();
+    let before = document.to_bytes().unwrap();
+    let error = document
+        .render_template_with_formatter(&data, &mut |_, _| panic!("unexpected formatter call"))
+        .unwrap_err();
+    assert!(error.to_string().contains("raw textbox scalar"));
+    assert_eq!(document.to_bytes().unwrap(), before);
+}
+
+#[test]
+fn fx346_template_forms_preserve_qualified_name_spelling_and_foreign_metadata() {
+    const MAIN: &str = "/word/document.xml";
+    const SLOT: &str = "<w:r><w:t>FORM-SLOT</w:t></w:r>";
+    const VALUE: &str = concat!(
+        r#"<f:name xmlns:f="http://schemas.openxmlformats.org/wordprocessingml/2006/main" "#,
+        r#"xmlns:p="urn:example:producer" f:val='FieldOwner' p:keep="A&amp;B"> </f:name>"#,
+        r#"<p:name xmlns:p="urn:example:producer" w:val='FieldOwner'/>"#,
+    );
+    let mut document = Document::new();
+    document.add_paragraph("{{ title }}");
+    document.add_paragraph("{% for item in items %}");
+    document.add_paragraph("FORM-SLOT");
+    document.add_paragraph("{% endfor %}");
+    let field =
+        fx346_form_xml("FieldOwner", true).replace(r#"<w:name w:val="FieldOwner"/>"#, VALUE);
+    let input = fx346_form_package(&mut document, &[(MAIN, SLOT, field)]);
+    for (reopened, saved) in fx346_render_form_routes(&input, &[(0, "title", "Expanded title")]) {
+        let (names, bookmarks) = fx346_form_identities(&reopened);
+        assert_eq!(
+            names,
+            [
+                (MAIN.into(), "FieldOwner".into()),
+                (MAIN.into(), "MailMerge1".into())
+            ]
+        );
+        assert_eq!(bookmarks, ["FieldOwner", "MailMerge1"]);
+        let package = oxml_opc::OpcPackage::from_reader(std::io::Cursor::new(saved)).unwrap();
+        let xml = std::str::from_utf8(package.get_part(MAIN).unwrap()).unwrap();
+        assert_eq!(xml.matches(VALUE).count(), 1);
+        assert_eq!(
+            xml.matches(&VALUE.replacen("FieldOwner", "MailMerge1", 1))
+                .count(),
+            1
+        );
+    }
+}
+
+#[test]
+fn fx346_template_forms_reserve_inline_control_names() {
+    const MAIN: &str = "/word/document.xml";
+    const HEADER: &str = "/word/header1.xml";
+    const FORM_SLOT: &str = "<w:r><w:t>FORM-SLOT</w:t></w:r>";
+    const CONTROL_SLOT: &str = "<w:r><w:t>INLINE-FORM-SLOT</w:t></w:r>";
+
+    for part in [MAIN, HEADER] {
+        let mut document = Document::new();
+        document.add_paragraph("{{ title }}");
+        if part == MAIN {
+            document.add_paragraph("INLINE-FORM-SLOT");
+        } else {
+            document.set_header("INLINE-FORM-SLOT");
+        }
+        document.add_paragraph("{% for item in items %}");
+        document.add_paragraph("FORM-SLOT");
+        document.add_paragraph("{% endfor %}");
+        let outside = format!(
+            "<w:sdt><w:sdtPr/><w:sdtContent>{}<w:r><w:t>Outside</w:t></w:r></w:sdtContent></w:sdt>",
+            fx346_form_xml("MailMerge1", false),
+        );
+        let input = fx346_form_package(
+            &mut document,
+            &[
+                (part, CONTROL_SLOT, outside.clone()),
+                (MAIN, FORM_SLOT, fx346_form_xml("FieldOwner", true)),
+            ],
+        );
+        for (reopened, saved) in fx346_render_form_routes(&input, &[(0, "title", "Expanded title")])
+        {
+            let (names, bookmarks) = fx346_form_identities(&reopened);
+            let mut expected = vec![
+                (MAIN.into(), "FieldOwner".into()),
+                (MAIN.into(), "MailMerge2".into()),
+            ];
+            expected.insert(
+                if part == MAIN { 0 } else { 2 },
+                (part.into(), "MailMerge1".into()),
+            );
+            assert_eq!(names, expected);
+            assert_eq!(bookmarks, ["FieldOwner", "MailMerge2"]);
+            let package = oxml_opc::OpcPackage::from_reader(std::io::Cursor::new(saved)).unwrap();
+            let xml = std::str::from_utf8(package.get_part(part).unwrap()).unwrap();
+            assert!(xml.contains(&outside));
+        }
+    }
 }

@@ -60,7 +60,10 @@ whole sprint rather than once per worker.
 
 `/verify --scoped F-XXX` is the feature-completion floor, and `/verify --full`
 is the integrated sprint floor. The rows above add checks to the final integrated gate
-when the feature earns them. Scoped completion uses unique local regressions. The
+when the feature earns them. Route named cases from `rdocx`'s
+`regression_test` binary to local scoped verification, including boundary
+and mutation cases that prove the change. Route the unfiltered binary to
+the final workspace gate. The early diagnostic rule lives in `/verify`. The
 router exists so slow, manual, or environment-specific checks are chosen at
 design time rather than remembered at review time.
 

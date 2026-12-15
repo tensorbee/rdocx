@@ -1,6 +1,6 @@
 # F-X333, Credit template range header copies in the scoped Field work ledger
 
-**Status**: approved
+**Status**: completed
 **Sprint**: S96.2
 **Size**: S
 **Depends on**: F-X329, F-X353
@@ -722,3 +722,136 @@ The complete selected producer/caller mechanism is now specified, not left to th
 Existing HLD04/10/14 are still the work list. Document the complete39-root coordination, combined note receiver, private cause/ordinary adapter boundary, old F407 publication law and installed behavior there before verification. F353 owns its HLD03/04/10/14 provider accounting/API scope, without a second accounting rule or circular completion dependency. Keep existing parser/raw XML, current/frozen/cache projection, resource, error/API/SemVer, packaging and family risk riders. No public F333 API, binding, unit/default conversion or wider quota is selected. All49 hash entries remain immutable, and final Native/Python/Word/schema/oracle/resource/CI/SemVer/F321/sprint gates remain the integrated union.
 
 Different whole-contract review precedes INT approval. Actual completed F329/F353 and required provider LOCAL/formal ancestry precede claim. Exact legitimate Base re-census and test-first OLD precede implementation, followed by fixed source/GREEN/discriminating work and failure controls, meaningful mutants, independent microscope to0D/0S/0N, scoped LOCAL, normal prepare/integrate and final riders. All existing evidence keeps its original source epoch. This plan remains draft and grants no source, runtime, status or publication action.
+
+## S96.2 draft update for the actual provider surface
+
+F-X353's adopted plan now specifies 53 public callables. The earlier
+39-callable index is its original contract. The current F-X353 appendices
+identify 14 additional outcomes at the actual producer seats and retain
+the previous ones. Reconcile the exact implementation after its local
+provider checkpoint before starting F-X333.
+
+The Native paths include the rich scoped body-item writer, three replay
+compositions, rich final transport and the combined document read.
+Retain each producer's complete success value. The combined read returns
+the real model, installed identity and an independent optional roots
+result. Map the designated Field work effect to NormalizedWork. The
+existing namespace observation handling still owns its independent
+deferred I/O and ordinary errors. The note loader retains its distinct
+model and metadata outcome and its existing checked fallback for
+ordinary errors. Verify these two observers separately, on actual
+errors and successful current installations.
+
+### Current scoped note refresh owner
+
+F-X353's combined note reader creates lower Field read receipts on
+the actual returned Fields and installs their generation on the Source.
+The plain typed note reader supplies the old work outcome.
+
+Use the combined reader at the two selected note binding installations.
+The fragment factory in `from_package_reusing` keeps its old
+ordinary-error fallback and checked zero-text reservation. The scoped
+branch in `refresh_related_story_caches_in` keeps its old direct
+propagation of ordinary read failure and returns normalized-work
+refusal through the selected typed channel. On success, it installs the
+actual returned notes Arc, preserves the Source and records the
+separate metadata outcome. Only successful metadata allows the checked
+model, package and Source binding. A metadata failure remains pending
+with the returned model installed and the binding unavailable. Keep the
+existing actual read and count updates, then continue the existing
+related-story work. The scoped story setter keeps its model replacement
+and binding invalidation behavior.
+
+The other note readers follow their own existing result and fallback
+policies. The temporary identity and allocator readers continue as
+typed reads that create no note binding. A temporary read of the same
+unchanged installed Source keeps the current producer generation and
+the existing Native model, package and Source binding. The real note
+allocator ID read between two selected notes in one part must preserve
+both earning copies. A fresh combined read establishes a new generation
+on metadata success and clears the old generation on metadata failure.
+Exercise genuine refresh, stale and temporary Field offers, the existing
+no-refresh path, ordinary refresh error, normalized refusal and the
+installed model with pending metadata. Use the same single real read
+at each site.
+
+The original R1 and R2 header cases are in
+`template_range_first_copy_keeps_its_bookmark_names` in the existing
+`crates/rdocx/tests/integration_test.rs` bank. Retain their literal
+first-copy bookmark names, simple REF, hyperlink, cached content,
+and section attachment. C6 note custody uses its own actual refresh,
+temporary read and selected-note copy cases.
+
+### Approved original Header reader extension
+
+On 2026-12-13 the user approved extending the existing successful
+original Header paragraph read to hand its accepted physical REF
+field to the actual first companion copy. Bind the selected field to
+the current installed Header part and scoped source returned by that
+read. Preserve the real copy reservation and the existing accounting
+for later retained copies. The field must have been admitted at the
+existing read and remain in the actual selected source. A copied name,
+an equal detached source, a stale read, or an unrelated part does not
+supply that association. Preserve the existing direct Header read's
+text, package owner, and typed failure order. Keep the selected note
+reader and the other template sources on their existing paths.
+
+The worker retains the R1 and R2 acceptance with exact field targets,
+first-copy bookmark identity, reopened cache text and section ownership.
+Check stale and detached offers, the actual first copy reservation, and
+the already qualified note and error propagation controls. Reconcile
+the implementation with the integrated F-X346 readers and preserve
+both their Form handling and all earlier F-X333 acceptance rows.
+
+### Approved scope for the remaining acceptance rows
+
+On 2026-12-14 the user approved extending the existing reader joins
+to keep every A1-A21 case in F-X333. The direct Header proof and
+the installed note proof remain the starting point. All original
+cases, including their results, rollback, field operands, package
+ownership and formatter locations, remain required.
+
+The original relationship-selected Header or Footer part supplies
+the exact installed package and Source pair. The existing recursive
+owner inventory supplies the actual paragraph interval and inherited
+namespace scope for contained tables, controls and text boxes. Each
+existing paragraph read supplies its accepted simple Field or its
+accepted complex Field and assembled physical geometry. Split
+instructions use the existing reference recipe's actual carriers.
+PAGE and other unchanged Fields use their own measured physical
+images. REF, GOTOBUTTON and HYPERLINK use the existing operand
+selection rules and preserve non-target bytes.
+
+Every proposed paid image must cover the particular Field's actual
+selected interval. Each installation, rename, copy of a copy and
+formatted output must carry that Field's own continuing proof.
+An existing paid copy does not acquire a fresh original-read role.
+The existing copied-program guard checks each physical Field that shares
+its guarded paragraph with a scalar.
+Activation and demand are limited to the proved Field keys at
+each real reserve. Fieldless, malformed, stale, detached and
+unqualified owners retain their existing behavior.
+
+Keep original and later copies, unnamed or pruned owners, the
+one/three/40/80 item cases, the separate note binding, and exact
+known error order in the existing test banks. The resolved scope
+adds no new external fixture or separate acceptance story.
+
+
+### Formatter locations and saved related owners
+
+The user approved retaining original formatter callback locations and
+verifying generated parts through the saved document on 2026-12-14.
+The formatter location identifies the original physical paragraph, including
+when an iteration emits into a generated Header or Footer. This keeps the
+existing Native location resolvable on the original document. A5, A17 and
+A19 retain their formatter order, path and occurrence assertions. Their
+generated part names are asserted through the saved section relationships
+and each reopened Field reference. The other approved acceptance cases
+retain their existing scope.
+
+The local provider evidence covers the exact 126-case range bank, the
+70-case related-owner bank, the focused Native transport, formatter and
+note controls, and the Lower physical copy and sticky-refusal checks.
+Installed binding comparisons, the final hash gate and sprint review
+remain due on the integrated source.

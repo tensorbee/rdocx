@@ -16,7 +16,10 @@ RED/GREEN regressions, F-ID-bound fast `/verify --scoped` and a zero-finding
 `/microscope`. Reserve `/verify --full`, the union of sprint risk riders and
 `/sprint-review` for the integrated final result. A dependency-prefix
 checkpoint uses actual scoped local evidence and focused reconciliation checks.
-External oracles, complete suites and risk riders run only in the final union.
+The final workspace run covers the full `rdocx` regression suite once
+for all workers. Schedule affected cases in each story. Use the early
+diagnostic exception in `/verify` when a failure crosses feature boundaries.
+External oracles, complete suites and risk riders are accepted in the final union.
 Subcommands consume the same evidence instead of repeating its execution.
 
 Workers batch related local cases sharing a test binary when practical, with

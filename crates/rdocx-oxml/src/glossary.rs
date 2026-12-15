@@ -67,35 +67,6 @@ impl GlossaryXml {
         Ok(())
     }
 
-    fn append_slice(&mut self, other: &Self, range: Range<usize>) -> Result<()> {
-        let offset = self.bytes.len();
-        if let Some(map) = &mut self.source_map {
-            map.extend(
-                &other
-                    .source_map
-                    .as_ref()
-                    .expect("tracked glossary piece")
-                    .slice(range.clone())?,
-            )?;
-            self.events.extend(
-                other
-                    .events
-                    .iter()
-                    .filter(|event| {
-                        event.encoded.start >= range.start && event.encoded.end <= range.end
-                    })
-                    .cloned()
-                    .map(|mut event| {
-                        event.encoded.start = offset + event.encoded.start - range.start;
-                        event.encoded.end = offset + event.encoded.end - range.start;
-                        event
-                    }),
-            );
-        }
-        self.bytes.extend_from_slice(&other.bytes[range]);
-        Ok(())
-    }
-
     fn append_retained(
         &mut self,
         raw: &[u8],
@@ -358,32 +329,128 @@ fn write_value<W: std::io::Write>(
 }
 
 impl CT_DocPart {
+    pub(crate) fn collect_held_input<'a>(
+        &'a self,
+        acquisition: &mut crate::document::HeldModelAcquisition<'a>,
+    ) -> Result<()> {
+        use crate::document::{HeldModelNode as N, WordOwner};
+        let owner = (14, std::ptr::from_ref(self) as usize);
+        acquisition.raw_slot(owner, 0, 0, &self.raw_xml)?;
+        acquisition.raw_slot(owner, 1, 0, &self.body_xml)?;
+        acquisition.context_strings(owner, 2, &self.word_prefixes)?;
+        for (index, (prefix, uri)) in self.inherited_namespaces.iter().enumerate() {
+            acquisition.context_slot(owner, 3, index, prefix)?;
+            acquisition.context_slot(owner, 4, index, uri)?;
+        }
+        acquisition.enqueue(N::Word(WordOwner::Body(&self.body)))?;
+        acquisition.enqueue(N::Word(WordOwner::Body(&self.original_body)))?;
+        if let Some(source) = self.properties.source.as_deref() {
+            acquisition.raw_slot(owner, 5, 0, &source.raw_xml)?;
+            acquisition.raw_slot(owner, 6, 0, &source.root_start_xml)?;
+            acquisition.raw_slot(owner, 7, 0, &source.root_end_xml)?;
+            for (index, raw) in source.field_xml.iter().enumerate() {
+                if let Some(raw) = raw {
+                    acquisition.raw_slot(owner, 8, index, raw)?;
+                }
+            }
+            for (index, (_, raw)) in source.extra_xml.iter().enumerate() {
+                acquisition.raw_slot(owner, 9, index, raw)?;
+            }
+            acquisition.context_strings(owner, 10, &source.word_prefixes)?;
+        }
+        Ok(())
+    }
+
     /// Borrow the stored record without asserting current publication eligibility.
     #[doc(hidden)]
     pub fn retained_xml(&self) -> &[u8] {
         &self.raw_xml
     }
 
+    #[cfg(test)]
     fn to_xml(&self) -> Result<Vec<u8>> {
-        Ok(self.to_xml_in(None)?.bytes)
+        Ok(self.to_xml_in(None, None)?.bytes)
     }
 
     /// Create an entry whose body is owned, namespace-complete XML.
     pub fn from_body_xml(content: &[u8]) -> Result<Self> {
-        let mut xml =
-            format!(r#"<w:docPart xmlns:w="{W_NS}"><w:docPartPr/><w:docPartBody>"#).into_bytes();
+        Self::from_body_xml_in(content, None)
+    }
+
+    /// Construct with the caller's continuing original-input work.
+    #[doc(hidden)]
+    pub fn from_body_xml_with_body_work(
+        content: &[u8],
+        parent: &crate::document::ParseCaptureWork<'_>,
+    ) -> Result<Self> {
+        Self::from_body_xml_in(content, Some(parent))
+    }
+
+    fn from_body_xml_in(
+        content: &[u8],
+        parent: Option<&crate::document::ParseCaptureWork<'_>>,
+    ) -> Result<Self> {
+        let mut xml = if let Some(parent) = parent {
+            let mut start = BytesStart::new("w:docPart");
+            if !parent.try_push_preescaped_namespace_attribute(&mut start, "xmlns:w", W_NS)? {
+                return Err(OxmlError::InvalidValue(
+                    "DocPart constructor declaration byte overflow".into(),
+                ));
+            }
+            let mut writer = Writer::new(Vec::new());
+            writer.write_event(Event::Start(start))?;
+            writer
+                .get_mut()
+                .extend_from_slice(b"<w:docPartPr/><w:docPartBody>");
+            writer.into_inner()
+        } else {
+            format!(r#"<w:docPart xmlns:w="{W_NS}"><w:docPartPr/><w:docPartBody>"#).into_bytes()
+        };
         xml.extend_from_slice(content);
         xml.extend_from_slice(b"</w:docPartBody></w:docPart>");
         validate_document_declarations_and_doctype(&xml)?;
-        let mut part = parse_doc_part(xml, &["w".to_owned()], 0..0)?;
+        let mut part = parse_doc_part(xml, &["w".to_owned()], 0..0, parent)?;
         part.source_span = None;
+        if let Some(parent) = parent {
+            parent.check_refusal()?;
+        }
         Ok(part)
     }
 
     /// Replace owned content while retaining body-wrapper attributes and entry siblings.
     pub fn replace_body_content_xml(&mut self, content: &[u8]) -> Result<()> {
-        let raw = self.to_xml()?;
-        let current = parse_doc_part(raw, &self.word_prefixes, 0..0)?;
+        self.replace_body_content_xml_in(content, None)
+    }
+
+    /// Replace with the caller's continuing account and no new input capacity.
+    #[doc(hidden)]
+    pub fn replace_body_content_xml_with_body_work(
+        &mut self,
+        content: &[u8],
+        parent: &crate::document::ParseCaptureWork<'_>,
+    ) -> Result<()> {
+        self.replace_body_content_xml_in(content, Some(parent))
+    }
+
+    fn replace_body_content_xml_in(
+        &mut self,
+        content: &[u8],
+        parent: Option<&crate::document::ParseCaptureWork<'_>>,
+    ) -> Result<()> {
+        let _part_scope = crate::text::raw_root_binding_scope(&self.raw_xml, false)?;
+        let owned = if parent.is_none() {
+            Some(crate::document::acquire_doc_part_replacement_capture(
+                self, content,
+            )?)
+        } else {
+            None
+        };
+        let capture = parent
+            .or(owned.as_ref())
+            .expect("actual DocPart replacement parent");
+
+        let raw = self.to_xml_in_part_scope(None, capture)?.bytes;
+        let current = parse_doc_part(raw, &self.word_prefixes, 0..0, Some(capture))?;
         let (mut body, end) = expanded_root_wrapper(&current.body_xml)?;
         body.extend_from_slice(content);
         body.extend(end);
@@ -402,10 +469,15 @@ impl CT_DocPart {
         writer.get_mut().extend_from_slice(&updated);
         writer.write_event(Event::End(BytesEnd::new("namespaceScope")))?;
         validate_document_declarations_and_doctype(&writer.into_inner())?;
-        let mut replacement = parse_doc_part(updated, &self.word_prefixes, 0..0)?;
+        let mut replacement = parse_doc_part(updated, &self.word_prefixes, 0..0, Some(capture))?;
         replacement.source_span = self.source_span.clone();
         replacement.dirty_raw = true;
         replacement.inherited_namespaces = self.inherited_namespaces.clone();
+        if let Some(owned) = owned.as_ref() {
+            owned.finish()?;
+        } else {
+            capture.check_refusal()?;
+        }
         *self = replacement;
         Ok(())
     }
@@ -427,38 +499,84 @@ impl CT_DocPart {
 
     fn to_xml_in(
         &self,
-        mut work: Option<&mut crate::text::WordOperationWork>,
+        work: Option<&mut crate::text::WordOperationWork>,
+        capture: Option<&crate::document::ParseCaptureWork<'_>>,
     ) -> Result<GlossaryXml> {
         let _part_scope = crate::text::raw_root_binding_scope(&self.raw_xml, false)?;
-        if self.is_unchanged() {
-            return GlossaryXml::retained(&self.raw_xml, work);
+        let owned = if capture.is_none() {
+            Some(crate::document::acquire_model_capture(&[
+                crate::document::HeldModelInput::DocPart(self),
+            ])?)
+        } else {
+            None
+        };
+        let parent = capture
+            .or(owned.as_ref())
+            .expect("actual DocPart writer parent");
+        let result = self.to_xml_in_part_scope(work, parent)?;
+        if let Some(owned) = owned.as_ref() {
+            owned.finish()?;
+        } else {
+            parent.check_refusal()?;
         }
-        let properties_changed = self.properties.snapshot() != self.original_properties;
-        let body_changed = self.body != self.original_body;
-        let mut edits = Vec::new();
-        if properties_changed {
-            let properties = self.properties.to_xml(&self.original_properties)?;
-            if let Some(properties_span) = self.properties_span.clone() {
-                edits.push((
-                    properties_span,
-                    GlossaryXml::generated(properties, work.is_some()),
-                ));
-            } else {
-                edits.push((
-                    self.body_span.start..self.body_span.start,
-                    GlossaryXml::generated(properties, work.is_some()),
-                ));
+        Ok(result)
+    }
+
+    fn to_xml_in_part_scope(
+        &self,
+        mut work: Option<&mut crate::text::WordOperationWork>,
+        parent: &crate::document::ParseCaptureWork<'_>,
+    ) -> Result<GlossaryXml> {
+        let result = (|| {
+            if self.is_unchanged() {
+                return GlossaryXml::retained(&self.raw_xml, work);
             }
-        }
-        if body_changed {
-            let body = serialize_doc_part_body(&self.body, &self.body_xml, work.as_deref_mut())?;
-            edits.push((self.body_span.clone(), body));
-        }
-        apply_glossary_edits(&self.raw_xml, edits, work)
+            let properties_changed = self.properties.snapshot() != self.original_properties;
+            let body_changed = self.body != self.original_body;
+            let mut edits = Vec::new();
+            if properties_changed {
+                let properties = self.properties.to_xml(&self.original_properties)?;
+                if let Some(properties_span) = self.properties_span.clone() {
+                    edits.push((
+                        properties_span,
+                        GlossaryXml::generated(properties, work.is_some()),
+                    ));
+                } else {
+                    edits.push((
+                        self.body_span.start..self.body_span.start,
+                        GlossaryXml::generated(properties, work.is_some()),
+                    ));
+                }
+            }
+            if body_changed {
+                let body = serialize_doc_part_body(
+                    &self.body,
+                    &self.body_xml,
+                    work.as_deref_mut(),
+                    Some(parent),
+                )?;
+                edits.push((self.body_span.clone(), body));
+            }
+            apply_glossary_edits(&self.raw_xml, edits, work)
+        })()?;
+        parent.check_refusal()?;
+        Ok(result)
     }
 }
 
 impl CT_GlossaryDocument {
+    pub(crate) fn collect_held_input<'a>(
+        &'a self,
+        acquisition: &mut crate::document::HeldModelAcquisition<'a>,
+    ) -> Result<()> {
+        let owner = (13, std::ptr::from_ref(self) as usize);
+        acquisition.raw_slot(owner, 0, 0, &self.raw_xml)?;
+        for part in &self.doc_parts {
+            acquisition.enqueue(crate::document::HeldModelNode::DocPart(part))?;
+        }
+        Ok(())
+    }
+
     /// Borrow the stored incoming glossary record without serialization.
     #[doc(hidden)]
     pub fn retained_xml(&self) -> &[u8] {
@@ -466,8 +584,31 @@ impl CT_GlossaryDocument {
     }
 
     pub fn from_xml(xml: &[u8]) -> Result<Self> {
-        crate::document::admit_word_xml(xml, &[], None)?;
+        Self::from_xml_in(xml, None)
+    }
+
+    #[doc(hidden)]
+    pub fn from_xml_with_body_work(
+        xml: &[u8],
+        capture: &crate::document::ParseCaptureWork<'_>,
+    ) -> Result<Self> {
+        Self::from_xml_in(xml, Some(capture))
+    }
+
+    fn from_xml_in(
+        xml: &[u8],
+        inherited: Option<&crate::document::ParseCaptureWork<'_>>,
+    ) -> Result<Self> {
+        let admitted = crate::document::admit_word_source(xml, &[], None, None)?;
         validate_document_declarations_and_doctype(xml)?;
+        let initial = if inherited.is_none() {
+            admitted.body_capture()
+        } else {
+            None
+        };
+        let capture = inherited.or(initial.as_ref()).ok_or_else(|| {
+            crate::OxmlError::InvalidValue("Body raw namespace accounting state unavailable".into())
+        })?;
         let mut reader = Reader::from_reader(xml);
         reader.config_mut().trim_text(false);
         let mut buffer = Vec::new();
@@ -540,7 +681,8 @@ impl CT_GlossaryDocument {
                     {
                         let raw = capture_element(&mut reader, &element)?;
                         let source_span = event_start..reader.buffer_position() as usize;
-                        let mut part = parse_doc_part(raw, &local_prefixes, source_span)?;
+                        let mut part =
+                            parse_doc_part(raw, &local_prefixes, source_span, Some(capture))?;
                         part.inherited_namespaces = inherited_namespaces.clone();
                         doc_parts.push(part);
                     } else {
@@ -582,6 +724,7 @@ impl CT_GlossaryDocument {
                             capture_empty_element(&element)?,
                             &local_prefixes,
                             source_span,
+                            Some(capture),
                         )?;
                         part.inherited_namespaces = inherited_namespaces.clone();
                         doc_parts.push(part);
@@ -639,6 +782,10 @@ impl CT_GlossaryDocument {
             .iter()
             .filter_map(|part| part.source_span.clone())
             .collect();
+        capture.admit_namespace(0)?;
+        if let Some(initial) = &initial {
+            initial.finish()?;
+        }
         Ok(Self {
             doc_parts,
             raw_xml: xml.to_vec(),
@@ -674,81 +821,113 @@ impl CT_GlossaryDocument {
     }
 
     pub fn to_xml(&self) -> Result<Vec<u8>> {
-        Ok(self.to_xml_in(None)?.bytes)
+        Ok(self.to_xml_in(None, None)?.bytes)
+    }
+
+    #[doc(hidden)]
+    pub fn to_xml_with_body_work(
+        &self,
+        capture: &crate::document::ParseCaptureWork<'_>,
+    ) -> Result<Vec<u8>> {
+        let xml = self.to_xml_in(None, Some(capture))?.bytes;
+        capture.admit_namespace(0)?;
+        Ok(xml)
     }
 
     pub(crate) fn to_xml_in(
         &self,
         mut work: Option<&mut crate::text::WordOperationWork>,
+        capture: Option<&crate::document::ParseCaptureWork<'_>>,
     ) -> Result<GlossaryXml> {
         let _root_scope = crate::text::raw_root_binding_scope(&self.raw_xml, true)?;
         self.validate_resource_limits()?;
         let (container, empty) = doc_parts_close(&self.raw_xml)?;
-        if empty {
-            if self.doc_parts.is_empty() {
-                return GlossaryXml::retained(&self.raw_xml, work);
-            }
-            if self.doc_parts.iter().any(|part| part.source_span.is_some()) {
-                return Err(OxmlError::InvalidValue(
-                    "entry source does not belong to empty glossary".to_owned(),
-                ));
-            }
-            let (start, end) = expanded_root_wrapper(&self.raw_xml[container.clone()])?;
-            let mut replacement = GlossaryXml::generated(start, work.is_some());
-            for part in &self.doc_parts {
-                replacement.append(part.to_xml_in(work.as_deref_mut())?)?;
-            }
-            replacement.append(GlossaryXml::generated(end, work.is_some()))?;
-            return apply_glossary_edits(&self.raw_xml, vec![(container, replacement)], work);
-        }
-        let mut edits = Vec::new();
-        let mut retained = Vec::new();
-        let mut pending = GlossaryXml::generated(Vec::new(), work.is_some());
-        let mut previous = None;
-        for part in &self.doc_parts {
-            if let Some(span) = &part.source_span {
-                let index = self
-                    .source_spans
-                    .iter()
-                    .position(|source| source == span)
-                    .ok_or_else(|| {
-                        OxmlError::InvalidValue("foreign glossary source span".to_owned())
-                    })?;
-                if previous.is_some_and(|previous| index <= previous) {
+        let owned = if capture.is_none() {
+            Some(crate::document::acquire_model_capture(&[
+                crate::document::HeldModelInput::Glossary(self),
+            ])?)
+        } else {
+            None
+        };
+        let parent = capture
+            .or(owned.as_ref())
+            .expect("actual whole Glossary parent");
+        let result = (|| {
+            if empty {
+                if self.doc_parts.is_empty() {
+                    return GlossaryXml::retained(&self.raw_xml, work);
+                }
+                if self.doc_parts.iter().any(|part| part.source_span.is_some()) {
                     return Err(OxmlError::InvalidValue(
-                        "reordered or duplicate retained glossary entries".to_owned(),
+                        "entry source does not belong to empty glossary".to_owned(),
                     ));
                 }
-                previous = Some(index);
-                retained.push(span.clone());
-                if !pending.bytes.is_empty() {
+                let (start, end) = expanded_root_wrapper(&self.raw_xml[container.clone()])?;
+                let mut replacement = GlossaryXml::generated(start, work.is_some());
+                for part in &self.doc_parts {
+                    replacement.append(part.to_xml_in(work.as_deref_mut(), Some(parent))?)?;
+                }
+                replacement.append(GlossaryXml::generated(end, work.is_some()))?;
+                return apply_glossary_edits(&self.raw_xml, vec![(container, replacement)], work);
+            }
+            let mut edits = Vec::new();
+            let mut retained = Vec::new();
+            let mut pending = GlossaryXml::generated(Vec::new(), work.is_some());
+            let mut previous = None;
+            for part in &self.doc_parts {
+                if let Some(span) = &part.source_span {
+                    let index = self
+                        .source_spans
+                        .iter()
+                        .position(|source| source == span)
+                        .ok_or_else(|| {
+                            OxmlError::InvalidValue("foreign glossary source span".to_owned())
+                        })?;
+                    if previous.is_some_and(|previous| index <= previous) {
+                        return Err(OxmlError::InvalidValue(
+                            "reordered or duplicate retained glossary entries".to_owned(),
+                        ));
+                    }
+                    previous = Some(index);
+                    retained.push(span.clone());
+                    if !pending.bytes.is_empty() {
+                        edits.push((
+                            span.start..span.start,
+                            std::mem::replace(
+                                &mut pending,
+                                GlossaryXml::generated(Vec::new(), work.is_some()),
+                            ),
+                        ));
+                    }
+                    if !part.is_unchanged() {
+                        edits.push((
+                            span.clone(),
+                            part.to_xml_in(work.as_deref_mut(), Some(parent))?,
+                        ));
+                    }
+                } else {
+                    pending.append(part.to_xml_in(work.as_deref_mut(), Some(parent))?)?;
+                }
+            }
+            if !pending.bytes.is_empty() {
+                edits.push((container.start..container.start, pending));
+            }
+            for span in &self.source_spans {
+                if !retained.contains(span) {
                     edits.push((
-                        span.start..span.start,
-                        std::mem::replace(
-                            &mut pending,
-                            GlossaryXml::generated(Vec::new(), work.is_some()),
-                        ),
+                        span.clone(),
+                        GlossaryXml::generated(Vec::new(), work.is_some()),
                     ));
                 }
-                if !part.is_unchanged() {
-                    edits.push((span.clone(), part.to_xml_in(work.as_deref_mut())?));
-                }
-            } else {
-                pending.append(part.to_xml_in(work.as_deref_mut())?)?;
             }
+            apply_glossary_edits(&self.raw_xml, edits, work)
+        })()?;
+        if let Some(owned) = owned.as_ref() {
+            owned.finish()?;
+        } else {
+            parent.check_refusal()?;
         }
-        if !pending.bytes.is_empty() {
-            edits.push((container.start..container.start, pending));
-        }
-        for span in &self.source_spans {
-            if !retained.contains(span) {
-                edits.push((
-                    span.clone(),
-                    GlossaryXml::generated(Vec::new(), work.is_some()),
-                ));
-            }
-        }
-        apply_glossary_edits(&self.raw_xml, edits, work)
+        Ok(result)
     }
 }
 
@@ -990,6 +1169,7 @@ fn parse_doc_part(
     raw_xml: Vec<u8>,
     inherited_prefixes: &[String],
     source_span: Range<usize>,
+    capture: Option<&crate::document::ParseCaptureWork<'_>>,
 ) -> Result<CT_DocPart> {
     let mut reader = Reader::from_reader(raw_xml.as_slice());
     reader.config_mut().trim_text(false);
@@ -1082,7 +1262,7 @@ fn parse_doc_part(
         .map(|xml| parse_properties(xml, &owner_prefixes))
         .transpose()?
         .unwrap_or_else(CT_DocPartPr::empty);
-    let body = parse_doc_part_body(&body_xml, &owner_prefixes)?;
+    let body = parse_doc_part_body(&body_xml, &owner_prefixes, capture)?;
     Ok(CT_DocPart {
         original_properties: properties.snapshot(),
         original_body: body.clone(),
@@ -1992,7 +2172,11 @@ fn word_value(element: &BytesStart<'_>, prefixes: &[String]) -> Result<Option<St
     Ok(value)
 }
 
-fn parse_doc_part_body(raw: &[u8], inherited_prefixes: &[String]) -> Result<CT_Body> {
+fn parse_doc_part_body(
+    raw: &[u8],
+    inherited_prefixes: &[String],
+    capture: Option<&crate::document::ParseCaptureWork<'_>>,
+) -> Result<CT_Body> {
     let mut reader = Reader::from_reader(raw);
     reader.config_mut().trim_text(false);
     let mut buffer = Vec::new();
@@ -2002,19 +2186,29 @@ fn parse_doc_part_body(raw: &[u8], inherited_prefixes: &[String]) -> Result<CT_B
             Event::Start(element) => {
                 prefixes = word_prefixes_at(&element, &prefixes, None)?.into_owned();
                 if is_word_element(element.name().as_ref(), b"docPartBody", &prefixes) {
+                    let mut context = Some(crate::document::WordParseContext {
+                        body_lexicals: None,
+                        namespace_read: None,
+                        cursor: None,
+                        capture,
+                    });
                     return CT_Body::from_xml_with_prefixes_and_owner_bindings_until(
                         &mut reader,
                         &prefixes,
                         &[],
                         b"docPartBody",
-                        None,
+                        context.as_mut(),
                     );
                 }
             }
             Event::Empty(element) => {
                 prefixes = word_prefixes_at(&element, &prefixes, None)?.into_owned();
                 if is_word_element(element.name().as_ref(), b"docPartBody", &prefixes) {
+                    if let Some(capture) = capture {
+                        capture.admit_namespace(0)?;
+                    }
                     return Ok(CT_Body {
+                        root_attributes: None,
                         content: Vec::new(),
                         sect_pr: None,
                     });
@@ -2033,17 +2227,35 @@ fn serialize_doc_part_body(
     body: &CT_Body,
     source: &[u8],
     work: Option<&mut crate::text::WordOperationWork>,
+    capture: Option<&crate::document::ParseCaptureWork<'_>>,
 ) -> Result<GlossaryXml> {
     let _body_scope = crate::text::raw_root_binding_scope(source, false)?;
+    let prepared = body
+        .root_attributes
+        .as_deref()
+        .map(crate::text::RootAttributePlan::read_body_record)
+        .transpose()?;
+    let destination = crate::text::emitted_bindings();
+    let context = crate::text::BodyPublicationContext {
+        original: prepared
+            .as_ref()
+            .map(|(_, declarations)| declarations.as_slice()),
+        destination: &destination,
+        capture,
+        body_calculations: None,
+    };
     let tracked = work.is_some();
-    let xml = if let Some(work) = work {
-        let (output, lease) = work.template_word_record_output();
-        let mut writer = Writer::new(output);
-        body.write_marked(
+    let (root_start, root_end) = expanded_root_wrapper(source)?;
+    let mut output = GlossaryXml::generated(root_start, tracked);
+    let content = if let Some(work) = work {
+        let (sink, lease) = work.template_word_record_output();
+        let mut writer = Writer::new(sink);
+        body.write_contents_marked(
             &mut writer,
             crate::document::PartWrite::Whole,
             &mut |_| {},
             Some(lease.work),
+            &context,
         )?;
         let (bytes, source_map, events) = writer.into_inner().into_word_parts();
         drop(lease);
@@ -2054,17 +2266,16 @@ fn serialize_doc_part_body(
         }
     } else {
         let mut writer = Writer::new(Vec::new());
-        body.to_xml(&mut writer)?;
+        body.write_contents_marked(
+            &mut writer,
+            crate::document::PartWrite::Whole,
+            &mut |_| {},
+            None,
+            &context,
+        )?;
         GlossaryXml::generated(writer.into_inner(), false)
     };
-    let content = xml
-        .bytes
-        .strip_prefix(b"<w:body>")
-        .and_then(|xml| xml.strip_suffix(b"</w:body>"))
-        .ok_or_else(|| OxmlError::MissingElement("serialized w:body wrapper".to_owned()))?;
-    let (root_start, root_end) = expanded_root_wrapper(source)?;
-    let mut output = GlossaryXml::generated(root_start, tracked);
-    output.append_slice(&xml, 8..8 + content.len())?;
+    output.append(content)?;
     output.append(GlossaryXml::generated(root_end, tracked))?;
     Ok(output)
 }
@@ -2144,6 +2355,184 @@ fn standalone_event(event: Event<'static>) -> Result<Vec<u8>> {
 
 #[cfg(test)]
 mod tests {
+
+    #[test]
+    fn fx405_docpart_constructor_borrows_original_work_and_preserves_parse_results() {
+        let original_xml = br#"<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:host="urn:fx405:original"><w:body><w:p/></w:body></w:document>"#;
+        let original = crate::document::CT_Document::from_xml(original_xml).unwrap();
+        let parent =
+            crate::document::ParseCaptureWork::for_document(&original, None, None, None, &[])
+                .unwrap();
+        let content = br#"<w:p xmlns:x="urn:constructor:original"><w:r><w:t>A&amp;B</w:t></w:r><x:opaque x:keep="yes"/></w:p>"#;
+        let ordinary = CT_DocPart::from_body_xml(content).unwrap();
+        let inherited = CT_DocPart::from_body_xml_with_body_work(content, &parent).unwrap();
+        assert_eq!(inherited.raw_xml, ordinary.raw_xml);
+        assert_eq!(inherited.body_xml, ordinary.body_xml);
+        assert_eq!(inherited.body, ordinary.body);
+        assert_eq!(inherited.original_body, ordinary.original_body);
+        assert_eq!(inherited.original_properties, ordinary.original_properties);
+        assert_eq!(inherited.word_prefixes, ordinary.word_prefixes);
+        assert_eq!(
+            inherited.inherited_namespaces,
+            ordinary.inherited_namespaces
+        );
+        assert_eq!(inherited.properties_span, ordinary.properties_span);
+        assert_eq!(inherited.body_span, ordinary.body_span);
+        assert!(inherited.source_span.is_none() && ordinary.source_span.is_none());
+        assert_eq!(inherited.dirty_raw, ordinary.dirty_raw);
+        assert!(
+            std::str::from_utf8(&inherited.raw_xml)
+                .unwrap()
+                .starts_with(&format!(
+                    r#"<w:docPart xmlns:w="{W_NS}"><w:docPartPr/><w:docPartBody>"#
+                ))
+        );
+        for invalid in [b"<w:p".as_slice(), b"<!DOCTYPE p><w:p/>".as_slice()] {
+            let expected = CT_DocPart::from_body_xml(invalid).unwrap_err().to_string();
+            let clear =
+                crate::document::ParseCaptureWork::for_document(&original, None, None, None, &[])
+                    .unwrap();
+            let actual = CT_DocPart::from_body_xml_with_body_work(invalid, &clear).unwrap_err();
+            assert_eq!(actual.to_string(), expected);
+            clear.check_refusal().unwrap();
+            clear.finish().unwrap();
+        }
+        assert_eq!(
+            original.extra_namespaces,
+            vec![("xmlns:host".into(), "urn:fx405:original".into())]
+        );
+        parent.check_refusal().unwrap();
+        parent.finish().unwrap();
+    }
+
+    #[test]
+    fn fx405_docpart_constructor_keeps_paid_prefix_and_zero_input_refusal() {
+        let original_xml = br#"<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:host="urn:fx405:original"><w:body><w:p/></w:body></w:document>"#;
+        let original = crate::document::CT_Document::from_xml(original_xml).unwrap();
+        let parent =
+            crate::document::ParseCaptureWork::for_document(&original, None, None, None, &[])
+                .unwrap();
+        let mut producer = crate::header_footer::CT_HdrFtr::new();
+        producer
+            .extra_namespaces
+            .push(("xmlns:host".into(), "urn:fx405:original".into()));
+        // The original model retains28 bytes, K124 gives3472. Each real
+        // header declaration costs32, so108 writes leave16 before the
+        // actual71-byte constructor declaration, without a limit getter.
+        for _ in 0..108 {
+            producer.to_xml_header_with_body_work(&parent).unwrap();
+        }
+        parent.check_refusal().unwrap();
+        let error = CT_DocPart::from_body_xml_with_body_work(b"<w:p", &parent).unwrap_err();
+        assert!(
+            matches!(error, OxmlError::InvalidValue(ref cause) if cause == "Body raw namespace output exceeds admitted source work")
+        );
+        assert!(parent.check_refusal().is_err());
+        assert!(CT_DocPart::from_body_xml_with_body_work(b"<w:p/>", &parent).is_err());
+        assert!(parent.finish().is_err());
+        let empty = crate::document::CT_Document::new();
+        let zero =
+            crate::document::ParseCaptureWork::for_document(&empty, None, None, None, &[]).unwrap();
+        zero.check_refusal().unwrap();
+        let error = CT_DocPart::from_body_xml_with_body_work(b"<w:p/>", &zero).unwrap_err();
+        assert!(
+            matches!(error, OxmlError::InvalidValue(ref cause) if cause == "Body raw namespace output exceeds admitted source work")
+        );
+        assert!(zero.finish().is_err());
+        assert!(CT_DocPart::from_body_xml(b"<w:p/>").is_ok());
+        assert_eq!(
+            original.extra_namespaces,
+            vec![("xmlns:host".into(), "urn:fx405:original".into())]
+        );
+    }
+
+    #[test]
+    fn fx405_docpart_replacement_preserves_wrapper_properties_and_failed_install() {
+        let xml = br#"<q:glossaryDocument xmlns:q="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:x="urn:keep"><q:docParts><q:docPart keep="entry"><q:docPartPr><q:name q:val="owned"/><x:property x:tag="opaque"/></q:docPartPr><q:docPartBody keep="body"><q:p><q:r><q:t>old</q:t></q:r></q:p></q:docPartBody><x:sibling/></q:docPart></q:docParts></q:glossaryDocument>"#;
+        let original = CT_GlossaryDocument::from_xml(xml).unwrap();
+        let mut part = original.doc_parts[0].clone();
+        let span = part.source_span.clone();
+        let namespaces = part.inherited_namespaces.clone();
+        let content = br#"<q:p xmlns:q="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><q:r><q:t>new</q:t></q:r></q:p><x:body/>"#;
+        let parent = crate::document::acquire_doc_part_replacement_capture(&part, content).unwrap();
+        part.replace_body_content_xml_with_body_work(content, &parent)
+            .unwrap();
+        assert_eq!(part.source_span, span);
+        assert_eq!(part.inherited_namespaces, namespaces);
+        assert!(part.dirty_raw);
+        assert_eq!(part.properties.name.as_deref(), Some("owned"));
+        let output = part.to_xml().unwrap();
+        let text = std::str::from_utf8(&output).unwrap();
+        assert!(text.contains("keep=\"entry\"") && text.contains("keep=\"body\""));
+        assert!(text.contains("<x:property x:tag=\"opaque\"/>") && text.contains("<x:sibling/>"));
+        assert!(text.contains(">new<") && !text.contains(">old<"));
+        parent.finish().unwrap();
+        for invalid in [b"<q:p".as_slice(), b"<!DOCTYPE p><q:p/>".as_slice()] {
+            let before = part.to_xml().unwrap();
+            let mut ordinary = part.clone();
+            let old = ordinary.replace_body_content_xml(invalid).unwrap_err();
+            let parent =
+                crate::document::acquire_doc_part_replacement_capture(&part, invalid).unwrap();
+            let error = part
+                .replace_body_content_xml_with_body_work(invalid, &parent)
+                .unwrap_err();
+            assert_eq!(error.to_string(), old.to_string());
+            assert_eq!(
+                part.to_xml().unwrap(),
+                before,
+                "old parse/doctype error leaves all installed state unchanged"
+            );
+            assert_eq!(part.source_span, span);
+            assert_eq!(part.inherited_namespaces, namespaces);
+            parent.finish().unwrap();
+        }
+        let mut empty = original.doc_parts[0].clone();
+        empty.replace_body_content_xml(b"").unwrap();
+        assert!(empty.body.content.is_empty());
+        assert_eq!(empty.properties.name.as_deref(), Some("owned"));
+    }
+
+    #[test]
+    fn fx405_glossary_keeps_assigned_body_input_separate_from_wrapper() {
+        let main = br#"<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:k="urn:keep"><w:body xmlns:x="urn:main" k:body="B"/></w:document>"#;
+        let mut body = crate::document::CT_Document::from_xml(main).unwrap().body;
+        body.content
+            .push(std::sync::Arc::new(crate::document::BodyContent::RawXml(
+                Box::new(b"<x:added/>".to_vec()),
+            )));
+        let source = br#"<w:docPart xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:docPartPr/><w:docPartBody xmlns:x="urn:wrapper" keep="W"/></w:docPart>"#;
+        let mut part = parse_doc_part(source.to_vec(), &["w".to_owned()], 0..source.len(), None)
+            .expect("actual wrapper owner");
+        assert!(part.body.root_attributes.is_none());
+        part.body = body;
+        let output = part
+            .to_xml()
+            .expect("actual shared Body content publication");
+        let text = std::str::from_utf8(&output).unwrap();
+        assert!(text.contains("keep=\"W\""));
+        assert!(!text.contains("k:body="));
+        let mut reader = quick_xml::NsReader::from_reader(output.as_slice());
+        let mut buffer = Vec::new();
+        let mut added = 0;
+        loop {
+            match reader.read_resolved_event_into(&mut buffer).unwrap() {
+                (
+                    quick_xml::name::ResolveResult::Bound(quick_xml::name::Namespace(uri)),
+                    quick_xml::events::Event::Empty(element),
+                ) if element.local_name().as_ref() == b"added" => {
+                    assert_eq!(uri, b"urn:main");
+                    added += 1;
+                }
+                (_, quick_xml::events::Event::Eof) => break,
+                _ => {}
+            }
+            buffer.clear();
+        }
+        assert_eq!(added, 1);
+        parse_doc_part(output.clone(), &["w".to_owned()], 0..output.len(), None)
+            .expect("published wrapper reopens");
+    }
+
     use super::*;
     use crate::text::CT_P;
 
@@ -2834,5 +3223,50 @@ mod tests {
                 "{xml:?}"
             );
         }
+    }
+
+    #[test]
+    fn fx405_glossary_doc_part_body_wrapper_custody_keeps_main_body_attrs_separate() {
+        let glossary_xml = format!(
+            r#"<w:glossaryDocument xmlns:w="{W_NS}" xmlns:g="urn:glossary"><w:docParts><w:docPart><w:docPartPr><w:name w:val="Card"/></w:docPartPr><w:docPartBody g:wrap="kept"><w:p><w:r><w:t>old</w:t></w:r></w:p></w:docPartBody></w:docPart></w:docParts></w:glossaryDocument>"#
+        );
+        let mut glossary = CT_GlossaryDocument::from_xml(glossary_xml.as_bytes()).unwrap();
+        assert_eq!(glossary.doc_parts[0].body.root_attributes, None);
+
+        let main_xml = format!(
+            r#"<w:document xmlns:w="{W_NS}"><w:body xmlns:k="urn:main" k:body="B"><w:p><w:r><w:t>from-main</w:t></w:r></w:p></w:body></w:document>"#
+        );
+        let main = crate::document::CT_Document::from_xml(main_xml.as_bytes()).unwrap();
+        assert!(main.body.root_attributes.is_some());
+
+        let mut assigned = main.body.clone();
+        assigned.sect_pr = None;
+        glossary.doc_parts[0].body = assigned;
+
+        let out = glossary.to_xml().unwrap();
+        let out_str = std::str::from_utf8(&out).unwrap();
+        assert!(
+            out_str.contains(r#"g:wrap="kept""#),
+            "wrapper attr preserved: {out_str}"
+        );
+        assert!(
+            !out_str.contains(r#"k:body="B""#),
+            "main body attr must not transplant onto docPartBody: {out_str}"
+        );
+        assert!(
+            out_str.contains("from-main"),
+            "assigned content written: {out_str}"
+        );
+
+        let reopened = CT_GlossaryDocument::from_xml(&out).unwrap();
+        assert_eq!(reopened.doc_parts[0].body.root_attributes, None);
+        assert_eq!(
+            reopened.doc_parts[0]
+                .body
+                .paragraphs()
+                .map(|p| p.text())
+                .collect::<Vec<_>>(),
+            vec!["from-main"]
+        );
     }
 }

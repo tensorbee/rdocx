@@ -40,8 +40,8 @@ regenerated, never hand-edited.
 | M22, Word depth | 12 | 12 | 0 | 0 |
 | M23, From-scratch business documents | 24 | 24 | 0 | 0 |
 | M24, Modern DOCX authoring completeness | 54 | 32 | 0 | 22 |
-| X, Cross-cutting | 441 | 404 | 0 | 33 |
-| **Total** | 772 | 686 | 0 | 82 |
+| X, Cross-cutting | 452 | 441 | 0 | 7 |
+| **Total** | 783 | 723 | 0 | 56 |
 <!-- AUTOGEN:backlog-summary END -->
 
 ## All F-IDs
@@ -865,7 +865,7 @@ HLD14 contract before adopting contributor changes.
 | F-X283 | Bound whole-cell setters and Python open-replace-save cost | S96 | L | done |
 | F-X284 | Review performance and memory and rank optimization work | S96.1 | M | done |
 | F-X285 | Complete carried numerical performance targets | S96.1 | L | done |
-| F-X286 | Qualify and reduce memory footprint and retained history | S96.2 | L | pending |
+| F-X286 | Qualify and reduce memory footprint and retained history | S96.2 | L | done |
 | F-X287 | Repair note comparison after Word-save normalization | S96.1 | L | done |
 | F-X288 | Repair seven native ordinary furniture-frame differences | S96.1 | L | done |
 | F-X289 | Requalify historical native kerning and right-edge coverage | S96.1 | L | done |
@@ -900,8 +900,8 @@ HLD14 contract before adopting contributor changes.
 | F-X318 | Give rich mail merge header and footer copies fresh identities and keep imported bookmark ids distinct | S96.1 | L | done |
 | F-X319 | Keep region row fragment note and comment references in rich mail merge | S96.1 | S | done |
 | F-X320 | Write story editor items without redundant namespace declarations | S96.1 | M | done |
-| F-X321 | Move the stable family to 0.18.0 and the incubating family to 0.16.0 | S96.2 | S | pending |
-| F-X322 | Close the Word body baseline residuals at 11 and 24 pt | S96.2 | M | pending |
+| F-X321 | Move the stable family to 0.18.0 and the incubating family to 0.16.0 | S96.2 | S | done |
+| F-X322 | Close the Word body baseline residuals at 11 and 24 pt | S96.2 | M | done |
 | F-X323 | Return the current layout after an owned text replacement | S96.1 | S | done |
 | F-X324 | Escape story text and part names in CLI Markdown conversion | S96.1 | S | done |
 | F-X325 | Keep rpptx-cli lint-clean without the default template feature | S96.1 | S | done |
@@ -912,36 +912,36 @@ HLD14 contract before adopting contributor changes.
 | F-X330 | Keep document text literal in Markdown conversion | S96.1 | S | done |
 | F-X331 | Keep references from outside a template range resolving to its repeated bookmarks | S96.1 | S | done |
 | F-X332 | Make the CI gate fail when any required CI job fails | S96.1 | S | done |
-| F-X333 | Credit template range header copies in the scoped Field work ledger | S96.2 | S | pending |
+| F-X333 | Credit template range header copies in the scoped Field work ledger | S96.2 | S | done |
 | F-X334 | Write field results without a redundant run-level w namespace | S96.1 | M | done |
 | F-X335 | Keep bold and italic markers next to punctuation working in Markdown conversion | S96.1 | S | done |
-| F-X336 | Render a scalar beside a field in a header or footer template range | S96.2 | S | pending |
+| F-X336 | Render a scalar beside a field in a header or footer template range | S96.2 | S | done |
 | F-X337 | Keep adjacent code runs as separate code spans in Markdown conversion | S96.1 | S | done |
-| F-X338 | Expand template ranges owned by a text box | S96.2 | S | pending |
-| F-X339 | Evaluate loop variables inside notes and comments of a template range | S96.2 | S | pending |
+| F-X338 | Expand template ranges owned by a text box | S96.2 | S | done |
+| F-X339 | Evaluate loop variables inside notes and comments of a template range | S96.2 | S | done |
 | F-X340 | Write mail merge and bibliography source parts without redundant namespace declarations | S96.1 | S | done |
 | F-X341 | Render templates whose range or condition drops the only section naming a header | S96.1 | S | done |
 | F-X342 | Write retained run content without redundant namespace declarations | S96.1 | S | done |
 | F-X343 | Rebuild tables of contents, generated tables and the bibliography style in parts that start with a byte order mark | S96.1 | S | done |
 | F-X344 | Import the inline HTML emphasis that Markdown conversion writes | S96.1 | S | done |
-| F-X345 | Write ruby text in Markdown conversion | S96.2 | S | pending |
-| F-X346 | Expand template ranges that hold legacy form fields | S96.2 | S | pending |
+| F-X345 | Write ruby text in Markdown conversion | S96.2 | S | done |
+| F-X346 | Expand template ranges that hold legacy form fields | S96.2 | S | done |
 | F-X347 | Keep settings children in the Word namespace under a group that rebinds w | S96.1 | S | done |
 | F-X348 | Leave external hyperlink anchors unrenamed in template ranges and rich merge | S96.1 | S | done |
 | F-X349 | Keep no-break and soft hyphens in field result text | S96.1 | M | done |
-| F-X350 | Render templates that hold argument-free complex and simple fields | S96.2 | S | pending |
+| F-X350 | Render templates that hold argument-free complex and simple fields | S96.2 | S | done |
 | F-X351 | Import the line breaks Markdown conversion writes in headings and table cells | S96.1 | S | done |
-| F-X352 | Render nested template ranges whose inner array is empty | S96.2 | S | pending |
-| F-X353 | Align template copy field credits with XML spans and quoted switches | S96.2 | M | pending |
+| F-X352 | Render nested template ranges whose inner array is empty | S96.2 | S | done |
+| F-X353 | Align template copy field credits with XML spans and quoted switches | S96.2 | M | done |
 | F-X354 | Write generated note items with only destination-missing namespace bindings | S96.1 | S | done |
-| F-X355 | Give retained-content publication the final modeled-owner namespace scope | S96.2 | M | pending |
+| F-X355 | Give retained-content publication the final modeled-owner namespace scope | S96.2 | M | done |
 | F-X356 | Make closed-stdout CLI checks wait for a pipe with no reader | S96.1 | S | done |
 | F-X357 | Write full styles parts without redundant generated namespace declarations | S96.1 | M | done |
-| F-X358 | Place ruby under its actual run owner and retain its imported base text | S96.2 | L | pending |
+| F-X358 | Place ruby under its actual run owner and retain its imported base text | S96.2 | L | done |
 | F-X359 | Reuse exact surviving heading-fragment bookmarks on repeated TOC rebuild | S96.1 | M | done |
 | F-X360 | Preserve unquoted UNC hyperlink locations during copied-reference remapping | S96.1 | S | done |
 | F-X361 | Reuse template Source buffers for byte-identical edit plans | S96.1 | S | done |
-| F-X362 | Borrow qualified template inventory Source ranges without duplicate materialization | S96.2 | M | pending |
+| F-X362 | Borrow qualified template inventory Source ranges without duplicate materialization | S96.2 | M | done |
 | F-X363 | Use physical template table-child offsets in BOM parts | S96.1 | S | done |
 | F-X364 | Use physical modeled namespace-owner spans in BOM parts | S96.1 | S | done |
 
@@ -963,13 +963,13 @@ HLD14 contract before adopting contributor changes.
 
 | F-X373 | Persist compatibility child leases before observation and qualify graceful cleanup | S96.1 | S | done |
 
-| F-X374 | Preserve companion ownership in Native document insertion | S96.2 | L | pending |
+| F-X374 | Preserve companion ownership in Native document insertion | S96.2 | L | done |
 
 | F-X375 | Preserve row boundary XML through span and omission edits | S96.1 | M | done |
 
 | F-X376 | Keep semantic paragraph properties when merging table cells | S96.1 | M | done |
 
-| F-X377 | Qualify read-only process snapshots without setuid ownership assumptions | S96.2 | S | pending |
+| F-X377 | Qualify read-only process snapshots without setuid ownership assumptions | S96.2 | S | done |
 
 | F-X378 | Remap note and comment references in copied fragment stories | S96.1 | M | done |
 
@@ -981,17 +981,17 @@ HLD14 contract before adopting contributor changes.
 
 | F-X382 | Preserve namespace context through copied comment serialization | S96.1 | M | done |
 | F-X383 | Compare changed text leaves containing XML character references | S96.1 | M | done |
-| F-X384 | Preserve equivalent split text within controls fields and text boxes | S96.2 | L | pending |
+| F-X384 | Preserve equivalent split text within controls fields and text boxes | S96.2 | L | done |
 | F-X385 | Preserve source correlation for drawing runs at complex field boundaries | S96.1 | M | done |
 | F-X386 | Keep generated empty run properties from creating false resolved revisions | S96.1 | M | done |
-| F-X387 | Track supported run formatting changes within protected owners | S96.2 | L | pending |
+| F-X387 | Track supported run formatting changes within protected owners | S96.2 | L | done |
 | F-X388 | Compare paragraph count and alignment changes inside table cells | S96.1 | M | done |
 | F-X389 | Preserve final paragraph terminators through hyperlink boundary comparison | S96.1 | M | done |
 | F-X390 | Carry supported bookmarked heading boundaries during comparison | S96.1 | M | done |
 | F-X391 | Resolve ordinary tracked note owner removal with actual custody proof | S96.1 | L | done |
 | F-X392 | Make moved footnote reference comparisons safe under exact native identity | S96.1 | L | done |
 | F-X393 | Borrow replay Source bytes without duplicate retained buffers | S96.1 | M | done |
-| F-X394 | Bound saved-body edit work across qualified unchanged blocks | S96.2 | XL | pending |
+| F-X394 | Bound saved-body edit work across qualified unchanged blocks | S96.2 | XL | done |
 | F-X395 | Preserve hyperlinks in imported simple field results | S96.1 | M | done |
 | F-X396 | Preserve optional hyphens during RTF import | S96.1 | S | done |
 | F-X397 | Preserve local hyperlink aliases during Native publication | S96.1 | M | done |
@@ -1006,7 +1006,7 @@ HLD14 contract before adopting contributor changes.
 
 | F-X404 | Resolve Word paragraph moves across paired native range boundaries | S96.1 | M | done |
 
-| F-X405 | Preserve current Body ownership through empty nested template results | S96.2 | M | pending |
+| F-X405 | Preserve current Body ownership through empty nested template results | S96.2 | M | done |
 | F-X406 | Resolve closed ordinary note owners carried by complete paragraph moves | S96.1 | M | done |
 | F-X407 | Prevent template publication from orphaning retained comment roots | S96.1 | M | done |
 
@@ -1015,14 +1015,29 @@ HLD14 contract before adopting contributor changes.
 | F-X409 | Preserve imported row and cell cnfStyle payload during typed writes | S96.1 | M | done |
 
 | F-X410 | Preserve paragraph cnfStyle scalar identity through attributed replay | S96.1 | S | done |
-| F-X411 | Render zero-height and zero-width shapes as degenerate lines in PowerPoint | S96.2 | S | pending |
-| F-X412 | Support EMF clipping paths and regions in the oxml-pdf EMF player | S96.2 | M | pending |
-| F-X413 | Triage neurotic_docx_bench 2026-12 conversion failures and memory-guard hits | S96.2 | M | pending |
-| F-X414 | Expose chart axis log scaling, crossing position, rounded corners, fonts and legend placement | S96.2 | M | pending |
-| F-X415 | Add typed per-series chart styling, markers and native trendlines | S96.2 | L | pending |
-| F-X416 | Expose rich headers and footers, paragraph bookmarks, field-char runs and left borders on the Word facade | S96.2 | M | pending |
+| F-X411 | Render zero-height and zero-width shapes as degenerate lines in PowerPoint | S96.2 | S | done |
+| F-X412 | Support EMF clipping paths and regions in the oxml-pdf EMF player | S96.2 | M | done |
+| F-X413 | Reach top rank on neurotic_docx_bench 2026-12 across conversion, hostile inputs and redlines | S96.2 | M | done |
+| F-X413a | Reproduce neurotic_docx_bench 2026-12 baseline and fix all 11 conversion failures | S96.2 | M | done |
+| F-X413b | Close all 15 penalized hostile-input cells on neurotic_docx_bench bombs_2612 | S96.2 | L | done |
+| F-X413c | Close clean-document layout, font-metric and pagination gaps on convert_1000 | S96.2 | XL | done |
+| F-X413d | Match Word tracked-changes and comment-balloon PDF rendering on convert_1000 | S96.2 | L | done |
+| F-X413e | Qualify rdocx-cli compare, accept and reject on redline_1000 and bombs_2612 | S96.2 | L | done |
+| F-X414 | Expose chart axis log scaling, crossing position, rounded corners, fonts and legend placement | S96.2 | M | done |
+| F-X415 | Add typed per-series chart styling, markers and native trendlines | S96.2 | L | done |
+| F-X416 | Expose rich headers and footers, paragraph bookmarks, field-char runs and left borders on the Word facade | S96.2 | M | done |
+| F-X417 | Reach 100 percent validator detection with zero valid-control false alarms across rdocx and rpptx | S96.2 | M | done |
+| F-X418 | Close remaining chart, frame, TOC render and Word thumbnail grid gaps | S96.2 | L | done |
+| F-X419 | Accelerate Word and PowerPoint document creation, Python editing, read and accept hot paths | S96.2 | L | done |
+| F-X420 | Early-stop prefix pagination for bounded page-range Word rendering | S96.2 | M | done |
+| F-X421 | Support Word comparison across renumbered heading bookmarks and shifted footnote IDs | S96.2 | M | done |
+| F-X422 | Consolidate duplicated Python chart option parsers from rdocx-py and rpptx-py into oxml-py-support | - | S | pending |
 
 <!-- AUTOGEN:backlog-MX END -->
+
+F-X422 registers should-fix finding S2 from `.claude/reviews/S96.2-sprint-review-pass-1.md` on 2026-12-15: consolidate the five duplicated chart option, font, marker, series-style and trendline Python parsers across `crates/rdocx-py/src/document.rs:304-544` and `crates/rpptx-py/src/shape.rs:202-442` into `oxml-py-support`. Pending, undesigned and unclaimed.
+
+The user approved carrying four benchmark observations on 2026-12-15. They are the overall conversion ITT target above 80 (F-X413 A1 and F-X413d A3), clean-document page-count mismatch total (F-X413c A2), tracked-without-comments score (F-X413d A2) and Word-rendered redline visual score (F-X413e A1). After Word 0.18.0 is published, ask the benchmark maintainer in [#456](https://github.com/tensorbee/rdocx/issues/456) to remeasure both conversion lanes using `--system-fonts` with the document fonts installed and any substitutions recorded, and to run the separate Word-rendered redline evaluation. Verify the results against the pinned corpus before claiming the target or revisiting the badge under Q-S962-10. This acceptance evidence is pending publication and the upstream rerun.
 
 F-X318 and F-X319 register two pre-existing rich mail merge defects found during the F-X316 microscope on 2026-11-13: header and footer copies of a merged fragment keep bookmark references the importer never renames, and the region row path renames fragment bookmarks twice. The user chose under Q-S961-INT-32 to fix both in S96.1. F-X320 registers the story editor's redundant namespace declarations, the retained F-X286 P1 302-byte difference, for S97. All three are pending, undesigned and unclaimed.
 

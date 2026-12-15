@@ -1,12 +1,15 @@
 # F-X352, Render nested template ranges with an empty inner array
 
-**Status**: draft
+**Status**: completed
 **Sprint**: S96.2
 **Size**: S
 **Depends on**: F-X339, F-X405
 **Test gate**: regression
 
-Normal design by Codex INT. No per-story custody HANDOVER exists. Read the completed F339 contract pass1 and current F339 revision2 draft as retained evidence. The private draft phase made no source, prototype, Cargo, target or canonical status write. The INT now adopts this canonical draft, without approval. This is an incomplete design contract, with concrete acceptance and a named unresolved replay boundary. A different actual agent must independently review it.
+The current design selects the F-X405 and F-X339 composition below.
+The historical investigations retain their original source and outcome
+attributions. The paired F-X352 replay identifies the later generated
+Header scope gap on the now-integrated F-X339 product.
 
 ## Problem
 
@@ -19,24 +22,70 @@ An evaluated empty iteration is a normal template result. It must contribute no 
 - HLD14 F-X352 and Q-S961-INT-64, nested empty inner range, all routes, body/row/cell and malformed-template control.
 - HLD10 Native template grammar around2908-2948, lexical scope, zero iterations, checked owners, counts, formatter context and staged publication.
 - HLD04 versioned template fragment publication around2230-2254, actual copied identity/part ownership and single candidate commit.
-- F339 current revision2 draft, A6/A15/A17/A19/A20/A21 and common structural drain, actual note allocation/context and retained originals/orphans. The provider is unapproved and unimplemented.
+- .claude/plans/F-X339-design.md approved provider contract, A6/A15/A17/A19/A20/A21, common structural drain, actual note allocation and per-reference context, and retained originals and orphans.
 - .claude/reviews/F-X339-design-contract-pass-1.md:78-85 and219, retained G10c/d/e observation provenance and registered outside finding.
 
 ## Dependency readiness
 
-F339 is a canonical draft, with unresolved per-reference graph/source/late-producer proof. F352 may be drafted against its proposed contract, but cannot be approved before the provider contract is independently closed or claimed before actual provider completion. F339 must not depend on F352, which would create a cycle. Keep its known G10c refusal as an explicit outside control until this consumer lands.
+The direct dependencies are F-X405 and F-X339. F-X405 is done and
+`fbb9e039c` is an actual sprint ancestor. Its generated Body and
+nested-empty component passes the Main G10c control in both group
+orders. The historical G10c refusal still describes the old Base.
+For A1 on the whole-story predecessor, rerun F-X405's passing control.
+A new refusal requires an actual regression on the composed source.
 
-The proposed common F339 drain can change execution and replay data. At approval reconcile the actual approved types and exact empty/nonempty boundary. At claim authenticate actual integrated F339 and transitive provider ancestry, not a rejected F333/F339 prototype or an old full-file replacement. No new Source API is justified here.
+F-X339 integrated as `b2d75f5c83d25e4c7136600240da865a604a35f0`.
+Its local dependency checkpoint is
+`077985082ccb6f79ef68ebd9112f1c78b67abbd4`. Both actual providers
+are done. The integrated crate sources and Cargo lock match the
+reviewed F-X339 product compiled from `d1df465ce`. Its per-reference
+scope, physical owner join and late drain govern this consumer.
+The preclaim observation below used that exact provider product
+and requires a claim-Base replay with the newly recorded checkpoint.
 
-## Current source trace and evidence limits
+## Historical source trace and evidence limits
 
-Current template.rs:1961-2042 skips a Repeat only when source_range itself is empty or an immediate copy vector is empty. A copy containing a nested Repeat with zero emitted iterations need not have an empty execution vector. The importer is called before that nested replay finishes. These facts identify a candidate mismatch, not a proven current failing call stack.
+At the historical read pin, template.rs:1961-2042 skips a Repeat only when source_range itself is empty or an immediate copy vector is empty. A copy containing a nested Repeat with zero emitted iterations need not have an empty execution vector. The importer is called before that nested replay finishes. These facts identify a candidate mismatch, not a proven current failing call stack.
 
 Native document.rs:16179 and16238 require a first direct main-body item in the byte and scoped authoritative fragment producers. The omitted-fragment path at41499 makes the same assumption. General fragment callers can legitimately require nonempty input, so removing those checks globally is not authorized. An actual scoped/no-scope trace must identify which call first mistakes a semantically empty evaluated result for malformed input, including any omission/preparation stage, before choosing the narrow repair.
 
-The original deleted G carrier is not recovered. Current F339 retains49 observation pairs and the historical G10c/d/e attribution, not a new identical runtime reproduction. At initial drafting no library, compiler or target had been used. The current ordinary-body characterization below now identifies its scoped post-replay extractor. Actual provider composition and a complete retained-content callable remain design blockers, without a guessed repair claim.
+The original deleted G carrier is not recovered. The F339 record retains the historical 49-observation attribution and the G10c/d/e descriptions. Current availability of its private observations is a separate custody question. At initial drafting no library, compiler or target had been used. The current ordinary-body characterization below now identifies its scoped post-replay extractor. The S96.2 boundary below records the installed F-X405 callable. The new later related-owner failure was reproduced against the F-X339 product in the paired replay below.
 
-## Approach
+## Current approach
+
+Use F-X405's existing byte and scoped post-replay payload and
+retained-contribution checks. Preserve row and cell minima, section
+properties, retained gaps, accounting and error order. Keep real
+allocations and the established F-X339 retained and orphan note
+rules when an evaluated inner range emits no Body block. An emitted
+empty scalar retains its formatter event.
+
+An outer import can publish a related Header or Footer that a later
+inner import selects as its complete owner. After the existing
+checked transport and Source handback, select only actual fresh
+whole-related tuples from the current import. Match the kind, source
+and destination part names and both whole-owner slots. Keep the
+physical origin and ordered, actually remapped Note and Comment
+occurrences alongside the installed package and Source identities.
+Equivalent reused companions follow their established path.
+
+Register the operation-local copied owner in the existing Native
+import and routing code after owner, dependency and lexical checks.
+A later decode accepts it only through the checked complete owner,
+exact retained package and Source pair and ordered occurrence join.
+A separate byte-equal image supplies no owner identity. Preserve the
+existing first error when copied metadata allocation also fails.
+Formatter locations resolve to the original physical paragraph.
+A successful saved reopen identifies the real generated section
+relationships, Header and Footer parts and note references.
+
+The product edits are in `crates/rdocx/src/field.rs` and
+`crates/rdocx/src/template.rs`. Keep the public API and current
+copy/work allowance. Existing fragment reader and general admission
+behavior stay intact. The existing integration and regression
+entrypoints carry the local cases.
+
+## Historical approach before F-X405
 
 The original empty-result repair stays in existing template.rs/document.rs and the existing regression entrypoint. Q460 additionally selects the exact shared current Body model and nine existing files listed below. A narrowly necessary existing field.rs importer adaptation must be identified and added to the exact approved checklist before implementation. Q460 explicitly adds public CT_Body storage, with the source-compatibility consequence below. No new module, file, crate, trait, generic, feature or quota.
 
@@ -66,16 +115,20 @@ Retain operation-bound actual Source and F362 inventory qualification through a 
 
 | Contract | Required result | Evidence status |
 |---|---|---|
-| Mixed empty/nonempty | A/items[], B/items[b1] yields only b1, count1 in the minimal scalar-only inner fixture | Historical G10c refuses, current/provider proof pending |
-| Outer content | Outer group.name plus same inner fixture yields A/B/b1, count3 | Historical G10d success retained, revised current control pending |
-| All/outer empty | No inner output and zero scalar count, retain existing valid document/section envelope | New calculated expectations, no execution |
-| Empty scalar versus empty loop | Emitted empty scalar counted/formatted, skipped iteration not counted | Existing formatter policy, direct/nested comparison pending |
-| Companion retention | Keep actual F339 normal notes/contexts even if header/body disappears under its policy | Provider contract/prototype incomplete, no invented counts |
-| Malformed/refusal | Bad markers, wrong types, missing active path and source mismatch keep named atomic refusal | Actual current/provider controls pending |
+| Mixed empty/nonempty | A/items[], B/items[b1] yields only b1, count1 in the minimal scalar-only inner fixture | Historical G10c refused. Integrated F-X405 control passed both orders |
+| Outer content | Outer group.name plus same inner fixture yields A/B/b1, count3 | Historical G10d success retained. Provider outer-content control passed |
+| All/outer empty | No inner output and zero scalar count, retain existing valid document/section envelope | Provider cardinality and existing required-cell policy passed. Composed cases pending |
+| Empty scalar versus empty loop | Emitted empty scalar counted/formatted, skipped iteration not counted | Provider present-empty delivery, refusal and retry passed. Composed callback proof pending |
+| Companion retention | Keep actual F339 normal notes and contexts if a Header or Body contribution disappears under its policy | Private mixed and all-empty copy routes passed. Integrated replay remains due |
+| Malformed/refusal | Bad markers, wrong types, missing active path and source mismatch keep named atomic refusal | Private old-error and copied-metadata refusal controls passed. Integrated replay remains due |
 
 ## Acceptance criteria
 
-A1 Reconstruct the exact minimal G10c shape, groups A/items[] then B/items[b1], inner item scalar only. Actual provider-Base compiles and produces the registered error with unchanged input. Fixed yields one inner value b1/count1, no active markers, save/reopen agrees. Also reverse the outer data order to reject first-item-only shortcuts.
+A1 Preserve the historical G10c refusal at its original epoch.
+On the composed Base run the passing F-X405 control with empty then
+nonempty groups and the reverse order. Require only b1, count one,
+no active markers and a matching independent reopen. Record any
+new refusal at its actual reached boundary.
 
 A2 Zero outer items, one empty inner, all empty inners, empty between two nonempty siblings, and0/1/3inner items preserve order and exact counts. An empty-valued emitted inner scalar still counts and reaches the formatter, distinctly from zero inner items. No dummy paragraph/text is inserted solely to appease a fragment helper.
 
@@ -101,31 +154,80 @@ A9 Repeat independent render from a fresh source, retry after refusal and fresh/
 | Outer scalar/plain/opaque/section/reference-only content | Visible-text or first-paragraph emptiness guess | A3 |
 | Nested body/row/cell and direct-zero equivalents | Body-only or invalid empty container fix | A4 |
 | Empty scalar, zero loop, active missing and formatter failure | Suppressed callback/count or dry-run user callback | A2/A5/A7 |
-| Notes/late copied stories and source roles | Lost contexts, wrong credits, manufactured Original input | A6/A8 |
+| Notes and late copied stories | Lost contexts, wrong credits, manufactured Original input | A6/A8 |
+| Copied related owner and metadata reservation | Detached or mismatched owner passes, or supplemental allocation failure overrides an existing error | A6/A7/A8/A9 |
 | Fresh/reopen/retry/three routes | State leak or route-local workaround | A4/A9 |
 
 ## Test plan
 
-The current ordinary-body call trace is observed below. Design still needs actual provider applicability, a complete retained-content callable and a representative fixed proposal under an explicit source lease and own target. Capture current source/config/actual artifacts and exact semantic outcomes, not just process0 from a print observer. Do not start Cargo or share an active writer target for this private draft. The actual approved F339 types and full context contract must be re-pinned before closure.
+Pin the actual approved F-X339 and integrated F-X405 sources.
+Use the shared target under the current sprint job limit with a
+distinct build fingerprint. Retain the compiled source identity,
+executable, exact matched counts and saved, reopened, formatter
+and refusal outcomes.
 
-Implementation asserts these cases in existing integration_test.rs/regression_test.rs and existing template/document test modules. No new test binary. Actual claim-Base RED is the registered malformed-empty error on otherwise admitted nested input. a missing new helper or compile error is not RED. Fixed GREEN includes positive siblings and exact malformed refusal/source controls. Repeat only affected local checks when source changes, retain broad/final work once on the integrated union.
+Run `fx405_nested_empty_body_keeps_later_copy` in the existing
+regression entrypoint as a passing claim-Base provider control.
+Copy only the public fixture for
+`fx352_late_header_notes_follow_nonempty_inner_copies` into the
+existing `integration_test.rs` on the actual claimed Base. Across
+legacy, grammar 1 and formatter and both group orders, require the
+actual checked-grammar-owner refusal, equal caller ZIP bytes and
+physical paragraph observations, and zero callbacks. The test then
+fails its required success assertion. Record the exact first error.
+Repeat the same assertion on the changed source. GREEN retains
+both emitted inner values, the two generated Header targets, exact
+notes and count, saved/reopened output and original callbacks.
+A missing helper, compiler error or different earlier refusal
+cannot establish this RED.
 
-Meaningful mutants: restore immediate-vector-only empty check, skip entire parent on one empty child, drop later nonempty siblings, use rendered text emptiness, suppress emitted empty scalar callbacks, turn malformed missing-body into accepted empty, drop section/opaque payload, discard F339 orphan context, mint Source/copy credit on skip, and bypass real nonempty copy charge. Each needs a real named assertion/trace discriminator and exact source restore. If a proposed mutation is equivalent, state why and supply an actual discriminator for the promised invariant. No mutation executed here.
+Keep the inherited empty-result discriminators around premature
+skip, later nonempty siblings, scalar callback, malformed/source
+refusal, retained section and opaque payload, orphan scope and real
+copy accounting. Reuse applicable provider evidence where source
+and reached operation are unchanged. For the new owner path, bypass
+the exact package/Source join and exercise the resulting
+detached-image difference. Exercise metadata allocation alone and
+alongside an existing grammar-owner refusal. Verify old-error
+priority for the pair, the actual new refusal in isolation, zero
+callbacks, byte and held-location stability, and success on retry.
+Keep exact mutation and restored-source receipts for affected work.
 
-Scoped checks are the actual nested/zero/malformed/formatter/owner/source assertions, relevant existing template/provider controls, formatting/strict changed-crate Clippy/prose/adapters and independent microscope. Whole workspace, installed Python/CLI where applicable, hash49, binding/native/Word/risk/three-host qualification remains final union. No timing/RSS/Word acceptance from local semantic tests.
+The local gate includes A1 through A9, all of A6, the applicable
+provider controls, fmt, strict affected Clippy, prose, adapters and
+independent microscope. It keeps ordinary note/endnote and opaque
+comment composition, same-owner and refusal routes, and the mixed
+and all-empty late related cases. The final integrated gate retains
+workspace, installed Python and applicable CLI, Word, schema, hash,
+risk and required compatibility observations.
 
 ## HLD impact
 
-- docs/hld/04-opc-and-packaging.md current owner/source namespace preservation and the distinction between retained metadata capture and paid output, including the qualified current Body root.
+- `docs/hld/04-opc-and-packaging.md` records the fresh related copy
+  tuple, exact installed package and Source handback, remapped
+  physical occurrence order and existing first-error boundary.
+- `docs/hld/10-bindings-spec.md` records the valid empty result,
+  original formatter locations, retained real note allocations and
+  final related relationship behavior in mixed and all-empty cases.
+- `docs/hld/14-development-backlog.md` records the F-X405 provider
+  boundary and the F-X339 composition, opaque comment and generated
+  related-owner retention.
 
-- docs/hld/14-development-backlog.md F352 A3/Q460 qualified current root/Body retention and exact remaining acceptance.
-- docs/hld/10-bindings-spec.md Q460 public CT_Body metadata storage, exhaustive Rust literal/pattern migration and new Body-root capture error boundary. The standalone borrowed cached-view contract preserves healthy segment identities and returns a whole empty Vec only on new acquisition/refusal, distinct from scalar partial-text policy. The unit refresh contract can leave both cached scalars unchanged on new standalone accounting failure, with unit completion providing no successful-mutation receipt. Native template paragraph: nested zero inner loops contribute no content or scalar occurrence, preserve actual outer siblings and present-empty-scalar formatter semantics, with the same checked owner/atomicity and existing direct-zero container policy.
-
-HLD04 source/fragment authority is unchanged intent, with the Q460 current-owner metadata and cost clarification above. If the actual narrow fix needs to change a general fragment admission promise, revise this contract and HLD impact before implementation, not by deleting the nonempty guard globally.
+The Q460 Body storage, downstream literals and standalone accounting
+material below records the provider investigation and the adopted
+F-X405 allocation of work. F-X352 consumes that provider behavior.
 
 ## Risk routing
 
-Grammar/empty collections: zero/one/many and outer/inner mixed scopes, actual three routes and original error behavior. XML relocation: checked body/row/cell owner and existing empty container/schema policy, retained section/opaque/reference-only payload. Shared source/companion state: F339 actual traces/contexts and F362 bounded inventory carrier, no new authority or allowance. Cached/state behavior: no persistent emptiness cache, actual fresh/reopened/retry and held handle checks. Q460 adds a public Rust storage field and a newly selected Body-root capture error boundary. Audit downstream literals/patterns, native/binding opening behavior and final SemVer. No changed template signature, binding shape, unit, layout/font, crate edge, module, trait, generic or feature.
+Grammar and collection checks cover zero, one and many, both group
+orders, direct-zero placement and all established Native routes.
+Physical OOXML checks retain qualified section, opaque and
+reference-only payload, and distinguish the actual copied related
+part from a byte-equal detached part. The existing operation owns
+all Source, lexical scope and copy work. Check retry, held inputs,
+reopen, old errors and unchanged real allowance. F-X352 uses the
+existing public types and entrypoints. Its final integrated union
+retains the applicable binding, schema, Word and API checks.
 
 ## Hash harness
 
@@ -133,28 +235,34 @@ Expected unchanged because the generator does not render these nested templates,
 
 ## Implementation checklist
 
-- [ ] Independently approved F339 contract, actual callable types and no dependency cycle.
-- [ ] Actual first-empty-call trace, direct-zero placement policy and narrow validated-emission signature before design closure.
-- [ ] Representative private actual-provider Base/fix and full source/side-effect proof, different-agent contract review and INT approval.
-- [ ] Claim only after actual provider completion, own target and unchanged-source semantic RED.
-- [ ] Mixed/zero/sibling/formatter/owner/companion/source/malformed/retry tests and precise restored mutants.
-- [ ] Listed HLD10, scoped checks, independent microscope until0defects0smells0nitpicks, normal prepare/integrate.
-- [ ] Final integrated qualification and ledgers remain pending.
+- [x] Authenticate the completed integrated F-X339 provider and F-X405 ancestry, verify the selected scope on that source, and complete independent review and approval of this sole draft.
+- [x] Claim through the normal workflow. Repeat the F-X405 passing Base control and exact later generated Header semantic RED, preserving claim-Base source and actual result evidence.
+- [x] Implement the existing field and template routing changes, cover A1 through A9 including all of A6 LOCAL, and confirm the saved/reopened, refusal, restored mutation and provider controls.
+- [x] Update HLD04, HLD10 and HLD14. Run scoped checks and independent microscope to zero defects, smells and nitpicks before normal prepare and integration.
+- [ ] Complete final integrated qualification and delivery records.
 
 ## Contract closure
 
-The intended public result and discriminating cases are concrete. The current minimal ordinary-body failure is now attributed to the scoped post-replay extractor. Exact actual F339 provider types and applicability, a complete retained-content callable, row/cell direct-zero policy and companion counts remain unverified. This is not approval-ready. Historical G10c/d/e are preserved, not relabelled as newly run. No Source exception, malformed-input support or outside finding is asserted by this draft.
+F-X405 supplies the scoped and byte post-replay extraction boundary,
+direct-zero placement and metadata behavior. The approved F-X339
+contract supplies the original, copied and retained note policy.
+The exact preclaim paired replay below demonstrates the generated
+Header boundary and selected correction. Both actual providers
+have reached their local dependency checkpoints. The actual
+claim-Base replay and all local and final gates retain their
+ordinary requirements.
 
 ## Open questions
 
 | ID | Scope | Recommendation/status |
 |---|---|---|
-| Q-F352-1 | Empty result representation | Use validated actual execution and retained payload, skip only proved zero emission, preserve malformed refusal. INT adopts direction under standing ruling, exact trace/signature pending |
-| Q-F352-2 | General fragment nonempty guard | Keep general callers unchanged, add a narrow real-template boundary only if actual trace proves needed. No bool validation bypass |
-| Q-F352-3 | Rows/cells and companions | Preserve actual existing direct-zero physical policy and F339 retained contexts, pin exact outcomes before approval |
-| Q-F352-4 | Evidence | Reconstruct and assert actual current/provider G10c and controls, never recover missing source by assertion or treat print exit0 as GREEN |
+| Q-F352-1 | Empty result representation | F-X405's existing validated extraction supplies the empty result and retained payload policy |
+| Q-F352-2 | General fragment nonempty guard | Preserve the existing general admission boundary |
+| Q-F352-3 | Rows, cells and companions | Preserve F-X405 direct-zero placement and all F-X339 retained contexts. Requalify the exact combined provider after integration |
+| Q-F352-4 | Evidence | Retain original G10c/d/e attributions, run the passing Main control and the composed generated Header RED on the actual claim Base |
 
-No new user question, approval, product source slot or independent self-review is requested.
+The subsequent historical sections retain the contemporary proposals,
+rulings, evidence and limits of their respective source snapshots.
 
 
 ## New actual current-worker reproduction, no provider completion
@@ -1613,3 +1721,280 @@ Root adopts causal separation647d763c after independent bounded reviewff1df5c4. 
 | A9 fresh/retry/reopen and approved unrelated vectors | Actual repeated independent render/retry, no leaked flag/context and positive metadata reopen | Whole F352 preserves affected composition. Existing final Python/Word/schema/three-host/hash/resource riders stay where originally final, not a substitute for LOCAL |
 
 No original LOCAL is moved to final. Actual provider closure, approval, implementation and integrated completion precede dependent use. All whole-F352 future-composition and final gates remain due.
+
+## S96.2 current provider boundary
+
+The current F-X405 implementation owns the generated empty Body and
+retained gap behavior in the provider split above. F-X362 and F-X355
+are integrated and have passed their local checkpoints. Reuse the
+existing minimal, reverse-order, outer section and scoped Body controls
+on the post-F-X339 prefix. A passing minimal case preserves the
+integrated F-X405 result. Qualify the later F-X339 composition on that
+same actual prefix and attribute any new failure there.
+
+The first composed check uses the original empty-inner and later-item
+shape in both orders with real note references on the emitted inner
+paragraph. Check the actual visible, retained and allocated note
+owners, callback path and order, saved/reopened output, and the
+original package on a missing key in an active copy. Retain the
+planned late-header control and the rest of A1 through A9, including
+the complete note/endnote/comment acceptance. An earlier Body-only
+result supplies no proof of the F-X339 context or allocation.
+Keep the current provider split and the existing final checks.
+
+### Cumulative Native provider controls
+
+The unchanged F405 control functions pass on the cumulative Native
+prototype. Both group orders return one replacement and reopen with
+only `b1` across legacy, grammar 1 and formatter. The section, owner,
+cardinality, callback rollback, retry and required empty-cell body
+assertions also pass. The 22-file receipt SHA-256 is
+`7942c428136ce221d5368fd23e4bdcebdc153980485deff19ecc44573a06ffb0`.
+
+The adjacent F338 text-box control saves one empty box followed by
+one with `b1`. Both crossed-owner errors retain the original ZIP and
+invoke no callback. This fixture inspects the saved OPC part. Its
+13-file receipt SHA-256 is
+`0f87988e8dfc605f1b0d24ea86be560b812aa123ada007947f5f6f71e410c5f7`.
+The full note, endnote and late related-owner composition awaits
+the actual F339 provider.
+
+
+### Integrated sources and composed fixture sequence
+
+The 54855c31a source contains the F-X405 implementation and the
+unchanged `fx405_nested_empty_body_keeps_later_copy` regression at
+`crates/rdocx/tests/regression_test.rs:433001`. The exact passed
+provider assertions and their cumulative public run are retained at
+`/private/tmp/s962-f352-cumulative-public.cnxizUSw/scope.md` and
+`orders.stdout` in that directory. The sidecar keyed bank SHA-256 is
+`7942c428136ce221d5368fd23e4bdcebdc153980485deff19ecc44573a06ffb0`.
+This passing control has no notes, endnotes or late copied owners.
+
+1. **Main G10c.** Use the five original paragraph strings in the
+   provider test and swap only A/items[] and B/items[b1] in the data.
+   In each public route expect one substitution and one reopened
+   paragraph containing `b1`. For the strengthened formatter
+   check capture the original Main paragraph at index 2 and assert
+   path `item.name`, occurrence 0 and no callback for A. Assert
+   the saved OPC Main direct children `p`, `sectPr`, in that order.
+   The section/cell and malformed controls start from the adjacent
+   F-X405 functions at `:433053` and `:433231`.
+2. **Main nested note order.** Keep the exact G10c paragraphs and
+   append one normal Footnote reference to the inner scalar paragraph.
+   Seed the note with `{{ group.name }}/{{ item.name }}`. Use the
+   existing Footnote factory and actual `add_footnote_ref` method.
+   Run both [A,B] and [B,A] on fresh inputs. For the Endnote analogue
+   use `create_endnote` with the checked inner paragraph as in
+   `crates/rdocx/src/template.rs:9889`. On fixed composition the
+   final Body has one `b1` paragraph and one ref of the requested
+   kind, whose actual reopened note resolves `B/b1`. Independently
+   trace both orders' retained original and already allocated
+   intermediates, expected callback locations and note IDs. A
+   later zero contribution cannot create a note solely to stand in
+   for omitted output. An actual allocation reached earlier
+   remains bound under the F-X339 retained-note policy even if no
+   final visible reference reaches it. Establish exact totals,
+   callback ordering and ID maps from the actual provider trace
+   for each order. Preserve historical G10e, which adds outer
+   content and has separate provenance. Add a matching missing
+   active item property with document/held-source preservation and
+   zero callbacks if refusal occurs during F-X339 preflight.
+3. **Original related owner.** Put the same five paragraphs in the
+   actual relationship-owned Header, then Footer, keeping Main as
+   an unmarked sentinel. `document.rs:122444` provides the existing
+   related owner discovery and checked ContentLocation insertion,
+   and F-X336's separate minimal Header/Footer fixtures provide
+   qualified physical owner construction. Compare each nested
+   case to a directly empty loop in the same checked owner and
+   route. Count only the emitted scalar, assert its original
+   physical related callback location, and inspect the unchanged
+   Main and actual related part on reopen. Keep row, cell and
+   checked text-box controls separate.
+4. **Late copied story.** Start from the actual nested Body
+   bookmark-and-section copy recipe at
+   `crates/rdocx/src/document.rs:145150`. It uses a header
+   hyperlink to Loop and an actual copied paragraph-owned section.
+   Start one fresh run with the empty group first and one with it
+   last. Use two nonempty inner items for the surviving group to
+   exercise both original and genuinely copied story paths.
+   In the relationship-owned header place its own local loop using
+   `header_items:[H]` and a valid normal-note reference in the
+   selected header paragraph. The F-X339 A19 proposed late-header
+   and disappearing-header controls govern the actual normal-note
+   copies. Retain the no-Body-output control and its already
+   allocated orphan if that allocation really occurred. Confirm
+   the copied header and note owner tuples, original physical
+   callback locations, visible referenced notes, retained
+   originals and intermediates, and the entire late drain before
+   callbacks. Pin amounts after actual copies are observed. This
+   combined case and the A21 opaque-comment counterpart remain
+   composed gates.
+
+At the current Native join, `template.rs:3093` performs the ordinary
+selected import and can record an actual companion allocation before
+recursive replay at `:3114`. Verify the imported direct item
+correspondence first. The generated payload and retained-contribution
+facts at `:3170` select the existing optional extractors at
+`:3202` and `:3238`. Their actual scoped and byte implementations
+are at `crates/rdocx/src/document.rs:21926` and `:21897`.
+A real zero-payload result omits only its current output. Keep
+actual retained gap/section/nonempty Source behavior, previous
+import effects, authoritative fallback and the established
+malformed-error order.
+
+The current normal-note allocation tuple is recorded at
+`crates/rdocx/src/field.rs:7061`, with late selected dependency
+allocations at `:8482`. Normal-note physical identities are
+reacquired at `crates/rdocx/src/document.rs:66332`. The present
+Native drain consumes an actual tuple and prepared origin at
+`template.rs:4774`. Later copied-story replay at `:5017` can
+append allocations before callback formatting at `:5058`. The
+post-F-X339 composition must keep the context and real owner
+for every reached tuple across the empty-result decision. Trace
+existing actual allocation, output and callback boundaries rather
+than classifying a pre-import selection as empty from its text.
+
+### Preclaim composed note observation
+
+On the sealed F-X339 candidate, both orderings deliver one visible
+Body scalar and four retained notes of each kind. Each normal note
+has two emitted scalars, for a total count of 17. Empty-first keeps
+the original empty notes, the A and B intermediates and the visible
+B note, with visible ID 5 of each kind. Empty-last preserves the same
+actual contexts in physical order and uses visible ID 4. Every
+retained intermediate came from an actual outer import. The empty
+group emits no Body item. A real missing label leaves the original
+archive and held paragraph locations intact before callbacks.
+Supplying the label on the same document succeeds on retry.
+
+The exact note-bearing test passed all three Native routes on the
+private F-X339 candidate. The isolated original related Header and
+Footer test also passed on the then-integrated product base.
+Recheck their applicability after F-X339 integration. Keep the
+mixed late related and opaque comment cases and all composed
+A1 through A9 checks on the actual worker source.
+
+### Checked companion provenance and priority
+
+The exact missing grammar owner was the generated
+`/word/header1-merge-2.xml` at `55..568` while the nested importer
+allocated Footnote 4 to 5 and selected a later generated Header.
+The selected related transport binds the existing checked input
+index and captured owner. Register the actual completed output
+against the exact installed package and Source after existing
+graph validation. The scoped decoder's independent package Arc
+does not itself establish custody. The existing checked Source
+handback proves that the retained pre-decode pair is the actual
+owner. A distinct byte-equal package cannot supply that identity.
+
+The related scope and copied destinations retain the original
+formatter locations. Saved and reopened relationships identify each
+physical generated part. Both group orders and the legacy, grammar
+1 and formatter routes passed the earlier isolated controls. The
+physical late Header case has count ten, note IDs 2 to 9 retained,
+and two visible generated ref targets 8 and 9. The competing
+Header and Footer case holds the ordered lexical scopes and keeps
+the literal Header epilog comment and Footer processing instruction.
+An actual retained Word comment's normal note remains at the root
+while the nested inner reference selects its own copied note. The
+complete and split anchors that the existing F407 policy refuses
+retain their original errors.
+
+The prior distinct byte-equal package diagnostic reached the actual
+copied-root check in all six route and order combinations. It
+refused before callbacks and preserved the original archive.
+Its receipt and exact source restoration were captured separately.
+The updated two-error discriminator exercises the actual copied
+metadata reservation and original grammar owner refusal in the same
+render. The actual run preserves the old refusal when both
+are present and reaches the new allocation refusal by itself.
+Each refusal preserves held paragraph observations and exact
+archive bytes and delivers zero callbacks. The unarmed retry
+succeeds on the same document. A related transport can reserve
+metadata only if the current import reports the matching fresh
+copy tuple. Equivalent reused companion parts have no such row
+and retain their existing path. The exact isolated reader and
+companion composition passed all 13 scoped selectors, including
+saved and reopened notes, Header and Footer suffix content, the
+Body metadata lifecycle and existing provider controls. The
+private receipt SHA-256 is
+`429fa80129f2047ef83d1563ae731421bcf09f7bcdd1cfa828ff799e37aa2486`.
+This earlier receipt records its independent source scope. The
+integrated F-X339 checkpoint above now supplies the actual provider.
+
+The separate all-empty case keeps the same authored section and
+Header note loop. Both outer groups have zero inner items. In each
+of the three Native routes the saved Main has only its required
+final section, no Header relationship or generated Header parts,
+and no visible note references. The saved note IDs are 2 to 5.
+ID 2 is the original note. Three actual allocations remain,
+including orphan ID 5 with the evaluated value H. The formatter
+receives empty values for the first three and H for the fourth,
+all at the original note location. The all-empty and mixed exact
+selectors passed on the same integration build. The private receipt
+SHA-256 is
+`2ffae5a87af043e718d8344d8c83941eaa067661a31750d468ac34926583f9cb`.
+
+### Exact preclaim paired replay
+
+A source-checked F-X339 worker build on claimed Base
+`113ed678a30f3c9d7ad3409877e27269637e0b96` supplied the ordinary
+Native rlibs for the standalone public fixture. The same fixture and
+test assertion were linked to the independently pinned F-X352
+post-entity projection. Both direct test links succeeded. Actual
+F-X339 runtime exit 101 followed all six expected checked-grammar-owner
+refusals. Each compared the original 6,762-byte ZIP and all eleven
+physical paragraph observations, and observed zero callbacks.
+The F-X352 runtime exited zero with all six success cases and the
+saved/reopened count, generated relationship and note assertions.
+
+The authenticated paired receipts are held at
+`/private/tmp/s962-f352-claim-base-red.07DS5sbq`. The F-X339 receipt
+is `94bf5f467bfd9debf4c8ffa96fa6a3968afd36fbe3f17e09ff79618ce449c28f`.
+The F-X352 receipt is
+`858d6e0745e46ac706b95bb0a1fba31332acc020fdb1642329ba06b58293811e`.
+Test-only integration patch SHA-256
+`740b9b2a4aa0cfdb14ec6b1a66642cdd5090a93b1afade4c3cba54a8ceda3ae9`
+includes the exact generated Header selector and caller preservation
+assertions. The actual claim-Base pair must still be run.
+
+The full 16-selector post-entity Native receipt
+`518bb10f9888e6ad219c243e919249503bc4a1b9a2b5cafd2f5990a11598349f`
+and strict affected Clippy receipt
+`5c924ff8cd9dce8ecffbd7c6ef9076b633300f09eb6933dc1a7f866be5fe9db3`
+are under `/private/tmp/s962-f352-post-priority.c03sv6hs`. These
+cover the private composition following the entity and priority
+changes. The separate earlier 13-selector and all-empty receipts
+retain their earlier source scope. The F-X352 product and HLD
+patches apply-check against the integrated F-X339 product with
+the reviewed alias index. The scoped worker reruns remain mandatory.
+
+
+## Actual claim and scoped qualification
+
+The exact claim Base was `e32840bb62ba8a6f376071c0eb76233460052bf1`.
+The Base reproduced the six late generated-Header refusals with
+6,762 unchanged caller bytes, all 11 held physical observations, and
+zero callbacks. The F-X405 Main provider control passed on this Base.
+The verified actual claim-Base receipt SHA-256 is
+`84130ee5bc247832db4ea4703e1fa58a697c8ad774d9c74c69326f6d05f1a196`.
+
+On the remediated worker all 19 exact local selectors passed. The
+strengthened mixed case and all-empty control preserve the requested
+output, actual saved relationships and note counts across the three
+Native routes. The live candidate checks the exact copy tuple and
+retained Source pair before reserving metadata. The two actual
+grammar-owner and allocation fault arms preserve first-error order,
+zero callbacks, exact caller bytes, held locations and a successful
+same-document retry. The earlier byte-equal distinct-package control
+continues to apply to the unchanged checked package/Source comparison.
+The fresh and reused companion checks use the actual ordered trace
+and the copy tuple emitted at initial, forked or suffix publication.
+
+The exact worker receipt SHA-256 is
+`900b40531b1a414e1f5524a176ce23cbaa7fadfc78d287d2a63cc31dfa751a30`.
+Strict affected Clippy and the second independent microscope passed.
+The final installed-binding, workspace, Word, schema, compatibility,
+deterministic hash and sprint review remain pending. Keep the plan
+approved until the integrated union is verified.

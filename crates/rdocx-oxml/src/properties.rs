@@ -291,16 +291,37 @@ impl CT_Shd {
         source_context: Option<&[(&str, &str)]>,
         emission: Option<&crate::text::FieldXmlEmission>,
     ) -> Result<()> {
+        self.write_xml_in_classified(
+            writer,
+            name,
+            role,
+            source_context,
+            emission,
+            crate::text::OutputOutcomeMode::Legacy,
+        )
+        .map_err(crate::text::SourceCopyFailure::into_error)
+    }
+
+    pub(crate) fn write_xml_in_classified<W: std::io::Write>(
+        &self,
+        writer: &mut Writer<W>,
+        name: &str,
+        role: crate::text::XmlWriteRole,
+        source_context: Option<&[(&str, &str)]>,
+        emission: Option<&crate::text::FieldXmlEmission>,
+        output: crate::text::OutputOutcomeMode,
+    ) -> std::result::Result<(), crate::text::SourceCopyFailure> {
         if role == crate::text::XmlWriteRole::Source || crate::text::scoped_property_names(role) {
-            let mut root = crate::text::FieldXmlStart::word(
+            let mut root = crate::text::FieldXmlStart::word_classified(
                 "w",
                 name.rsplit(':').next().unwrap_or(name),
                 emission,
+                output,
             )?;
             for (name, value) in &self.extra_attributes {
-                root.push_raw(name, value)?;
+                root.push_raw_classified(name, value, output)?;
             }
-            let prefix = root.qualify(&[], role, source_context)?;
+            let prefix = root.qualify_classified(&[], role, source_context, output)?;
             if crate::text::scoped_property_names(role) {
                 let destination = crate::text::emitted_bindings();
                 crate::text::check_retained_property_attributes(
@@ -310,62 +331,79 @@ impl CT_Shd {
                     &destination.genuine_bindings_for(&[]),
                 )?;
             }
-            self.write_xml_core(writer, root, &prefix, false)
+            self.write_xml_core_classified(writer, root, &prefix, false, output)
         } else {
-            let root = crate::text::FieldXmlStart::new(name, emission)?;
-            self.write_xml_core(writer, root, "w", true)
+            let root = crate::text::FieldXmlStart::new_classified(name, emission, output)?;
+            self.write_xml_core_classified(writer, root, "w", true, output)
         }
     }
 
-    fn write_xml_core<W: std::io::Write>(
+    pub(crate) fn write_xml_core_classified<W: std::io::Write>(
         &self,
         writer: &mut Writer<W>,
         mut e: crate::text::FieldXmlStart<'_, '_>,
         word_prefix: &str,
         include_retained: bool,
-    ) -> Result<()> {
+        output: crate::text::OutputOutcomeMode,
+    ) -> std::result::Result<(), crate::text::SourceCopyFailure> {
         if include_retained {
             for (name, value) in &self.extra_attributes {
-                e.push_raw(name, value)?;
+                e.push_raw_classified(name, value, output)?;
             }
         }
-        e.push_word(word_prefix, "val", self.val.as_str())?;
+        e.push_word_classified(word_prefix, "val", self.val.as_str(), output)?;
         if let Some(ref c) = self.color {
-            e.push_word(word_prefix, "color", c.as_str())?;
+            e.push_word_classified(word_prefix, "color", c.as_str(), output)?;
         }
         if let Some(ref c) = self.theme_color {
-            e.push_word(word_prefix, "themeColor", c.as_str())?;
+            e.push_word_classified(word_prefix, "themeColor", c.as_str(), output)?;
         }
         if let Some(tint) = self.theme_tint {
             let encoded = uchar_hex_bytes(tint);
-            e.push_word(word_prefix, "themeTint", std::str::from_utf8(&encoded)?)?;
+            e.push_word_classified(
+                word_prefix,
+                "themeTint",
+                std::str::from_utf8(&encoded).map_err(crate::OxmlError::from)?,
+                output,
+            )?;
         }
         if let Some(shade) = self.theme_shade {
             let encoded = uchar_hex_bytes(shade);
-            e.push_word(word_prefix, "themeShade", std::str::from_utf8(&encoded)?)?;
+            e.push_word_classified(
+                word_prefix,
+                "themeShade",
+                std::str::from_utf8(&encoded).map_err(crate::OxmlError::from)?,
+                output,
+            )?;
         }
         if let Some(ref f) = self.fill {
-            e.push_word(word_prefix, "fill", f.as_str())?;
+            e.push_word_classified(word_prefix, "fill", f.as_str(), output)?;
         }
         if let Some(ref f) = self.theme_fill {
-            e.push_word(word_prefix, "themeFill", f.as_str())?;
+            e.push_word_classified(word_prefix, "themeFill", f.as_str(), output)?;
         }
         if let Some(tint) = self.theme_fill_tint {
             let encoded = uchar_hex_bytes(tint);
-            e.push_word(word_prefix, "themeFillTint", std::str::from_utf8(&encoded)?)?;
+            e.push_word_classified(
+                word_prefix,
+                "themeFillTint",
+                std::str::from_utf8(&encoded).map_err(crate::OxmlError::from)?,
+                output,
+            )?;
         }
         if let Some(shade) = self.theme_fill_shade {
             let encoded = uchar_hex_bytes(shade);
-            e.push_word(
+            e.push_word_classified(
                 word_prefix,
                 "themeFillShade",
-                std::str::from_utf8(&encoded)?,
+                std::str::from_utf8(&encoded).map_err(crate::OxmlError::from)?,
+                output,
             )?;
         }
         #[cfg(test)]
         crate::text::WORD_COMPOUND_EVENT_MATERIALIZATIONS
             .set(crate::text::WORD_COMPOUND_EVENT_MATERIALIZATIONS.get() + 1);
-        e.write(writer, true)?;
+        e.write_classified(writer, true, output)?;
         Ok(())
     }
 }
@@ -612,7 +650,7 @@ pub(crate) fn word_prefixes_at<'scope>(
         prefixes.retain(|candidate| candidate != &prefix);
         let value =
             attribute.decoded_and_normalized_value(XmlVersion::Implicit1_0, start.decoder())?;
-        if value.as_bytes() == W_NS.as_bytes() {
+        if crate::namespace::is_word_namespace(value.as_bytes()) {
             prefixes.push(prefix);
         }
     }
@@ -639,7 +677,7 @@ fn fx268_legacy_word_prefixes_at(
         prefixes.retain(|candidate| candidate != &prefix);
         let value =
             attribute.decoded_and_normalized_value(XmlVersion::Implicit1_0, start.decoder())?;
-        if value.as_bytes() == W_NS.as_bytes() {
+        if crate::namespace::is_word_namespace(value.as_bytes()) {
             prefixes.push(prefix);
         }
     }
@@ -722,6 +760,38 @@ pub(crate) fn parse_integer_measurement<T: TryFrom<i64>>(
         Some(b'+') => (false, &value[1..]),
         _ => (false, value),
     };
+    if let Some((magnitude, unit)) = split_universal_measure_unit(unsigned) {
+        let (whole, fraction) = magnitude.split_once('.').unwrap_or((magnitude, "0"));
+        if whole.is_empty()
+            || fraction.is_empty()
+            || !whole.bytes().all(|byte| byte.is_ascii_digit())
+            || !fraction.bytes().all(|byte| byte.is_ascii_digit())
+        {
+            return Err(error("is not an integer measurement"));
+        }
+        let numeric: f64 = magnitude
+            .parse()
+            .map_err(|_| error("is not an integer measurement"))?;
+        let per_point = if is_half_point_element(element) {
+            2.0
+        } else {
+            20.0
+        };
+        let scaled = match unit {
+            "pt" => numeric * per_point,
+            "in" => numeric * (72.0 * per_point),
+            "pc" | "pi" => numeric * (12.0 * per_point),
+            "cm" => numeric * (72.0 * per_point / 2.54),
+            "mm" => numeric * (72.0 * per_point / 25.4),
+            _ => unreachable!(),
+        };
+        let signed = if negative { -scaled } else { scaled };
+        if !signed.is_finite() || signed < i64::MIN as f64 || signed > i64::MAX as f64 {
+            return Err(error("is out of range"));
+        }
+        let rounded = signed.round() as i64;
+        return T::try_from(rounded).map_err(|_| error("is out of range"));
+    }
     let (whole, fraction) = unsigned.split_once('.').unwrap_or((unsigned, "0"));
     if whole.is_empty()
         || fraction.is_empty()
@@ -750,6 +820,22 @@ pub(crate) fn parse_integer_measurement<T: TryFrom<i64>>(
     T::try_from(signed(rounded)).map_err(|_| error("is out of range"))
 }
 
+fn split_universal_measure_unit(value: &str) -> Option<(&str, &str)> {
+    for unit in ["pt", "in", "cm", "mm", "pc", "pi"] {
+        if let Some(magnitude) = value.strip_suffix(unit) {
+            return Some((magnitude, unit));
+        }
+    }
+    None
+}
+
+fn is_half_point_element(element: &[u8]) -> bool {
+    matches!(
+        oxml_core::xml::local_name(element),
+        b"sz" | b"szCs" | b"kern" | b"position"
+    )
+}
+
 pub(crate) fn parse_word_toggle(e: &BytesStart, word_prefixes: &[String]) -> Result<bool> {
     let val = get_word_val_attr(e, word_prefixes)?;
     Ok(ST_OnOff::from_str_or_default(val.as_deref()).is_on())
@@ -770,31 +856,69 @@ pub(crate) fn write_toggle_source<W: std::io::Write>(
     value: bool,
     source_context: Option<&[(&str, &str)]>,
 ) -> Result<()> {
+    write_toggle_source_classified(
+        writer,
+        local,
+        value,
+        source_context,
+        crate::text::OutputOutcomeMode::Legacy,
+    )
+    .map_err(crate::text::SourceCopyFailure::into_error)
+}
+
+pub(crate) fn write_toggle_source_classified<W: std::io::Write>(
+    writer: &mut Writer<W>,
+    local: &str,
+    value: bool,
+    source_context: Option<&[(&str, &str)]>,
+    output: crate::text::OutputOutcomeMode,
+) -> std::result::Result<(), crate::text::SourceCopyFailure> {
     let (start, prefix) = crate::text::generated_word_start(
         BytesStart::new(format!("w:{local}")),
         &[],
         crate::text::XmlWriteRole::Source,
         source_context,
     )?;
-    write_toggle_core(writer, start, &prefix, value)
+    write_toggle_core_classified(writer, start, &prefix, value, output)
 }
 
 fn write_toggle_core<W: std::io::Write>(
     writer: &mut Writer<W>,
-    mut start: BytesStart<'_>,
+    start: BytesStart<'_>,
     word_prefix: &str,
     value: bool,
 ) -> Result<()> {
+    write_toggle_core_classified(
+        writer,
+        start,
+        word_prefix,
+        value,
+        crate::text::OutputOutcomeMode::Legacy,
+    )
+    .map_err(crate::text::SourceCopyFailure::into_error)
+}
+
+pub(crate) fn write_toggle_core_classified<W: std::io::Write>(
+    writer: &mut Writer<W>,
+    mut start: BytesStart<'_>,
+    word_prefix: &str,
+    value: bool,
+    _output: crate::text::OutputOutcomeMode,
+) -> std::result::Result<(), crate::text::SourceCopyFailure> {
     #[cfg(test)]
     if start.local_name().as_ref() == b"b" {
         crate::text::WORD_BOLD_EVENT_MATERIALIZATIONS
             .set(crate::text::WORD_BOLD_EVENT_MATERIALIZATIONS.get() + 1);
     }
     if value {
-        writer.write_event(Event::Empty(start))?;
+        writer
+            .write_event(Event::Empty(start))
+            .map_err(crate::text::SourceCopyFailure::from_io_write)?;
     } else {
         start.push_attribute((format!("{word_prefix}:val").as_str(), "false"));
-        writer.write_event(Event::Empty(start))?;
+        writer
+            .write_event(Event::Empty(start))
+            .map_err(crate::text::SourceCopyFailure::from_io_write)?;
     }
     Ok(())
 }
@@ -1360,7 +1484,7 @@ pub(crate) fn write_cnf_style_source<W: std::io::Write>(
         }
         if preserve_assignment {
             let raw = crate::text::without_publication_word_declaration(raw, context.role)?;
-            return context.write_raw(writer, &raw);
+            return context.write_raw(writer, &raw, None);
         }
     }
     if value.is_some()
@@ -1371,7 +1495,7 @@ pub(crate) fn write_cnf_style_source<W: std::io::Write>(
         })
     {
         let raw = crate::text::without_publication_word_declaration(raw, context.role)?;
-        return context.write_raw(writer, &raw);
+        return context.write_raw(writer, &raw, None);
     }
     let attrs = start.attributes_raw();
     let offset = usize::try_from(header_end)
@@ -1451,7 +1575,7 @@ pub(crate) fn write_cnf_style_source<W: std::io::Write>(
         }
         let Some(value) = value else {
             let raw = crate::text::without_publication_word_declaration(raw, context.role)?;
-            return context.write_raw(writer, &raw);
+            return context.write_raw(writer, &raw, None);
         };
         let local = crate::text::raw_namespace_declarations(&start, None)?;
         let mut names = insertion_bindings;
@@ -1527,7 +1651,7 @@ pub(crate) fn write_cnf_style_source<W: std::io::Write>(
             .emission
             .map(|emission| emission.prepaid_xml_transport(&raw))
             .transpose()?;
-        return context.write_raw(writer, &raw);
+        return context.write_raw(writer, &raw, None);
     }
     let mut length = raw.len();
     for span in &edits {
@@ -1557,7 +1681,7 @@ pub(crate) fn write_cnf_style_source<W: std::io::Write>(
         .emission
         .map(|emission| emission.prepaid_xml_transport(&raw))
         .transpose()?;
-    context.write_raw(writer, &raw)
+    context.write_raw(writer, &raw, None)
 }
 
 #[cfg(test)]

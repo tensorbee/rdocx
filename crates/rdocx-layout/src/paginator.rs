@@ -923,12 +923,24 @@ impl PagePaintRecords {
     }
 }
 
+/// A comment anchor placed onto a physical page during pagination.
+#[derive(Debug, Clone, Copy)]
+pub(crate) struct PlacedCommentAnchor {
+    pub page_index: usize,
+    pub id: i32,
+    pub x0: f64,
+    pub y0: f64,
+    pub x1: f64,
+    pub y1: f64,
+}
+
 pub(crate) struct RecordedPagination {
     pub paint: PagePaintRecords,
     pub furniture_failure: Option<FurnitureFailure>,
     pub pages: Vec<PageFrame>,
     pub outlines: Vec<OutlineEntry>,
     pub body_fragments: Vec<(usize, WordBodyLayoutFragment)>,
+    pub comment_anchors: Vec<PlacedCommentAnchor>,
     pub checkpoints: Vec<PaginationCheckpoint>,
     pub stopped_at: Option<PaginationCheckpoint>,
     pub last_flow_space: Option<PageFlowSpace>,
@@ -948,6 +960,7 @@ pub(crate) struct SharedPagination {
     pub pages: Vec<PageFrame>,
     pub outlines: Vec<OutlineEntry>,
     pub body_fragments: Vec<(usize, WordBodyLayoutFragment)>,
+    pub comment_anchors: Vec<PlacedCommentAnchor>,
     pub last_flow_space: Option<PageFlowSpace>,
     pub endnotes_placed: Vec<NoteRef>,
 }
@@ -1050,6 +1063,7 @@ pub(crate) fn paginate_shared_sections(
             pages: vec![PageFrame::new(1, 612.0, 792.0, Vec::new())],
             outlines: Vec::new(),
             body_fragments: Vec::new(),
+            comment_anchors: Vec::new(),
             last_flow_space: None,
             endnotes_placed: Vec::new(),
         };
@@ -1108,6 +1122,7 @@ pub(crate) fn paginate_shared_sections(
             pages: result.pages,
             outlines: result.outlines,
             body_fragments: result.body_fragments,
+            comment_anchors: result.comment_anchors,
             last_flow_space: result.last_flow_space,
             endnotes_placed,
         };
@@ -1119,6 +1134,7 @@ pub(crate) fn paginate_shared_sections(
     let mut paint = PagePaintRecords::default();
     let mut outlines = Vec::new();
     let mut body_fragments = Vec::new();
+    let mut comment_anchors = Vec::new();
     let mut page_offset = 0;
     let mut next_section_page_number = 1usize;
     let mut last_flow_space = None;
@@ -1262,6 +1278,7 @@ pub(crate) fn paginate_shared_sections(
         pages.append(&mut result.pages);
         outlines.append(&mut result.outlines);
         body_fragments.append(&mut result.body_fragments);
+        comment_anchors.append(&mut result.comment_anchors);
         section_index = group_end;
     }
     for (index, page) in pages.iter_mut().enumerate() {
@@ -1274,12 +1291,13 @@ pub(crate) fn paginate_shared_sections(
         pages,
         outlines,
         body_fragments,
+        comment_anchors,
         last_flow_space,
         endnotes_placed,
     }
 }
 
-fn continuous_geometry_matches(left: &PageGeometry, right: &PageGeometry) -> bool {
+pub(crate) fn continuous_geometry_matches(left: &PageGeometry, right: &PageGeometry) -> bool {
     left.page_width == right.page_width
         && left.page_height == right.page_height
         && left.margin_left == right.margin_left
@@ -1341,6 +1359,7 @@ pub(crate) fn paginate_shared_single_section_recorded(
         pages: result.pages,
         outlines: result.outlines,
         body_fragments: result.body_fragments,
+        comment_anchors: result.comment_anchors,
         checkpoints,
         stopped_at: result.stopped_at,
         last_flow_space: result.last_flow_space,
@@ -1396,6 +1415,12 @@ fn has_paragraph_relative_wrap<B: LayoutBlockLike>(blocks: &[B]) -> bool {
         let Some(para) = block.paragraph() else {
             return false;
         };
+        if let Some(frame) = para.frame.as_deref()
+            && frame.wrap.as_deref() != Some("none")
+            && frame.v_anchor.as_deref() == Some("text")
+        {
+            return true;
+        }
         para.anchored.iter().any(is_paragraph_relative_wrap)
     })
 }
@@ -1594,6 +1619,7 @@ struct PassResult {
     pages: Vec<PageFrame>,
     outlines: Vec<OutlineEntry>,
     body_fragments: Vec<(usize, WordBodyLayoutFragment)>,
+    comment_anchors: Vec<PlacedCommentAnchor>,
     resolved: ResolvedWraps,
     checkpoints: Vec<PaginationCheckpoint>,
     stopped_at: Option<PaginationCheckpoint>,
@@ -1644,6 +1670,7 @@ fn paginate_pass_from<B: LayoutBlockLike>(
             outlines: Vec::new(),
             resolved: resolved_in.clone(),
             body_fragments: Vec::new(),
+            comment_anchors: Vec::new(),
             checkpoints: Vec::new(),
             stopped_at: None,
             last_flow_space: None,
@@ -1665,167 +1692,44 @@ fn paginate_pass_from<B: LayoutBlockLike>(
         context.first_header_page_number,
         is_first_page,
         stop_at,
+        None,
     );
 
     pager.continuous_sections = context.continuous_sections;
-    for (block_idx, block) in blocks.iter().enumerate().skip(first_block_index) {
-        if !block.paint_owner_valid() {
-            pager
-                .pending_furniture_failure
-                .get_or_insert_with(|| "Word paragraph lacks its source paint companion".into());
-            break;
-        }
-        if let Some(sections) = context.continuous_sections {
+    let mut block_idx = first_block_index;
+    while block_idx < blocks.len() {
+        let member = context.continuous_sections.map_or(0, |sections| {
             let mut end = 0;
-            let previous_member = pager.active_member;
-            pager.active_member = sections
+            sections
                 .iter()
                 .position(|section| {
                     end += section.blocks.len();
                     block_idx < end
                 })
-                .unwrap_or(sections.len() - 1);
-            if pager.active_member != previous_member
-                && !pager.page_note_ids.is_empty()
-                && !sections[pager.active_member].modern_footnote_layout
-            {
-                if sections[pager.active_member].footnote_layout_like_word8 {
-                    pager.pending_continuous_footnote_break = true;
-                } else {
-                    pager.finish_page_outright();
-                }
-            }
-        }
-        if pager.pending_continuous_footnote_break {
-            let references = block
-                .paragraph()
-                .map(|paragraph| {
-                    paragraph
-                        .lines
-                        .iter()
-                        .flat_map(page_foot_notes_in_line)
-                        .collect::<Vec<_>>()
-                })
-                .or_else(|| block.table().map(|table| table_note_references(&table)))
-                .unwrap_or_default();
-            if references.iter().any(|reference| {
-                reference.stream == NoteStream::Footnote
-                    && pager
-                        .notes
-                        .get(*reference, pager.geometry.content_width())
-                        .is_some()
-            }) {
-                pager.finish_page_outright();
-            }
-        }
-        let follows_trailing_run_page_break =
-            pager.consume_trailing_run_page_break_before(block_idx);
-        // Check for page break before
-        if block.page_break_before() && pager.has_content() && !follows_trailing_run_page_break {
-            pager.finish_page_before(block_idx);
-            if pager.stopped_at.is_some() {
-                break;
-            }
-        }
-
-        pager.select_empty_page_member();
-        if let Some(para) = block.paragraph() {
-            // Record heading outline entry before rendering
-            if let (Some(level), Some(title)) = (para.heading_level, &para.heading_text) {
-                pager.outlines.push(OutlineEntry {
-                    title: title.clone(),
-                    level,
-                    page_index: pager.page_number - 1,
-                    y_position: pager.geometry.margin_top + pager.cursor_y,
-                });
-            }
-            paginate_paragraph(para, block.body_index(), block_idx, blocks, &mut pager);
-            if pager.stopped_at.is_some() {
-                break;
-            }
-        } else if let Some(table) = block.table() {
-            let body_index = block.body_index();
-
-            // A floating table is positioned rather than flowed, so it never
-            // reaches the row loop below and never advances the cursor.
-            if let Some(floating) = table.floating.as_deref() {
-                let para_top = pager.cursor_y;
-                pager.place_floating_table(&table, floating, body_index, block_idx, para_top);
-                continue;
-            }
-
-            for (row_idx, row) in table.rows.iter().enumerate() {
-                // Read per row, because finishing a page may have moved the
-                // body into the next column track.
-                let row_semantics = table
-                    .semantics
-                    .and_then(|semantics| semantics.rows.get(row_idx));
-                let mut pending = row.clone();
-                let mut pending_semantics = row_semantics.cloned();
-                let mut moved_whole = false;
-                let mut first_fragment = true;
-                loop {
-                    let space = pager.available_height() - pager.cursor_y;
-                    // Word splits a row with a minimum height only when the
-                    // part that stays on this page reaches that minimum, and
-                    // otherwise moves the row whole.
-                    let split = split_simple_table_row(&pending, pending_semantics.as_ref(), space)
-                        .filter(|(fragment, ..)| {
-                            fragment.height >= pending.min_height || !pager.has_content()
-                        });
-                    if let Some((fragment, rest, fragment_semantics, rest_semantics)) = split {
-                        paint_flowed_table_row(
-                            &mut pager,
-                            &table,
-                            &fragment,
-                            fragment_semantics.as_ref(),
-                            body_index,
-                            first_fragment,
-                            false,
-                        );
-                        pending = rest;
-                        pending_semantics = rest_semantics;
-                        first_fragment = false;
-                        moved_whole = false;
-                        pager.finish_page();
-                        repeat_table_headers(&mut pager, &table, row_idx, body_index);
-                        continue;
-                    }
-                    if pending.height > space && pager.has_content() && !moved_whole {
-                        moved_whole = true;
-                        pager.finish_page();
-                        repeat_table_headers(&mut pager, &table, row_idx, body_index);
-                        continue;
-                    }
-                    paint_flowed_table_row(
-                        &mut pager,
-                        &table,
-                        &pending,
-                        pending_semantics.as_ref(),
-                        body_index,
-                        first_fragment,
-                        true,
-                    );
-                    break;
-                }
-            }
-        }
+                .unwrap_or(sections.len() - 1)
+        });
+        let Some(next_idx) = pager.step_block(blocks, block_idx, member, context.fm) else {
+            break;
+        };
+        block_idx = next_idx;
     }
 
     let resolved = std::mem::take(&mut pager.resolved_out);
     let checkpoints = std::mem::take(&mut pager.checkpoints);
     let stopped_at = pager.stopped_at;
-    let (pages, outlines, last_flow_space, furniture_failure) = if stopped_at.is_some() {
-        (
-            std::mem::take(&mut pager.pages),
-            std::mem::take(&mut pager.outlines),
-            pager.page_flow_spaces.last().copied(),
-            pager.furniture_failure.take(),
-        )
-    } else {
-        pager.flush()
-    };
+    let (pages, outlines, last_flow_space, furniture_failure) =
+        if stopped_at.is_some() || pager.reached_max_pages {
+            (
+                std::mem::take(&mut pager.pages),
+                std::mem::take(&mut pager.outlines),
+                pager.page_flow_spaces.last().copied(),
+                pager.furniture_failure.take(),
+            )
+        } else {
+            pager.flush(context.fm)
+        };
     let body_fragments = std::mem::take(&mut pager.body_fragments);
+    let comment_anchors = std::mem::take(&mut pager.comment_anchors);
     PassResult {
         paint: PagePaintRecords {
             policies: std::mem::take(&mut pager.page_policies),
@@ -1835,6 +1739,7 @@ fn paginate_pass_from<B: LayoutBlockLike>(
         pages,
         outlines,
         body_fragments,
+        comment_anchors,
         resolved,
         checkpoints,
         stopped_at,
@@ -2041,6 +1946,13 @@ fn paint_flowed_table_row(
         draw_top_border,
         draw_bottom_border,
     ));
+    pager.record_table_row_comment_anchors(
+        row,
+        &table.col_widths,
+        table_x,
+        row_y,
+        table.bidi_visual,
+    );
     pager.cursor_y += row.height;
     pager.previous_space_after = 0.0;
     pager.mark_content();
@@ -2108,7 +2020,7 @@ struct NumberedLine {
 const LINE_NUMBER_FONT_SIZE: f64 = 9.0;
 
 /// Helper struct to track page state during pagination.
-struct Pager<'a> {
+pub(crate) struct Pager<'a> {
     next_repetition_scope: u64,
     element_policies: PaintPolicies,
     behind_policies: PaintPolicies,
@@ -2177,8 +2089,6 @@ struct Pager<'a> {
     /// Note content that did not fit on the previous page, as (id, next line).
     /// Placed before this page's own notes, and drawn without a marker.
     pending_notes: Vec<(NoteRef, usize)>,
-    /// Re-breaking a paragraph around a drawing needs the shaper.
-    fm: &'a FontManager,
     /// Rectangles of the wrapping drawings already placed on this page, with
     /// the wrap mode and text distances each one asks for.
     page_wraps: Vec<PlacedWrap>,
@@ -2208,15 +2118,289 @@ struct Pager<'a> {
     /// Where this pass is placing them, for the pass that follows.
     resolved_out: ResolvedWraps,
     body_fragments: Vec<(usize, WordBodyLayoutFragment)>,
+    comment_anchors: Vec<PlacedCommentAnchor>,
     checkpoints: Vec<PaginationCheckpoint>,
     stop_at: Option<PaginationCheckpoint>,
     stopped_at: Option<PaginationCheckpoint>,
+    max_pages: Option<usize>,
+    reached_max_pages: bool,
     /// The next block may share the page transition made by a run-level page
     /// break at the end of the preceding paragraph.
     trailing_run_page_break_before: Option<usize>,
+    /// Whether `space_before` should be suppressed at the top of the current
+    /// page or column track. Word preserves explicit `space_before` on Page 1
+    /// and after explicit page/section breaks, and suppresses it only after
+    /// soft overflow onto a continuation page or column.
+    suppress_space_before_at_top: bool,
 }
 
+/// Output of one lazily fed section-group pagination pass.
+pub(crate) struct LazySectionGroupResult {
+    pub paint: PagePaintRecords,
+    pub furniture_failure: Option<FurnitureFailure>,
+    pub pages: Vec<PageFrame>,
+    pub outlines: Vec<OutlineEntry>,
+    pub body_fragments: Vec<(usize, WordBodyLayoutFragment)>,
+    pub comment_anchors: Vec<PlacedCommentAnchor>,
+    pub reached_max_pages: bool,
+}
+
+static EMPTY_RESOLVED_WRAPS: std::sync::OnceLock<ResolvedWraps> = std::sync::OnceLock::new();
+
 impl<'a> Pager<'a> {
+    pub(crate) fn new_for_lazy_group(
+        sections: &'a [SharedSection],
+        media: &'a HashMap<MediaId, ImageData>,
+        notes: &'a NoteRegistry,
+        fm: &FontManager,
+        first_page_number: usize,
+        first_header_page_number: usize,
+        max_pages: usize,
+    ) -> Self {
+        let section = &sections[0];
+        let resolved_in = EMPTY_RESOLVED_WRAPS.get_or_init(ResolvedWraps::new);
+        let mut pager = Self::new(
+            section.geometry.clone(),
+            section.header_footer.as_ref(),
+            section.header_footer_semantics.as_ref(),
+            section.title_pg,
+            section.footnotes_beneath_text,
+            section.written_tb_rl_band,
+            section.line_number_style,
+            media,
+            notes,
+            fm,
+            resolved_in,
+            first_page_number,
+            first_header_page_number,
+            true,
+            None,
+            Some(max_pages),
+        );
+        if sections.len() > 1 {
+            pager.continuous_sections = Some(sections);
+        }
+        pager
+    }
+
+    pub(crate) fn reached_max_pages(&self) -> bool {
+        self.reached_max_pages
+    }
+
+    pub(crate) fn content_height(&self) -> f64 {
+        self.content_height
+    }
+
+    pub(crate) fn do_not_use_html_paragraph_auto_spacing(&self) -> bool {
+        self.geometry.do_not_use_html_paragraph_auto_spacing
+    }
+
+    pub(crate) fn finish_lazy(mut self, fm: &FontManager) -> LazySectionGroupResult {
+        let reached_during_body = self.reached_max_pages;
+        let (pages, outlines, _, furniture_failure) = if reached_during_body {
+            (
+                std::mem::take(&mut self.pages),
+                std::mem::take(&mut self.outlines),
+                self.page_flow_spaces.last().copied(),
+                self.furniture_failure.take(),
+            )
+        } else {
+            self.flush(fm)
+        };
+        let truncated_in_flush = !reached_during_body && !self.pending_notes.is_empty();
+        let reached_max_pages = reached_during_body || truncated_in_flush;
+        LazySectionGroupResult {
+            paint: PagePaintRecords {
+                policies: std::mem::take(&mut self.page_policies),
+                boundaries: std::mem::take(&mut self.page_boundaries),
+            },
+            furniture_failure,
+            pages,
+            outlines,
+            body_fragments: std::mem::take(&mut self.body_fragments),
+            comment_anchors: std::mem::take(&mut self.comment_anchors),
+            reached_max_pages,
+        }
+    }
+
+    pub(crate) fn step_block<B: LayoutBlockLike>(
+        &mut self,
+        blocks: &[B],
+        block_idx: usize,
+        member: usize,
+        fm: &FontManager,
+    ) -> Option<usize> {
+        let block = &blocks[block_idx];
+        if !block.paint_owner_valid() {
+            self.pending_furniture_failure
+                .get_or_insert_with(|| "Word paragraph lacks its source paint companion".into());
+            return None;
+        }
+        if let Some(sections) = self.continuous_sections {
+            let previous_member = self.active_member;
+            self.active_member = member;
+            if self.active_member != previous_member
+                && !self.page_note_ids.is_empty()
+                && !sections[self.active_member].modern_footnote_layout
+            {
+                if sections[self.active_member].footnote_layout_like_word8 {
+                    self.pending_continuous_footnote_break = true;
+                } else {
+                    self.finish_page_outright(fm);
+                    if self.reached_max_pages {
+                        return None;
+                    }
+                }
+            }
+        }
+        if self.pending_continuous_footnote_break {
+            let references = block
+                .paragraph()
+                .map(|paragraph| {
+                    paragraph
+                        .lines
+                        .iter()
+                        .flat_map(page_foot_notes_in_line)
+                        .collect::<Vec<_>>()
+                })
+                .or_else(|| block.table().map(|table| table_note_references(&table)))
+                .unwrap_or_default();
+            if references.iter().any(|reference| {
+                reference.stream == NoteStream::Footnote
+                    && self
+                        .notes
+                        .get(*reference, self.geometry.content_width())
+                        .is_some()
+            }) {
+                self.finish_page_outright(fm);
+                if self.reached_max_pages {
+                    return None;
+                }
+            }
+        }
+        let follows_trailing_run_page_break =
+            self.consume_trailing_run_page_break_before(block_idx);
+        // Check for page break before
+        if block.page_break_before() && self.has_content() && !follows_trailing_run_page_break {
+            self.finish_page_before(block_idx, fm);
+            self.suppress_space_before_at_top = false;
+            if self.stopped_at.is_some() || self.reached_max_pages {
+                return None;
+            }
+        }
+
+        self.select_empty_page_member(fm);
+        if let Some(para) = block.paragraph() {
+            if let Some(frame_pr) = para.frame.as_deref() {
+                let mut end_idx = block_idx + 1;
+                while end_idx < blocks.len() {
+                    if blocks[end_idx].page_break_before() {
+                        break;
+                    }
+                    if blocks[end_idx]
+                        .paragraph()
+                        .is_some_and(|next| next.frame.as_deref() == Some(frame_pr))
+                    {
+                        end_idx += 1;
+                    } else {
+                        break;
+                    }
+                }
+                self.place_body_frame(frame_pr, &blocks[block_idx..end_idx], block_idx);
+                return Some(end_idx);
+            }
+            // Record heading outline entry before rendering
+            if let (Some(level), Some(title)) = (para.heading_level, &para.heading_text) {
+                self.outlines.push(OutlineEntry {
+                    title: title.clone(),
+                    level,
+                    page_index: self.page_number - 1,
+                    y_position: self.geometry.margin_top + self.cursor_y,
+                });
+            }
+            paginate_paragraph(para, block.body_index(), block_idx, blocks, self, fm);
+            if self.stopped_at.is_some() || self.reached_max_pages {
+                return None;
+            }
+        } else if let Some(table) = block.table() {
+            let body_index = block.body_index();
+
+            // A floating table is positioned rather than flowed, so it never
+            // reaches the row loop below and never advances the cursor.
+            if let Some(floating) = table.floating.as_deref() {
+                let para_top = self.cursor_y;
+                self.place_floating_table(&table, floating, body_index, block_idx, para_top, fm);
+                if self.reached_max_pages {
+                    return None;
+                }
+                return Some(block_idx + 1);
+            }
+
+            for (row_idx, row) in table.rows.iter().enumerate() {
+                // Read per row, because finishing a page may have moved the
+                // body into the next column track.
+                let row_semantics = table
+                    .semantics
+                    .and_then(|semantics| semantics.rows.get(row_idx));
+                let mut pending = row.clone();
+                let mut pending_semantics = row_semantics.cloned();
+                let mut moved_whole = false;
+                let mut first_fragment = true;
+                loop {
+                    let space = self.available_height() - self.cursor_y;
+                    // Word splits a row with a minimum height only when the
+                    // part that stays on this page reaches that minimum, and
+                    // otherwise moves the row whole.
+                    let split = split_simple_table_row(&pending, pending_semantics.as_ref(), space)
+                        .filter(|(fragment, ..)| {
+                            fragment.height >= pending.min_height || !self.has_content()
+                        });
+                    if let Some((fragment, rest, fragment_semantics, rest_semantics)) = split {
+                        paint_flowed_table_row(
+                            self,
+                            &table,
+                            &fragment,
+                            fragment_semantics.as_ref(),
+                            body_index,
+                            first_fragment,
+                            false,
+                        );
+                        pending = rest;
+                        pending_semantics = rest_semantics;
+                        first_fragment = false;
+                        moved_whole = false;
+                        self.finish_page(fm);
+                        if self.reached_max_pages {
+                            return None;
+                        }
+                        repeat_table_headers(self, &table, row_idx, body_index);
+                        continue;
+                    }
+                    if pending.height > space && self.has_content() && !moved_whole {
+                        moved_whole = true;
+                        self.finish_page(fm);
+                        if self.reached_max_pages {
+                            return None;
+                        }
+                        repeat_table_headers(self, &table, row_idx, body_index);
+                        continue;
+                    }
+                    paint_flowed_table_row(
+                        self,
+                        &table,
+                        &pending,
+                        pending_semantics.as_ref(),
+                        body_index,
+                        first_fragment,
+                        true,
+                    );
+                    break;
+                }
+            }
+        }
+        Some(block_idx + 1)
+    }
+
     fn new(
         geometry: PageGeometry,
         header_footer: Option<&'a HeaderFooterContent>,
@@ -2227,12 +2411,13 @@ impl<'a> Pager<'a> {
         line_number_style: Option<WordLineNumberStyle>,
         media: &'a HashMap<MediaId, ImageData>,
         notes: &'a NoteRegistry,
-        fm: &'a FontManager,
+        fm: &FontManager,
         resolved_in: &'a ResolvedWraps,
         first_page_number: usize,
         first_header_page_number: usize,
         is_first_page: bool,
         stop_at: Option<PaginationCheckpoint>,
+        max_pages: Option<usize>,
     ) -> Self {
         let next_line_number = geometry.line_numbers.as_ref().map_or(1, |numbering| {
             u64::from(numbering.start) + u64::from(line_number_style.is_some())
@@ -2282,7 +2467,6 @@ impl<'a> Pager<'a> {
             notes,
             page_note_ids: Vec::new(),
             pending_notes: Vec::new(),
-            fm,
             page_wraps: Vec::new(),
             page_floats: Vec::new(),
             ink_bottom: 0.0,
@@ -2291,12 +2475,16 @@ impl<'a> Pager<'a> {
             resolved_in,
             resolved_out: ResolvedWraps::new(),
             body_fragments: Vec::new(),
+            comment_anchors: Vec::new(),
             checkpoints: Vec::new(),
             stop_at,
             stopped_at: None,
+            max_pages,
+            reached_max_pages: false,
             trailing_run_page_break_before: None,
+            suppress_space_before_at_top: false,
         };
-        pager.begin_page();
+        pager.begin_page(fm);
         pager
     }
 
@@ -2305,7 +2493,7 @@ impl<'a> Pager<'a> {
     /// A section that neither mirrors its margins nor declares column tracks,
     /// and whose header and footer stay within its margins, gets its own
     /// geometry back unchanged, which is the path most documents take.
-    fn begin_page(&mut self) {
+    fn begin_page(&mut self, fm: &FontManager) {
         self.next_repetition_scope = 1;
         self.track_index = 0;
         let mut page = self.section_geometry.without_columns();
@@ -2334,7 +2522,7 @@ impl<'a> Pager<'a> {
                         facts.header(variant)
                     }
                 });
-                match prepare_furniture(blocks, facts, &self.furniture_geometry, footer, self.fm) {
+                match prepare_furniture(blocks, facts, &self.furniture_geometry, footer, fm) {
                     Ok(prepared) => {
                         self.page_wraps
                             .extend_from_slice(&prepared.body_frame_wraps);
@@ -2454,6 +2642,7 @@ impl<'a> Pager<'a> {
         self.apply_active_track();
         self.cursor_y = 0.0;
         self.has_content_flag = false;
+        self.suppress_space_before_at_top = true;
         true
     }
 
@@ -2462,24 +2651,32 @@ impl<'a> Pager<'a> {
     /// An explicit page break leaves the remaining columns empty, which is
     /// what Word does. A column break is a different element and F-269 does
     /// not model it.
-    fn finish_page_outright(&mut self) {
+    fn finish_page_outright(&mut self, fm: &FontManager) {
         self.track_index = self.tracks.len().saturating_sub(1);
-        self.finish_page();
+        self.finish_page(fm);
     }
 
-    fn has_content(&self) -> bool {
+    pub(crate) fn has_content(&self) -> bool {
         self.has_content_flag
     }
 
     /// The space a paragraph adds above itself at the cursor.
     ///
-    /// Nothing at the top of a page. Word otherwise keeps the larger of the
-    /// previous paragraph's space after and this space before, so only the
-    /// part of `before` that exceeds the space after already below the cursor
-    /// is added, unless the document asks for the two to be summed.
-    fn space_before(&self, before: f64) -> f64 {
-        if self.cursor_y == 0.0 {
-            0.0
+    /// At the top of a page or column track, Word preserves explicit
+    /// `space_before` on Page 1 and after explicit page/section breaks, while
+    /// suppressing it on soft-wrapped continuation pages (and always
+    /// suppressing HTML `beforeAutospacing` at the top of a page). Otherwise
+    /// Word keeps the larger of the previous paragraph's space after and this
+    /// space before, unless the document asks for the two to be summed.
+    fn space_before(&self, before: f64, before_autospacing: bool) -> f64 {
+        if self.cursor_y == 0.0 && !self.has_content_flag {
+            if self.suppress_space_before_at_top
+                || (before_autospacing && !self.geometry.do_not_use_html_paragraph_auto_spacing)
+            {
+                0.0
+            } else {
+                before
+            }
         } else if self.geometry.do_not_use_html_paragraph_auto_spacing {
             before
         } else {
@@ -2654,7 +2851,12 @@ impl<'a> Pager<'a> {
     /// exception is a page that has placed nothing yet: there the line goes
     /// down regardless and the note splits, because a page that admits neither
     /// body nor note makes no progress and pagination would not terminate.
-    fn count_lines_that_fit_with_notes(&self, lines: &[LayoutLine], start_y: f64) -> usize {
+    fn count_lines_that_fit_with_notes(
+        &self,
+        lines: &[LayoutLine],
+        start_y: f64,
+        multiple_line_spacing: bool,
+    ) -> usize {
         let mut fresh = self.page_note_ids.clone();
         let mut used = 0.0;
 
@@ -2668,7 +2870,8 @@ impl<'a> Pager<'a> {
                 }
             }
 
-            let body_height = start_y + used + line.height;
+            let fit_line_height = line_page_fit_height(line, multiple_line_spacing);
+            let body_height = start_y + used + fit_line_height;
             let plan = self.note_fragments(&self.pending_notes, &fresh, body_height);
             if !plan.accepts_fresh || body_height > self.content_height - plan.height + 0.01 {
                 let page_is_empty = !self.has_content() && used == 0.0 && index == 0;
@@ -2682,7 +2885,7 @@ impl<'a> Pager<'a> {
         lines.len()
     }
 
-    fn select_empty_page_member(&mut self) {
+    fn select_empty_page_member(&mut self, fm: &FontManager) {
         if self.page_member.is_some() {
             return;
         }
@@ -2707,7 +2910,7 @@ impl<'a> Pager<'a> {
         self.line_number_style = member.line_number_style;
         self.written_tb_rl_band = member.written_tb_rl_band;
         let track = self.track_index;
-        self.begin_page();
+        self.begin_page(fm);
         self.track_index = track.min(self.tracks.len().saturating_sub(1));
         self.apply_active_track();
     }
@@ -2722,6 +2925,117 @@ impl<'a> Pager<'a> {
             }
         }
         self.has_content_flag = true;
+    }
+
+    fn record_comment_anchors(
+        &mut self,
+        para: &ParagraphBlock,
+        line_range: std::ops::Range<usize>,
+        origin_x: f64,
+        origin_y: f64,
+    ) {
+        if para.comment_anchors.is_empty() {
+            return;
+        }
+        let page_index = self.page_number.saturating_sub(1);
+        for anchor in &para.comment_anchors {
+            if !para.lines.is_empty() && !line_range.contains(&anchor.line_index) {
+                continue;
+            }
+            let mut line_y = origin_y;
+            let mut line_h = 12.0;
+            if let Some(lines) = para.lines.get(line_range.clone()) {
+                let rel = anchor.line_index.saturating_sub(line_range.start);
+                for line in lines.iter().take(rel) {
+                    line_y += line.height;
+                }
+                if let Some(line) = lines.get(rel) {
+                    line_h = (line.ascent + line.descent).max(line.height).max(8.0);
+                }
+            }
+            let x0 = origin_x + anchor.start_x;
+            let x1 = origin_x + anchor.end_x.max(anchor.start_x);
+            self.comment_anchors.push(PlacedCommentAnchor {
+                page_index,
+                id: anchor.id,
+                x0,
+                y0: line_y,
+                x1,
+                y1: line_y + line_h,
+            });
+        }
+    }
+
+    fn record_table_row_comment_anchors(
+        &mut self,
+        row: &TableRow,
+        col_widths: &[f64],
+        table_x: f64,
+        row_y: f64,
+        bidi_visual: bool,
+    ) {
+        let table_width: f64 = col_widths.iter().sum();
+        let mut col_x = 0.0;
+        let mut col_idx = 0usize;
+        for cell in &row.cells {
+            let span = cell.grid_span.max(1) as usize;
+            let cell_width: f64 = col_idx
+                .checked_add(span)
+                .and_then(|end| col_widths.get(col_idx..end))
+                .map_or(cell.width, |slice| slice.iter().sum());
+            let cell_x = if bidi_visual {
+                table_x + (table_width - col_x - cell_width)
+            } else {
+                table_x + col_x
+            };
+            col_x += cell_width;
+            col_idx = col_idx.saturating_add(span);
+            if cell.is_vmerge_continue {
+                continue;
+            }
+            let mut cy = row_y + cell.border_band_top + cell.margin_top;
+            let mut prev_after = 0.0f64;
+            for (bidx, block) in cell.blocks.iter().enumerate() {
+                match block {
+                    crate::table::CellBlock::Paragraph(para) => {
+                        let before = if bidx == 0 {
+                            if para.spacing_context.before_autospacing {
+                                0.0
+                            } else {
+                                para.space_before
+                            }
+                        } else {
+                            (para.space_before - prev_after).max(0.0)
+                        };
+                        cy += before;
+                        self.record_comment_anchors(
+                            para,
+                            0..para.lines.len(),
+                            cell_x + cell.margin_left,
+                            cy + para.content_offset_top,
+                        );
+                        cy += para.content_height() + para.space_after;
+                        prev_after = para.space_after;
+                    }
+                    crate::table::CellBlock::Table(nested) => {
+                        let nested_x = cell_x + cell.margin_left + nested.table_indent;
+                        let mut ny = cy;
+                        for nrow in &nested.rows {
+                            self.record_table_row_comment_anchors(
+                                nrow,
+                                &nested.col_widths,
+                                nested_x,
+                                ny,
+                                nested.bidi_visual,
+                            );
+                            ny += nrow.height;
+                        }
+                        cy = ny;
+                        prev_after = 0.0;
+                    }
+                }
+            }
+        }
     }
 
     fn record_body_fragment(&mut self, body_index: usize, x: f64, y: f64, width: f64, height: f64) {
@@ -2828,7 +3142,10 @@ impl<'a> Pager<'a> {
             if block.page_break_before() || height > self.content_height {
                 break;
             }
-            height += block.space_before() + block.content_height() + block.space_after();
+            let is_framed_para = block.paragraph().is_some_and(|para| para.frame.is_some());
+            if !is_framed_para {
+                height += block.space_before() + block.content_height() + block.space_after();
+            }
 
             if let Some(table) = block.table() {
                 if let Some(floating) = table.floating.as_deref() {
@@ -2870,6 +3187,43 @@ impl<'a> Pager<'a> {
             let Some(para) = block.paragraph() else {
                 continue;
             };
+            if let Some(frame_pr) = para.frame.as_deref() {
+                if frame_pr.wrap.as_deref() != Some("none") {
+                    let placed = if frame_pr.v_anchor.as_deref() == Some("text") {
+                        self.resolved_in
+                            .get(&(offset, 0))
+                            .filter(|(page, _)| *page == self.page_number)
+                            .map(|(_, placed)| *placed)
+                    } else {
+                        let mut end = offset + 1;
+                        while end < blocks.len()
+                            && !blocks[end].page_break_before()
+                            && blocks[end]
+                                .paragraph()
+                                .is_some_and(|next| next.frame.as_deref() == Some(frame_pr))
+                        {
+                            end += 1;
+                        }
+                        let is_first = offset == 0
+                            || blocks[offset - 1].page_break_before()
+                            || !blocks[offset - 1]
+                                .paragraph()
+                                .is_some_and(|prev| prev.frame.as_deref() == Some(frame_pr));
+                        is_first.then(|| {
+                            body_frame_placed_wrap(
+                                frame_pr,
+                                &blocks[offset..end],
+                                &self.geometry,
+                                0.0,
+                            )
+                        })
+                    };
+                    if let Some(placed) = placed {
+                        out.push(placed);
+                    }
+                }
+                continue;
+            }
             for (anchor_idx, a) in para.anchored.iter().enumerate() {
                 if a.wrap == WrapType::None {
                     continue;
@@ -2997,6 +3351,7 @@ impl<'a> Pager<'a> {
         body_index: Option<usize>,
         block_idx: usize,
         para_top: f64,
+        fm: &FontManager,
     ) {
         let width = table.table_width;
         let height = table.content_height();
@@ -3024,7 +3379,10 @@ impl<'a> Pager<'a> {
             && self.has_content()
             && placed.rect.y + height > self.geometry.margin_top + self.available_height() + 0.01
         {
-            self.finish_page();
+            self.finish_page(fm);
+            if self.reached_max_pages {
+                return;
+            }
             placed = floating_wrap(
                 floating,
                 width,
@@ -3036,10 +3394,76 @@ impl<'a> Pager<'a> {
             settle_float(&mut placed, floating.overlap_allowed, &self.page_floats);
         }
 
-        // Render every row at the resolved origin. A float never crosses a page
-        // boundary, so it never repeats a header row.
+        // Render rows starting at the resolved origin. If a floating table is
+        // taller than the page, split its rows across pages and repeat any
+        // header rows on continuation pages, matching Word.
         let mut row_y = placed.rect.y;
+        let mut page_start_y = row_y;
+        let mut page_rows_painted = false;
         for (row_idx, row) in table.rows.iter().enumerate() {
+            let page_bottom = self.geometry.margin_top + self.available_height() + 0.01;
+            if page_rows_painted && row_y + row.height > page_bottom {
+                let page_placed = PlacedWrap {
+                    rect: Rect {
+                        x: placed.rect.x,
+                        y: page_start_y,
+                        width,
+                        height: (row_y - page_start_y).max(0.0),
+                    },
+                    ..placed
+                };
+                if is_paragraph_relative_float(floating) && self.pages.is_empty() {
+                    self.resolved_out
+                        .insert((block_idx, 0), (self.page_number, page_placed));
+                }
+                self.page_wraps.push(page_placed);
+                self.page_floats
+                    .push((page_placed, floating.overlap_allowed));
+                self.mark_content();
+                self.finish_page(fm);
+                if self.reached_max_pages {
+                    return;
+                }
+                row_y = self.geometry.margin_top;
+                page_start_y = row_y;
+                for (hdr_idx, hdr_row) in table.rows.iter().take(row_idx).enumerate() {
+                    if !hdr_row.is_header {
+                        break;
+                    }
+                    if row_y + hdr_row.height
+                        > self.geometry.margin_top + self.available_height() + 0.01
+                    {
+                        break;
+                    }
+                    if let Some(body_index) = body_index {
+                        self.record_body_fragment(
+                            body_index,
+                            placed.rect.x,
+                            row_y,
+                            width,
+                            hdr_row.height,
+                        );
+                    }
+                    self.accept_layers(render_table_row(
+                        hdr_row,
+                        table
+                            .semantics
+                            .and_then(|semantics| semantics.rows.get(hdr_idx)),
+                        &table.col_widths,
+                        placed.rect.x,
+                        row_y,
+                        &self.geometry,
+                        &self.furniture_geometry,
+                        self.page_number,
+                        table.borders.as_ref(),
+                        table.bidi_visual,
+                        self.media,
+                        true,
+                        true,
+                    ));
+                    row_y += hdr_row.height;
+                }
+            }
             if let Some(body_index) = body_index {
                 self.record_body_fragment(body_index, placed.rect.x, row_y, width, row.height);
             }
@@ -3060,15 +3484,130 @@ impl<'a> Pager<'a> {
                 true,
                 true,
             ));
+            self.record_table_row_comment_anchors(
+                row,
+                &table.col_widths,
+                placed.rect.x,
+                row_y,
+                table.bidi_visual,
+            );
             row_y += row.height;
+            page_rows_painted = true;
         }
 
+        let final_placed = PlacedWrap {
+            rect: Rect {
+                x: placed.rect.x,
+                y: page_start_y,
+                width,
+                height: (row_y - page_start_y).max(0.0),
+            },
+            ..placed
+        };
         if is_paragraph_relative_float(floating) {
             self.resolved_out
-                .insert((block_idx, 0), (self.page_number, placed));
+                .entry((block_idx, 0))
+                .or_insert((self.page_number, final_placed));
         }
-        self.page_wraps.push(placed);
-        self.page_floats.push((placed, floating.overlap_allowed));
+        self.page_wraps.push(final_placed);
+        self.page_floats
+            .push((final_placed, floating.overlap_allowed));
+        self.mark_content();
+    }
+
+    fn place_body_frame<B: LayoutBlockLike>(
+        &mut self,
+        properties: &rdocx_oxml::CT_FramePr,
+        group: &[B],
+        first_block_idx: usize,
+    ) {
+        let rect = body_frame_rect(properties, group, &self.geometry, self.cursor_y);
+        let frame_geometry = PageGeometry {
+            margin_left: rect.x,
+            margin_right: self.geometry.page_width - rect.x - rect.width,
+            margin_top: rect.y,
+            ..self.geometry.clone()
+        };
+        let mut local_y = 0.0;
+        let mut prev_space_after: f64 = 0.0;
+        for (idx, block) in group.iter().enumerate() {
+            let Some(para) = block.paragraph() else {
+                continue;
+            };
+            if idx > 0 {
+                local_y += prev_space_after.max(para.space_before);
+            }
+            if let (Some(level), Some(title)) = (para.heading_level, &para.heading_text) {
+                self.outlines.push(OutlineEntry {
+                    title: title.clone(),
+                    level,
+                    page_index: self.page_number - 1,
+                    y_position: rect.y + local_y,
+                });
+            }
+            if let Some(body_index) = block.body_index() {
+                self.record_body_fragment(
+                    body_index,
+                    rect.x,
+                    rect.y + local_y,
+                    rect.width,
+                    para.content_height(),
+                );
+            }
+            self.place_anchored(
+                &para.anchored,
+                para.paint,
+                rect.y + local_y - self.geometry.margin_top,
+                para.indent_left,
+                first_block_idx + idx,
+            );
+            let painted = render_paragraph_lines(
+                &para.lines,
+                ParagraphView {
+                    line_start: 0,
+                    paint: para.paint,
+                    baseline_policy: None,
+                    line_gaps: &[],
+                    border_group_before: false,
+                    block: &para,
+                    semantics: para.semantics,
+                    reflow_direction: para.reflow_direction,
+                    reflow_allowed: false,
+                },
+                &frame_geometry,
+                local_y,
+                (true, true, 0.0),
+                self.media,
+            );
+            self.accept_layers(painted);
+            let mut bars = Vec::new();
+            render_change_bar(
+                &para,
+                rect.y + local_y - self.geometry.margin_top,
+                para.content_height(),
+                &self.geometry,
+                self.page_number,
+                &mut bars,
+            );
+            if !bars.is_empty() {
+                let mut layers = PaintLayers::default();
+                if let Ok(elements) = PaintedElements::non_field(bars) {
+                    layers.regular = elements;
+                    self.accept_layers(Ok(layers));
+                }
+            }
+            local_y += para.content_height();
+            prev_space_after = para.space_after;
+        }
+        if properties.wrap.as_deref() != Some("none") {
+            let placed = body_frame_wrap_from_rect(properties, rect);
+            if properties.v_anchor.as_deref() == Some("text") {
+                self.resolved_out
+                    .entry((first_block_idx, 0))
+                    .or_insert((self.page_number, placed));
+            }
+            self.page_wraps.push(placed);
+        }
         self.mark_content();
     }
 
@@ -3201,7 +3740,7 @@ impl<'a> Pager<'a> {
     ///
     /// The numbers are page furniture, so they are wrapped in marked content
     /// with no structure and never enter the PDF reading order.
-    fn draw_line_numbers(&mut self) {
+    fn draw_line_numbers(&mut self, fm: &FontManager) {
         let placed = std::mem::take(&mut self.numbered_lines);
         let Some(numbering) = self.section_geometry.line_numbers.clone() else {
             return;
@@ -3237,10 +3776,8 @@ impl<'a> Pager<'a> {
             }
             let text = value.to_string();
             let shaped = match kerning {
-                Some(enabled) => self
-                    .fm
-                    .shape_text_with_kerning(font_id, &text, font_size, enabled),
-                None => self.fm.shape_text(font_id, &text, font_size),
+                Some(enabled) => fm.shape_text_with_kerning(font_id, &text, font_size, enabled),
+                None => fm.shape_text(font_id, &text, font_size),
             };
             let Ok(shaped) = shaped else {
                 continue;
@@ -3521,7 +4058,7 @@ impl<'a> Pager<'a> {
         }
     }
 
-    fn finish_page(&mut self) {
+    fn finish_page(&mut self, fm: &FontManager) {
         if let Some(reason) = self.pending_furniture_failure.take() {
             self.furniture_failure.get_or_insert(FurnitureFailure {
                 section: self.page_member.unwrap_or(self.active_member),
@@ -3535,7 +4072,7 @@ impl<'a> Pager<'a> {
         // Numbers label body lines, so they are drawn before the band moves.
         // Notes are anchored to the bottom margin and must not move with it,
         // so they are placed after.
-        self.draw_line_numbers();
+        self.draw_line_numbers(fm);
         self.apply_vertical_alignment();
         self.apply_body_rotation();
         // Endnotes that follow the body on this page are placed from the
@@ -3646,6 +4183,13 @@ impl<'a> Pager<'a> {
                 self.pages.push(page);
                 self.page_policies.push(policies);
                 self.page_boundaries.push(boundary);
+                if self
+                    .max_pages
+                    .is_some_and(|limit| self.pages.len() >= limit)
+                {
+                    self.reached_max_pages = true;
+                    return;
+                }
             }
             Err(error) => {
                 self.furniture_failure.get_or_insert(FurnitureFailure {
@@ -3663,36 +4207,40 @@ impl<'a> Pager<'a> {
         self.page_floats.clear();
         self.ink_bottom = 0.0;
         self.has_content_flag = false;
+        self.suppress_space_before_at_top = true;
         self.is_first_page = false;
         self.page_member = None;
         self.pending_continuous_footnote_break = false;
-        self.begin_page();
-        self.select_empty_page_member();
+        self.begin_page(fm);
+        self.select_empty_page_member(fm);
     }
 
     /// Make room for the block at `next_block_index`.
     ///
     /// Content that simply ran out of room flows into the next column track
     /// when the section has one, and ends the page only when it does not.
-    fn advance_flow_before(&mut self, next_block_index: usize) {
+    fn advance_flow_before(&mut self, next_block_index: usize, fm: &FontManager) {
         if self.advance_column_track() {
             return;
         }
-        self.finish_page_before(next_block_index);
+        self.finish_page_before(next_block_index, fm);
     }
 
     /// Move the flow on for a keep-with-next chain, without a restart
     /// checkpoint. The blocks after the boundary chose it, so a restart there
     /// would keep it after an edit to those blocks no longer calls for it.
-    fn advance_flow_for_chain(&mut self) {
+    fn advance_flow_for_chain(&mut self, fm: &FontManager) {
         if !self.advance_column_track() {
-            self.finish_page_outright();
+            self.finish_page_outright(fm);
         }
     }
 
     /// End the page before `next_block_index`, whatever column the body is in.
-    fn finish_page_before(&mut self, next_block_index: usize) {
-        self.finish_page_outright();
+    fn finish_page_before(&mut self, next_block_index: usize, fm: &FontManager) {
+        self.finish_page_outright(fm);
+        if self.reached_max_pages {
+            return;
+        }
         if self.pending_notes.is_empty()
             && self.page_note_ids.is_empty()
             && self.page_wraps.is_empty()
@@ -3711,6 +4259,7 @@ impl<'a> Pager<'a> {
 
     fn flush(
         &mut self,
+        fm: &FontManager,
     ) -> (
         Vec<PageFrame>,
         Vec<OutlineEntry>,
@@ -3719,14 +4268,14 @@ impl<'a> Pager<'a> {
     ) {
         // Always create at least one page
         if self.has_content() || self.pages.is_empty() {
-            self.finish_page_outright();
+            self.finish_page_outright(fm);
         }
         // A note that ran past the last page of body text still has to land
         // somewhere, so keep making pages until the queue drains. Each page
         // places at least one note line, so this terminates.
-        while !self.pending_notes.is_empty() {
+        while !self.pending_notes.is_empty() && !self.reached_max_pages {
             let before = self.pending_notes.clone();
-            self.finish_page_outright();
+            self.finish_page_outright(fm);
             if self.pending_notes == before {
                 // Every page places at least one note line, so this is
                 // unreachable. It exists so a future change that breaks that
@@ -3807,7 +4356,12 @@ fn anchored_elements(
             };
         }
         (
-            AnchoredContent::Shape { preset, fill, text },
+            AnchoredContent::Shape {
+                preset,
+                fill,
+                stroke,
+                text,
+            },
             owner @ (AnchorPaintOwner::Neutral
             | AnchorPaintOwner::Word(WordAnchorPaint::Shape { .. })),
         ) => {
@@ -3834,6 +4388,26 @@ fn anchored_elements(
                     })?
                 }
                 _ => {}
+            }
+            if let (ShapePreset::Rect, Some((stroke_color, stroke_width))) = (preset, stroke) {
+                let x0 = rect.x;
+                let y0 = rect.y;
+                let x1 = rect.x + rect.width;
+                let y1 = rect.y + rect.height;
+                for (start, end) in [
+                    (Point { x: x0, y: y0 }, Point { x: x1, y: y0 }),
+                    (Point { x: x1, y: y0 }, Point { x: x1, y: y1 }),
+                    (Point { x: x1, y: y1 }, Point { x: x0, y: y1 }),
+                    (Point { x: x0, y: y1 }, Point { x: x0, y: y0 }),
+                ] {
+                    produced.push_non_field(PositionedElement::Line {
+                        start,
+                        end,
+                        width: *stroke_width,
+                        color: *stroke_color,
+                        dash_pattern: None,
+                    })?;
+                }
             }
             let paragraphs = match owner {
                 AnchorPaintOwner::Word(WordAnchorPaint::Shape { paragraphs }) => {
@@ -4219,6 +4793,7 @@ impl<'a> EndnoteFurniture<'a> {
             displayed,
             false,
             None,
+            None,
         );
         if let Some(reason) = pager.pending_furniture_failure.take() {
             return Err(FurnitureFailure {
@@ -4501,7 +5076,7 @@ fn append_ordered_endnote_pages(
         } else if let Some(mut pager) = current_pager.take() {
             pager.accept_layers(Ok(std::mem::take(layers)));
             pager.has_content_flag = true;
-            pager.finish_page_outright();
+            pager.finish_page_outright(furniture.expect("endnote pager requires furniture").fm);
             if let Some(failure) = pager.furniture_failure.take() {
                 return Err(failure);
             }
@@ -4779,7 +5354,7 @@ fn translate_element_shallow(element: &mut PositionedElement, dx: f64, dy: f64) 
 /// The paragraphs arrive already laid out at the shape's width. They are
 /// rendered as if they sat at the left margin and then translated onto the
 /// shape, which keeps all the justification and indent handling in one place.
-fn render_shape_text(
+pub(crate) fn render_shape_text(
     text: &[ParagraphBlock],
     owners: Option<&[WordParagraphPaint]>,
     geometry: &PageGeometry,
@@ -4793,7 +5368,18 @@ fn render_shape_text(
     }
     let mut local = PaintLayers::default();
     let mut y = 0.0;
+    let mut prev_after: f64 = 0.0;
     for (index, para) in text.iter().enumerate() {
+        let before = if index == 0 {
+            if para.spacing_context.before_autospacing {
+                0.0
+            } else {
+                para.space_before
+            }
+        } else {
+            (para.space_before - prev_after).max(0.0)
+        };
+        y += before;
         local.append(&mut render_paragraph_lines(
             &para.lines,
             ParagraphView {
@@ -4812,7 +5398,8 @@ fn render_shape_text(
             (true, true, 0.0),
             media,
         )?)?;
-        y += para.content_height();
+        y += para.content_height() + para.space_after;
+        prev_after = para.space_after;
     }
     let dx = rect.x - geometry.margin_left;
     let dy = rect.y - geometry.margin_top;
@@ -5180,12 +5767,13 @@ fn reflow_around_wraps(
     }))
 }
 
-fn paginate_paragraph<B: LayoutBlockLike>(
-    para: ParagraphView<'_>,
+fn paginate_paragraph<'a, B: LayoutBlockLike>(
+    para: ParagraphView<'a>,
     body_index: Option<usize>,
     block_idx: usize,
     blocks: &[B],
     pager: &mut Pager,
+    fm: &'a FontManager,
 ) {
     let para = ParagraphView {
         line_start: 0,
@@ -5196,11 +5784,12 @@ fn paginate_paragraph<B: LayoutBlockLike>(
             .map(|(height, central)| ParagraphPaintBaseline::RotatedExact {
                 height,
                 central,
-                fm: pager.fm,
+                fm,
             }),
         ..para
     };
-    let space_before = pager.space_before(para.space_before);
+    let space_before =
+        pager.space_before(para.space_before, para.spacing_context.before_autospacing);
 
     // Flow the paragraph around anything floating in its band of the page,
     // before anything is measured. A reflow changes the paragraph's height, so
@@ -5222,7 +5811,7 @@ fn paginate_paragraph<B: LayoutBlockLike>(
                     &wraps,
                     para_top,
                     &pager.geometry,
-                    pager.fm,
+                    fm,
                     WrapReflowPolicy::Body,
                 )
                 .map_err(|reason| {
@@ -5251,31 +5840,46 @@ fn paginate_paragraph<B: LayoutBlockLike>(
     // widow control or keep-lines would decide. When the lines up to the break
     // do not fit, the checks below split or move the paragraph first, and the
     // continuation meets the break again.
+    let multiple_line_spacing = para.spacing_context.multiple_line_spacing;
     if let Some(split_at) = forced_page_split(&para.lines)
         && pager.count_lines_that_fit_with_notes(
             &para.lines[..split_at],
             pager.cursor_y + space_before + para.content_offset_top,
+            multiple_line_spacing,
         ) == split_at
     {
-        render_para_split(para, body_index, split_at, space_before, pager, block_idx);
+        render_para_split(
+            para,
+            body_index,
+            split_at,
+            space_before,
+            pager,
+            block_idx,
+            fm,
+        );
         return;
     }
 
     // Check if paragraph fits on current page. The note area its references
     // will demand is priced in, but not claimed: the paragraph may yet move to
-    // the next page, and its notes must move with it.
-    let total_needed = space_before + para.content_height();
+    // the next page, and its notes must move with it. On `Multiple(>1.0)`
+    // spacing, trailing inter-line leading below the last line does not push
+    // that line onto the next page.
+    let trailing_leading = para.lines.last().map_or(0.0, |last| {
+        (last.height - line_page_fit_height(last, multiple_line_spacing)).max(0.0)
+    });
+    let total_needed = space_before + (para.content_height() - trailing_leading).max(0.0);
     let remaining = pager.available_height_for(&para.lines) - pager.cursor_y;
 
-    if total_needed > remaining && pager.has_content() {
+    if total_needed > remaining + 0.01 && pager.has_content() {
         // Paragraph doesn't fit. Decide: move whole or split.
         if para.keep_lines || para.lines.len() <= 2 {
-            pager.advance_flow_before(block_idx);
-            if pager.stopped_at.is_some() {
+            pager.advance_flow_before(block_idx, fm);
+            if pager.stopped_at.is_some() || pager.reached_max_pages {
                 return;
             }
             // Re-call with fresh page
-            paginate_paragraph(para, body_index, block_idx, blocks, pager);
+            paginate_paragraph(para, body_index, block_idx, blocks, pager, fm);
             return;
         }
 
@@ -5284,15 +5888,16 @@ fn paginate_paragraph<B: LayoutBlockLike>(
         let lines_that_fit = pager.count_lines_that_fit_with_notes(
             &para.lines,
             pager.cursor_y + space_before + para.content_offset_top,
+            multiple_line_spacing,
         );
 
         if para.widow_control && lines_that_fit < 2 {
             // Can't fit enough lines — move whole paragraph
-            pager.advance_flow_before(block_idx);
-            if pager.stopped_at.is_some() {
+            pager.advance_flow_before(block_idx, fm);
+            if pager.stopped_at.is_some() || pager.reached_max_pages {
                 return;
             }
-            paginate_paragraph(para, body_index, block_idx, blocks, pager);
+            paginate_paragraph(para, body_index, block_idx, blocks, pager, fm);
             return;
         }
 
@@ -5300,7 +5905,15 @@ fn paginate_paragraph<B: LayoutBlockLike>(
         if para.widow_control && lines_remaining < 2 && lines_that_fit >= 3 {
             // Would leave orphan — move one line to next page
             let split_at = lines_that_fit - 1;
-            render_para_split(para, body_index, split_at, space_before, pager, block_idx);
+            render_para_split(
+                para,
+                body_index,
+                split_at,
+                space_before,
+                pager,
+                block_idx,
+                fm,
+            );
             return;
         }
 
@@ -5312,27 +5925,39 @@ fn paginate_paragraph<B: LayoutBlockLike>(
                 space_before,
                 pager,
                 block_idx,
+                fm,
             );
             return;
         }
 
         // No lines fit (shouldn't happen since we checked has_content above)
-        pager.advance_flow_before(block_idx);
-        if pager.stopped_at.is_some() {
+        pager.advance_flow_before(block_idx, fm);
+        if pager.stopped_at.is_some() || pager.reached_max_pages {
             return;
         }
-        paginate_paragraph(para, body_index, block_idx, blocks, pager);
+        paginate_paragraph(para, body_index, block_idx, blocks, pager, fm);
         return;
     }
 
     // Paragraph fits OR we're at the top of a page
     // If it doesn't fit and we're at the top, we must split line by line
-    if total_needed > pager.available_height_for(&para.lines) && pager.cursor_y == 0.0 {
+    if total_needed > pager.available_height_for(&para.lines) + 0.01 && pager.cursor_y == 0.0 {
         // Paragraph is taller than a page; split line by line
-        let lines_that_fit =
-            pager.count_lines_that_fit_with_notes(&para.lines, para.content_offset_top);
+        let lines_that_fit = pager.count_lines_that_fit_with_notes(
+            &para.lines,
+            space_before + para.content_offset_top,
+            multiple_line_spacing,
+        );
         if lines_that_fit > 0 && lines_that_fit < para.lines.len() {
-            render_para_split(para, body_index, lines_that_fit, 0.0, pager, block_idx);
+            render_para_split(
+                para,
+                body_index,
+                lines_that_fit,
+                space_before,
+                pager,
+                block_idx,
+                fm,
+            );
             return;
         }
     }
@@ -5348,26 +5973,43 @@ fn paginate_paragraph<B: LayoutBlockLike>(
     if para.keep_next && first_of_chain && pager.has_content() {
         let chain = keep_next_chain_height(para.block, block_idx, blocks, pager);
         if pager.cursor_y + space_before + chain > pager.available_height_for(&para.lines) {
-            pager.advance_flow_for_chain();
+            pager.advance_flow_for_chain(fm);
+            if pager.reached_max_pages {
+                return;
+            }
         }
     }
 
     // Render the paragraph. The ordinary collapsed spacing remains outside
     // line metrics, but the grouped sides must bridge that priced gap.
+    let applied_space_before =
+        pager.space_before(para.space_before, para.spacing_context.before_autospacing);
     let border_gap = if para.border_group_before && pager.cursor_y > 0.0 {
-        pager.previous_space_after + pager.space_before(para.space_before)
+        pager.previous_space_after + applied_space_before
     } else {
         0.0
     };
-    pager.cursor_y += pager.space_before(para.space_before);
+    pager.cursor_y += applied_space_before;
 
     if let Some(body_index) = body_index {
+        let mut fragment_height = para.content_height();
+        if multiple_line_spacing {
+            let remaining = (pager.available_height_for(&para.lines) - pager.cursor_y).max(0.0);
+            if fragment_height > remaining {
+                let trailing_leading = para.lines.last().map_or(0.0, |last| {
+                    (last.height - line_page_fit_height(last, true)).max(0.0)
+                });
+                if fragment_height - trailing_leading <= remaining + 0.01 {
+                    fragment_height = remaining;
+                }
+            }
+        }
         pager.record_body_fragment(
             body_index,
             pager.geometry.margin_left + para.indent_left,
             pager.geometry.margin_top + pager.cursor_y,
             pager.geometry.content_width() - para.indent_left - para.indent_right,
-            para.content_height(),
+            fragment_height,
         );
     }
 
@@ -5415,6 +6057,12 @@ fn paginate_paragraph<B: LayoutBlockLike>(
         &pager.geometry,
         pager.page_number,
         &mut pager.elements,
+    );
+    pager.record_comment_anchors(
+        para.block,
+        0..para.lines.len(),
+        pager.geometry.margin_left,
+        pager.geometry.margin_top + pager.cursor_y + para.content_offset_top,
     );
     pager.claim_notes(&para.lines);
     pager.cursor_y += para.content_height();
@@ -5482,7 +6130,7 @@ fn keep_next_chain_height<B: LayoutBlockLike>(
 
 /// Return the line boundary immediately after the first page break that has a
 /// continuation. A trailing page break has no following content to move.
-fn forced_page_split(lines: &[LayoutLine]) -> Option<usize> {
+pub(crate) fn forced_page_split(lines: &[LayoutLine]) -> Option<usize> {
     lines
         .iter()
         .position(|line| line.forced_break_after == Some(ForcedBreakKind::Page))
@@ -5499,6 +6147,7 @@ fn render_para_split(
     space_before: f64,
     pager: &mut Pager,
     block_idx: usize,
+    fm: &FontManager,
 ) {
     // Render lines before split on current page.
     let border_gap = if para.border_group_before && pager.cursor_y > 0.0 {
@@ -5536,12 +6185,25 @@ fn render_para_split(
             .map(|line| line.height)
             .sum::<f64>();
     if let Some(body_index) = body_index {
+        let mut fragment_height = first_height;
+        if para.spacing_context.multiple_line_spacing {
+            let remaining =
+                (pager.available_height_for(&para.lines[..split_at]) - pager.cursor_y).max(0.0);
+            if fragment_height > remaining {
+                let trailing_leading = para.lines[..split_at].last().map_or(0.0, |last| {
+                    (last.height - line_page_fit_height(last, true)).max(0.0)
+                });
+                if fragment_height - trailing_leading <= remaining + 0.01 {
+                    fragment_height = remaining;
+                }
+            }
+        }
         pager.record_body_fragment(
             body_index,
             pager.geometry.margin_left + para.indent_left,
             pager.geometry.margin_top + pager.cursor_y,
             pager.geometry.content_width() - para.indent_left - para.indent_right,
-            first_height,
+            fragment_height,
         );
     }
     render_change_bar(
@@ -5552,6 +6214,12 @@ fn render_para_split(
         pager.page_number,
         &mut pager.elements,
     );
+    pager.record_comment_anchors(
+        para.block,
+        0..split_at,
+        pager.geometry.margin_left,
+        pager.geometry.margin_top + pager.cursor_y + para.content_offset_top,
+    );
     // Only the lines placed on this page count toward its notes. The rest of
     // the paragraph, and any note it references, belong to the next page.
     pager.claim_notes(&para.lines[..split_at]);
@@ -5559,7 +6227,15 @@ fn render_para_split(
         + para.content_offset_top
         + para.lines[..split_at].iter().map(|l| l.height).sum::<f64>();
     pager.mark_content();
-    pager.finish_page();
+    let explicit_page_break =
+        para.lines[split_at - 1].forced_break_after == Some(ForcedBreakKind::Page);
+    pager.finish_page(fm);
+    if pager.reached_max_pages {
+        return;
+    }
+    if explicit_page_break {
+        pager.suppress_space_before_at_top = false;
+    }
 
     // Handle remaining lines, which may themselves need splitting
     let remaining_lines = &para.lines[split_at..];
@@ -5579,8 +6255,13 @@ fn render_para_split(
 
     // Split again where the remaining lines are still too tall, or at a page
     // break among them, whichever comes first.
-    let overflow_split = (remaining_height > pager.available_height_for(remaining_lines))
-        .then(|| pager.count_lines_that_fit_with_notes(remaining_lines, 0.0))
+    let multiple_line_spacing = para.spacing_context.multiple_line_spacing;
+    let remaining_trailing_leading = remaining_lines.last().map_or(0.0, |last| {
+        (last.height - line_page_fit_height(last, multiple_line_spacing)).max(0.0)
+    });
+    let overflow_split = ((remaining_height - remaining_trailing_leading).max(0.0)
+        > pager.available_height_for(remaining_lines) + 0.01)
+        .then(|| pager.count_lines_that_fit_with_notes(remaining_lines, 0.0, multiple_line_spacing))
         .filter(|&fit| fit > 0 && fit < remaining_lines.len());
     let next_split = match (overflow_split, forced_page_split(remaining_lines)) {
         (Some(fit), Some(forced)) => Some(fit.min(forced)),
@@ -5616,6 +6297,17 @@ fn render_para_split(
             // extraction. `reflow_allowed` below prevents a second break.
             reflow: para.reflow.clone(),
             content_offset_top: 0.0,
+            spacing_context: crate::block::ParagraphSpacingContext::default(),
+            comment_anchors: para
+                .comment_anchors
+                .iter()
+                .filter(|anchor| anchor.line_index >= split_at)
+                .map(|anchor| crate::block::CommentAnchor {
+                    line_index: anchor.line_index - split_at,
+                    ..*anchor
+                })
+                .collect(),
+            frame: None,
         };
         let continuation_paint = para
             .paint
@@ -5652,18 +6344,28 @@ fn render_para_split(
             0.0,
             pager,
             block_idx,
+            fm,
         );
         return;
     }
 
     // Remaining fits on the new page
     if let Some(body_index) = body_index {
+        let mut fragment_height = remaining_height;
+        if multiple_line_spacing {
+            let remaining = pager.available_height_for(remaining_lines).max(0.0);
+            if fragment_height > remaining
+                && fragment_height - remaining_trailing_leading <= remaining + 0.01
+            {
+                fragment_height = remaining;
+            }
+        }
         pager.record_body_fragment(
             body_index,
             pager.geometry.margin_left + para.indent_left,
             pager.geometry.margin_top,
             pager.geometry.content_width() - para.indent_left - para.indent_right,
-            remaining_height,
+            fragment_height,
         );
     }
     pager.accept_layers(render_paragraph_lines(
@@ -5686,6 +6388,12 @@ fn render_para_split(
         pager.page_number,
         &mut pager.elements,
     );
+    pager.record_comment_anchors(
+        para.block,
+        split_at..para.lines.len(),
+        pager.geometry.margin_left,
+        pager.geometry.margin_top,
+    );
     pager.claim_notes(remaining_lines);
     pager.ink_bottom = remaining_height;
     pager.cursor_y = remaining_height + para.space_after;
@@ -5694,6 +6402,21 @@ fn render_para_split(
     if ends_with_run_page_break {
         pager.trailing_run_page_break_before = Some(block_idx + 1);
     }
+}
+
+/// Effective page-fit height of the final line on a page.
+///
+/// For Word `lineRule="auto"` (`Multiple(> 1.0)`), trailing inter-line leading
+/// sits below the line box and does not force the last line of a page onto the
+/// next page.
+fn line_page_fit_height(line: &LayoutLine, multiple_line_spacing: bool) -> f64 {
+    if multiple_line_spacing {
+        let natural = line.ascent + line.descent;
+        if natural >= 1.0 {
+            return natural.min(line.height);
+        }
+    }
+    line.height
 }
 
 /// Exact paint authorities leave raw advances and line/font metrics unchanged.
@@ -7021,16 +7744,18 @@ fn render_change_bar_at(
     height: f64,
     color: Color,
     geometry: &PageGeometry,
-    page_number: usize,
+    _page_number: usize,
     elements: &mut Vec<PositionedElement>,
 ) {
     if !height.is_finite() || height <= 0.0 {
         return;
     }
-    let x = if page_number.is_multiple_of(2) {
-        geometry.margin_left / 2.0
+    // Word draws a 0.72 pt revision change bar in the left margin (at 36 pt on
+    // standard 1-inch margins, or centered in narrower margins).
+    let x = if geometry.margin_left >= 12.0 {
+        (geometry.margin_left / 2.0).min(36.0)
     } else {
-        geometry.page_width - geometry.margin_right / 2.0
+        geometry.margin_left / 2.0
     };
     if !x.is_finite() || !start_y.is_finite() || !(start_y + height).is_finite() {
         return;
@@ -7041,7 +7766,7 @@ fn render_change_bar_at(
             x,
             y: start_y + height,
         },
-        width: 1.5,
+        width: 0.72,
         color,
         dash_pattern: None,
     });
@@ -7204,6 +7929,123 @@ pub(super) fn ordinary_exact_frame(
     }
     let content_height = frame_content_height(blocks, facts);
     content_height.is_finite() && content_height <= height
+}
+
+fn parse_frame_y_align(value: &str) -> Option<AnchorAlignV> {
+    match value {
+        "top" => Some(AnchorAlignV::Top),
+        "center" => Some(AnchorAlignV::Center),
+        "bottom" => Some(AnchorAlignV::Bottom),
+        "inside" => Some(AnchorAlignV::Inside),
+        "outside" => Some(AnchorAlignV::Outside),
+        _ => None,
+    }
+}
+
+fn body_frame_rect<B: LayoutBlockLike>(
+    properties: &rdocx_oxml::CT_FramePr,
+    group: &[B],
+    geometry: &PageGeometry,
+    para_top: f64,
+) -> Rect {
+    let max_line_width = group
+        .iter()
+        .filter_map(|block| block.paragraph())
+        .map(|para| {
+            para.lines
+                .iter()
+                .map(|line| line.width)
+                .fold(0.0_f64, f64::max)
+        })
+        .fold(0.0_f64, f64::max);
+    let width = properties
+        .w
+        .filter(|value| value.0 > 0)
+        .map(|value| value.to_pt())
+        .unwrap_or_else(|| {
+            if max_line_width > 0.0 {
+                max_line_width
+            } else {
+                geometry.content_width()
+            }
+        })
+        .max(0.0);
+    let mut content_height = 0.0;
+    let mut prev_space_after: f64 = 0.0;
+    for (idx, block) in group.iter().enumerate() {
+        if let Some(para) = block.paragraph() {
+            if idx > 0 {
+                content_height += prev_space_after.max(para.space_before);
+            }
+            content_height += para.content_height();
+            prev_space_after = para.space_after;
+        }
+    }
+    let declared = properties.h.map_or(0.0, |value| value.to_pt());
+    let height = if declared == 0.0 {
+        content_height
+    } else {
+        match properties.h_rule.as_deref() {
+            Some("exact") => declared,
+            Some("atLeast") | None => declared.max(content_height),
+            _ => content_height,
+        }
+    };
+    let rel_h = match properties.h_anchor.as_deref() {
+        Some("margin") => ST_RelativeFromH::Margin,
+        None | Some("text" | "column") => ST_RelativeFromH::Column,
+        _ => ST_RelativeFromH::Page,
+    };
+    let rel_v = match properties.v_anchor.as_deref() {
+        None | Some("margin") => ST_RelativeFromV::Margin,
+        Some("text") => ST_RelativeFromV::Paragraph,
+        _ => ST_RelativeFromV::Page,
+    };
+    Rect {
+        x: resolve_anchor_h(
+            rel_h,
+            properties.x.map_or(0.0, |value| value.to_pt()),
+            properties.x_align.as_deref().and_then(AnchorAlignH::parse),
+            width,
+            geometry,
+            0.0,
+        ),
+        y: resolve_anchor_v(
+            rel_v,
+            properties.y.map_or(0.0, |value| value.to_pt()),
+            properties.y_align.as_deref().and_then(parse_frame_y_align),
+            height,
+            geometry,
+            para_top,
+        ),
+        width,
+        height,
+    }
+}
+
+fn body_frame_wrap_from_rect(properties: &rdocx_oxml::CT_FramePr, rect: Rect) -> PlacedWrap {
+    PlacedWrap {
+        rect,
+        wrap: if properties.wrap.as_deref() == Some("notBeside") {
+            WrapType::TopAndBottom
+        } else {
+            WrapType::Square
+        },
+        dist_top: properties.v_space.map_or(0.0, |value| value.to_pt()),
+        dist_bottom: properties.v_space.map_or(0.0, |value| value.to_pt()),
+        dist_left: properties.h_space.map_or(0.0, |value| value.to_pt()),
+        dist_right: properties.h_space.map_or(0.0, |value| value.to_pt()),
+    }
+}
+
+fn body_frame_placed_wrap<B: LayoutBlockLike>(
+    properties: &rdocx_oxml::CT_FramePr,
+    group: &[B],
+    geometry: &PageGeometry,
+    para_top: f64,
+) -> PlacedWrap {
+    let rect = body_frame_rect(properties, group, geometry, para_top);
+    body_frame_wrap_from_rect(properties, rect)
 }
 
 fn frame_rect(
@@ -8518,6 +9360,9 @@ mod tests {
             structure_id: None,
             reflow: None,
             content_offset_top: 0.0,
+            spacing_context: crate::block::ParagraphSpacingContext::default(),
+            comment_anchors: Vec::new(),
+            frame: None,
         }
     }
 
@@ -10084,6 +10929,9 @@ mod tests {
             structure_id: None,
             reflow: None,
             content_offset_top: 0.0,
+            spacing_context: crate::block::ParagraphSpacingContext::default(),
+            comment_anchors: Vec::new(),
+            frame: None,
         };
         let blocks = vec![LayoutBlock::Paragraph(para)];
         let (pages, _outlines) = paginate(
@@ -10128,6 +10976,9 @@ mod tests {
             structure_id: None,
             reflow: None,
             content_offset_top: 0.0,
+            spacing_context: crate::block::ParagraphSpacingContext::default(),
+            comment_anchors: Vec::new(),
+            frame: None,
         };
         let blocks = vec![LayoutBlock::Paragraph(para)];
         let (pages, _outlines) = paginate(
@@ -10215,6 +11066,9 @@ mod tests {
             structure_id: None,
             reflow: None,
             content_offset_top: 0.0,
+            spacing_context: crate::block::ParagraphSpacingContext::default(),
+            comment_anchors: Vec::new(),
+            frame: None,
         };
         let blocks = vec![LayoutBlock::Paragraph(para)];
         let (pages, _outlines) = paginate(
@@ -10277,6 +11131,9 @@ mod tests {
             structure_id: None,
             reflow: None,
             content_offset_top: 0.0,
+            spacing_context: crate::block::ParagraphSpacingContext::default(),
+            comment_anchors: Vec::new(),
+            frame: None,
         };
         let blocks = vec![LayoutBlock::Paragraph(para)];
         let (pages, _outlines) = paginate(
@@ -10325,6 +11182,9 @@ mod tests {
             structure_id: None,
             reflow: None,
             content_offset_top: 0.0,
+            spacing_context: crate::block::ParagraphSpacingContext::default(),
+            comment_anchors: Vec::new(),
+            frame: None,
         };
         let blocks = vec![LayoutBlock::Paragraph(para)];
         let (pages, _outlines) = paginate(
@@ -10368,6 +11228,9 @@ mod tests {
             structure_id: None,
             reflow: None,
             content_offset_top: 0.0,
+            spacing_context: crate::block::ParagraphSpacingContext::default(),
+            comment_anchors: Vec::new(),
+            frame: None,
         };
         let blocks = vec![LayoutBlock::Paragraph(para)];
         let (pages, _outlines) = paginate(
@@ -10506,6 +11369,9 @@ mod tests {
             structure_id: None,
             reflow: None,
             content_offset_top: 0.0,
+            spacing_context: crate::block::ParagraphSpacingContext::default(),
+            comment_anchors: Vec::new(),
+            frame: None,
         };
         let blocks = vec![LayoutBlock::Paragraph(para)];
         let (pages, _outlines) = paginate(
@@ -10556,6 +11422,9 @@ mod tests {
             structure_id: None,
             reflow: None,
             content_offset_top: 0.0,
+            spacing_context: crate::block::ParagraphSpacingContext::default(),
+            comment_anchors: Vec::new(),
+            frame: None,
         };
 
         let blocks = vec![LayoutBlock::Paragraph(para)];
@@ -10614,6 +11483,9 @@ mod tests {
             structure_id: None,
             reflow: None,
             content_offset_top: 0.0,
+            spacing_context: crate::block::ParagraphSpacingContext::default(),
+            comment_anchors: Vec::new(),
+            frame: None,
         };
 
         let blocks = vec![LayoutBlock::Paragraph(para)];
@@ -10677,6 +11549,9 @@ mod tests {
             structure_id: None,
             reflow: None,
             content_offset_top: 0.0,
+            spacing_context: crate::block::ParagraphSpacingContext::default(),
+            comment_anchors: Vec::new(),
+            frame: None,
         };
 
         let blocks = vec![LayoutBlock::Paragraph(para)];
@@ -10800,6 +11675,7 @@ mod tests {
             content: AnchoredContent::Shape {
                 preset: ShapePreset::Rect,
                 fill: Some(Color::from_hex("CC0000")),
+                stroke: None,
                 text: Vec::new(),
             },
             alternate_text: Some("cell stamp".to_owned()),
@@ -11650,6 +12526,7 @@ mod tests {
                 content: AnchoredContent::Shape {
                     preset: ShapePreset::Rect,
                     fill: None,
+                    stroke: None,
                     text: Vec::new(),
                 },
                 alternate_text: None,
@@ -13075,6 +13952,7 @@ mod tests {
             1,
             true,
             None,
+            None,
         );
 
         // With nothing resolved, the look-ahead offers the page-relative
@@ -13123,6 +14001,7 @@ mod tests {
                 1,
                 1,
                 true,
+                None,
                 None,
             );
 

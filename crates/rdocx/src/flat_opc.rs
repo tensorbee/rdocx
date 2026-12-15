@@ -82,6 +82,12 @@ impl Document {
 
     /// Serialize a staged copy as deterministic Flat OPC XML.
     pub fn to_flat_opc_bytes(&self) -> Result<Vec<u8>> {
+        let (bytes, copy) = self.flat_output()?;
+        copy.finish()?;
+        Ok(bytes)
+    }
+
+    fn flat_output(&self) -> Result<(Vec<u8>, crate::document::RootGroupCopyCarry)> {
         let mut candidate = self.clone_for_staging();
         candidate.prepare_staged_output(None)?;
         crate::embedded::persist_invalidated_package_signature(
@@ -90,12 +96,12 @@ impl Document {
         )?;
         let bytes = write_flat_package(&candidate.package)?;
         Self::from_flat_opc_bytes(&bytes)?;
-        Ok(bytes)
+        Ok((bytes, candidate.group_copies))
     }
 
     /// Save a staged copy as Flat OPC XML using atomic replacement.
     pub fn save_flat_opc<P: AsRef<Path>>(&self, path: P) -> Result<()> {
-        let bytes = self.to_flat_opc_bytes()?;
+        let (bytes, copy) = self.flat_output()?;
         write_atomic_file(
             path.as_ref(),
             &bytes,
@@ -103,7 +109,7 @@ impl Document {
             "invalid Flat OPC file name",
             "could not allocate Flat OPC save staging file",
         )?;
-        Ok(())
+        copy.finish()
     }
 }
 

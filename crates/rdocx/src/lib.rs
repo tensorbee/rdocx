@@ -69,26 +69,31 @@ pub use content_control::{
 };
 #[cfg(debug_assertions)]
 pub use document::take_reopen_work;
-#[cfg(debug_assertions)]
-pub use document::take_staging_work;
 pub use document::{
     AccessibilityIssue, BodyContentRef, BodyItemContext, BodyItemOwners, BodyItemRef,
-    ContentFragment, ContentLocation, ContentMeasurement, Document, DocumentFragment,
-    DrawingHorizontalAlignment, DrawingHorizontalRelativeFrom, DrawingVerticalAlignment,
-    DrawingVerticalRelativeFrom, DrawingWrap, EmbeddedFont, EmbeddedFontKind, FontDefinition,
-    FontEmbeddingLicense, FragmentConflictPolicy, HeaderFooterKind, ImageInfo,
-    ImageWatermarkOptions, IssueSeverity, LinkInfo, ListLevel, ListLevelRestart, ListLevelSuffix,
-    ListNumberFormat, NoteFamily, NoteNumberFormat, NotePlacement, NotePolicy, NoteRestart,
-    NoteSpecialRecord, NumberedOutlineNode, NumberingDefinition, NumberingDefinitionLevel,
-    NumberingFormat, NumberingInstance, NumberingLevel, NumberingLevelOverride, OutlineNode,
-    PictureAnchor, PictureCrop, PictureOccurrence, PictureOptions, RenderOptions,
-    ReplacementCountMismatch, Section, SectionRef, SectionStory, StoryError, StoryId,
-    StoryItemKind, StoryItemRef, StoryItemSnapshot, StoryKind, StoryText, StoryTextItem,
+    ContentFragment, ContentLocation, ContentMeasurement, Document, DocumentAdmissionLimits,
+    DocumentFragment, DrawingHorizontalAlignment, DrawingHorizontalRelativeFrom,
+    DrawingVerticalAlignment, DrawingVerticalRelativeFrom, DrawingWrap, EmbeddedFont,
+    EmbeddedFontKind, FontDefinition, FontEmbeddingLicense, FragmentConflictPolicy,
+    HeaderFooterBuilder, HeaderFooterKind, ImageInfo, ImageWatermarkOptions, IssueSeverity,
+    LinkInfo, ListLevel, ListLevelRestart, ListLevelSuffix, ListNumberFormat, NoteFamily,
+    NoteNumberFormat, NotePlacement, NotePolicy, NoteRestart, NoteSpecialRecord,
+    NumberedOutlineNode, NumberingDefinition, NumberingDefinitionLevel, NumberingFormat,
+    NumberingInstance, NumberingLevel, NumberingLevelOverride, OutlineNode, PictureAnchor,
+    PictureCrop, PictureOccurrence, PictureOptions, PlainCellCandidate, PlainTableFacts,
+    RenderOptions, ReplacementCountMismatch, Section, SectionRef, SectionStory, StoryError,
+    StoryId, StoryItemKind, StoryItemRef, StoryItemSnapshot, StoryKind, StoryText, StoryTextItem,
     TextBoxDirection, TextBoxOptions, TextDiagnostic, TextReport, TextWatermarkOptions,
     UnsupportedXmlRef, ValidationFinding, ValidationReport, ValidationSeverity,
     WordCreationProfile, WordPackageClass, derive_font_key, take_direct_fragment_bytes,
     validate_document_bytes, validate_document_file,
 };
+#[cfg(debug_assertions)]
+pub use document::{BodyReferenceOperation, BodyReferenceOutcome};
+#[doc(hidden)]
+pub use document::{NoteMainStoryRead, SaveComparisonDocument, WarmFootnoteCreated};
+#[cfg(debug_assertions)]
+pub use document::{take_staging_work, without_staging_work};
 pub use embedded::{
     EmbeddedContentInfo, EmbeddedContentKind, EmbeddedMutationPolicy, EmbeddedSignatureState,
 };
@@ -119,7 +124,10 @@ pub use math::{
     equation_to_latex, equation_to_mathml,
 };
 pub use odt::{OdtDiagnostic, OdtReadResult, OdtWriteResult};
-pub use oxml_chart::{ChartData, ChartKind, LegendPosition, LegendSettings, RgbColor};
+pub use oxml_chart::{
+    ChartData, ChartFont, ChartKind, ChartSeries, Crosses, LegendPosition, LegendSettings,
+    LineDash, MarkerStyle, MarkerSymbol, RgbColor, SeriesStyle, Trendline,
+};
 pub use oxml_core::app_properties::AppProperties;
 pub use oxml_core::core_properties::CoreProperties;
 pub use oxml_core::custom_properties::{CustomProperty, CustomPropertyValue};
@@ -140,7 +148,8 @@ pub use paragraph::{
     Alignment, BorderStyle, DropCap, FrameAnchor, FrameWrap, HyperlinkItemRef, HyperlinkRef,
     Paragraph, ParagraphBorderEdge, ParagraphBorderRef, ParagraphFrame, ParagraphItemRef,
     ParagraphMark, ParagraphMarkRef, ParagraphRef, ParagraphTextAlignment, ParagraphTextDirection,
-    SectionBreak, TabAlignment, TabLeader, TabStopRef, TextboxTightWrap, auto_line_spacing,
+    RubyPosition, SectionBreak, TabAlignment, TabLeader, TabStopRef, TextboxTightWrap,
+    auto_line_spacing,
 };
 pub use rdocx_layout::{RevisionStyle, RevisionView};
 pub use rdocx_oxml::document::{CT_DocGrid, ST_DocGrid};
@@ -307,6 +316,7 @@ mod tests {
         paragraph.add_tab();
         paragraph.add_line_break();
         paragraph.add_run("tail");
+        drop(paragraph);
 
         let written = document.to_rtf_bytes().expect("RTF serializes");
         assert!(written.diagnostics.is_empty());

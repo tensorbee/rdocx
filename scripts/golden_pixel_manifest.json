@@ -4,11 +4,11 @@
     "command": "pdftoppm",
     "version": "pdftoppm version 26.01.0"
   },
-  "reason": "S96 F-X278 automatic text contrast on shaded invoice and quote headers. Actual source-built pinned Poppler26.01.0 at150DPI, five unchanged samples and two reviewed colour changes, producer15424ace.",
+  "reason": "F-X413c Q-S962-08: reviewed Word golden PNG deltas matching hash harness update",
   "samples": {
     "contract": {
       "height": 1650,
-      "rgba_sha256": "fce2b58a478d5660449936797ab58efe710e237d5a0e9de83fddae2386694360",
+      "rgba_sha256": "e37efb3a85ab64cf77dc943819d350baa039ecc8b2588c424f303b2cc29fa0ef",
       "width": 1275
     },
     "feature_showcase": {
@@ -18,12 +18,12 @@
     },
     "invoice": {
       "height": 1650,
-      "rgba_sha256": "9f10422c4b3d695a0e43051de97e32c6ac32b8ff3478cf0a956743203f1200aa",
+      "rgba_sha256": "7fc08e7e104ae69062ad0ce49e0b59048f012734c1450e95825cb516a2c99884",
       "width": 1275
     },
     "letter": {
       "height": 1650,
-      "rgba_sha256": "da80e85b472f1f0b6ceb50d5d9b6ca696286ed14e68c6b153628f7902910e406",
+      "rgba_sha256": "88d5ae264f3e3737ea6188111d7e8b5c4b7d318b480e36a390524ee6abf20291",
       "width": 1275
     },
     "proposal": {
@@ -33,7 +33,7 @@
     },
     "quote": {
       "height": 1650,
-      "rgba_sha256": "4056128be6e0e069d468b23957cc21774c5e8a361548981cf76866c2ed9f2a22",
+      "rgba_sha256": "6b06607c9bf27fbc21f5980eb0531ddcd7674d38162ae936cfb91f4b114747b3",
       "width": 1275
     },
     "report": {

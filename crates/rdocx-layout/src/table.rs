@@ -539,7 +539,13 @@ fn layout_table_inner(
         doc_grid,
     )? {
         Some(widths) => widths,
-        None => compute_column_widths(tbl.grid.as_ref(), available_width, tbl, &source_rows),
+        None => compute_column_widths(
+            tbl.grid.as_ref(),
+            available_width,
+            tbl,
+            &source_rows,
+            authored_width_type.as_deref(),
+        ),
     };
     let table_width: f64 = col_widths.iter().sum();
 
@@ -551,8 +557,8 @@ fn layout_table_inner(
         .filter(|indent| indent.width_type == "dxa")
         .map(|indent| indent.w as f64 / 20.0);
     let mut table_indent = match tbl.properties.as_ref().and_then(|properties| properties.jc) {
-        Some(ST_Jc::Center) => ((available_width - table_width) / 2.0).max(0.0),
-        Some(ST_Jc::Right | ST_Jc::End) => (available_width - table_width).max(0.0),
+        Some(ST_Jc::Center) => (available_width - table_width) / 2.0,
+        Some(ST_Jc::Right | ST_Jc::End) => available_width - table_width,
         _ => resolved_indent.unwrap_or(0.0),
     };
 
@@ -611,6 +617,9 @@ fn layout_table_inner(
     let mut rows = Vec::new();
     let mut row_semantics = Vec::new();
     let mut exact_rows = Vec::new();
+    let mut content_row_heights = Vec::new();
+    let mut min_row_heights = Vec::new();
+    let mut row_v_margins = Vec::new();
 
     for (row_idx, (row, row_path)) in source_rows.iter().enumerate() {
         let row_properties =
@@ -829,11 +838,26 @@ fn layout_table_inner(
         for cell in &mut cells {
             cell.clip_content = exact && !cell.is_vmerge_continue;
         }
+        // In Word, `w:trHeight` with `atLeast` (or omitted `hRule`) defines the
+        // minimum inner cell height before adding vertical cell margins.
+        let max_vertical_margins = cells
+            .iter()
+            .filter(|cell| !cell.starts_vmerge)
+            .map(|cell| cell.margin_top + cell.margin_bottom)
+            .fold(0.0f64, f64::max);
+        let min_row_height = if !exact && specified_height > 0.0 {
+            specified_height + max_vertical_margins
+        } else {
+            specified_height
+        };
         let row_height = if exact {
             specified_height
         } else {
-            max_cell_height.max(specified_height)
+            max_cell_height.max(min_row_height)
         };
+        content_row_heights.push(max_cell_height);
+        min_row_heights.push(min_row_height);
+        row_v_margins.push(max_vertical_margins);
 
         rows.push(TableRow {
             structure_id: None,
@@ -918,7 +942,17 @@ fn layout_table_inner(
     };
     for (row_index, row) in rows.iter_mut().enumerate() {
         if !exact_rows[row_index] {
-            row.height += bands[row_index];
+            if row_index > 0 && min_row_heights[row_index] > 0.0 && row_v_margins[row_index] > 0.0 {
+                // Vertical cell margins already absorb the interior border band
+                // on non-exact w:trHeight rows when content does not exceed it.
+                let base = content_row_heights[row_index].max(min_row_heights[row_index]);
+                let vmerge_growth = (row.height - base).max(0.0);
+                let content_plus_band =
+                    content_row_heights[row_index] + vmerge_growth + bands[row_index];
+                row.height = row.height.max(content_plus_band);
+            } else {
+                row.height += bands[row_index];
+            }
         }
         row.height += table_bottom_band(row_index);
         for cell in &mut row.cells {
@@ -1649,22 +1683,51 @@ fn measured_content_width(blocks: &[CellBlock]) -> f64 {
 /// A grid narrower than the text column keeps its declared width: Word renders
 /// a deliberately narrow table at the size the author chose rather than
 /// stretching it to the margins, and so do we.
+fn rows_have_explicit_dxa_cell_widths(rows: &[(&CT_Row, Vec<usize>)]) -> bool {
+    let Some((first_row, row_path)) = rows.first() else {
+        return false;
+    };
+    let cells = layout_row_cells(first_row, row_path);
+    !cells.is_empty()
+        && cells.iter().all(|(cell, _)| {
+            cell.properties
+                .as_ref()
+                .and_then(|properties| properties.width.as_ref())
+                .is_some_and(|width| width.width_type == "dxa" && width.w > 0)
+        })
+}
+
 fn compute_column_widths(
     grid: Option<&CT_TblGrid>,
     available_width: f64,
     table: &CT_Tbl,
     rows: &[(&CT_Row, Vec<usize>)],
+    authored_width_type: Option<&str>,
 ) -> Vec<f64> {
+    let is_fixed_layout = table
+        .properties
+        .as_ref()
+        .and_then(|properties| properties.layout.as_deref())
+        == Some("fixed");
+    let has_explicit_dxa_widths = is_fixed_layout
+        || authored_width_type == Some("dxa")
+        || rows_have_explicit_dxa_cell_widths(rows);
     let requested_width = table
         .properties
         .as_ref()
         .and_then(|properties| properties.width.as_ref())
         .and_then(|width| match width.width_type.as_str() {
-            "dxa" if width.w > 0 => Some(width.w as f64 / 20.0),
-            "pct" if width.w > 0 => Some(available_width * width.w as f64 / 5000.0),
+            "dxa" if width.w > 0 => Some((width.w as f64 / 20.0, true)),
+            "pct" if width.w > 0 => Some((available_width * width.w as f64 / 5000.0, false)),
             _ => None,
         })
-        .map(|width| width.min(available_width));
+        .map(|(width, is_dxa)| {
+            if is_fixed_layout || is_dxa {
+                width
+            } else {
+                width.min(available_width)
+            }
+        });
     let target_width = requested_width.unwrap_or(available_width);
     match grid {
         Some(g) if !g.columns.is_empty() => {
@@ -1674,8 +1737,12 @@ fn compute_column_widths(
                 // All zero widths — distribute equally based on column count
                 let n = g.columns.len();
                 vec![target_width / n as f64; n]
-            } else if total > target_width + 1.0 || requested_width.is_some() {
-                // Honor an explicit table width, or shrink an overflowing grid.
+            } else if let Some(req) = requested_width {
+                // Honor explicit table width.
+                let scale = req / total;
+                widths.iter().map(|w| w * scale).collect()
+            } else if !has_explicit_dxa_widths && total > target_width + 1.0 {
+                // Shrink an overflowing grid without explicit twip widths to fit the text column.
                 let scale = target_width / total;
                 widths.iter().map(|w| w * scale).collect()
             } else {
@@ -1820,12 +1887,41 @@ fn layout_cell_content(
         })
         .collect::<Vec<_>>();
     let groups = crate::block::paragraph_border_groups(&paragraphs);
-    for ((block, semantics), (top, bottom)) in blocks.iter_mut().zip(&mut semantics).zip(groups) {
+    let contextual = crate::block::paragraph_contextual_spacing(&paragraphs);
+    for (((block, semantics), (top, bottom)), (suppress_before, suppress_after)) in blocks
+        .iter_mut()
+        .zip(&mut semantics)
+        .zip(groups)
+        .zip(contextual)
+    {
         if let CellBlockSemantics::Paragraph(semantics) = semantics {
             semantics.border_group_before = top;
         }
         if let CellBlock::Paragraph(paragraph) = block {
             paragraph.remove_group_border_edges(top, bottom);
+            if suppress_before {
+                paragraph.space_before = 0.0;
+                paragraph.spacing_context.before_autospacing = false;
+            }
+            if suppress_after {
+                paragraph.space_after = 0.0;
+                paragraph.spacing_context.after_autospacing = false;
+            }
+        }
+    }
+    // HTML auto-spacing collapses to zero at the top and bottom of a table cell.
+    if !input.do_not_use_html_paragraph_auto_spacing {
+        if let Some(CellBlock::Paragraph(first)) = blocks.first_mut()
+            && first.spacing_context.before_autospacing
+        {
+            first.space_before = 0.0;
+            first.spacing_context.before_autospacing = false;
+        }
+        if let Some(CellBlock::Paragraph(last)) = blocks.last_mut()
+            && last.spacing_context.after_autospacing
+        {
+            last.space_after = 0.0;
+            last.spacing_context.after_autospacing = false;
         }
     }
     // Two consecutive paragraphs of a cell are one flow, so Word keeps the
@@ -1976,7 +2072,8 @@ pub fn effective_table_paragraph_properties<'a>(
     rows.retain(|(row, _)| !row.accepted_view_removes());
     // Only the count is used. Native fallback column inference is reused,
     // so no declared-grid, grid-span or omitted-column policy is duplicated.
-    let columns = compute_column_widths(table.grid.as_ref(), 0.0, &resolved_table, &rows).len();
+    let columns =
+        compute_column_widths(table.grid.as_ref(), 0.0, &resolved_table, &rows, None).len();
     for (row_index, (row, path)) in rows.iter().enumerate() {
         let row_properties = resolve_row_properties(
             &resolved_table,
@@ -2429,6 +2526,7 @@ mod tests {
                 body: rdocx_oxml::document::CT_Body {
                     content: Vec::new(),
                     sect_pr: None,
+                    root_attributes: None,
                 },
                 extra_namespaces: Vec::new(),
                 background_xml: None,
@@ -2552,7 +2650,7 @@ mod tests {
 
         // 288pt total in a 468pt text column: the author asked for a narrow
         // table, so it must not be stretched to the margins.
-        let widths = compute_column_widths(Some(&grid), 468.0, &tbl, &[]);
+        let widths = compute_column_widths(Some(&grid), 468.0, &tbl, &[], None);
 
         assert_eq!(widths.len(), 2);
         let total: f64 = widths.iter().sum();
@@ -2575,7 +2673,7 @@ mod tests {
         };
 
         assert_eq!(
-            compute_column_widths(Some(&grid), 468.0, &table, &[]),
+            compute_column_widths(Some(&grid), 468.0, &table, &[], None),
             vec![72.0, 144.0]
         );
     }
@@ -2592,7 +2690,7 @@ mod tests {
         };
 
         // 720pt total will not fit a 468pt column, so scale it down.
-        let widths = compute_column_widths(Some(&grid), 468.0, &tbl, &[]);
+        let widths = compute_column_widths(Some(&grid), 468.0, &tbl, &[], None);
 
         let total: f64 = widths.iter().sum();
         assert!((total - 468.0).abs() < 1.0, "got {total}");
@@ -2603,7 +2701,7 @@ mod tests {
     #[test]
     fn column_widths_no_grid() {
         let tbl = CT_Tbl::new();
-        let widths = compute_column_widths(None, 468.0, &tbl, &[]);
+        let widths = compute_column_widths(None, 468.0, &tbl, &[], None);
         assert_eq!(widths.len(), 1);
         assert!((widths[0] - 468.0).abs() < 0.01);
     }
@@ -2619,7 +2717,7 @@ mod tests {
             ],
             ..Default::default()
         };
-        let widths = compute_column_widths(Some(&grid), 468.0, &tbl, &[]);
+        let widths = compute_column_widths(Some(&grid), 468.0, &tbl, &[], None);
         assert_eq!(widths.len(), 3);
         for w in &widths {
             assert!((w - 156.0).abs() < 0.01);
@@ -2635,7 +2733,7 @@ mod tests {
         row.cells.push(CT_Tc::new());
         row.cells.push(CT_Tc::new());
         tbl.rows.push(row);
-        let widths = compute_column_widths(None, 300.0, &tbl, &layout_table_rows(&tbl, &[]));
+        let widths = compute_column_widths(None, 300.0, &tbl, &layout_table_rows(&tbl, &[]), None);
         assert_eq!(widths.len(), 3);
         for w in &widths {
             assert!((w - 100.0).abs() < 0.01);
@@ -2700,6 +2798,7 @@ mod tests {
                 body: rdocx_oxml::document::CT_Body {
                     content: Vec::new(),
                     sect_pr: None,
+                    root_attributes: None,
                 },
                 extra_namespaces: Vec::new(),
                 background_xml: None,
@@ -3004,5 +3103,87 @@ mod tests {
         assert_eq!(look.first_row, Some(true));
         assert_eq!(look.last_row, Some(true));
         assert_eq!(look.no_h_band, Some(true));
+    }
+
+    #[test]
+    fn fx413c_tr_height_margins_border_absorption_and_explicit_dxa_overwide_widths() {
+        use rdocx_oxml::borders::CT_BorderEdge;
+        use rdocx_oxml::shared::ST_Border;
+        use rdocx_oxml::table::{
+            CT_Row, CT_TblBorders, CT_TblCellMar, CT_TblGrid, CT_TblGridCol, CT_TblPr, CT_TblWidth,
+            CT_Tc, CT_TcPr, CT_TrPr,
+        };
+
+        let edge = || CT_BorderEdge {
+            val: ST_Border::Single,
+            sz: Some(8), // 1.0pt
+            space: None,
+            color: Some("000000".to_owned()),
+            extra_attributes: Vec::new(),
+            source_xml: None,
+        };
+        // 1. Overwide explicit dxa cell widths with centered jc keep declared width and overhang.
+        let mut table = CT_Tbl::new();
+        table.properties = Some(CT_TblPr {
+            width: Some(CT_TblWidth::dxa(10_000)), // 500pt > 400pt available
+            jc: Some(ST_Jc::Center),
+            borders: Some(CT_TblBorders {
+                top: Some(edge()),
+                inside_h: Some(edge()),
+                ..CT_TblBorders::default()
+            }),
+            cell_margin: Some(CT_TblCellMar {
+                top: Some(Twips(100)),    // 5pt
+                bottom: Some(Twips(100)), // 5pt
+                ..CT_TblCellMar::default()
+            }),
+            ..CT_TblPr::default()
+        });
+        table.grid = Some(CT_TblGrid {
+            columns: vec![
+                CT_TblGridCol { width: Twips(5000) },
+                CT_TblGridCol { width: Twips(5000) },
+            ],
+            ..CT_TblGrid::default()
+        });
+        for _ in 0..2 {
+            let mut row = CT_Row::new();
+            row.properties = Some(CT_TrPr {
+                height: Some(Twips(720)), // 36pt
+                ..CT_TrPr::default()
+            });
+            for _ in 0..2 {
+                let mut cell = CT_Tc::new();
+                cell.properties = Some(CT_TcPr {
+                    width: Some(CT_TblWidth::dxa(5000)),
+                    ..CT_TcPr::default()
+                });
+                row.cells.push(cell);
+            }
+            table.rows.push(row);
+        }
+        let laid_out = layout_with_defaults(&table, 400.0);
+        assert!((laid_out.table_width - 500.0).abs() < 0.01);
+        assert!((laid_out.table_indent - (-50.0)).abs() < 0.01);
+        // Row 0 includes top border band (36 + 10 + 1 = 47pt); interior row 1 absorbs 1pt border into vertical margins (36 + 10 = 46pt).
+        assert!(
+            (laid_out.rows[0].height - 47.0).abs() < 0.1,
+            "row0={}",
+            laid_out.rows[0].height
+        );
+        assert!(
+            (laid_out.rows[1].height - 46.0).abs() < 0.1,
+            "row1={}",
+            laid_out.rows[1].height
+        );
+
+        // 2. When vertical cell margins are zero, interior border band is added to non-exact trHeight.
+        table.properties.as_mut().unwrap().cell_margin = None;
+        let zero_margin = layout_with_defaults(&table, 400.0);
+        assert!(
+            (zero_margin.rows[1].height - 37.0).abs() < 0.1,
+            "zero-margin row1={}",
+            zero_margin.rows[1].height
+        );
     }
 }

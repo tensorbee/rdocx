@@ -31,7 +31,7 @@ pub enum ImageDrawClass {
 pub fn classify_image_draw(data: &[u8], content_type: &str) -> ImageDrawClass {
     use ImageDrawClass::*;
     match ImageFormat::sniff(data) {
-        Some(ImageFormat::Png | ImageFormat::Jpeg) => {
+        Some(ImageFormat::Png | ImageFormat::Jpeg | ImageFormat::Tiff) => {
             if decode_image(data, content_type).is_some() {
                 Drawn
             } else {
@@ -68,19 +68,24 @@ pub(crate) fn decode_image(data: &[u8], content_type: &str) -> Option<DecodedIma
 pub(crate) enum ImageDecodeRoute {
     Png,
     Jpeg,
+    Tiff,
     Emf,
     Other,
 }
 
-/// Sniffed bytes override the declared MIME for PNG, JPEG and EMF. Otherwise
-/// a case-sensitive jpeg or jpg MIME selects JPEG.
+/// Sniffed bytes override the declared MIME for PNG, JPEG, TIFF and EMF.
+/// Otherwise a case-sensitive jpeg/jpg or tiff/tif MIME selects that route.
 pub(crate) fn image_decode_route(data: &[u8], content_type: &str) -> ImageDecodeRoute {
     match ImageFormat::sniff(data) {
         Some(ImageFormat::Png) => ImageDecodeRoute::Png,
         Some(ImageFormat::Jpeg) => ImageDecodeRoute::Jpeg,
+        Some(ImageFormat::Tiff) => ImageDecodeRoute::Tiff,
         Some(ImageFormat::Emf) => ImageDecodeRoute::Emf,
         _ if content_type.contains("jpeg") || content_type.contains("jpg") => {
             ImageDecodeRoute::Jpeg
+        }
+        _ if content_type.contains("tiff") || content_type.contains("tif") => {
+            ImageDecodeRoute::Tiff
         }
         _ => ImageDecodeRoute::Other,
     }
@@ -91,8 +96,152 @@ pub(crate) fn decode_selected_image(data: &[u8], route: ImageDecodeRoute) -> Opt
     match route {
         ImageDecodeRoute::Png => decode_png(data),
         ImageDecodeRoute::Jpeg => decode_jpeg(data),
+        ImageDecodeRoute::Tiff => decode_tiff(data),
         ImageDecodeRoute::Emf => decode_emf(data),
         ImageDecodeRoute::Other => decode_png_or_other(data),
+    }
+}
+
+/// Maximum pixel count accepted by `decode_tiff` (16 megapixels = 64 MiB at 4 bpp).
+const MAX_TIFF_PIXELS: usize = 16 * 1024 * 1024;
+/// Maximum internal buffer size configured on the `tiff` decoder (64 MiB).
+const MAX_TIFF_BUFFER_BYTES: usize = 64 * 1024 * 1024;
+
+/// Decode a single- or multi-page TIFF (first IFD) into raw RGB/Gray + alpha.
+fn decode_tiff(data: &[u8]) -> Option<DecodedImage> {
+    let mut limits = tiff::decoder::Limits::default();
+    limits.decoding_buffer_size = MAX_TIFF_BUFFER_BYTES;
+    limits.intermediate_buffer_size = MAX_TIFF_BUFFER_BYTES;
+    limits.ifd_value_size = 1024 * 1024;
+    let mut decoder = tiff::decoder::Decoder::new(std::io::Cursor::new(data))
+        .ok()?
+        .with_limits(limits);
+    let (width, height) = decoder.dimensions().ok()?;
+    if width == 0 || height == 0 {
+        return None;
+    }
+    let pixel_count = (width as usize).checked_mul(height as usize)?;
+    if pixel_count > MAX_TIFF_PIXELS {
+        return None;
+    }
+    let colortype = decoder.colortype().ok()?;
+    let decoded = decoder.read_image().ok()?;
+    let samples_u8: Vec<u8> = match decoded {
+        tiff::decoder::DecodingResult::U8(v) => v,
+        tiff::decoder::DecodingResult::U16(v) => v.into_iter().map(|s| (s >> 8) as u8).collect(),
+        _ => return None,
+    };
+    match colortype {
+        tiff::ColorType::RGB(8) | tiff::ColorType::RGB(16) => {
+            if samples_u8.len() < pixel_count.checked_mul(3)? {
+                return None;
+            }
+            Some(DecodedImage {
+                data: samples_u8[..pixel_count * 3].to_vec(),
+                alpha: None,
+                width,
+                height,
+                color_space: "DeviceRGB",
+                is_jpeg: false,
+            })
+        }
+        tiff::ColorType::RGBA(8) | tiff::ColorType::RGBA(16) => {
+            if samples_u8.len() < pixel_count.checked_mul(4)? {
+                return None;
+            }
+            let mut rgb = Vec::with_capacity(pixel_count * 3);
+            let mut alpha = Vec::with_capacity(pixel_count);
+            for chunk in samples_u8[..pixel_count * 4].chunks_exact(4) {
+                rgb.extend_from_slice(&chunk[..3]);
+                alpha.push(chunk[3]);
+            }
+            Some(DecodedImage {
+                data: rgb,
+                alpha: Some(alpha),
+                width,
+                height,
+                color_space: "DeviceRGB",
+                is_jpeg: false,
+            })
+        }
+        tiff::ColorType::Gray(8) | tiff::ColorType::Gray(16) => {
+            if samples_u8.len() < pixel_count {
+                return None;
+            }
+            Some(DecodedImage {
+                data: samples_u8[..pixel_count].to_vec(),
+                alpha: None,
+                width,
+                height,
+                color_space: "DeviceGray",
+                is_jpeg: false,
+            })
+        }
+        tiff::ColorType::GrayA(8) | tiff::ColorType::GrayA(16) => {
+            if samples_u8.len() < pixel_count.checked_mul(2)? {
+                return None;
+            }
+            let mut gray = Vec::with_capacity(pixel_count);
+            let mut alpha = Vec::with_capacity(pixel_count);
+            for chunk in samples_u8[..pixel_count * 2].chunks_exact(2) {
+                gray.push(chunk[0]);
+                alpha.push(chunk[1]);
+            }
+            Some(DecodedImage {
+                data: gray,
+                alpha: Some(alpha),
+                width,
+                height,
+                color_space: "DeviceGray",
+                is_jpeg: false,
+            })
+        }
+        tiff::ColorType::CMYK(8) | tiff::ColorType::CMYK(16) => {
+            if samples_u8.len() < pixel_count.checked_mul(4)? {
+                return None;
+            }
+            let mut rgb = Vec::with_capacity(pixel_count * 3);
+            for chunk in samples_u8[..pixel_count * 4].chunks_exact(4) {
+                let c = f32::from(chunk[0]) / 255.0;
+                let m = f32::from(chunk[1]) / 255.0;
+                let y = f32::from(chunk[2]) / 255.0;
+                let k = f32::from(chunk[3]) / 255.0;
+                rgb.push(((1.0 - c) * (1.0 - k) * 255.0).round() as u8);
+                rgb.push(((1.0 - m) * (1.0 - k) * 255.0).round() as u8);
+                rgb.push(((1.0 - y) * (1.0 - k) * 255.0).round() as u8);
+            }
+            Some(DecodedImage {
+                data: rgb,
+                alpha: None,
+                width,
+                height,
+                color_space: "DeviceRGB",
+                is_jpeg: false,
+            })
+        }
+        tiff::ColorType::Gray(1) => {
+            let row_bytes = (width as usize).div_ceil(8);
+            if samples_u8.len() < row_bytes.checked_mul(height as usize)? {
+                return None;
+            }
+            let mut gray = Vec::with_capacity(pixel_count);
+            for row in 0..height as usize {
+                let row_slice = &samples_u8[row * row_bytes..(row + 1) * row_bytes];
+                for col in 0..width as usize {
+                    let bit = (row_slice[col / 8] >> (7 - (col % 8))) & 1;
+                    gray.push(if bit != 0 { 255 } else { 0 });
+                }
+            }
+            Some(DecodedImage {
+                data: gray,
+                alpha: None,
+                width,
+                height,
+                color_space: "DeviceGray",
+                is_jpeg: false,
+            })
+        }
+        _ => None,
     }
 }
 
@@ -720,6 +869,9 @@ enum EmfObject {
     Other,
 }
 
+const MAX_EMF_SAVEDC_DEPTH: usize = 64;
+const MAX_EMF_CLIP_RECTS: usize = 65_536;
+
 #[derive(Clone)]
 struct EmfState {
     world: [f64; 6],
@@ -732,6 +884,7 @@ struct EmfState {
     brush: Option<tiny_skia::Color>,
     fill_rule: tiny_skia::FillRule,
     current: (f64, f64),
+    clip: Option<tiny_skia::Mask>,
 }
 
 impl Default for EmfState {
@@ -747,6 +900,7 @@ impl Default for EmfState {
             brush: Some(tiny_skia::Color::WHITE),
             fill_rule: tiny_skia::FillRule::EvenOdd,
             current: (0.0, 0.0),
+            clip: None,
         }
     }
 }
@@ -858,6 +1012,18 @@ impl EmfPlayer {
                     tiny_skia::FillRule::EvenOdd
                 }
             }
+            29 | 30 => {
+                let (left, top) = pair(8)?;
+                let (right, bottom) = pair(16)?;
+                let mut builder = tiny_skia::PathBuilder::new();
+                self.add_polyline(
+                    &mut builder,
+                    &[(left, top), (right, top), (right, bottom), (left, bottom)],
+                    true,
+                );
+                let mode = if kind == 30 { 1 } else { 4 };
+                self.apply_clip_path(builder.finish(), tiny_skia::FillRule::Winding, mode, pixmap)?;
+            }
             31 | 32 => {
                 if matches!(self.state.map_mode, 7 | 8) {
                     let (xn, xd, yn, yd) = (
@@ -888,7 +1054,12 @@ impl EmfPlayer {
                     }
                 }
             }
-            33 => self.saved.push(self.state.clone()),
+            33 => {
+                if self.saved.len() >= MAX_EMF_SAVEDC_DEPTH {
+                    return None;
+                }
+                self.saved.push(self.state.clone());
+            }
             34 => {
                 let relative = emf_i32(record, 8)?;
                 if relative >= 0 {
@@ -1058,9 +1229,59 @@ impl EmfPlayer {
                     self.finish(builder, closed, pixmap);
                 }
             }
+            67 => {
+                let mode = emf_u32(record, 8)?;
+                let path = self.closed_path.take();
+                self.apply_clip_path(path, self.state.fill_rule, mode, pixmap)?;
+            }
             68 => {
                 self.path = None;
                 self.closed_path = None;
+            }
+            75 => {
+                let rgn_size = usize::try_from(emf_u32(record, 8)?).ok()?;
+                let mode = emf_u32(record, 12)?;
+                if rgn_size == 0 {
+                    if mode == 5 {
+                        self.state.clip = None;
+                    }
+                    return Some(());
+                }
+                if rgn_size < 32 {
+                    return None;
+                }
+                let rgn_data = record.get(16..16usize.checked_add(rgn_size)?)?;
+                let header_size = emf_u32(rgn_data, 0)?;
+                let rgn_type = emf_u32(rgn_data, 4)?;
+                let rect_count = usize::try_from(emf_u32(rgn_data, 8)?).ok()?;
+                if header_size != 32 || rgn_type != 1 || rect_count > MAX_EMF_CLIP_RECTS {
+                    return None;
+                }
+                let required = 32usize.checked_add(rect_count.checked_mul(16)?)?;
+                if required > rgn_data.len() {
+                    return None;
+                }
+                let mut builder = tiny_skia::PathBuilder::new();
+                for idx in 0..rect_count {
+                    let base = 32 + idx * 16;
+                    let left =
+                        ((f64::from(emf_i32(rgn_data, base)?) - self.origin.0) * self.scale) as f32;
+                    let top = ((f64::from(emf_i32(rgn_data, base + 4)?) - self.origin.1)
+                        * self.scale) as f32;
+                    let right = ((f64::from(emf_i32(rgn_data, base + 8)?) - self.origin.0)
+                        * self.scale) as f32;
+                    let bottom = ((f64::from(emf_i32(rgn_data, base + 12)?) - self.origin.1)
+                        * self.scale) as f32;
+                    if let Some(rect) = tiny_skia::Rect::from_ltrb(
+                        left.min(right),
+                        top.min(bottom),
+                        left.max(right),
+                        top.max(bottom),
+                    ) {
+                        builder.push_rect(rect);
+                    }
+                }
+                self.apply_clip_path(builder.finish(), tiny_skia::FillRule::Winding, mode, pixmap)?;
             }
             59 => {
                 self.path = Some(tiny_skia::PathBuilder::new());
@@ -1219,9 +1440,27 @@ impl EmfPlayer {
             &paint,
             self.state.fill_rule,
             tiny_skia::Transform::identity(),
-            None,
+            self.state.clip.as_ref(),
         );
         self.drew = true;
+    }
+
+    fn apply_clip_path(
+        &mut self,
+        path: Option<tiny_skia::Path>,
+        fill_rule: tiny_skia::FillRule,
+        mode: u32,
+        pixmap: &tiny_skia::Pixmap,
+    ) -> Option<()> {
+        if !(1..=5).contains(&mode) {
+            return None;
+        }
+        let mut incoming = tiny_skia::Mask::new(pixmap.width(), pixmap.height())?;
+        if let Some(path) = path {
+            incoming.fill_path(&path, fill_rule, true, tiny_skia::Transform::identity());
+        }
+        self.state.clip = combine_emf_clip_mask(self.state.clip.take(), incoming, mode);
+        Some(())
     }
 
     fn stroke(
@@ -1267,7 +1506,7 @@ impl EmfPlayer {
             &paint,
             &stroke,
             tiny_skia::Transform::identity(),
-            None,
+            self.state.clip.as_ref(),
         );
         self.drew = true;
     }
@@ -1404,17 +1643,101 @@ impl EmfPlayer {
                     [0; 3]
                 };
                 let at = (y as usize * width + x as usize) * 4;
+                let coverage = self
+                    .state
+                    .clip
+                    .as_ref()
+                    .map_or(255u8, |mask| mask.data()[y as usize * width + x as usize]);
+                if coverage == 0 {
+                    continue;
+                }
                 let d = pixmap.pixels()[at / 4].demultiply();
                 let d = [d.red(), d.green(), d.blue()];
                 let pixel = &mut pixmap.data_mut()[at..at + 4];
-                for channel in 0..3 {
-                    pixel[channel] = emf_rop(rop, p[channel], s[channel], d[channel]);
+                if coverage == 255 {
+                    for channel in 0..3 {
+                        pixel[channel] = emf_rop(rop, p[channel], s[channel], d[channel]);
+                    }
+                    pixel[3] = 255;
+                } else {
+                    let cov = u16::from(coverage);
+                    let inv = 255u16 - cov;
+                    for channel in 0..3 {
+                        let out = u16::from(emf_rop(rop, p[channel], s[channel], d[channel]));
+                        pixel[channel] =
+                            ((out * cov + u16::from(pixel[channel]) * inv + 127) / 255) as u8;
+                    }
+                    pixel[3] = (cov + (u16::from(pixel[3]) * inv + 127) / 255).min(255) as u8;
                 }
-                pixel[3] = 255;
                 self.drew = true;
             }
         }
         Some(())
+    }
+}
+
+/// Combine an existing EMF clip mask with an incoming mask using Win32 `RGN_*` modes.
+fn combine_emf_clip_mask(
+    existing: Option<tiny_skia::Mask>,
+    mut incoming: tiny_skia::Mask,
+    mode: u32,
+) -> Option<tiny_skia::Mask> {
+    match mode {
+        // RGN_COPY
+        5 => Some(incoming),
+        // RGN_AND
+        1 => match existing {
+            Some(mut current) => {
+                for (dst, src) in current.data_mut().iter_mut().zip(incoming.data()) {
+                    *dst = ((u16::from(*dst) * u16::from(*src) + 127) / 255) as u8;
+                }
+                Some(current)
+            }
+            None => Some(incoming),
+        },
+        // RGN_OR
+        2 => match existing {
+            Some(mut current) => {
+                for (dst, src) in current.data_mut().iter_mut().zip(incoming.data()) {
+                    let a = u16::from(*dst);
+                    let b = u16::from(*src);
+                    *dst = (a + b - (a * b + 127) / 255).min(255) as u8;
+                }
+                Some(current)
+            }
+            None => None,
+        },
+        // RGN_XOR
+        3 => match existing {
+            Some(mut current) => {
+                for (dst, src) in current.data_mut().iter_mut().zip(incoming.data()) {
+                    *dst = dst.abs_diff(*src);
+                }
+                Some(current)
+            }
+            None => {
+                for byte in incoming.data_mut() {
+                    *byte = 255 - *byte;
+                }
+                Some(incoming)
+            }
+        },
+        // RGN_DIFF
+        4 => match existing {
+            Some(mut current) => {
+                for (dst, src) in current.data_mut().iter_mut().zip(incoming.data()) {
+                    *dst = ((u16::from(*dst) * u16::from(255 - *src) + 127) / 255) as u8;
+                }
+                Some(current)
+            }
+            None => {
+                for byte in incoming.data_mut() {
+                    *byte = 255 - *byte;
+                }
+                Some(incoming)
+            }
+        },
+        _ => existing,
     }
 }
 
@@ -2981,5 +3304,249 @@ pub(crate) mod tests {
         assert_eq!(&rgb[29..33], &[0, 0, 0, 0]);
         assert!(try_pdf_png_stream(rgb, &decoded).is_some());
         // fx306 additive legs end
+    }
+
+    fn fx412_wrap_emf(width: i32, height: i32, records: &[Vec<u8>]) -> Vec<u8> {
+        let mut body = Vec::new();
+        for rec in records {
+            body.extend_from_slice(rec);
+        }
+        // EMR_EOF
+        for word in [14u32, 20, 0, 16, 20] {
+            body.extend_from_slice(&word.to_le_bytes());
+        }
+        let mut header = vec![0u8; 88];
+        for (offset, value) in [
+            (0, 1i32),
+            (4, 88),
+            (16, width - 1),
+            (20, height - 1),
+            (32, width * 2645 / 100),
+            (36, height * 2645 / 100),
+            (44, 0x10000),
+            (48, (88 + body.len()) as i32),
+            (52, (records.len() + 2) as i32),
+            (72, 1024),
+            (76, 768),
+            (80, 270),
+            (84, 203),
+        ] {
+            header[offset..offset + 4].copy_from_slice(&value.to_le_bytes());
+        }
+        header[40..44].copy_from_slice(b" EMF");
+        header[56..58].copy_from_slice(&8u16.to_le_bytes());
+        header.extend(body);
+        header
+    }
+
+    fn fx412_words(words: &[u32]) -> Vec<u8> {
+        let mut out = Vec::with_capacity(words.len() * 4);
+        for &w in words {
+            out.extend_from_slice(&w.to_le_bytes());
+        }
+        out
+    }
+
+    fn fx412_stretch_dib_solid_red(width: i32, height: i32) -> Vec<u8> {
+        // 1x1 24-bit BGR solid red (B=0, G=0, R=255, padded to 4 bytes).
+        let mut bmi = vec![0u8; 40];
+        bmi[0..4].copy_from_slice(&40u32.to_le_bytes());
+        bmi[4..8].copy_from_slice(&1i32.to_le_bytes());
+        bmi[8..12].copy_from_slice(&1i32.to_le_bytes());
+        bmi[12..14].copy_from_slice(&1u16.to_le_bytes());
+        bmi[14..16].copy_from_slice(&24u16.to_le_bytes());
+        let bits = [0u8, 0u8, 255u8, 0u8];
+        let total = 80 + bmi.len() + bits.len();
+        let mut rec = vec![0u8; 80];
+        for (off, val) in [
+            (0usize, 81u32),             // EMR_STRETCHDIBITS
+            (4, total as u32),           // nSize
+            (24, 0),                     // xDest
+            (28, 0),                     // yDest
+            (32, 0),                     // xSrc
+            (36, 0),                     // ySrc
+            (40, 1),                     // cxSrc
+            (44, 1),                     // cySrc
+            (48, 80),                    // offBmiSrc
+            (52, bmi.len() as u32),      // cbBmiSrc
+            (56, 80 + bmi.len() as u32), // offBitsSrc
+            (60, bits.len() as u32),     // cbBitsSrc
+            (64, 0),                     // iUsageSrc = DIB_RGB_COLORS
+            (68, 0x00CC_0020),           // SRCCOPY
+            (72, width as u32),          // cxDest
+            (76, height as u32),         // cyDest
+        ] {
+            rec[off..off + 4].copy_from_slice(&val.to_le_bytes());
+        }
+        rec.extend_from_slice(&bmi);
+        rec.extend_from_slice(&bits);
+        rec
+    }
+
+    #[test]
+    fn emf_clipping_limits_fills_and_bitmaps_until_reset_or_restore() {
+        let records = vec![
+            // Select NULL_PEN (stock 8) so rectangle fills have no outline bleed.
+            fx412_words(&[37, 12, 0x8000_0008]),
+            // Create green (1), blue (2), yellow (3), purple (4) brushes (0x00BBGGRR).
+            fx412_words(&[39, 24, 1, 0, 0x0000_CC00, 0]),
+            fx412_words(&[39, 24, 2, 0, 0x00CC_0000, 0]),
+            fx412_words(&[39, 24, 3, 0, 0x0000_CCCC, 0]),
+            fx412_words(&[39, 24, 4, 0, 0x00CC_00CC, 0]),
+            // 1. BEGINPATH -> RECTANGLE(20, 20, 60, 60) -> ENDPATH -> SELECTCLIPPATH(RGN_COPY=5).
+            fx412_words(&[59, 8]),
+            fx412_words(&[43, 24, 20, 20, 60, 60]),
+            fx412_words(&[60, 8]),
+            fx412_words(&[67, 12, 5]),
+            // STRETCHDIBITS solid red across full 100x100 canvas (clipped to [20..60]).
+            fx412_stretch_dib_solid_red(100, 100),
+            // 2. SAVEDC -> EXCLUDECLIPRECT(30, 30, 50, 50) -> green full-canvas rectangle.
+            fx412_words(&[33, 8]),
+            fx412_words(&[29, 24, 30, 30, 50, 50]),
+            fx412_words(&[37, 12, 1]),
+            fx412_words(&[43, 24, 0, 0, 100, 100]),
+            // 3. RESTOREDC(-1) -> INTERSECTCLIPRECT(35, 35, 60, 60) -> blue full-canvas rectangle.
+            fx412_words(&[34, 12, (-1i32) as u32]),
+            fx412_words(&[30, 24, 35, 35, 60, 60]),
+            fx412_words(&[37, 12, 2]),
+            fx412_words(&[43, 24, 0, 0, 100, 100]),
+            // 4. EXTSELECTCLIPRGN(RGN_COPY=5, device rect [5, 5, 15, 15]) -> yellow fill.
+            fx412_words(&[
+                75, 64, 48, 5, // kind, size, cbRgnData=48 (32+16), iMode=RGN_COPY
+                32, 1, 1, 16, // RGNDATAHEADER: dwSize, RDH_RECTANGLES, nCount=1, nRgnSize=16
+                5, 5, 15, 15, // rcBound
+                5, 5, 15, 15, // rect[0]
+            ]),
+            fx412_words(&[37, 12, 3]),
+            fx412_words(&[43, 24, 0, 0, 100, 100]),
+            // 5. EXTSELECTCLIPRGN(cbRgnData=0, RGN_COPY=5) resets clip -> purple [85..95].
+            fx412_words(&[75, 16, 0, 5]),
+            fx412_words(&[37, 12, 4]),
+            fx412_words(&[43, 24, 85, 85, 95, 95]),
+        ];
+
+        let emf = fx412_wrap_emf(100, 100, &records);
+        let decoded = decode_image(&emf, "image/emf").expect("clipped EMF decodes");
+        let scale = decoded.width / 100;
+        let sample = |lx: u32, ly: u32| -> ([u8; 3], u8) {
+            let px = (lx * scale + scale / 2) as usize;
+            let py = (ly * scale + scale / 2) as usize;
+            let idx = py * decoded.width as usize + px;
+            let rgb = [
+                decoded.data[idx * 3],
+                decoded.data[idx * 3 + 1],
+                decoded.data[idx * 3 + 2],
+            ];
+            let a = decoded.alpha.as_ref().map_or(255, |alpha| alpha[idx]);
+            (rgb, a)
+        };
+
+        // Outside all clips and draws: remains transparent.
+        assert_eq!(
+            sample(75, 75).1,
+            0,
+            "outside clip must remain unclipped/transparent"
+        );
+        // Inside initial clip [20..60], excluded from green [30..50], outside blue [35..60]: red bitmap.
+        assert_eq!(
+            sample(32, 32),
+            ([255, 0, 0], 255),
+            "STRETCHDIBITS pixel inside path clip"
+        );
+        // Inside [20..60] minus [30..50] minus [35..60]: green fill.
+        assert_eq!(
+            sample(25, 25),
+            ([0, 204, 0], 255),
+            "EXCLUDECLIPRECT kept outer green band"
+        );
+        // After RESTOREDC + INTERSECTCLIPRECT [35..60]: blue fill.
+        assert_eq!(
+            sample(45, 45),
+            ([0, 0, 204], 255),
+            "RESTOREDC + INTERSECTCLIPRECT painted blue"
+        );
+        // EXTSELECTCLIPRGN device rect [5..15]: yellow fill.
+        assert_eq!(
+            sample(10, 10),
+            ([204, 204, 0], 255),
+            "EXTSELECTCLIPRGN painted yellow rect"
+        );
+        // After empty RGN_COPY reset: purple rect at [85..95].
+        assert_eq!(
+            sample(90, 90),
+            ([204, 0, 204], 255),
+            "empty EXTSELECTCLIPRGN reset clip"
+        );
+    }
+
+    #[test]
+    fn emf_clipping_rejects_malformed_region_counts_and_bounds_savedc() {
+        let mut records = Vec::new();
+        // Malformed EMR_EXTSELECTCLIPRGN claiming nCount = 0x7FFF_FFFF in a 48-byte payload.
+        records.push(fx412_words(&[
+            75,
+            64,
+            48,
+            5,
+            32,
+            1,
+            0x7FFF_FFFF,
+            16,
+            0,
+            0,
+            10,
+            10,
+            0,
+            0,
+            10,
+            10,
+        ]));
+        // Truncated EMR_EXTSELECTCLIPRGN with cbRgnData = 16 (< 32).
+        records.push(fx412_words(&[75, 32, 16, 5, 32, 1, 1, 16]));
+        // Excessive SAVEDC nesting (> MAX_EMF_SAVEDC_DEPTH) must remain bounded.
+        for _ in 0..128 {
+            records.push(fx412_words(&[33, 8]));
+        }
+        // Valid red rectangle still draws after malformed clipping records.
+        records.push(fx412_words(&[39, 24, 1, 0, 0x0000_00FF, 0]));
+        records.push(fx412_words(&[37, 12, 1]));
+        records.push(fx412_words(&[43, 24, 10, 10, 50, 50]));
+
+        let emf = fx412_wrap_emf(60, 60, &records);
+        let decoded = decode_image(&emf, "image/emf").expect("bounded malformed clip EMF decodes");
+        let scale = decoded.width / 60;
+        let idx = (30 * scale) as usize * decoded.width as usize + (30 * scale) as usize;
+        assert_eq!(
+            [
+                decoded.data[idx * 3],
+                decoded.data[idx * 3 + 1],
+                decoded.data[idx * 3 + 2]
+            ],
+            [255, 0, 0]
+        );
+    }
+
+    #[test]
+    fn fx413c_decode_tiff_rgb_and_classify_drawn() {
+        let mut cursor = std::io::Cursor::new(Vec::new());
+        {
+            let mut encoder =
+                tiff::encoder::TiffEncoder::new(&mut cursor).expect("create TIFF encoder");
+            let pixels: [u8; 12] = [255, 0, 0, 0, 255, 0, 0, 0, 255, 10, 20, 30];
+            encoder
+                .write_image::<tiff::encoder::colortype::RGB8>(2, 2, &pixels)
+                .expect("encode 2x2 RGB TIFF");
+        }
+        let bytes = cursor.into_inner();
+        assert_eq!(
+            classify_image_draw(&bytes, "image/tiff"),
+            ImageDrawClass::Drawn
+        );
+        let decoded = decode_image(&bytes, "image/tiff").expect("TIFF decodes");
+        assert_eq!((decoded.width, decoded.height), (2, 2));
+        assert_eq!(decoded.color_space, "DeviceRGB");
+        assert_eq!(&decoded.data[..6], &[255, 0, 0, 0, 255, 0]);
+        // Truncated/invalid TIFF bytes must safely return None without panicking.
+        assert!(decode_image(b"II*\0\x08\0\0\0", "image/tiff").is_none());
     }
 }

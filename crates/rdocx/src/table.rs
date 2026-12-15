@@ -1773,7 +1773,7 @@ impl<'a> Table<'a> {
     /// row attributes such as `w14:paraId` are not copied. A table whose rows
     /// or cells sit in content controls is refused, as the column edits are.
     pub fn add_row(&mut self) -> Result<Row<'_>> {
-        check_column_edit_topology(self.inner)?;
+        let grid_columns = check_column_edit_topology(self.inner)?;
         let last =
             self.inner.rows.last().ok_or_else(|| {
                 Error::Other("a table without rows has no row to copy".to_owned())
@@ -1807,10 +1807,10 @@ impl<'a> Table<'a> {
             }
             row.cells.push(copy);
         }
-        let mut candidate = self.inner.clone();
-        candidate.rows.push(row);
-        validate_table_topology(&candidate)?;
-        *self.inner = candidate;
+        // The existing grid and rows were validated above. The new cells have
+        // no vertical merges, so only their coverage of the grid is new.
+        row_cell_ranges(&row, grid_columns)?;
+        self.inner.rows.push(row);
         Ok(Row {
             inner: self.inner.rows.last_mut().expect("the row was appended"),
             styles: self.styles,
@@ -3106,13 +3106,10 @@ impl<'a> Cell<'a> {
                 None
             }
         }) {
-            Paragraph { inner: paragraph }.set_text(text)?;
+            Paragraph::detached(paragraph).set_text(text)?;
         } else {
             let mut paragraph = CT_P::new();
-            Paragraph {
-                inner: &mut paragraph,
-            }
-            .set_text(text)?;
+            Paragraph::detached(&mut paragraph).set_text(text)?;
             self.inner
                 .content
                 .insert(0, CellContent::Paragraph(paragraph));
@@ -3130,7 +3127,7 @@ impl<'a> Cell<'a> {
         self.inner.content.push(CellContent::Paragraph(p));
         let para = self.inner.content.last_mut().unwrap();
         if let CellContent::Paragraph(p) = para {
-            Paragraph { inner: p }
+            Paragraph::detached(p)
         } else {
             unreachable!()
         }
@@ -3210,7 +3207,7 @@ impl<'a> Cell<'a> {
             .paragraphs_mut()
             .into_iter()
             .nth(index)
-            .map(|inner| Paragraph { inner })
+            .map(Paragraph::detached)
     }
 
     /// Set cell width.
@@ -5290,6 +5287,7 @@ mod tests {
             paragraph.set_right_to_left(true);
             paragraph.mark().set_bold(true);
         }
+        drop(paragraph);
         document
     }
 

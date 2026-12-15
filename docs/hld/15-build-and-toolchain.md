@@ -722,12 +722,12 @@ possible and never rewrite README prose by pattern.
 that inherit `[workspace.package].version`, including the unpublished
 `rdocx-wasm`, `rdocx-py`, and `oxml-py-support` packages, use cargo-release's
 effective `workspace` shared-version group and the `v{{version}}` tag template.
-That shared-version group, the `rdocx` Python project, and rdocx WASM
-contract literals remain at `0.17.0` during S96.1 after `v0.17.0` and
-`rpptx-v0.15.0` were published at reviewed main `eb980e94c`. Carried `F-X321`
-(bumping the stable family to `0.18.0` and the shared and PowerPoint family to
-`0.16.0`) moves to S96.2 and must land before any `/release`. The current
-`0.17.0` manifests require shared OOXML `0.15.0`. Earlier complete unified
+That shared-version group, the `rdocx` Python project and rdocx WASM
+contract literals are prepared at `0.18.0`, together with the exact
+seven-package stable family. Its release notes come from `/release-notes`.
+The prepared stable packages require shared OOXML `0.16.0`. The previous
+unified releases `v0.17.0` and `rpptx-v0.15.0` are immutable at reviewed
+main `eb980e94c`. Earlier complete unified
 stable releases, including immutable `v0.16.4` at
 `24af95d3d94c25e95f61a75e7e21f18fa95b6363`, remain available. The historical
 S73 family retains its immutable annotated `v0.14.0` tag at reviewed SHA
@@ -747,10 +747,9 @@ immutable registry releases, including the complete 0.12.0 family, remain
 available. No binding, WASM, Python, npm, or
 incubating package gained publication authority from the stable release.
 The 15 publishable `oxml-*` and `rpptx*` package manifests and the unpublished
-`rpptx-py` binding crate currently remain at explicit version `0.15.0` (already
-published as `rpptx-v0.15.0` at `eb980e94c`), using the named `incubating`
-group and the `rpptx-v{{version}}` template until carried `F-X321` bumps them
-to `0.16.0` before any `/release`. The unpublished `rpptx-wasm`
+`rpptx-py` binding crate use explicit version `0.16.0`, the named `incubating`
+group and the `rpptx-v{{version}}` tag template. The previous
+`rpptx-v0.15.0` release is immutable at `eb980e94c`. The unpublished `rpptx-wasm`
 crate remains at 0.12.1 with its separate npm boundary. The crates.io
 allowlist remains exactly 15 packages. Earlier complete unified releases,
 including immutable `rpptx-v0.14.4` at `24af95d3d94c25e95f61a75e7e21f18fa95b6363`,
@@ -767,18 +766,19 @@ the stable recovery.
 Workspace settings consolidate the preparation commit, upgrade internal
 dependency requirements, and retain archive verification. Publishing, tag
 creation, and pushing are disabled, and no README replacement is configured.
-Preparation changes release carriers, assertions, and selected-family notes
-without changing runtime behavior.
+Preparation changes release carriers and assertions. Selected-family notes
+come from `/release-notes`. Runtime effects are limited to the version-derived
+AppVersion stamp and the CLI version.
 Current local verification checks all22 locally patched published archives,
 normalized inventory and exact source payloads below10MiB. Fresh local wheels
 and source distributions for both families run clean Python3.9/3.12 runtime and
 Python3.12 typing checks. Both WASM bindings and current npm carrier contracts
 retain their existing separate authority. Final integrated full verification,
 sprint review and SHA-bound hosted build-only rehearsal remain mandatory before
-close. Before any future `/release`, carried `F-X321` must bump the shared
-family to `0.16.0` and the Word family to `0.18.0`, and the shared family
-publishes before Word where the verified internal pins require it, each with
-its own approval at reviewed main.
+close. The shared `0.16.0` family publishes before Word `0.18.0` because the verified
+internal pins and Word's calls to new shared OPC functions require it, each
+with its own approval at reviewed main. The patched local packaging dry run
+cannot show that order.
 External release actions remain owned by `/release`.
 
 Strict SemVer runs in three fixed native jobs on Linux x86_64, Mac arm64 and
@@ -1248,6 +1248,28 @@ Only bounded counts and source/run identities enter its summary. No Office
 font, media, saved document or captured specimen output is uploaded. A pending
 native fact cannot produce a final correct-file metric.
 
+Read-only process snapshots use a distinct Darwin controller-local protocol
+defined in `.claude/commands/verify.md` rather than routing `/bin/ps` through
+`compatibility_process`. Workload ownership keeps its strict effective-UID
+guard and owned `SIGTERM` cleanup unchanged. The read-only snapshot runs the
+fixed all-process numeric `/bin/ps` command with a minimal C-locale UTC
+environment, pinned repository root, prelaunch executable admission pins,
+exclusive no-follow `0600` receipt and stream descriptors, prelaunch parent
+`SIGTERM` deferral inside the enclosing `try/finally` wait and restoration
+scope, a 5-second initial wait and a 20-second `finally` allowance, and zero
+signal or implicit-kill APIs. Actual returned child objects stay in a
+caller-owned observer registry until successfully waited, and receipts record
+distinct `launch_recorded`, `actually_waited`, `actual_exit`, `output_valid`,
+`observation_success`, `observer_reaped` and `unresolved` fields with
+`authority: 'read-only'`, `signals: []`, and no workload identity or release
+lease keys. Output interpretation runs only after an actual successful wait and
+stream close under 8 MiB stdout, 64 KiB stderr and 32768 row caps, keeping
+effective and real UID distinct and preserving an absent self-row as
+`self_row_unavailable`. Final workload absence checks finite authenticated
+primary PID and PGID sets conservatively and proves snapshot-time absence only,
+never target idleness, file-lock absence, descendant termination, lifecycle
+identity, previous waits or source/output validity.
+
 **One checksum-pinned Poppler installer.**
 `scripts/install_pinned_poppler.py` downloads the official 26.01.0 source
 archive, verifies SHA-256
@@ -1555,8 +1577,8 @@ decode of the shipping wasm32 build remains a final gate. A new or changed face
 needs a new admitted asset, its parsed metadata and the exhaustive decode test,
 never an extended table alone.
 
-The verified `oxml-layout` 0.15.0 crate archive is 9,721,279 bytes,
-leaving 764,481 bytes under the 10,485,760-byte crates.io limit.
+The verified `oxml-layout` 0.16.0 crate archive is 9,724,520 bytes,
+leaving 761,240 bytes under the 10,485,760-byte crates.io limit.
 The roughly 4.8 MB archive growth over the prior release comes from retaining
 the original TTF files beside the encoded `.ttf.zlib` assets in the published
 crate tarball for custody. Account for this headroom when adding a bundled face.

@@ -422,13 +422,40 @@ pub enum ChartKind {
     Radar,
 }
 
+pub enum Crosses {
+    AutoZero,
+    Min,
+    Max,
+}
+
+pub struct ChartFont {
+    pub name: Option<String>,
+    pub size_pt: Option<f64>,
+    pub color: Option<RgbColor>,
+}
+
+pub struct ChartSeries {
+    pub name: String,
+    pub values: Vec<f64>,
+    pub style: Option<SeriesStyle>,
+    pub trendline: Option<Trendline>,
+}
+
 pub struct ChartData {
     pub categories: Vec<String>,
-    pub series: Vec<(String, Vec<f64>)>,
+    pub series: Vec<ChartSeries>,
     pub number_format: Option<String>,
     pub category_axis_title: Option<String>,
     pub value_axis_title: Option<String>,
     pub palette: Vec<RgbColor>,
+    pub x_log_base: Option<f64>,
+    pub y_log_base: Option<f64>,
+    pub crosses_x_axis: Option<Crosses>,
+    pub rounded_corners: Option<bool>,
+    pub axis_title_font: Option<ChartFont>,
+    pub tick_label_font: Option<ChartFont>,
+    pub legend_font: Option<ChartFont>,
+    pub legend_position: Option<LegendPosition>,
 }
 
 pub fn authored_chart_parts(
@@ -478,12 +505,30 @@ parse as finite numeric values. Each owning facade validates that both chart
 extents are positive before staging package mutation.
 
 Cartesian authoring emits explicit visible axes in schema order. Optional axis
-titles use typed rich text, and the value axis receives the requested number
-format. An empty palette retains theme-derived styling. A nonempty palette
-cycles across series, while one-series bars and pie-family plots also receive
-indexed category-point colours. Pie and doughnut charts emit a one-series
-category legend and percentage labels. Doughnut charts write the 50 percent
-hole explicitly.
+titles use typed rich text with optional `axis_title_font` `a:defRPr` settings,
+the value axis receives the requested number format, optional `y_log_base` (and
+`x_log_base` on scatter charts) validated in `2.0..=1000.0`, optional
+`crosses_x_axis` (`c:crosses` claimed into typed `Axis::crosses` on parse), and
+optional `tick_label_font` in `c:txPr`. Newly authored chart spaces emit
+`c:roundedCorners val="0"` before `c:chart` unless `rounded_corners` is
+`Some(true)`. Setting `legend_position` or `legend_font` emits a `c:legend`
+with `c:legendPos`, `c:layout`, `c:overlay val="0"` and optional `c:txPr` in
+schema order so bottom legends reserve plot height without overlapping axis
+titles. Native geometry projects logarithmic axes in log space (`log(v) /
+log(base)`) for positive finite domains and rejects non-positive data when a
+log base is set. An empty palette retains theme-derived styling. Per-series `SeriesStyle`
+overrides palette color, stroke width (`line_width_pt` in `0.05..=1584.0`),
+preset dash (`LineDash`) and typed `MarkerStyle` (`MarkerSymbol::None` emits
+`<c:marker><c:symbol val="none"/></c:marker>`, distinct from omitting
+`c:marker`, with `size_pt` validated in `2..=72`). Optional `Trendline`
+supports `Linear` and `Polynomial(2..=6)` on Cartesian chart families and
+rejects Pie, Doughnut and Radar charts. Native line and scatter rendering honors
+per-series stroke width, preset dash arrays and marker suppression or overrides.
+A nonempty palette cycles across unstyled series, while one-series bars and
+pie-family plots also receive indexed category-point colours when no per-series
+color is set. Pie and doughnut charts emit a
+one-series category legend and percentage labels. Doughnut charts write the 50
+percent hole explicitly.
 
 Numeric-reference caches accept an omitted optional `c:formatCode` as General.
 An unchanged cache preserves that omission, while selecting another format
@@ -820,3 +865,22 @@ is an error. This is a bounded projection, not exhaustive chart classification.
 
 Direct-child indexing and an explicit four-visits-per-node lookup budget keep
 sparse series metadata inspection linear in the source node inventory.
+
+## Plot families, combo charts and axis tolerances
+
+When `<c:barChart>` or `<c:lineChart>` carries three `<c:axId>` children and
+exactly two match declared axes in `<c:plotArea>` while the third is an
+undeclared series-axis reference (as emitted by `pptxgenjs`), `oxml-chart`
+binds the plot to the two declared axes for rendering and preserves the raw
+third `<c:axId>` element verbatim on XML serialization. Charts with only one
+matching declared axis or missing required axes continue to fail validation and
+parsing cleanly.
+
+Combination `<c:plotArea>` containers holding `<c:barChart>` and `<c:lineChart>`
+plots render natively in `render_chart` and `render_geometry` while keeping the
+entire combination `<c:plotArea>` XML byte-preserved on round-trip. Combo
+rendering draws bar geometry beneath line geometry, resolves unified series
+colors and legend entries across both plots, shares one combined Y domain when
+both plots reference the same value axis, and renders independent primary and
+secondary value scales (including right-side ticks and labels) when a secondary
+`<c:valAx>` is declared.

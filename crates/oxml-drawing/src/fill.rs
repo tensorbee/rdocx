@@ -737,13 +737,20 @@ fn is_drawingml_alpha_mod_fix(
     let binding = namespace_binding(element, prefix)?
         .or(namespace_binding(parent, prefix)?)
         .or(namespace_binding(ancestor, prefix)?);
-    if prefix == Some(b"a") && binding.as_deref().is_some_and(|uri| uri != A_NS) {
+    if prefix == Some(b"a")
+        && binding
+            .as_deref()
+            .is_some_and(|uri| !oxml_core::xml::is_same_ooxml_namespace_str(uri, A_NS))
+    {
         return Err(OxmlError::InvalidValue(
             "xmlns:a conflicts with the fixed DrawingML writer namespace".to_owned(),
         )
         .into());
     }
-    Ok(binding.as_deref() == Some(A_NS) || (prefix == Some(b"a") && binding.is_none()))
+    Ok(binding
+        .as_deref()
+        .is_some_and(|uri| oxml_core::xml::is_same_ooxml_namespace_str(uri, A_NS))
+        || (prefix == Some(b"a") && binding.is_none()))
 }
 
 fn namespace_binding(start: &BytesStart<'_>, prefix: Option<&[u8]>) -> Result<Option<String>> {

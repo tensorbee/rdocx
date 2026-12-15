@@ -1202,10 +1202,10 @@ class SprintWorkflowTests(unittest.TestCase):
 
     def test_s96_release_targets_match_exact_prepared_families(self) -> None:
         root = tomllib.loads((workflow.REPO / "Cargo.toml").read_text())
-        self.assertEqual(root["workspace"]["package"]["version"], "0.17.0")
+        self.assertEqual(root["workspace"]["package"]["version"], "0.18.0")
         for distribution, version, tag, count in (
-            ("rdocx", "0.17.0", "v0.17.0", 7),
-            ("rpptx", "0.15.0", "rpptx-v0.15.0", 15),
+            ("rdocx", "0.18.0", "v0.18.0", 7),
+            ("rpptx", "0.16.0", "rpptx-v0.16.0", 15),
         ):
             with self.subTest(distribution=distribution):
                 family = workflow.validate_unified_release_family(tag)
@@ -1213,10 +1213,14 @@ class SprintWorkflowTests(unittest.TestCase):
                 self.assertEqual(len(workflow.RELEASE_CRATES[distribution]), count)
                 project = tomllib.loads((workflow.REPO / f"crates/{distribution}-py/pyproject.toml").read_text())
                 self.assertEqual(project["project"]["version"], version)
-                notes = workflow.render_release_notes((workflow.REPO / "CHANGELOG.md").read_text(), tag)
+        # Keep the published-history check independent of prepared versions.
+        changelog = (workflow.REPO / "CHANGELOG.md").read_text()
+        for tag in ("v0.17.0", "rpptx-v0.15.0"):
+            with self.subTest(published_tag=tag):
+                notes = workflow.render_release_notes(changelog, tag)
                 for heading in ("Highlights", "Added", "Fixed", "Compatibility", "Contributors"):
                     self.assertIn(f"### {heading}\n", notes)
-        for stale_tag in ("v0.16.5", "rpptx-v0.14.5"):
+        for stale_tag in ("v0.16.5", "rpptx-v0.14.5", "v0.17.0", "rpptx-v0.15.0"):
             with self.subTest(stale_tag=stale_tag), self.assertRaises(ValueError):
                 workflow.validate_unified_release_family(stale_tag)
         wasm = tomllib.loads((workflow.REPO / "crates/rpptx-wasm/Cargo.toml").read_text())
@@ -1389,10 +1393,10 @@ class SprintWorkflowTests(unittest.TestCase):
                     evaluate("workflow_dispatch", archive_format, duplicate_name)
 
     def test_s95_patch_release_families_match_reviewed_targets(self) -> None:
-        targets = {"rdocx": ("0.17.0", "v0.17.0", 7),
-                   "rpptx": ("0.15.0", "rpptx-v0.15.0", 15)}
+        targets = {"rdocx": ("0.18.0", "v0.18.0", 7),
+                   "rpptx": ("0.16.0", "rpptx-v0.16.0", 15)}
         workspace = tomllib.loads((workflow.REPO / "Cargo.toml").read_text())
-        self.assertEqual(workspace["workspace"]["package"]["version"], "0.17.0")
+        self.assertEqual(workspace["workspace"]["package"]["version"], "0.18.0")
         locked = {(p["name"], p["version"]) for p in
                   tomllib.loads((workflow.REPO / "Cargo.lock").read_text())["package"]}
         changelog = (workflow.REPO / "CHANGELOG.md").read_text()
@@ -5070,7 +5074,7 @@ class SprintWorkflowTests(unittest.TestCase):
             "wasm-pack build --target bundler --scope tensorbee --release "
             '--out-dir "$package_root/rpptx-wasm" crates/rpptx-wasm --locked',
             'verify_package "$package_root/rdocx-wasm" "@tensorbee/rdocx-wasm" '
-            '"0.17.0" "rdocx_wasm"',
+            '"0.18.0" "rdocx_wasm"',
             'verify_package "$package_root/rpptx-wasm" "@tensorbee/rpptx-wasm" '
             '"0.12.1" "rpptx_wasm"',
             'assert_exports "$package_root/rdocx-wasm" "rdocx_wasm" '
@@ -6588,7 +6592,7 @@ class SprintWorkflowTests(unittest.TestCase):
         return notes
 
     def test_stable_release_family_is_prepared_at_0_15_0(self) -> None:
-        expected_version = "0.17.0"
+        expected_version = "0.18.0"
         stable_members = (
             "oxml-py-support",
             "rdocx-opc",
@@ -6683,7 +6687,7 @@ class SprintWorkflowTests(unittest.TestCase):
                 encoding="utf-8"
             )
         )
-        self.assertEqual(rpptx_pyproject["project"]["version"], "0.15.0")
+        self.assertEqual(rpptx_pyproject["project"]["version"], "0.16.0")
 
         migration = (
             workflow.REPO / "docs/hld/11-migration-plan.md"
@@ -6718,13 +6722,13 @@ class SprintWorkflowTests(unittest.TestCase):
             )
 
         readme_requirements = {
-            "README.md": ('rdocx = "0.17.0"', 'version = "0.17.0"'),
-            "crates/rdocx-cli/README.md": ("--version '^0.17.0'",),
-            "crates/rdocx-html/README.md": ('rdocx-html = "0.17.0"',),
-            "crates/rdocx-layout/README.md": ('rdocx-layout = "0.17.0"',),
-            "crates/rdocx-opc/README.md": ('rdocx-opc = "0.17.0"',),
-            "crates/rdocx-oxml/README.md": ('rdocx-oxml = "0.17.0"',),
-            "crates/rdocx-pdf/README.md": ('rdocx-pdf = "0.17.0"',),
+            "README.md": ('rdocx = "0.18.0"', 'version = "0.18.0"'),
+            "crates/rdocx-cli/README.md": ("--version '^0.18.0'",),
+            "crates/rdocx-html/README.md": ('rdocx-html = "0.18.0"',),
+            "crates/rdocx-layout/README.md": ('rdocx-layout = "0.18.0"',),
+            "crates/rdocx-opc/README.md": ('rdocx-opc = "0.18.0"',),
+            "crates/rdocx-oxml/README.md": ('rdocx-oxml = "0.18.0"',),
+            "crates/rdocx-pdf/README.md": ('rdocx-pdf = "0.18.0"',),
         }
         for path, requirements in readme_requirements.items():
             text = (workflow.REPO / path).read_text(encoding="utf-8")
@@ -6744,7 +6748,7 @@ class SprintWorkflowTests(unittest.TestCase):
                     encoding="utf-8"
                 )
             )
-            expected_incubating_version = "0.12.1" if name == "rpptx-wasm" else "0.15.0"
+            expected_incubating_version = "0.12.1" if name == "rpptx-wasm" else "0.16.0"
             self.assertEqual(manifest["package"]["version"], expected_incubating_version, name)
             self.assertIs(
                 manifest["package"].get("publish", True),
@@ -6856,8 +6860,8 @@ class SprintWorkflowTests(unittest.TestCase):
     def test_s73_release_contract_requires_four_version_aligned_families(
         self,
     ) -> None:
-        stable_version = "0.17.0"
-        incubating_version = "0.15.0"
+        stable_version = "0.18.0"
+        incubating_version = "0.16.0"
         stable_publishable = {
             "rdocx-opc",
             "rdocx-oxml",
@@ -7649,13 +7653,13 @@ class SprintWorkflowTests(unittest.TestCase):
         readme = (workflow.REPO / "README.md").read_text(encoding="utf-8")
         self.assertTrue(readme_doctests.validate_root_versions(readme, metadata))
         for requirement in (
-            'rdocx = "0.17.0"',
-            'rdocx = { version = "0.17.0", default-features = false }',
-            "cargo install rdocx-cli --version '^0.17.0'",
+            'rdocx = "0.18.0"',
+            'rdocx = { version = "0.18.0", default-features = false }',
+            "cargo install rdocx-cli --version '^0.18.0'",
         ):
             with self.subTest(requirement=requirement):
                 mutation = readme.replace(
-                    requirement, requirement.replace("0.17.0", "9.9.9")
+                    requirement, requirement.replace("0.18.0", "9.9.9")
                 )
                 self.assertFalse(
                     readme_doctests.validate_root_versions(mutation, metadata)
@@ -7818,7 +7822,7 @@ class SprintWorkflowTests(unittest.TestCase):
         mutations = (
             text.replace("| 2026-09-19 |", "|  |", 1),
             text.replace("| 2026-09-19 |", "| 19 September 2026 |", 1),
-            text.replace("| 0.17.0 |", "| 9.9.9 |", 1),
+            text.replace("| 0.18.0 |", "| 9.9.9 |", 1),
             text.replace("| rdocx 0.14.0 |", "| rdocx 9.9.9 |", 1),
         )
         self.assertFalse(readme_doctests.valid_measurement_date("2026-99-99"))
@@ -8025,9 +8029,9 @@ class SprintWorkflowTests(unittest.TestCase):
             "rpptx-cli",
         )
         preparation_packages = (*incubating_packages, "rpptx-wasm")
-        expected_version = "0.15.0"
+        expected_version = "0.16.0"
         root = tomllib.loads((workflow.REPO / "Cargo.toml").read_text(encoding="utf-8"))
-        self.assertEqual(root["workspace"]["package"]["version"], "0.17.0")
+        self.assertEqual(root["workspace"]["package"]["version"], "0.18.0")
         dependencies = root["workspace"]["dependencies"]
         lock = tomllib.loads((workflow.REPO / "Cargo.lock").read_text(encoding="utf-8"))
         lock_versions = {
@@ -8060,21 +8064,21 @@ class SprintWorkflowTests(unittest.TestCase):
         self.assertEqual(lock_versions["rpptx-wasm"], "0.12.1")
 
         readme_requirements = {
-            "crates/oxml-core/README.md": ('oxml-core = "0.15.0"',),
-            "crates/oxml-drawing/README.md": ('oxml-drawing = "0.15.0"',),
-            "crates/oxml-layout/README.md": ('version = "0.15.0"',),
-            "crates/oxml-media/README.md": ('oxml-media = "0.15.0"',),
-            "crates/oxml-opc/README.md": ('oxml-opc = "0.15.0"',),
+            "crates/oxml-core/README.md": ('oxml-core = "0.16.0"',),
+            "crates/oxml-drawing/README.md": ('oxml-drawing = "0.16.0"',),
+            "crates/oxml-layout/README.md": ('version = "0.16.0"',),
+            "crates/oxml-media/README.md": ('oxml-media = "0.16.0"',),
+            "crates/oxml-opc/README.md": ('oxml-opc = "0.16.0"',),
             "crates/oxml-pdf/README.md": (
-                'oxml-pdf = "0.15.0"',
-                'oxml-layout = "0.15.0"',
+                'oxml-pdf = "0.16.0"',
+                'oxml-layout = "0.16.0"',
             ),
-            "crates/oxml-chart/README.md": ('oxml-chart = "0.15.0"',),
-            "crates/rpptx-chart/README.md": ('rpptx-chart = "0.15.0"',),
-            "crates/rpptx-cli/README.md": ("--version '^0.15.0'",),
-            "crates/rpptx-layout/README.md": ('rpptx-layout = "0.15.0"',),
-            "crates/rpptx-oxml/README.md": ('rpptx-oxml = "0.15.0"',),
-            "crates/rpptx-render/README.md": ('rpptx-render = "0.15.0"',),
+            "crates/oxml-chart/README.md": ('oxml-chart = "0.16.0"',),
+            "crates/rpptx-chart/README.md": ('rpptx-chart = "0.16.0"',),
+            "crates/rpptx-cli/README.md": ("--version '^0.16.0'",),
+            "crates/rpptx-layout/README.md": ('rpptx-layout = "0.16.0"',),
+            "crates/rpptx-oxml/README.md": ('rpptx-oxml = "0.16.0"',),
+            "crates/rpptx-render/README.md": ('rpptx-render = "0.16.0"',),
         }
         for path, requirements in readme_requirements.items():
             text = (workflow.REPO / path).read_text(encoding="utf-8")
@@ -8083,29 +8087,29 @@ class SprintWorkflowTests(unittest.TestCase):
 
         source_requirements = {
             "crates/oxml-chart/src/lib.rs": (
-                'manifest.contains("version = \\"0.15.0\\"")',
+                'manifest.contains("version = \\"0.16.0\\"")',
             ),
             "crates/oxml-drawing/src/lib.rs": (
-                'manifest.contains("version = \\"0.15.0\\"")',
+                'manifest.contains("version = \\"0.16.0\\"")',
             ),
             "crates/rdocx-wasm/src/lib.rs": (
                 'oxml-layout = { path = \\"crates/oxml-layout\\", '
-                'version = \\"0.15.0\\", default-features = false }',
+                'version = \\"0.16.0\\", default-features = false }',
             ),
             "crates/rpptx-oxml/tests/integration.rs": (
-                'manifest.contains("version = \\"0.15.0\\"")',
+                'manifest.contains("version = \\"0.16.0\\"")',
             ),
             "crates/rpptx-render/src/lib.rs": (
-                'manifest.contains("version = \\"0.15.0\\"")',
+                'manifest.contains("version = \\"0.16.0\\"")',
             ),
             "crates/rpptx-wasm/src/lib.rs": (
-                'rpptx = { path = \\"crates/rpptx\\", version = \\"0.15.0\\", '
+                'rpptx = { path = \\"crates/rpptx\\", version = \\"0.16.0\\", '
                 'default-features = false }',
             ),
             "crates/rpptx/tests/integration.rs": (
-                'rpptx = { path = \\"crates/rpptx\\", version = \\"0.15.0\\", '
+                'rpptx = { path = \\"crates/rpptx\\", version = \\"0.16.0\\", '
                 'default-features = false }',
-                'manifest.contains("version = \\"0.15.0\\"")',
+                'manifest.contains("version = \\"0.16.0\\"")',
             ),
         }
         for path, requirements in source_requirements.items():
@@ -8538,8 +8542,8 @@ class SprintWorkflowTests(unittest.TestCase):
         self,
     ) -> None:
         expected = {
-            "rdocx": ("rdocx-py", "0.17.0", "v0.17.0"),
-            "rpptx": ("rpptx-py", "0.15.0", "rpptx-v0.15.0"),
+            "rdocx": ("rdocx-py", "0.18.0", "v0.18.0"),
+            "rpptx": ("rpptx-py", "0.16.0", "rpptx-v0.16.0"),
         }
         workspace = tomllib.loads(
             (workflow.REPO / "Cargo.toml").read_text(encoding="utf-8")
@@ -8664,9 +8668,9 @@ class SprintWorkflowTests(unittest.TestCase):
             self.assertIn("## Project links", readme)
 
     def test_rdocx_v0_15_0_unified_family_contract(self) -> None:
-        family = workflow.validate_unified_release_family("v0.17.0")
+        family = workflow.validate_unified_release_family("v0.18.0")
         self.assertEqual(family["distribution"], "rdocx")
-        self.assertEqual(family["version"], "0.17.0")
+        self.assertEqual(family["version"], "0.18.0")
         self.assertEqual(
             set(workflow.RELEASE_CRATES["rdocx"]),
             {
@@ -8677,7 +8681,7 @@ class SprintWorkflowTests(unittest.TestCase):
         project = tomllib.loads(
             (workflow.REPO / "crates/rdocx-py/pyproject.toml").read_text()
         )
-        self.assertEqual(project["project"]["version"], "0.17.0")
+        self.assertEqual(project["project"]["version"], "0.18.0")
 
     def test_unified_release_family_rejects_mismatched_version_carriers(self) -> None:
         workspace = tomllib.loads((workflow.REPO / "Cargo.toml").read_text())
@@ -8741,9 +8745,9 @@ class SprintWorkflowTests(unittest.TestCase):
                     workflow.validate_unified_release_family(f"v{stable}")
 
     def test_rpptx_v0_13_1_unified_family_contract(self) -> None:
-        family = workflow.validate_unified_release_family("rpptx-v0.15.0")
+        family = workflow.validate_unified_release_family("rpptx-v0.16.0")
         self.assertEqual(family["distribution"], "rpptx")
-        self.assertEqual(family["version"], "0.15.0")
+        self.assertEqual(family["version"], "0.16.0")
         self.assertEqual(len(workflow.RELEASE_CRATES["rpptx"]), 15)
         self.assertTrue(set(workflow.RELEASE_CRATES["rpptx"]).isdisjoint(
             workflow.RELEASE_CRATES["rdocx"]
@@ -11789,7 +11793,7 @@ Pedro Assumpcao and the rdocx maintainers.
         self.assertIn("crates/oxml-chart", root["members"])
         self.assertEqual(
             root["dependencies"]["oxml-chart"],
-            {"path": "crates/oxml-chart", "version": "0.15.0"},
+            {"path": "crates/oxml-chart", "version": "0.16.0"},
         )
 
         shim = tomllib.loads(
@@ -11889,7 +11893,7 @@ Pedro Assumpcao and the rdocx maintainers.
         self.assertEqual(normalized(b"reviewed\r\ntext\r\n"), b"reviewed\ntext\n")
         self.assertNotEqual(normalized(b"changed\r\ntext\r\n"), b"reviewed\ntext\n")
 
-        expected_version = "0.15.0"
+        expected_version = "0.16.0"
         for member in (
             "oxml-core",
             "oxml-opc",
@@ -12890,7 +12894,7 @@ Pedro Assumpcao and the rdocx maintainers.
             ),
             "version": (
                 claude.replace(
-                    "prepared at\n  0.17.0",
+                    "prepared at\n  0.18.0",
                     "prepared at\n  0.2.0",
                     1,
                 ),
@@ -14250,6 +14254,1068 @@ class CompatibilityReportTests(unittest.TestCase):
         self.assertIs(workflow.signal.getsignal(workflow.signal.SIGTERM), original_handler)
         self.assertEqual(workflow.signal.pthread_sigmask(workflow.signal.SIG_BLOCK, set()), original_mask)
         print("F373 ACTUAL_TIMEOUT " + json.dumps(dict(result, lease=json.loads(log.with_suffix(".lease.json").read_text()), child_output=log.read_text())), file=sys.stderr)
+
+        # F-X377: extract and exercise the exact marked controller-local
+        # read-only process snapshot example from .claude/commands/verify.md.
+        import ast
+        import signal as std_signal
+        import stat as std_stat
+        import time as std_time
+
+        workflow_source = workflow.REPO / "scripts/sprint_workflow.py"
+        workflow_sha_before = hashlib.sha256(workflow_source.read_bytes()).hexdigest()
+        verify_md_path = workflow.REPO / ".claude/commands/verify.md"
+        verify_text = verify_md_path.read_text(encoding="utf-8")
+        start_marker = "<!-- F-X377:readonly-process-snapshot:start -->"
+        end_marker = "<!-- F-X377:readonly-process-snapshot:end -->"
+        self.assertEqual(
+            verify_text.count(start_marker),
+            1,
+            "verify.md must contain exactly one F-X377 start marker",
+        )
+        self.assertEqual(
+            verify_text.count(end_marker),
+            1,
+            "verify.md must contain exactly one F-X377 end marker",
+        )
+        marked_section = verify_text.split(start_marker, 1)[1].split(end_marker, 1)[0]
+        fenced = re.findall(r"```python\n(.*?)\n```", marked_section, flags=re.DOTALL)
+        self.assertEqual(
+            len(fenced),
+            1,
+            "F-X377 marked section must contain exactly one python fenced block",
+        )
+        example_src = fenced[0]
+        example_sha = hashlib.sha256(example_src.encode("utf-8")).hexdigest()
+
+        def check_example_ast(source_text: str) -> None:
+            tree = ast.parse(source_text)
+            func_defs = {
+                node.name: node
+                for node in tree.body
+                if isinstance(node, ast.FunctionDef)
+            }
+            self.assertIn("readonly_process_snapshot", func_defs)
+            self.assertIn("check_workload_primary_absence", func_defs)
+            snap_args = [arg.arg for arg in func_defs["readonly_process_snapshot"].args.args]
+            self.assertEqual(snap_args, ["output_dir", "label", "live_observers"])
+            forbidden_names = {
+                "kill",
+                "killpg",
+                "terminate",
+                "compatibility_process",
+                "check_output",
+                "communicate",
+            }
+            for node in ast.walk(tree):
+                if isinstance(node, ast.Attribute):
+                    self.assertNotIn(
+                        node.attr,
+                        forbidden_names | {"run"},
+                        f"read-only observer must not reference .{node.attr}",
+                    )
+                elif isinstance(node, ast.Name):
+                    self.assertNotIn(
+                        node.id,
+                        forbidden_names,
+                        f"read-only observer must not reference {node.id}",
+                    )
+
+        def load_example(
+            source_text: str = example_src,
+            repo_root: Path | None = None,
+            pin_sha: str | None = None,
+        ) -> dict:
+            ns: dict = {}
+            exec(compile(source_text, "<verify-f-x377>", "exec"), ns)
+            ns["READONLY_REPO_ROOT"] = (
+                workflow.REPO.resolve(strict=True) if repo_root is None else repo_root
+            )
+            ns["READONLY_EXAMPLE_SHA256"] = (
+                hashlib.sha256(source_text.encode("utf-8")).hexdigest()
+                if pin_sha is None
+                else pin_sha
+            )
+            return ns
+
+        def make_observer_dir(name: str) -> Path:
+            target = self.root / ("f377-" + name)
+            target.mkdir()
+            return target
+
+        def reject_any_signal(*args, **kwargs):
+            raise AssertionError(f"read-only observer must never invoke signal APIs: {args}")
+
+        with self.subTest(f377="A377-6-static-ast-and-pins"):
+            check_example_ast(example_src)
+            ns = load_example()
+            self.assertEqual(
+                ns["READONLY_PS_ARGV"],
+                ("/bin/ps", "-axo", "pid=,ppid=,uid=,ruid=,pgid=,lstart="),
+            )
+            self.assertEqual(
+                ns["READONLY_PS_ENV"],
+                {"PATH": "/usr/bin:/bin", "LC_ALL": "C", "LANG": "C", "TZ": "UTC"},
+            )
+
+        with self.subTest(f377="C1-A377-1-controlled-euid0-ruid501"):
+            ns = load_example()
+            out_dir = make_observer_dir("c1")
+            live_observers: dict = {}
+            c1_rows = (
+                "    1     0     0     0     1 Mon Nov 16 12:00:00 2026\n"
+                "  317     1   501   501   317 Mon Nov 16 12:00:01 2026\n"
+                "910001   317     0   501 910001 Mon Nov 16 12:00:02 2026\n"
+            ).encode("ascii")
+            launch_obs: dict = {}
+
+            class ControlledC1Child:
+                pid = 910001
+                returncode = None
+                def __init__(self) -> None:
+                    self.waits: list[float] = []
+                def wait(self, timeout=None):
+                    self.waits.append(timeout)
+                    self.returncode = 0
+                    return 0
+
+            c1_child = ControlledC1Child()
+
+            def fake_popen(argv, *, cwd, env, stdout, stderr, shell, start_new_session):
+                launch_obs["argv"] = argv
+                launch_obs["cwd"] = cwd
+                launch_obs["env"] = env
+                launch_obs["shell"] = shell
+                launch_obs["start_new_session"] = start_new_session
+                launch_obs["term_blocked"] = std_signal.SIGTERM in std_signal.pthread_sigmask(
+                    std_signal.SIG_BLOCK, set()
+                )
+                launch_obs["handler_installed"] = (
+                    std_signal.getsignal(std_signal.SIGTERM) is not original_handler
+                )
+                pre_receipt = json.loads((out_dir / "c1.receipt.json").read_text())
+                launch_obs["pre_phase"] = pre_receipt["phase"]
+                launch_obs["pre_launch_recorded"] = pre_receipt["launch_recorded"]
+                os.write(stdout, c1_rows)
+                return c1_child
+
+            with patch.object(sys, "platform", "darwin"), \
+                 patch.object(os, "getuid", return_value=501), \
+                 patch.object(os, "geteuid", return_value=501), \
+                 patch.object(os, "kill", side_effect=reject_any_signal), \
+                 patch.object(os, "killpg", side_effect=reject_any_signal), \
+                 patch.object(subprocess, "Popen", side_effect=fake_popen):
+                res = ns["readonly_process_snapshot"](out_dir, "c1", live_observers)
+
+            self.assertEqual(launch_obs["argv"], list(ns["READONLY_PS_ARGV"]))
+            self.assertEqual(launch_obs["env"], ns["READONLY_PS_ENV"])
+            self.assertEqual(launch_obs["cwd"], str(workflow.REPO.resolve(strict=True)))
+            self.assertFalse(launch_obs["shell"])
+            self.assertTrue(launch_obs["start_new_session"])
+            self.assertFalse(launch_obs["term_blocked"])
+            self.assertTrue(launch_obs["handler_installed"])
+            self.assertEqual(launch_obs["pre_phase"], "not-started")
+            self.assertFalse(launch_obs["pre_launch_recorded"])
+            self.assertEqual(len(c1_child.waits), 1)
+            self.assertLessEqual(c1_child.waits[0], 5.0)
+            self.assertTrue(res["launch_recorded"])
+            self.assertTrue(res["actually_waited"])
+            self.assertEqual(res["actual_exit"], 0)
+            self.assertTrue(res["output_valid"])
+            self.assertTrue(res["observation_success"])
+            self.assertTrue(res["observer_reaped"])
+            self.assertFalse(res["unresolved"])
+            self.assertEqual(res["authority"], "read-only")
+            self.assertEqual(res["signals"], [])
+            self.assertNotIn("process_identity", res)
+            self.assertNotIn("leaseReleaseSafe", res)
+            self.assertEqual(res["self_row_state"], "observed")
+            self.assertEqual(res["self_row"]["pid"], 910001)
+            self.assertEqual(res["self_row"]["uid"], 0)
+            self.assertEqual(res["self_row"]["ruid"], 501)
+            self.assertEqual(res["request"]["launcher_ruid"], 501)
+            self.assertEqual(res["request"]["launcher_euid"], 501)
+            self.assertEqual(res["request"]["example_sha256"], example_sha)
+            self.assertEqual(len(res["rows"]), 3)
+            self.assertEqual(live_observers, {})
+            disk_receipt = json.loads((out_dir / "c1.receipt.json").read_text())
+            self.assertNotIn("process_identity", disk_receipt)
+            self.assertNotIn("leaseReleaseSafe", disk_receipt)
+            self.assertTrue(disk_receipt["observation_success"])
+            self.assertTrue(disk_receipt["primary_receipt_durable"])
+            self.assertFalse((out_dir / "c1.fallback-failure.receipt.json").exists())
+            self.assertEqual(std_stat.S_IMODE(os.stat(out_dir / "c1.receipt.json").st_mode), 0o600)
+            self.assertEqual(std_stat.S_IMODE(os.stat(out_dir / "c1.stdout.txt").st_mode), 0o600)
+            self.assertEqual(std_stat.S_IMODE(os.stat(out_dir / "c1.stderr.txt").st_mode), 0o600)
+            self.assertIs(std_signal.getsignal(std_signal.SIGTERM), original_handler)
+            self.assertEqual(std_signal.pthread_sigmask(std_signal.SIG_BLOCK, set()), original_mask)
+
+        for c2_case in (
+            "non-darwin",
+            "unpinned-example",
+            "relative-dir",
+            "symlink-dir",
+            "bad-label",
+            "blocked-term",
+            "existing-receipt",
+            "symlink-receipt",
+            "existing-stdout",
+            "existing-stderr",
+            "prelaunch-write-fail",
+            "popen-raises",
+        ):
+            with self.subTest(f377="C2-" + c2_case):
+                ns = load_example(pin_sha="" if c2_case == "unpinned-example" else None)
+                out_dir = make_observer_dir("c2-" + c2_case)
+                live_observers = {}
+                target_dir = out_dir
+                label = "c2"
+                if c2_case == "relative-dir":
+                    target_dir = Path("relative/path")
+                elif c2_case == "symlink-dir":
+                    link_dir = self.root / "f377-c2-linkdir"
+                    link_dir.symlink_to(out_dir)
+                    target_dir = link_dir
+                elif c2_case == "bad-label":
+                    label = "../escape"
+                elif c2_case == "existing-receipt":
+                    (out_dir / "c2.receipt.json").write_text("KEEP-EXISTING-RECEIPT")
+                elif c2_case == "symlink-receipt":
+                    (out_dir / "c2.receipt.json").symlink_to(out_dir / "absent-target")
+                elif c2_case == "existing-stdout":
+                    (out_dir / "c2.stdout.txt").write_text("KEEP-STDOUT")
+                elif c2_case == "existing-stderr":
+                    (out_dir / "c2.stderr.txt").write_text("KEEP-STDERR")
+
+                popen_err = OSError("c2 popen spawn failure")
+                write_err = OSError("c2 prelaunch write failure")
+                real_os_write = os.write
+                write_failed = False
+
+                def fail_prelaunch_write(fd, data):
+                    nonlocal write_failed
+                    if c2_case == "prelaunch-write-fail" and not write_failed:
+                        write_failed = True
+                        raise write_err
+                    return real_os_write(fd, data)
+
+                if c2_case == "blocked-term":
+                    std_signal.pthread_sigmask(std_signal.SIG_BLOCK, {std_signal.SIGTERM})
+                try:
+                    plat = "linux" if c2_case == "non-darwin" else "darwin"
+                    with patch.object(sys, "platform", plat), \
+                         patch.object(os, "kill", side_effect=reject_any_signal), \
+                         patch.object(os, "killpg", side_effect=reject_any_signal), \
+                         patch.object(os, "write", side_effect=fail_prelaunch_write), \
+                         patch.object(subprocess, "Popen", side_effect=popen_err) as mocked_popen:
+                        with self.assertRaises((ValueError, OSError)) as caught:
+                            ns["readonly_process_snapshot"](target_dir, label, live_observers)
+                        if c2_case == "popen-raises":
+                            self.assertIs(caught.exception, popen_err)
+                            self.assertEqual(mocked_popen.call_count, 1)
+                            disk = json.loads((out_dir / "c2.receipt.json").read_text())
+                            self.assertIsNone(disk["pid"])
+                            self.assertFalse(disk["launch_recorded"])
+                            self.assertFalse(disk["actually_waited"])
+                            self.assertFalse(disk["observation_success"])
+                        else:
+                            mocked_popen.assert_not_called()
+                            if c2_case == "existing-receipt":
+                                self.assertEqual(
+                                    (out_dir / "c2.receipt.json").read_text(),
+                                    "KEEP-EXISTING-RECEIPT",
+                                )
+                            elif c2_case == "prelaunch-write-fail":
+                                self.assertIs(caught.exception, write_err)
+                                fb = json.loads((out_dir / "c2.fallback-failure.receipt.json").read_text())
+                                self.assertFalse(fb["primary_receipt_durable"])
+                                self.assertTrue(fb["fallback_receipt_durable"])
+                                self.assertIsNone(fb["pid"])
+                                self.assertFalse(fb["launch_recorded"])
+                            elif c2_case == "blocked-term":
+                                self.assertIn(
+                                    std_signal.SIGTERM,
+                                    std_signal.pthread_sigmask(std_signal.SIG_BLOCK, set()),
+                                )
+                finally:
+                    std_signal.pthread_sigmask(std_signal.SIG_SETMASK, original_mask)
+                self.assertEqual(live_observers, {})
+                self.assertIs(std_signal.getsignal(std_signal.SIGTERM), original_handler)
+                self.assertEqual(std_signal.pthread_sigmask(std_signal.SIG_BLOCK, set()), original_mask)
+
+        for c3_case in ("primary-fail-fallback-ok", "both-primary-and-fallback-fail"):
+            with self.subTest(f377="C3-" + c3_case):
+                ns = load_example()
+                out_dir = make_observer_dir("c3-" + c3_case)
+                live_observers = {}
+                state = {"launched": False, "primary_failed": False}
+                primary_err = OSError("c3 primary launch persist failure")
+                fallback_err = OSError("c3 fallback persist failure")
+
+                class C3Child:
+                    pid = 910003
+                    returncode = None
+                    def __init__(self) -> None:
+                        self.waits: list[float] = []
+                    def wait(self, timeout=None):
+                        self.waits.append(timeout)
+                        self.returncode = 0
+                        return 0
+
+                c3_child = C3Child()
+                real_os_write = os.write
+                real_os_open = os.open
+
+                def c3_popen(*args, **kwargs):
+                    state["launched"] = True
+                    return c3_child
+
+                def c3_write(fd, data):
+                    if state["launched"] and not state["primary_failed"]:
+                        state["primary_failed"] = True
+                        raise primary_err
+                    return real_os_write(fd, data)
+
+                def c3_open(path, flags, mode=0o777):
+                    if (
+                        c3_case == "both-primary-and-fallback-fail"
+                        and str(path).endswith(".fallback-failure.receipt.json")
+                    ):
+                        raise fallback_err
+                    return real_os_open(path, flags, mode)
+
+                with patch.object(sys, "platform", "darwin"), \
+                     patch.object(os, "kill", side_effect=reject_any_signal), \
+                     patch.object(os, "killpg", side_effect=reject_any_signal), \
+                     patch.object(subprocess, "Popen", side_effect=c3_popen), \
+                     patch.object(os, "write", side_effect=c3_write), \
+                     patch.object(os, "open", side_effect=c3_open):
+                    with self.assertRaises(OSError) as caught:
+                        ns["readonly_process_snapshot"](out_dir, "c3", live_observers)
+
+                self.assertIs(caught.exception, primary_err)
+                self.assertEqual(c3_child.waits, [20.0])
+                self.assertEqual(live_observers, {})
+                if c3_case == "primary-fail-fallback-ok":
+                    fb = json.loads((out_dir / "c3.fallback-failure.receipt.json").read_text())
+                    self.assertEqual(fb["pid"], 910003)
+                    self.assertFalse(fb["launch_recorded"])
+                    self.assertFalse(fb["primary_receipt_durable"])
+                    self.assertTrue(fb["fallback_receipt_durable"])
+                    self.assertTrue(fb["actually_waited"])
+                    self.assertTrue(fb["observer_reaped"])
+                    self.assertFalse(fb["observation_success"])
+                    self.assertEqual(fb["primary_error"]["type"], "OSError")
+                    self.assertEqual(fb["signals"], [])
+                else:
+                    self.assertFalse((out_dir / "c3.fallback-failure.receipt.json").exists())
+                    attached = getattr(caught.exception, "observer_receipt", None)
+                    self.assertIsNotNone(attached)
+                    self.assertEqual(attached["pid"], 910003)
+                    self.assertFalse(attached["primary_receipt_durable"])
+                    self.assertFalse(attached["fallback_receipt_durable"])
+                    self.assertTrue(attached["unresolved"])
+                    self.assertEqual(attached["disposition"], "durability-failed")
+                    self.assertFalse(attached["observation_success"])
+                    self.assertTrue(
+                        any(
+                            e["type"] == "OSError" and "fallback" in e["message"]
+                            for e in attached["supplemental_errors"]
+                        )
+                    )
+                self.assertIs(std_signal.getsignal(std_signal.SIGTERM), original_handler)
+                self.assertEqual(std_signal.pthread_sigmask(std_signal.SIG_BLOCK, set()), original_mask)
+
+        for c4_case in ("first-timeout-finally-ok", "both-timeout-unresolved", "wait-raises-finally-ok", "wait-raises-finally-timeout"):
+            with self.subTest(f377="C4-" + c4_case):
+                ns = load_example()
+                out_dir = make_observer_dir("c4-" + c4_case)
+                live_observers = {}
+                first_to = subprocess.TimeoutExpired(list(ns["READONLY_PS_ARGV"]), 5.0)
+                second_to = subprocess.TimeoutExpired(list(ns["READONLY_PS_ARGV"]), 20.0)
+                wait_oserr = OSError("c4 initial wait failure")
+
+                class C4Child:
+                    pid = 910004
+                    returncode = None
+                    def __init__(self) -> None:
+                        self.waits: list[float] = []
+                    def wait(self, timeout=None):
+                        self.waits.append(timeout)
+                        if len(self.waits) == 1:
+                            if c4_case.startswith("wait-raises"):
+                                raise wait_oserr
+                            raise first_to
+                        if c4_case in ("both-timeout-unresolved", "wait-raises-finally-timeout"):
+                            raise second_to
+                        self.returncode = 0
+                        return 0
+
+                c4_child = C4Child()
+
+                def c4_popen(*args, **kwargs):
+                    os.write(kwargs["stdout"], b"910004 1 0 501 910004 Mon Nov 16 12:00:00 2026\n")
+                    return c4_child
+
+                with patch.object(sys, "platform", "darwin"), \
+                     patch.object(os, "kill", side_effect=reject_any_signal), \
+                     patch.object(os, "killpg", side_effect=reject_any_signal), \
+                     patch.object(subprocess, "Popen", side_effect=c4_popen):
+                    with self.assertRaises((subprocess.TimeoutExpired, OSError)) as caught:
+                        ns["readonly_process_snapshot"](out_dir, "c4", live_observers)
+
+                disk = json.loads((out_dir / "c4.receipt.json").read_text())
+                self.assertEqual(len(c4_child.waits), 2)
+                self.assertLessEqual(c4_child.waits[0], 5.0)
+                self.assertEqual(c4_child.waits[1], 20.0)
+                self.assertEqual(disk["signals"], [])
+                self.assertFalse(disk["observation_success"])
+                if c4_case == "first-timeout-finally-ok":
+                    self.assertIs(caught.exception, first_to)
+                    self.assertTrue(disk["timed_out"])
+                    self.assertEqual(disk["timeout_boundary"], "initial-wait-5s")
+                    self.assertTrue(disk["actually_waited"])
+                    self.assertEqual(disk["actual_exit"], 0)
+                    self.assertTrue(disk["observer_reaped"])
+                    self.assertFalse(disk["unresolved"])
+                    self.assertEqual(live_observers, {})
+                elif c4_case == "both-timeout-unresolved":
+                    self.assertIs(caught.exception, first_to)
+                    self.assertTrue(disk["timed_out"])
+                    self.assertEqual(disk["timeout_boundary"], "initial-and-finally-wait")
+                    self.assertFalse(disk["actually_waited"])
+                    self.assertIsNone(disk["actual_exit"])
+                    self.assertFalse(disk["observer_reaped"])
+                    self.assertTrue(disk["unresolved"])
+                    self.assertFalse(disk["output_valid"])
+                    self.assertIsNone(disk["row_count"])
+                    self.assertIsNone(disk["stdout_bytes"])
+                    self.assertIs(live_observers.get(910004), c4_child)
+                    self.assertEqual(disk["supplemental_errors"][0]["type"], "TimeoutExpired")
+                elif c4_case == "wait-raises-finally-ok":
+                    self.assertIs(caught.exception, wait_oserr)
+                    self.assertFalse(disk["timed_out"])
+                    self.assertTrue(disk["actually_waited"])
+                    self.assertTrue(disk["observer_reaped"])
+                    self.assertFalse(disk["unresolved"])
+                    self.assertEqual(live_observers, {})
+                else:
+                    self.assertIs(caught.exception, wait_oserr)
+                    self.assertTrue(disk["timed_out"])
+                    self.assertEqual(disk["timeout_boundary"], "finally-wait-20s")
+                    self.assertFalse(disk["actually_waited"])
+                    self.assertTrue(disk["unresolved"])
+                    self.assertIs(live_observers.get(910004), c4_child)
+                self.assertIs(std_signal.getsignal(std_signal.SIGTERM), original_handler)
+                self.assertEqual(std_signal.pthread_sigmask(std_signal.SIG_BLOCK, set()), original_mask)
+
+        for c5_case in (
+            "popen-return-stop-persist-ok",
+            "popen-return-stop-persist-fail",
+            "first-persist-stop-persist-ok",
+            "first-persist-stop-persist-fail",
+            "early-stop-before-popen",
+            "late-stop-final-fsync",
+            "late-stop-during-close",
+            "restore-handler-fault-keeps-first-error",
+        ):
+            with self.subTest(f377="C5-A377-7-" + c5_case):
+                ns = load_example()
+                out_dir = make_observer_dir("c5-" + c5_case)
+                live_observers = {}
+                state = {
+                    "launched": False,
+                    "first_persist_seen": False,
+                    "late_fired": False,
+                    "retained_before_wait": False,
+                    "handler_active_at_popen": False,
+                    "term_unblocked_at_popen": False,
+                }
+                persist_err = OSError("c5 first persist failure")
+                restore_err = OSError("c5 handler restore failure")
+
+                class C5Child:
+                    pid = 910005
+                    returncode = None
+                    def __init__(self) -> None:
+                        self.waits: list[float] = []
+                    def wait(self, timeout=None):
+                        state["retained_before_wait"] = live_observers.get(self.pid) is self
+                        self.waits.append(timeout)
+                        self.returncode = 0
+                        return 0
+
+                c5_child = C5Child()
+                real_os_write = os.write
+                real_os_fsync = os.fsync
+                real_os_close = os.close
+                real_monotonic = std_time.monotonic
+                real_signal_fn = std_signal.signal
+
+                def c5_monotonic():
+                    if c5_case == "early-stop-before-popen" and not state["late_fired"]:
+                        state["late_fired"] = True
+                        h = std_signal.getsignal(std_signal.SIGTERM)
+                        self.assertIsNot(h, original_handler)
+                        h(std_signal.SIGTERM, None)
+                    return real_monotonic()
+
+                def c5_popen(*args, **kwargs):
+                    h = std_signal.getsignal(std_signal.SIGTERM)
+                    state["handler_active_at_popen"] = h is not original_handler
+                    state["term_unblocked_at_popen"] = std_signal.SIGTERM not in std_signal.pthread_sigmask(
+                        std_signal.SIG_BLOCK, set()
+                    )
+                    real_os_write(kwargs["stdout"], b"910005 1 0 501 910005 Mon Nov 16 12:00:00 2026\n")
+                    state["launched"] = True
+                    if c5_case.startswith("popen-return-stop"):
+                        h(std_signal.SIGTERM, None)
+                    return c5_child
+
+                def c5_write(fd, data):
+                    if state["launched"] and not state["first_persist_seen"]:
+                        state["first_persist_seen"] = True
+                        if c5_case == "first-persist-stop-persist-fail":
+                            std_signal.getsignal(std_signal.SIGTERM)(std_signal.SIGTERM, None)
+                            raise persist_err
+                        if c5_case == "popen-return-stop-persist-fail":
+                            raise persist_err
+                        if c5_case == "restore-handler-fault-keeps-first-error":
+                            raise persist_err
+                    return real_os_write(fd, data)
+
+                def c5_fsync(fd):
+                    real_os_fsync(fd)
+                    if c5_case == "first-persist-stop-persist-ok" and state["launched"] and not state["late_fired"]:
+                        state["late_fired"] = True
+                        std_signal.getsignal(std_signal.SIGTERM)(std_signal.SIGTERM, None)
+                    elif c5_case == "late-stop-final-fsync" and c5_child.returncode is not None and not state["late_fired"]:
+                        state["late_fired"] = True
+                        std_signal.getsignal(std_signal.SIGTERM)(std_signal.SIGTERM, None)
+
+                def c5_close(fd):
+                    real_os_close(fd)
+                    if c5_case == "late-stop-during-close" and c5_child.returncode is not None and not state["late_fired"]:
+                        # Fire on receipt_fd close (after final primary receipt exists with observation_success=True).
+                        disk_now = json.loads((out_dir / "c5.receipt.json").read_text())
+                        if disk_now.get("phase") == "finished":
+                            state["late_fired"] = True
+                            std_signal.getsignal(std_signal.SIGTERM)(std_signal.SIGTERM, None)
+
+                def c5_signal(sig, handler):
+                    if c5_case == "restore-handler-fault-keeps-first-error" and handler is original_handler:
+                        real_signal_fn(sig, handler)
+                        raise restore_err
+                    return real_signal_fn(sig, handler)
+
+                with patch.object(sys, "platform", "darwin"), \
+                     patch.object(os, "kill", side_effect=reject_any_signal), \
+                     patch.object(os, "killpg", side_effect=reject_any_signal), \
+                     patch.object(std_time, "monotonic", side_effect=c5_monotonic), \
+                     patch.object(subprocess, "Popen", side_effect=c5_popen) as c5_mock_popen, \
+                     patch.object(os, "write", side_effect=c5_write), \
+                     patch.object(os, "fsync", side_effect=c5_fsync), \
+                     patch.object(os, "close", side_effect=c5_close), \
+                     patch.object(std_signal, "signal", side_effect=c5_signal):
+                    with self.assertRaises((InterruptedError, OSError)) as caught:
+                        ns["readonly_process_snapshot"](out_dir, "c5", live_observers)
+
+                self.assertEqual(live_observers, {})
+                self.assertIs(std_signal.getsignal(std_signal.SIGTERM), original_handler)
+                self.assertEqual(std_signal.pthread_sigmask(std_signal.SIG_BLOCK, set()), original_mask)
+
+                if c5_case == "early-stop-before-popen":
+                    c5_mock_popen.assert_not_called()
+                    self.assertIsInstance(caught.exception, InterruptedError)
+                    disk = json.loads((out_dir / "c5.receipt.json").read_text())
+                    self.assertFalse(disk["launch_recorded"])
+                    self.assertFalse(disk["observation_success"])
+                elif c5_case in ("popen-return-stop-persist-ok", "first-persist-stop-persist-ok"):
+                    self.assertTrue(state["handler_active_at_popen"])
+                    self.assertTrue(state["term_unblocked_at_popen"])
+                    self.assertTrue(state["retained_before_wait"])
+                    self.assertIsInstance(caught.exception, InterruptedError)
+                    self.assertEqual(c5_child.waits, [20.0])
+                    disk = json.loads((out_dir / "c5.receipt.json").read_text())
+                    self.assertTrue(disk["launch_recorded"])
+                    self.assertTrue(disk["actually_waited"])
+                    self.assertTrue(disk["observer_reaped"])
+                    self.assertFalse(disk["observation_success"])
+                    self.assertEqual(disk["signals"], [])
+                elif c5_case in ("popen-return-stop-persist-fail", "first-persist-stop-persist-fail"):
+                    self.assertTrue(state["handler_active_at_popen"])
+                    self.assertTrue(state["term_unblocked_at_popen"])
+                    self.assertTrue(state["retained_before_wait"])
+                    self.assertIs(caught.exception, persist_err)
+                    self.assertEqual(c5_child.waits, [20.0])
+                    fb = json.loads((out_dir / "c5.fallback-failure.receipt.json").read_text())
+                    self.assertEqual(fb["pid"], 910005)
+                    self.assertEqual(fb["primary_error"]["type"], "OSError")
+                    self.assertTrue(
+                        any(e["type"] == "InterruptedError" for e in fb["supplemental_errors"])
+                    )
+                    self.assertTrue(fb["actually_waited"])
+                    self.assertFalse(fb["observation_success"])
+                    self.assertEqual(fb["signals"], [])
+                elif c5_case == "late-stop-final-fsync":
+                    self.assertIsInstance(caught.exception, InterruptedError)
+                    disk = json.loads((out_dir / "c5.receipt.json").read_text())
+                    self.assertFalse(disk["observation_success"])
+                    self.assertEqual(disk["disposition"], "interrupted")
+                    self.assertEqual(disk["primary_error"]["type"], "InterruptedError")
+                elif c5_case == "late-stop-during-close":
+                    self.assertIsInstance(caught.exception, InterruptedError)
+                    fb = json.loads((out_dir / "c5.fallback-failure.receipt.json").read_text())
+                    self.assertFalse(fb["observation_success"])
+                    self.assertEqual(fb["disposition"], "interrupted")
+                    self.assertEqual(fb["primary_error"]["type"], "InterruptedError")
+                elif c5_case == "restore-handler-fault-keeps-first-error":
+                    self.assertIs(caught.exception, persist_err)
+                    attached = getattr(caught.exception, "observer_receipt", None)
+                    self.assertIsNotNone(attached)
+                    self.assertTrue(
+                        any(e["type"] == "OSError" and "restore" in e["message"] for e in attached["supplemental_errors"])
+                    )
+
+        for c6_case in (
+            "nonzero-exit",
+            "malformed-number",
+            "zero-pid",
+            "malformed-date",
+            "wrong-weekday",
+            "duplicate-pid",
+            "oversize-stdout",
+            "oversize-stderr",
+            "unexpected-stderr",
+            "over-row-cap",
+            "empty-stdout",
+        ):
+            with self.subTest(f377="C6-" + c6_case):
+                ns = load_example()
+                out_dir = make_observer_dir("c6-" + c6_case)
+                live_observers = {}
+                exit_code = 1 if c6_case == "nonzero-exit" else 0
+                stdout_payload = b"100 1 0 501 100 Mon Nov 16 12:00:00 2026\n"
+                stderr_payload = b""
+                if c6_case == "malformed-number":
+                    stdout_payload = b"abc 1 0 501 100 Mon Nov 16 12:00:00 2026\n"
+                elif c6_case == "zero-pid":
+                    stdout_payload = b"0 1 0 501 100 Mon Nov 16 12:00:00 2026\n"
+                elif c6_case == "malformed-date":
+                    stdout_payload = b"100 1 0 501 100 Mon Feb 30 12:00:00 2026\n"
+                elif c6_case == "wrong-weekday":
+                    stdout_payload = b"100 1 0 501 100 Tue Nov 16 12:00:00 2026\n"
+                elif c6_case == "duplicate-pid":
+                    stdout_payload = (
+                        b"100 1 0 501 100 Mon Nov 16 12:00:00 2026\n"
+                        b"100 1 501 501 100 Mon Nov 16 12:00:01 2026\n"
+                    )
+                elif c6_case == "oversize-stdout":
+                    stdout_payload = b"x" * (ns["READONLY_MAX_STDOUT_BYTES"] + 1)
+                elif c6_case == "oversize-stderr":
+                    stderr_payload = b"e" * (ns["READONLY_MAX_STDERR_BYTES"] + 1)
+                elif c6_case == "unexpected-stderr":
+                    stderr_payload = b"ps: unexpected warning\n"
+                elif c6_case == "over-row-cap":
+                    ns["READONLY_MAX_ROWS"] = 3
+                    stdout_payload = "".join(
+                        f"{100 + idx} 1 501 501 {100 + idx} Mon Nov 16 12:00:0{idx} 2026\n"
+                        for idx in range(4)
+                    ).encode("ascii")
+                elif c6_case == "empty-stdout":
+                    stdout_payload = b"   \n"
+
+                class C6Child:
+                    pid = 910006
+                    returncode = None
+                    def wait(self, timeout=None):
+                        self.returncode = exit_code
+                        return exit_code
+
+                def c6_popen(*args, **kwargs):
+                    if stdout_payload:
+                        os.write(kwargs["stdout"], stdout_payload)
+                    if stderr_payload:
+                        os.write(kwargs["stderr"], stderr_payload)
+                    return C6Child()
+
+                with patch.object(sys, "platform", "darwin"), \
+                     patch.object(os, "kill", side_effect=reject_any_signal), \
+                     patch.object(os, "killpg", side_effect=reject_any_signal), \
+                     patch.object(subprocess, "Popen", side_effect=c6_popen):
+                    with self.assertRaises(ValueError):
+                        ns["readonly_process_snapshot"](out_dir, "c6", live_observers)
+
+                disk = json.loads((out_dir / "c6.receipt.json").read_text())
+                self.assertFalse(disk["observation_success"])
+                self.assertFalse(disk["output_valid"])
+                self.assertTrue(disk["actually_waited"])
+                self.assertEqual(disk["actual_exit"], exit_code)
+                self.assertTrue(disk["observer_reaped"])
+                self.assertFalse(disk["unresolved"])
+                self.assertEqual(disk["signals"], [])
+                self.assertEqual((out_dir / "c6.stdout.txt").read_bytes(), stdout_payload)
+                self.assertEqual((out_dir / "c6.stderr.txt").read_bytes(), stderr_payload)
+                self.assertEqual(disk["stdout_bytes"], len(stdout_payload))
+                self.assertEqual(disk["stderr_bytes"], len(stderr_payload))
+                self.assertEqual(live_observers, {})
+
+        with self.subTest(f377="C7-A377-5-absence-and-missing-self-row"):
+            ns = load_example()
+            out_dir = make_observer_dir("c7")
+            live_observers = {}
+            c7_rows = (
+                "    1     0     0     0     1 Mon Nov 16 12:00:00 2026\n"
+                "50001     1   501   501 99999 Mon Nov 16 12:00:01 2026\n"
+                "50099     1   501   501 60001 Mon Nov 16 12:00:02 2026\n"
+            ).encode("ascii")
+
+            class C7Child:
+                pid = 910007
+                returncode = None
+                def wait(self, timeout=None):
+                    self.returncode = 0
+                    return 0
+
+            def c7_popen(*args, **kwargs):
+                os.write(kwargs["stdout"], c7_rows)
+                return C7Child()
+
+            with patch.object(sys, "platform", "darwin"), \
+                 patch.object(os, "kill", side_effect=reject_any_signal), \
+                 patch.object(os, "killpg", side_effect=reject_any_signal), \
+                 patch.object(subprocess, "Popen", side_effect=c7_popen):
+                snap = ns["readonly_process_snapshot"](out_dir, "c7", live_observers)
+
+            self.assertTrue(snap["observation_success"])
+            self.assertIsNone(snap["self_row"])
+            self.assertEqual(snap["self_row_state"], "self_row_unavailable")
+
+            check_abs = ns["check_workload_primary_absence"]
+            # Zero primaries
+            r_zero = check_abs(snap, [])
+            self.assertTrue(r_zero["primary_absence_observed"])
+            self.assertEqual(r_zero["checked_primary_count"], 0)
+            self.assertEqual(r_zero["self_row_state"], "self_row_unavailable")
+            self.assertIsNone(r_zero["self_row"])
+            self.assertFalse(r_zero["proves_target_idle"])
+            self.assertFalse(r_zero["proves_lock_absence"])
+            self.assertFalse(r_zero["proves_descendant_termination"])
+            self.assertFalse(r_zero["proves_lifecycle_identity"])
+            self.assertFalse(r_zero["proves_previous_waits"])
+            self.assertFalse(r_zero["proves_source_or_output_validity"])
+            self.assertNotIn("process_identity", r_zero)
+            self.assertNotIn("leaseReleaseSafe", r_zero)
+            # One absent primary
+            r_one = check_abs(snap, [{"pid": 70001, "pgid": 70001}])
+            self.assertTrue(r_one["primary_absence_observed"])
+            self.assertEqual(r_one["checked_primary_count"], 1)
+            # Many absent primaries
+            r_many = check_abs(snap, [{"pid": 70001, "pgid": 70001}, {"pid": 70002, "pgid": 70002}])
+            self.assertTrue(r_many["primary_absence_observed"])
+            self.assertEqual(r_many["checked_primary_count"], 2)
+            # PID reuse (pid 50001 present with different pgid 99999)
+            r_pid_reuse = check_abs(snap, [{"pid": 50001, "pgid": 50001}])
+            self.assertFalse(r_pid_reuse["primary_absence_observed"])
+            self.assertEqual(r_pid_reuse["matched_pids"], [50001])
+            # Group member with another leader (pid 50099 in pgid 60001)
+            r_pgid_member = check_abs(snap, [{"pid": 60001, "pgid": 60001}])
+            self.assertFalse(r_pgid_member["primary_absence_observed"])
+            self.assertEqual(r_pgid_member["matched_pgids"], [60001])
+            # Observer PID refused in workload primary roster
+            with self.assertRaises(ValueError):
+                check_abs(snap, [{"pid": 910007, "pgid": 910007}])
+            # Invalid / failed snapshot refused
+            bad_snap = dict(snap, observation_success=False)
+            with self.assertRaises(ValueError):
+                check_abs(bad_snap, [{"pid": 70001, "pgid": 70001}])
+            # Workload lease keys and malformed rows/primaries refused
+            with self.assertRaises(ValueError):
+                check_abs(dict(snap, leaseReleaseSafe=True), [{"pid": 70001, "pgid": 70001}])
+            with self.assertRaises(ValueError):
+                check_abs(dict(snap, rows=[{"pid": True, "pgid": 1}]), [{"pid": 70001, "pgid": 70001}])
+            with self.assertRaises(ValueError):
+                check_abs(snap, [{"pid": True, "pgid": 1}])
+
+        with self.subTest(f377="C3-D1-final-persist-failure-fallback-phase"):
+            ns = load_example()
+            out_dir = make_observer_dir("c3-final-persist-fail")
+            live_observers = {}
+            final_persist_err = OSError("final primary persist failure")
+            real_os_write = os.write
+            state = {"waited": False, "failed_final": False}
+
+            class D1Child:
+                pid = 910012
+                returncode = None
+                def wait(self, timeout=None):
+                    self.returncode = 0
+                    state["waited"] = True
+                    return 0
+
+            def d1_popen(*args, **kwargs):
+                real_os_write(kwargs["stdout"], b"910012 1 0 501 910012 Mon Nov 16 12:00:00 2026\n")
+                return D1Child()
+
+            def d1_write(fd, data):
+                if state["waited"] and not state["failed_final"]:
+                    state["failed_final"] = True
+                    raise final_persist_err
+                return real_os_write(fd, data)
+
+            with patch.object(sys, "platform", "darwin"), \
+                 patch.object(os, "kill", side_effect=reject_any_signal), \
+                 patch.object(os, "killpg", side_effect=reject_any_signal), \
+                 patch.object(subprocess, "Popen", side_effect=d1_popen), \
+                 patch.object(os, "write", side_effect=d1_write):
+                with self.assertRaises(OSError) as caught:
+                    ns["readonly_process_snapshot"](out_dir, "d1", live_observers)
+
+            self.assertIs(caught.exception, final_persist_err)
+            fb = json.loads((out_dir / "d1.fallback-failure.receipt.json").read_text())
+            self.assertFalse(fb["observation_success"])
+            self.assertFalse(fb["primary_receipt_durable"])
+            self.assertTrue(fb["fallback_receipt_durable"])
+            self.assertEqual(fb["phase"], "failed")
+            self.assertEqual(fb["disposition"], "failed")
+            self.assertEqual(fb["primary_error"]["type"], "OSError")
+            self.assertEqual(live_observers, {})
+
+        with self.subTest(f377="C5-D2-stdout-close-failure-skips-hash"):
+            ns = load_example()
+            out_dir = make_observer_dir("c5-stdout-close-fail")
+            live_observers = {}
+            close_err = OSError("stdout close failure")
+            real_os_write = os.write
+            real_os_close = os.close
+            state = {"stdout_fd": None, "failed": False}
+
+            class D2Child:
+                pid = 910013
+                returncode = None
+                def wait(self, timeout=None):
+                    self.returncode = 0
+                    return 0
+
+            def d2_popen(*args, **kwargs):
+                state["stdout_fd"] = kwargs["stdout"]
+                real_os_write(kwargs["stdout"], b"910013 1 0 501 910013 Mon Nov 16 12:00:00 2026\n")
+                return D2Child()
+
+            def d2_close(fd):
+                if state["stdout_fd"] is not None and fd == state["stdout_fd"] and not state["failed"]:
+                    state["failed"] = True
+                    real_os_close(fd)
+                    raise close_err
+                return real_os_close(fd)
+
+            with patch.object(sys, "platform", "darwin"), \
+                 patch.object(os, "kill", side_effect=reject_any_signal), \
+                 patch.object(os, "killpg", side_effect=reject_any_signal), \
+                 patch.object(subprocess, "Popen", side_effect=d2_popen), \
+                 patch.object(os, "close", side_effect=d2_close):
+                with self.assertRaises(OSError) as caught:
+                    ns["readonly_process_snapshot"](out_dir, "d2", live_observers)
+
+            self.assertIs(caught.exception, close_err)
+            disk = json.loads((out_dir / "d2.receipt.json").read_text())
+            self.assertFalse(disk["observation_success"])
+            self.assertIsNone(disk["stdout_bytes"])
+            self.assertIsNone(disk["stdout_sha256"])
+            self.assertEqual(disk["stderr_bytes"], 0)
+            self.assertEqual(live_observers, {})
+
+        with self.subTest(f377="C8-fault-sensitivity-mutations"):
+            # Confirm wrong-behavior mutations are caught by our checks.
+            # 1. Accidental signal API introduced in example is rejected by AST check.
+            mut_signal = example_src + "\ndef _bad_sig(c):\n    c.terminate()\n"
+            with self.assertRaises(AssertionError):
+                check_example_ast(mut_signal)
+            # 2. Dropped finally wait leaves child unwaited on initial timeout.
+            self.assertIn("child.wait(timeout=READONLY_FINALLY_WAIT_SECONDS)", example_src)
+            mut_drop_wait = example_src.replace(
+                "child.wait(timeout=READONLY_FINALLY_WAIT_SECONDS)",
+                "None",
+            )
+            ns_mut = load_example(mut_drop_wait)
+            mut_dir = make_observer_dir("c8-drop-wait")
+            mut_waits: list[float] = []
+            class MutChild:
+                pid = 910008
+                returncode = None
+                def wait(self, timeout=None):
+                    mut_waits.append(timeout)
+                    raise subprocess.TimeoutExpired(list(ns_mut["READONLY_PS_ARGV"]), timeout)
+            with patch.object(sys, "platform", "darwin"), \
+                 patch.object(subprocess, "Popen", return_value=MutChild()):
+                with self.assertRaises(subprocess.TimeoutExpired):
+                    ns_mut["readonly_process_snapshot"](mut_dir, "m1", {})
+            self.assertEqual(len(mut_waits), 1, "mutated example really dropped finally wait")
+            # 3. UID coercion mutation rejects setuid EUID=0 / RUID=501 self-row.
+            self.assertIn('            receipt["self_row"] = matched_self', example_src)
+            mut_uid = example_src.replace(
+                '            receipt["self_row"] = matched_self',
+                '            if matched_self["uid"] != launcher_ruid:\n                raise ValueError("coerced uid")\n            receipt["self_row"] = matched_self',
+            )
+            ns_uid = load_example(mut_uid)
+            mut_uid_dir = make_observer_dir("c8-uid")
+            class MutUidChild:
+                pid = 910009
+                returncode = None
+                def wait(self, timeout=None):
+                    self.returncode = 0
+                    return 0
+            def mut_uid_popen(*args, **kwargs):
+                os.write(kwargs["stdout"], b"910009 1 0 501 910009 Mon Nov 16 12:00:00 2026\n")
+                return MutUidChild()
+            with patch.object(sys, "platform", "darwin"), \
+                 patch.object(os, "getuid", return_value=501), \
+                 patch.object(os, "geteuid", return_value=501), \
+                 patch.object(subprocess, "Popen", side_effect=mut_uid_popen):
+                with self.assertRaisesRegex(ValueError, "coerced uid"):
+                    ns_uid["readonly_process_snapshot"](mut_uid_dir, "m2", {})
+            # 4. Swallowed first error mutation overwrites primary persist failure with stop.
+            self.assertIn("if first_error is None:", example_src)
+            mut_first = example_src.replace("if first_error is None:", "if True:")
+            ns_first = load_example(mut_first)
+            mut_first_dir = make_observer_dir("c8-swallow-first")
+            first_state = {"launched": False, "failed": False}
+            first_persist_err = OSError("first persist error")
+            real_w = os.write
+            class MutFirstChild:
+                pid = 910011
+                returncode = None
+                def wait(self, timeout=None):
+                    self.returncode = 0
+                    return 0
+            def mut_first_popen(*args, **kwargs):
+                first_state["launched"] = True
+                std_signal.getsignal(std_signal.SIGTERM)(std_signal.SIGTERM, None)
+                return MutFirstChild()
+            def mut_first_write(fd, data):
+                if first_state["launched"] and not first_state["failed"]:
+                    first_state["failed"] = True
+                    raise first_persist_err
+                return real_w(fd, data)
+            with patch.object(sys, "platform", "darwin"), \
+                 patch.object(subprocess, "Popen", side_effect=mut_first_popen), \
+                 patch.object(os, "write", side_effect=mut_first_write):
+                with self.assertRaises(InterruptedError):
+                    ns_first["readonly_process_snapshot"](mut_first_dir, "m3", {})
+            # 5. Handler-installed-after-Popen mutation leaves old handler active during Popen.
+            self.assertIn("signal.signal(signal.SIGTERM, handle_term)", example_src)
+            mut_late_handler = example_src.replace(
+                "        signal.signal(signal.SIGTERM, handle_term)\n        handler_installed = True",
+                "        handler_installed = False",
+            )
+            ns_late_h = load_example(mut_late_handler)
+            mut_late_dir = make_observer_dir("c8-late-handler")
+            seen_handler_active = []
+            class MutLateHChild:
+                pid = 910014
+                returncode = None
+                def wait(self, timeout=None):
+                    self.returncode = 0
+                    return 0
+            def mut_late_popen(*args, **kwargs):
+                seen_handler_active.append(
+                    std_signal.getsignal(std_signal.SIGTERM) is not original_handler
+                )
+                os.write(kwargs["stdout"], b"910014 1 0 501 910014 Mon Nov 16 12:00:00 2026\n")
+                return MutLateHChild()
+            with patch.object(sys, "platform", "darwin"), \
+                 patch.object(subprocess, "Popen", side_effect=mut_late_popen):
+                ns_late_h["readonly_process_snapshot"](mut_late_dir, "m4", {})
+            self.assertEqual(seen_handler_active, [False], "late-handler mutation really lacked prelaunch handler")
+            # 6. PID-only absence mutation fails to detect live PGID member.
+            self.assertIn("row_pgid in target_pgids", example_src)
+            self.assertIn("row_pgid in target_pids", example_src)
+            mut_pgid = example_src.replace(
+                "row_pgid in target_pgids", "False"
+            ).replace("row_pgid in target_pids", "False")
+            ns_pgid = load_example(mut_pgid)
+            fake_valid_snap = {
+                "authority": "read-only",
+                "signals": [],
+                "pid": 910010,
+                "observation_success": True,
+                "output_valid": True,
+                "actually_waited": True,
+                "actual_exit": 0,
+                "observer_reaped": True,
+                "unresolved": False,
+                "primary_receipt_durable": True,
+                "self_row_state": "self_row_unavailable",
+                "self_row": None,
+                "rows": [{"pid": 50099, "ppid": 1, "uid": 501, "ruid": 501, "pgid": 60001, "lstart": "Mon Nov 16 12:00:00 2026", "raw_line": "50099 1 501 501 60001 Mon Nov 16 12:00:00 2026"}],
+            }
+            self.assertTrue(
+                ns_pgid["check_workload_primary_absence"](
+                    fake_valid_snap, [{"pid": 60001, "pgid": 60001}]
+                )["primary_absence_observed"],
+                "PID-only mutation falsely reports absence when PGID member is still present",
+            )
+            self.assertFalse(
+                ns["check_workload_primary_absence"](
+                    fake_valid_snap, [{"pid": 60001, "pgid": 60001}]
+                )["primary_absence_observed"],
+                "real absence helper conservatively rejects present PGID member",
+            )
+
+        with self.subTest(f377="A377-3-actual-darwin-snapshot"):
+            if sys.platform == "darwin":
+                ns = load_example()
+                actual_dir = make_observer_dir("actual-darwin")
+                live_observers = {}
+                with patch.object(os, "kill", side_effect=reject_any_signal), \
+                     patch.object(os, "killpg", side_effect=reject_any_signal):
+                    actual = ns["readonly_process_snapshot"](actual_dir, "actual-darwin", live_observers)
+                self.assertTrue(actual["launch_recorded"])
+                self.assertTrue(actual["actually_waited"])
+                self.assertEqual(actual["actual_exit"], 0)
+                self.assertTrue(actual["output_valid"])
+                self.assertTrue(actual["observation_success"])
+                self.assertTrue(actual["observer_reaped"])
+                self.assertFalse(actual["unresolved"])
+                self.assertEqual(actual["authority"], "read-only")
+                self.assertEqual(actual["signals"], [])
+                self.assertNotIn("process_identity", actual)
+                self.assertNotIn("leaseReleaseSafe", actual)
+                self.assertEqual(live_observers, {})
+                self.assertEqual(actual["self_row_state"], "observed")
+                self.assertIsNotNone(actual["self_row"])
+                self.assertEqual(actual["self_row"]["pid"], actual["pid"])
+                self.assertEqual(actual["self_row"]["ruid"], os.getuid())
+                self.assertEqual(actual["request"]["executable_uid"], 0)
+                if actual["request"]["launcher_ruid"] != 0:
+                    self.assertEqual(actual["self_row"]["uid"], 0)
+                    self.assertNotEqual(actual["self_row"]["uid"], actual["self_row"]["ruid"])
+                self.assertEqual(std_stat.S_IMODE(os.stat(actual_dir / "actual-darwin.receipt.json").st_mode), 0o600)
+                self.assertEqual(std_stat.S_IMODE(os.stat(actual_dir / "actual-darwin.stdout.txt").st_mode), 0o600)
+                self.assertEqual(std_stat.S_IMODE(os.stat(actual_dir / "actual-darwin.stderr.txt").st_mode), 0o600)
+                self.assertIs(std_signal.getsignal(std_signal.SIGTERM), original_handler)
+                self.assertEqual(std_signal.pthread_sigmask(std_signal.SIG_BLOCK, set()), original_mask)
+                print(
+                    "F377 ACTUAL_DARWIN "
+                    + json.dumps(
+                        {
+                            "pid": actual["pid"],
+                            "actual_exit": actual["actual_exit"],
+                            "row_count": actual["row_count"],
+                            "self_row_state": actual["self_row_state"],
+                            "self_uid": actual["self_row"]["uid"],
+                            "self_ruid": actual["self_row"]["ruid"],
+                            "launcher_ruid": actual["request"]["launcher_ruid"],
+                            "launcher_euid": actual["request"]["launcher_euid"],
+                            "signals": actual["signals"],
+                            "authority": actual["authority"],
+                        }
+                    ),
+                    file=sys.stderr,
+                )
+
+        workflow_sha_after = hashlib.sha256(workflow_source.read_bytes()).hexdigest()
+        self.assertEqual(workflow_sha_before, workflow_sha_after, "sprint_workflow.py must remain unchanged")
 
     def qualify(self) -> None:
         observations = [{"observation": "Unit fixture only, never native acceptance", "kind": "source-model",

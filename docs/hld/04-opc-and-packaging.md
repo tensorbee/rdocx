@@ -20,6 +20,8 @@ Owner: `oxml-opc`, with media naming in `oxml-media`.
 
 ## Producer read and writer authority
 
+A qualified template owner or item borrows its exact bytes from the same scoped part. A checked addition translates a selected item offset into the physical parent coordinate, including the UTF-8 BOM. Selecting bytes for a copied fragment charges the operation when the fragment is produced. A genuinely unscoped owner keeps an owned byte vector. A package replacement, model edit or different operation requires a fresh check before a scoped main part can supply inventory.
+
 The Native template Source edit adapters validate the complete original byte-edit geometry before removing exact identity replacements. An empty effective plan returns the actual shared or owned carrier without materialization, new authority or renewed work. A nonempty effective plan keeps charged production. This adapter rule does not alter the lower imported-payload writer's rule that replacements actually submitted to it, including equal-byte payloads, create fresh occurrences. Transport of an unchanged carrier does not permit producing use in another operation or clear a sticky refusal.
 
 Word producer reconstruction first proves the exact source partition, namespace frame and actual child reads. Its complete borrowed source-model comparison qualifies all children even after a mismatch and includes root, background and section metadata. A positive current-model result may compose with the independent normal record's exact current writer-byte proof, after the existing fallible resource/frame preflight and conservative field/private checks. None leaves the whole reader authoritative. A valid but unequal source or unavailable writer proof keeps the existing normalization route. Source facts retain no writer staged permission and do not create a generic normalization memo. Generic normalization still executes its own checked relation and full right side after a failed left. No source cache, history edge or publication shortcut is added.
@@ -403,8 +405,8 @@ because the private scanner can read that shape.
 The main Word document reader accepts one namespace-correct `document` root
 and one namespace-correct `body` child, rejects truncation, duplicate roots,
 foreign lookalikes, and non-whitespace content outside that root, and retains
-the first body `sectPr`. Later section owners remain opaque rather than
-disappearing. Self-closing paragraphs, tables, and cells are modeled as empty
+the first body `sectPr`. Later section owners remain opaque. Their raw XML
+retains the inherited bindings used by the section and its children. Self-closing paragraphs, tables, and cells are modeled as empty
 typed owners. Start-and-end forms are modeled only when their complete
 attributes and content satisfy the same grammar. Otherwise their exact
 namespace-complete subtree remains opaque. Header and footer references
@@ -752,6 +754,8 @@ present, resolves in that same scope through the Microsoft 2007
 transfer require every present role to be internal and to have its exact
 relationship type before staging package changes.
 
+Relationship lookups (`Relationships::get_by_type`, `get_all_by_type`, and Word main-part validation) match Transitional `http://schemas.openxmlformats.org/officeDocument/2006/relationships/*` URIs against their ISO/IEC 29500-1 Strict `http://purl.oclc.org/ooxml/officeDocument/relationships/*` counterparts (including `extended-properties` with `extendedProperties` and `custom-properties` with `customProperties`) through `rel_types::is_same_relationship_type`, while retaining the imported `Relationship::rel_type` value verbatim. Ambiguous duplicate main relationships across Transitional and Strict URIs are refused. Read-side XML namespace checks across `oxml-core`, `oxml-drawing`, `oxml-chart`, `rdocx-oxml` and `rdocx` accept both Transitional and Strict OOXML namespace URIs (and Strict `ST_UniversalMeasure` length units such as `pt`, `in`, `cm`, `mm`, `pc` and `pi`), while serializers continue to emit canonical Transitional namespaces on write.
+
 A `content_types` constants module is added alongside, so neither format crate
 hand-types the long MIME strings. It includes the modern PowerPoint comments
 and authors MIME types as well as the handout-master type.
@@ -776,6 +780,10 @@ foreign lookalikes, comments and PIs. New direct replacement bodies follow the
 same marker omission policy. Dependency-free typed creation retains its
 existing refusal of comment-bearing bodies. Metadata-only updates keep the
 existing body and review state.
+When a caller supplies a replacement body, its opening attributes provide
+namespace context for the children. Marker removal recognizes the Word names
+in that context. The glossary retains its own physical `w:docPartBody`
+opening and publishes the replacement children within it.
 
 A glossary comments relationship identifies an independent physical review
 owner only when exactly one valid internal target has qualified comment
@@ -905,6 +913,25 @@ does not reorder retained opaque siblings or their base-property anchors,
 reinterpret foreign same-local names, or grant source authority. Opaque move
 markers and unsupported payloads keep their existing preservation path.
 
+The Word namespace byte carrier follows actual copied ranges into plain buffers
+and checked Word sources. Freezing moves the byte allocation into a shared OPC
+part. A body item popped from its parser can carry its associations through a
+controlled model clone and the allocation of its installed owner.
+
+A story paragraph snapshot closes the selected XML under its effective namespace
+scope. When replay restores a modeled owner in the main part, the checked
+event boundary map locates the same paragraph in the restored bytes. A
+same-story paragraph edit carries that scope on its rebuilt fragment before
+placement. Declarations on nested retained elements still shadow that scope.
+
+An ordinary grouped item lends its conservative bytes to the main part
+assembler. The kept block references the same retained part and checked byte
+range. Final publication consumes that group's session only while the current
+block still owns the matching output. A scoped item keeps its original reader
+and resulting Word source through the same range check. A generated
+hyperlink declaration can require this final writer even when no opaque
+namespace owner requires replay.
+
 The main document reader retains root, body, and modeled-owner namespace facts
 that preserved raw descendants depend on. Save replays those declarations on
 their logical owners through insertion, removal, and reordering without
@@ -1012,10 +1039,12 @@ Nested default declarations shadow the root declaration, including when they
 repeat the same URI, and unprefixed attributes never use a default namespace.
 Malformed or ambiguous declarations fail closed. A story splice into the main
 part also publishes canonical XML, so it applies the same root default
-classification before it publishes. Like a modified save, it also refuses any
-declaration on `w:body`, which the canonical body drops, and a root `w`, `r` or
-`mc` declaration bound to another URI, because the canonical root rebinds those
-prefixes. After a successful canonical publication, by a save or by a story
+classification before it publishes. The Body writer retains its opening
+attributes, including custom namespace declarations used by opaque descendants.
+A story splice checks the root default and the root `w`, `r` and `mc`
+bindings it rewrites. On the Body it rejects any declaration that conflicts
+with a prefix the writer binds to a canonical URI.
+After a successful canonical publication, by a save or by a story
 splice, the document refreshes its root and body namespace facts from the
 published main-story bytes so a later save applies the same classification.
 
@@ -1112,6 +1141,15 @@ unordered raw children remain at the final run boundary. Readers remain prefix
 tolerant and writers use the fixed Word prefixes.
 
 A valid isolated legacy field admits Word's exact own-name bookmark pair at pure begin and end run boundaries. The internal start stays verbatim inside the field source and the external end stays in the paragraph. Its semantic endpoints use the actual accepted and tracked prefix counts, including preceding wrappers. Other interior markers, partial or crossing pairs, duplicate IDs, mismatched names and shared boundary content retain the untyped fallback. The sole nested exception is one total complex ordinary TIME, DATE or formula leaf in either the cached result or one direct instruction argument of an own-bookmarked FORMTEXT TextInput. The instruction variant has no extra literal operand or nested switch argument. Both parsed sources and their physical markers remain authoritative. Children in both regions, multiple or deep children, simple children, nested legacy owners and private interior owners retain the fallback. Actual source inspection excludes an unmodeled simple instruction child and private instruction content without projected display. Untouched and same-current output keeps the child source. A changed literal parent uses the existing result writer, preserving reset metadata and both bookmark markers. It retains an instruction child and removes only a result child. Canonical rebuilding with a retained own-name bookmark refuses if the original instruction identity cannot be preserved. Run-root namespace sidecars are scope metadata, not extra physical run children. Projection retains one exact paragraph namespace frame, including both marker aliases, foreign opaque names and the default namespace, without hoisting child scopes. Bindings conflicting with the shared inline validation scope or the generated `w15` types decline projection before mutation. Existing root declarations are merged once. If typed rich fragment merge makes such an identity authored and canonical ordering renumbers it, the existing whole-XML bookmark patch and reparse updates both markers. Preserved imported IDs remain outside authored renumbering.
+
+Template range copies use the current qualified field positions to
+change only the copied form name value. When the form owns a physical
+bookmark pair, its copied name follows the target chosen for that
+bookmark occurrence. Independent nonempty names use the existing
+allocator and keep an eligible unique name on the first copy. Missing
+and empty names, unmodeled metadata, and form fields outside the range
+retain their imported spelling and contents. Every actual copying and
+namespace publication step uses the existing work reservation.
 
 Bookmark source metadata retains the original marker occurrences, raw slots,
 namespace scopes and malformed or duplicate evidence. The doc-hidden
@@ -1232,6 +1270,13 @@ path. Settings values controlling even headers are namespace checked and XML
 decoded before selection.
 
 Header and footer text replacement retains the section-reference kind through
+the existing story-part route, and rich paragraph setters
+(`Document::set_header_paragraphs`, `set_first_page_header_paragraphs`,
+`set_footer_paragraphs` and `set_first_page_footer_paragraphs` via
+`HeaderFooterBuilder`) serialize multi-run and field-bearing `CT_P` lists into
+`w:hdr` or `w:ftr` parts through the same atomic staged publication path,
+enabling `w:titlePg` on first-page variants and keeping plain `set_header` and
+`set_footer` unchanged.
 enumeration, load, and save. A referenced relationship is eligible only when it
 is internal and has the exact header or footer type implied by that reference.
 Cross-type relationships and unrelated parts with header-shaped XML remain
@@ -1670,7 +1715,10 @@ invariants when the reader moves to `oxml-media`.
 ### Stored-package validation and damaged-input refusal
 
 Both package read routes refuse physical exact duplicate ZIP part names
-before choosing a winner, including unbounded reads. ZIP names use the ZIP
+before choosing a winner, including unbounded reads. They also sort non-empty
+ZIP entry compressed data extents and refuse any overlapping entry byte range
+(`invalid ZIP archive: overlapping entry data ranges (zip bomb)`) before
+inflating any entry payload. ZIP names use the ZIP
 reader's UTF-8-then-CP437 decoding and existing normalized, case-insensitive
 OPC identity. An unreconciled physical entry-count discrepancy is an invalid
 ZIP rather than an accepted package. Forbidden literal XML characters refuse
@@ -1679,28 +1727,51 @@ existing error findings or invalid-XML issues. Other malformed XML parts are
 reported without rewriting the source bytes.
 
 Word validation checks a bounded raw subset on related XML story parts:
-qualified body, paragraph and run children and ordering, element-only text,
-justification and color values, tracked-change id and author, drawing extent
-bounds, radical degree and expression children, dangling relationship and
-normal-note references, and deleted text spelling. Relationship attributes
-are checked by namespace URI in their owning part, including aliases and
-opaque elements. Foreign payload stays opaque for semantic checks. At most
-ten new subset findings per part are retained, followed by an omitted-count
-summary, without suppressing existing package findings. The validator also
-uses the actual document-open predicate. It is not a full schema validator.
+qualified body, paragraph, paragraph-mark `CT_ParaRPr` (`w:pPr/w:rPr` tracked
+changes before formatting and `w:rPrChange` last) and run children and ordering,
+table cell `w:tc` block-paragraph presence, element-only text, justification
+and color values, tracked-change id and author, document-wide duplicate
+bookmark and revision (`w:ins`, `w:del`, `w:moveFrom`, `w:moveTo`) ids outside
+`mc:Fallback`, drawing extent bounds, radical degree and expression children,
+dangling relationship and normal-note references, OPC relationship `TargetMode`
+validity (`"Internal"`, `"External"` or omitted), and deleted text spelling.
+Undefined `w:pStyle`, `w:rStyle` and `w:tblStyle` references are reported as
+advisory warnings rather than errors, matching ECMA-376 section 17.7.4.9
+fallback behavior. Relationship attributes are checked by namespace URI in
+their owning part, including aliases and opaque elements. Foreign payload stays
+opaque for semantic checks. At most ten new subset findings per part are
+retained, followed by an omitted-count summary, without suppressing existing
+package findings. The validator also uses the actual document-open predicate.
+It is not a full schema validator.
 
-Imported ordinary bookmark ids may repeat within or across story parts.
-Their multiplicity is retained separately from the globally occupied id set,
-so allocation avoids occupied ids and authored changes cannot introduce or
+Imported ordinary bookmark ids may repeat within or across story parts, so
+`Document::open` and rendering remain lenient on those files. Their
+multiplicity is retained separately from the globally occupied id set, so
+allocation avoids occupied ids and authored changes cannot introduce or
 increase repeats on either candidate reopen route. This does not weaken
 physical pairing, reserved-marker ownership or custody checks. Validation
-may warn about ordinary repeated ids. No imported renumbering policy is added.
+reports duplicate bookmark ids across story parts as errors. No imported
+renumbering policy is added.
+
+Word main-part content-type validation resolves the target part through `ContentTypes::content_type_for` (`Override` first, then extension `Default` fallback) and still requires an exact `WordPackageClass` match, refusing missing entries and generic `application/xml` declarations. Qualified self-closing Word tracked-change elements (`<w:ins .../>`, `<w:del .../>`) parse as valid empty revisions across accepted and tracked views and expand to delimited `<tag ...>...</tag>` containers when mutated.
 
 A qualified self-closing Word comment owner has an empty paragraph inventory.
 Its record and opaque attributes remain byte-preserved through listing, field
 updates and save/reopen. Namespace ownership and excerpt bounds are checked
 before source offsets become editable coordinates. Foreign lookalikes do not
 become story owners, and invalid scopes return errors.
+
+`Document::open` and `Document::from_bytes` retain `PackageReadLimits::UNBOUNDED`
+for Rust library callers, while `Document::open_with_limits`,
+`Document::open_with_admission_limits` and `Document::from_bytes_with_admission_limits`
+enforce `DocumentAdmissionLimits` (both `PackageReadLimits` and a single-pass
+streaming pre-DOM XML admission scan over XML element counts, paragraphs, table
+rows, comment references, concurrent complex-field nesting depth and `gridSpan`
+values). `rdocx-cli` applies `DocumentAdmissionLimits::CLI_DEFAULT` (`10,000`
+entries, `50 MiB` per part, `128 MiB` total inflated, `500,000` XML elements,
+`50,000` paragraphs, `50,000` table rows, `50,000` comment references, `64`
+concurrent nested fields, `1,000` `gridSpan`) by default, with a global
+`--unbounded` opt-out for trusted large inputs.
 
 Both facades expose a `validate()` that is cheap, non-panicking, and run
 automatically under `debug_assertions` before `save`. It checks dangling
@@ -1727,9 +1798,12 @@ characters. Qualified structural checks cover the SDK 3.0.1
 `p:presentation` direct-child sequence including `p:kinsoku`, unknown direct
 children of `p:spTree` and nested `p:grpSp`, required unqualified `cNvPr` id
 and name attributes on actual physical shape owners, physical table row
-against that table's own grid column equality, and role content-type
-overrides for internal slide, layout, master, notes slide, notes master and
-handout master relationships resolved through their actual owning part.
+against that table's own grid column equality, OPC relationship `TargetMode`
+values restricted to `"Internal"`, `"External"` or omitted, ChartML plot
+`<c:axId>` references checked against axes declared in the same `<c:plotArea>`,
+and role content-type overrides for internal slide, layout, master, notes slide,
+notes master and handout master relationships resolved through their actual
+owning part.
 Compatibility wrappers are honored as a finite observation: qualified
 immediate PresentationML members of both `mc:Choice` and `mc:Fallback` at a
 real tree-member position inherit the same checks, extension lists,
@@ -1996,25 +2070,39 @@ required attributes, and a `w:cr`, `w:noBreakHyphen`, or `w:softHyphen`
 carrying any attribute stay in positioned raw capture, because a partial
 projection would drop bytes a no-op save must return.
 
-`w:ruby` is a paragraph-content sibling of `w:r` rather than a run child. The
-paragraph reader accepts any prefix bound to the WordprocessingML namespace on
-`w:ruby`, `w:rubyPr`, `w:rt` and `w:rubyBase`, including a binding declared on
-the `w:ruby` element itself, and the writer emits the fixed `w` prefix at each
-child's `xsd:sequence` position. The base runs are spliced into the paragraph's
-own run list and the annotation records the half-open span they occupy, which
-is what `w:hyperlink` already does, so every run index the paragraph maintains
-across a split, an insertion, or a complex-field collapse moves the span with
-it. The phonetic runs stay inside the annotation.
+`w:ruby` is a child of `w:r` modeled as `RunContent::Ruby(CT_Ruby)`. The run
+reader accepts any prefix bound to the WordprocessingML namespace on `w:ruby`,
+`w:rubyPr`, `w:rt` and `w:rubyBase`, including a binding declared on the
+`w:ruby` element itself, and the writer emits the fixed `w` prefix in schema
+`xsd:sequence` order (`w:rubyPr`, `w:rt`, `w:rubyBase`). Each `CT_Ruby` owns
+both its `ruby_text` (`w:rt`) and `base_runs` (`w:rubyBase`) in private
+copy-on-write state alongside a private retained source fact for exact no-op
+replay. Legacy paragraph-owned `<w:p><w:ruby>` is not promoted into the typed
+model and stays in raw paragraph capture on no-op save without silent
+migration.
 
-The typed ruby model admits only what it can write back exactly. A `w:ruby`
+Fresh or materially edited `w:ruby` publication requires all five schema
+`w:rubyPr` children in sequence (`w:rubyAlign`, `w:hps`, `w:hpsRaise`,
+`w:hpsBaseText`, `w:lid`), with `w:dirty` optional. `CT_RubyPr.hps_raise`
+stores signed half-points as `Option<i64>`, accepting schema-valid `-32768`
+through `32767` for fresh and edited output while preserving legacy imported
+unsigned `32768..=u32::MAX` values on unchanged no-op save and refusing
+material edits until assigned a valid signed `i16` value. Complete complex
+fields inside `w:rt` and `w:rubyBase` project through the shared field
+projector, while authored inner `FieldForm::Simple` fields inside ruby content
+are refused at publication. On explicit scalar field override,
+`replace_ordered_result_text` retires the whole selected `RunContent::Ruby`
+item after checking selected descendant field locks.
+
+The typed ruby model admits only what it can write back accurately. A `w:ruby`
 carrying an attribute, a `w:rt` or `w:rubyBase` child that is not a run,
 non-whitespace character data between children, or an empty base line stays in
 positioned raw capture instead, for the same reason a partial `w:sym`
 projection does. Whitespace between children is this crate's own indentation
 and is read and dropped. Inside `w:rubyPr`, a child outside the six modeled
 ones is retained and written after them, and a modeled child missing its
-required `w:val` is retained rather than normalized into an empty slot, which
-is the rule `w:kern` already follows.
+required `w:val` or carrying an out-of-range value is retained raw rather than
+normalized into an empty slot, which is the rule `w:kern` already follows.
 
 Section property readers select every modeled `w:sectPr` child by its bound
 WordprocessingML namespace and replay each retained raw child at its recorded
@@ -2093,6 +2181,20 @@ bindings and preserve every other source byte in the supported form. Paragraph
 comparison keeps the remaining modeled properties and boundary checks.
 A supported explicit portrait or landscape change tracks the actual orientation
 contribution while preserving the original and current section records.
+Within hyperlink, bookmark, inline content-control and cached Field-result
+owners, supported direct `CT_RPr` deltas publish through the persisted
+three-state `rPrChange` compositor using the actual parent namespace bindings,
+original opaque property payload and disjoint source-span splicing while
+preserving atomic rollback on any child-control or correlation error.
+When split runs inside a qualified inline control, cached Field result or
+paired VML/DrawingML textbox match in decoded text, direct `CT_RPr`, resolved
+effective properties and physical source residual shape (`None` versus
+self-closing `<w:rPr/>`, paired-empty `<w:rPr></w:rPr>`, opaque root/text
+attributes and raw cuts), comparison retains the exact original owner XML bytes
+with zero revision IDs while preserving all existing checked reads and errors.
+When the ordinary destination signatures already agree, the guard checks the
+modeled direct and effective formatting over the same text. This accommodates
+separate physical property shells retained by the revision publisher.
 
 The section's existing operation-work loan records completed application-owned
 namespace strings, descriptors and actual capacity growth at their producers.
@@ -2831,6 +2933,50 @@ allocator for the whole expansion. A header or footer that a copied section
 names stays shared only when it has no relationship of its own and references
 no bookmark the copies rename. Otherwise it is copied with the range and runs
 its own template program, so its references and scalars follow that copy.
+The original related paragraph reader can establish the physical Field
+occurrence for the accepted Header or Footer owner, including a paragraph in
+a checked child container. The first actual copy joins that read to its
+original package part and Source. A complete retained image moves with the
+copy through later composition. The first immutable copy before the destination
+edits also supplies a matching image when an original paragraph is formatted
+for publication. Reference rewrites change the selected target
+atoms and measure the resulting image under the actual inherited namespace
+bindings. Work stays with the exact original Field key. Only a materialized
+copy earns credit, and each copy reserves its actual demand.
+
+An iteration within an unchanged Header or Footer part earns proof at
+its first actual selected item copy. The copy charges ordinary work and
+carries only complete Field images contained in the original checked
+range. Later namespace insertion, assembly, replay and publication
+copies spend work against those same immutable images. A namespace
+copy reserves against its input coordinates and publishes the exact
+shifted images. A cached-result run owned entirely by one complex Field
+keeps its parsed property bytes in that image. Bookmark rewrites retain
+the original instruction carriers and change only the selected target
+atoms. Preparing an item, skipping an empty iteration or borrowing its
+bytes contributes no copy credit. Physical ownership comes from the
+original relationship and operation Source.
+
+The original Main paragraph read can also prove complete argument-free
+PAGE, NUMPAGES, DATE and SECTION images. For retained Main content,
+the current installed read and its mapped original bytes must agree.
+Opaque cached properties leave a gap in the new local proof. That
+Field follows the ordinary work route.
+The first selected copy charges ordinary work and installs proof for
+its immutable output. Later copies spend only for complete images in
+the reached materialization. When a copy holds both bare Fields and
+legacy Forms, each keeps its own proof and balance through the same
+reservation. Local Header and Footer ranges can earn the same proof
+for those bare instructions. Whole-part companion selection keeps its
+existing scalar and Field eligibility checks. Scalar validation and
+formatting share the selected paragraph's checked namespace frame.
+A generated related fragment keeps its used Word aliases on the
+temporary document opening when the retained envelope permits them.
+The dependency writer can then emit the retained Field runs in that
+same scope. The added declarations are generated publication bytes.
+If a structural copy leaves the Body bytes unchanged, scalar replay
+can reuse that materialized copy for the same physical owner and
+package allocation while the installed Body stays untouched.
 After expansion, every header or footer that the range copies replaced,
 every copy such as the outer copy of a nested range, and every other header or
 footer that holds template syntax, is removed once no section names it, with
@@ -2915,6 +3061,22 @@ global patch over provisional output. Actual completed marker allocations are
 retained. Unchanged owners keep their existing output and Source schedule.
 New owner-local resources use the existing OPC closure, copier, checked
 relationship allocators and opaque-payload refusals.
+
+Native `insert_document`, `append` and `append_with_break` consume this selected
+companion closure through the same fragment importer. Existing destination
+owners and unrelated stored stories stay untouched, and source terminal body
+section properties remain excluded. Selected comment parent links, physical
+markers across body and copied stories, normal note definitions, selected
+header/footer owners and owner-local relationships use the actual completed
+allocation maps. Imported normal and extended comment entries inherit missing
+namespace declarations and resolved `mc:Ignorable` grants from their source
+roots while keeping destination roots immutable. Unsupported selected modern
+comment entries (`commentsIds` and `commentsExtensible`), opaque comment root
+payload, incomplete or unprojected marker ownership, missing parts and exhausted
+allocations refuse atomically before the outer live commit. Append retains its
+mandatory dependency-bundle and style-graph prefix plus destination-wins style
+merging, and `append_with_break` commits its section break and imported content
+in the same outer transaction.
 
 The scoped fragment factory preserves its existing acquisition order, then adds
 missing qualified header/footer targets from the actual projected main source
@@ -3239,6 +3401,15 @@ references. Creating an even-page story enables the corresponding settings
 flag in the same candidate. Failed validation or reopen changes no source,
 identifier allocation or public revision.
 
+Nested template expansion can select a related Header or Footer already
+published by an outer copy. A fresh owner record follows the exact copy
+tuple from the current import and the installed package and Source pair.
+A checked fragment reopen carries that admitted Source through its
+existing reader handback. The next copy binds the related grammar with
+the actual note and comment remaps in physical occurrence order. Existing
+owner, dependency and route checks precede any new record allocation
+refusal. The operation retains its existing copy allowance.
+
 DrawingML watermark identity belongs to the selected header representation.
 Replacement and removal require an unchanged fingerprint covering the complete
 API-owned source, including relationship operands. Replacement retires the
@@ -3308,6 +3479,36 @@ installation point, and fresh parsed models still compare by payload. A
 binding piece that holds a body slot allocation reads no source through it and
 gains no source, writer or relationship authority from it.
 
+A retained Body opening supplies two distinct inputs to publication. Original
+local declarations determine the meaning of its stored children. The emitted
+opening determines which bindings a child can reuse at its destination.
+Inserting the standard `xmlns:w14` declaration on a part root consumes 65
+bytes from the operation's Body allowance before materializing the new part.
+An unchanged root retains its source bytes and checks the same refusal state.
+
+Natural main-document `w:body` `Start` and `Empty` openings capture qualified
+attributes and declaration-only local namespace bindings into
+`CT_Body.root_attributes`, rejecting duplicate expanded attribute names and
+unbound prefixes without swallowing errors as `None`. Newly constructed,
+root-unavailable, `docPartBody` and `txbxContent` bodies keep
+`root_attributes: None`. Main-body record demand (22 framing bytes plus escaped
+attribute and retained declaration bytes) joins `plan_original_capture_records`
+before allocation, deferring only new sizing-time value or prefix UTF-8 decoding
+errors to the mandatory opening capture so earlier `w:document` errors keep
+priority. Glossary `serialize_doc_part_body` writes children and section
+properties via `CT_Body::write_contents_marked` under the `docPartBody`
+wrapper scope without transplanting main `w:body` attributes or assuming a bare
+`<w:body>` prefix. `unsafe_serializer_namespace_prefix` classifies every actual
+`w:body` declaration in order against `canonical_serializer_namespace`,
+preserving custom and body-default declarations while rejecting canonical prefix
+conflicts. Private `package_template_body_fragment` and
+`package_template_body_source` return `None` only for an exact generated
+zero-payload main body with zero retained contribution observed inside the
+existing `scan_story_items` pass, preserve exact lexical bytes for qualified
+whitespace, comment, processing-instruction or XML-S character-reference gaps,
+and retain the nonempty error for every filtered element, direct `w:sectPr`,
+unknown geometry or non-whitespace content.
+
 
 The scoped prepared-Field installer preserves a successful Revision owner's
 private same-operation reader companion through actual Field-slot cloning and
@@ -3332,6 +3533,13 @@ opaque query completes. Unavailable and ordered-purpose records keep the
 established fallback. The pair is dropped before identifier or relationship
 mutation, and supplies no retained source authority.
 
+An ordinary unchanged relationship remap can pass its actual completed
+Main writer to the following drawing census. The two seats require the
+same live model, installed part, opening and namespace and lexical
+frames. The first writer still processes the current Fields. The
+census and related-part work use their current inputs, and a changed
+remap or active capture keeps the established writer.
+
 Trusted byte-opening provenance includes an actual ZIP file read. A successful checked story-hyperlink reopen may supply the current package and actual source parse while the authored typed body stays intact. The actual reopened parse is never replaced by that authored model. New documents still require their first checked ZIP commit, and an unrelated part error refuses before publication. Equivalent ordering of query namespace declarations does not change relationship resolution. Namespace values, declaration multiplicity and stored source-frame identity remain checked.
 
 Checked body insertion refuses an unprovable retained namespace owner or a shadowed serializer binding before publication, using the authoritative writer diagnostic. An unchanged main part retains its namespace scopes and raw subtree bytes. An unused foreign prefix remains supported. The guard is not a general XML validator. The four original infallible Rust insertion methods retain their legacy behavior. Hidden body and part readers close inherited namespace scope into each snapshot. The public full-family readers keep exact-slice XML. A closed snapshot is reusable only with the current body context and the current relationship proof. Save comparison of two byte-opened Word packages rereads the prepared packages in self-then-other order. Self is prepared before other, and the first encountered error is returned. Clearing the opening record removes trusted reread provenance and restores ZIP staging. Whole-reader and whole-writer controls also disable the independent child proofs and clear their relevant carried records. A nonempty pending relationship hold for the current main owner uses that whole canonicalization and keeps its expired, live, and referenced cleanup. A prepared staged reopen uses the shared opening record without ZIP staging only for a trusted byte-opened baseline under literal `PackageReadLimits::UNBOUNDED`. New, in-memory, Flat OPC, limited and hook commits write the checked ZIP until a later legitimate byte open. The new opening copies the current main frame, relationship dependencies and identifier-category proofs. It does not keep a chain of earlier openings. Namespace and identifier input bytes are counted on the scans that actually run. A changed header part records nonzero identifier bytes. Direct body addressing uses the same writer. Span output matches the existing document bytes, including conditional `w14`. The address cache keeps XML facts for the current head, tail and exact child bytes. One covering body frame is eligible. A raw span that crosses a body child boundary uses the checked full fallback. A split raw paragraph that stays inside one body frame still uses that fallback. Prefix and suffix alignment keeps occurrence and order. `MainBodyScans` is one retained address scan record. It is independent of the parsed opening record and exists for a new document that has no opening record. Both reopen routes carry the address-read memo under an exact current frame. Each subsequent lookup qualifies exact aligned child bytes and item coverage before reuse. Changed children invalidate their own facts and the body fingerprint without discarding unchanged neighbors. There is no history chain. Frame scans, whole serialization, hashes and other validation stay separate costs. This cache is not a constant-time total. Address scans do not grant parsed-child or serialization proof. Equality-only writer checks can consume the existing record without assembling a complete output when resource limits, the exact frame, every current child and its private facts qualify. This optional comparison requires an explicit `w14` root declaration. Other cases serialize through the established path. An opening keeps its independently qualified writer record in the existing serialized slot before an older carried record. This is writer provenance and does not supply unread source facts. Owned main output may copy an existing opening normalization only after resource admission, the block-proof switch and complete current writer-byte equality succeed. It returns a writer-only record without retained-source part identity. Every failed or unavailable proof uses the established serializer. No retained output copy is added, and the actual owned-byte copy remains linear work. Each immutable body block also stores the exact case-sensitive field-token substring result for its owned bytes. Constructors compute it, byte replacements create a new block, and frame-only copies retain it with identical bytes. It avoids repeated lexical scans in writer, read, scoped and namespace qualification. It does not replace current mutable-model checks or grant parse, source, writer or namespace authority. The independent whole-item owner scanner remains unchanged. This inline fact belongs to the existing Q22 body-scan memory layer. Picture inventory reuses each current immutable source owner for embedded relationship validation, while the public relationship API still validates the story and fingerprint first. Scoped replacement selects retained physical owners from its already checked canonical view within one immutable candidate phase. Control XML indices assign dense append-position IDs and close elements through checked direct lookup. No historical inventory or cache is added.
@@ -3339,6 +3547,218 @@ Checked body insertion refuses an unprovable retained namespace owner or a shado
 A consuming checked Word transaction keeps an actual source package-map clone for final signature comparison, plus its original invalidation flag and complete engine mutexes. Payload sharing does not make that map clone free. The original source is not inferred from an older opening. Existing borrowing commit and consuming commit use one signature/engine finalizer. A failed or unchanged consuming replacement returns no publishable document. Within a private immutable read phase, actual canonical output and its writer record may supply repeated story/owner queries without another output assembly. Retained producer source still needs its independent correspondence proof. Resource, decoder, private-owner, namespace, related-part and original error checks remain, including the whole fallback. The view is dropped before any mutation or publication. Production read-phase reporting separates current writer calls, normalized opening copies, canonical record copies, namespace replay outputs, normalized retained/current/restored model outputs, masked rewrites and occurrence writers. Only the successful optional proof's audited debug whole-reference comparison is paused. Force-off and private-tab production fallbacks must expose their actual work and are not held to the qualified one-canonical-producer bound. Splice reporting requires actual successful preparation and consumption, counts every mandatory final owner index visit, and separately counts general-publication index visits. Pinned cold/warm 100/1000 six-run controls require one consumed packet, exact post-edit owner cardinality in the mandatory index, and no general-publication index work. An empty reopened document has no body-story owner, so its actual public insertion must decline the packet after classifying the section and expose all three general-publication index visits. Append paragraph and table survivors retain their existing contract while held ordinary runs become stale. Producer normalization can borrow a source child only from the actual read made under that same freshly constructed record and its proved complete partition. Read facts never grant writer reuse. Normalized byte fixed points share repeated parsing only within the same borrowed current document and normal frame. All source, namespace, w14, resource, private-field and fallback guards remain. Whole picture inventory and package publication stay unchanged.
 
 `CT_Document::body_frame_xml` and `body_item_xml` share the complete writer's admission and binding context. Current child serialization is separate from the authoritative retained part. A source edit reconstructs only from actual parsed child facts, with checked physical boundaries and resource validation before publication. A normalizing source child retains its parsed fact but gets no writer-reuse value. Non-round-tripping private field, tab-stop, bookmark or entity source keeps the whole fallback. Retained read facts carry across reopen only while exact part bytes match and their normalized model output matches the reopened model. Body-leading ASCII whitespace can use a separately parsed empty-frame proof under the exact canonical root and body start. Root aliases and other unproved frame changes keep the whole read. A dirty live model may still compare against the exact retained opening's cached parse. A changed package part invalidates that opening identity. Scoped replacement proves physical child selection with collision-free sentinels and the same double parse and write normalization as the whole proof. Fields and non-round-tripping children are read anew. Decoder facts cover unchanged children under their exact frame. Invalid entities in unaffected children, the head or the tail retain whole-path refusal before publication. Relationship edits and drawing-ID edits validate bounds, order and child boundaries before applying replacements. A changed frame clears child facts. Canonical retained source keeps identifier count and first-occurrence order checks, with the old whole canonicalizer as fallback. Rebased namespace spans share immutable scope vectors and admitted owner names, with current offsets and unchanged context checks. Source-model comparison reads every child and compares all root/body frame fields, rather than materializing a second document for equality alone. A late unavailable child remains a refusal. Opening writer proofs can use existing writer-qualified pieces with the same resource admission and complete fallback. Carry by model equality is limited to reusable values with a successful current opening writer proof. Field and other private-fact paths retain the normalization comparison. An ordered physical cell map keeps source ordinals and the same modeled pointer correspondence. An unqualified map leaves the legacy route and first error authoritative.
+
+Ordinary saved-body publication can keep unchanged raw child spellings
+through the active Body writer. The writer must prove the actual owner,
+complete current value, physical child order and exact frame, including
+namespace closure. A changed or unavailable proof follows the full current
+writer and its original error order. The finished producer owns any
+writer-proved partition. Final scoped replay checks the actual emitted
+ranges and keeps the original publication resource and Source rules.
+For a marked Boolean that retains foreign attributes, the actual writer
+carries the selected role and the exact emitted tag and value ranges.
+The retained setter checks its current model's raw carrier against that
+tag before changing the same value in the carrier and the output part.
+It prepares the affected namespace ranges and owner references before
+publication. A failed carrier proof retains the original operation
+result. The checked rebuilt setter pairs each covered retained child
+read with the actual installation at its physical slot. The two
+completed rebuilt read handbacks mint their numeric identities after
+the existing accepted read. A copy read used for confirmation alone
+keeps its existing confirmation result. The rebuilt partition
+checks those retained owners and the complete child count before pinning
+the supplied live model and selected output. Native supplies its exact
+assembled model after the existing checked replacement read. The setter
+requires exclusive access to both allocations and to the affected raw
+carrier owners before making the correction and installing changed scans.
+
+For the ordinary in-memory staged reopen, the final writer's empty
+namespace owner classification can travel with the same resolved Main
+allocation and its checked root and Body declarations. The original
+package reread, model reader and validation order still run.
+After an ordinary staged opening, the next read can reuse a plain
+direct paragraph whose completed opening recorded no lexical roles.
+The staged Body contains only typed direct paragraphs and tables,
+which each have one physical writer child. The Body reader keeps
+whole-source admission and checks the original opening frame, the
+reached slot, the exact paragraph bytes and the current staged owner
+allocation. Its reader must also reach the same closing boundary.
+Changed paragraphs and paragraphs with properties, Fields or other
+private roles keep their normal modeled read. The current opening
+holds weak paragraph owners and source ranges only.
+
+Direct paragraph XML replacement can pass the actual prior paragraph
+writer's block roster to its later canonical setter. Direct footnote
+placement can pass the same offer from its paragraph boundary read.
+The setter checks the current opening, Main source, live model and
+emitted roster. It can reuse qualified unchanged neighbors in the
+same scope. The setter runs its canonical writer, reads current Field
+blocks and performs the marked refresh. It drops the offer before
+checking exclusive access to the output allocation.
+The earlier ordinary flush can use its positive opening model
+comparison when the installed Main and modeled allocation are
+both still exact. Active capture, alternate writer context and
+writer calculation or continuation receipts keep their checks.
+The later writer still qualifies its own input and cache.
+
+The namespace-aware ordinary reader can also retain an unchanged
+direct paragraph containing a DrawingML compatibility drawing. It
+requires the exact Body opening, paragraph bytes, physical range and
+current staged paragraph allocation. The prior completed read binds
+its ordinary namespace root and charges its actual namespace work to
+the new opening. The current whole-source admission still runs, and
+the reader checks the actual closing token before continuing with the
+following child. Changed source, another owner, Field tokens or
+processing instructions and declarations use eager parsing.
+
+An ordinary marked correction can pass one unchanged direct drawing
+from the accepted rebuilt child partition to that same reader. The
+verified child range must survive the actual correction at the same
+coordinates. The offer binds the final Main allocation, the current
+rebuilt owner and the prior ordinary opening. The reader applies the
+same opening, physical range, root and namespace work checks, and a
+shifted or detached source keeps the normal parser.
+
+In grouped paragraph publication, the conservative writer can retain
+the successful raw namespace plan for one immutable run slot. The final
+writer still emits the raw bytes and applies the current work charges.
+Repeated plan validation can use the prior result when the original
+and destination bindings match and no observer requests that slot.
+A qualifying conservative group also supplies its exact negative
+Field word check to the Main block assembly for the same output.
+The raw token search keeps its byte semantics on non-UTF-8 input.
+
+For an ordinary group whose two completed writers emit identical bytes
+with no namespace charges or declaration requests, the current second
+writer can reuse the real output of its current conservative writer.
+The previous checked image must match that allocation's bytes, and the
+current owner, source, namespace frames and capture must still qualify.
+The resulting byte range is recorded from the actual final Main assembly
+and becomes reusable after package reread. The echo role can reuse an
+empty authored-offset result when the current group has no opening lexical
+row and the actual section reference supplier and order still match. The
+assembler binds the final group after the existing uniqueness and lexical
+restoration checks. Groups with authored values keep the original writer.
+
+The ordinary reopen through a proved Main partition keeps its existing
+byte, frame and child reads. Its optional plain paragraph receipt requires
+the exact staged Main allocation to survive the package reread. It holds
+the current part and block roster weakly and records only physical slots
+where the actual cached read installed no namespace metadata. The next
+reopen requires the same read block and the previous opening's paragraph
+still live at that slot in the staged model. The receipt is replaced
+with the current opening.
+
+The ordinary package comparison uses paired preparations and one receipt
+bag for read facts. An installed binding input can retain one successful
+result of its own preparation and reread. When that exact input has no
+new mutable access, ambient namespace work or unresolved copy custody,
+the next comparison can use the retained package as its left operand.
+The right operand still prepares and rereads the current candidate.
+Its final Main writer can splice a checked text element into the
+prior successful right output. The reread keeps the original baseline
+and must retain the produced Main allocation. An exact remaining
+package allows the next comparison to use the renewed prefix.
+New documents and other operands without qualifying opening provenance
+write to fresh ZIP cursors in the original order. A first error terminates
+the reached sequence. Optional hyperlink and tab calculations follow
+their admitted reader and writer seats. Scoped template producers
+retain the typed outcome from the actual lower operation, including a
+reached refusal, through checked publication.
+
+An ordinary relationship remap can hand its completed canonical Main
+bytes and block record directly to drawing canonicalization. The first
+writer and the relationship scan still run. The drawing inventory can
+keep their output only while the model, installed Main allocation and
+lexical opening are exact, with no pending copy or namespace work. A
+qualified first writer can populate the caller's ordinary hyperlink
+membership calculations for that same preparation. The actual
+no-drawing writer can hand the same canonical image and body ranges
+to the next direct Body owner lookup for `Run.text` or
+`Paragraph.replace_xml` after the right reread succeeds. This lookup
+still discovers and reads each current related source and computes
+the ordinary story fingerprint. Rich replacement retains its own
+current selected paragraph, Field and namespace work.
+
+An ordinary Main read can record the physical ranges of direct
+tables. Each range applies only to its exact opened part and installed
+table. A checked repeat publication can use that range when adding a
+row, including when numbering restoration detached the outer model.
+The old table is verified against its own writer, and its new row
+extends the old content through a closed table reader. OPC reread
+still checks the complete changed package.
+The Main identifier scan can keep its completed definitions when
+the old and new closed tables supply identical definitions for its
+categories in the same scope. The existing identifier reader still
+checks the package relationships and category selection.
+
+The binding's first eligible row append can retain the ordinary typed
+read from that reopen. The next append can assemble a new typed model
+from the unchanged opened children and the newly read table. The Lower
+reader checks the exact old and new Main frames and the complete new
+row. For a closed append to the first direct table, it can use the
+completed constructor, capture and weighted admission of the prior
+Main and the framed table. Their boundary state must match and the
+current raw Main must cover their conservative namespace demand.
+A declined proof runs current whole-source admission and hands that
+input to the ordinary typed reader if relocation also declines. A successful splice rebases its physical, lexical and
+namespace observations, including retained property owners, and carries
+the unchanged section reference order. This receipt belongs to the
+current table preparation.
+
+Direct Main paragraph XML replacement can reuse its own successful
+pre-edit flush as the original Main source for comment reconciliation.
+The edit still performs the later flush and reads the affected comment
+markers and definitions in their original order. Glossary dependency
+discovery and the final staged package reopen remain in the transaction.
+When the first post-setter Main comparison succeeds with an exact part
+and block record, the final comparison can borrow that partition and
+the cached equal child models whose physical slots are unchanged.
+The current modeled shell still compares. Field-bearing and private
+children retain the original reads, including after numbering projection.
+
+An ordinary direct footnote anchor can pass the completed canonical
+Main writer to its later run-boundary check. The current model,
+opening, part and namespace context must still match. Pending Ruby
+completion uses the ordinary writer because it reads current styles.
+The boundary check still discovers related sources and reads the
+selected paragraph. The existing restrictions on copying the Main
+writer across the later note installation remain in place.
+
+A rich direct Body removal runs the ordinary whole writer and
+attribute scan before cutting the selected child. After a closed
+cut, the successor writer can copy an exact surviving paragraph
+or table that spent zero Body namespace work in the first writer.
+It requires the same physical owner and writer frame. Fields,
+private owners and unproved children use the current writer at
+their original position. The successor still runs its actual
+resource admission, namespace capture and root completion.
+Comment reconciliation and reopen use the existing publication.
+The identifier scanner can keep the preceding Main definitions after
+an exact physical paragraph cut. The prior opening supplies the
+removed range and its original Body frame. The actual reread part
+must match that cut, and a scan of the removed child in its frame
+must contribute zero definitions. The normal package scan still
+checks relationship ownership and category selection.
+
+Immediately after an ordinary in-memory reopen, the carried Main
+comparison can borrow a plain paragraph already installed by the
+actual reader at that same physical slot. The installed part,
+block sequence, frame and namespace context must match. The
+comparison keeps both normalization writers and the live Field
+and private child reads.
+
+An ordinary staged reopen may borrow the successful Settings and
+WebSettings parses from its earlier opening. The current and prior
+ordered relationship lookups must resolve the same part and exact
+allocation. An expired model or a changed target runs the current
+parser in its original order. The opening holds weak references to
+these models.
+
+An unscoped writer comparison can decline an ineligible frame before
+the optional frame writer when its stored facts already require the
+complete writer. The current writer still runs. A supplied capture
+keeps the original frame attempt before the remaining checks.
 
 The picture reader shares one prepared current main-part output and its writer record. Already populated successful source reads certify ordinary picture-free direct paragraphs or completely plain table blocks under the exact output partition, root and body declarations and bindings. Direct paragraph spans match exactly. A table hit requires an actual TableCell owner and its complete paragraph strictly inside that same certified table. All actual cell content is plain paragraphs, with no nested table, control, raw/revision container or opaque grid/property/border/shading carrier. The source argument follows the same typed cell paragraph reader and unchanged discovery grammar, without claiming complete property-byte reconstruction. Sorted local ranges fill no missing memo. Namespace scope and fragment closure still execute before a qualified paragraph is omitted from drawing parsing. A missing, changed, private or unsupported proof retains the original paragraph parser and first error. No new retained cache or source authority is added.
 
@@ -3703,9 +4123,11 @@ affected-source accounting policy. Borrowed physical-root planning checks total
 required declaration and escaping growth before expanded output construction.
 The allowance comes from actual original source, original scope and current
 model values, never from predicted expansion. Existing raw capture allocations
-remain part of parsing work. Needed Ruby capture declarations intentionally
-change those public retained vectors without adding public struct state. Unknown
-QNames, existing attributes and descendant payload bytes keep their identity.
+remain part of parsing work. Imported `CT_Ruby` shares its immutable parsed
+state across clones until mutated, compares against its retained baseline for
+exact source-backed no-op replay, and never grants origin authority from
+private source facts alone. Unknown QNames, existing attributes and descendant
+payload bytes keep their identity.
 
 Missing destination default knowledge remains unknown. Complete actual part
 and fixed validation roots record an empty default internally when no default
@@ -3945,3 +4367,89 @@ CRC checks and post-read limits retain authority over publication.
 The bookmark postcondition projection runs only after mandatory source snapshots and empty-property handling. It correlates complete ordered physical marker ranges, modeled identities, boundaries and raw-before counts to surviving analysis slots. A NUL-prefixed length-safe envelope/frame key is signature material only, never XML supplied to a parser, renderer, writer or Source. Namespace closure remains necessary in resolved XML. Actual scans, closure buffers, decoded values, ledgers, serialization and changed-paragraph detach copies are comparison work without new Source credit.
 
 The ordinary-text bookmark no-op uses only the current source frame and its passive sparse ambiguity set. Actual owner paths exclude cached-result role7 and unsupported domains even when inner result maps are empty. Every run requires its actual owned source, exact raw range, scoped bytes and parent context. Missing or uncertain evidence preserves the original path. Internal keys stay in two local analysis copies, and success returns only the exact original source without revision allocation or publication. Actual scans, residual facts, payload copies and key equality are charged work without new Source credit.
+
+The Word relationship census and final save can each require a fresh
+paragraph namespace publication for the same body control. Each writer
+binds both input sibling ranges to the actual emitted paragraph extents
+of its own block. Reusing a block's bytes alone cannot issue those extents.
+A held earlier staging document retains its own input and paragraph group.
+
+For ordinary publication, a retained paragraph property child keeps its
+original opening and the interval its closure writer inserted. The final
+writer checks each generated binding against the actual parent. The same
+occurrence can pass through a typed tab or border edit and the corresponding
+merge. A plain lower XML round trip retains its existing Word-only handling
+of these two selected children.
+
+A parsed Field can combine its retained outer XML with a replacement result.
+The writer carries a surviving opening through the exact copied QName and
+records a synthesized run at the branch that wrote it. Selecting a nested
+result run preserves the surrounding marker runs and revision content.
+
+### Physical bookmark reference edits
+
+The lower bookmark scanner uses the original XML offsets of Word instruction
+attributes and instruction text. It can replace a name split across text,
+CDATA, entities and separate runs. The first selected interval receives the
+replacement. Later selected intervals are emptied. Quotes, switches, run
+boundaries and text outside the operand keep their original bytes. An
+external hyperlink address supplies no local bookmark target.
+
+When a retained note copy validates a live Field from the successful scoped
+read, its completed immutable output can carry proof for the copied ranges.
+A later scoped copy uses that output's actual selected intervals. A move or
+sharing the buffer preserves the proof for those bytes and earns no work.
+An edit emitted from a Field model needs its own current writer relation.
+A temporary read of the same note source refreshes ordinary read facts
+while preserving the installed producer's identity. A later producer
+read renews that identity on success and retires it on metadata failure.
+
+The original Header template reader retains an accepted direct simple REF
+when its paragraph also contains a scalar. This association follows the exact
+Source into the package import. A read-only textbox discovery keeps that
+Source, and the decoded fragment joins it through its installed package
+storage. The first selected fresh Header copy uses the original Field extent
+at its actual package allocation. A bookmark rename carries the paid extent
+through the shared reference recipe. Replay and publication select the
+original owner of the installed paid copies for the scoped reservation.
+
+A completed qualifying copy adds work for its original Field key, even
+before story activation. The reservation pays unknown demand and demand
+outside the active original story from the ordinary budget first. It can
+then spend credit for each byte's original key within the active story.
+Credit spent in a reservation becomes allowance and demand in the same
+transaction. The actual destination is reserved before the transaction and
+filled under the work lock. The shared bookmark recipe can also derive a
+complete changed Field interval for measurement in its original namespace
+scope. Unrelated generated pieces carry no Field proof.
+
+A later changed cache value can debit existing work for its original key
+while the actual current Field and note read still match the writer. The
+writer marks only the emitted text payload and carries those exact ranges
+into a later copy of that payload. Opening tags, generated declarations
+and unrelated bytes use ordinary work. If a later ordinary write refuses,
+the earlier completed scalar keeps its reached charge.
+
+The combined note reader associates each eligible Field with its actual
+installed read. Native retains a weak association to the installed note
+model, the exact package part storage and the Source from that read. The
+first selected note copy offers direct Field occurrences from that current
+model and the lower operation checks the physical intervals that the copy
+actually selects. An ordinary clone shares the immutable FieldSource and
+leaves the live proof with the returned Field. Temporary note reads update
+their read facts while the installed generation remains current. A new
+combined read supersedes that generation. For a qualified root wrap or declaration, the copy prepares
+its destination before the Body writer runs and spends Field work only
+when it produces the actual output. The Body writer's own errors remain
+visible at the original boundary.
+
+### Mandatory package and fallback ownership under cache omission
+
+When optional caches (including `OpeningRecord`, `WriterRecords`, `BlockCore`,
+`PackageCompressedEntries` and `IdentifierParts`) are absent, mandatory package
+and Source ownership remains unchanged. Reopen falls back to full ZIP
+serialization and parsing, identifier scans compute all 30 mandatory
+`DocumentIdentifiers` fields without relying on `scanned_parts`, and authored
+new documents, shadowed-namespace refusals, duplicate-part refusals, signed
+packages, embedded parts and atomic invalid-character refusals produce exact
+byte-identical packages and identical error payloads.

@@ -20,7 +20,7 @@ The archive row uses `cargo package --locked --allow-dirty --no-verify` with all
 
 | Measurement | Value | Version | Platform | Build mode | Input | Command | Statistic | Measured on |
 |---|---|---|---|---|---|---|---|---|
-| Crates.io archive: oxml-chart | 126,294 compressed bytes, 778,247 member bytes, 6 members | 0.15.0 | macOS 27.2.1, arm64 | `cargo package --locked --allow-dirty --no-verify` | Tracked `oxml-chart` package inventory | `python3 scripts/readme_doctests.py --record-measurements` | gzip archive bytes, tar member bytes, tar member count | 2026-12-10 |
+| Crates.io archive: oxml-chart | 140,717 compressed bytes, 864,455 member bytes, 6 members | 0.16.0 | macOS 27.2.1, arm64 | `cargo package --locked --allow-dirty --no-verify` | Tracked `oxml-chart` package inventory | `python3 scripts/readme_doctests.py --record-measurements` | gzip archive bytes, tar member bytes, tar member count | 2026-12-15 |
 
 ## Use it when
 
@@ -45,4 +45,4 @@ assert_ne!(category_axis, value_axis);
 # Ok::<(), oxml_chart::ChartError>(())
 ```
 
-Add `oxml-chart = "0.15.0"` to your dependencies. See the [chart API](https://docs.rs/oxml-chart) for supported plot families.
+Add `oxml-chart = "0.16.0"` to your dependencies. See the [chart API](https://docs.rs/oxml-chart) for supported plot families.

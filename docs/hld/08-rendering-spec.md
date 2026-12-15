@@ -712,10 +712,17 @@ spacing places rich text on the Word baseline at 0.8 of the largest run em for
 the line.
 
 By default, other Word lines on the rich and Latin-only paths use the
-existing Word metric policy. Each run takes the metrics Windows reports for its
-font: the OS/2 `usWinAscent` and `usWinDescent`, plus the external leading, the
-part of the `hhea` line gap the Windows extent does not already cover, which
-Word puts above the ascent. A face that sets `USE_TYPO_METRICS` is measured on
+Word metric policy. The Windows branch starts with the OS/2 Windows ascent
+and descent plus external leading. An explicit request that resolves to its
+own font uses the hhea ascent, negated descent and signed gap when their sum
+equals the Windows ascent plus descent and both resulting line extents are
+nonnegative. Word adds the signed gap above the baseline. A baseline outside
+the line keeps the Windows split, preserving the single-face pitch.
+Document-embedded aliases identify the embedded bytes. Caller bytes qualify
+when the requested family appears in the selected face's OpenType family
+names (IDs 1, 16 or 21). Byte-free aliases and substitutions use the Windows
+split, including at the resolution cache ceiling.
+A face that sets `USE_TYPO_METRICS` is measured on
 its typographic values. Actual resolved faces advertising OS/2 codepage bits
 17 through 20, for CP932, CP936, CP949 or CP950, instead use gap-free `hhea`
 ascent and positive descent. Word adds fifteen percent of that extent above
@@ -724,9 +731,11 @@ face classification, independent of font name, text script or requested Word
 font slot. Old or truncated codepage tables and invalid `hhea` metrics keep
 the existing fallback. The policy belongs only to `word_line_metrics`, leaving
 shared metrics and shaping, and PowerPoint, unchanged. A single line of
-Calibri or Carlito is therefore
-2500/2048 em with its baseline 1950/2048 em down, and one of Arial or
-Liberation Sans 2355/2048 em. The line takes the greatest ascent and descent of
+deterministic Calibri or requested Carlito is therefore 2500/2048 em.
+The baseline sits 1950/2048 em below the line top for substituted Calibri
+and 1988/2048 em for requested Carlito. Arial and Liberation Sans take
+2355/2048 em. Word's measured 1.0 em Stencil pitch from PR 225 remains a
+known exception to the pitch model. The line takes the greatest ascent and descent of
 its runs. A line with no run is a line of the font it carries: a blank
 paragraph's mark, resolved through the style chain, and the empty line a break
 leaves, of the nearest text before it. An inline picture or chart stands on the
@@ -1086,10 +1095,11 @@ lazy children, AAT/raw kern and variable domains retain the old request.
 Unrelated substitutions remain the backend's work. Both real shaping owners
 use the exact text they pushed. Unknown metadata adds no new error.
 
-Ordinary body paragraphs keep the existing Word tuple split of ascent and
-descent in initial layout and reflow. A raw physical hhea redistribution with an
-equal integer natural total is not applied. The Word 16 Calibri 48 pt first
-baseline lies 0.10 pt from that split and 0.79 pt from the hhea split.
+Initial layout and reflow measure ordinary body paragraphs using the same
+requested font identity as headers, footers, cells, notes and text boxes.
+A deterministic 48 pt Calibri request resolves to a substitute. Its 45.703125 pt
+baseline is within 0.10 pt of Word's recorded 45.80 pt. Requested Carlito on
+the same bytes gives 46.59375 pt against Word 16.115.3's 46.56 pt.
 
 The singleton script domain requires the whole main input to contain one
 real direct no-pPr paragraph, one ordinary run and one ASCII-letter/space Text,
@@ -2193,13 +2203,29 @@ while retaining inherited decorations. This paint never changes stored XML.
 A legal paragraph change bar takes the first visible revision colour, then a
 revised paragraph mark, with property-only changes using black. Empty revision
 runs do not choose the bar. `ParagraphBlock::change_bar` stores its optional
-colour. `NoteLayout::revision_ranges` retains range and colour pairs through
+colour. Revision change bars render in the left margin at `0.72 pt` width
+(`min(margin_left / 2, 36 pt)` on margins of at least `12 pt`), matching Word
+All Markup. `NoteLayout::revision_ranges` retains range and colour pairs through
 note continuation splitting. Render-context, paragraph, table and field
 substitution identities include the style, so plain and legal warm results
 match fresh layout across body and related stories and caller font paths.
 Double underline uses two strokes of width `font_size / 24`, with centre
 offset `max(font_size / 12, 1.5)` in points. Body, notes and annotation text
 share this geometry.
+
+In `RevisionView::Tracked`, when the document holds active referenced comments
+(matched in `word/comments.xml` via `Engine::set_comments`), layout reserves a
+right-hand Word markup margin after pagination and field substitution. Every
+page uniformly scales its existing body elements into a top-level group
+preserving exact unscaled pagination (`scale = (page_width - 10 pt) /
+(max(page_width - margin_right, 0.5 * page_width) + 9 pt + 257.2 pt)`, centered
+vertically), paints a `#F2F2F2` right markup band behind the scaled page, draws
+`0.18 pt` author-accent anchor brackets and dashed connector lines, and stacks
+non-overlapping bordered comment cards (`Commented [InitialsN]:` for top-level
+comments and `Commented [InitialsNRm]:` for `commentsExtended.xml` replies,
+dimmed to `#BFBFBF` when resolved). Clean documents, `RevisionView::Accepted`
+layouts and documents with only unreferenced comments remain completely
+unscaled.
 
 In the accepted view, a body paragraph whose mark is deleted or moved away
 joins the next direct body paragraph when no section break or intervening
@@ -2290,6 +2316,14 @@ spacing, border-group gaps and flowed table rows are priced once and painted
 from the same prepared blocks and placements. Nonnegative top and bottom
 margins, including zero, clear actual selected flow. A negative side uses its
 absolute written distance and permits overlap.
+
+Before laying out or rendering pages, `validate_section_page_geometry` refuses
+explicit section page widths or heights that are non-positive or exceed the PDF
+1.7 MediaBox maximum of `288,000` twips (`14,400 pt`), explicit margins whose
+absolute value exceeds `288,000` twips or equals `i32::MIN`, and sections whose
+resolved printable width or height is non-positive or non-finite. Omitted
+`w:pgSz` and `w:pgMar` elements continue defaulting to US Letter (`612 x 792 pt`
+with `72 pt` margins).
 
 Written, mirrored section geometry remains the reference for page and margin
 anchors, furniture and page/text borders, except explicit page-offset axes
@@ -3039,12 +3073,16 @@ RGBA products each refuse above 64 MiB before their raster allocation.
 The player covers window and viewport mapping, map modes and world transforms,
 save and negative restore, stock and created solid pens and brushes, 16-bit and
 32-bit polylines, polygons and Beziers, rectangles, rounded rectangles, ellipses,
-path brackets and STRETCHDIBITS with 1, 4, 8, 24 or 32-bit DIBs. DIB sampling
+path brackets, clipping paths and regions (`EMR_SELECTCLIPPATH`,
+`EMR_EXTSELECTCLIPRGN`, `EMR_INTERSECTCLIPRECT`, `EMR_EXCLUDECLIPRECT` with all
+five `RGN_*` modes, bounded `RGNDATA` rectangle counts, bounded `SAVEDC` stack
+depth and `RESTOREDC` mask restoration across vector fills, strokes and
+`STRETCHDIBITS`) and STRETCHDIBITS with 1, 4, 8, 24 or 32-bit DIBs. DIB sampling
 retains source crop and signs, mapped affine destination and opaque RGB. Ternary
 ROP evaluates RGB Boolean dependencies. A source-free ROP does not require a
 fictitious DIB or source clip. A pattern-dependent ROP needs a solid brush. NOP
 preserves complete RGBA and does not mark an otherwise empty image as drawn.
-Unsupported palette-object dependencies, text, clipping, BITBLT, STRETCHBLT,
+Unsupported palette-object dependencies, text, BITBLT, STRETCHBLT,
 ALPHABLEND, dashed or hatched objects, EMF+ and WMF do not set the drawn flag.
 No painted supported record means unsupported format. This is a raster subset,
 not vector output or exact GDI parity. Continuous mapping, affine stroke width,
@@ -3195,16 +3233,39 @@ annotation. The line breaker turns that baseline into ascent, which is how an
 annotated line becomes taller and reaches the paginator through the existing
 natural-advance path.
 
-A ruby annotation owns a half-open span of its paragraph's runs. Layout
-measures the base line and the phonetic line independently, places the phonetic
-line at the `w:rubyPr/w:hpsRaise` offset above the base baseline in the
-`w:hps` size, and distributes it across the base width per `w:rubyAlign`. The
-two distribute values widen the gaps between phonetic glyphs, while the others
-move the phonetic line's origin. `w:hpsBaseText` fixes the base line size. The
-base line is centred when the phonetic line is the wider of the two. Text
-extraction returns the base line alone, because the phonetic line is an
-annotation rather than content, which is what keeps `ActualText`, SVG text,
-search, redaction, and round-trip XML in logical order.
+A ruby annotation is carried inline by its owning `w:r` as
+`RunContent::Ruby(CT_Ruby)` and inherits enclosing document defaults, table
+style run properties, paragraph style and outer run character style and direct
+properties before applying inner `w:rubyBase` or `w:rt` run properties. Layout
+and Native staged publication share `complete_ruby_properties` over the
+deterministic embedded-plus-bundled font tier whenever required properties are
+missing: `w:rubyAlign` defaults to `center`, `w:hpsBaseText` truncates the
+resolved primary visible base run size (11pt fallback) to `HalfPoint` (`floor(pt * 2)`),
+`w:hps` truncates half that completed base size to `HalfPoint` (so 13.5pt base
+yields 27 half-points and 13 half-points, 6.5pt, rather than rounding to 7pt),
+`w:hpsRaise` truncates measured max base ascent plus phonetic descent under the
+completed sizes into `0..=32767`, and `w:lid` selects the script-appropriate
+language slot (`eastAsia` for East Asian, `bidi` for complex script, Latin
+otherwise) with explicit empty values shadowing outer defaults to neutral
+`"und"`.
+
+Layout measures the base line and the phonetic line independently, places the
+phonetic line at the true signed `w:rubyPr/w:hpsRaise` offset `r = halfpoints / 2`
+relative to the base baseline in the `w:hps` size, and distributes it across
+the base width per `w:rubyAlign`. With base ascent and descent `Ab`/`Db` and
+annotation ascent and descent `At`/`Dt`, vertical extents are
+`top = max(Ab, r + At, 0)`, `bottom = max(Db, Dt - r, 0)`,
+`height = top + bottom`, base baseline `top` and annotation baseline `top - r`.
+Negative raises place the annotation below the base and grow the lower extent
+accordingly, while explicit positive vectors where `Dt - r <= Db` preserve
+exact prior box geometry. The two distribute values widen the gaps between
+phonetic glyphs, while the others move the phonetic line's origin.
+`w:hpsBaseText` fixes the base line size, and the base line is centred when the
+phonetic line is wider. Paragraph layout fingerprinting hashes ruby properties,
+phonetic runs and base runs so any semantic ruby edit invalidates cached
+layout. Text extraction returns the base line alone, because the phonetic line
+is an annotation rather than content, keeping `ActualText`, SVG text, search,
+redaction and round-trip XML in logical order.
 
 An emphasis-marked run paints one mark glyph per non-space base character,
 above the glyph box for every value but `underDot`, which paints below it. The
@@ -3601,3 +3662,105 @@ and bold-italic selection in our renderer or caller overrides.
 
 Font names reach resolution decoded, so
 `w:rFonts w:ascii="Courier&#32;New"` resolves as `Courier New`.
+
+## Word layout compatibility rules
+
+Run-property merging clears an inherited literal font slot when an overriding
+theme font is specified for that slot, and clears an inherited theme font when
+an explicit literal font overrides it. Built-in font mapping matches requested
+family names case-insensitively, maps Office 2024 and Microsoft core faces
+(`Aptos`, `Constantia`, `Corbel`, `Candara`, `Helvetica`, `Times`, `Arial
+Narrow`, `Bookman Old Style`, `EB Garamond`, `Palatino`, `Courier`) to metric
+substitutes, and includes `Liberation Serif` behind `Caladea` for `Cambria` so
+Cyrillic and Greek runs retain serif fallback.
+
+Explicit paragraph `space_before` applies on Page 1 and after explicit page or
+section breaks, and collapses only at the top of soft-wrapped continuation
+pages and columns. On a 648 pt page, 31 lines of 14 pt with 30 gaps of 7 pt
+fit with 4 pt to spare. An explicit 6 pt opening space moves the last line
+to the next page. HTML auto-spacing (`beforeAutospacing` and
+`afterAutospacing`) resolves to 14 pt in modern compatibility mode and 5 pt in
+legacy mode, suppresses before-spacing at the top of a page or table cell, and
+suppresses after-spacing at the bottom of a table cell. Adjacent paragraphs
+sharing a resolved style with `w:contextualSpacing` collapse inter-paragraph
+spacing across body, table-cell and header/footer flows.
+
+List numbering markers cascade formatting from paragraph style and table run
+defaults through `w:pPr/w:rPr` to `w:lvl/w:rPr` with theme font resolution.
+When a `Symbol` list marker renders through a bundled substitute face, its
+vertical line extent uses Windows `Symbol` OS/2 metrics (`2059/2048` em ascent
+and `450/2048` em descent). Lines whose text runs are all superscript/subscript
+or whitespace-only retain at least the unscaled paragraph-mark line height.
+Medial ASCII hyphens between an alphanumeric character and a digit expose a
+line-break opportunity while preserving leading minus signs intact. On
+ungridded multiple-line-spacing paragraphs (`factor > 1.0`), trailing
+inter-line leading below the last line's descent does not force a page break.
+
+Non-exact `w:trHeight` minimums add vertical cell margins, and interior
+horizontal border bands are absorbed when vertical cell margins are non-zero.
+Tables with fixed layout, explicit `dxa` table width, or explicit `dxa` cell
+widths retain their declared grid widths without shrinking to the text column,
+and centered or right-aligned overwide tables overhang symmetrically into the
+page margins. Multi-page floating `w:tblpPr` tables split across pages and
+repeat header rows on continuation pages. Inline `wps:wsp` textboxes render
+text, fills and `<a:ln>` strokes, with picture `embed_id` taking precedence
+over `pic:spPr`. The shared PDF image decoder supports TIFF rasters (RGB, RGBA,
+grayscale, CMYK and 1-bit, including LZW and Deflate compression).
+
+## Framed paragraphs, cached TOC fields and raster contact sheets
+
+Body paragraphs carrying a non-drop-cap `w:framePr` element lay out to their
+declared frame width when present and position out of the vertical text flow
+through the shared horizontal and vertical anchor resolver (`hAnchor`,
+`vAnchor`, `xAlign`, `yAlign`, `x`, `y`, `w`, `h` and `hRule`). Consecutive
+body paragraphs sharing identical `w:framePr` properties group into a single
+frame box, and non-`none` wrap modes publish keep-out rectangles to surrounding
+page text.
+
+Word TOC paragraph style detection walks `w:basedOn` chains so custom styles
+derived from `TOC1` through `TOC9` receive the same Hyperlink character-style
+suppression for internal hyperlink entries and `TOC` or internal `HYPERLINK \l`
+field results. When a cached TOC entry holds a non-empty stored display for a
+`PAGEREF` field inside a generated TOC span, a TOC internal hyperlink or a
+`_Toc`-anchored TOC paragraph, layout preserves that cached page number during
+PDF and raster rendering unless an explicit field update replaces it. An
+explicit TOC rebuild lays out its newly generated page references with blank
+caches. It writes each resolved page into the same entry that requested it.
+When section geometry exceeds the layout limits, rebuild returns the layout
+error and preserves the original document. TOC insertion computes its tab
+stop without pagination and uses the default 9360 twips on width overflow.
+
+`Document::render_thumbnail_grid`, `render_thumbnail_grid_with_options` and
+`render_thumbnail_grid_from_layout` composite laid-out document pages into
+deterministic PNG contact-sheet grids with configurable `cols` by `rows`
+tiling, subtle borders and bundled-font `Page N` labels underneath each tile.
+
+## Word pagination and bounded page-range rendering
+
+When a caller requests an explicit bounded page range (through
+`rdocx-layout` `Engine::layout_up_to`, `Document::render_pages`,
+`rdocx render --page` / `--pages`, `rdocx thumbnail --pages`, or Python
+`Document.render_pages` / `render_thumbnail_grid`), `rdocx-layout` computes
+`max_pages` from the highest requested page and runs lazy block preparation
+with early-stop pagination whenever the document is eligible.
+
+The conservative eligibility precheck inspects every rendered story (body,
+headers, footers, footnotes, endnotes, and anchored or inline shape textboxes,
+including nested fields) and falls back automatically to full-document layout
+when any of the following is present:
+
+- Forward-dependent fields: `NUMPAGES`, `SECTIONPAGES`, `PAGEREF`, `TOC`,
+  `INDEX`, `TOA`, `BIBLIOGRAPHY`, `STYLEREF`, or `REF` with `\n`, `\r`, `\w`
+  or `\p` switches. Plain `PAGE` and `SECTION` fields remain eligible.
+- Normal endnotes, page-restarted notes (`eachPage`), wrapping drawings or
+  floating tables, or list numbering inside headers, footers or footnotes.
+
+When eligible, the paginator prepares only the sections and body blocks needed
+through page `max_pages` (preserving exact one-neighbor border-group collapse,
+`w:contextualSpacing`, `keep_next` lookahead chains and `w:framePr` runs) and
+stops immediately once page `max_pages` is finalized. Pages `1..=max_pages`
+match full-document layout and raster pixels byte-for-byte. Truncated prefix
+layouts never populate the full-document cache on `Document`. Requests whose
+`max_pages` exceeds the document's true page count naturally reach document end
+without truncating and preserve existing out-of-range error reporting. Full
+layout (`max_pages: None`) executes unchanged.

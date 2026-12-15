@@ -847,7 +847,11 @@ A constructed connector is free-standing and uses `line`, `bentConnector3`,
 or `curvedConnector3` for `Straight`, `Elbow`, or `Curve`. Its transform offset
 is the componentwise minimum endpoint, its extents are the absolute endpoint
 spans, and its horizontal and vertical flips retain endpoint direction. A
-horizontal or vertical connector may have one zero extent. A span that cannot
+horizontal or vertical connector may have one zero extent. Ordinary shapes
+(`p:sp`) accept the same one-zero-side degenerate-line extent rule during slide
+resolution and bounded-shape checks so horizontal and vertical accent lines draw
+their `a:ln` outline, while both-zero and negative extents and degenerate
+pictures, graphic frames or charts remain unbounded. A span that cannot
 fit in the signed EMU representation returns a contextual error. The connector
 carries the `p:style` python-pptx writes after its `p:spPr`: `a:lnRef idx="2"`,
 `a:fillRef idx="0"`, and `a:effectRef idx="1"` in `accent1`, and
@@ -1473,9 +1477,16 @@ pub enum ValidationIssue {
 Collaboration and navigation validation also rejects duplicate ids, unknown
 authors, shared comment parts, mismatched slide comment references, external
 or wrong-type relationships, duplicate section ids, duplicate section slide
-ids, and section membership that names no presentation slide. Facade mutations
-stage serialization and reopen, so rejection leaves the live package and typed
-model unchanged.
+ids, and section membership that names no presentation slide. Package and chart
+validation also rejects OPC `Relationship/@TargetMode` values outside
+`"Internal"`, `"External"` or omitted, and rejects ChartML plot `<c:axId>`
+references whose axis id is not declared by an axis in the same `<c:plotArea>`.
+Facade mutations stage serialization and reopen, so rejection leaves the live
+package and typed model unchanged. Text authoring on shapes, text frames, table
+cells, speaker notes, paragraphs and runs refuses XML 1.0 illegal control
+characters without mutating presentation state, while text-frame and paragraph
+setters continue to split `U+000B` soft line breaks into `<a:br/>` and run
+writes refuse `U+000B` as well.
 
 Media mutation validates slide and shape identity, poster bytes, safe filename
 and MIME grammar, known container signatures, relationship kind and target

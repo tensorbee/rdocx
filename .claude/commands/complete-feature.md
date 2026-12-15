@@ -21,7 +21,9 @@ mode" below.
      smells**.
    - Actual `/verify --scoped F-XXX` local evidence and clean microscope apply
      to the final feature source. Consume these observations, do not rerun them.
-     Named final sprint checks remain due at the integrated gate.
+     Named final sprint checks remain due at the integrated gate. A handoff
+     records the selected regression cases and their outcomes. The full
+     `rdocx` regression suite stays in the final workspace gate.
 
    If any fails, say which and stop. Before normal completion steps4 onward,
    require actual final checks to have passed, except the narrow approved local

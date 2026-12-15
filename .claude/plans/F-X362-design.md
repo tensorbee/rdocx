@@ -1,6 +1,6 @@
 # F-X362, Borrow qualified template inventory Source ranges
 
-**Status**: approved
+**Status**: completed
 **Sprint**: S96.2
 **Size**: M
 **Depends on**: F-X331, F-X363, F-X393, F-X405
@@ -2213,3 +2213,9 @@ The seventh prefix capture is acquired through the actual operation's body_captu
 ### Actual initial operation and account construction
 
 The Native operation constructor is the one already selected by approved F405, using its actual TemplateBodyInput and with_template_word_inputs_with_body_work contract at the existing operation-creation frontier. It carries the genuine already-owned current forest account, not a second for_document root created by this optimization. F362 reuses that actual owner through body_capture_work and never chooses account presence from a map, Source pointer, model equality or successful identity check. Old external operation constructors retain their own actual F405 constructor/domain policy. Asking a new terminal through such a genuinely constructed operation cannot supply a forged MODEL entitlement, missing source context or larger capacity. Its actual provider checks and errors still govern. This adds no F362 public constructor or cross-crate account accessor beyond the approved provider interface.
+
+### Q1673 reconciliation with integrated F-X405 at 39c634d16
+
+In the integrated provider, a paragraph can carry its complete original namespace frame. The ordinary writer needs that frame from opening qualification through content emission. For this provider the populated middle element of the private paragraph opening tuple contains the closing prefix, the emitted local declarations and an `Option<EmittedBindingSnapshot>` holding that complete frame. An empty element still has no middle element. The third element remains the provider's actual optional decoded original declaration vector. The explicit opening context supplies the original and emitted contexts independently.
+
+The ordinary writer installs the captured frame for the same content-writing interval as the integrated provider. The discovery terminal uses the captured frame directly with its explicit destination. Neither caller reparses the paragraph to reconstruct the frame. Verify absent, present-empty and populated original layers, a distinct emitted destination, Source and context-free Publication, plus the existing ordinary and scalar-terminal controls. This private representation changes no public method, source authority, result, work account or acceptance criterion.

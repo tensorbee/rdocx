@@ -23957,3 +23957,504 @@ F-X294 Final24 at `e80b62e7d` (`/private/tmp/s961-final-e80b62e7d/timing/f294/RU
 Formal sprint review of the final tree: pass 2 runs against this final-gate evidence tree and is recorded in `.claude/reviews/S96.1-sprint-review-pass-2.md` and in the run state under `run-sprint` section 8.
 
 Per-feature effort is unrecorded. No release tag, registry upload or publication is part of this sprint acceptance.
+
+## Sprint S96.2
+
+### F-X355, Give retained-content publication the final modeled-owner namespace scope
+
+**Sprint.** S96.2
+**Completed.** 2026-12-12
+**Size.** M, estimated 2 to 3 days by the tracker scale, actual developer effort not recorded.
+
+**What was built.** Retained-content publication in `crates/rdocx/src/document.rs` now captures and replays the final modeled-owner namespace scope across ordinary body blocks, paragraphs, runs, bookmarks, properties and footnotes, preserving original namespace fragments on modeled writes while keeping scoped declarations out of unrelated positions. Commits `96040737c` and `0f9688e3a`, with root README paragraph-handle scoping in `2aeecadd6` and full-gate namespace replay reconciliation in `dfb370ca9`.
+
+**Non-obvious choices.** Binding namespace roots and inventory identity to the same contextual read avoids stale declarations without adding speculative XML re-parsing on unchanged blocks.
+
+**Deviations from the design plan.** Full-gate integration (`dfb370ca9`) isolated observed Phase-1 and Phase-2 ordinary blocks with `declares_namespace` from unobserved `scans.serialized` and `main_part_blocks`, and restored the unconditional original-fragment closure in `story_paragraph_snapshot_from_source` after `b8f3037ea` introduced a shadowed `scope` guard.
+
+### F-X362, Borrow qualified template inventory Source ranges without duplicate materialization
+
+**Sprint.** S96.2
+**Completed.** 2026-12-12
+**Size.** M, estimated 2 to 3 days by the tracker scale, actual developer effort not recorded.
+
+**What was built.** Template inventory reads in `crates/rdocx` now borrow qualified Source ranges directly without duplicate XML materialization and preserve the integrated paragraph frame through publication. Commits `587844028` and `96012ddde`.
+
+**Non-obvious choices.** Borrowing stays strictly on qualified read-only Source ranges so mutable and unsupported paths fall back cleanly to materialization.
+
+**Deviations from the design plan.** None.
+
+### F-X405, Preserve current Body ownership through empty nested template results
+
+**Sprint.** S96.2
+**Completed.** 2026-12-12
+**Size.** M, estimated 2 to 3 days by the tracker scale, actual developer effort not recorded.
+
+**What was built.** Template rendering now preserves current Body ownership, inherited namespace bindings and glossary body replacements when nested template results are empty, and revision listing qualifies against retained namespace bindings. Commits `fbb9e039c`, `39c634d16`, `651d1aefc`, `8ff3144ed` and `045febf32`.
+
+**Non-obvious choices.** Empty nested outcomes retire only the nested range payload while leaving the enclosing Body owner and inherited bindings intact.
+
+**Deviations from the design plan.** None.
+
+### F-X353, Align template copy field credits with XML spans and quoted switches
+
+**Sprint.** S96.2
+**Completed.** 2026-12-13
+**Size.** M, estimated 2 to 3 days by the tracker scale, actual developer effort not recorded.
+
+**What was built.** Template copy field credits now match exact copied XML spans and quoted switches across structural copy and temporary read paths, reconciling structural earning and installed note custody. Commits `e0a165557`, `480d0b95e`, `efee547a9` and `93d09425f`.
+
+**Non-obvious choices.** Keeping byte proof anchored to structural copy ranges avoids inflating credits for quoted switch text or uncopied template siblings.
+
+**Deviations from the design plan.** None.
+
+### F-X333, Credit template range header copies in the scoped Field work ledger
+
+**Sprint.** S96.2
+**Completed.** 2026-12-14
+**Size.** S, estimated 1 day by the tracker scale, actual developer effort not recorded.
+
+**What was built.** Related header and footer template range copies now register and retain Field proof in the scoped Field work ledger with producer factory pre-registration. Commits `c0acbfb53` and `3174bab4b`.
+
+**Non-obvious choices.** Pre-registering the related factory keeps repeated copy lookups bounded without duplicating header ownership.
+
+**Deviations from the design plan.** Full-gate reconciliation (`dfb370ca9`) aligned two legacy `template.rs` factory-reuse test assertions to the approved pre-registration cache behavior.
+
+### F-X336, Render a scalar beside a field in a header or footer template range
+
+**Sprint.** S96.2
+**Completed.** 2026-12-14
+**Size.** S, estimated 1 day by the tracker scale, actual developer effort not recorded.
+
+**What was built.** Header and footer template ranges now render scalar placeholders alongside Word fields while retaining Field proof across local related copies. Commits `42d63a0ae` and `08451b60c`.
+
+**Non-obvious choices.** Reusing the F-X333 related-part Field proof avoids a second field scanner for header and footer runs.
+
+**Deviations from the design plan.** None.
+
+### F-X338, Expand template ranges owned by a text box
+
+**Sprint.** S96.2
+**Completed.** 2026-12-12
+**Size.** S, estimated 1 day by the tracker scale, actual developer effort not recorded.
+
+**What was built.** Template range expansion now operates on ranges owned by DrawingML and VML text boxes while preserving physical namespace scope on replay. Commits `5236552d1` and `95cfeed85`.
+
+**Non-obvious choices.** Replaying text-box ranges within their physical namespace scope keeps sibling drawing attributes verbatim.
+
+**Deviations from the design plan.** None.
+
+### F-X339, Evaluate loop variables inside notes and comments of a template range
+
+**Sprint.** S96.2
+**Completed.** 2026-12-14
+**Size.** S, estimated 1 day by the tracker scale, actual developer effort not recorded.
+
+**What was built.** Template loop rendering now binds copied footnotes, endnotes and comments to their physical lexical routes so loop variables evaluate per iteration inside copied notes and comments. Commits `b2d75f5c8` and `077985082`.
+
+**Non-obvious choices.** Binding copied notes by physical lexical route keeps iteration-specific substitutions isolated from original note text.
+
+**Deviations from the design plan.** Full-gate reconciliation (`dfb370ca9`) updated `replay_related_owner_outputs_survive_reopen` in `crates/rdocx/src/template.rs` to match the approved F-X339 iteration output contract (`["Note", "Note ITER1", "Note ITER2"]`).
+
+### F-X352, Render nested template ranges whose inner array is empty
+
+**Sprint.** S96.2
+**Completed.** 2026-12-14
+**Size.** S, estimated 1 day by the tracker scale, actual developer effort not recorded.
+
+**What was built.** Nested template ranges with an empty inner array now render cleanly while preserving copied companion scope and outer iteration state. Commit `5cbaee32f`.
+
+**Non-obvious choices.** Composing empty inner expansion on top of F-X405 Body ownership and F-X339 companion binding avoids special-case empty-array stripping.
+
+**Deviations from the design plan.** None.
+
+### F-X346, Expand template ranges that hold legacy form fields
+
+**Sprint.** S96.2
+**Completed.** 2026-12-13
+**Size.** S, estimated 1 day by the tracker scale, actual developer effort not recorded.
+
+**What was built.** Template range expansion now handles legacy `fldChar` and `ffData` form fields, isolating legacy begin geometry from Body ownership and preserving independent form naming and scalar replay across copied iterations. Commits `69cff0f51` and `46c36ca97`.
+
+**Non-obvious choices.** Keeping legacy form-field capture scoped to qualified begin geometry prevents corrupting unrelated complex fields in the same body.
+
+**Deviations from the design plan.** None.
+
+### F-X350, Render templates that hold argument-free complex and simple fields
+
+**Sprint.** S96.2
+**Completed.** 2026-12-14
+**Size.** S, estimated 1 day by the tracker scale, actual developer effort not recorded.
+
+**What was built.** Templates containing argument-free complex and simple Word fields such as `PAGE` and `NUMPAGES` now preserve bare fields through scoped template copies without losing field proof or mis-evaluating switches. Commit `f3af2598f`.
+
+**Non-obvious choices.** Reusing the F-X336 and F-X346 field-proof pipeline keeps bare field handling uniform across body, header and footer ranges.
+
+**Deviations from the design plan.** None.
+
+### F-X358, Place ruby under its actual run owner and retain its imported base text
+
+**Sprint.** S96.2
+**Completed.** 2026-12-11
+**Size.** L, estimated 4 to 5 days by the tracker scale, actual developer effort not recorded.
+
+**What was built.** Ruby annotations (`w:ruby`) are now modeled directly under their owning `CT_R` run with required `rubyPr` completion and verbatim imported base-text preservation across round-trips, layout and rendering. Commit `256b32e19`.
+
+**Non-obvious choices.** Modeling ruby under its actual run owner instead of a detached paragraph sidecar preserves mixed-run formatting and OOXML `xsd:sequence` order.
+
+**Deviations from the design plan.** None.
+
+### F-X345, Write ruby text in Markdown conversion
+
+**Sprint.** S96.2
+**Completed.** 2026-12-12
+**Size.** S, estimated 1 day by the tracker scale, actual developer effort not recorded.
+
+**What was built.** Markdown export in `rdocx` now writes ruby base text and ruby annotation text directly from the run-owned ruby model introduced by F-X358. Commit `e4f613b2a`.
+
+**Non-obvious choices.** Exporting base and annotation text from the run-owned model avoids duplicating XML extraction in the Markdown writer.
+
+**Deviations from the design plan.** None.
+
+### F-X374, Preserve companion ownership in Native document insertion
+
+**Sprint.** S96.2
+**Completed.** 2026-12-12
+**Size.** L, estimated 4 to 5 days by the tracker scale, actual developer effort not recorded.
+
+**What was built.** Native document insertion now preserves companion part ownership, staged slot sharing and retained comment bindings without leaking or dropping companion relationships across edits. Commits `ed2dba36c` and `21d534c99`.
+
+**Non-obvious choices.** Sharing staged slots across companion owners prevents duplicate part allocation while maintaining atomic rollback on refusal.
+
+**Deviations from the design plan.** None.
+
+### F-X387, Track supported run formatting changes within protected owners
+
+**Sprint.** S96.2
+**Completed.** 2026-12-11
+**Size.** L, estimated 4 to 5 days by the tracker scale, actual developer effort not recorded.
+
+**What was built.** Word comparison now tracks supported run formatting (`w:rPrChange`) inside protected owners including content controls, fields and text boxes while keeping wrapper XML valid. Commits `790c439bf` and `afa88448c`.
+
+**Non-obvious choices.** Scoping run-property diff emission to supported inner runs preserves protected wrapper schemas instead of rewriting whole controls as delete-plus-insert pairs.
+
+**Deviations from the design plan.** None.
+
+### F-X384, Preserve equivalent split text within controls fields and text boxes
+
+**Sprint.** S96.2
+**Completed.** 2026-12-12
+**Size.** L, estimated 4 to 5 days by the tracker scale, actual developer effort not recorded.
+
+**What was built.** Word comparison now preserves equivalent split text runs, formatting and source identity inside content controls, fields and text boxes without emitting spurious diffs when run boundaries split identical text. Commits `2e3cb4a3a`, `518491945` and `0af6dc781`.
+
+**Non-obvious choices.** Reconciling equivalent split runs in place keeps original source run identity and formatting intact across protected wrappers.
+
+**Deviations from the design plan.** None.
+
+### F-X322, Close the Word body baseline residuals at 11 and 24 pt
+
+**Sprint.** S96.2
+**Completed.** 2026-12-14
+**Size.** M, estimated 2 to 3 days by the tracker scale, actual developer effort not recorded.
+
+**What was built.** Word body baseline layout in `oxml-layout` and `rdocx-pdf` now preserves body baselines for matching own-face metrics and preserves pitch for unrealizable signed font extents, closing the 11 pt and 24 pt Word baseline residuals against the installed Word capture. Commits `1686d7556`, `975fed0f1` and `518321d12`.
+
+**Non-obvious choices.** Qualifying R6 against installed Word captures while keeping deterministic bundled-font metrics isolated avoided breaking any pinned hash baselines.
+
+**Deviations from the design plan.** None.
+
+### F-X377, Qualify read-only process snapshots without setuid ownership assumptions
+
+**Sprint.** S96.2
+**Completed.** 2026-12-11
+**Size.** S, estimated 1 day by the tracker scale, actual developer effort not recorded.
+
+**What was built.** Process snapshot qualification on macOS now uses a read-only Darwin snapshot protocol and tests without setuid ownership assumptions, resolving sandboxed process inspection portability. Commit `764b8c9af`.
+
+**Non-obvious choices.** Using read-only process metadata avoids privileged tooling while preserving accurate RSS and process-tree attribution for memory qualification.
+
+**Deviations from the design plan.** None.
+
+### F-X394, Bound saved-body edit work across qualified unchanged blocks
+
+**Sprint.** S96.2
+**Completed.** 2026-12-14
+**Size.** XL, unestimated by the tracker scale, actual developer effort not recorded.
+
+**What was built.** Certified warm direct-body edit paths in `rdocx` and in-place owner and index publishers in `rdocx-py` now bound saved-body edit work across unchanged blocks for `Run.text`, `Paragraph.replace_xml`, `Table.add_row`, `Document.remove_content` and `Document.add_footnote`. Commits `bc2073233` and `b8f3037ea`, with full-gate namespace-isolation and receipt reconciliation in `dfb370ca9`.
+
+**Non-obvious choices.** Unchanged blocks stay serialized in place via bounded span splicing while fallback guards preserve full serialization whenever unsupported mutations or cross-block dependencies occur.
+
+**Deviations from the design plan.** Approved latency gates remained fixed without relaxation: 28 of 28 latency rows passed on the authenticated release wheel (Creative 10 of 10 sub-1.4 ms, Taylor 10 of 10 under 2.4 ms, Synthetic 8 of 8), 44 of 44 preservation checks matched byte-for-byte, and independent Microscope Pass 7 closed with 0 defects, 0 smells and 0 nitpicks. Full-gate integration (`dfb370ca9`) updated five legacy read-receipt and detach tests (`fx297_*`, `fx298_*`, `direct_paragraph_location_reuses_current_main_writer`) to reflect the reduced `compare_saved_output` and reused `settings`/`web_settings` counts.
+
+### F-X286, Qualify and reduce memory footprint and retained history
+
+**Sprint.** S96.2
+**Completed.** 2026-12-15
+**Size.** L, estimated 4 to 5 days by the tracker scale, actual developer effort not recorded.
+
+**What was built.** Completed final-source memory footprint, RSS attribution and bounded retained-history qualification against structural commit `b8f3037ea` using a disposable 17-file private overlay while keeping ordinary shipping builds free of diagnostic policy storage or exports. Verified 13-owner patch equivalence plus 4 adverse controls, byte-identical 20000x6 admission and reopen across 7 modes, identical outcomes across 6 fallback disclosures and N/4N history (no-Weak and Weak-instrumented lanes, final owner count 8), 18-child shared public calibration (within 0.08 MiB Native and 0.86 MiB Python warm edits), and all 30 Native plus 32 installed Python private lifecycle omission rosters with forced-ZIP and saved-ZIP route controls. Commit `0548bc309`.
+
+**Non-obvious choices.** Running the private overlay out-of-tree against the final structural SHA keeps shipping binaries lean and eliminates diagnostic drift from production code.
+
+**Deviations from the design plan.** Independent Microscope Pass 3 closed with 0 defects, 0 smells and 0 nitpicks. Ordinary shipping source remained unmodified and the 26 carried S96.1 memory/RSS rider checks are accounted for on final source.
+
+### F-X411, Render zero-height and zero-width shapes as degenerate lines in PowerPoint
+
+**Sprint.** S96.2
+**Completed.** 2026-12-11
+**Size.** S, estimated 1 day by the tracker scale, actual developer effort not recorded.
+
+**What was built.** PowerPoint rendering in `rpptx` and `oxml-drawing` now renders zero-height and zero-width `p:sp` shapes with custom geometry as degenerate stroked lines rather than skipping them (PR #458). Commit `4dd98163f`.
+
+**Non-obvious choices.** Guarding degenerate-extent handling to stroked line geometries prevents empty invisible placeholders from acquiring unintended fill bounds.
+
+**Deviations from the design plan.** None.
+
+### F-X412, Support EMF clipping paths and regions in the oxml-pdf EMF player
+
+**Sprint.** S96.2
+**Completed.** 2026-12-11
+**Size.** M, estimated 2 to 3 days by the tracker scale, actual developer effort not recorded.
+
+**What was built.** The `oxml-pdf` EMF player now supports EMF clipping paths and region records (`EMR_INTERSECTCLIPRECT`, `EMR_EXCLUDECLIPRECT`, `EMR_SELECTCLIPPATH`, `EMR_EXTSELECTCLIPRGN` and state restore) for faithful vector clipping in rendered PDFs (PR #459). Commit `658d75e07`.
+
+**Non-obvious choices.** Tracking clip state on the EMF DC stack keeps nested `SaveDC` and `RestoreDC` graphics-state frames balanced in PDF content streams.
+
+**Deviations from the design plan.** None.
+
+### F-X413a, Reproduce neurotic_docx_bench 2026-12 baseline and fix all 11 conversion failures
+
+**Sprint.** S96.2
+**Completed.** 2026-12-11
+**Size.** M, estimated 2 to 3 days by the tracker scale, actual developer effort not recorded.
+
+**What was built.** Reproduced the `neurotic_docx_bench` 2026-12 baseline (Issue #456) and closed all 11 conversion failures by adding Strict OOXML read support, `<Default>` main document content-type resolution and self-closing tracked-revision handling. Commits `d95774b83` and `3ca345d5b`.
+
+**Non-obvious choices.** Normalizing Strict OOXML namespaces at the read boundary avoids duplicating XML element matchers across `rdocx-oxml`.
+
+**Deviations from the design plan.** None.
+
+### F-X413b, Close all 15 penalized hostile-input cells on neurotic_docx_bench bombs_2612
+
+**Sprint.** S96.2
+**Completed.** 2026-12-11
+**Size.** L, estimated 4 to 5 days by the tracker scale, actual developer effort not recorded.
+
+**What was built.** Closed all 15 penalized hostile-input cells on `bombs_2612` by hardening ZIP overlapping-entry rejection, hostile page-geometry clamping and CLI XML admission limits across `oxml-opc`, `rdocx` and `rdocx-cli`. Commits `120e93b34` and `d2bd2d59a`.
+
+**Non-obvious choices.** Enforcing ZIP overlap and XML expansion guards before full part materialization stops bomb payloads with bounded memory and deterministic errors.
+
+**Deviations from the design plan.** None.
+
+### F-X413c, Close clean-document layout, font-metric and pagination gaps on convert_1000
+
+**Sprint.** S96.2
+**Completed.** 2026-12-12
+**Size.** XL, unestimated by the tracker scale, actual developer effort not recorded.
+
+**What was built.** Closed clean-document layout, font-metric, nested table row measurement, opening-spacing and TIFF rendering gaps on `convert_1000`, including case-insensitive `Helvetica` to `Liberation Sans` mapping and list-marker `rPr` vertical pitch alignment. Commits `48936375a`, `0671c1eeb`, `b7cb285b1`, `3bbf2411c`, `2cb6eabd1`, `9dab3588a` and `c3bf25088`.
+
+**Non-obvious choices.** Authorized deterministic-font Word hash and golden PNG baseline updates were recorded in dedicated labelled commit `0671c1eeb` (Q-S962-08) with zero `rpptx`, `docx`, `html` or `md` deltas and zero page-count changes across all 7 Word samples.
+
+**Deviations from the design plan.** Decoupled from pending interactive Word 16.115 GUI `Carlito` capture in `7030bb7a8` while keeping all deterministic-font layout and pagination checks verified.
+
+### F-X413d, Match Word tracked-changes and comment-balloon PDF rendering on convert_1000
+
+**Sprint.** S96.2
+**Completed.** 2026-12-11
+**Size.** L, estimated 4 to 5 days by the tracker scale, actual developer effort not recorded.
+
+**What was built.** Word-to-PDF rendering in `rdocx-pdf` now draws Word-style right-margin comment balloons with connector lines and left-margin tracked-change bars matching Word's review markup layout on `convert_1000`. Commits `d32d82739`, `1c96e5878` and `807a5c09b`.
+
+**Non-obvious choices.** Reserving balloon margin space only when rendered markup is active leaves clean-document page geometry unchanged.
+
+**Deviations from the design plan.** None.
+
+### F-X413e, Qualify rdocx-cli compare, accept and reject on redline_1000 and bombs_2612
+
+**Sprint.** S96.2
+**Completed.** 2026-12-11
+**Size.** L, estimated 4 to 5 days by the tracker scale, actual developer effort not recorded.
+
+**What was built.** Qualified `rdocx-cli compare`, `accept` and `reject` across `redline_1000` and `bombs_2612`, closing hostile-input redline edge cases and verifying deterministic XML round-trip and validation behavior. Commits `3e05d5fed` and `bcf558cdd`.
+
+**Non-obvious choices.** Running the hostile redline corpus through the CLI entrypoint verifies both OPC admission guards and comparison serialization end to end.
+
+**Deviations from the design plan.** None.
+
+### F-X413, Reach top rank on neurotic_docx_bench 2026-12 across conversion, hostile inputs and redlines
+
+**Sprint.** S96.2
+**Completed.** 2026-12-11
+**Size.** M, estimated 2 to 3 days by the tracker scale, actual developer effort not recorded.
+
+**What was built.** Integrated umbrella rollup across `F-X413a` through `F-X413e`, consolidating the `neurotic_docx_bench` 2026-12 conversion, hostile-input, clean-layout, review-markup and redline qualification results. Commits `28c73fc79` and `aeb31c08d`.
+
+**Non-obvious choices.** Splitting F-X413 into five scoped children kept each failure mode testable and independently microscoped before rollup.
+
+**Deviations from the design plan.** None.
+
+### F-X414, Expose chart axis log scaling, crossing position, rounded corners, fonts and legend placement
+
+**Sprint.** S96.2
+**Completed.** 2026-12-11
+**Size.** M, estimated 2 to 3 days by the tracker scale, actual developer effort not recorded.
+
+**What was built.** Extended `oxml-chart`, `rdocx`, `rpptx` and Python bindings to expose typed chart axis logarithmic scaling (`logBase`), crossing position (`crosses` / `crossesAt`), rounded corners, font overrides and legend placement while preserving DrawingML chart `xsd:sequence` order. Commits `eca856de9` and `da9c06bff`.
+
+**Non-obvious choices.** Keeping defaults omitted on unset fields preserves existing chart XML hashes byte-for-byte.
+
+**Deviations from the design plan.** None.
+
+### F-X415, Add typed per-series chart styling, markers and native trendlines
+
+**Sprint.** S96.2
+**Completed.** 2026-12-11
+**Size.** L, estimated 4 to 5 days by the tracker scale, actual developer effort not recorded.
+
+**What was built.** Added typed per-series fill and stroke styling, data-point markers and native OOXML trendlines (`c:trendline`) across `oxml-chart`, Word/PowerPoint chart builders and bindings, building on F-X414. Commit `0fe838d0d`.
+
+**Non-obvious choices.** Modeling trendline types and marker symbols as typed enums enforces valid OOXML schema values at compile time.
+
+**Deviations from the design plan.** None.
+
+### F-X416, Expose rich headers and footers, paragraph bookmarks, field-char runs and left borders on the Word facade
+
+**Sprint.** S96.2
+**Completed.** 2026-12-11
+**Size.** M, estimated 2 to 3 days by the tracker scale, actual developer effort not recorded.
+
+**What was built.** Exposed rich header and footer helpers, paragraph bookmarks, field-char run builders, left paragraph borders and document theming helpers on the `rdocx` Rust and Python facade (Issue #457). Commit `36247a36f`.
+
+**Non-obvious choices.** Delegating facade helpers to existing `rdocx-oxml` builders avoids duplicating XML construction logic across Rust and Python.
+
+**Deviations from the design plan.** None.
+
+### F-X417, Reach 100 percent validator detection with zero valid-control false alarms across rdocx and rpptx
+
+**Sprint.** S96.2
+**Completed.** 2026-12-11
+**Size.** M, estimated 2 to 3 days by the tracker scale, actual developer effort not recorded.
+
+**What was built.** Closed remaining validator detection gaps across `rdocx` and `rpptx` and added XML 1.0 illegal control-character authoring refusal in `rpptx`, achieving 100 percent corpus defect detection with zero false alarms on valid controls. Commits `f64c8b9de` and `0212353ad`, with LibreOffice 3D chart `<c:axId val="0"/>` sentinel allowance in `dfb370ca9`.
+
+**Non-obvious choices.** Accepting the LibreOffice 3D chart sentinel `<c:axId val="0"/>` only when `plot_name.ends_with("3DChart")` and at least two declared axes exist preserves strict axis-ID checking on all 2D and malformed charts while keeping the pinned corpus decks green.
+
+**Deviations from the design plan.** Full-gate integration (`dfb370ca9`) added the narrow 3D-chart sentinel exception after full workspace verification caught a false alarm on a pinned LibreOffice 3D chart deck.
+
+### F-X418, Close remaining chart, frame, TOC render and Word thumbnail grid gaps
+
+**Sprint.** S96.2
+**Completed.** 2026-12-12
+**Size.** L, estimated 4 to 5 days by the tracker scale, actual developer effort not recorded.
+
+**What was built.** Closed `pptxgenjs` third `c:axId` rendering, combo bar-plus-line chart rendering, `w:framePr` text-frame positioning, cached and live TOC page-reference rendering with atomic rebuild refusal on invalid geometry, and Word contact-sheet thumbnail grid output. Commits `765117a8c`, `812f0ce25`, `0e248eb85`, `f6716cfb7`, `de390ba38` and `29d39a7b3`, with missing `#[cfg(feature = "render")]` test gates repaired in `dfb370ca9`.
+
+**Non-obvious choices.** Testing cached and live TOC pages on the same saved document verifies both zero-rebuild fidelity and explicit TOC refresh without conflating the two modes.
+
+**Deviations from the design plan.** Full-gate integration (`dfb370ca9`) added `#[cfg(feature = "render")]` gates on the two `rpptx` render integration tests so `rpptx --no-default-features --features default-template` compiles cleanly.
+
+### F-X419, Accelerate Word and PowerPoint creation, Python editing, read and accept hot paths
+
+**Sprint.** S96.2
+**Completed.** 2026-12-12
+**Size.** L, estimated 4 to 5 days by the tracker scale, actual developer effort not recorded.
+
+**What was built.** Accelerated Word and PowerPoint creation, Python text and comment editing, read and revision-accept hot paths while verifying deferred text and comment edits remain immediately visible through public reads. Commits `103d9166e`, `56da95798` and `908b4d9cd`.
+
+**Non-obvious choices.** Pairing deferred Python-side batching with read-through visibility keeps public getters strictly consistent without sacrificing hot-path throughput.
+
+**Deviations from the design plan.** None.
+
+### F-X420, Early-stop prefix pagination for bounded page-range Word rendering
+
+**Sprint.** S96.2
+**Completed.** 2026-12-12
+**Size.** M, estimated 2 to 3 days by the tracker scale, actual developer effort not recorded.
+
+**What was built.** Added early-stop prefix pagination in `oxml-layout` and `rdocx-pdf` so bounded `--pages` Word renders stop laying out once the requested upper page bound is satisfied and no total-page field (`NUMPAGES`) requires full-document pagination. Commits `525ae8df0` and `4d918ea99`.
+
+**Non-obvious choices.** Falling back to full pagination whenever total-page fields are present guarantees exact page-count rendering while accelerating bounded prefix previews.
+
+**Deviations from the design plan.** None.
+
+### F-X421, Support Word comparison across renumbered heading bookmarks and shifted footnote IDs
+
+**Sprint.** S96.2
+**Completed.** 2026-12-11
+**Size.** M, estimated 2 to 3 days by the tracker scale, actual developer effort not recorded.
+
+**What was built.** Word comparison now reconciles renumbered heading bookmarks and shifted footnote IDs across documents so logically unchanged headings and footnotes do not emit false diffs (Issues #430 and #453). Commits `ebf0e0457` and `d0bf6e3e8`.
+
+**Non-obvious choices.** Normalizing synthetic bookmark names and matching footnotes by content/order rather than raw numeric ID avoids spurious redlines on re-saved Word documents.
+
+**Deviations from the design plan.** None.
+
+### F-X321, Move the stable family to 0.18.0 and the incubating family to 0.16.0
+
+**Sprint.** S96.2
+**Completed.** 2026-12-15
+**Size.** S, estimated 1 day by the tracker scale, actual developer effort not recorded.
+
+**What was built.** Moved the exact 7-package stable Word family, `rdocx-py`, `rdocx-wasm` and inherited support carriers to `0.18.0`, and the exact 15-package incubating shared OOXML and PowerPoint family plus `rpptx-py` to `0.16.0`, keeping `rpptx-wasm` at `0.12.1` and `CHANGELOG.md` unchanged. Updated `Cargo.lock`, K10 Rust manifest tests, K14 workflow policy assertions, `CLAUDE.md`, HLD 10, HLD 15 and the 22 crates.io README archive measurement rows. Commit `c8f74b3d2`, with `AppVersion` `00.0017` to `00.0018` hash pin reconciliation in `dfb370ca9` and final post-repair README archive measurement refresh in `2eaae734e`.
+
+**Non-obvious choices.** Landing F-X321 last ensured the minor bump, README version carriers and 22-crate dry-run archives cover the final integrated S96.1 plus S96.2 public surface, with `oxml-layout 0.16.0` at `9,724,520` bytes (`761,240` bytes below the 10 MiB crates.io limit).
+
+**Deviations from the design plan.** Full-gate integration (`dfb370ca9`) updated 339 `AppVersion` `00.0018` whole-package and `/docProps/app.xml` hash pins in `rdocx` unit, integration and regression tests after verifying zero non-`app.xml` deltas, and `2eaae734e` refreshed the `rdocx` (`6,130,340` compressed / `66,361,335` member / 37 members) and `rpptx` (`833,456` compressed / `4,437,159` member / 16 members) archive tuples.
+
+## S96.2 final integrated acceptance
+
+Sprint S96.2 completed all 37 planned stories on `sprint/s96.2` (21 stories carried from S96.1, 11 December 2026 GitHub intake stories `F-X411` through `F-X416` including the five `F-X413a` to `F-X413e` children, and 5 competitive benchmark stories `F-X417` through `F-X421`), closing with 0 carries.
+
+Locked final verified product source SHA: `2eaae734e622` (`S96.2, re-record README archive measurements`, immediately following `dfb370ca9` full-gate repairs and `c8f74b3d2` F-X321 family version bump).
+
+Full local verification (`/verify --full`, Steps 1 through 11) passed at `2eaae734e622` and is recorded in `.claude/scratch/S96.2-run.json`:
+- Step 1: `cargo fmt --all --check` passed.
+- Step 2: Strict Clippy (`--workspace --all-targets --all-features`, `rpptx --no-default-features`, `rpptx --no-default-features --features default-template --test integration`, `rpptx-cli`) passed with `-D warnings`.
+- Step 4: Full workspace tests across all 24 non-PyO3 crates passed (all 23 full-gate test regressions resolved in `dfb370ca9` and re-verified green alongside the 21 previously passing crates).
+- Step 5: `python3 scripts/hash_harness.py --check` matched 49 of 49 entries (including the Q-S962-08 F-X413c Word deterministic-font baseline recorded in `0671c1eeb`, with zero `rpptx`, `docx`, `html` or `md` deltas).
+- Step 6: `python3 scripts/prose_check.py` (0 violations), `python3 scripts/sync_agent_skills.py --check` (26 skills in sync) and `python3 -m unittest scripts.test_sprint_workflow` (260 passed, 2 skipped) all passed.
+- Step 7: `cargo test -p oxml-layout --no-default-features` (171 passed, 0 failed, 1 ignored plus 7 doctests) and `cargo test -p rpptx --no-default-features --features default-template --test integration` (331 passed, 0 failed, 16 ignored) passed.
+- Step 8: `cargo check --target wasm32-unknown-unknown -p rdocx-wasm -p rpptx-wasm` passed.
+- Step 9: `RUSTDOCFLAGS="-D warnings" cargo doc --workspace --no-deps` (25 of 25 crates, with `#![recursion_limit = "256"]` in `crates/rdocx-py/src/lib.rs`) and `python3 scripts/readme_doctests.py` (27 distinct READMEs, 22 publishable inventories/archives, 21 Rust doctests) passed.
+- Step 10: Local patched `cargo publish --workspace --dry-run` on clean tree `2eaae734e` without `--allow-dirty` packaged, compiled and verified all 22 publishable crates under the `10,485,760`-byte limit, and `validate_release_package_inventory` passed for both `v0.18.0` and `rpptx-v0.16.0`.
+- Step 11: `cargo deny check` passed (`advisories ok, bans ok, licenses ok, sources ok`).
+
+Outstanding hosted obligations and hard boundaries: hosted Linux and Windows CI jobs plus the three-host `--refresh-registry` SemVer compatibility union remain pending push and CI execution after sprint close. Per-feature developer effort is not recorded. No merge to `main`, sprint tag, release tag, registry publication or external communication occurred in this sprint execution.
+
+### S96.2 review pass 1 addendum, crate attributions and Q-S961-INT-4361 disposition
+
+Addressing `.claude/reviews/S96.2-sprint-review-pass-1.md` (`S1` and `S2`):
+
+- **Crate and binding attribution corrections (`S1`)**:
+  - `F-X416` (`36247a36f`): changes landed in `crates/rdocx/` (Rust facade) only, with zero changes in `crates/rdocx-py/`.
+  - `F-X413d` (`1c96e5878`): comment-balloon and change-bar rendering landed in `crates/rdocx-layout/` and `crates/rdocx/` (`crates/rdocx-pdf/` source was untouched in S96.2).
+  - `F-X420` (`4d918ea99`): early-stop prefix pagination landed in `crates/rdocx-layout/`, `crates/rdocx/`, `crates/rdocx-cli/` and `crates/rdocx-py/` (`crates/oxml-layout/` and `crates/rdocx-pdf/` were untouched).
+  - `F-X322` (`975fed0f1`): baseline layout changes landed in `crates/oxml-layout/src/font.rs` and `crates/rdocx/tests/` (`crates/rdocx-pdf/` was untouched).
+  - `F-X411` (`4dd98163f`): zero-extent PowerPoint shape rendering landed in `crates/rpptx-layout/src/context.rs` and `crates/rpptx/src/lib.rs` (`crates/oxml-drawing/` was untouched).
+- **Complete `Q-S961-INT-4361` 163-rider disposition (`S1`, matching `docs/hld/14-development-backlog.md`)**:
+  - 26 carried memory, RSS and resource checks: discharged on final structural commit `b8f3037ea` by `F-X286` (`0548bc309`, Microscope Pass 3 `0/0/0`).
+  - 3 carried-story composition checks (`F-X321`, `F-X355`, `F-X362`): discharged locally across `96040737c`, `587844028`, `c8f74b3d2` and `dfb370ca9` with `/verify --full` passing at `2eaae734e622`.
+  - 36 release-family, SemVer and hosted multi-host checks (17 `F-X321` release/SemVer checks plus 19 hosted CI checks): all local checks (`0.18.0`/`0.16.0` bump, K10/K14 tests, `readme_doctests.py`, `cargo deny check`, 22-crate `cargo publish --workspace --dry-run`) passed at `2eaae734e622`, while hosted Linux/Windows CI runs, the hosted Windows SemVer row and the three-host `--refresh-registry` SemVer union remain pending push after `/close-sprint S96.2`.
+  - 11 unavailable local-tool checks (9 `cmark-gfm` external checks, 1 `wasm-opt` post-opt check, 1 Python 3.9 `mypy` check), 2 missing private test inputs (`X05` `EXPECTED-GRAPHS.json` SHA `e4a429c6`, `X06` `Q3703` `.tmp` files), and 85 unreproduced specialist and historical campaigns (3 native 0.5 pt render comparisons, 5 standalone non-campaign timing rows, 1 `R11.5` doc-test debt, 1 `P12` external oracle row, and 37 Word, 28 schema and 10 donor-matrix story-specific campaigns): explicitly remain unperformed and outside local S96.2 scope without claiming execution (26 + 3 + 36 + 11 + 2 + 85 = 163).
+- **Follow-up backlog filing (`S2`)**: filed `F-X422` in `docs/sprints/BACKLOG.md` (pending, undesigned) citing `.claude/reviews/S96.2-sprint-review-pass-1.md` (`S2`) to consolidate the five duplicated Python chart-option parsers across `crates/rdocx-py/src/document.rs` and `crates/rpptx-py/src/shape.rs` into `oxml-py-support`.
+
+### S96.2 benchmark acceptance disposition
+
+On 2026-12-15 the user approved carrying four benchmark observations to the post-release rerun. They are the overall conversion ITT target above 80 (F-X413 A1 and F-X413d A3), clean-document page-count mismatch total (F-X413c A2), tracked-without-comments score (F-X413d A2) and Word-rendered redline visual score (F-X413e A1). HLD 12 records 1,000 of 1,000 successful conversions with bundled fonts, improved visual scores for the three measured conversion cohorts and separate semantic redline results. The benchmark request asks for both conversion lanes to use `--system-fonts`, with installed document fonts and substitutions recorded, and includes the separate Word-rendered redline evaluation. The badge remains deferred under Q-S962-10. [Issue #456](https://github.com/tensorbee/rdocx/issues/456)
+
+### S96.2 release preparation and hosted corrections
+
+Commits `83db5d7c9`, `6d4050f6a`, `e9187e950` and `5fe12a518` prepare the two family changelog sections, make the pinned LibreOffice font fixture portable, repair scoped Word paragraph XML and publication work, and keep plain section breaks on the direct read path. The Word binding continues to check the complete owner inventory for the retained paragraph-mark case. On the product source committed in `5fe12a518`, 34 scoped Word Python cases, six Native direct paragraph cases, all 49 deterministic hashes and all seven page-one pixel buffers passed. The pixel check used Poppler 26.01.0. Independent microscope passes record the original findings and the reviewed corrections.
+
+The patched hosted publication dry run finished successfully for producer `5fe12a518e04cd5c6fe11e15362ac9aafbc03265`. Readback checked the exact two family inventories, all 22 archive hashes, all 365 member hashes and the source/tree identities. The largest archive is `oxml-layout 0.16.0` at 9,724,515 bytes, below 10 MiB. This was a package and verification run with publication disabled. [Hosted dry run](https://github.com/tensorbee/rdocx/actions/runs/49547986644/job/152554279403)
+
+The hosted and fully configured local Word Python suites each passed 1,702 tests, with 27 skipped and 261 deselected. The local run used the authenticated Poppler 26.01.0 build, prepared F-X195 font inputs, a freshly built CLI and the pinned public #158 input. This superseded the earlier local environment failures. The CLI smoke test checked the accepted and tracked PDF text with `--system-fonts` in both modes. [Hosted Word Python job](https://github.com/tensorbee/rdocx/actions/runs/49547986644/job/152555136931)
+
+Run `49547986644` passed the test jobs but its aggregate gate refused overlapping SemVer attempt intervals. The ordered successor started after the previous attempts reached terminal states. On the same producer, its workspace suite passed 9,787 tests with 92 ignored, the Word Python suite again passed 1,702 with 27 skipped, and the PowerPoint Python, Rust 1.93, fidelity and three native signing jobs all passed. The ordered dry run reproduced all 22 archive and 365 member hashes byte for byte. [Ordered CI](https://github.com/tensorbee/rdocx/actions/runs/49570742630)
+
+The successor's aggregate gate accepted the signed Linux, macOS and Windows union. The successful run triggered the build-only Python rehearsal on producer `5fe12a518`. The reviewed documentation correction to the paragraph reader and the sprint ledger edits leave all 378 SemVer inputs and every member of the verified crate archives byte-identical. [Aggregate CI gate](https://github.com/tensorbee/rdocx/actions/runs/49570742630/job/152721312454) [Build-only wheel rehearsal](https://github.com/tensorbee/rdocx/actions/runs/49595448503)
+
+The independently refreshed SemVer check authenticated seven result rows on each of Linux, macOS and Windows from ordered attempt `49570742630:1`. Its catalog digest is `2a13b70c379959745ed45c701c1098a9dd2e11683f6cc3d91889d1c2b9f227a5`. The wheel rehearsal accepted the exact producer evidence and completed CI before starting its builds. Publication approval is a separate release step. [Wheel rehearsal evidence gate](https://github.com/tensorbee/rdocx/actions/runs/49595448503/job/152724065548)

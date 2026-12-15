@@ -697,6 +697,20 @@ pub fn replace_prepared_occurrences(
         Option<crate::properties::CT_RPr>,
     )],
 ) -> crate::Result<()> {
+    replace_prepared_occurrences_with_namespace(paragraph, occurrences, None)
+}
+
+#[allow(clippy::type_complexity)]
+pub(crate) fn replace_prepared_occurrences_with_namespace(
+    paragraph: &mut CT_P,
+    occurrences: &[(
+        usize,
+        std::ops::Range<usize>,
+        String,
+        Option<crate::properties::CT_RPr>,
+    )],
+    namespace: Option<&mut crate::document::NamespaceParagraphEdit<'_, '_>>,
+) -> crate::Result<()> {
     let borrowed = occurrences
         .iter()
         .map(|(stretch, range, replacement, properties)| {
@@ -708,6 +722,20 @@ pub fn replace_prepared_occurrences(
             )
         })
         .collect::<Vec<_>>();
+    if let Some(namespace) = namespace {
+        let walk = text_runs_in(paragraph, None, None)?;
+        let stretches = text_stretches(paragraph, &walk);
+        let edits = prepared_walk_edits_in(&borrowed, &stretches, Some(namespace.body))?;
+        return replace_prepared_walk(
+            paragraph,
+            (edits, borrowed.len()),
+            None,
+            None,
+            None,
+            walk,
+            Some(namespace),
+        );
+    }
     replace_prepared_occurrences_borrowed(paragraph, &borrowed)
 }
 
@@ -728,6 +756,7 @@ pub(crate) fn replace_prepared_occurrences_borrowed(
 
 pub(crate) struct PreparedTemplateInputs<'a, 'b> {
     pub(crate) datums: &'b std::collections::HashMap<usize, &'a serde_json::Value>,
+    pub(crate) validation_root: Option<&'b [u8]>,
     pub(crate) operands: &'b [(
         Option<&'b std::cell::Cell<bool>>,
         &'b [&'a serde_json::Value],
@@ -752,12 +781,12 @@ pub(crate) fn replace_prepared_occurrences_borrowed_in(
     let edits = prepared_walk_edits(occurrences, &stretches)?;
     replace_prepared_walk(
         paragraph,
-        edits,
-        occurrences.len(),
+        (edits, occurrences.len()),
         extra_maps,
         work,
         inputs,
         walk,
+        None,
     )
 }
 
@@ -777,6 +806,19 @@ fn prepared_walk_edits<'a>(
     )],
     stretches: &[String],
 ) -> crate::Result<Vec<PreparedEdit<'a>>> {
+    prepared_walk_edits_in(occurrences, stretches, None)
+}
+
+fn prepared_walk_edits_in<'a>(
+    occurrences: &[(
+        usize,
+        std::ops::Range<usize>,
+        &'a str,
+        Option<&'a crate::properties::CT_RPr>,
+    )],
+    stretches: &[String],
+    body: Option<&crate::document::ParseCaptureWork<'_>>,
+) -> crate::Result<Vec<PreparedEdit<'a>>> {
     let invalid = || crate::OxmlError::InvalidValue("invalid prepared template occurrence".into());
     let mut offsets = Vec::with_capacity(stretches.len());
     let mut total = 0;
@@ -795,7 +837,7 @@ fn prepared_walk_edits<'a>(
         {
             return Err(invalid());
         }
-        validate_borrowed_prepared_properties(replacement, *properties)?;
+        validate_borrowed_prepared_properties(replacement, *properties, body)?;
         edits.push((
             offsets[*stretch] + range.start..offsets[*stretch] + range.end,
             *replacement,
@@ -812,13 +854,14 @@ fn prepared_walk_edits<'a>(
 
 fn replace_prepared_walk(
     paragraph: &mut CT_P,
-    edits: Vec<PreparedEdit<'_>>,
-    occurrence_count: usize,
+    prepared: (Vec<PreparedEdit<'_>>, usize),
     extra_maps: Option<&mut WordExtraSourceMaps>,
     mut work: Option<&mut WordOperationWork>,
     inputs: Option<PreparedTemplateInputs<'_, '_>>,
     walk: TextWalk,
+    mut namespace: Option<&mut crate::document::NamespaceParagraphEdit<'_, '_>>,
 ) -> crate::Result<()> {
+    let (edits, occurrence_count) = prepared;
     let invalid = || crate::OxmlError::InvalidValue("invalid prepared template occurrence".into());
     crate::document::admit_word_model(crate::document::WordOwner::Paragraph(paragraph))?;
     let mut operand_bytes = Vec::new();
@@ -878,6 +921,9 @@ fn replace_prepared_walk(
     }
     drop(walk);
     let mut candidate = paragraph.clone();
+    let links = namespace
+        .as_mut()
+        .map(|edit| edit.actual_clone(paragraph, &candidate));
     let mut candidate_maps = extra_maps.as_deref().cloned();
     // Original offsets remain valid to the left of edits already applied.
     for (range, replacement, properties, _) in edits.into_iter().rev() {
@@ -934,7 +980,22 @@ fn replace_prepared_walk(
             return Err(invalid());
         }
     }
-    validate_prepared_paragraph_in(&candidate, work)?;
+    {
+        // Validate against the selected fragment's actual namespace frame.
+        // The formatter still closes the final published paragraph separately.
+        let _selected_frame = inputs
+            .and_then(|inputs| inputs.validation_root)
+            .map(|root| crate::text::raw_root_binding_scope(root, true))
+            .transpose()?;
+        validate_prepared_paragraph_in(
+            &candidate,
+            work,
+            namespace.as_deref().map(|edit| edit.body),
+        )?;
+    }
+    if let (Some(edit), Some(links)) = (namespace, links) {
+        edit.install(links, &candidate);
+    }
     *paragraph = candidate;
     if let (Some(output), Some(maps)) = (extra_maps, candidate_maps) {
         *output = maps;
@@ -945,6 +1006,7 @@ fn replace_prepared_walk(
 fn validate_borrowed_prepared_properties(
     replacement: &str,
     properties: Option<&crate::properties::CT_RPr>,
+    body: Option<&crate::document::ParseCaptureWork<'_>>,
 ) -> crate::Result<()> {
     use quick_xml::events::{BytesEnd, BytesStart, Event};
 
@@ -963,10 +1025,16 @@ fn validate_borrowed_prepared_properties(
         let run_scope = crate::text::emitted_binding_scope(&run, false, false)?;
         writer.write_event(Event::Start(run))?;
         if let Some(properties) = properties {
-            properties.write_xml_role(
+            properties.write_xml_role_core(
                 &mut writer,
-                None,
-                crate::text::XmlWriteRole::Publication,
+                &crate::text::PropertyReplayContext {
+                    role: crate::text::XmlWriteRole::Publication,
+                    original: None,
+                    foreign_word_namespace: None,
+                    emission: None,
+                    capture: body,
+                },
+                crate::run_properties::RPrWriteMode::Run,
                 None,
                 None,
             )?;
@@ -989,16 +1057,19 @@ fn validate_borrowed_prepared_properties(
 
 #[cfg(test)]
 fn validate_prepared_paragraph(paragraph: &CT_P) -> crate::Result<()> {
-    validate_prepared_paragraph_in(paragraph, None)
+    validate_prepared_paragraph_in(paragraph, None, None)
 }
 
 fn validate_prepared_paragraph_in(
     paragraph: &CT_P,
     work: Option<&mut WordOperationWork>,
+    body: Option<&crate::document::ParseCaptureWork<'_>>,
 ) -> crate::Result<()> {
     let mut writer = quick_xml::Writer::new(Vec::new());
     if let Some(work) = work {
         crate::text::write_prepared_validation_xml(paragraph, &mut writer, work)?;
+    } else if let Some(body) = body {
+        paragraph.to_xml_with_body_work(&mut writer, body)?;
     } else {
         paragraph.to_xml(&mut writer)?;
     }
@@ -1112,13 +1183,24 @@ fn text_stretches(para: &CT_P, walk: &TextWalk) -> Vec<String> {
             previous = Some(run.stretch);
         }
         if let (Some(text), Some(run)) = (texts.last_mut(), text_run(para, &walk.wrappers, run)) {
-            text.extend(run.content.iter().filter_map(|content| match content {
-                RunContent::Text(t) => Some(t.text.as_str()),
-                _ => None,
-            }));
+            append_replaceable_run_text(run, text);
         }
     }
     texts
+}
+
+fn append_replaceable_run_text(run: &CT_R, output: &mut String) {
+    for content in &run.content {
+        match content {
+            RunContent::Text(t) => output.push_str(&t.text),
+            RunContent::Ruby(ruby) => {
+                for base in ruby.base_runs() {
+                    append_replaceable_run_text(base, output);
+                }
+            }
+            _ => {}
+        }
+    }
 }
 
 pub(crate) fn template_replaceable_texts_in(
@@ -1157,23 +1239,36 @@ fn select_walk_words(
     for item in &walk.runs {
         if let Some(run) = text_run(paragraph, &walk.wrappers, item) {
             for (content, value) in run.content.iter().enumerate() {
-                if let RunContent::Text(text) = value {
-                    if item.wrapper.is_some()
-                        && let Some(event) =
-                            nested_wrappers.get(&(std::ptr::from_ref(text) as usize))
-                    {
-                        word.work
-                            .select_word(event.origin.clone(), event.decoded.clone())?;
-                        continue;
+                match value {
+                    RunContent::Text(text) => {
+                        if item.wrapper.is_some()
+                            && let Some(event) =
+                                nested_wrappers.get(&(std::ptr::from_ref(text) as usize))
+                        {
+                            word.work
+                                .select_word(event.origin.clone(), event.decoded.clone())?;
+                            continue;
+                        }
+                        word.select(
+                            &item.path,
+                            item.wrapper,
+                            item.wrapper
+                                .and_then(|index| walk.wrappers[index].word_facts.as_ref()),
+                            content,
+                            text,
+                        )?;
                     }
-                    word.select(
-                        &item.path,
-                        item.wrapper,
-                        item.wrapper
-                            .and_then(|index| walk.wrappers[index].word_facts.as_ref()),
-                        content,
-                        text,
-                    )?;
+                    RunContent::Ruby(ruby) => {
+                        word.select_ruby_base(
+                            &item.path,
+                            item.wrapper,
+                            item.wrapper
+                                .and_then(|index| walk.wrappers[index].word_facts.as_ref()),
+                            content,
+                            ruby,
+                        )?;
+                    }
+                    _ => {}
                 }
             }
         }
@@ -1227,14 +1322,44 @@ fn owned_walk_stretches(
                 *output = std::mem::take(text);
                 continue;
             }
-            if let Some(run) = text_run(paragraph, &walk.wrappers, item)
-                && let Some(RunContent::Text(text)) = run.content.get(content)
-                && let Err(error) = word.append(output, &text.text)
-            {
-                if let Some(moved) = moved.as_deref() {
-                    restore_walk_texts(paragraph, walk, &mut texts, moved);
+            if let Some(run) = text_run(paragraph, &walk.wrappers, item) {
+                match run.content.get(content) {
+                    Some(RunContent::Text(text)) => {
+                        if let Err(error) = word.append(output, &text.text) {
+                            if let Some(moved) = moved.as_deref() {
+                                restore_walk_texts(paragraph, walk, &mut texts, moved);
+                            }
+                            return Err(error);
+                        }
+                    }
+                    Some(RunContent::Ruby(ruby)) => {
+                        fn append_ruby_base(
+                            ruby: &crate::ruby::CT_Ruby,
+                            output: &mut String,
+                            word: &mut crate::document::TemplateWordRead<'_>,
+                        ) -> crate::Result<()> {
+                            for base in ruby.base_runs() {
+                                for item in &base.content {
+                                    match item {
+                                        RunContent::Text(t) => word.append(output, &t.text)?,
+                                        RunContent::Ruby(nested) => {
+                                            append_ruby_base(nested, output, word)?
+                                        }
+                                        _ => {}
+                                    }
+                                }
+                            }
+                            Ok(())
+                        }
+                        if let Err(error) = append_ruby_base(ruby, output, word) {
+                            if let Some(moved) = moved.as_deref() {
+                                restore_walk_texts(paragraph, walk, &mut texts, moved);
+                            }
+                            return Err(error);
+                        }
+                    }
+                    _ => {}
                 }
-                return Err(error);
             }
         }
         *visits
@@ -2062,6 +2187,7 @@ fn wrapper_text_runs(
         work.as_deref_mut(),
         mapped.as_ref().map(|_| &mut extra_maps),
         word_input.then_some(&mut word_facts),
+        None,
     )? {
         let in_field = matches!(source, WrapperSource::Field(_))
             || walk
@@ -2997,6 +3123,16 @@ fn edit_text_box_block(
         }
         (controls, _) => controls,
     };
+    let capture = match &*edit {
+        TextBoxEditor::Template(context) => Some(context.capture),
+        TextBoxEditor::Ordinary(_) => None,
+    };
+    let mut parse_context = Some(crate::document::WordParseContext {
+        body_lexicals: None,
+        namespace_read: None,
+        cursor: controls,
+        capture,
+    });
     let collect = matches!(edit, TextBoxEditor::Template(_));
     let mut writer = Writer::new(Vec::new());
     let mut produced_map = None;
@@ -3008,7 +3144,9 @@ fn edit_text_box_block(
             &mut reader,
             &prefixes,
             Some(&start),
-            controls.as_mut(),
+            parse_context
+                .as_mut()
+                .map(crate::document::WordParseContext::paragraph_inputs),
             crate::text::WordParagraphReadOutput {
                 extra_maps: collect.then_some(&mut extras),
                 text_facts: collect.then_some(&mut texts),
@@ -3033,8 +3171,9 @@ fn edit_text_box_block(
                     input.projection_parts().0,
                 );
         }
-        let facts = controls
+        let facts = parse_context
             .as_ref()
+            .and_then(|context| context.cursor.as_ref())
             .and_then(|cursor| cursor.paragraph_word_facts(&reader, texts))
             .map(|mut facts| {
                 facts.nested = nested;
@@ -3074,7 +3213,7 @@ fn edit_text_box_block(
             &bindings,
             0,
             None,
-            controls.as_mut(),
+            parse_context.as_mut(),
             collect.then_some(&mut maps),
         );
         if let TextBoxEditor::Template(context) = edit {
@@ -3126,7 +3265,7 @@ fn edit_text_box_block(
             raw,
             word_prefixes,
             crate::content_control::SdtOwner::Body,
-            controls.as_mut(),
+            parse_context.as_mut(),
             input.map(|input| std::sync::Arc::new(input.projection_parts().0.clone())),
             collect.then_some(&mut maps),
         );
@@ -3173,11 +3312,12 @@ fn edit_text_box_block(
     };
     let bytes = writer.into_inner();
     let (rewritten, mut map) = if let Some(map) = produced_map {
-        let Ok((bytes, map)) = crate::text::raw_with_external_bindings_and_map(
+        let Ok((bytes, map, _)) = crate::text::raw_with_external_bindings_and_map(
             &bytes,
             &bindings,
             None,
             Some(std::sync::Arc::new(map)),
+            capture,
         ) else {
             if let TextBoxEditor::Template(context) = edit {
                 check_source_failure(Some(context.work))?;
@@ -3236,6 +3376,7 @@ pub(crate) fn try_replace_in_block_with_constructors(
 }
 
 pub(crate) struct ScopedLiteralContext<'a> {
+    pub(crate) capture: &'a crate::document::ParseCaptureWork<'a>,
     pub(crate) work: &'a mut WordOperationWork,
     pub(crate) delivered: &'a std::cell::Cell<bool>,
     pub(crate) initial_delivery: bool,
@@ -3269,22 +3410,7 @@ fn replace_literal_block_owners(
 }
 
 fn check_source_failure(work: Option<&WordOperationWork>) -> crate::Result<()> {
-    if let Some(work) = work {
-        if let Some(error) = work
-            .field_origins
-            .lock()
-            .expect("field origin registry poisoned")
-            .source_resource_failure()
-        {
-            return Err(error);
-        }
-        if work.resource_refused() {
-            return Err(work.writer_error(crate::OxmlError::InvalidValue(
-                "mapped source resource admission refused".into(),
-            )));
-        }
-    }
-    Ok(())
+    work.map_or(Ok(()), WordOperationWork::check_mapped_source_failure)
 }
 
 pub(crate) fn try_replace_in_block_with_constructors_in(
@@ -3410,6 +3536,21 @@ pub(crate) fn try_replace_in_block_with_constructors_in(
             context.initial_delivery,
         );
     }
+    let initial_capture = if context.is_none() {
+        admitted.body_capture()
+    } else {
+        None
+    };
+    let capture = context
+        .as_ref()
+        .map(|context| context.capture)
+        .or(initial_capture.as_ref());
+    let mut parse_context = Some(crate::document::WordParseContext {
+        body_lexicals: None,
+        namespace_read: None,
+        cursor: Some(control_facts),
+        capture,
+    });
     let mut writer = Writer::new(Vec::new());
     let mut maps = context
         .as_ref()
@@ -3421,7 +3562,7 @@ pub(crate) fn try_replace_in_block_with_constructors_in(
             &prefixes,
             Some(&start),
             None,
-            Some(&mut control_facts),
+            parse_context.as_mut(),
             paragraph_maps.as_mut(),
             None,
         )?;
@@ -3457,7 +3598,7 @@ pub(crate) fn try_replace_in_block_with_constructors_in(
             &bindings,
             0,
             Some(&start),
-            Some(&mut control_facts),
+            parse_context.as_mut(),
             maps.as_mut(),
         )?;
         check_source_failure(context.as_ref().map(|context| &*context.work))?;
@@ -3487,7 +3628,7 @@ pub(crate) fn try_replace_in_block_with_constructors_in(
             raw,
             &prefixes,
             crate::content_control::SdtOwner::Body,
-            Some(&mut control_facts),
+            parse_context.as_mut(),
             captured_block_map,
             maps.as_mut(),
         );
@@ -3522,7 +3663,7 @@ pub(crate) fn try_replace_in_block_with_constructors_in(
             &bindings,
             0,
             Some(&start),
-            Some(&mut control_facts),
+            parse_context.as_mut(),
             maps.as_mut(),
         )?;
         check_source_failure(context.as_ref().map(|context| &*context.work))?;
@@ -3578,6 +3719,12 @@ pub(crate) fn try_replace_in_block_with_constructors_in(
                     )
                 })?;
         *raw = restore_scoped_container_attributes(raw, &rewritten)?;
+    }
+    if let Some(capture) = capture {
+        capture.admit_namespace(0)?;
+    }
+    if let Some(initial) = &initial_capture {
+        initial.finish()?;
     }
     Ok(count)
 }
@@ -3977,6 +4124,7 @@ enum TextBoxEditor<'e, 'v> {
 }
 
 struct TemplateTextboxEdit<'e, 'v> {
+    capture: &'e crate::document::ParseCaptureWork<'e>,
     work: &'e mut WordOperationWork,
     copies: &'e mut crate::document::TemplateCopyWork,
     datums: &'e std::collections::HashMap<usize, &'v serde_json::Value>,
@@ -4051,15 +4199,16 @@ impl TextBoxEditor<'_, '_> {
         restore_walk_texts(paragraph, &mut walk, &mut stretches, &moved);
         replace_prepared_walk(
             paragraph,
-            edits?,
-            count,
+            (edits?, count),
             extra_maps.take(),
             Some(context.work),
             Some(PreparedTemplateInputs {
+                validation_root: None,
                 datums: context.datums,
                 operands: &operands,
             }),
             walk,
+            None,
         )?;
         Ok(count)
     }
@@ -4087,10 +4236,14 @@ pub(crate) fn replace_original_template_literals_in<'e, 'v>(
     excluded: &[std::ops::Range<usize>],
     replacements: &'e [(&'e str, &'e str, &'e [&'v serde_json::Value])],
     input: &crate::document::WordFieldInput,
-    work: &'e mut WordOperationWork,
+    work: (
+        &'e mut WordOperationWork,
+        &'e crate::document::ParseCaptureWork<'e>,
+    ),
     copies: &'e mut crate::document::TemplateCopyWork,
     datums: &'e std::collections::HashMap<usize, &'v serde_json::Value>,
 ) -> crate::Result<(Vec<u8>, usize, Vec<String>, crate::document::WordSourceMap)> {
+    let (work, capture) = work;
     validate_original_textbox_exclusions(xml, excluded)?;
     check_source_failure(Some(work))?;
     let mut operands = std::collections::BTreeMap::new();
@@ -4122,6 +4275,7 @@ pub(crate) fn replace_original_template_literals_in<'e, 'v>(
         )
     };
     let mut editor = TextBoxEditor::Template(TemplateTextboxEdit {
+        capture,
         work,
         copies,
         datums,
@@ -4302,6 +4456,10 @@ fn rewrite_text_boxes_within(
     use quick_xml::events::Event;
     use quick_xml::{Reader, Writer};
 
+    let capture = match &*edit {
+        TextBoxEditor::Template(context) => Some(context.capture),
+        TextBoxEditor::Ordinary(_) => None,
+    };
     let mut reader = Reader::from_reader(xml);
     reader.config_mut().trim_text(false);
 
@@ -4414,6 +4572,7 @@ fn rewrite_text_boxes_within(
                                     collect.then_some(&mut extras),
                                     collect.then_some(&mut texts),
                                     collect.then_some(&mut nested),
+                                    capture,
                                 )?;
                                 let facts = paragraph_input
                                     .as_ref()
@@ -5828,9 +5987,12 @@ mod tests {
                 for properties in &cases {
                     let expected = owning_prepared_probe(replacement, properties.as_ref())
                         .map_err(|error| error.to_string());
-                    let actual =
-                        validate_borrowed_prepared_properties(replacement, properties.as_ref())
-                            .map_err(|error| error.to_string());
+                    let actual = validate_borrowed_prepared_properties(
+                        replacement,
+                        properties.as_ref(),
+                        None,
+                    )
+                    .map_err(|error| error.to_string());
                     assert_eq!(actual, expected, "{root}, replacement={replacement:?}");
                 }
             }
@@ -6149,7 +6311,7 @@ mod tests {
     #[test]
     fn removing_emptied_runs_keeps_later_anchors_in_place() {
         let source = format!(
-            r#"<w:p xmlns:w="{W_NS}"><w:r><w:t>{{{{na</w:t></w:r><w:r><w:t>me}}}}</w:t></w:r><w:bookmarkStart w:id="1" w:name="mark"/><w:commentRangeStart w:id="2"/><w:sdt><w:sdtPr><w:tag w:val="kept"/></w:sdtPr><w:sdtContent><w:r><w:t>control</w:t></w:r></w:sdtContent></w:sdt><w:proofErr w:type="spellStart"/><w:ruby><w:rt><w:r><w:t>ann</w:t></w:r></w:rt><w:rubyBase><w:r><w:t>BASE</w:t></w:r></w:rubyBase></w:ruby><w:r><w:t>x</w:t></w:r><w:bookmarkEnd w:id="1"/><w:commentRangeEnd w:id="2"/></w:p>"#
+            r#"<w:p xmlns:w="{W_NS}"><w:r><w:t>{{{{na</w:t></w:r><w:r><w:t>me}}}}</w:t></w:r><w:bookmarkStart w:id="1" w:name="mark"/><w:commentRangeStart w:id="2"/><w:sdt><w:sdtPr><w:tag w:val="kept"/></w:sdtPr><w:sdtContent><w:r><w:t>control</w:t></w:r></w:sdtContent></w:sdt><w:proofErr w:type="spellStart"/><w:r><w:ruby><w:rt><w:r><w:t>ann</w:t></w:r></w:rt><w:rubyBase><w:r><w:t>BASE</w:t></w:r></w:rubyBase></w:ruby></w:r><w:r><w:t>x</w:t></w:r><w:bookmarkEnd w:id="1"/><w:commentRangeEnd w:id="2"/></w:p>"#
         );
         let re = regex::Regex::new(r"\{\{name\}\}").unwrap();
         for regex in [false, true] {

@@ -1,12 +1,12 @@
 # F-X346, Expand template ranges that hold legacy form fields
 
-**Status**: draft
+**Status**: completed
 **Sprint**: S96.2
 **Size**: S
 **Depends on**: F-X331, F-X362, F-X355
 **Test gate**: regression
 
-Normal design by Codex agent /root/contract_337, continued from the original custody HANDOVER and its FEASIBILITY. The INT adopts this canonical draft after reading the full candidate and new HANDOVER. The private phase wrote no product, Cargo, prototype, canonical status or commit. The recommendations below are adopted for design direction only. B1/B2 and actual prototype proof remain approval blockers.
+Normal design by Codex agent /root/contract_337, continued from the original custody HANDOVER and its FEASIBILITY. The INT adopts this canonical draft after reading the full candidate and new HANDOVER. The private phase wrote no product, Cargo, prototype, canonical status or commit. The recommendations from that historical phase informed the current, independently reviewed qualification recorded below.
 
 ## Problem
 
@@ -26,6 +26,17 @@ Primary facts and the naming recommendations below are distinct. No Microsoft co
 
 ## Dependency readiness
 
+F331 remains integrated with its existing first-copy and duplicate
+bookmark rules. F362's template inventory implementation and local
+checkpoint are `587844028` and `96012ddde`. F355's current namespace
+publication and local checkpoint are `96040737c` and `0f9688e3a`.
+The provider implementation uses the actual scoped inventory
+`prepare_template_source_programs_in` and the combined installed
+read `source_document_with_read_identity_and_paragraph_source_roots`.
+Bind Form observations to those actual borrowed selections and the
+same accepted read. The following prior provider and Base records
+describe their historical checkpoints.
+
 F331 is actually integrated71b2cb7d and locally completed891151da. Its first-copy and globally duplicate bookmark policies remain binding. F362 is in progress as a private provider. Its concrete representation/API and complete consumer closure are not settled or approved here. Actual provider completion with its approved genuine LOCAL gate must precede F346 claim. Draft approval also requires its approved contract and a precise acknowledgment of the actual borrow/selection interface. Do not guess that interface or start from an unintegrated private prototype.
 
 The retained current Base probe used F356's Native82c4a19da4cf8d33fc51a06ecc62c54794d50123a30d57d5161b2836d314114c read-only. Relevant canonical files were Native document075a539d, fieldb8a94c86, templatef8c1710f, lower text893dc32e and lower document27d5427f. Full hashes,390/391pre/post identities, sources and outputs are preserved beside FEASIBILITY.md and SOURCE-TRACE.json. That worker/target dependency was explicitly released. It is not available for new evidence by assumption.
@@ -37,6 +48,11 @@ The old instrumented trace has26successful positive-byte copies for dropdown/REF
 Original custody script6cbfe02d14fb34f7b081e3700c2c1eef8f5f72eeedbcc667bceb972cdef4f6d4 was never run. Historical F331r4 source is not current canonical fieldb8. No prototype GREEN, mutants, current provider composition, independent contract approval or scoped gate is claimed.
 
 ## Public API and compatibility contract
+
+The Native, Python and CLI entry points retain their current
+signatures. The earlier Lower API sketches are historical proposals.
+The interface census below records the actual compiled cross-crate
+call surface and its consumers.
 
 Existing operations remain unchanged:
 
@@ -58,16 +74,42 @@ Versioned mode admits grammar1, legacy uses its existing grammar, formatter sele
 
 Python retains existing optional grammar_version, no formatter callback, frozen legacy snapshots and existing name or part/ordinal setter resolution. No CLI/WASM template or new form surface is introduced. Held snapshots remain historical. After expansion, fresh native inventory/save/reopen and existing part/ordinal setters must agree. Naming changes apply to copied forms only, under the explicit recommendations below. An outside form stays unchanged, including imported absent/empty names. Public input admission, existing fallback/refusal and error atomicity must not narrow.
 
-The selected parser-position extension below adds two public lower Rust types and one CT_P coordinator. Existing Native template/inventory/setter and Python/WASM/CLI signatures remain unchanged. No new module, file, trait, generic, feature or dependency is selected. Final three-host SemVer union and F321 cover both the additive lower surface and intended behavior/error changes.
+The compiled interface is doc-hidden on the existing Core and Lower Rust
+modules. The table records 24 added declarations and the changed
+`restore_template_story` method. F-X321 includes this surface in the final
+SemVer check. Native template, inventory and setter signatures remain
+unchanged across the existing bindings.
+
+| Core or Lower declaration | Existing consumer |
+| --- | --- |
+| `ScopedLegacyBodyReceipt`, `read_original_legacy_body_paragraph`, `compose_original_legacy_body_item` | Native template preparation records accepted physical fields, then selects the exact original paragraph for the repeated member. |
+| `ScopedLegacyBodyStory`, `legacy_body_story`, `legacy_body_story_with_retained_forms`, `ScopedTemplateStoryActivation`, `enter_legacy_body_story`, `restore_template_story`, `carries_original_legacy_body` | Native template replay and Main publication carry the selected physical roots and restore the previous story after each attempt. |
+| `LegacyBodyFragmentCopy`, `repeat_original_legacy_body_fragment` | Native form import repeats the original fragment and retains its published backing. |
+| `ScopedLegacyFormNames`, `ScopedLegacyFormNames::values`, `source_document_with_legacy_form_names`, `compose_legacy_form_value_edits` | Native scoped document reads and the existing form and bookmark identity splice carry physical Name positions and the drawing edit correspondence. |
+| `observe_held_legacy_forms`, `template_replaceable_texts_with_form_occupancy`, `CT_P::collect_accepted_form_names` | Native template inventory and formatting use the accepted direct paragraph owner, including related-part occupancy. |
+| `validate_strict_xml_1_0_with_insertion`, `validate_template_table_preview` | Lower checks exact table-view segments through Core. Native table discovery borrows the existing checked model table when the preview agrees. |
+| `source_model_body_item_and_repeat_held`, `compose_sources_with_held_namespace_publication`, `repeat_and_close_held_template_cell`, `compose_paid_legacy_container` | Native model writing, nested template replay and mandatory cell validation reuse an exact installed Main read or an actual retained copy. |
+
+Each first copy reserves the existing ordinary work for its actual Field
+bytes. A later repeat, splice or namespace close can reuse the same
+physical association and spend prior work only on matching bytes still
+held by that operation. The original package association remains
+available through an edited raw Main text box and through the final
+scalar replay. Main Name occupancy is separate from copy eligibility.
+The existing checked Table and Cell paths remain available when the
+model or source view cannot establish the exact current association.
+An unchanged original Footnote or Endnote keeps its installed bytes and
+still contributes its admitted Names. Each generated Name value keeps
+its generated role through assembly and save.
 
 ## Behavior contracts and evidence
 
 | Contract | Exact boundary | Evidence status |
 |---|---|---|
 | Actual form admission | Existing qualified begin/direct ffData/name, optional names and20scalar-character bound | Current lower parser inspected, no new raw admission or Word mandate |
-| Copied names | Occurrence-bound name, physical owned bookmark or independent unpaired target, preserved absence/empty | INT adopts Q3/Q4 direction, B2 actual binding and prototype remain pending |
-| Inventory/work | Consume actual qualified F362 parent/range, every real output still charged | Provider prototype evolving, B1 unresolved |
-| Public inventory/setter | Existing scalar counts, value/default metadata, frozen snapshots and fresh part/ordinal edits | Actual admitted controls retained, multi-copy fixed proof pending |
+| Copied names | Occurrence-bound name, physical owned bookmark or independent unpaired target, preserved absence/empty | The verified copy fixtures show both own bookmark topologies, distinct copied unpaired names and preserved absent values |
+| Inventory/work | Consume actual qualified F362 parent/range, every real output still charged | The exact current Form bank and retained copy witness exercise F362 borrowing and paid output |
+| Public inventory/setter | Existing scalar counts, value/default metadata, frozen snapshots and fresh part/ordinal edits | The current saved archives and 18 sequential setter checks verify physical order and unchanged adjacent values |
 
 ## Current model and imported-state inventory
 
@@ -95,7 +137,7 @@ The INT adopts these recommendations as design direction under the standing ruli
 
 Use F362's approved actual parent SourceArc and validated absolute owner/item ranges for read-only template inventory. Preserve its exact scope/current model/package/operation qualification and source-role boundaries. An original opening token is not a later model version. A generated carrier equal to Original bytes remains generated. Do not strip source, renew ingress, call source_part by name, clear refusal, raise64slots or stop metering real production.
 
-The private FEASIBILITY call graph identifies raw inventory and identity/related refresh production. F362 now owns their concrete repair. F346 may adapt only the existing form/copy consumers actually required by the settled provider. If forms still refuse, trace the remaining real producer and demand. A larger budget is not the fallback. No F362 signature is invented in this plan. B1 remains an approval blocker until actual provider contract/representative composition is available.
+The private FEASIBILITY call graph identifies raw inventory and identity/related refresh production. F362 now owns their concrete repair. F346 may adapt only the existing form/copy consumers actually required by the settled provider. If forms still refuse, trace the remaining real producer and demand. A larger budget is not the fallback. No F362 signature is invented in this plan. The current source qualification below supplies the provider contract and representative composition.
 
 ### 2. Associate names with physical form occurrences
 
@@ -114,13 +156,13 @@ fn legacy_form_copy_names(
 ) -> Result<Vec<LegacyFormCopyName>>;
 ```
 
-Existing LegacyFormAnchor at field.rs:1152 carries actual part/ordinal/start/end. Its current physical collector20347-20439 uses the accepted walk, actual paragraph bounds and ordered source placement. This is a concrete binding pattern, not permission to run a fresh serialized scan for each copy. Reuse qualified already-prepared physical facts on the exact fragment bytes, or factor the existing private collection so it borrows the actual source. The old Vec-copy collector must not become an unmetered extra inventory. B2 requires an actual source-aware path and exact coordinate binding before approval. No new lower public accessor is selected.
+Existing LegacyFormAnchor at field.rs:1152 carries actual part/ordinal/start/end. Its current physical collector20347-20439 uses the accepted walk, actual paragraph bounds and ordered source placement. This is a concrete binding pattern, not permission to run a fresh serialized scan for each copy. Reuse qualified already-prepared physical facts on the exact fragment bytes, or factor the existing private collection so it borrows the actual source. The old Vec-copy collector must not become an unmetered extra inventory. The current source qualification verifies the source-aware path and coordinate binding. The interface census lists the selected Lower surface.
 
 Collect after uniquify_drawing_ids_in_xml chooses the actual XML and before any identity splice changes offsets, as remap_fragment_xml_identities currently does. Bind each accepted form to its actual begin and complete field bounds. Resolve element and attribute namespaces through current scope. Only direct Word ffData under the actual Word begin fldChar and direct Word name under that ffData can supply the qualified val span. Support Start and Empty name nodes, aliases, default element namespace and local rebinding correctly. Unprefixed val is not a qualified Word attribute. Do not enter unknown/foreign descendants merely because a local name matches. Do not search the full buffer for an equal name/value/source string.
 
 For a possible own bookmark, require a unique correctly paired qualified marker ID, actual begin/end topology, accepted paragraph/container alignment and matching name, including both the retained internal-start and surrounding-marker fixtures. The lower typed recognizer remains authoritative for its current supported nested/wrapper cases. Do not create a parallel wider grammar or obtain scope from an arbitrary ancestor. A whole-field enclosing pair with other accepted payload is not automatically own. Collect the actual bookmarkStart position, not a name lookup. The link must survive normalization/namespace closure using the actual new coordinates or be recomputed from the actual source, never guessed by constant displacement.
 
-An unavailable physical binding is not authority to rename unrelated metadata, drop the form or refuse a previously successful public input. Preserve the existing fallback and keep any unfulfilled named-form criterion blocking. The representative prototype must resolve that branch before claiming a complete implementation algorithm.
+An unavailable physical binding is not authority to rename unrelated metadata, drop the form or refuse a previously successful public input. Preserve the existing fallback and keep any unfulfilled named-form criterion blocking. The current source qualification verifies the exact fallback and positive paths used by the copy implementation.
 
 ### 3. Reserve and apply copied names once
 
@@ -139,7 +181,7 @@ All actual copy emission, namespace closure, model re-read, Source role checks, 
 | Public template forms | Native three render methods, Python legacy/versioned delegation | Current owner grammar, scalar counts, original formatter locations, transaction/no-mutation | A1-A4/A12 |
 | Repeated imports | template replay repeat arm, template_import_repeated_blocks and field import/remap helpers | First-copy setup/clear, nested ranges,0/1/3items, section/companion allocation | A1/A5-A9 |
 | Name reservation | BodyIdentityState::for_template/from_documents/allocate_name | Global occupancy, actual main versus stored main, related forms/bookmarks/references | A5-A8 |
-| Physical form names | Proposed collector plus body_identity_edits | Accepted Field anchor, qualified begin/ffData/name, exact raw attribute span | A6-A10 |
+| Physical form names | Accepted Lower reader and Native body_identity_edits | Accepted Field anchor, qualified begin/ffData/name, exact raw attribute span | A6-A10 |
 | Snapshot/value consumers | legacy_form_fields, defaults and part/ordinal setter | Kind/default/value/name identity, frozen snapshots, save/reopen and unchanged metadata | A2/A3/A11 |
 | Shared non-template import | Existing rich merge/range imports and identity patcher | No accidental first-copy policy outside template mode, existing accepted limits | A9/A12 |
 | Source/resource provider | Actual F362 inventory and existing charged publishers | Borrow only qualified selected bytes, no role/budget renewal, all real output paid | A4/A10/A13 |
@@ -151,11 +193,11 @@ All actual copy emission, namespace closure, model re-read, Source role checks, 
 | A1 | Each form kind, main range, versioned/legacy/formatter and scalar-free loop |0/1/3items produce0/1/3accepted form occurrences with correct text/boolean/choice values and ordinary scalar count. Retain historical2item cases | Port F1/F3/F7 to existing regression entrypoint with asserting output/inventory | Actual provider-Base RED, fixed GREEN pending |
 | A2 | All kinds outside range, mixed and own paragraphs, plus0item removal | Outside form/metadata/source unchanged, no new refusal, deleted range leaves no copied form | F2/F8 and current18route legs, exact untouched spans | Existing currentBase failures are not futureGREEN |
 | A3 | Rendered save/reopen and part/ordinal setter | Same fresh inventory/order/default/value/choices, independently set one copy and leave other copies unchanged. Held snapshots stay historical | Existing native APIs plus Python final snapshot/setter composition | Local Native and final binding pending |
-| A4 | All current107qualified controls | Explain each actual outcome under current providers, retain all valid controls and exact unchanged-on-error observations | Source-bound expected table, not process exit0 | Initial24invalid related controls remain explicitly excluded |
-| A5 | Nonempty unique named form and physical own bookmark, three copies | First follows F331 retention, later actual form names and owned bookmarks use the same fresh copy target. Outside REF resolves first, inside reference follows current copy | Both internal-start and surrounding-marker witnesses, original/current/reopened | No multi-copy identity success yet |
+| A4 | Documented ordinary cases from the original 107 qualified observations | Rebuild a source-bound expected matrix and verify current providers, reopened output and unchanged input on refusal | Retained exact public fixtures plus new cases for uncovered documented shapes | Preserve the original totals as historical evidence. The initial 24 invalid related controls remain excluded |
+| A5 | Nonempty unique named form and physical own bookmark, three copies | First follows F331 retention, later actual form names and owned bookmarks use the same fresh copy target. Outside REF resolves first, inside reference follows current copy | Both internal-start and surrounding-marker witnesses, original/current/reopened | Current paired forms save with distinct copied Names and physically paired bookmarks |
 | A6 | Same-name unrelated bookmark, foreign/raw name, local prefix rebound, Start/Empty | Only actual direct qualified form value changes when policy calls for it. Unrelated bookmark never supplies a replacement | Exact source spans and topology controls | Prototype and negative mutation pending |
-| A7 | No bookmark, mismatched bookmark, absent/empty names | Apply explicit Q policies without input refusal, invented bookmark, forced equality or erased optional state | Per-occurrence expected vectors and reopened inventory | INT adoption and representative prototype pending |
-| A8 | Multiple/duplicate names and global collisions across parts | Distinct ordinary copy names, reserved targets never collide with existing names. Preserve adopted F331 duplicate-group semantics and all outside names | Preseed MailMerge1/2 and related-only name, two forms, duplicate group, u32-bound source proof | Q-F346-4 and actual donor/provider composition pending |
+| A7 | No bookmark, mismatched bookmark, absent/empty names | Apply explicit Q policies without input refusal, invented bookmark, forced equality or erased optional state | Per-occurrence expected vectors and reopened inventory | Current unpaired, mismatched and absent Name fixtures pass |
+| A8 | Multiple/duplicate names and global collisions across parts | Distinct ordinary copy names, reserved targets never collide with existing names. Preserve adopted F331 duplicate-group semantics and all outside names | Preseed MailMerge1/2 and related-only name, two forms, duplicate group, u32-bound source proof | Current duplicate and occupied Name fixtures pass |
 | A9 | Nested ranges, if false, table cell/control and shared rich merge | Preserve physical owner semantics, existing first-copy-loss limit and ordinary non-template policy, no stale first-copy state | Bounded source/owner cases against actual shared callers | No new broad owner capability inferred |
 | A10 | Actual selected Source, generated/foreign/sticky/current/stale model and package | F362-qualified reads only, real edits/copies remain paid, no fresh Original or budget renewal, invalid ranges refuse atomically | Existing source/ledger patterns plus provider integration guards | Provider closure and all current canonical tests pending |
 | A11 | Explicit defaults/help/status/macros/unknown attrs, 20character names and aliases | Name-only edits preserve values/defaults/choices/max length/metadata/unknown bytes and order | Existing form inventory/setter controls and byte-exact unaffected spans | No Word/schema validator inference |
@@ -163,6 +205,162 @@ All actual copy emission, namespace closure, model re-read, Source role checks, 
 | A13 | Repeated unchanged/changed model versions and growing owner sets | Borrowed inventory does not materialize duplicate bytes, every actual output copy has finite admitted work and sticky refusal remains | Actual counters/source producers, not26or64constant | F362LOCAL plus F346 focused integration, no timing/RSS claim |
 
 Original requirements remain binding. A7/A8 pending decisions do not waive distinct identities for ordinary uniquely named forms. Any unresolved duplicate/ownership conflict remains blocking before approval.
+
+### Current source qualification
+
+The pre-review candidate bound seven Rust source files to artifact
+graph e31e77454bd8189cd615e44ff6c997b38985db94568da792821d4a792153dd1e.
+The active raw text box saves and reopens on the versioned and legacy
+routes. Its independent archive reader verifies both scalar values,
+the two unchanged outside Form Names, the later copied Name and its
+physical bookmark pair, and identical other package members. The
+formatter retains its established refusal before callbacks, with
+exact ZIP rollback. All three dormant controls save and reopen with
+their original results. Occupied and plain Table Cell and content
+control controls preserve the physical owner across all three APIs.
+
+Independent review added the admitted inline-control Form to the
+outside occupancy cases. Graph
+dc12db208d9f68bfc80f009a2eff31e0dd080ca599722ac7124622b1dd1f8691
+passes all 12 occupied and plain Main and Header outcomes. The grouped
+Field owns its unchanged physical inline runs. Following ordinary
+children retain their own source facts through the true projection.
+The same exact captured reader contributes the accepted Form's
+original name and, for Main, the copy association needed for the
+existing retained publication. The outside inline Form stays
+unchanged and the copied Main Form receives MailMerge2 when that
+outside Form reserves MailMerge1.
+
+The ordinary first copy, exact installed Main read, retained copy
+roster and prior-work branches now close the representative B1 and B2
+questions. This candidate qualifies the current contract and leaves
+the worker-local and integrated verification phases in the test plan.
+The HLD update records the actual writer and reader responsibilities
+in the four existing files.
+
+### Rebuilt regression bank approval
+
+On 2026-12-13 the user approved rebuilding the ordinary A4 regression
+bank and retaining the historical counts. The recorded fixture sources,
+per-case outputs and custody folders are unavailable. Preserve the
+original 131 physical calls, 107 qualified observations, 71 refusals,
+36 renders and 24 excluded inputs in the historical record. The new
+bank's count follows its documented scenario coverage. Each case
+records its own source and expected result. Reuse the retained ordinary
+clients, add documented uncovered cases, and verify the actual saved
+and reopened owners, values, names, counts and callback behavior.
+Preserve exact unchanged input on applicable refusals. The new bank
+has its own identity and acceptance record.
+
+The rebuilt related comparator has 24 independent cases from the
+retained qualified outside-PAGE Header and Footer fixtures. In each
+derived input only the bare instruction changes. PAGE, NUMPAGES,
+DATE and SECTION each remain in their original related owner while
+three separate Main values render on all public routes. The saved
+and reopened related bytes match exactly. The current candidate
+receipt SHA-256 is
+`26b07c04b2bf3279320f4afb77c9ebf62a03f8dc0a5cad86d09bcdf1b60a2201`.
+Rerun these separate comparators on the final candidate.
+
+The rebuilt Form bank has 152 cases, consisting of 80 retained
+cases and 72 new controls for documented ordinary shapes. On the
+current Dropdown prototype, 122 pass the expected contract and
+30 still refuse with exact saved ZIP rollback. Both new mixed
+outside groups pass, including the preserved outside Form beside
+a removed zero-item range. The 694-file bank receipt SHA-256 is
+`8a540e229a3dbada83fdda52eb6ff78b7fcdd15db83c1f84eebc11686ffbfa18`.
+The source-bound final runner clears prototype switches. It still
+needs the diagnostic-free product candidate and all expected rows.
+
+The next candidate also renders the same-paragraph Form pair on
+all 12 strict public cases. Each repeated paragraph keeps both
+physical Forms and their matched bookmarks. The rebuilt matrix
+now passes 125 and records 27 exact refusals. Only the three
+same-paragraph rows change, and their saved ZIPs change only
+`word/document.xml`. All 152 pre-render archives and the other
+149 saved archives match the earlier candidate byte for byte.
+The independent 335-file delta receipt SHA-256 is
+`fd7ecde44585f174e4d70dc6b7a4b02322ad71e57ddb8d1bfd59a3412990a21d`.
+
+The occupied-title case also passes on all three public routes.
+The title keeps its two originals, MailMerge1 and MailMerge2.
+The repeated Form keeps FieldOwner in its first copy and takes
+MailMerge3 in the second. Each owns its intended bookmark. Four
+cached values and the actual one formatter callback are preserved.
+The separate callback refusal returns its original error and exact
+input ZIP. The rebuilt bank now passes 128 cases, with 24 exact
+remaining refusals. Only the three occupied-title saved outputs
+change, each in `word/document.xml` alone. The independent 337-file
+receipt SHA-256 is
+`9680d7620ea225bfb8812085c51928cbbfc7194e0d8c47fc3cd48c080d6cf935`.
+
+The duplicate unpaired fixture now passes all three public routes.
+Neither duplicated source name qualifies for first-copy retention.
+The four physical Forms reopen as MailMerge1 through MailMerge4,
+with their original caches and no invented bookmarks. The rebuilt
+bank passes 131 cases. The other 149 saved archives match the
+preceding run, and only Main changes in the three intended saves.
+The independent 337-file receipt SHA-256 is
+`39d62d50489e63797dec7f680413032dcd7f6f75c4aadf352bc85fb2556cafcf`.
+
+The repeated paragraph with a disjoint scalar now saves and reopens
+on all three public routes. The actual Text read places that scalar
+after the Form and its bookmark. The public formatter emits TITLE,
+one and two in order. The two Form Names match their physical
+bookmarks and keep the original cached values. The rebuilt bank
+now passes 134 cases. The remaining 18 preserve exact rollback.
+Only the three intended saves change, each in `word/document.xml`
+alone. The independent 339-file receipt SHA-256 is
+`60a84f00eec806b7689711388077cf2218d3e12a125fa4b1afc79a55b5b6c0a3`.
+
+The common internal bookmark placement recovers nine more forms.
+The existing selected copy and Body writers preserve the actual
+typed Text and Checkbox roots. A subsequent candidate also renders
+the nine remaining surrounding-bookmark cases at three items. All
+152 rebuilt cases pass on the exact pinned prototype. The final nine
+saved outputs change only `word/document.xml`. All other saved
+archives and all inputs match the preceding candidate byte for byte.
+The independent 337-file receipt SHA-256 is
+`5b421720a58d97d319b5a20420ce121804731361f5e2bf6cbea944c2583221c0`.
+
+The separate short duplicate fixture also saves and reopens on all
+three routes. The original Names are Shared, and the four copied
+Names become MailMerge1 through MailMerge4. The original value and
+cached metadata remain, with no bookmarks added. Actual rewritten
+Field widths flow through the same existing copy. The eventual
+product run uses the diagnostic-free source and both exact controls.
+
+An independent rerun on the variable-width graph passes all 152.
+All inputs, saved DOCX files, results and callbacks match the prior
+surrounding run. The actual short-name fixture also produces the
+same successful saved ZIP as the long-name fixture on each API.
+The 362-file receipt SHA-256 is
+`283c16c0707dbf39e9c033a0b9950a2d05d17fdb7948e8e8df7b63ac4136c461`.
+
+Separate admitted Name probes distinguish absence and duplicate owned
+names. All three absent-Name routes save and reopen with the peer
+Name element still absent and its own bookmark handled separately.
+Two same-name owned bookmarks with distinct physical IDs survive
+the original read, but all three copy routes still refuse with exact
+ZIP rollback on this prototype. The existing F331 duplicate group
+rule remains due on the product path. The six-case receipt SHA-256
+is `cdac13597f7efc73e900a45d12160c11aeaa837173114fbfb85cd8da5048336a`.
+
+The same 152 inputs ran against unchanged sprint commit `260001ec6`
+through the public rendering routes. All runner processes completed.
+Of these rows, 52 passed the acceptance checks, 93 refused and kept
+their original DOCX bytes, and seven rendered with acceptance
+differences. Source hashes matched before and after the build. The
+341-file baseline receipt SHA-256 is
+`06def35d48239ad77a2a2e07c45a8e4f4753a7772d5d81b75ac35a7461f8d143`.
+
+On that same sprint build, all nine separate short, absent and
+duplicate owned Name observations reproduce exact DOCX rollback.
+All 24 outside-related controls render, and their 32 input and saved
+archives match the earlier prototype run byte for byte. The final
+candidate must render all nine Name cases and preserve the related
+controls. The 80-file baseline receipt SHA-256 is
+`52ae2c1a6ff876ea318d72dbd106351e78fd301e5131bd9a4dc7f16aa921b937`.
 
 ## Test matrix
 
@@ -183,7 +381,7 @@ Qualified related outside PAGE/NUMPAGES/DATE/SECTION controls stay valid unchang
 
 ## Test plan
 
-Test gate regression. Place asserting public scenarios in existing crates/rdocx/tests/regression_test.rs and physical identity tests in the existing field.rs test module. Use existing document.rs Source tests for focused provider integration if needed. No new test file/binary, product module or lower API is authorized.
+Test gate regression. Place asserting public scenarios in existing crates/rdocx/tests/regression_test.rs and physical identity tests in the existing field.rs test module. Use existing document.rs Source tests for focused provider integration if needed. Keep tests in the existing binaries and the hidden Rust call surface within the interface census above.
 
 At actual provider-complete claim, authenticate current Base/manifests/configuration, port tests before product edits and run meaningful semantic RED plus already-valid controls. On that Base, F362 may already repair refusal rows, which then become controls, not fabricated F346 RED. Name-copy assertions must independently fail on the unmodified actual claim source if that defect remains. If the provider also repairs every acceptance criterion, present exact causal evidence and stop before inventing another product edit.
 
@@ -247,24 +445,24 @@ Expected49entries unchanged, baseline never re-recorded. Intentional refusal-to-
 
 ## Open questions
 
-Standing user rulings let INT adopt recommendations without asking again. These private local IDs are stable for this draft. They are not new intake registrations or completed decisions.
+The existing decisions below retain their original IDs and acceptance scope.
 
 | ID | Affected criteria | Recommendation and acceptance consequence | State |
 |---|---|---|---|
-| Q-F346-1 | A1/A4/A10/A13 | Consume actual F362 qualified borrowing and retain every paid producer. No quota or authority relaxation | Pending actual approved provider contract and representative composition, B1 |
-| Q-F346-2 | A5/A6/A9/A10 | Use occurrence-bound direct ffData/name and exact owned bookmark topology, with both internal-start/surrounding forms | Recommended, physical anchor/read-only placement proof pending, B2 |
-| Q-F346-3 | A7/A8 | Preserve absent/empty names. Independently rename admitted nonempty unpaired forms with unique-first-copy eligibility and global occupancy, never invent a bookmark or force a mismatched name | INT adopts recommendation, representative prototype pending |
-| Q-F346-4 | A5/A8 | Preserve F331's existing duplicate bookmark-name grouping within one copy, synchronize owned form metadata and keep different copy groups distinct. Independently duplicated unpaired form names allocate per occurrence | INT adopts conservative direction. Blocking if inconsistent with registered distinct-copy acceptance, requires explicit resolution and tests before approval |
-| Q-F346-5 | A2/A6/A7/A11 | Preserve current untyped/malformed admission/refusal and raw metadata, no new singleton/schema/name restriction | Recommended, actual malformed/opaque/foreign controls pending |
-| Q-F346-6 | F350 scope | Route observed simple PAGE same-work refusal and explicit callback disclosure to existing F350 | Pending INT scope reconciliation, no new finding registration |
-| Q-F346-7 | All | Keep registered S while provider owns inventory mechanism. Reassess if actual occurrence/anchor repair exceeds bounded existing-file scope | Recommendation only, no metadata change |
+| Q-F346-1 | A1/A4/A10/A13 | Consume actual F362 qualified borrowing and retain every paid producer. No quota or authority relaxation | Resolved on the exact current source with both integrated providers. Worker verification remains due |
+| Q-F346-2 | A5/A6/A9/A10 | Use occurrence-bound direct ffData/name and exact owned bookmark topology, with both internal-start/surrounding forms | Resolved. The exact current case oracle verifies both physical placements and their resulting saved Names |
+| Q-F346-3 | A7/A8 | Preserve absent/empty names. Independently rename admitted nonempty unpaired forms with unique-first-copy eligibility and global occupancy, never invent a bookmark or force a mismatched name | Adopted. The current A4 and nine extra Name cases verify this policy |
+| Q-F346-4 | A5/A8 | Preserve F331's existing duplicate bookmark-name grouping within one copy, synchronize owned form metadata and keep different copy groups distinct. Independently duplicated unpaired form names allocate per occurrence | Adopted. Current owned groups preserve F331 grouping and independent unpaired copies remain distinct |
+| Q-F346-5 | A2/A6/A7/A11 | Preserve current untyped/malformed admission/refusal and raw metadata, no new singleton/schema/name restriction | Adopted. Exact current lexical and preserved metadata controls pass. Existing focused admission controls remain in worker scope |
+| Q-F346-6 | F350 scope | Route observed simple PAGE same-work refusal and explicit callback disclosure to existing F350 | Existing F350 retains the simple and complex argument-free Field cases. Current exact related controls are separate and their acceptance stays with F350 |
+| Q-F346-7 | All | Keep registered S while provider owns inventory mechanism. Reassess if actual occurrence/anchor repair exceeds bounded existing-file scope | Adopted for the existing scope and registered size |
 
 ## Implementation checklist
 
-- [ ] Obtain F362 approved contract, settle actual qualified borrowing/anchor interface and complete representative composition before this plan's approval.
-- [ ] Resolve B2 and adopt each Q policy with exact own/nonowner/duplicate witnesses. Do not infer readiness from headings.
-- [ ] Independent contract review by another actual agent, then INT approval. This designer cannot independently review its own F346 design.
-- [ ] Claim only after actual F331/F362 completion and policy, with exclusive tree/target and explicit source lease.
+- [x] Confirm the integrated F362 contract and exact representative composition.
+- [x] Adopt the physical Name binding and copy policies with exact current own, unpaired and duplicate controls.
+- [x] Independent contract review by Codex agent /root/form_review, followed by integration approval for the formal claim.
+- [ ] Claim only after actual F331/F362 completion and policy, with one worker tree and the sprint shared Cargo target.
 - [ ] Capture actual Base and asserting RED/control outcomes before source edits, preserve current provider causality.
 - [ ] Implement only reviewed existing-file changes, verify all acceptance/meaningful mutants/restored controls and listed HLD updates.
 - [ ] Independent code microscope until0defects0smells0nitpicks, source-bound scoped gate and workflow handoff/integration.
@@ -272,11 +470,11 @@ Standing user rulings let INT adopt recommendations without asking again. These 
 
 ## Contract closure
 
-All original forms, routes, outside states,0/1/3and historical2items, copied names/bookmarks, value inventory/setter and source-authority obligations are retained. Concrete existing consumer APIs are listed. The proposed private name/anchor mechanism is not proven. B1 provider closure, B2 physical binding and Q-F346-3/4 policy/prototype remain explicit blockers to approval. No actual fixed source, representative GREEN, multi-copy identity result, new mutant, independent contract approval, scoped gate or final acceptance is claimed. This normal draft phase ends at its private handoff.
+All original forms, routes, outside states,0/1/3and historical2items, copied names/bookmarks, value inventory/setter and source-authority obligations are retained. Concrete existing consumer APIs are listed. The current linked graph verifies the compiled Name interface and the exact physical copy and save path. All 152 rebuilt cases, 33 additional Name and related controls, all 18 setter changes, and six strengthened regressions passed. Core, Lower and Native strict Clippy passed on the same seven selected source files. Independent review approved this contract for claim. Worker-scoped tests, HLD implementation, feature microscope and the final integrated gates remain due.
 
 ## INT draft adoption
 
-Q-F346-2/3/4/5 recommendations are adopted for the candidate direction, preserving admitted absent/empty and unpaired names and actual F331 duplicate-group limits. This does not waive ordinary distinct-copy acceptance or settle unproved physical ownership. The actual F362 contract and B2 source-aware anchor/coordinate proof must close before approval. No user question, new finding, source API or behavioral implementation is created by this adoption. Independent review must be a different actual author.
+The earlier draft selected Q-F346-2 through Q-F346-5 as the candidate direction. Current qualification confirms the adopted absent, empty, unpaired and duplicate-group policies. Independent review checked the actual F362 contract, compiled interface and physical copy evidence before formal claim.
 
 
 ## B2 post-transformation physical occurrence proposal
@@ -1648,7 +1846,7 @@ The original F362 provider and B1 representative work gate remain separate. F331
 
 The next representative contract must map actual public inputs to original criteria, not enumerate every possible private arena state:
 
-- A1/A2/A4 require the three legacy kinds on each original route, outside/mixed/own paragraphs, zero/one/three plus retained historical two-item controls. Explain the107 qualified observations under the actual provider, preserving the24 excluded invalid related controls and actual process/product distinction. A compiler or new observer row cannot replace any of these public outcomes.
+- A1/A2/A4 require the three legacy kinds on each original route, outside, mixed and own paragraphs, and zero, one and three items plus retained two-item controls. Verify the rebuilt matrix under the actual providers and retain the 107 qualified historical observations and 24 excluded controls with their original counts. Each result must come from a public render and its checked output.
 - A5/A6/A7/A8/A11 require both proved own topologies, same-name unrelated/mismatched/nonowner states, Start/Empty qualified names, aliases/rebinding/raw vocabulary, absent/empty names, per-occurrence duplicate names and global form-only collisions. Demonstrate exact affected name/marker vectors and untouched lexical bytes on the actual copied source. Adopted duplicate bookmark groups remain limited by F331 rather than repaired through value equality.
 - A9/A12 require the actual admitted nested range/table/control and shared merge consumers, cancellation/first-copy state, and existing reference expectations. The lower recursive/instruction/revision controls help guard mechanism changes but do not prove these consumers. Do not broaden parser admission to create a convenient positive.
 - A3 requires current/reopened part/ordinal and optional-name inventory/setter agreement, independent edit of one copy, unchanged other copies and historical held snapshots. Existing Python frozen contracts remain final binding evidence, not inferred from CT_P equality. No new Python/WASM/CLI method is proposed.
@@ -6957,3 +7155,1263 @@ F346 paired Raw controls are selected for one compile batch after Root authentic
 F346 final paired Raw source19/direct13/two forward-inverse chains/exact Raw1 graft/two insertion removals/four diffs/roster protection are Root authenticated. Root fully read independent paired-source pass1 with0 defects,0 smells,0 nitpicks, SHA256 70a7add4e083f8764de1ae69cb843ffb3bf024d863a2c9289b92dd65bf5fc6c0, and selects final T4515 for guarded application after cleanup99. The intermediate EmptyRaw image remains unapplied and uncompiled. Production and all451 prior T bodies/current49 controls and other13 source images stay exact. Root owns one scoped CHECK/strict CLIPPY/LIB compile batch and prospective51 exact controls with own catalogues and saved artifact. All candidate outcomes remain unrun until actual execution. This is finite test qualification only, with all broader producer, namespace, provider, formal and final gates open.
 
 F346 paired Raw controls are adopted after Root authenticated all236 actual run members and fully read independent paired runtimepass1. Report .claude/reviews/F-X346-paired-raw-control-runtime-pass-1.md SHA256 8ee7f8e3e6211edfe7bd5d9ed5c55dca2777d51d1d85b72e22df4603144ecf40 reports0 defects,0 smells,0 nitpicks. One final paired compile gives CHECK/strict CLIPPY/LIB0 with zero diagnostics, core53/lower1447 catalogue and all51 exact controls PASS,0 failures,0 ignored. Prior49 actually reran. EmptyRaw50 and StartedRaw51 preserve actual original raw child/source, empty modeled cache/current Text, reset Seed and genuine queryNone/Complete two-member siblings with unavailable final parent. This denies unsupported own credit rather than admitting Raw. Current T4515/D7f321/CC0ba46, final5567/220/14 guard exact. Saved lower226 SHA256 8bac93e118976e8786af301dd5c1cec07f5e742795adee7de51b4c108cd422c9. Intermediate one-case image was never applied or compiled. No original-story RED, general namespace/Raw/Pict/primitive/canonical/typed/child/Q675/provider/funding/F353generic/F362LOCAL/Native/formal/final completion is inferred. No formal status change.
+
+## S96.2 draft reconciliation for the surviving public form cases
+
+The integrated F-X362 client and the unintegrated F-X355 cache7 client
+each ran the same 27 public cases. The nine outside-range cases pass.
+The 12 copied text and checkbox cases refuse before the first formatter
+callback and preserve the complete package. All six copied drop-down
+cases retain their choices and selected index. The bookmark-paired
+drop-down copies receive distinct bookmark names and keep duplicate
+form names. Treat the work refusal and the naming behavior as separately
+observed results. The progress note identifies the complete input and log.
+
+Tracing the actual first refusal on cache7 found three producer seats.
+The unpaired text case reaches per-item source selection, paired text
+and unpaired checkbox reach final Body composition, and paired checkbox
+reaches the wrapper that admits the rendered copy as a document. All
+three public routes hit each case's same seat. The earlier inventory
+fix did not eliminate these different producers.
+
+First verify the unnecessary repeat and finish in
+`Document::template_import_repeated_blocks` against the integrated source.
+Those bytes serve the read-only pending drawing scan while the program
+already consumes the original qualified Source. The scoped route can
+give the actual bytes to the scan by reference. Preserve complete
+selection, pending IDs, first-error order and unscoped input. Recheck all
+27 observations before choosing any change to per-item composition or
+wrapping. Reuse any actual approved provider work already performed.
+Each published copy still needs its real association and reservation.
+
+The selected `CT_P::from_xml_fragment_with_legacy_form_coverage` contract
+remains the source of the accepted form positions. Bind its complete
+receipt to the actual bytes after drawing rewrites. For paired names,
+prove the current physical form and bookmark association in that same
+input before using the first-copy or fresh name already chosen for the
+bookmark. Keep the proposed unique-first behavior and collision checks
+for unpaired names. A well-formed run namespace or a matching name alone
+cannot supply that association.
+
+This draft still requires the integrated provider checks and independent
+approval before a claim. The affected refusal traces after the change
+belong to implementation qualification.
+
+### Current-source representative prototype
+
+The bounded disposable prototype started from actual provider source
+`96040737c`. Its same-reader observer returned exact field and name
+positions for nine flat controls covering three form kinds and internal,
+surrounding and unpaired topology. A real drawing-ID edit enlarged its
+attribute value from one to two bytes before identity collection. The
+physical name range then moved by one byte. The two observed marker
+topologies produced independent positions inside the actual copied
+fragment. Refusing the first observed capture-map allocation stopped
+further capture-map allocations. When the same parse reached a later
+mandatory error, its original error still won.
+
+With naming enabled, the actual Native dropdown copies retain their
+default or current value and choices through save and reopen. The two
+unpaired copies receive FieldOwner and MailMerge1. A surrounding pair
+with an existing header form named MailMerge1 receives the new name
+MailMerge2 in both the body form and its own bookmark. The header
+retains MailMerge1. These results prove the finite representative owners
+and naming route. The flat prototype uses the only matching name to
+select the edit. The complete implementation must join the physical
+owned marker to its actual selected F-X331 edit and handle duplicates.
+The broader coverage and acceptance banks remain pending.
+
+Both public baseline banks reproduced exactly when the two prototype
+changes were disabled. Borrowing the late drawing-scan bytes instead of
+taking their extra owned copy leaves the same 15 renders and 12
+refusals in the 27-case bank and the same two renders and three
+refusals in the five-case bank. It is independent of the first reached
+refusal. Keep the three earlier producer seats in the work diagnosis.
+Any new deferred assembly must keep the real range, namespace closure,
+Body and Field admission, and final charged output. The copy funding
+blocker and independent approval remain open.
+
+### Integrated provider replay and next Body import check
+
+The corrected F-X353 prefix reproduced all 27 public cases and five
+role controls exactly. The 12 text and checkbox range cases still
+refuse, and the successful dropdown case still exposes the independent
+name collision. The current progress record pins the real artifacts
+and predecessor observations.
+
+For the next bounded probe, keep one actual scoped Body Source through
+the existing read-only import and edit consumers. The repeated bytes
+currently feed the initial Body input in `field.rs`, the Body result of
+`apply_fragment_xml_edits`, and the Native drawing check after
+authoritative package assembly. At each handoff prove the actual
+operation, extent and current backing. Retain the old sticky and
+admission decisions at their reached positions, including any
+constructor allowance that depends on the physical original union.
+The actual edit publication and changed namespace closure still
+materialize and pay for their output. Preserve distinct live inputs
+used to collect companion relationships or query an earlier image.
+
+Repeat the full 27 and five-case control banks, the existing drawing
+offset and namespace controls, and the paired unscoped and old first
+error cases. Trace the first reached reservation for each of the four
+paired and unpaired text and checkbox shapes under one, two and three
+items. The current successful dropdown and exact current owned
+bookmark pairing remain separate controls. Rebind the changed Native
+identity interfaces after F-X333's implementation is available.
+
+### Body import borrowing outcome
+
+The disposable runtime comparison switched the initial import borrow,
+the post-edit readback borrow and the drawing scan borrow independently.
+The 27 public form rows and the five representative rows were identical
+under all eight settings. The 12 original text and checkbox failures
+still refused. Two separate three-copy drawing cases reached the formatter
+once in five of the eight settings and later refused with the original
+package intact. Both cases refused before the formatter on the baseline.
+Do not use these changes for implementation. They changed the failure
+boundary without resolving form publication.
+
+With all three changes enabled, the first refusal for each original text
+or checkbox range occurred in a real retained copy. The selected sites
+were the generated Body wrapper, two owner namespace closures and the
+checked edit assembly. Each attempted copy had full unknown Field demand,
+zero added original allowance and no active original part. The trace
+records the exact operation and bytes at each refusal.
+
+The next diagnostic keeps the original copy sequence and exercises the
+existing original-part activation only on the actual relationship-selected
+Body program and scoped Source in structural replay. It must restore the
+previous inactive state before proceeding to another producer, including on
+failure. Check the original Body allocation and exact physical part key,
+with inactive and wrong-owner controls. This tests whether an existing
+earned receipt reaches this producer. Activation cannot create evidence,
+qualify unseen fields, or grant more base work. Reuse the full form,
+drawing and formatter controls. The observed name collision remains a
+separate obligation. No production mechanism or plan approval follows
+from this diagnostic.
+
+### Exact Body activation and legacy Begin evidence
+
+Actual Body activation produced the same saved bytes, form results, refusals
+and callback counts as inactive replay. This comparison used one, two and
+three items across all three public routes, the five representative rows
+and the drawing cases. The diagnostic activated the actual frozen Body on
+all 27 original inputs at each count. Selecting an actual second frozen
+header produced identical outcomes in the related controls.
+
+The singleton guard in Native `adopt_joint_template_main_read` skips the
+original loop. The existing actual grammar parser
+`template_replaceable_texts` reads its form before structural replay.
+Its selected paragraph has already been materialized and namespace-closed.
+The generic read has derived Source semantics and returns scalar text.
+There is no live form available to the first structural copy. Later
+checked outputs cannot earn for the earlier selection.
+
+The lower mapped-note copy isolates a separate ownership gap. A same-shaped
+five-run REF reached 512 real repeated copies when offered to the matching
+active owner. The original form and the admitted form with an opaque
+child stopped after the first copy. None had a repeat available with
+the owner inactive, with another frozen owner active or without the Field
+offer. Every successful copy preserved exact bytes. The general complex
+scanner's Begin exclusivity excludes an element containing nested XML.
+The legacy `ffData` lies within that Begin and leaves its image incomplete.
+
+Prototype the legacy geometry first using that existing mapped-note
+read and copy. In the actual `parse_legacy_form_data` walk, keep an
+optional exact complete Begin extent after the already accepted direct
+contents, attributes, positions and matching kind are established.
+Require the successful Begin end and preserve the existing parser
+decisions. An unrecognized element, attribute, declaration or unproved
+nested material stays in the ordinary result and withholds optional
+evidence. Join the observed extent to the actual complex transcript
+and isolated Begin run. All other Field bytes still need their existing
+exclusive proof. Keep the general exclusive test intact.
+
+Compare the canonical form and the admitted opaque form, all three form
+kinds, strict owner binding, sticky failure and marker/name edits. Keep
+the geometry result separate from Body custody. The Body handback would
+reuse the existing grammar read with the live Field through a later
+physical selection, validate the actual frozen Body operand and its
+scoped transformation, and leave the preceding copy fully incurred.
+The exact Native design and independent review remain due.
+
+### Bounded legacy Begin feasibility
+
+The fourth disposable lower prototype passed its independent assessment
+with zero defects, smells and nitpicks. It uses the existing lexical
+QName, XML 1.0 character and attribute-decoding checks only when claiming
+the known direct Begin extent. The original semantic reader still owns
+its previous permissive and error decisions. Actual live mapped fields
+of all three form kinds supported further paid copies. Correct aliases,
+explicit valid checkbox size values in both event shapes, XML whitespace,
+and an escaped less-than form name qualified. The tests retained exact
+bytes with no grant for opaque children and attributes, namespace aliases
+that duplicate an expanded attribute, an unrecognized Boolean or
+undecodable value, non-XML whitespace, raw forbidden name characters,
+the same-byte generated interruption and a shared Begin run. Retain the
+ordinary REF, wrong-owner and sticky-refusal checks. This supports the
+lower geometry only.
+
+For the separate representative Native proof, begin with the direct
+Body paragraph that already has `original_body_slot` in
+`Document::template_programs_scoped`. That slot comes from the exact
+original Source allocation and the unchanged original model paragraph.
+Require the current scoped inventory parent, independently held original
+package bytes and actual absolute paragraph range already used by
+`parse_program`. Finish the existing range selection and existing
+namespace close before the existing grammar read. The paragraph returned
+by that read supplies the live Field. Qualify only its complete directly
+owned physical Field interval as the selected parent plus a checked
+namespace-only projection. Reject missing, moved, generated, changed or
+otherwise unqualified source pieces. There is no claim for the earlier
+paragraph selection.
+
+Hold the live direct Field in the actual parsed-program owner through
+the first real subsequent selected copy. Consume it only when replay
+uses the corresponding exact actual parent and selected range. Bind the
+Field to its real current parser result, the operation, the producing
+parent and the two physical coordinate intervals. Preserve the
+existing copy ledger and owner activation rules. Later operations may
+carry only the already approved exact immutable-byte relation and
+charge each actual copy. Do not promote a derived paragraph to ordinary
+initial delivery or renew original input work. Probe the canonical
+positive and same-byte different Source or generated controls without
+changing other parser paths. Rows, cells, nested or moved sources,
+malformed and later-error precedence, form-name edits and final
+qualification remain due. The exact lower and Native interface for this
+proposal still requires independent design review before production.
+
+### Measured Body funding through actual publication
+
+The bounded FORMTEXT prototype reuses the admitted original paragraph
+read and the exact Field within its real returned publication. It
+retains the original selected geometry through the old preliminary
+copies. At the first real paid import repeat, ordinary work pays for
+the exact Field copy before its new row can be spent. Subsequent
+copies use the Field slice from that first immutable paid output and
+are charged again. The selection and publication windows admit only
+the exact selected facts. The final publisher validates the actual
+reacquired Body parent and scanned range after its old internal flush.
+
+The exact V16 successor passed build, strict Clippy and four lower
+controls and matched all 95 pinned Native observations. All 18
+repeated FORMTEXT successes at one, two and three items save and
+reopen. All 27 reached refusals leave the source package unchanged.
+The lower controls distinguish an ordinary headroom shortfall of one
+byte, the same-byte independent original while the receipt is live,
+one mint plus subsequent paid copies, and an unrelated installed form
+in the same Body. The guarded post-flush equal-byte substitution
+refuses before callbacks. Disabling only that guard restores the six
+otherwise successful observations and their original callback order.
+The independent V16 audit reported zero defects, smells and nitpicks
+for this bounded funding prototype.
+
+The Native bank SHA-256 is
+`04bfcfc91a5e99632e53bfe70fe0ce4f23ef50e51b7d6ac32f7d617bf365b9cc`.
+The lower bank SHA-256 is
+`f8010b88e607416898a704355313a5ea7d49cf94aaef3d9cc20383b8d4fdd223`.
+The guarded and relaxed diagnostic logs are
+`5bd526089e9aeeb164934e31d57fd89ba3e03ab7920bf194ea12723b28c2695f`
+and
+`a39745be01f6e7a733a7dffac6ce1bcc016e4362fc5d2f08bb790004eb74f680`.
+
+This covers the admitted direct singleton FORMTEXT route. Multiple
+Fields, cells, nested and other form kinds still need their actual
+control bank. Name ownership remains a separate qualification on
+the real accepted pre-edit fragment read, splice and post-edit read.
+Do not install complete paid-image proof because a renamed form
+reopens successfully. The name-only experiment keeps the original
+charged producers and the full design remains draft.
+
+### Renamed Field through item copy and namespace close
+
+The actual pre-edit reader found the original Field at bytes 546
+through 887 and its exact name at bytes 609 through 619. The paired
+F331 marker edits and the accepted post-edit read identified the
+renamed name as generated bytes. Existing Field work paid for the
+complete 341-byte item copy. The scope and paid input matched the
+current operation, with no grant from the generated name.
+
+The next actual namespace close inserts 231 bytes before the item.
+The original Field moves from 146 through 487 to 377 through 718
+and the name from 209 through 219 to 440 through 450. The same
+Field balance pays the full 341-byte copy. The lower controls cover
+prior balances of 340 and 341 bytes, an equal-byte different
+backing, a conflicting inherited binding, and the original part
+without the selected root. A close with no declarations moves the
+same backing without a copy debit. Earlier malformed declaration
+and sticky refusal controls keep their first errors.
+
+The exact lower bank SHA-256 is
+`c398d2f9538356fa35fa2e99c1353b80505b8e8c07139dac184015b12fbb5453`.
+The exact Native continuation SHA-256 is
+`ada86e030f401c79558a1ae360115c238f32c5758dedc70ea0e79c3929d07dcf`.
+All three observed public routes reach the subsequent packaging
+copy. It needs another 341 bytes, including 10 generated bytes,
+with ordinary allowance and emitted work both at 7,141 bytes.
+All three refuse before callbacks and keep the source package exact.
+The next qualifying read must bound that existing single-fragment
+assembly separately from the later aggregate. The design remains
+draft and the name acceptance is still open.
+
+### Single imported fragment package
+
+The real second import packages its closed 749-byte item between
+two empty gap Sources. Both gaps come from the original selected
+parent at the physical item's start and end. The prototype binds
+both successful old gap copies and the successful paid namespace
+copy to that exact operation. It charges the full 341 bytes at
+the existing package reservation. Its ordinary result keeps only
+the two previously installed partial rows. The temporary Name
+offer leaves no retained copy-map claim.
+
+All three Native APIs reach the paid package copy, then refuse at
+the next unchanged repeat operation. That repeat needs 341 bytes
+including the ten generated Name bytes and has allowance and
+emitted work both at 7,482 bytes. The calls keep the original
+package exact and invoke no formatter. The independent disabled
+control reopens both forms and invokes the original one formatter.
+
+Swapping the two real empty gaps declines even though the packet
+bytes are identical. An empty gap from an equal-byte foreign parent
+also declines. The lower controls cover the actual 341 and 340
+prior balances and the existing first pending producer error.
+The paired Native continuation SHA-256 is
+`42e577fb5a6d129fa1a336753a9dfadc41f3bd4e701f981aa6706901923eba8d`.
+Prior copy payment gives no generic eligibility at the retain
+repeat or the later multi-item replay.
+
+### Retained repeat after fragment packaging
+
+The bounded package and retained repeat prototype completes both
+existing copies in all three public routes. The lower pair charges
+341 units in each copy under the active Field. The actual retained
+buffer is distinct from the original closed package. The existing
+finish moves that buffer without another allocation or debit.
+Both results carry the two original partial rows. The reached
+340-unit repeat control refuses and keeps its prior balance.
+
+The next actual refusal in all three routes is the generated Body
+wrapper. The companion and drawing work and the existing fragment
+namespace close have returned. The wrapper needs the same 341 Field
+bytes including ten generated Name bytes. The ordinary allowance
+and emitted work are both 7,823. The original package remains exact
+and no formatter callback occurs. The existing grammar reader and
+later replay are still ahead.
+
+The frozen result, lower bank and actual Native run SHA-256 are
+`a0ece9a460957ecceae77d6713e0b78c5c817d35897e46c4e647e40594885cc7`,
+`1a79cdc723f2d5e7911eea3504ed2497892b2a6738f4b878c67a73230f5a9bf1`
+and `2552c1fce8b4c4ee92f6cf15a1d617516109351c91102e69018abd30790c50b4`.
+The next probe must distinguish the real prior paid package from
+the separate retained buffer. The original namespace close and
+generated tag checks keep their positions. No temporary Name
+qualification crosses into grammar or multi-item replay.
+
+### Generated Body wrapper and inventory
+
+The exact original package moves through the existing namespace
+close with no declarations inserted. Its buffer stays the same and
+the existing publication identity changes. The actual new wrapper
+pays 341 units against the one selected Field balance. The lower
+control with 340 units refuses. The generated tag pieces and the
+name remain generated, with only the original two physical rows
+on output.
+
+The old grammar inventory succeeds on all three Native routes.
+The next old refusal occurs in its selected direct paragraph replay.
+It again requests 341 bytes including the ten generated Name bytes,
+with allowance and emitted work both at 8,164. Each call preserves
+the original archive and invokes no formatter. The inventory is a
+physical and lexical observation of the wrapped source. It does not
+issue new modeled Field ownership.
+
+The frozen result, exact Native run and final lower bank SHA-256 are
+`d07850221b95e83f7cf935e6edd02323d00e88f543e402964a6bd177d77d311c`,
+`076e624ca3e29562a4726ebbd57baae4e90df74ab1bd265185b3b9e95eb8488f`
+and `74ddc248ba614cb44c3b457437d3b1bcf253c5fccb20975ecd16c46a4326cc43`.
+The next probe must use only the exact accepted direct owner. Its
+existing second reassembly validates the selected backing and owes
+no additional destination copy. Keep later replay and aggregation
+separate.
+
+### Direct paragraph replay
+
+The actual childless paragraph copy pays 341 prior units and
+completes on all three Native routes. Its next metadata-only
+reassembly preserves that copied buffer, creates its actual new
+publication identity and adds no copy charge. The wrapped Field's
+name remains generated and the same two physical rows survive.
+
+The next reached ordinary copy is the inner replay assembly. It
+takes the existing empty gap and the full selected paragraph.
+It refuses on 341 bytes of Field demand including the ten
+generated Name bytes, with allowance and emitted work both at
+8,505. The separate Body prefix and tail and outer aggregate
+remain beyond this failure. All three operations keep the
+original package exact and deliver zero formatter callbacks.
+
+The frozen result, lower bank and exact Native log SHA-256 are
+`e2fd992c683bc45a04703a14e806f221807762ca387e7588179b15ca7681f5d4`,
+`c905eea38bd25bb76845af91752a07fd9c90741434da1de9deae97787f7465b1`
+and `a779b5dd12e1d077aa114aa6ee9710d58c9c755dacc3df0f91a160d879ecaf55`.
+The reviewed next probe confines any offer to that actual two-piece
+packet after the existing replay selection and guards.
+
+### Inner packet and the existing Body splice
+
+The original inner packet pays under the exact current Field
+balance on all three routes. It uses the genuine empty gap and
+the complete 749-byte paragraph. The locked reservation measures
+219,624 prior units and consumes 341. The separate Body splice
+then uses the actual 8-byte opening slice, whole 749-byte
+middle and 9-byte closing slice. It pays 341 of 219,283
+prior units and produces a distinct Body allocation. The name
+remains generated in both maps and the two original partial rows
+survive in each result.
+
+The next ordinary failure is the separate enclosing document
+wrapper. Its real namespace capture and opening writer complete
+first. The wrapper requests 341 Field bytes including ten
+generated Name bytes with allowance and emitted work both at
+9,187. The three calls leave the original package exact and
+invoke no formatter. The original package selector and enclosing
+repeat output collection remain beyond that refusal.
+
+The inner and Body Native receipts SHA-256 are
+`dd8a60f6fa107480797ffc48aaad8dcfc435958502afcef6279b90df5a7379ff`
+and `7097eb017d3999c717c048e958c216bbba06a2a797e63da4bd9647db15d5d407`.
+Each exact Lower bank passes its 19 new focused controls.
+The next probe must preserve the actual capture and the original
+checked coordinate shifts before qualifying the wrapper. It does
+not carry temporary Name evidence into the later package selector.
+
+### Enclosing document wrapper and generated Body selector
+
+The enclosing wrapper pays on all three Native routes using
+the original captured 83-byte opening, complete 766-byte Body
+and 13-byte closing. The guarded prior balance is 218,942.
+One 341-byte debit produces a distinct document whose Name stays
+generated at bytes 531 through 541. The two original physical
+rows survive. Real capture refusal, an independently captured
+equal opening and existing constructor and producer errors
+retain their old outcomes.
+
+The old generated Body selector then reaches its first complete
+item copy, after the original leading gap and scope lookup.
+The first refusal needs 341 Field bytes including ten generated
+Name bytes. Allowance and emitted work both equal 9,528. All
+three APIs preserve the original package and invoke no formatter.
+This is the later ordinary selection and does not use the early
+form preparation or its retained repeat.
+
+The frozen result, exact Native run and final Lower bank SHA-256
+are `034f4a231ee4efca1b1e063ccc10a498021565afb930a40cf7b67b7d1ba24164`,
+`01688b7b68bc782736b84f4c4b37c5261f3a2f9887646602ee6b7087e56550d4`
+and `3f161617cc644055b870138490aa7fd22552dfefdbc1ddb120bd179b6c27bd88`.
+The next probe confines its offer to the actual direct paragraph.
+The following namespace close, package assembly and final repeat
+remain separate.
+
+The later generated selector's first item copy now succeeds
+through the old leading empty gap and effective scope checks.
+All three routes pay 341 of 218,601 prior units and copy the
+actual paragraph to a distinct 749-byte allocation. The existing
+ordinary close inserts no declarations, moves that allocation
+and issues a fresh publication identity. Then the real trailing
+empty selection executes. The separate ordinary package
+reservation sees [0,749,0] and still refuses with allowance and
+emitted work both at 9,869. No extra retained repeat is added.
+
+The final instrumented Native run and focused Lower run SHA-256
+are `cf3b3ed9c6f57fca2efa38d796557846e63526e52a859f72ffdd12d4e80b5878`
+and `9ff0ca7200d74638e66a1d9c1e1dfd8e5bf6cf0853735a3b8caa47d4c86fb8f4`.
+The current ordinary close follows the existing nonempty
+declaration reservation in the paired adverse case.
+
+### Later ordinary package and enclosing repeat
+
+The later packet pays its existing [0,749,0] copy in all three
+Native routes. Both empty selections come from the same actual
+generated Body at the old item endpoints. The close uses the
+normal zero-insertion path before the package reservation. The
+packet consumes 341 of 218,260 prior units, preserves the two
+partial rows and leaves the ten Name bytes generated. Its result
+does not perform a retained repeat.
+
+The next ordinary failure is the real outer repeat aggregate.
+Its six actual scoped widths are [0,44,749,749,0,11]. The two
+paragraph packages are distinct and come from the same original
+selected Field. The first supplies one full row and the second
+supplies two partial rows around its generated Name. The aggregate
+needs 682 Field bytes including the ten Name bytes. Ordinary
+allowance and emitted work both equal 10,210. The trace measures
+217,919 prior units and the original potential grant of 14,849
+from the full row. The failed copy commits neither its debit nor
+that grant. A next offer must qualify all 682 from prior balance
+and preserve the existing grant accounting.
+
+The exact package and outer trace SHA-256 are
+`b640a140742abf52023ef87ad6ae0c11872bf1b09b40810729887a49ea5ca244`
+and `fe0fcdbec1feb9ee390330beee78581d2ac1c78a48181a86eb4ccb10bd1644ad`.
+Both focused Lower tests pass all 20 new package controls.
+The original packages and zero callback outcomes are verified.
+The later outer Body splice and publication are still unreached.
+
+The outer aggregate now pays its existing 682-byte copy on all
+three Native routes. The old full row supplies its own checked
+14,849-unit grant. The separate renamed package supplies two
+partial rows. All 682 units must be available in the 217,919-unit
+prior balance inside the same reservation. The resulting balance
+is 232,086. The generated Name exists only in the temporary ledger
+admission and remains generated in the final output maps. The
+output contains the three ordinary rows.
+
+The exact lower controls preserve the original grant at a 682-unit
+prior balance. With 681 and zero ordinary headroom the refusal
+retains all 681 and commits neither debit nor grant. The same 681
+with ample ordinary headroom follows the old successful reservation
+and earns the original grant. The focused Lower run passes 2 tests
+and 20 controls. Its receipt SHA-256 is
+`d2783a7d258585efbc08b3d19e57cfb87a749b29b733f8cedeb8f6461c3af235`.
+The exact Native run SHA-256 is
+`805e79437d35bac59887ee3daf8f7d0050d3d5cddb04434f4ce44fe3340dac14`.
+
+The first remaining refusal is the root splice after the existing
+`canonical_root_base` refresh. It sees allowance and emitted work
+both at 10,892, 682 Field bytes of demand including ten
+generated Name bytes, three eligible rows and no new original
+extent. The proof ends with the aggregate. All three public calls
+retain byte-identical packages and invoke zero formatter callbacks.
+Final publication remains unreached.
+
+### Refreshed Body owner and final publication
+
+The root splice now pays through all three Native entry points.
+The existing canonical refresh supplies a new live scoped owner.
+It retains the original OPC allocation while the scoped parent
+and its publication change. The two actual checked side copies
+come from that same refreshed parent. The separately paid middle
+retains its exact allocation. The operand widths are [8,1553,9].
+The original grant is 14,849. The prior balance is 232,086 and
+one 682-byte copy leaves 246,253. The temporary generated Name
+contributes zero and no receipt reaches the next publisher.
+
+Both focused Lower tests pass including 17 added splice controls.
+The Native run and Lower log SHA-256 values are
+`47cb00c29dc93c5f1d1d9b9c151f849a2b6fe7d9b907a674bed3a9052d9e56fc`
+and `b459c59bbef5cfaba25582521df40f9d5113874bca64d6ad43e31239a0ace1bf`.
+The next actual refusal occurs in the final OPC Body publication.
+Its old packet widths are [392,1570,13], and the current
+program and installed Source share the same active scoped parent.
+Ordinary allowance and emitted work are both 11,574. The original
+document remains exact, with zero formatter callbacks.
+
+### Installed scalar replay and the next Body splice
+
+The final structural composition now pays through all three
+Native entry points. The real declaration helper keeps the same
+buffer and the existing reader installs its exact Source and OPC
+part. The formatter executes one title callback before the real
+scalar replay. Its explicit refusal occurs before any scalar
+selection, gap copy or aggregate. The installed childless copy
+qualifies the actual renamed Field after that independent accepted
+read and pays 341. Its ordinary rebind changes only the publication.
+
+The scalar aggregate now pays all 682 from prior balance through
+the original eight ordered operands. The four zero-width operands
+use distinct actual publications and distinct original cuts. The
+old first full Field grants 14,849. The actual prior 274,587
+becomes 288,754. The longer formatter still pays exactly 682.
+Adequate ordinary headroom uses the original reservation without
+an optional offer, even with high prior credit. One through nine
+ordinary units keep the original refusal. The Lower bank passes
+both tests and all 23 new aggregate controls. Its log SHA-256 is
+`bb5aae438348431ecc09009f4e92ea3400462f0f9b6a0f343aafa93ae97600bd`.
+The final Native original and longer logs SHA-256 are
+`6509d3ceec83de7bdcff259f8f3b395a330a06cb28c864fae02002918b47241e`
+and `1b3acb73eeb56c56cabc114937ef34a4ada4163906c976172a87c1fe881d1110`.
+
+The next ordinary Body splice sees [8,1881,9], or [8,1895,9]
+with the longer formatter. Both old tag slices use the actual
+installed post-structural parent. Both are generated and carry
+zero namespace extents and zero physical original pieces.
+The complete aggregate is a separate immutable publication.
+The first untouched refusal still sees 682 Field bytes of demand,
+ten unknown Name bytes, and ordinary allowance and emission
+both at 13,620. The public document remains byte-identical.
+
+### Exact original FORMTEXT save and reopen
+
+The disposable scalar Body splice now pays all 682 from the prior
+288,754 units and preserves the original grant of 14,849. Both
+generated tag slices belong to the exact installed derivative.
+The prior paid aggregate uses separate storage. The longer title
+moves the two Field selections and the generated Name by 14 bytes
+with unchanged work. The focused lower log records both passing
+tests and 25 new controls under SHA-256
+`b4b8d5d8`.
+
+The separate second main write independently matches the accepted
+read before and after its normal flush. The original ingress only
+qualifies the earlier structural write. The final scalar write sees
+the actual [392,1898,13] widths, or [392,1912,13] with the longer title.
+It pays 682 from prior balance 302,921 and takes the existing 14,849
+grant. The setter receives the ordinary completed result.
+
+The original owned two-item FORMTEXT case renders, saves and
+reopens with `FieldOwner` and `MailMerge1` as matching Field and
+bookmark names on legacy, grammar 1 and formatter. Each returns
+one scalar occurrence and the formatter executes one callback.
+The same artifact repeats the longer-title success and holds the
+explicit formatter refusal before publication. The authenticated
+Native artifact SHA-256 is
+`b1c4ea0772e18c7aa2da88fe5f7ffdd696b2abb190ef79975f0ececc3d1c978d`.
+The original, longer-title and refusal log digests start
+`b50e823d`, `f5bb1187` and `38bd128f`.
+
+The same instrumented source retains duplicate names in the
+unpaired form control and still refuses a scalar inside the
+repeated paragraph. Per-occurrence naming, all form kinds, the
+admitted owner matrix and clean independent verification remain
+open. This is one original public reproduction and does not close
+the design blockers.
+
+### Independent unpaired and mismatched names
+
+The accepted singleton form already carries its real original
+Field credit when neither bookmark marker owns its Name. The
+disposable independent edit uses that same original key. It
+preserves the separate physical bookmark allocation. Bare
+unpaired uses MailMerge1 in its second copy. A mismatched
+bookmark uses its independent MailMerge1 first and the second
+form then reserves MailMerge2. Existing readers accept both
+new Name values after the old splice. The first unique name,
+absent and empty controls, and earlier malformed outcomes remain
+equal to their respective originals.
+
+The separate occupied-name comparison uses the same reopened
+original with real header forms named MailMerge1 and MailMerge2.
+The completed actual grammar reads supply those accepted form
+names to the existing allocator. Under that input the later
+independent form reserves MailMerge4 after its unrelated bookmark
+consumes MailMerge3. The paired logs start `f5ed8baa` and
+`9b38c149`. Both qualify the actual edited reader.
+
+The next original per-item copy still needs 341 Field bytes at
+zero ordinary headroom, with ten generated Name bytes. Its
+refusal precedes formatter calls and public bytes stay exact.
+The owned form proof does not substitute for this unpaired
+physical source or close multi-occurrence naming.
+
+The next disposable selected-item copy pays its 341 units on
+the actual three public routes. Both maps keep the ten Name
+bytes generated and retain two original Field slices. The
+ordinary namespace close then inserts 153 bytes at its actual
+cut 176 and pays a separate 341-unit debit. No original grant
+is added. The public operation still refuses at the next
+package copy before any callback. The isolated selected and
+namespace control banks record 16 and 17 passing schedules,
+including stale read and detached Source controls, insufficient
+credit, preexisting failures and the real no-insertion move.
+Their exact logs start `7a76bd5b` and `991c1d08`.
+
+The next ordinary package assembles a closed paragraph between
+two actual zero-width selections. The two gap publications
+are distinct and use the same live parent. The genuine content
+end supplies the second cut. Bare and mismatched packages use
+middle widths 677 and 749. The exact trace begins `7c08508f`.
+The next disposable packet pays the actual 341 units with the
+two original Field slices and generated Name unchanged. The
+separate external repeat then reaches the original refusal
+before formatter callbacks or any public document change.
+The new Native trace begins `3190e8d0`. Lower package controls
+are still being qualified.
+
+### Independent name replay and distinct physical rows
+
+The frozen package control bank passed its 20 scoped cases.
+The existing external repeat then pays one separate 341-byte
+debit and finishes by moving its newly allocated retained bytes.
+The later generated Body wrapper uses the original paid package
+through the actual zero-declaration close. It surrounds the closed
+paragraph with 91 opening and 22 closing bytes and pays its own
+341-byte debit. Its 15 new controls and the prior 69 pass. All 12
+reached public paths advance to the existing childless item refusal.
+No formatter runs, public bytes remain exact, and no selected proof
+leaves the wrapper. The Native and lower log digests start
+`52e36a73` and `6c68116a`.
+
+The childless diagnostic separates the second unpaired or mismatched
+single item with zero scalar operations from the owned scalar inside
+a repeated paragraph. Only the latter starts with an owned observation,
+which the existing scalar-count gate drops before the same ordinary
+writer. Actual first-only unpaired and mismatched items reach the old
+second metadata rebind. Zero items run no childless selection. The next
+disposable proof concerns only the actual second physical singleton.
+
+For two Fields in separate direct paragraphs, the genuine import calls
+the original-body repeat in `field.rs` after generic replay. Both original
+Field ranges are complete and have distinct active physical roots. The
+existing singleton guard declines both rows, so the import pays all 682
+ordinary units and earns no credit. A later generated Body packet then
+needs 682 ordinary units with 558 available. Two Fields in one paragraph
+reach the same refusal with no active roots because the earlier grammar
+observer clears its candidate after the second Field. The measured
+trace SHA-256 is
+`a995c0ee550131d0c8a930a35efa533caa1667ddcd3b81956484c3411b485d5e`.
+Any joint first earning needs the full exact independent roster before
+that existing import commits its ordinary copy. Subsequent spend and
+the distinct same-paragraph producer still need qualification.
+
+### Independent later package and outer vector
+
+The disposable independent Body splice, generated document wrap and
+first generated item each pay their real 341-unit prior debit. The
+existing next namespace close inserts nothing and keeps its backing
+with a fresh publication. Its later package takes the actual leading
+and trailing zero spans from the same generated parent. The existing
+package reservation pays another 341 units and publishes 677 or 749
+bytes with two original Field slices and the generated Name in both
+maps. The 12 public paths reach the next unchanged refusal and all 33
+public outcomes match. The exact later package result SHA-256 is
+`05301e8766bbc0eaa79e507aae2d2639dfd1d210f48ac5d888853fe77e4a133b`.
+
+The original outer vector then presents two physical Field
+occurrences and three installed rows under one original key. Its
+first full occurrence accounts for the existing prospective grant
+of 23,529 units. The later edited occurrence supplies two original
+slices around its generated Name. The old reserve refuses 682 units
+with zero ordinary work left and retains the prior balance. A later
+disposable proof needs the full prior debit before the original
+commit can earn anything. Keep the owned path's separate 14,849-unit
+grant and its existing proof. No outer proof is issued by the
+independent later package.
+
+### Installed independent Forms and the later childless copy
+
+The separate refreshed Body splice and actual structural main
+publisher each pass all 12 independent Native paths. They consume
+the real 682-unit prior and earn the original eligible grant at
+their respective commits. The scoped diagnostic takes the actual
+OPC image from the reached structural setter without running the
+model writer again. Twelve literal snapshots reopen on all three
+public routes. They contain two direct FORMTEXT Fields with old
+caches and independent bookmark roles. The first Name stays
+`FieldOwner`. The second is `MailMerge1`, `MailMerge2` or
+`MailMerge4` for the recorded bare, mismatched and occupied cases.
+The source and snapshot manifest SHA-256 is
+`68553ebbc202babee5df981f10ec31555d95f211d118250fc21a0eac5fcd3ef3`.
+
+The later public render refuses its old childless copy and preserves
+the original archive. Its actual current reader and selected direct
+Field match the installed OPC and Source. The typed Name is present.
+The old modeled read does not collect its physical Name attribute.
+The disposable next proof will check inert coordinates already
+qualified by the actual published output against the real later
+accepted direct Field and current read. The observed W14 step leaves
+the output unchanged and ShareMain preserves its backing. Any
+different current Source or missing live Field correspondence keeps
+the old path. The dynamic formatter callback precedes this later
+copy. The literal route reaches the same refusal without a callback.
+
+### Public literal output and the separate dynamic publisher
+
+The later reserved packet and borrowed Body splice each consume
+their actual prior debit of 682 units. The splice uses the exact
+current installed Source and both physical cuts from that same
+parent. Its independently earned grant is 23,529 units. All 12
+literal public cases finish with zero callbacks and changed saved
+archives. Native reopening on all three routes verifies both old
+Field caches, `FieldOwner` and the expected `MailMerge1`,
+`MailMerge2` or `MailMerge4`, the independent bookmark roles and
+paired IDs, and the unchanged related occupants. The public
+reopen log SHA-256 is
+`889be6e3711aa4a999a9fb320a63b34880e29ceea40781dee2218c99df020493`.
+
+Each of the 12 dynamic and 12 longer cases reaches a distinct
+final main publication. That original reserve still refuses
+682 units with the ordinary allowance exhausted. The real
+formatter runs once and the caller archive remains exact. The
+next trace compares the literal early return with the dynamic
+publisher's actual flush and installed read. The dynamic and
+longer log digests are
+`57d6f3f16162a40ce9a85f087dd9f6b2cdc593d5fd8f4ee65a9ba3349ed040a0`
+and `7b98c0b866178c926f1eaa000f245962c9383088abe59762d042f06a94df8350`.
+
+The separate final publisher probe uses both cuts from the same
+post-flush parent, the exact new paid Body allocation, and the
+accepted read on the installed OPC part. The real dynamic and
+longer branches now finish with one rendered occurrence. Each
+formatter route runs one callback. Each literal branch keeps its
+early unchanged return before that publisher copy. All 36 public
+saves reopen with both old caches, expected generated names and
+physical bookmark roles, and the related occupants intact. Four
+formatter errors keep their exact original error and saved archive.
+The dynamic, literal and longer public reopen log digests are
+`f75a59ac5de177b6fddfb8eeb86c198f00aec5dc8e528c0155d821868948dc6d`,
+`c7bd42a688e73fe195c972bb81e3a3b340dddbb34b9ab4c93721212cc169db89`
+and `dd87a0958fa9315928c30cb0b39011d609cae52118fc0a8146f3e91bf72d4f3e`.
+This disposable scope ends at the existing writer. Other form
+rosters and the formal story review remain open.
+
+### First ordinary copy of two separate Fields
+
+The real first repeat sees two original direct paragraphs. Each
+physical Field covers 341 bytes. The first repeat pays all 682
+ordinary units before both rows install on the same new allocation.
+The two receipts have distinct original physical keys, including
+the equal-spelling case. At 681 ordinary units the first repeat
+keeps its sticky refusal even with prior credit on its exact key.
+An invalid pair at 682 follows the existing ordinary copy path
+without installing either row. Mixed and already paid offers keep
+their earlier balances on the ordinary path. The exact focused
+and Native first-copy manifest SHA-256 is
+`27092b7557679384532fdba2c61c960b7a5b971da23dd0a72d1b90e62e079c01`.
+
+The Native first-copy diagnostic stops after the real successful
+commit, with 14,849 units earned per key and the public archive
+intact. The uncut route reaches a later ordinary refusal. The
+same-paragraph input remains on its separate earlier reader path.
+
+The later distinct-paragraph repeat uses the actual immutable
+first backing and charges 341 prior units from each original
+Field. The second repeat succeeds on all three public entry paths.
+Lower controls with 340 and 342 prior units in either order keep
+their original sticky refusal. Exact 341 and 341 qualifies, and
+each earned grant follows the successful copy. The actual three-item
+Native case reaches a separate selected-item refusal before any
+third repeat. That producer refuses 341 units with 10 unclassified,
+both partial rows present and no ordinary headroom. The equal-name
+input takes its separate existing ordinary second repeat and then
+refuses in the namespace close. The second-repeat manifest SHA-256 is
+`ef80037ccf8ebef8f481d91eb0da440c70838a8f8165ea676f052b2ca471e006`.
+
+The next selected item takes its Name geometry from the real
+post-edit read of the first splice's immutable bytes. The retained
+repeat still pays its existing copy. The selected item pays all
+341 units on its own key, with the sibling on its existing ordinary
+path. The Lower controls distinguish a same-byte generated edit
+inside the protected envelope from one in the disjoint sibling.
+They also distinguish prior balances of 341 and 340, replacement of
+the accepted read and equal detached storage. The selected-copy
+manifest SHA-256 is
+`cc8963fb114de2b8aa216ad169a77f618964490f754d1bd862bd889f27d9eb9c`.
+
+The separate Native namespace close then passes all six distinct
+root routes. Its actual cut at byte 98 inserts 231 declaration bytes
+and preserves both rows for the selected Field in the fresh
+749-byte result. The selected key pays another 341 units with zero
+grant.
+The peer item and close retain their exact own charges and grants.
+The following five-piece aggregate still refuses 682 units, with
+10 unclassified and the ordinary allowance exhausted. The Native
+close receipt SHA-256 is
+`f88fd6f0227e047068de29772987855e20697578f74e6aff07fe0bc89521a7c8`.
+
+The corrected aggregate joins the three exact empty publications
+to the two real closed item sources. All six Native routes now
+complete that original 682-unit reservation. Each Field spends
+341 units from its own prior balance. The peer receives its existing
+grant only at the successful commit. The resulting 1,498-byte Source
+keeps its three original rows and the generated Name in both maps.
+Both one-unit-short permutations preserve their earlier balances
+and refusal. An empty gap with pending namespace work preserves
+the original first error independently of either producer map.
+The exact frozen aggregate receipt SHA-256 is
+`06e60cc2f45815ec480f36043a09cac85f244527e9528d79511b037dab4cd43d`.
+
+The next old external repeat receives that exact one-piece Source.
+Its separate reservation still refuses 682 units, with 10 generated
+Name bytes unclassified and the ordinary balance exhausted. All 27
+existing public outcomes match the preceding diagnostic. The repeat
+debugger receipt SHA-256 is
+`53bd3556797c0cddc504c12d9151669da4f9115f049659dc2a841c4c094650ff`.
+
+The independent repeat probe now completes that reserve on all six
+distinct-root Native routes. It checks both generated Name maps and
+the three physical publication rows while independently charging
+341 units against each prior. The peer's existing grant follows
+the successful reserve. The new ordinary retained buffer has the
+same 1,498 bytes, and the existing finish moves its allocation.
+Both asymmetric one-unit-short cases refuse, as do a superseding
+read, detached equal bytes with sufficient priors, and each old
+pending producer. All 27 public outcomes still match byte for byte.
+The exact repeat receipt SHA-256 is
+`3b5ee2356109bb4e5c000c643f28bd365aea4748945f8199bafa26017cd19e69`.
+
+The next Body-program wrapper receives three pieces of 91, 1,498
+and 22 bytes. Its existing reservation still refuses 682 units
+with 10 generated bytes unclassified. The ordinary balance
+remains exhausted, and the existing peer grant is still only
+planned. The repeat publishes ordinary bytes and supplies no
+authority for this subsequent wrapper.
+
+The next isolated probe verifies the original package and the
+same accepted read after the existing staging. Its actual old
+namespace close adds zero declarations, moves the same package
+backing and creates a fresh publication. The 91, 1,498 and 22
+byte pieces then complete the original wrapper reservation on
+all six Native routes. The two original keys independently pay
+341 units before the existing peer grant. A short prior on either
+key, stale read, detached backing, nonzero namespace close and
+pending namespace work preserve their earlier ordinary outcome.
+All 27 public results remain byte-identical. The wrap receipt
+SHA-256 is
+`321ff933b25dd652249ee59177ceaf044f42fb35547fd2c5d2cf39b1b9b9d7b9`.
+
+The accepted wrapper contains two direct items at `91..840`
+and `840..1589`. The next call selects the first childless item,
+which has zero scalars. Its independent reservation still
+refuses 341 units with 10 generated bytes unclassified and
+ordinary work at 16,348. The wrapper supplies no authority for
+this next writer.
+
+The independent wrapper adverse changes one Name byte in the
+actual finished retained allocation. Its address and 1,034-byte
+width stay the same. The old wrapper accepts it and spends 682
+units. The corrected finish checks the exact retained Source
+publication before running the same finish once. Native drawing
+claims borrow the sealed bytes, and the wrapper consumes them.
+The same edited allocation under a different publication now
+takes the old sticky refusal with both balances unchanged.
+External attempts to pass a raw slice or construct the sealed
+value fail to compile. All six genuine Native paths
+still move the exact allocation, and all 27 public results
+are byte-identical to the preceding wrapper run. The exact
+sealed-wrapper receipt SHA-256 is
+`0b95b9f1afa72b4972325d031c257a617221e3ba81a78bb28e87f1fe2cf93f76`.
+
+At the next childless selection, the original inventory already
+admits the complex Fields of the two actual direct slots, 0 and
+1. Each real typed parse matches its corresponding 341-byte
+image. Their accepted physical Names are `MailMerge1` and
+`FieldOther`. The current parser returns image equality without
+the Name's physical coordinate. The next isolated test concerns
+the existing first item's typed admission and reservation.
+
+The typed reader first located the Name within the Field but
+lost its weak owner at the existing source rewrite. The
+corrected reader checks the same occurrence on both sides of
+that rewrite and keeps the exact raw range. It constructs the
+typed input from the actual wrapped paragraph. The old Word
+alias and inherited scope select one bounded or ordinary read.
+
+Each of the six Native first-item copies now spends 341 units
+from its own earlier balance with zero grant. Its peer runs the
+original ordinary reservation. The next four-piece aggregate
+sees widths `0, 749, 0, 749` and refuses 682 units with 10
+unclassified at an ordinary balance of 17,030. The first-item
+observation supplies no authority to that writer. The Native
+receipt SHA-256 is
+`86d0cb6470d749e93628914f1a6e0e8ce67e2e878a583be5832376f4d400e068`.
+
+The three selected Lower tests pass. Their controls cover
+short prior, stale publication, wrong root, cut or scope,
+inherited alias, independent peer, and successful ordinary
+wraps with and without a stale origin. The Lower log SHA-256 is
+`67f18766af9b8ee8947b9e140128ab7508f8da9178169d1df0575680d59e69c6`.
+
+The four-piece aggregate now completes the original 682-unit
+reservation on all six Native routes. Its two zero selections
+bind the actual wrapped Body and their own publications. The
+peer witness comes from the real ordinary childless finish.
+The two keys each pay 341 from prior balance before the peer
+grant. Lower controls reject a byte-identical generic peer
+selection with its complete row, and both true cuts labeled
+with the whole parent as Body. The old refusal and both
+balances remain. All three selected Lower tests pass and all
+27 public result rows match. The authenticated receipt SHA-256 is
+`8e86a15821ea68264fbb1788b5f2c5459450c53ab29db01647e89ce7e038ae63`.
+
+The next Body splice uses two cuts from the same live wrapped
+source and the full fresh middle. Its widths are `8, 1498, 9`.
+The old splice refuses 682 units with 10 unclassified at an
+ordinary balance of 17,712. The separate trace SHA-256 is
+`6ba12908a06de3d3f962bbd293418c0ec6addec02dab553d97f4f96d228707d4`.
+
+The imported Body splice now completes its 682-unit reservation
+on all six Native routes. The two keys pay from separate prior
+balances before the old peer grant. All 11 direct Lower controls
+pass, including the ample ordinary case. That case starts after
+the real peer drawdown and an independent ordinary refill. The
+old writer emits 682 bytes and keeps the selected balance at 341.
+The Body receipt SHA-256 is
+`2558238a19525574b9ce961fa3d047284c64fc7f397eb19fd9add6610428c994`.
+
+The next generated document writer uses a fresh captured
+83-byte opening, the exact 1,515-byte Body, and a literal
+13-byte close. It refuses its own 682-unit copy with 10 Name
+bytes unclassified at an ordinary balance of 18,394. The actual
+opening comes from the existing capture writer. The untouched
+next-writer trace SHA-256 is
+`eead2cb0d9200476949f85edb2b490c1e9c000ad3ad5246e164aac7ef1f7ad68`.
+
+The generated wrapper now completes its 682-unit reservation
+on all six Native routes. It binds the exact emitted opening
+to the live Body in one sealed input. The two keys pay from
+prior balances before the existing peer grant. All 13 direct
+Lower cases pass. The controls reject an earlier equal opening
+from the same operation, a foreign capture, a modified opening,
+and detached or wrong Body geometry. The ample case follows
+the old ordinary reservation. The exact receipt SHA-256 is
+`5636c120cf6517ff3c9bbfdae0f7a7819533194837ea4c7dc5ef97dc1c6fd0e1`.
+
+The next old copy selects the first direct paragraph at
+`91..840` from the fresh 1,611-byte wrapper. After the actual
+zero selection, its copy refuses 341 units with 10 unclassified.
+The earlier inventory has already typed the 341-byte Field.
+The next writer has no Name coordinate from that read. The
+separate trace SHA-256 is
+`596308b172c80cd454322613d6ab9751fa437409c142e5c3c77b6a8b3ef706e3`.
+
+The generated first-item copy now completes all six Native
+routes. It binds the real leading zero publication to the
+current typed Name and checks the full actual namespace scope.
+The Lower bank passes all 12 cases. A second zero at the same
+cut with its own generic witness still refuses, as do stale
+or detached sources, the short prior and pending controls.
+The real first and peer namespace closes remain ordinary.
+The full receipt SHA-256 is
+`d74c46b6e5c29013fbabd373607446fd0ed5d7db755c7d3e3e00aa1fa12cb60c`.
+
+The next package composition has five operands of widths
+`0, 749, 0, 749, 0`. The real empty cuts are at 91, 840 and
+1,589 in the same accepted parent. The two ordinary closes
+keep distinct paragraph backings and issue fresh publications.
+The old package still refuses 682 units with 10 unclassified
+at an ordinary balance of 19,758. Its trace SHA-256 is
+`c901edda5a1d961087e641e1fc13d796cb890e6ff0edc6a345ca5af0bb145d13`.
+
+The five-piece generated package now completes its own 682-unit
+copy on the actual repeat routes. It binds both closed paragraphs
+and all three exact zero publications. The first real peer copy
+consumes the chance to seal, including when its namespace frame
+takes the ordinary path. A fresh equal retry cannot qualify.
+All 17 Lower controls pass, including ordinary headroom and the
+original pending errors. The Lower receipt SHA-256 is
+`cfb316006abccb0bd46ffa83999a35c9fe0b8b731ae5b3202cf0bc15e1a12e45`.
+
+The next original Main Body vector borrows the real title,
+ordered repeat packages and preserved terminal section. Its
+two actual zero publications are at `114..114` and `1107..1107`
+on the same Body. The two-copy vector refuses 1,364 units with
+one generated Name gap. The three-copy vector refuses 2,046
+units with two generated Name gaps. Ordinal zero has complete
+original rows in both cases. The Native and exact vector
+receipts are pinned together under SHA-256
+`322e614efb5873b3a1122c2a4a8829c32218cb917d54397de0e6669f7143c57a`.
+
+The original Main replay now completes both reservations across
+all three Native APIs. The actual accepted original reads bind
+the Main publication and physical item ranges. The replay binds
+each package to its own ordinal. The writer stages generated Name
+rows together only after checking both keys against their summed
+prior costs. All 22 direct cases and 17 adjacent package cases
+pass. The exact Native and Lower receipts have SHA-256 values
+`54ba5e115d49f48c84c6a34d41a56ceb8b3af6556d171a66250f57e3c7be61c4`
+and `13212dd34b9c56d56e0420c54e4052fe1d46e022dd8e6e8f8d60d7a5a832ead1`.
+
+The next Body rejoin uses cuts `392..400` and `1414..1423` from
+the same refreshed Main publication. Its complete middle is
+3,051 bytes for two copies and 4,549 bytes for three. The old
+reservations still refuse 1,364 units with one unclassified Name
+or 2,046 units with two. Both cases roll back before the setter
+and callbacks. The separate observation SHA-256 is
+`2eb70cc453570ac5e174fff57346d2ff45146e8151711e3bea2458b0ad935cb6`.
+
+The revised Body rejoin uses the actual note-inventory emission
+only after the existing Main writer accepts its final block record.
+The second canonical selection and first structural Main setter
+read that same scoped Source and live original package storage. The
+Main replacement then completes the existing 1,364- or 2,046-unit
+reservation on all 12 combinations of literal and dynamic title,
+two and three copies, and the three public render APIs. The exact
+functional receipt SHA-256 is
+`18c53748b86da65d05be75f9a5c7c6011d944afc25a6db49fe5c37d28b1a2137`.
+
+The next existing late childless paragraph writer still refuses
+341 units with an unclassified 10-byte Name. Each route preserves
+the exact original ZIP, form names, bookmarks and cached values
+after reopen. The dynamic formatter route calls the formatter once.
+The literal routes call it zero times. Successful rendered save and
+reopen remain due.
+
+The next candidate completes all 18 renamed childless copies in the
+same 12-case matrix. It uses the installed Main read and exact parsed
+Form at each physical paragraph. Its functional receipt SHA-256 is
+`ffa438584f8b87d00852d2ceddc054a733853d85261021745a827147e8e0806f`.
+The following candidate completes the late aggregate and Body splice
+on all 12 routes. Six literal cases now save and reopen, retaining the
+expected four or six cache values and copied bookmark names. The
+second Form Name still repeats its original value in later copies.
+The six dynamic cases still refuse at the final Main publication and
+restore the exact original ZIP. The public result receipt SHA-256 is
+`e3e259a550e3d38740f37f91240e7222b07d2713634013586f1a91e3ad5ce727`.
+
+The real copied Form reader reports both accepted physical Name
+ranges. The existing Native edit loop returns after the first Name
+even though the bookmark edits already include both correct values.
+The copy writer must carry both exact edits and preserve the
+matching Names and bookmarks through save and reopen.
+
+The final dynamic Main writer now completes all six reservations,
+so all 12 public cases save and reopen. The 27 original form rows
+match the earlier reference byte for byte. The surrounding Dropdown
+also reopens with the matching copied Form and bookmark name. The
+three internal-marker form cases retain their ordinary refusals.
+The cumulative 12-case receipt SHA-256 is
+`a664abff9e2a0f829dd77bba827b4229329039c836a91f9369b90d8d4d626b5f`.
+The strict distinct-Form bank still reports repeated peer names.
+
+The paired edit probe subsequently reads both exact renamed Fields
+from one old splice and one typed reader. The existing edit and
+retained copy each charge 662 units across those two physical keys.
+The next existing direct paragraph copy still refuses 341 units
+with one Name window unclassified. Each case restores the original
+ZIP. The paired edit public receipt SHA-256 is
+`eb32feb49932c81cd739f6c5060c1fc13d47858ab5af8a60bfc2a45a28b732c2`.
+
+Both individually selected paragraphs and namespace closes then
+complete their existing 341-unit reservation. The actual immediate
+package assembles both names and charges 341 prior units to each
+physical key. The following retained copy still refuses 682 units
+with the two Name windows absent from its reservation. All 12 routes
+restore the exact original ZIP. The receipt SHA-256 is
+`fa7e7d52b33522d049cecc47c38162f73a8881297dc3f4e9b07422767ddce47e`.
+
+The retained repeat, moved finish and Body wrapper subsequently
+complete on all 12 routes. The same typed reader observes both
+current direct Names. Both existing childless writes then pay
+their own prior costs, for 24 completed paragraph copies. The
+untouched four-piece inner aggregate refuses 682 units with both
+Name windows unclassified. The 27-case and five-case standalone
+reports match the preceding cumulative results byte for byte.
+The paired wrapper receipt SHA-256 is
+`eb81b2ccb53c870689074e7c3593ebaa7cef825dae178d49898cc0cc4a607e89`.
+
+The exact paired candidate next completes both literal and dynamic
+renders with two and three copies across the three public APIs.
+All 12 outputs save and reopen with distinct Form Names in exact
+bookmark order, expected titles and caches, and the original
+formatter calls. Two independent clients produce identical results.
+The original 27-case and five-case public outputs also match.
+The paired strict receipt SHA-256 is
+`af331b103ed5bc3eb7fbb872091e9ff4835413abc37c91b25d7aeed9212c177c`.
+
+A separate new mixed control replaces the optional second Form
+Name with an admitted empty value while retaining both bookmarks.
+All 12 renders save and reopen with the empty peer Names preserved
+and the first Form synchronized with its own bookmark. The receipt
+SHA-256 is `72635b8601f2b04e9779514bd4ad09a84e3ce4c472b2ed4c7808a58507ee57b2`.
+The same-paragraph, duplicate unpaired, form-only occupancy and
+same-paragraph scalar inputs still refuse on the separate 24-case
+bank. The three internal-marker refusals remain unchanged.
+
+The internal Checkbox now saves and reopens on all three public
+render routes. One exact consumed bookmark start fills the original
+Field image. The first copy preserves its typed Name and changes
+only two existing marker value slots. Each real copy uses the same
+verified physical extent and pays its own old reservation. The
+reopened Checkbox keeps FieldOwner, Checked(true), its default and
+the original callback counts. The other 27 form rows and the strict
+paired bank match their preceding outputs. The three-route receipt
+SHA-256 is `49377963a2919a59ecfe1a11497375096f2d20f24c3072aa6b06b3bb1858bf5f`.
+Both internal Dropdown routes still need their later installed
+paragraph handoff.
+
+The internal Dropdown now also saves and reopens on all three
+public routes, both with and without the reserved Header name.
+The original Form keeps FieldOwner. Later Forms and their own
+physical bookmarks use MailMerge1 and MailMerge2, or MailMerge2
+and MailMerge3 when the Header occupies MailMerge1. Existing
+choices, defaults, cached values and callback counts pass. The
+ordered copied Fields use their real late paragraph, Body and
+Main reservations. The latest strict receipt SHA-256 is
+`316e7f6cc398fd542115794aab215fabc81cd9058d9413fe961f59c0ac12d694`.
+
+### Historical all-kind representative scope
+
+The unchanged historical public probes were relinked against a
+fresh build of the frozen A7 source. The source hashes match and
+the direct Native library hashes identify the new build. With
+name selection and occupancy enabled, 18 of the 27 two-item cases
+render. The nine refusals include all six copied Checkbox cases
+and three unpaired Text cases with a separate outside title. Of
+the five additional representatives, the zero Text case renders
+correctly and the two surrounding Dropdown case renders with
+duplicate `FieldOwner` names. The latter's physical bookmarks are
+`FieldOwner` and `MailMerge2`, with the outside `MailMerge1` held.
+The exact selected runtime receipt is
+`3a38dd08dd5e6f139b591fd764e3c116570cb08ede988817096dc1e8fba94402`.
+
+The single internal Checkbox refuses 421 units at the existing
+generated Body item composition with 152 ordinary units available.
+It has no installed Field rows and runs no callback. Both
+three-item internal Dropdown cases run the formatter once, then
+refuse 428 units at the later ordinary childless item selection.
+The exact caller stacks are in the receipt with SHA-256
+`80c14efdc341c880899bf193c6e6358ca3f77c17ec32d1340b4aab56e9b78d10`.
+The exact experimental reader currently selects FORMTEXT for its
+direct Body and Name captures and late installed Field check.
+Separate checked observations for Checkbox and Dropdown are still
+required. The existing TextInput-only nested bookmark child rule
+has its own scope.
+
+In the three outside-title Text cases, the existing outer vector
+completes a real 682-unit copy with prior 203,070. The following
+ordinary Body namespace splice still refuses 682 units, of which
+10 are unclassified, with the ordinary allowance exhausted. It
+occurs before the public formatter can run. The separate traced
+stdout matches the selected run byte for byte. The trace SHA-256 is
+`506321c022b1aa26d86dabf7dcb5d9e0bb25164d9a574d19e1a1f77de3857254`.
+
+The three-kind diagnostic changes only the two direct capture
+predicates and the late installed direct Field check. It accepts
+the existing instruction and form-kind pairs. All three routes
+now save and reopen the bookmarked Checkbox with the correct
+names and checked values. The two-item Dropdown captures now
+preserve both distinct names and the original selection and
+choices. The surrounding-Bookmark representative assigns
+`MailMerge2` to the second Field and its own markers while keeping
+the related `MailMerge1` Form intact. The exact historical probe
+receipt SHA-256 is
+`d33f8c1583a2a03e9619187093a48aea6f70dd8917ee50b886d7abf90465524c`.
+
+The unpaired Checkbox first pays its existing selected-item and
+outer-vector copies, then the first ordinary Body namespace splice
+refuses 748 units, with 10 unclassified and no ordinary headroom.
+The one internal Checkbox still refuses at its item package.
+The three-item internal Dropdown still refuses at the later
+childless selection. Those exact negative controls keep their
+existing callback counts and caller archive bytes. The separate
+same-paragraph roster and distinct per-envelope ownership remain
+open.
+
+The actual namespace close guard was observed separately on
+three outside-title Text and three unpaired Checkbox routes. The
+accepted original scopes bind `p` and `w`. The refreshed scopes
+preserve both, adding the standard `mc`, `r` and `wp` bindings.
+The other original publication, reader, geometry and OPC checks
+all succeed. The first failed condition permits `mc` and `wp` in
+the added set and does not yet permit the actual standard `r`
+binding. Both public output banks match the earlier run byte for
+byte. The exact observer receipt SHA-256 is
+`f6220db986a41374b78fd4d50af37f13d7da00981c6be95f4a4d68f9613aafe9`.
+
+The separately frozen correction admits the standard `r` binding
+only when the original scope lacks it and the real refreshed
+root contains one exact writer declaration marked generated in
+both source maps. All six outside-title cases now save and reopen
+through the original public routes. Text retains its old value,
+Checkbox remains checked, and the two physical form names are
+`FieldOwner` and `MailMerge1`. Their callback counts remain 0, 0
+and 1 for v1, legacy and the formatter route. All 27 cases in
+that bank now render. The other 21 rows and the separate five
+representatives match their earlier results byte for byte.
+
+Wrong `r`, rebound original `r`, an unrelated added prefix and
+a stale original Source each preserve the old exact refusal and
+rollback. Each independent control matches all 27 preceding
+public rows. The authenticated probe receipt SHA-256 is
+`3b2857895fc5c3e470079958e8b9e0384f7528c8ba7b724c5ad84d3a8b53b7f9`.

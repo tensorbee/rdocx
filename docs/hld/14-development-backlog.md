@@ -9587,7 +9587,16 @@ The repository ruleset requires only the `CI gate` status, and the `ci-gate` job
 **Test gate**: regression
 **Spec reference**: 10-bindings-spec.md template ranges, 04-opc-and-packaging.md scoped publication.
 
-Adopt the F-X353 scoped Field-copy provider in the Native template importer so copied header/footer paragraphs holding a scalar beside a renamed or unrenamed Field render on the versioned, legacy, formatter and loop-only routes. Preserve every original A1-A21 count, section/reference target, formatter location/order, nested table/control/textbox and note case. Remove the interim copied scalar/Field refusal only after those paths qualify. Retain atomic original document/package and held-state behavior on refusal.
+Adopt the F-X353 scoped Field-copy provider in the Native template importer so copied header/footer paragraphs holding a scalar beside a renamed or unrenamed Field render on the versioned, legacy, formatter and loop-only routes. Preserve every original A1-A21 count, section/reference target, formatter location/order, nested table/control/textbox and note case. The original related reader provides accepted simple and complex Field occurrences to the first physical Header or Footer copy. Each subsequent copy carries the exact complete retained image through the existing producer joins. Retain atomic original document/package and held-state behavior on refusal.
+The approved original Header extension takes the accepted direct simple REF
+from the existing scalar paragraph reader. It binds the actual first fresh
+companion copy and retains the paid Field through the selected bookmark edit
+and scoped publication. The existing refusal remains for fields without the
+required copy evidence.
+Bind eligible note Fields to the installed model and its exact package and
+Source storage. Use lower physical reference edits with the allocator's actual
+bookmark names and carry normalized work through the Native template call
+chain. The lower provider owns derived Field coverage and work accounting.
 
 The consumer supplies the real installed model/package/Source relation at the first copied-note composition, preserves Native event validation and uses the provider's shared semantic target and physical recipe. It consumes the actual Source at the real allocation rewrite and activates only the genuine expanded original owner. The provider alone owns per-key earning/demand and bounded work. Actual qualified materialization earns once, including intermediate or later-pruned buffers. Preparation, replay, failed and no-copy requests earn none. No part pool, byte search, name-position pairing, extra reader/model/preparer, source input or allowance is permitted.
 
@@ -9630,7 +9639,12 @@ Word Markdown conversion writes a bold or italic run as `**text**` or `*text*` j
 
 A template `{% for %}` range whose owner is a header or footer part refuses when a paragraph in it holds a scalar such as `{{ title }}` beside a field, even when nothing is copied to another part. The refusal comes from the same scoped Field work ledger that F-X333 credits for copied header and footer parts. Found by the F-X333 design contract pass 1 on 2026-11-14 and moved into S96.1 by the user under Q-S961-INT-47. Make the case render on the versioned, legacy, formatter and loop-only routes with a credit bounded in the same terms as F-X333, keep an underived Field refusing with a named template error, and pin header, footer, first-page and even-page owners. Independent review and its own labelled commit. The hash harness is expected unchanged.
 
-Q-S961-INT-560 requires producer-classified normalized-work error transport and preserves callback errors with identical payloads. The proposed shared repeat result is one added F353 public method, without classifying arbitrary outer render failures. Full producer coverage and acceptance remain required.
+The checked original related reader selects complete Field images in
+the actual local item. An ordinary materialized copy earns immutable
+proof for that Field. Later selected copies reuse it through namespace
+closure, assembly and replay. A classified work refusal from this route
+names the physical part and preserves callback errors with identical
+payloads. The fresh related-part copy has its own producer.
 
 ### F-X337, Keep adjacent code runs as separate code spans in Markdown conversion
 
@@ -9658,11 +9672,22 @@ The separately registered callback aggregate expectation maintenance F372 must r
 
 **Sprint**: S96.2
 **Size**: S
-**Depends on**: F-X329
+**Depends on**: F-X329, F-X331, F-X333, F-X341
 **Test gate**: regression
 **Spec reference**: 10-bindings-spec.md template ranges.
 
-A footnote, endnote or comment whose reference sits inside a template `{% for %}` range refuses with `invalid template: missing template path` when it holds the loop variable, for example `{{ item }}`, because every note and comment program is evaluated once in the root scope and a copied note replays its origin's execution. A root-scope scalar such as `{{ title }}` in the same note renders. Found by the F-X329 microscope pass 2 on 2026-11-14, present on the Base, and moved into S96.1 under Q-S961-INT-50 by the user's ruling that every finding in this sprint is fixed in it with the INT recommendation taken. Evaluate each note and comment copy in the scope of the iteration that holds its reference, on the versioned, legacy, formatter and loop-only routes, keep a note referenced outside any range in the root scope, and pin footnote, endnote and comment legs with nested ranges. Independent review and its own labelled commit. The hash harness is expected unchanged.
+A normal footnote or endnote copy evaluates in the iteration scope of its
+actual reference on the legacy, versioned, formatter and loop-only routes.
+An original note with an outside reference still evaluates at root. Retained
+original and intermediate notes still contribute their scalar occurrences and
+formatter callbacks. Copied comments keep their original text and tags,
+including when a dependency links them to a normal note. Cover nested notes,
+footnotes and endnotes, actual importing comment anchors, zero iterations,
+physical reference owners and successful renders that select the inner value
+instead of a root property with the same name. HLD10 records the change in
+successful output. Found on the Base during F-X329 microscope pass 2 on
+2026-11-14 and moved into S96.1 under Q-S961-INT-50. The hash harness is
+expected unchanged.
 
 ### F-X340, Write mail merge and bibliography source parts without redundant namespace declarations
 
@@ -9726,7 +9751,7 @@ Word Markdown conversion falls back to inline `<strong>`, `<em>` and `<del>` HTM
 **Test gate**: regression
 **Spec reference**: 10-bindings-spec.md Markdown conversion.
 
-Write each supported typed ruby base and annotation once in reading order as literal CommonMark reading notation. Preserve actual marks, code/source boundaries, literal references, current edits and existing container behavior, with exact neighbor controls against pinned pulldown-cmark and cmark-gfm. Core run ownership, required properties, base projection and editing belong to F-X358.
+Write each supported typed ruby base and annotation once in reading order as literal CommonMark reading notation, including fenced `HTMLPreformatted` and `HTMLQuotedPreformatted` paragraphs without changing unrelated no-ruby field visibility. Preserve actual marks, code/source boundaries, literal references, current edits and existing container behavior, with exact neighbor controls against pinned pulldown-cmark and cmark-gfm. Core run ownership, required properties, base projection and editing belong to F-X358.
 
 Use F-X349 shared current Field-display preparation for admitted Field-contained ruby, preserving its exact typed/current and effective semantic fallback boundaries. All providers must complete before claim. Preserve the separate base-plus-annotation acceptance, registered S size, regression gate, exact sample-delta review and immutable hash baselines.
 
@@ -9738,7 +9763,21 @@ Use F-X349 shared current Field-display preparation for admitted Field-contained
 **Test gate**: regression
 **Spec reference**: 10-bindings-spec.md template ranges.
 
-A grammar 1 `{% for %}` range in the main body refuses when an item holds a legacy form field such as a FORMTEXT field with its `w:ffData`, even when no header or footer copy is involved. The F-X346 design draft found the refusal is wider: FORMTEXT and FORMCHECKBOX fields refuse in any template render, outside a range too, because each inventory pass charges their field work again with no argument allowance. Found by the F-X331 design contract pass 3 on 2026-11-14, present on the Base, and moved into S96.1 under Q-S961-INT-57 by the user's ruling that every finding in this sprint is fixed in it with the INT recommendation taken. Make text, check box and drop-down form fields expand inside a range on the versioned, legacy, formatter and loop-only routes, give each copy's form field and its bookmark a distinct name in the way F-X331 renames bookmarks, keep a form field outside any range unchanged, and pin each kind. Independent review and its own labelled commit. The hash harness is expected unchanged.
+Before F-X346, grammar 1 Main body ranges could refuse when an item
+held a legacy form field. The F-X331 design review on 2026-11-14 found
+that FORMTEXT and FORMCHECKBOX could also refuse outside a range when
+inventory materialized the Field again. Q-S961-INT-57 carried that
+finding into the sprint work. F-X346 covers text, checkbox and
+drop-down fields in legacy, versioned, formatter and scalar-free
+ranges. The expected hash harness is unchanged.
+
+F-X346 uses the accepted physical form positions from the Lower reader
+and the existing Native template identity allocator. Versioned, legacy,
+formatter and scalar-free ranges support legacy Form copies inside the
+Main body. Paired names follow their copied bookmark, independent
+nonempty names reserve their own targets, and outside form data stays
+with the original owner. Native inventory, save and reopen, and the
+existing part and ordinal setter observe the resulting physical copies.
 
 Q-S961-INT-561 corrects punctuation in the shared pending design text without changing its public signatures, algorithm or qualification obligations.
 
@@ -9781,7 +9820,7 @@ The field display projection in rdocx-oxml (`CT_R::content_text`) writes nothing
 
 **Sprint**: S96.2
 **Size**: S
-**Depends on**: F-X346
+**Depends on**: F-X346, F-X336
 **Test gate**: regression
 **Spec reference**: 10-bindings-spec.md template rendering.
 
@@ -9807,9 +9846,19 @@ Word Markdown conversion writes a line break inside a heading or a table cell as
 **Test gate**: regression
 **Spec reference**: 10-bindings-spec.md template ranges.
 
-A nested `{% for %}` range whose outer body holds only the inner range refuses with the internal `document fragment main body is empty` when one inner array is empty, for example `groups: [{name: A, items: []}, {name: B, items: [b1]}]`, while the same template renders when the outer body also holds a paragraph. Found by the F-X339 design contract pass 1 on 2026-11-14, present on the Base, and moved into S96.1 under Q-S961-INT-64 by the user's ruling that every finding in this sprint is fixed in it with the INT recommendation taken. Make an empty inner iteration contribute nothing on every route, keep a genuinely malformed template refusing with a named error, and pin nested body, row and cell legs. Independent review and its own labelled commit. The hash harness is expected unchanged.
+On the historical Base, a nested `{% for %}` range whose outer body held only the inner range refused with the internal `document fragment main body is empty` when one inner array is empty, for example `groups: [{name: A, items: []}, {name: B, items: [b1]}]`, while the same template rendered when the outer body also held a paragraph. Found by the F-X339 design contract pass 1 on 2026-11-14, present on the Base, and moved into S96.1 under Q-S961-INT-64 by the user's ruling that every finding in this sprint is fixed in it with the INT recommendation taken. Make an empty inner iteration contribute nothing on every route, keep a genuinely malformed template refusing with a named error, and pin nested body, row and cell legs. Independent review and its own labelled commit. The hash harness is expected unchanged.
 
 Preserve the actual qualified root and Body metadata through successful nested-range publication and save/reopen, including retained paragraph-owned sections and the original final section. Q-S961-INT-460 owns this retention acceptance within F-X352. Source-backed namespace/owner correspondence and existing malformed-template refusals remain required. Q-S961-INT-492 preserves the existing document-root interpretation error before newly modeled Body interpretation, with the same physical successful-capture demand guard and no accepted unaccounted record. Q-S961-INT-490 corrects its admission cost classification: the unchanged model guard counts weighted owners/table depth, while actual capture, clone and output accounting handles metadata bytes without a new model quota. Q-S961-INT-493 requires the actual assigned opaque children to serialize and reopen with valid namespace identity while retaining glossary wrapper authority. Q-S961-INT-497 reconciles Native namespace guards with the actual preserved current Body scope without weakening genuine conflict refusals. Q-S961-INT-504 requires exact namespace-copy demand for genuine overlapping content-control and typed text-box Body captures. Its pending design preserves existing early admission and investigates the newly missing component at the actual pre-output closure discovery and exact-length frontier, with explicit changed error priority and complete accounting ownership still required. Q-S961-INT-506 to Q-S961-INT-509 retain genuine Native diagnostics and Result behavior under the strict gate. Q-S961-INT-510 includes the genuine earlier whole-AlternateContent scope copy and its distinct operand and success prerequisite in that demand schedule. Q-S961-INT-511 qualifies the actual current-part cache producer before testing held-frame and changed-Body correspondence. Q-S961-INT-512 resolves the genuinely qualified canonical comparison mismatch without substituting a parsed input model or weakening proof. Q-S961-INT-513 closes the concrete shared image-postscan selector and attribute-namespace callable boundary. Q-S961-INT-514 selects an explicit new metadata Resource refusal after reached guards and before closure-copy or operation commit, with disclosed priority over unvisited later errors. Q-S961-INT-517 supplies the real saved scalar output length to the late replay geometry owner after the byte output has been consumed, without a clone or earlier success. Q-S961-INT-519 separates unchanged-baseline checks from actual candidate overlay qualification. Q-S961-INT-520 permits byte-exact same-walk witnessed Body gap publication at the existing parser-fidelity boundary, including its disclosed Comment/PI lexical-validation limit. Q-S961-INT-521 limits old scanner-test changes to enumerated mechanical None arguments, with inverse proof preserving all assertions and inputs. Q-S961-INT-522 keeps proposed pending-namespace transport within the strict argument limit using its actual cohesive borrowed input. Q-S961-INT-523 includes checked reader admission in the complete proposed namespace-transport caller inventory. Q-S961-INT-524 qualifies the actual exhaustion and wrapper-copy refusal producer before correcting the new diagnostic control. Q-S961-INT-531 carries the actual parent accounting context through the ordinary revision identity-retention adapter without renewing capacity. Q-S961-INT-535 pins the scoped accepting-root fallback contract to its real early constructor-refusal branches. Q-S961-INT-537 retains actual Revision private input counts. Q-S961-INT-538 places accounting before semantic accepted-text wrapper parsing during normalization planning and retains refusal through a no-plan result. Q-S961-INT-539 includes distinct Ruby and Ruby-property raw storage and actual phonetic Run successors in the concrete MODEL acquisition interface. Q-S961-INT-540 requires an independently applicable current source base and a distinct target for isolated acquisition type proof. Q-S961-INT-541 pins accepted-text guards to their actual source interval. Q-S961-INT-542 excludes the removed accounting-only registry field from wrapper and standalone contexts. Q-S961-INT-543 completes the empty glossary Body constructor when composing the isolated prototype baseline, preserving wrapper metadata authority. Q-S961-INT-544 grounds the matching nonempty Body metadata initialization at its actual return, distinguishing the separate control-facts argument. Q-S961-INT-545 keeps the new test-only Revision observer before its existing test module under strict lint. Q-S961-INT-546 qualifies the prepared-control source-observation premise against its actual producer and iterator selection before claiming indirect semantic-reader execution. Q-S961-INT-547 pins the activation proposal to the actual current identity field before its lifecycle policy is selected. Q-S961-INT-548 preserves the unproved wider current-key invariant after withdrawing an auxiliary source scan outside its allowed range. Q-S961-INT-549 preserves existing selector-owned metadata through its actual payload-copy and source-push frontiers. Q-S961-INT-550 preserves the uncommitted zero-update candidate wording without claiming earlier staged effects were absent. Q-S961-INT-551 makes the selected internal writer factories callable from their operation gateways without public context exposure. Q-S961-INT-552 corrects the residual nested-story copier attribution and separates real remapping from import and test calls. Q-S961-INT-553 gives the standalone model initializer a usable internal error-return boundary while retaining producer-only failure classification. Q-S961-INT-554 bounds the fragment copier caller corpus and acknowledges the distinct comparison entry without adding ordinary-update input credit. Q-S961-INT-555 repairs two prose-gate violations without changing the contract. Q-S961-INT-556 distinguishes the primary alias witness read from real later debug preparations. Q-S961-INT-463 owns the finite public main-Body-to-glossary handoff: retain actual glossary wrapper metadata authority while publishing assigned current Body children and section through shared substantive serialization, without transplanting main-root metadata or assuming a bare fixed-width wrapper.
+
+F-X405 supplies the checked empty Body publication and retained
+metadata rules for this story. F-X352 qualifies their composition with
+F-X339 normal notes, opaque comments and generated related owners.
+When the inner range selects a previously emitted related part, the
+actual same-owner Source handback carries the remapped note references
+and the original related lexical structure. The saved section points
+to the final related part when the inner range emits it. When the inner
+range emits no Body content, earlier real normal-note allocations remain
+in their actual physical order under the existing retained-note policy.
 
 ### F-X353, Align template copy field credits with XML spans and quoted switches
 
@@ -9852,6 +9901,14 @@ Registered under Q-S961-INT-66 by the standing user ruling to fix every S96.1 fi
 **Spec reference**: 04-opc-and-packaging.md namespace scope, preserved XML and scoped publication.
 
 The F-X342 V4 and V6 to V9 probes confirm redundant retained-run declarations after paragraph namespace replay. Body items are written before final nested namespace owners are replayed (`crates/rdocx/src/document.rs:11696`, `crates/rdocx/src/document.rs:32992`, helper `crates/rdocx/src/document.rs:4823`). A generated closure can therefore repeat a final paragraph binding, or survive after its unused conflicting binding disappears. Foreign-namespace controls remain correct and rule out indiscriminate stripping. Witnesses and emitted XML are retained in s961-f342-design-1 custody.
+
+The public header-reference witness uses the Z1 constructor in
+`template_range_copies_get_their_own_header_and_references`. Its original
+6,219-byte package has SHA-256
+`b01ea858b911f8dd90813e265cb45f0cefb37f157f6b66b97f5ae3bbaa0aeef5`.
+The two-item render resolves both references to the header bookmark
+`HdrMark`. The authored and generated hyperlink declaration controls use
+separate original paragraph inputs.
 
 Make retained run and paragraph-property publication use the final modeled-owner namespace scopes consistently with namespace replay and producer-scope preservation. Remove only redundant generated closures, preserving every binding required by local rebinding and all unmodelled producer XML. Pin both edit orders and reopened output, aliases, absent, same and different bindings, and the V4 and V6 to V9 controls. F-X342 explicitly owns only currently emitted scopes, so this is a separate precise design. Independent design, actual predecessor RED and fixed GREEN, microscope and its own labelled behavior commit remain required. Declare any intentional sample delta before verification, never re-record the baseline.
 
@@ -9949,6 +10006,8 @@ Q-S961-INT-464 to Q-S961-INT-489 register the26 distinct primary findings from t
 
 Q-S961-INT-557 reconciles the earlier unresolved Ruby selector wording with the already selected Q444 shared physical policy and CT_P coordination methods. Actual implementation and representative qualification remain required, with no extra public selection API.
 
+Implemented scope aligns `w:ruby` under `RunContent::Ruby(CT_Ruby)` with private copy-on-write state, signed `CT_RubyPr.hps_raise: Option<i64>`, descriptive `RubyPosition` base editing and checked `Paragraph::split_ruby_base_run`, lazy deterministic contextual property completion shared via `rdocx_layout::engine::complete_ruby_properties`, `Document::set_ruby_properties`, `Field::set_cached_ruby_properties` and `Document::insert_field_with_cached_runs`, semantic HTML `<ruby>/<rt>` output and base-only Markdown, RTF, ODT, EPUB and plain text while retaining the registered size, dependency and regression gate policy.
+
 ### F-X359, Reuse exact surviving heading-fragment bookmarks on repeated TOC rebuild
 
 **Sprint**: S96.1
@@ -9997,11 +10056,9 @@ Validate all original edit ranges, ordering and overlaps before filtering exact 
 **Test gate**: regression
 **Spec reference**: 04-opc-and-packaging.md bounded Source publication and authority, 10-bindings-spec.md checked template owners, source coordinates, original formatter locations and staged publication.
 
-Current copy_template_source_range composes and finishes a byte vector for inventory (`crates/rdocx/src/document.rs:19334`), and retain_template_source_range separately composes the same range into a Source (:19350). prepare_template_source_programs_in at:19458-19459 and:19491-19492 pays both for one owner, with item copies at:19611/:19636. TemplateProgram already stores rawVec plus SourceArc (`crates/rdocx/src/template.rs:44-45`), while items store rawVec alongside absolute ranges (:61/:65). Actual F353composed Native failure traces reach these exact functions through repeated all-related inventory on replay/canonicalization. Root proves all three executed bodies equal canonical db5c0e19, hashes15163d3f/88d6560e/5cca830e. Exact-key grants are finite and correctly exhaust after the recorded9860/9917/184copy sequences. Those are composed-producer observations, not a new canonical timing/RSS result. Registered under Q-S961-INT-84 to close this shared inventory-copy rule once, before F353/F346 and indirectly F350.
+Qualified inventory keeps the original Source and checks each physical part range before borrowing its bytes. Unscoped inputs own their bytes. The Native main cache requires current package storage and model contents. Joint lower document reads associate the model with one operation and one read installation. The scalar discovery route also requires continuous custody of the actual staged model and its unchanged Field.
 
-Use an actual qualified parent SourceArc and validated absolute owner/item range to borrow read-only inventory bytes, retaining an owned vector only for the existing unscoped fallback. Do not store an empty raw vector as if it were real data. Audit every raw/source consumer, root-relative offset, actual emission range and callback original location. Namespace closure, paired aliases, part/owner identity, BOM coordinates and template grammar stay unchanged. Retaining the full parent does not grant its unrelated Original/current authority to a selected child. Actual output/import/repeat production must select the proved range through charged producers, with no fresh ingress or name-based provenance recovery. Body-source reuse requires actual current model/package/operation qualification, using existing Source carriers and equality where adequate, or a precisely justified private current-model witness. The opening token alone is not a current-version token. Unproved source remains refused or uses its existing genuinely unscoped boundary, never a silent scoped literal fallback.
-
-Normal design must name every Program/Item caller, current model/storage invalidation rule and source-role boundary before approval. Actual BaseRED/fixedGREEN must cover zero-copy qualified inventory, unchanged bytes/AST/callbacks, real paid writes, stale model/package, foreign/current/generated sources, range/owner violations, nested/alternate/control/table/note/header/body contexts and applicable current F329/F331 expectations. Qualify real counts at repeated model versions and growing owner sets without assuming linear complexity from one sample. F346/F350 remain their public form/argument-free-field acceptance owners. Independent contract/microscope, meaningful mutants, source restore and an explicitly approved genuine LOCAL provider gate are required before formal consumers start. Final Source/resource/native/binding/risk union remains due,49entry baseline never re-recorded. No new public Source API/module/file is selected by intake.
+The regression gate covers repeated inventory, paid fragment selection, stale model and package storage, foreign operations, BOM offsets and cold physical scalar Fields across all three Native render entries. Qualification of final memory use and the release family belongs to F-X286 and F-X321.
 
 The selected Q443 discovery-only terminal retains the full scalar paragraph domain, including properties, while omitting unrequested property publication, generated replay and merge operations and their Results. It certifies logical discovery under actual Source/currentness/model-resource/Field/root/namespace/map/walker checks, not complete writer acceptance. A property-only error may occur at a later real publication or may be absent on an unchanged return. Existing property writers retain their behavior. F362 LOCAL remains independent of unapproved F353 metadata, whose real future composition must preserve its own creation-owner/public-root failures before discarded output is dropped. The sole F362/F353 contracts retain explicit source, compatibility, work and final qualification obligations. Q-S961-INT-494 requires concrete paragraph-start and root-merge callables that accept the actual uninstalled namespace destination and policy while preserving existing writer order. Q-S961-INT-495 groups the actual explicit namespace context coherently so those callables meet the existing strict argument limit without suppression. Q-S961-INT-496 retains the actual read-input containers through the existing writer and Source construction scope when extracting lease preparation. Q-S961-INT-498 requires Record/Plan parity controls to use the real consuming and borrowed producer ownership contracts. Q-S961-INT-499 to Q-S961-INT-503 retain cohesive existing helper results and genuine refusal observations under the strict gate without semantic assertion changes. Q-S961-INT-515 requires the genuine existing retained-root plan constructor in the scoped map-guard control contract. Q-S961-INT-516 requires the incorporated Field selector contract to pass the tracked prose gate without changing its source semantics. Q-S961-INT-518 qualifies actual nested-cache copy-on-write source identity before correcting the new selector control.
 
@@ -10182,16 +10239,13 @@ F-X373 also owns Q-S961-INT-108 and Q-S961-INT-109. Honor every parent TERM capt
 **Test gate**: regression
 **Spec reference**: 03-architecture.md fragment ownership and Native insertion, 04-opc-and-packaging.md companion dependencies and relationship ownership, 10-bindings-spec.md Native insertion and held handles, 12-testing-strategy.md complete consumer and refusal evidence.
 
-Native insert_document, append and append_with_break use the shared selected-body fragment importer and the completed F378/F380 owner and map providers. Insert retains effective body defaults and equivalent style reuse. Append preserves destination-wins styles and its mandatory bundle/style prefix. Both Native modes prove supported ordinary comment cardinalities against the complete physical selected graph and refuse selected modern metadata before publication. General, Python and rich policies remain separate. F287 comparison custody does not substitute for qualification of these import consumers.
+Native `insert_document`, `append` and `append_with_break` route through the shared selected-body fragment importer via private `FragmentImportCaller` (`General`, `NativeInsert`, `NativeAppend`) rather than skipping companion closure. They consume completed F-X378 selected-owner discovery and final note/comment maps plus completed F-X380 selected header/footer style and numbering closure without introducing a second companion copier or changing public signatures.
 
-Adopt supported selected-body dependency closure through the existing authenticated fragment importer rather than silently dropping source markers or manufacturing ownership. Preserve comment root/reply metadata, supported imported marker cardinalities, foot/endnote identities/text, owning-part relationships, unknown XML, existing destination owners and collision-safe remapping. Selecting body content must not append unrelated stories. Audit every body-reference publisher, styles/numbering policy, nested cell/textbox payload and all three Native entry points. Existing public signatures are infallible and use internal preflight expect boundaries. Design must name exact API/error/atomicity consequences and any actual in-sprint provider before approval, without silently changing a signature or publishing partial data. Coordinate F316/F318/F319 shared importer work and F292 graph policy without assuming those stories repaired these consumers.
+`insert_document` preserves source-effective body defaults, style renaming, clamped indexing, distinct list instances and empty-source no-op behavior. `append` and `append_with_break` retain their mandatory dependency-bundle and style-graph validation prefix ahead of companion work, destination-wins same-ID style merging across initial, appended-owner and suffix planners, distinct list instances, unused-numbering pruning on nonempty sources and existing empty-source behavior (including adding the section break on empty `append_with_break`). All three infallible methods retain their existing staged panic boundaries and atomic rollback with no leaked break or partial mutation.
 
-Require actual original/fixed Native cases with single/root/reply comments and ordinary notes, destination collisions, malformed or unsupported closure, source and destination held-state checks, exact package graph and save/reopen. Keep plain-body insertion and unaffected styles/numbering controls. Refusals must retain old mandatory priority and publish nothing. Use existing modules/test entrypoints, normal design/claim/independent microscope/scoped gates, HLD intent and final schema/Word/binding/hash49/resource/CI/SemVer/F286 union. Registration grants no Source, completion or native compatibility.
+Both Native caller modes admit accepted imported comment thread cardinalities (`[0,0,0]`, `[0,0,1]`, `[1,1,0]`, `[1,1,1]`) after proving the complete selected physical source union against `validate_native_document_fragment_comments`, and intentionally refuse selected modern comment companions (`commentsIds`, `commentsExtensible`) or opaque comment root payload before publication. General `import_fragment`, Python `Document.insert_document` and rich merge keep their separate strict cardinality and F-X381 modern-comment policies. Imported normal and extended comment entries inherit missing namespace declarations and resolved `mc:Ignorable` grants from their source roots without altering destination roots.
 
-F-X378 owns shared ordinary selected-owner discovery and final note/comment reference-map transport. Its full 32-row LOCAL gate, clean implementation review and integrated source ancestor must precede F374 claim. F374 retains the Native caller, style and imported-cardinality decisions. F378's ordinary provider qualification does not establish the additional Native caller admission or style policy. Partial Native, design or internal agreement cannot substitute for that provider checkpoint.
-
-
-F374 also consumes F380's real selected-header/footer style/list dependency and final-map publisher. F380 must have an explicitly approved genuine LOCAL provider gate actually passed, clean implementation review and integrated source ancestor before F374 claim. Native caller style policy and its intentional selected-modern refusal remain F374, with no F381 edge.
+Local regression coverage (`fx374_*` in `crates/rdocx/tests/regression_test.rs` and `crates/rdocx/src/comments.rs`) verifies all three Native entry points across comments, multi-level replies, footnotes, endnotes, pictures, hyperlinks, selected headers/footers, imported cardinalities, atomic refusals, style/numbering/empty/priority contracts, save/reopen and `Document::validate()`. Final integrated schema, Word, Python binding, hash harness and CI riders remain sprint-level gates.
 
 ### F-X375, Preserve row boundary XML through span and omission edits
 
@@ -10552,7 +10606,7 @@ Registration is not a sole design plan, contract approval, Source lease or test 
 **Test gate**: regression
 **Spec reference**: 03-architecture.md physical source/owner and transaction lifetime, 04-opc-and-packaging.md preserved XML/relationship identity, 10-bindings-spec.md comparison/resolution/public consumer contracts, 12-testing-strategy.md source-bound old/fixed/native/installed and final qualification.
 
-F-X387 is the required provider for supported direct modeled run-property publication inside cached Simple/Complex Field result owners. This dependency does not attribute equivalent-split or all text-publication failures to that provider and adds no F385 edge. The approved F384 contract does not authorize implementation before genuine F387 LOCAL completion, integration and provider ancestry at the actual F384 Base. Provider and integrated final acceptance remain required.
+F-X387 is the required provider for supported direct modeled run-property publication inside cached Simple/Complex Field result owners. Equivalent split runs across inline content controls, Complex and Simple Field results, VML textboxes and DrawingML textboxes are evaluated through `Metadata.resplit_styles`, frame-local `SourceSnapshots` paragraph formatting with `copy_format_owner_from`, `ResplitValue` profiles, three-phase `EquivalentResplit` textbox projection and independent `GuardField`/`GuardItem` destination guards without adding public APIs or skipping required checked readers.
 
 Q-S961-INT-136 registers RESPLIT as pending and unclaimed in NEW-GAPS order. Intake MATRIX rows C09 C15 C19 retain their complete source/claim distinction and missing controls. Sizes are provisional. No formal donor-stack edge is adopted, actual provider dependencies require independently reviewed design before claim.
 
@@ -10632,8 +10686,12 @@ parser observation companion and an operation-private physical-part projection.
 Actual materialization, mask and namespace producers supply the copy receipts.
 The original bytes-only getter and old Results remain intact. Complete selected
 raw origin, whole-owner integrity, clone lifetime and resource accounting remain
-separate acceptance obligations. Implementation and qualification remain owned
-by F-X387, with Rust compatibility disclosure required before release.
+separate acceptance obligations. Supported direct `CT_RPr` changes in
+equal-content complex paragraphs (hyperlinks, bookmarks and controls),
+same-content inline content controls and cached Field results publish through
+the integrated `F-X386` `compared_run_xml` compositor with emitted-Field
+outer-control partitioning, diagnostic ordering (paragraph, run, child control)
+and atomic rollback on error.
 
 ### F-X388, Compare paragraph count and alignment changes inside table cells
 
@@ -11678,6 +11736,18 @@ F387 Source7 reviewc0f269e3 found Q279 and Q280, both adopted into a separate no
 Issue455 and Q-S961-INT-282 own the saved complex-body performance gap beyond existing finite F-X297/F-X298 envelopes. Use the complete intake acceptance table below as the design work list. Registration selects design of safe block-local work reuse with explicit context dependencies, not an implementation or blanket identity shortcut. Bound and review the five phases before claims, splitting into explicit child stories if the actual contract requires it. Q-S961-INT-525 requires the whole-operation oracle to follow actual main-document publication inside the numbering flush, before subsequent styles, settings and property bundle work. Source-derived order is separate from observed runtime outcomes. Q-S961-INT-526 keeps the UV writer applicability oracle consistent with its actual no-w14 model, requiring the conservative None result and direct full memo byte and model custody checks without changing the fixture. Q-S961-INT-527 requires fresh private exports to match immutable Git permission bits before source qualification. Q-S961-INT-528 requires complete xmlns attribute names in the UV declaration, local-cell and effective Body-binding oracle, with complete full-state qualification required. Q-S961-INT-529 requires first-failure attribution to the exact executed source line without crediting unvisited assertions. Q-S961-INT-530 distinguishes parsed metadata provenance from constructed metadata in the complete UV state oracle. Q-S961-INT-532 uses the existing semantic application-property equality together with exact serialized content. Q-S961-INT-533 pins the metadata baseline setup to its actual pre-observation source interval. Q-S961-INT-534 keeps the UA/UE restoration contract consistent with the actual existing frontier equality API, retaining complete restoration checks. Q-S961-INT-536 restricts preparation verification to explicitly permitted typed source and evidence, excluding helper scripts. Never silently reopen completed providers. Preserve all original F-X285/F-X286, Issue437/445, Source, resource, error, output and ownership contracts.
 
 
+The ordinary saved-body mechanism uses exact-key invocation-local numeric
+reuse under the existing package comparison and binding publication.
+Whole writer, current Source, Field, owner and rollback checks govern
+publication. The ten complete public edit rows, synthetic scaling controls,
+same-file limits and same-edit references remain the delivery obligations.
+The independent fixture reopens each side's own emitted package.
+The earlier sealed preservation cases record the beforeimage behavior.
+Current qualification uses the approved opening route and the actual
+shipping and debug Rust interfaces. It compares the returned model and
+the retained raw property carrier with an independent read of the
+corrected part.
+
 ## Saved-body performance intake, Q-S961-INT-282
 
 The user folds new GitHub work into S96.1. Read-only refresh8b71da/session50897/final9dff06 at2026-11-18T21:52:14UTC found new [Issue455](https://github.com/tensorbee/rdocx/issues/455), by hadim, with body SHA25647d8271fac77e1bf744d2404fac14e2eddcac379a601cf17ec9cf0661b2b2768 and comment6992008027. The inventory now has12true open issues,6open PRs and237all-state PRs. All six open PR heads are unchanged. The complete body, comment, inventory and comparison are preserved in .claude/scratch/S96.1-github-intake-20261118-2, manifest6b60717667babc6ac6e702a112bab49f401120fbdd4ea0e7cc2b16f534f200c4. No remote write occurred.
@@ -11691,7 +11761,7 @@ Design five bounded phases: measurement and actual-site counters, saved/nonplain
 | Supplied saved-body script | F-X394 preserves exact100/400sizes, three-target median, six reported failing calls, two positive controls and large<=1.5*small+1ms. Reporter results are not current RED or GREEN. |
 | One mechanism across saved blocks | F-X394 requires actual work-site staged-save comparison, full-inventory publication, parse/serialize/clone and mandatory-visit observations. Actual extra-work sensitivities must fail after semantic success. Source predicates or instrumentation alone are not a repair. |
 | Complex markup and context | F-X394 covers w:rsid attributes, w14:paraId, bookmarks, tab stops and Fields in neighbours and selected targets, opaque bytes, namespace changes, equal-new allocations, aliased physical occurrences, preceding insert/remove/reorder, no-op/refusal, held/fresh handles, save/reopen and next mutation. Preserve Source/Field/private identities, first errors and atomic publication. |
-| Public-file calls | F-X394 retains all ten edit calls in the reported table, including Paragraph.replace_xml, structural table edits and notes, plus separate open/save observations. Authenticate both public inputs by supplied SHA256 and licensing. The qualitative few-milliseconds request needs a concrete reviewed target before design approval, with actual local-route comparisons and no hidden reduction. |
+| Public-file calls | F-X394 retains all ten edit calls on both full inputs, including Paragraph.replace_xml, table row insertion and notes. Authenticate both documents and their licenses and report open and save separately. Each edit must meet the approved 5.0 ms median cap and the fixed comparison against the same-file insert and append controls. The independent synthetic scaling gate also applies. |
 | Measurement and release composition | F-X285 retains original strict numerical contracts. F-X286 retains final memory/authority qualification. Ordinary installed release measurements and debug full-path equivalence are separate. Debug timing or structural work cannot qualify release latency/RSS. |
 | Related records | Issues437/445 keep every separate original criterion and remain open until their own acceptance. PR449/451 remain unchanged as the comment requests. All87prior intake mappings, original exclusions and Issue381's S97 ownership remain. |
 
@@ -17090,9 +17160,13 @@ Regression qualification includes genuine Word main input and controlled no-note
 **Test gate**: regression
 **Spec reference**: 03-architecture.md current physical owner and staged Source lifetime, 04-opc-and-packaging.md preserved Body metadata and namespace ownership, 10-bindings-spec.md template empty-result/callback/error contracts, 12-testing-strategy.md genuine current LOCAL and composed qualification.
 
+The provider gate includes moving the admitted template Body account into
+the scoped operation, preserving original namespace declarations for children,
+and checking exact declaration cost and persistent refusal on repeated writes.
+
 Q-S961-INT-1308 assigns the current generated-empty and retained-payload boundary plus its shared Body metadata foundation to one complete provider. The existing nonempty general extractors keep their contract. The template-local outcome distinguishes actual nonempty content, genuinely witnessed zero and qualified retained no-element payload after the real importer/replay/splice, retaining all incurred work, identities and errors. C retains its actual earlier correspondence refusal, while S1/S2 and root/Body metadata are positive owner requirements. No caught error, missing owner, filtered section or flattened text becomes empty success.
 
-The provider inherits Q460/Q492/Q493/Q497/Q504 and Q517/Q520 current storage/read/clone/equality/write/context/Native guard/census/source-work obligations and their explicit public storage compatibility cost. Exact current signatures, existing-file migration inventory, available operations and full executable LOCAL require normal independent design closure before claim. No new public Source operation or allowance is selected by registration. Private prototype results are not shipping provider evidence.
+The provider inherits Q460/Q492/Q493/Q497/Q504 and Q517/Q520 current storage/read/clone/equality/write/context/Native guard/census/source-work obligations and their explicit public storage compatibility cost. `CT_Body` exposes `#[doc(hidden)] pub root_attributes: Option<Vec<u8>>` with full workspace literal/pattern migration, explicit `ParagraphStartContext` body opening preparation, `write_contents_marked` glossary custody, preallocation body-record demand accounting with `w:document`-first error priority, ordered `unsafe_serializer_namespace_prefix` classification, and private `package_template_body_fragment`/`package_template_body_source` with in-scan `TemplateBodyGapScan` observation. No new public Source operation or allowance is added. Private prototype results are not shipping provider evidence.
 
 F362 consumes the actual completed F405 Body operand. Whole F352 retains F339 plus F405 and all original A1-A9, including every A6 composed LOCAL. Carried F338 requires the actual integrated core capability and true adoption into its original checked textbox caller, preserving claim history and every remaining acceptance. This sequencing avoids a semantic readiness loop without partial whole-F352 completion or a moved final-only gate. Focused current component and later consumer composition, scoped review, independent microscope and final native/installed/schema/hash/resource/full evidence remain required.
 
@@ -17460,7 +17534,19 @@ Add `Option<tiny_skia::Mask>` clipping state to `EmfState` in `crates/oxml-pdf/s
 
 Intake Q-S961-INT-4360 (from PR #459, `hameddavodi`, head `a69568583e08a3a753b47d319d4e651309c2e83d`). Pending, undesigned and unclaimed. Normal design, review and verification remain required before implementation or acceptance.
 
-### F-X413, Triage neurotic_docx_bench 2026-12 conversion failures and memory-guard hits
+### F-X413, Reach top rank on neurotic_docx_bench 2026-12 across conversion, hostile inputs and redlines
+
+**Sprint**: S96.2
+**Size**: M
+**Depends on**: F-X413a, F-X413b, F-X413c, F-X413d, F-X413e
+**Test gate**: regression
+**Spec reference**: 04-opc-and-packaging.md, Package read limits. 08-rendering-spec.md, Word rendering. 12-testing-strategy.md, External render oracles.
+
+Completion umbrella for Issue #456 (`arthrod`, `neurotic_docx_bench` 2026-12). Coordinates the five implementation children (`F-X413a` through `F-X413e`) targeting top leaderboard rank across `convert_1000`, `bombs_2612`, `redline_1000` and accept/reject tracks, verifies integrated final benchmark metrics before `F-X321`, and records the decision on adopting the optional benchmark badge in `README.md`. Closes only after all five children complete.
+
+Intake Q-S961-INT-4360 (from Issue #456, `arthrod`), expanded on 2026-12-11 per user objective to target top rank on the `neurotic_docx_bench` leaderboard. Pending, undesigned and unclaimed.
+
+### F-X413a, Reproduce neurotic_docx_bench 2026-12 baseline and fix all 11 conversion failures
 
 **Sprint**: S96.2
 **Size**: M
@@ -17468,9 +17554,57 @@ Intake Q-S961-INT-4360 (from PR #459, `hameddavodi`, head `a69568583e08a3a753b47
 **Test gate**: regression
 **Spec reference**: 04-opc-and-packaging.md, Package read limits. 08-rendering-spec.md, Word rendering. 12-testing-strategy.md, External render oracles.
 
-Reproduce the 11 failed or missing DOCX-to-PDF documents (989 of 1000 scored, mean 48.75 default and 55.08 tracked) and the 8 memory-guard hits (hostile-input track score 74.2, 0 crashes, 0 timeouts, 0 OOMs) from the public `neurotic_docx_bench` 2026-12 dataset against current `rdocx-cli`. Classify each failure or guard hit into concrete follow-up repairs or verified intentional bounded refusals, and confirm whether to adopt the optional benchmark badge in `README.md`.
+Run the public `neurotic_docx_bench` 2026-12 `convert_1000` and `bombs_2612` reproducers locally against current `rdocx-cli` on `sprint/s96.2` to establish the post-S96.1 baseline (superseding published `0.17.0` numbers: 54.48 tracked ITT, 48.21 default ITT, 989 of 1000 scored, 74.2 hostile score). Diagnose and fix all 11 conversion failures (`clean__07b195a037`, `clean__16e531d5a8`, `clean__1c41ab317c`, `clean__5d848a2e1c`, `clean__97ec0fecd2`, `clean__fca2e2d2fb`, `tracking_without_comments__badc3ff7cc`, `tracking_without_comments__c87ab9bf12`, `tracking_without_comments__d996bef4c8`, `tracking_without_comments__e871d6f4c9`, `with_comments_tracking__ab85c77154`) so `rdocx-cli` scores 1000 of 1000 documents without crashes or regressions, adding synthetic in-code regressions for every root cause.
 
-Intake Q-S961-INT-4360 (from Issue #456, `arthrod`). Pending, undesigned and unclaimed. Normal design, review and verification remain required.
+Child of `F-X413` (Issue #456). Pending, undesigned and unclaimed.
+
+### F-X413b, Close all 15 penalized hostile-input cells on neurotic_docx_bench bombs_2612
+
+**Sprint**: S96.2
+**Size**: L
+**Depends on**: F-X413a
+**Test gate**: regression
+**Spec reference**: 04-opc-and-packaging.md, Package read limits. 08-rendering-spec.md, Word rendering. 12-testing-strategy.md, External render oracles.
+
+Raise `rdocx-cli` on the `neurotic_docx_bench` `bombs_2612` hostile-input track from 74.2 toward 100.0 (beating current #1 convert `edentext` at 98.9) by closing all 15 non-1.0 cells while keeping controls `C0`, `C1` and `X4c` clean: `FAIL` cells `S4` (absurd page geometry) and `S5` (degenerate page geometry), `MEM` cells `B1` (66 MiB single text node), `E2` through `E6` (element floods and element budget boundaries), `Z1` (overlapping ZIP entries) and `S9` (reference flood), generic-refusal `R` cell `Z2` (declared-size lie requiring a named limit or invalid-input diagnostic), and slow completions `B9`, `E1`, `S2` and `S7` (bounded well below 60 s and 2 GiB). Keep normal documents and the 49-entry hash harness unchanged.
+
+Child of `F-X413` (Issue #456). Pending, undesigned and unclaimed.
+
+### F-X413c, Close clean-document layout, font-metric and pagination gaps on convert_1000
+
+**Sprint**: S96.2
+**Size**: XL
+**Depends on**: F-X413a, F-X322
+**Test gate**: golden
+**Spec reference**: 08-rendering-spec.md, Word rendering. 12-testing-strategy.md, External render oracles.
+
+Use the `F-X413a` post-S96.1 per-document breakdown on `convert_1000` clean documents (442 docs, 0.17.0 baseline 55.97 vs #1 `docx-editor` 85.12, Jaccard 0.281 vs 0.705, SSIM 0.430 vs 0.827, plus 84 page-count mismatches and Page 2+ vertical drift) to close the highest-leverage layout, font-metric compatibility, baseline/line-height, paragraph/table spacing and header/footer geometry gaps against the Microsoft Word PDF oracle. Keep deliberate baseline updates explicitly justified and reviewed.
+
+Child of `F-X413` (Issue #456). Pending, undesigned and unclaimed.
+
+### F-X413d, Match Word tracked-changes and comment-balloon PDF rendering on convert_1000
+
+**Sprint**: S96.2
+**Size**: L
+**Depends on**: F-X413c
+**Test gate**: golden
+**Spec reference**: 08-rendering-spec.md, Word rendering. 10-bindings-spec.md, CLI rendering options. 12-testing-strategy.md, External render oracles.
+
+Close the tracked-changes and commented-document fidelity gaps on `convert_1000` (`with_comments_clean` 41.60 and `with_comments_tracking` 42.33 vs `jubarte` 77.86 and 75.52, and `tracking_without_comments` 56.41 tracked and 43.62 default vs #1 `docx-editor` 76.97) by matching Word's revision-bar, inline-markup, comment-margin/balloon scaling and tracked-view presentation to push overall `convert_1000` ITT mean past 80.0 (#1 overall). Confirm CLI default vs `--revision-view tracked` alignment with the benchmark lane.
+
+Child of `F-X413` (Issue #456). Pending, undesigned and unclaimed.
+
+### F-X413e, Qualify rdocx-cli compare, accept and reject on redline_1000 and bombs_2612
+
+**Sprint**: S96.2
+**Size**: L
+**Depends on**: F-X413a, F-X413b, F-X384, F-X387
+**Test gate**: differential
+**Spec reference**: 03-architecture.md, Comparison custody. 10-bindings-spec.md, CLI comparison and revision commands. 12-testing-strategy.md, External render oracles.
+
+Benchmark `rdocx-cli compare`, `accept` and `reject` locally against the `neurotic_docx_bench` `redline_1000` semantic and Word-oracle visual suites (targeting top rank past `docxodus` 71.46 and `jubarte` 75.69, and 90+ accept/reject) plus the `bombs_2612` redline hostile track (targeting 100.0). Fix top comparison, semantic accept/reject and hostile-input gaps discovered on the corpus and prepare the exact CLI invocation specification for submitting `rdocx` redline and accept/reject lanes upstream.
+
+Child of `F-X413` (Issue #456). Pending, undesigned and unclaimed.
 
 ### F-X414, Expose chart axis log scaling, crossing position, rounded corners, fonts and legend placement
 
@@ -19282,3 +19416,23 @@ On 2026-12-11, after full local verification at locked final product head `e80b6
 3. **Tools unavailable locally**: 9 `cmark-gfm` external reader union and sweep checks, 1 `wasm-opt` 125 post-opt size check (raw `wasm-size` builds are recorded at `e80b62e7d`), and 1 Python 3.9 `mypy` check (Python 3.12 `mypy --strict` and both `stubtest` checks passed 3 of 3).
 4. **Missing private test inputs**: 2 checks (`X05` `f406_word_donor_complete_destinations` requiring `EXPECTED-GRAPHS.json` SHA `e4a429c6`, and `X06` `q3692_word_saved_move_receiver` requiring `Q3703` `.tmp` stale-audit files), confirmed absent from both the workspace and custody folder.
 5. **Unreproduced specialist and historical campaigns**: 3 native 0.5 pt render comparisons (F-X288, F-X289, F-X290), 5 standalone non-campaign timing rows (F-X291, F-X305, F-X306, Issue 437 and Issue 445), 1 HLD signature documentation-test debt (`R11.5`), 1 F-X300 external oracle row (`P12`), and story-specific historical Word (37), schema (28) and donor-matrix (10) campaigns beyond the 6-document live Microsoft Word 16.115.3 round-trip session, byte-exact F-X320/F-X287/F-X392 join, and Open XML SDK 3.0.1 (`Office2019` and `Office2021`, 0 errors) checks passed at `e80b62e7d`.
+
+### Q-S962-INT-1, Downstream competitive benchmark intake routed to S96.2 (F-X417 through F-X421)
+
+Audit of the published `hadim/rdocx-skills/benchmark` results (measured on `rdocx 0.16.4` and `rpptx 0.14.4`) and `tests/gaps.py` (through `v0.17.0`) against `sprint/s96.2` on 2026-12-11 confirmed that R02, R05, comments in render (`F-X413d`), visual findings F1 through F8, F10, F11, F12 and table-cell setter quadratic scaling are already closed. Five remaining competitive gaps are routed to Sprint S96.2 ahead of `F-X286` and `F-X321`, verified locally via self-contained unit, integration and micro-benchmark suites without downloading external benchmark corpora:
+- **F-X417** (M, S96.2): close the 4 missed `rdocx validate` rules (`CT_ParaRPr` `w:ins`/`w:del` child order, empty `<w:tc>`, duplicate bookmark `w:id`, duplicate revision `w:id`), close the 2 missed `rpptx validate` rules (invalid OPC `TargetMode`, undeclared chart `c:axId`), downgrade undefined style IDs in `rdocx validate` from error to warning (zero valid-control false alarms), and refuse XML 1.0 control characters (`U+0001`) on `rpptx` text writes.
+- **F-X418** (L, S96.2): accept `pptxgenjs` bar/line charts with a third undeclared series `c:axId` (visual finding F9), render combo bar+line charts in `oxml-chart`, fix `w:framePr` positioning and preserve cached TOC field text/styling during PDF/PNG rendering instead of overwriting and underlining entries, and add a Word contact-sheet thumbnail grid (`rdocx render --grid` / `rdocx thumbnail`).
+- **F-X419** (L, S96.2): accelerate Word and PowerPoint creation (`docx.create` >= 25x faster, `pptx.create` >= 8x faster), Python `Document.open + try_replace_text/comment + save` (>= 10x faster, closing `#445 case 2`), `docx.accept` (>= 3x faster) and `docx.read` (>= 4x faster) on 50-page and 60-slide local synthetic benchmarks, complementing `F-X394`.
+- **F-X420** (M, S96.2): add early-stop prefix pagination in `oxml-layout` and `rdocx` when bounded `--pages` rendering does not require full-document forward fields (`NUMPAGES`, `TOC`, `PAGEREF`), targeting >= 6x speedup on 200-page page-1 renders.
+- **F-X421** (M, S96.2): support `Document::compare` across renumbered generated heading bookmarks (`_Toc1`, `_Toc2`, ...) and shifted footnote IDs when inserting a new footnote before an existing one (closing `#453` and `#430`).
+
+F-X321 must account for F-X355's substantive native Rust Paragraph Drop.
+Existing clients may need explicit lexical scopes or drop before another
+parent borrow. The lower COW bridge adds ParagraphCowGroup and
+ParagraphCowEdit, with separate fallible staging transfer. No binding
+operation is required for this native borrowing change.
+
+F-X353 provides the lower bookmark-target and physical-edit operations for
+the F-X333 copied-story consumer. F-X321 accounts for the additive public
+Rust methods on the lower crate, including the scoped publication outcomes.
+Existing ordinary callers still receive their original error variant.

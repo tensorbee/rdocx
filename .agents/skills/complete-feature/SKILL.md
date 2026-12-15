@@ -7,6 +7,6 @@ description: "Finish a feature. Updates every tracker, the HLD, and commits to t
 
 Canonical source: `.claude/commands/complete-feature.md`.
 
-Source SHA-256: `a68492af4d94b1bb96488705abebefc9753163be1df7ff16ee44e2399c58cf98`.
+Source SHA-256: `e9f1af6426858de67b9e0e48a2fdb98f8f471f186c19b7ab4943a8ea4735ab2d`.
 
 Read the canonical source in full before acting, and follow it with whatever tools this host provides. Treat any invocation arguments as arguments to that workflow. Where it names another slash command, follow the repository skill of the same name. Where it says to ask with `AskUserQuestion`, ask through this host's own question mechanism. `.claude/WORKFLOW.md` wins on any process question. Do not edit this generated adapter.

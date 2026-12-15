@@ -19,7 +19,7 @@ The archive row uses `cargo package --locked --allow-dirty --no-verify` with all
 
 | Measurement | Value | Version | Platform | Build mode | Input | Command | Statistic | Measured on |
 |---|---|---|---|---|---|---|---|---|
-| Crates.io archive: rdocx-pdf | 8,163 compressed bytes, 26,949 member bytes, 6 members | 0.17.0 | macOS 27.2.1, arm64 | `cargo package --locked --allow-dirty --no-verify` | Tracked `rdocx-pdf` package inventory | `python3 scripts/readme_doctests.py --record-measurements` | gzip archive bytes, tar member bytes, tar member count | 2026-12-07 |
+| Crates.io archive: rdocx-pdf | 8,223 compressed bytes, 27,160 member bytes, 6 members | 0.18.0 | macOS 27.2.1, arm64 | `cargo package --locked --allow-dirty --no-verify` | Tracked `rdocx-pdf` package inventory | `python3 scripts/readme_doctests.py --record-measurements` | gzip archive bytes, tar member bytes, tar member count | 2026-12-15 |
 
 ## Use it when
 
@@ -43,7 +43,7 @@ let _ = renderer;
 
 ```toml
 [dependencies]
-rdocx-pdf = "0.17.0"
+rdocx-pdf = "0.18.0"
 ```
 
 For new code, replace both the dependency and the import with `oxml-pdf` and

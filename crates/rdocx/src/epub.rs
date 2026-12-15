@@ -1853,32 +1853,39 @@ fn list_definition<'a>(
         .find(|item| item.ilvl == level)
 }
 
+fn append_projected_run_text(run: &CT_R, text: &mut String) {
+    for content in &run.content {
+        match content {
+            RunContent::Text(value) | RunContent::DeletedText(value) => text.push_str(&value.text),
+            RunContent::Tab => text.push('\t'),
+            RunContent::Break(_) => text.push('\n'),
+            RunContent::Field(field) => {
+                if let Some(value) = field.projected_text() {
+                    text.push_str(value);
+                }
+            }
+            RunContent::Ruby(ruby) => {
+                for base_run in ruby.base_runs() {
+                    append_projected_run_text(base_run, text);
+                }
+            }
+            // The same projection `CT_R::text` uses, so a heading label
+            // never disagrees with the run text it labels.
+            RunContent::SpecialCharacter(SpecialCharacter::CarriageReturn) => text.push('\n'),
+            RunContent::SpecialCharacter(_)
+            | RunContent::Symbol { .. }
+            | RunContent::Drawing(_)
+            | RunContent::FootnoteRef { .. }
+            | RunContent::EndnoteRef { .. }
+            | RunContent::CommentReference { .. } => {}
+        }
+    }
+}
+
 fn projected_paragraph_text(paragraph: &CT_P) -> String {
     let mut text = String::new();
     for run in &paragraph.accepted_view().runs {
-        for content in &run.content {
-            match content {
-                RunContent::Text(value) | RunContent::DeletedText(value) => {
-                    text.push_str(&value.text)
-                }
-                RunContent::Tab => text.push('\t'),
-                RunContent::Break(_) => text.push('\n'),
-                RunContent::Field(field) => {
-                    if let Some(value) = field.projected_text() {
-                        text.push_str(value);
-                    }
-                }
-                // The same projection `CT_R::text` uses, so a heading label
-                // never disagrees with the run text it labels.
-                RunContent::SpecialCharacter(SpecialCharacter::CarriageReturn) => text.push('\n'),
-                RunContent::SpecialCharacter(_)
-                | RunContent::Symbol { .. }
-                | RunContent::Drawing(_)
-                | RunContent::FootnoteRef { .. }
-                | RunContent::EndnoteRef { .. }
-                | RunContent::CommentReference { .. } => {}
-            }
-        }
+        append_projected_run_text(run, &mut text);
     }
     text
 }
@@ -2542,10 +2549,6 @@ fn render_paragraph_projection(paragraph: &CT_P) -> CT_P {
         content_controls: Vec::new(),
         revisions: Vec::new(),
         equations: Vec::new(),
-        // The base runs are already projected above. The phonetic line is an
-        // annotation with no EPUB spelling, so it is dropped rather than
-        // doubling the base text.
-        rubies: Vec::new(),
     }
 }
 
@@ -2574,12 +2577,30 @@ fn render_paragraph_properties(
 }
 
 fn render_run_projection(run: &CT_R) -> CT_R {
+    let mut content = Vec::with_capacity(run.content.len());
+    for item in &run.content {
+        push_render_run_content(item, &mut content);
+    }
     CT_R {
         properties: run.properties.as_ref().map(render_run_properties),
-        content: run.content.iter().map(render_run_content).collect(),
+        content,
         extra_xml: Vec::new(),
         extra_xml_positions: Vec::new(),
         alt_drawings: Vec::new(),
+    }
+}
+
+fn push_render_run_content(content: &RunContent, out: &mut Vec<RunContent>) {
+    // The phonetic line is an annotation with no EPUB spelling, so keep only
+    // the base runs in reading order rather than doubling the base text.
+    if let RunContent::Ruby(ruby) = content {
+        for base_run in ruby.base_runs() {
+            for child in &base_run.content {
+                push_render_run_content(child, out);
+            }
+        }
+    } else {
+        out.push(render_run_content(content));
     }
 }
 
@@ -2649,6 +2670,13 @@ fn render_run_content(content: &RunContent) -> RunContent {
             char_code: *char_code,
         },
         RunContent::SpecialCharacter(character) => RunContent::SpecialCharacter(*character),
+        RunContent::Ruby(ruby) => {
+            let mut base = String::new();
+            for base_run in ruby.base_runs() {
+                append_projected_run_text(base_run, &mut base);
+            }
+            RunContent::Text(rdocx_oxml::text::CT_Text::new(&base))
+        }
     }
 }
 
@@ -2711,6 +2739,7 @@ fn render_drawing_projection(drawing: &CT_Drawing) -> CT_Drawing {
         name: None,
         source_rect: None,
         raw_xml: None,
+        shape: None,
     })
 }
 
@@ -3658,81 +3687,102 @@ fn measure_paragraph(
     // The runs of content controls and tracked insertions are exported in
     // place. Those of smart tags and custom XML are measured as raw XML below.
     for run in paragraph.accepted_bookmark_runs() {
-        add_projected_nodes(projected_nodes, 1 + run.content.len())?;
-        if let Some(properties) = &run.properties {
-            for value in [
-                properties.font_ascii.as_deref(),
-                properties.color.as_deref(),
-                properties.vert_align.as_deref(),
-            ]
-            .into_iter()
-            .flatten()
-            {
-                add_source_bytes(text_bytes, value.len())?;
-            }
-            if let Some(shading) = &properties.shading {
-                measure_shading(shading, text_bytes)?;
-            }
-            for raw in &properties.revision_xml {
-                add_source_bytes(text_bytes, raw.len())?;
-            }
+        measure_run(run, text_bytes, projected_nodes, image_occurrences)?;
+    }
+    for (_, raw) in &paragraph.extra_xml {
+        add_source_bytes(text_bytes, raw.len())?;
+    }
+    Ok(())
+}
+
+fn measure_run(
+    run: &CT_R,
+    text_bytes: &mut usize,
+    projected_nodes: &mut usize,
+    image_occurrences: &mut usize,
+) -> Result<()> {
+    add_projected_nodes(projected_nodes, 1 + run.content.len())?;
+    if let Some(properties) = &run.properties {
+        for value in [
+            properties.font_ascii.as_deref(),
+            properties.color.as_deref(),
+            properties.vert_align.as_deref(),
+        ]
+        .into_iter()
+        .flatten()
+        {
+            add_source_bytes(text_bytes, value.len())?;
         }
-        for content in &run.content {
-            match content {
-                RunContent::Text(text) | RunContent::DeletedText(text) => {
-                    add_source_bytes(text_bytes, text.text.len())?;
+        if let Some(shading) = &properties.shading {
+            measure_shading(shading, text_bytes)?;
+        }
+        for raw in &properties.revision_xml {
+            add_source_bytes(text_bytes, raw.len())?;
+        }
+    }
+    for content in &run.content {
+        match content {
+            RunContent::Text(text) | RunContent::DeletedText(text) => {
+                add_source_bytes(text_bytes, text.text.len())?;
+            }
+            RunContent::Tab | RunContent::Break(_) | RunContent::SpecialCharacter(_) => {
+                add_source_bytes(text_bytes, 1)?
+            }
+            RunContent::Symbol { font, .. } => {
+                add_source_bytes(text_bytes, font.len().saturating_add(1))?
+            }
+            RunContent::Field(field) => measure_field(field, text_bytes, 0)?,
+            RunContent::Ruby(ruby) => {
+                for base_run in ruby.base_runs() {
+                    measure_run(base_run, text_bytes, projected_nodes, image_occurrences)?;
                 }
-                RunContent::Tab | RunContent::Break(_) | RunContent::SpecialCharacter(_) => {
-                    add_source_bytes(text_bytes, 1)?
+                for rt_run in ruby.ruby_text() {
+                    measure_run(rt_run, text_bytes, projected_nodes, image_occurrences)?;
                 }
-                RunContent::Symbol { font, .. } => {
-                    add_source_bytes(text_bytes, font.len().saturating_add(1))?
+                for raw in ruby.raw_xml() {
+                    add_source_bytes(text_bytes, raw.len())?;
                 }
-                RunContent::Field(field) => measure_field(field, text_bytes, 0)?,
-                RunContent::Drawing(drawing) => {
-                    *image_occurrences = image_occurrences.checked_add(1).ok_or_else(|| {
-                        epub_error("image occurrence count overflow during EPUB export")
-                    })?;
-                    if *image_occurrences > MAX_IMAGE_OCCURRENCES {
-                        return Err(epub_error(
-                            "document has too many image occurrences for EPUB export",
-                        ));
-                    }
-                    let image = drawing.inline.as_ref().map(|image| {
+            }
+            RunContent::Drawing(drawing) => {
+                *image_occurrences = image_occurrences.checked_add(1).ok_or_else(|| {
+                    epub_error("image occurrence count overflow during EPUB export")
+                })?;
+                if *image_occurrences > MAX_IMAGE_OCCURRENCES {
+                    return Err(epub_error(
+                        "document has too many image occurrences for EPUB export",
+                    ));
+                }
+                let image = drawing.inline.as_ref().map(|image| {
+                    (
+                        image.embed_id.as_str(),
+                        image.chart_rel_id.as_deref(),
+                        image.description.as_deref(),
+                        image.name.as_deref(),
+                    )
+                });
+                let image = image.or_else(|| {
+                    drawing.anchor.as_ref().map(|image| {
                         (
                             image.embed_id.as_str(),
                             image.chart_rel_id.as_deref(),
                             image.description.as_deref(),
                             image.name.as_deref(),
                         )
-                    });
-                    let image = image.or_else(|| {
-                        drawing.anchor.as_ref().map(|image| {
-                            (
-                                image.embed_id.as_str(),
-                                image.chart_rel_id.as_deref(),
-                                image.description.as_deref(),
-                                image.name.as_deref(),
-                            )
-                        })
-                    });
-                    if let Some((embed_id, chart_rel_id, description, name)) = image {
-                        add_source_bytes(text_bytes, embed_id.len())?;
-                        for value in [chart_rel_id, description, name].into_iter().flatten() {
-                            add_source_bytes(text_bytes, value.len())?;
-                        }
+                    })
+                });
+                if let Some((embed_id, chart_rel_id, description, name)) = image {
+                    add_source_bytes(text_bytes, embed_id.len())?;
+                    for value in [chart_rel_id, description, name].into_iter().flatten() {
+                        add_source_bytes(text_bytes, value.len())?;
                     }
                 }
-                RunContent::FootnoteRef { .. }
-                | RunContent::EndnoteRef { .. }
-                | RunContent::CommentReference { .. } => {}
             }
-        }
-        for raw in &run.extra_xml {
-            add_source_bytes(text_bytes, raw.len())?;
+            RunContent::FootnoteRef { .. }
+            | RunContent::EndnoteRef { .. }
+            | RunContent::CommentReference { .. } => {}
         }
     }
-    for (_, raw) in &paragraph.extra_xml {
+    for raw in &run.extra_xml {
         add_source_bytes(text_bytes, raw.len())?;
     }
     Ok(())
@@ -4910,8 +4960,9 @@ mod tests {
             )
             .unwrap();
         document.add_paragraph("deep").set_style("Heading7");
-        let direct = document.add_paragraph("direct deep");
+        let mut direct = document.add_paragraph("direct deep");
         direct.inner.properties.get_or_insert_default().outline_lvl = Some(8);
+        drop(direct);
         document.add_paragraph("style deep").set_style("DeepStyle");
 
         let result = document.to_epub_bytes().unwrap();
@@ -5092,6 +5143,7 @@ mod tests {
         let mut heading = document.add_paragraph("Numbered chapter");
         heading.set_style("Heading1");
         heading.set_numbering(number, 0);
+        drop(heading);
         document.add_paragraph("body");
 
         let result = document.to_epub_bytes().unwrap();
@@ -5379,6 +5431,7 @@ mod tests {
             .extra_xml
             .push(b"<w:unsupported/>".to_vec());
         paragraph.inner.runs[0].extra_xml_positions.push(0);
+        drop(paragraph);
 
         let result = document.to_epub_bytes().unwrap();
         let messages = result
@@ -6309,6 +6362,7 @@ mod tests {
         let mut first_heading = document.add_paragraph("First");
         first_heading.set_style("Heading1");
         first_heading.set_numbering(chapter_number, 0);
+        drop(first_heading);
         document.add_bullet_list_item("parent", 0);
         document.add_bullet_list_item("child", 1);
         let mut page_break = CT_R::new("before break");
@@ -6709,11 +6763,13 @@ mod tests {
             if layer == "direct" {
                 first.set_numbering(number, 0);
             }
+            drop(first);
             // An explicit numId=0 must remain outside the list and must not
             // consume the definition counter, including inherited defaults.
             let mut suppressed = document.add_paragraph("suppressed source item");
             suppressed.set_style("Selected");
             suppressed.set_numbering(0, 0);
+            drop(suppressed);
             // The second item inherits through the same four layers inside
             // a content control in an inner table, not a direct cell numPr.
             // The required outer trailing paragraph explicitly disables list

@@ -244,10 +244,29 @@ fn measure_word_line(
     empty_line: Option<(f64, f64)>,
 ) -> f64 {
     let mut text: Option<(f64, f64)> = None;
+    let mut all_text_shifted = true;
+    let mut all_text_whitespace = true;
     let mut object_ascent: Option<f64> = None;
     for item in &line.items {
         match word_line_extent(item, fm) {
             Some(WordLineExtent::Text { ascent, descent }) => {
+                let (is_shifted, is_ws) = match item {
+                    LineItem::Text(segment) | LineItem::Marker(segment) => (
+                        segment.baseline_offset.abs() > 1e-6,
+                        segment.text.trim().is_empty(),
+                    ),
+                    LineItem::MultilingualText(segment) => (
+                        segment.base().baseline_offset.abs() > 1e-6,
+                        segment.base().text.trim().is_empty(),
+                    ),
+                    _ => (false, false),
+                };
+                if !is_shifted {
+                    all_text_shifted = false;
+                }
+                if !is_ws {
+                    all_text_whitespace = false;
+                }
                 let (text_ascent, text_descent) = text.unwrap_or((0.0, 0.0));
                 text = Some((text_ascent.max(ascent), text_descent.max(descent)));
             }
@@ -265,7 +284,16 @@ fn measure_word_line(
             }
             line.ascent + line.descent
         }
-        (Some((ascent, descent)), object_ascent) => {
+        (Some((mut ascent, mut descent)), object_ascent) => {
+            // A line whose text runs are all superscript/subscript or
+            // whitespace-only still carries the unscaled paragraph-mark line
+            // height in Word.
+            if (all_text_shifted || all_text_whitespace)
+                && let Some((mark_ascent, mark_descent)) = mark
+            {
+                ascent = ascent.max(mark_ascent);
+                descent = descent.max(mark_descent);
+            }
             line.ascent = ascent.max(object_ascent.unwrap_or(0.0));
             line.descent = descent;
             ascent + descent
@@ -327,7 +355,12 @@ fn word_line_extent(item: &LineItem, fm: &FontManager) -> Option<WordLineExtent>
     let (ascent, descent) = fm
         .word_line_metrics(segment.font_id, segment.font_size)
         .map_or((segment.ascent, segment.descent), |metrics| {
-            (metrics.line_gap + metrics.ascent, metrics.descent)
+            let ascent = metrics.line_gap + metrics.ascent;
+            if matches!(item, LineItem::Marker(_)) && segment.ascent > ascent {
+                (segment.ascent, segment.descent)
+            } else {
+                (ascent, metrics.descent)
+            }
         });
     Some(WordLineExtent::Text { ascent, descent })
 }

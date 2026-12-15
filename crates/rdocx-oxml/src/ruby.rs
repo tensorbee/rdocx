@@ -1,43 +1,39 @@
 //! Ruby phonetic guides (`w:ruby`).
 //!
-//! `w:ruby` is a sibling of `w:r` inside `w:p`, not a run child. It carries a
-//! phonetic line in `w:rt` and a base line in `w:rubyBase`, and both hold
-//! ordinary runs, so [`CT_R`] is reused rather than a second run grammar
-//! being introduced.
+//! `w:ruby` is a child of `w:r` inside WordprocessingML run content. It owns
+//! its geometry (`w:rubyPr`), its phonetic line (`w:rt`), and its base line
+//! (`w:rubyBase`). Both lines hold ordinary Word runs ([`CT_R`]), including
+//! complete complex fields whose emitted form remains run-only.
 //!
-//! The base runs live in `CT_P::runs` and the annotation records the
-//! half-open span they occupy, exactly as `w:hyperlink` already does. That is
-//! what makes text extraction, search, redaction and layout see the base text
-//! as ordinary paragraph content, while the phonetic line, held here in
-//! [`CT_Ruby::ruby_text`], stays an annotation that no text extraction
-//! returns.
+//! Ordinary text extraction, search, layout, and base-only exporters read
+//! [`CT_Ruby::base_runs`] in order and exclude [`CT_Ruby::ruby_text`]. Current
+//! state lives behind copy-on-write storage so unchanged imported annotations
+//! share their baseline allocation and retain their original captured source
+//! without eager cloning.
 //!
-//! The typed model admits only the shapes whose projected geometry it retains.
-//! Retained raw fragments gain only necessary root namespace declarations at
-//! initial capture, completing their original context against canonical Word
-//! publication. Their QName, existing attribute and descendant payload bytes
-//! remain intact. A
-//! `w:ruby` carrying an attribute, a `w:rt` or `w:rubyBase` child that is not
-//! a run, non-whitespace character data between children, or an empty base
-//! line is left as preserved raw XML by the paragraph parser instead.
-//! Whitespace between children is layout indentation that this crate's own
-//! writer produces, so it is read and dropped rather than rejected.
-//!
-//! The one exception is an unmodelled `w:rubyPr` element child, which is
-//! retained and written after the modelled ones, because `w:rubyPr` is a
-//! closed sequence and such a child is already off-schema wherever it sat.
+//! The typed model admits only the shapes whose projected structure it
+//! preserves. Retained raw fragments gain only necessary root namespace
+//! declarations at initial capture, completing their original context against
+//! canonical Word publication. A `w:ruby` carrying an attribute, a `w:rt` or
+//! `w:rubyBase` child that is not a run, non-whitespace character data between
+//! children, or an empty base line is left as preserved raw XML inside its
+//! owning run instead. Whitespace between children is layout indentation that
+//! this crate's own writer produces, so it is read and dropped rather than
+//! rejected.
+
+use std::sync::Arc;
 
 use quick_xml::events::{BytesEnd, BytesStart, Event};
 use quick_xml::{Reader, Writer};
 
-use crate::error::Result;
+use crate::error::{OxmlError, Result};
 use crate::numbering::word_prefixes_at;
 use crate::properties::{get_word_val_attr, is_word_element, parse_word_toggle};
 use crate::raw_xml::{capture_element, capture_empty_element};
-use crate::text::{CT_R, parse_run_raw};
+use crate::text::{CT_R, RunContent};
 use crate::units::HalfPoint;
 
-/// `ST_RubyAlign` — the horizontal distribution of the phonetic line over the
+/// `ST_RubyAlign` - the horizontal distribution of the phonetic line over the
 /// base line, on `w:rubyAlign/@w:val`.
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[allow(non_camel_case_types)]
@@ -78,7 +74,7 @@ impl ST_RubyAlign {
     }
 }
 
-/// `CT_RubyPr` — the geometry of one phonetic guide.
+/// `CT_RubyPr` - the geometry of one phonetic guide.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 #[allow(non_camel_case_types)]
 pub struct CT_RubyPr {
@@ -86,9 +82,13 @@ pub struct CT_RubyPr {
     pub align: Option<ST_RubyAlign>,
     /// Phonetic line size in half-points (`w:hps`).
     pub hps: Option<HalfPoint>,
-    /// Phonetic baseline raise above the base baseline in half-points
+    /// Phonetic baseline raise above the base baseline in signed half-points
     /// (`w:hpsRaise`).
-    pub hps_raise: Option<HalfPoint>,
+    ///
+    /// Schema-valid new or edited values fit `i16` (`-32768..=32767`). Widened
+    /// `i64` storage also retains imported legacy unsigned counts up to
+    /// `u32::MAX` for source-backed no-op preservation and layout continuity.
+    pub hps_raise: Option<i64>,
     /// Base line size in half-points (`w:hpsBaseText`).
     pub hps_base_text: Option<HalfPoint>,
     /// Language identifier for the phonetic line (`w:lid/@w:val`).
@@ -111,6 +111,7 @@ pub(crate) enum RubyChildAction {
     Raw,
     Reject,
 }
+
 impl RubyChildAction {
     pub(crate) fn for_names(local: &[u8], word: bool, empty: bool) -> Self {
         if !word {
@@ -152,7 +153,129 @@ pub(crate) fn rejects_direct_characters(event: &Event<'_>) -> bool {
     }
 }
 
+fn is_required_ruby_property_local(local: &[u8]) -> bool {
+    matches!(
+        local,
+        b"rubyAlign" | b"hps" | b"hpsRaise" | b"hpsBaseText" | b"lid"
+    )
+}
+
+fn raw_fragment_is_required_property(raw: &[u8]) -> Result<bool> {
+    let mut reader = Reader::from_reader(raw);
+    reader.config_mut().trim_text(false);
+    let mut buffer = Vec::new();
+    let default_prefixes = ["w".to_owned()];
+    loop {
+        match reader.read_event_into(&mut buffer)? {
+            Event::Start(element) | Event::Empty(element) => {
+                let prefixes = word_prefixes_at(&element, &default_prefixes, None)?;
+                let name = element.name();
+                let local = element.local_name();
+                return Ok(is_required_ruby_property_local(local.as_ref())
+                    && is_word_element(name.as_ref(), local.as_ref(), &prefixes));
+            }
+            Event::Eof => return Ok(false),
+            _ => {}
+        }
+        buffer.clear();
+    }
+}
+
 impl CT_RubyPr {
+    /// Whether all five schema-required `w:rubyPr` children are populated.
+    pub(crate) fn has_required_fields(&self) -> bool {
+        self.align.is_some()
+            && self.hps.is_some()
+            && self.hps_raise.is_some()
+            && self.hps_base_text.is_some()
+            && self.language.is_some()
+    }
+
+    /// Validate that this property set is complete and schema-valid for fresh
+    /// or edited publication.
+    pub(crate) fn validate_for_publication(&self) -> Result<()> {
+        match self.align.as_ref() {
+            None => {
+                return Err(OxmlError::InvalidValue(
+                    "w:rubyPr requires w:rubyAlign before publication".into(),
+                ));
+            }
+            Some(ST_RubyAlign::Other(other)) => {
+                return Err(OxmlError::InvalidValue(format!(
+                    "w:rubyAlign value {other:?} is outside the schema inventory for edited ruby"
+                )));
+            }
+            Some(_) => {}
+        }
+        match self.hps {
+            None => {
+                return Err(OxmlError::InvalidValue(
+                    "w:rubyPr requires w:hps before publication".into(),
+                ));
+            }
+            Some(HalfPoint(0)) => {
+                return Err(OxmlError::InvalidValue(
+                    "w:rubyPr w:hps must be at least 1 half-point".into(),
+                ));
+            }
+            Some(_) => {}
+        }
+        match self.hps_raise {
+            None => {
+                return Err(OxmlError::InvalidValue(
+                    "w:rubyPr requires w:hpsRaise before publication".into(),
+                ));
+            }
+            Some(raise) if !(-32768..=32767).contains(&raise) => {
+                return Err(OxmlError::InvalidValue(format!(
+                    "w:rubyPr w:hpsRaise {raise} is outside signed i16 range -32768..=32767"
+                )));
+            }
+            Some(_) => {}
+        }
+        match self.hps_base_text {
+            None => {
+                return Err(OxmlError::InvalidValue(
+                    "w:rubyPr requires w:hpsBaseText before publication".into(),
+                ));
+            }
+            Some(HalfPoint(0)) => {
+                return Err(OxmlError::InvalidValue(
+                    "w:rubyPr w:hpsBaseText must be at least 1 half-point".into(),
+                ));
+            }
+            Some(_) => {}
+        }
+        match self.language.as_deref() {
+            None => {
+                return Err(OxmlError::InvalidValue(
+                    "w:rubyPr requires w:lid before publication".into(),
+                ));
+            }
+            Some("") => {
+                return Err(OxmlError::InvalidValue(
+                    "w:rubyPr w:lid must be non-empty before publication".into(),
+                ));
+            }
+            Some(lang) if lang.chars().count() > 84 => {
+                return Err(OxmlError::InvalidValue(
+                    "w:rubyPr w:lid exceeds 84-character schema limit".into(),
+                ));
+            }
+            Some(lang) => {
+                oxml_core::xml::reject_non_xml_characters("ruby language", lang)?;
+            }
+        }
+        for raw in &self.raw_xml {
+            if raw_fragment_is_required_property(raw)? {
+                return Err(OxmlError::InvalidValue(
+                    "edited w:rubyPr cannot retain a raw duplicate required property slot".into(),
+                ));
+            }
+        }
+        Ok(())
+    }
+
     /// Parse `w:rubyPr` from its captured source.
     ///
     /// `None` reports non-whitespace character data this model cannot write
@@ -205,11 +328,6 @@ impl CT_RubyPr {
     }
 
     /// Record one modelled `w:rubyPr` child, reporting whether it was modelled.
-    ///
-    /// Every child but `w:dirty` carries a required `w:val`. One without it
-    /// names no value, so it is reported unmodelled and kept as raw rather
-    /// than normalised away, which is the policy `w:kern` already follows in
-    /// the run property module.
     fn read_child(&mut self, element: &BytesStart<'_>, prefixes: &[String]) -> Result<bool> {
         match RubyPropertyChild::read(element, prefixes)? {
             RubyPropertyChild::Align(value) => self.align = Some(value),
@@ -224,12 +342,13 @@ impl CT_RubyPr {
     }
 
     /// Write `w:rubyPr` in `xsd:sequence` order with the fixed `w:` prefix.
-    fn to_xml<W: std::io::Write>(
+    pub(crate) fn to_xml<W: std::io::Write>(
         &self,
         writer: &mut Writer<W>,
         role: crate::text::XmlWriteRole,
         source_context: Option<&[(&str, &str)]>,
         emission: Option<&crate::text::FieldXmlEmission>,
+        body_work: Option<&crate::document::ParseCaptureWork<'_>>,
     ) -> Result<()> {
         let mut start = crate::text::FieldXmlStart::new("w:rubyPr", emission)?;
         let prefix = if role == crate::text::XmlWriteRole::Source {
@@ -244,16 +363,20 @@ impl CT_RubyPr {
             element.write(writer, true)?;
         }
         let mut buffer = itoa::Buffer::new();
-        for (tag, value) in [
-            ("hps", self.hps),
-            ("hpsRaise", self.hps_raise),
-            ("hpsBaseText", self.hps_base_text),
-        ] {
-            if let Some(value) = value {
-                let mut element = crate::text::FieldXmlStart::word(&prefix, tag, emission)?;
-                element.push_word(&prefix, "val", buffer.format(value.0))?;
-                element.write(writer, true)?;
-            }
+        if let Some(value) = self.hps {
+            let mut element = crate::text::FieldXmlStart::word(&prefix, "hps", emission)?;
+            element.push_word(&prefix, "val", buffer.format(value.0))?;
+            element.write(writer, true)?;
+        }
+        if let Some(value) = self.hps_raise {
+            let mut element = crate::text::FieldXmlStart::word(&prefix, "hpsRaise", emission)?;
+            element.push_word(&prefix, "val", buffer.format(value))?;
+            element.write(writer, true)?;
+        }
+        if let Some(value) = self.hps_base_text {
+            let mut element = crate::text::FieldXmlStart::word(&prefix, "hpsBaseText", emission)?;
+            element.push_word(&prefix, "val", buffer.format(value.0))?;
+            element.write(writer, true)?;
         }
         if let Some(ref language) = self.language {
             let mut element = crate::text::FieldXmlStart::word(&prefix, "lid", emission)?;
@@ -279,14 +402,15 @@ impl CT_RubyPr {
                 destination.push((&prefix, crate::namespace::W_NS));
                 let original = ["w".to_owned()];
                 let budget = crate::text::retained_owner_work(raw.len(), &original, 0)?;
-                writer
-                    .get_mut()
-                    .write_all(&crate::text::retained_raw_roots(
-                        raw,
-                        &original,
-                        &destination,
-                        budget,
-                    )?)?;
+                let plan = crate::text::retained_root_plan(raw, &original, &destination, budget)?;
+                let (bytes, prepaid, _) = crate::text::emit_retained_roots_mapped_in(
+                    raw, plan, emission, None, body_work,
+                )?;
+                let _transport = emission
+                    .filter(|_| prepaid)
+                    .map(|emission| emission.prepaid_xml_transport(&bytes))
+                    .transpose()?;
+                writer.get_mut().write_all(&bytes)?;
             } else {
                 writer.get_mut().write_all(raw)?;
             }
@@ -327,7 +451,7 @@ thread_local! {
 pub(crate) enum RubyPropertyChild {
     Align(ST_RubyAlign),
     Size(HalfPoint),
-    Raise(HalfPoint),
+    Raise(i64),
     BaseSize(HalfPoint),
     Language(String),
     Dirty(bool),
@@ -349,7 +473,7 @@ impl RubyPropertyChild {
                 .map(Self::Size)
                 .unwrap_or(Self::Raw)
         } else if is_word_element(name, b"hpsRaise", prefixes) {
-            half_point_value(element, prefixes)?
+            raise_value(element, prefixes)?
                 .map(Self::Raise)
                 .unwrap_or(Self::Raw)
         } else if is_word_element(name, b"hpsBaseText", prefixes) {
@@ -374,178 +498,507 @@ impl RubyPropertyChild {
 }
 
 /// Read a `w:val` half-point attribute, leaving the slot empty when the
-/// required attribute is absent or is not a number.
+/// required attribute is absent or is not an unsigned integer.
 fn half_point_value(element: &BytesStart<'_>, prefixes: &[String]) -> Result<Option<HalfPoint>> {
     Ok(get_word_val_attr(element, prefixes)?
         .and_then(|value| value.parse().ok())
         .map(HalfPoint))
 }
 
-/// `CT_Ruby` — one phonetic guide over a span of paragraph runs.
-#[derive(Debug, Clone, Default, PartialEq)]
+/// Read a `w:hpsRaise/@w:val` signed half-point attribute.
+///
+/// Accepts both schema-valid `i16` values (`-32768..=32767`) and imported
+/// legacy unsigned `u32` counts (`0..=u32::MAX`). Values outside that range or
+/// non-integer unit strings stay raw in `raw_xml`.
+fn raise_value(element: &BytesStart<'_>, prefixes: &[String]) -> Result<Option<i64>> {
+    Ok(get_word_val_attr(element, prefixes)?
+        .and_then(|value| value.parse::<i64>().ok())
+        .filter(|value| (-32768..=i64::from(u32::MAX)).contains(value)))
+}
+
+#[derive(Debug, Clone, Default)]
+pub(crate) struct RubyState {
+    properties: Option<CT_RubyPr>,
+    ruby_text: Vec<CT_R>,
+    base_runs: Vec<CT_R>,
+    raw_xml: Vec<Vec<u8>>,
+}
+
+#[derive(Debug)]
+pub(crate) struct RubySourceFact {
+    raw: Arc<Vec<u8>>,
+    word_prefixes: Vec<String>,
+    baseline: Arc<RubyState>,
+}
+
+impl RubyState {
+    pub(crate) fn collect_held_input<'a>(
+        &'a self,
+        acquisition: &mut crate::document::HeldModelAcquisition<'a>,
+        owner: (u16, usize),
+    ) -> Result<()> {
+        use crate::document::{HeldModelNode, WordOwner};
+        for (index, raw) in self.raw_xml.iter().enumerate() {
+            acquisition.raw_slot(owner, 0, index, raw)?;
+        }
+        for run in self.ruby_text.iter().chain(&self.base_runs) {
+            acquisition.enqueue(HeldModelNode::Word(WordOwner::Run(run)))?;
+        }
+        if let Some(properties) = &self.properties {
+            acquisition.enqueue(HeldModelNode::RubyProperties(properties))?;
+        }
+        Ok(())
+    }
+}
+
+impl RubySourceFact {
+    pub(crate) fn collect_held_input<'a>(
+        &'a self,
+        acquisition: &mut crate::document::HeldModelAcquisition<'a>,
+        owner: (u16, usize),
+    ) -> Result<()> {
+        use crate::document::HeldModelNode;
+        acquisition.context_strings(owner, 0, &self.word_prefixes)?;
+        acquisition.enqueue(HeldModelNode::SharedRaw(&self.raw))?;
+        acquisition.enqueue(HeldModelNode::RubyState(&self.baseline))
+    }
+}
+
+/// Outcome of reading a captured `<w:ruby>` element without cloning on fallback.
+pub(crate) enum RubyRead {
+    Typed(CT_Ruby),
+    Raw(Vec<u8>),
+}
+
+/// `CT_Ruby` - one phonetic guide owned by a Word run (`w:r/w:ruby`).
+#[derive(Debug, Clone)]
 #[allow(non_camel_case_types)]
 pub struct CT_Ruby {
-    /// The phonetic geometry (`w:rubyPr`).
-    pub properties: Option<CT_RubyPr>,
-    /// The phonetic runs (`w:rt`). No text extraction returns these.
-    pub ruby_text: Vec<CT_R>,
-    /// Index of the first base run in the owning paragraph (inclusive).
-    pub base_start: usize,
-    /// Index one past the last base run in the owning paragraph (exclusive).
-    pub base_end: usize,
-    /// Unmodelled `w:ruby` children, written after `w:rubyBase`.
-    /// Initial capture may add needed root xmlns declarations to retain their
-    /// original namespace context under canonical Word publication.
-    #[doc(hidden)]
-    pub raw_xml: Vec<Vec<u8>>,
+    state: Arc<RubyState>,
+    source_fact: Option<Arc<RubySourceFact>>,
+}
+
+impl Default for CT_Ruby {
+    fn default() -> Self {
+        Self {
+            state: Arc::new(RubyState::default()),
+            source_fact: None,
+        }
+    }
+}
+
+impl PartialEq for CT_Ruby {
+    fn eq(&self, other: &Self) -> bool {
+        if Arc::ptr_eq(&self.state, &other.state) {
+            return true;
+        }
+        self.state.properties == other.state.properties
+            && self.state.ruby_text == other.state.ruby_text
+            && self.state.base_runs == other.state.base_runs
+            && self.state.raw_xml == other.state.raw_xml
+    }
+}
+
+fn ruby_source_matches(ruby: &CT_Ruby, fact: &RubySourceFact) -> bool {
+    if Arc::ptr_eq(&ruby.state, &fact.baseline) {
+        return true;
+    }
+    ruby_state_source_eq(&ruby.state, &fact.baseline)
+}
+
+fn ruby_state_source_eq(left: &RubyState, right: &RubyState) -> bool {
+    if std::ptr::eq(left, right) {
+        return true;
+    }
+    left.properties == right.properties
+        && left.raw_xml == right.raw_xml
+        && left.ruby_text.len() == right.ruby_text.len()
+        && left.base_runs.len() == right.base_runs.len()
+        && left
+            .ruby_text
+            .iter()
+            .zip(&right.ruby_text)
+            .all(|(l, r)| crate::text::ruby_run_source_state_eq(l, r))
+        && left
+            .base_runs
+            .iter()
+            .zip(&right.base_runs)
+            .all(|(l, r)| crate::text::ruby_run_source_state_eq(l, r))
 }
 
 impl CT_Ruby {
-    /// Parse `w:ruby` from its captured source.
-    ///
-    /// Returns the annotation, with `base_start` and `base_end` left at zero
-    /// for the owning paragraph to fill, together with the base runs the
-    /// paragraph splices into its own run list. `None` means the source
-    /// carries something this model cannot write back exactly, so the caller
-    /// keeps the raw subtree instead.
-    pub(crate) fn from_raw(
-        raw: &[u8],
-        word_prefixes: &[String],
-    ) -> Result<Option<(Self, Vec<CT_R>)>> {
-        Self::from_raw_with_texts(raw, word_prefixes, None, None)
+    pub(crate) fn collect_held_input<'a>(
+        &'a self,
+        acquisition: &mut crate::document::HeldModelAcquisition<'a>,
+    ) -> Result<()> {
+        use crate::document::HeldModelNode;
+        acquisition.enqueue(HeldModelNode::RubyState(&self.state))?;
+        if let Some(source) = &self.source_fact {
+            acquisition.enqueue(HeldModelNode::RubySource(source))?;
+        }
+        Ok(())
     }
 
-    pub(crate) fn from_raw_with_texts(
-        raw: &[u8],
+    /// Construct a fresh ruby annotation without a retained source baseline.
+    #[doc(hidden)]
+    pub fn from_parts(
+        properties: Option<CT_RubyPr>,
+        ruby_text: Vec<CT_R>,
+        base_runs: Vec<CT_R>,
+    ) -> Self {
+        Self {
+            state: Arc::new(RubyState {
+                properties,
+                ruby_text,
+                base_runs,
+                raw_xml: Vec::new(),
+            }),
+            source_fact: None,
+        }
+    }
+
+    /// Iteratively extract uniquely owned child runs when discarding a checked
+    /// candidate so deeply nested ruby trees never recurse on `Drop`.
+    pub(crate) fn into_discard_runs(mut self) -> Vec<CT_R> {
+        let mut runs = Vec::new();
+        if let Ok(state) = Arc::try_unwrap(self.state) {
+            runs.extend(state.ruby_text);
+            runs.extend(state.base_runs);
+        }
+        if let Some(fact) = self.source_fact.take()
+            && let Ok(fact) = Arc::try_unwrap(fact)
+            && let Ok(baseline) = Arc::try_unwrap(fact.baseline)
+        {
+            runs.extend(baseline.ruby_text);
+            runs.extend(baseline.base_runs);
+        }
+        runs
+    }
+
+    /// Borrow the phonetic geometry (`w:rubyPr`), if present.
+    pub fn properties(&self) -> Option<&CT_RubyPr> {
+        self.state.properties.as_ref()
+    }
+
+    /// Borrow the phonetic annotation runs (`w:rt`).
+    pub fn ruby_text(&self) -> &[CT_R] {
+        &self.state.ruby_text
+    }
+
+    /// Borrow the base text runs (`w:rubyBase`).
+    pub fn base_runs(&self) -> &[CT_R] {
+        &self.state.base_runs
+    }
+
+    /// Borrow unmodelled `w:ruby` children, written after `w:rubyBase`.
+    #[doc(hidden)]
+    pub fn raw_xml(&self) -> &[Vec<u8>] {
+        &self.state.raw_xml
+    }
+
+    /// Mutably borrow the phonetic geometry (`w:rubyPr`), detaching COW state.
+    pub fn properties_mut(&mut self) -> &mut Option<CT_RubyPr> {
+        &mut Arc::make_mut(&mut self.state).properties
+    }
+
+    /// Mutably borrow the phonetic annotation runs (`w:rt`), detaching COW state.
+    pub fn ruby_text_mut(&mut self) -> &mut Vec<CT_R> {
+        &mut Arc::make_mut(&mut self.state).ruby_text
+    }
+
+    /// Mutably borrow the base text runs (`w:rubyBase`), detaching COW state.
+    pub fn base_runs_mut(&mut self) -> &mut Vec<CT_R> {
+        &mut Arc::make_mut(&mut self.state).base_runs
+    }
+
+    /// Mutably borrow unmodelled `w:ruby` children, detaching COW state.
+    #[doc(hidden)]
+    pub fn raw_xml_mut(&mut self) -> &mut Vec<Vec<u8>> {
+        &mut Arc::make_mut(&mut self.state).raw_xml
+    }
+
+    /// Report whether this ruby matches its retained imported source baseline.
+    pub(crate) fn is_unchanged_imported(&self) -> bool {
+        self.source_fact
+            .as_deref()
+            .is_some_and(|fact| ruby_source_matches(self, fact))
+    }
+
+    /// Report whether staged publication needs to fill missing required
+    /// properties on this ruby.
+    pub fn needs_property_completion(&self) -> bool {
+        if self.is_unchanged_imported() {
+            return false;
+        }
+        !self
+            .state
+            .properties
+            .as_ref()
+            .is_some_and(CT_RubyPr::has_required_fields)
+    }
+
+    /// Exact source-state equality used by the replay comparator, distinct from
+    /// semantic [`PartialEq`].
+    pub(crate) fn source_state_eq(&self, other: &Self) -> bool {
+        let same_fact = match (&self.source_fact, &other.source_fact) {
+            (None, None) => true,
+            (Some(l), Some(r)) => {
+                Arc::ptr_eq(l, r)
+                    || (l.raw == r.raw
+                        && l.word_prefixes == r.word_prefixes
+                        && ruby_state_source_eq(&l.baseline, &r.baseline))
+            }
+            _ => false,
+        };
+        same_fact
+            && (Arc::ptr_eq(&self.state, &other.state)
+                || ruby_state_source_eq(&self.state, &other.state))
+    }
+
+    /// Validate that this ruby is ready for checked publication or Field cache
+    /// attachment.
+    pub(crate) fn validate_for_publication(&self) -> Result<()> {
+        self.validate_for_publication_in(None)
+    }
+
+    pub(crate) fn validate_for_publication_in(
+        &self,
+        capture: Option<&crate::document::ParseCaptureWork<'_>>,
+    ) -> Result<()> {
+        if self.is_unchanged_imported() {
+            return Ok(());
+        }
+        let Some(properties) = self.state.properties.as_ref() else {
+            return Err(OxmlError::InvalidValue(
+                "w:ruby requires w:rubyPr before publication".into(),
+            ));
+        };
+        properties.validate_for_publication()?;
+        validate_ruby_container_runs(&self.state.ruby_text, capture)?;
+        validate_ruby_container_runs(&self.state.base_runs, capture)?;
+        Ok(())
+    }
+
+    /// Parse `w:ruby` from a captured slice (convenience wrapper for tests).
+    #[cfg(test)]
+    pub(crate) fn from_raw(raw: &[u8], word_prefixes: &[String]) -> Result<Option<Self>> {
+        match Self::from_captured_with_texts(raw.to_vec(), word_prefixes, None, None, None)? {
+            RubyRead::Typed(ruby) => Ok(Some(ruby)),
+            RubyRead::Raw(_) => Ok(None),
+        }
+    }
+
+    /// Parse `w:ruby` from a single captured byte vector, moving that buffer
+    /// into [`RubySourceFact`] on typed success or returning it intact on raw
+    /// fallback without re-parsing or cloning.
+    pub(crate) fn from_captured_with_texts(
+        raw: Vec<u8>,
         word_prefixes: &[String],
         input: Option<&crate::document::WordFieldInput>,
-        text_facts: Option<&mut crate::text::WordParagraphTextFacts>,
-    ) -> Result<Option<(Self, Vec<CT_R>)>> {
-        let mut reader = Reader::from_reader(raw);
-        reader.config_mut().trim_text(false);
-        let mut ruby = CT_Ruby::default();
-        let cursor = input.map(|input| input.cursor(raw)).transpose()?;
-        let mut base_facts = Vec::new();
-        let mut base_runs = Vec::new();
-        let mut seen_base = false;
-        let mut word_prefixes = word_prefixes.to_vec();
-        let mut buffer = Vec::new();
-        let mut depth = 0usize;
-        loop {
-            let event_start = reader.buffer_position();
-            match reader.read_event_into(&mut buffer)? {
-                Event::Start(element) => {
-                    if depth == 0 {
-                        if has_foreign_attributes(&element)? {
-                            return Ok(None);
+        ruby_facts: Option<&mut crate::text::ParsedWordRubyFacts>,
+        capture: Option<&crate::document::ParseCaptureWork<'_>>,
+    ) -> Result<RubyRead> {
+        let parsed = {
+            let mut reader = Reader::from_reader(raw.as_slice());
+            reader.config_mut().trim_text(false);
+            let cursor = input.map(|input| input.cursor(&raw)).transpose()?;
+            let mut properties = None;
+            let mut ruby_text = Vec::new();
+            let mut base_runs = Vec::new();
+            let mut raw_xml = Vec::new();
+            let mut rt_facts = Vec::new();
+            let mut base_facts = Vec::new();
+            let mut seen_base = false;
+            let mut active_prefixes = word_prefixes.to_vec();
+            let mut buffer = Vec::new();
+            let mut depth = 0usize;
+            let mut rejected = false;
+            loop {
+                let event_start = reader.buffer_position();
+                match reader.read_event_into(&mut buffer)? {
+                    Event::Start(element) => {
+                        if depth == 0 {
+                            if has_foreign_attributes(&element)? {
+                                rejected = true;
+                                break;
+                            }
+                            active_prefixes =
+                                word_prefixes_at(&element, &active_prefixes, None)?.into_owned();
+                            depth = 1;
+                        } else {
+                            let prefixes = word_prefixes_at(&element, &active_prefixes, None)?;
+                            let name = element.name().as_ref().to_vec();
+                            let child = capture_element(&mut reader, &element)?;
+                            let local = element.local_name();
+                            let action = RubyChildAction::for_names(
+                                local.as_ref(),
+                                is_word_element(&name, local.as_ref(), &prefixes),
+                                false,
+                            );
+                            if action == RubyChildAction::Properties {
+                                let Some(parsed_props) = CT_RubyPr::from_raw(&child, &prefixes)?
+                                else {
+                                    rejected = true;
+                                    break;
+                                };
+                                properties = Some(parsed_props);
+                            } else if action == RubyChildAction::Text {
+                                let mapped = cursor.as_ref().and_then(|cursor| {
+                                    cursor.field_input(
+                                        crate::document::CursorReadPosition::from_slice(&reader),
+                                        event_start..reader.buffer_position(),
+                                        &child,
+                                    )
+                                });
+                                let mut facts = Vec::new();
+                                let Some(runs) = parse_ruby_content(
+                                    &child,
+                                    &prefixes,
+                                    mapped.as_ref(),
+                                    ruby_facts.as_ref().map(|_| &mut facts),
+                                    capture,
+                                )?
+                                else {
+                                    rejected = true;
+                                    break;
+                                };
+                                rt_facts = facts;
+                                ruby_text = runs;
+                            } else if action == RubyChildAction::Base {
+                                let mapped = cursor.as_ref().and_then(|cursor| {
+                                    cursor.field_input(
+                                        crate::document::CursorReadPosition::from_slice(&reader),
+                                        event_start..reader.buffer_position(),
+                                        &child,
+                                    )
+                                });
+                                let mut facts = Vec::new();
+                                let Some(runs) = parse_ruby_content(
+                                    &child,
+                                    &prefixes,
+                                    mapped.as_ref(),
+                                    ruby_facts.as_ref().map(|_| &mut facts),
+                                    capture,
+                                )?
+                                else {
+                                    rejected = true;
+                                    break;
+                                };
+                                base_facts = facts;
+                                seen_base = true;
+                                base_runs = runs;
+                            } else {
+                                raw_xml.push(child);
+                            }
                         }
-                        word_prefixes =
-                            word_prefixes_at(&element, &word_prefixes, None)?.into_owned();
-                        depth = 1;
-                    } else {
-                        let prefixes = word_prefixes_at(&element, &word_prefixes, None)?;
-                        let name = element.name().as_ref().to_vec();
-                        let child = capture_element(&mut reader, &element)?;
+                    }
+                    Event::Empty(element) => {
+                        if depth == 0 {
+                            rejected = true;
+                            break;
+                        }
+                        let prefixes = word_prefixes_at(&element, &active_prefixes, None)?;
+                        let name = element.name();
                         let local = element.local_name();
                         let action = RubyChildAction::for_names(
                             local.as_ref(),
-                            is_word_element(&name, local.as_ref(), &prefixes),
-                            false,
+                            is_word_element(name.as_ref(), local.as_ref(), &prefixes),
+                            true,
                         );
                         if action == RubyChildAction::Properties {
-                            let Some(properties) = CT_RubyPr::from_raw(&child, &prefixes)? else {
-                                return Ok(None);
-                            };
-                            ruby.properties = Some(properties);
-                        } else if action == RubyChildAction::Text {
-                            let Some(runs) = parse_ruby_content(&child, &prefixes, None, None)?
-                            else {
-                                return Ok(None);
-                            };
-                            ruby.ruby_text = runs;
-                        } else if action == RubyChildAction::Base {
-                            let mapped = cursor.as_ref().and_then(|cursor| {
-                                cursor.field_input(
-                                    &reader,
-                                    event_start..reader.buffer_position(),
-                                    &child,
-                                )
-                            });
-                            let mut facts = Vec::new();
-                            let Some(runs) = parse_ruby_content(
-                                &child,
-                                &prefixes,
-                                mapped.as_ref(),
-                                text_facts.as_ref().map(|_| &mut facts),
-                            )?
-                            else {
-                                return Ok(None);
-                            };
-                            base_facts = facts;
-                            seen_base = true;
-                            base_runs = runs;
+                            properties = Some(CT_RubyPr::default());
+                        } else if action == RubyChildAction::Reject {
+                            rejected = true;
+                            break;
                         } else {
-                            ruby.raw_xml.push(child);
+                            raw_xml.push(capture_empty_element(&element)?);
                         }
                     }
-                }
-                Event::Empty(element) => {
-                    if depth == 0 {
-                        // `<w:ruby/>` carries no base line to annotate.
-                        return Ok(None);
+                    event if depth == 1 && rejects_direct_characters(&event) => {
+                        rejected = true;
+                        break;
                     }
-                    let prefixes = word_prefixes_at(&element, &word_prefixes, None)?;
-                    let name = element.name();
-                    let local = element.local_name();
-                    let action = RubyChildAction::for_names(
-                        local.as_ref(),
-                        is_word_element(name.as_ref(), local.as_ref(), &prefixes),
-                        true,
-                    );
-                    if action == RubyChildAction::Properties {
-                        ruby.properties = Some(CT_RubyPr::default());
-                    } else if action == RubyChildAction::Reject {
-                        // An empty base line has nothing to annotate, and an
-                        // empty phonetic line would not survive the write
-                        // back as an empty element.
-                        return Ok(None);
-                    } else {
-                        ruby.raw_xml.push(capture_empty_element(&element)?);
-                    }
+                    Event::End(_) => depth = depth.saturating_sub(1),
+                    Event::Eof => break,
+                    _ => {}
                 }
-                event if depth == 1 && rejects_direct_characters(&event) => return Ok(None),
-                Event::End(_) => depth = depth.saturating_sub(1),
-                Event::Eof => break,
-                _ => {}
+                buffer.clear();
             }
-            buffer.clear();
+            if rejected || !seen_base || base_runs.is_empty() {
+                None
+            } else {
+                complete_fragments(&mut raw_xml, &active_prefixes, raw.len())?;
+                Some((
+                    RubyState {
+                        properties,
+                        ruby_text,
+                        base_runs,
+                        raw_xml,
+                    },
+                    crate::text::ParsedWordRubyFacts {
+                        rt_texts: rt_facts,
+                        base_texts: base_facts,
+                    },
+                ))
+            }
+        };
+        let Some((state, parsed_ruby_facts)) = parsed else {
+            return Ok(RubyRead::Raw(raw));
+        };
+        if let Some(output) = ruby_facts {
+            *output = parsed_ruby_facts;
         }
-        if !seen_base || base_runs.is_empty() {
-            return Ok(None);
-        }
-        complete_fragments(&mut ruby.raw_xml, &word_prefixes, raw.len())?;
-        if let Some(output) = text_facts {
-            *output = base_facts;
-        }
-        Ok(Some((ruby, base_runs)))
+        let state = Arc::new(state);
+        let fact = Arc::new(RubySourceFact {
+            raw: Arc::new(raw),
+            word_prefixes: word_prefixes.to_vec(),
+            baseline: Arc::clone(&state),
+        });
+        Ok(RubyRead::Typed(CT_Ruby {
+            state,
+            source_fact: Some(fact),
+        }))
     }
 
-    /// The half-open range of owning-paragraph runs this annotation covers.
-    pub fn base_range(&self) -> std::ops::Range<usize> {
-        self.base_start..self.base_end
-    }
-
-    /// Write `w:ruby` up to and including the `w:rubyBase` start tag.
-    ///
-    /// The base runs are paragraph runs, so the owning paragraph writes them
-    /// between this call and [`Self::write_end`].
-    pub(crate) fn write_start<W: std::io::Write>(
+    /// Write `w:ruby` in `xsd:sequence` order (`w:rubyPr`, `w:rt`, `w:rubyBase`)
+    /// or replay the exact captured source when unchanged and admitted.
+    pub(crate) fn write_xml_role<W: std::io::Write>(
         &self,
         writer: &mut Writer<W>,
         role: crate::text::XmlWriteRole,
         source_context: Option<&[(&str, &str)]>,
         emission: Option<&crate::text::FieldXmlEmission>,
-    ) -> Result<crate::text::RootBindingScope> {
+        capture: &crate::text::RunCaptureContext<'_>,
+    ) -> Result<()> {
+        if let Some(fact) = self.source_fact.as_deref()
+            && ruby_source_matches(self, fact)
+        {
+            let destination_storage;
+            let destination: &[(&str, &str)] = if role == crate::text::XmlWriteRole::Source {
+                source_context.unwrap_or(&[])
+            } else {
+                destination_storage = [("w", crate::namespace::W_NS)];
+                &destination_storage
+            };
+            let budget = crate::text::retained_owner_work(fact.raw.len(), &fact.word_prefixes, 0)?;
+            let plan = crate::text::retained_root_plan(
+                &fact.raw,
+                &fact.word_prefixes,
+                destination,
+                budget,
+            )?;
+            let (produced, prepaid) =
+                crate::text::emit_retained_roots_in(&fact.raw, plan, emission)?;
+            let _transport = emission
+                .filter(|_| prepaid)
+                .map(|emission| emission.prepaid_xml_transport(&produced))
+                .transpose()?;
+            writer.get_mut().write_all(&produced)?;
+            return Ok(());
+        }
+
+        self.validate_for_publication_in(capture.body)?;
+
         let mut start = crate::text::FieldXmlStart::new("w:ruby", emission)?;
         let prefix = if role == crate::text::XmlWriteRole::Source {
             start.qualify(&[], role, source_context)?
@@ -553,75 +1006,65 @@ impl CT_Ruby {
             start.restore_word_binding()?;
             "w".to_owned()
         };
-        let scope = crate::text::emitted_binding_scope(start.element(), false, false)?;
+        let _scope = crate::text::emitted_binding_scope(start.element(), false, false)?;
         start.write(writer, false)?;
         let mut context = source_context.unwrap_or(&[]).to_vec();
         context.retain(|(known, _)| *known != prefix);
         context.push((&prefix, crate::namespace::W_NS));
         let child_context =
             (role == crate::text::XmlWriteRole::Source).then_some(context.as_slice());
-        if let Some(properties) = &self.properties {
-            properties.to_xml(writer, role, child_context, emission)?;
+
+        if let Some(properties) = &self.state.properties {
+            properties.to_xml(writer, role, child_context, emission, capture.body)?;
         }
+
         crate::text::FieldXmlStart::word(&prefix, "rt", emission)?.write(writer, false)?;
-        for run in &self.ruby_text {
-            run.write_xml_role(writer, None, role, child_context, emission, None)?;
-        }
+        crate::text::write_ruby_container_runs(
+            writer,
+            &self.state.ruby_text,
+            role,
+            child_context,
+            emission,
+            capture,
+        )?;
         if let Some(emission) = emission {
             emission.write_word_end(writer, &prefix, "rt")?;
         } else {
             writer.write_event(Event::End(BytesEnd::new(format!("{prefix}:rt"))))?;
         }
-        crate::text::FieldXmlStart::word(&prefix, "rubyBase", emission)?.write(writer, false)?;
-        Ok(scope)
-    }
 
-    /// Close the same actual Ruby root and locally complete only the raw-vector
-    /// contract. Retained Drawing payloads keep their independent original scope.
-    pub(crate) fn write_end<W: std::io::Write>(
-        &self,
-        writer: &mut Writer<W>,
-        role: crate::text::XmlWriteRole,
-        source_context: Option<&[(&str, &str)]>,
-        emission: Option<&crate::text::FieldXmlEmission>,
-    ) -> Result<()> {
-        let prefix = if let Some(emission) = emission {
-            let plan = if role == crate::text::XmlWriteRole::Source {
-                crate::text::generated_word_name(source_context.unwrap_or(&[]))?
-            } else {
-                crate::text::GeneratedWordName::fixed("w")
-            };
-            emission.write_word_end_planned(writer, plan, "rubyBase")?
+        crate::text::FieldXmlStart::word(&prefix, "rubyBase", emission)?.write(writer, false)?;
+        crate::text::write_ruby_container_runs(
+            writer,
+            &self.state.base_runs,
+            role,
+            child_context,
+            emission,
+            capture,
+        )?;
+        if let Some(emission) = emission {
+            emission.write_word_end(writer, &prefix, "rubyBase")?;
         } else {
-            let prefix = if role == crate::text::XmlWriteRole::Source {
-                crate::text::generated_word_start(
-                    BytesStart::new("w:ruby"),
-                    &[],
-                    role,
-                    source_context,
-                )?
-                .1
-            } else {
-                "w".to_owned()
-            };
             writer.write_event(Event::End(BytesEnd::new(format!("{prefix}:rubyBase"))))?;
-            prefix
-        };
-        let mut destination = source_context.unwrap_or(&[]).to_vec();
-        destination.retain(|(known, _)| *known != prefix);
-        destination.push((&prefix, crate::namespace::W_NS));
-        for raw in &self.raw_xml {
+        }
+
+        for raw in &self.state.raw_xml {
             if role == crate::text::XmlWriteRole::Source {
                 let original = ["w".to_owned()];
                 let budget = crate::text::retained_owner_work(raw.len(), &original, 0)?;
-                writer
-                    .get_mut()
-                    .write_all(&crate::text::retained_raw_roots(
-                        raw,
-                        &original,
-                        &destination,
-                        budget,
-                    )?)?;
+                let plan = crate::text::retained_root_plan(raw, &original, &context, budget)?;
+                let (bytes, prepaid, _) = crate::text::emit_retained_roots_mapped_in(
+                    raw,
+                    plan,
+                    emission,
+                    None,
+                    capture.body,
+                )?;
+                let _transport = emission
+                    .filter(|_| prepaid)
+                    .map(|emission| emission.prepaid_xml_transport(&bytes))
+                    .transpose()?;
+                writer.get_mut().write_all(&bytes)?;
             } else {
                 writer.get_mut().write_all(raw)?;
             }
@@ -635,8 +1078,27 @@ impl CT_Ruby {
     }
 }
 
-/// Parse the runs of a `w:rt` or `w:rubyBase`, or report that the element
-/// carries something the typed model cannot write back exactly.
+fn validate_ruby_container_runs(
+    runs: &[CT_R],
+    capture: Option<&crate::document::ParseCaptureWork<'_>>,
+) -> Result<()> {
+    for run in runs {
+        for content in &run.content {
+            match content {
+                RunContent::Text(text) | RunContent::DeletedText(text) => {
+                    oxml_core::xml::reject_non_xml_characters("ruby text", &text.text)?;
+                }
+                RunContent::Ruby(nested) => nested.validate_for_publication_in(capture)?,
+                RunContent::Field(field) => {
+                    crate::text::validate_ruby_inner_field_in(field, capture)?;
+                }
+                _ => {}
+            }
+        }
+    }
+    Ok(())
+}
+
 // Capture completion is independent of current publication globals. Canonical
 // Word is the existing consumer contract for these public retained vectors.
 fn complete_fragments(
@@ -654,7 +1116,7 @@ fn complete_fragments(
             .checked_add(plan.added_bytes(fragment))
             .filter(|bytes| *bytes <= budget)
             .ok_or_else(|| {
-                crate::OxmlError::InvalidValue(
+                OxmlError::InvalidValue(
                     "Ruby namespace completion exceeds affected-source work budget".into(),
                 )
             })?;
@@ -673,12 +1135,14 @@ fn parse_ruby_content(
     word_prefixes: &[String],
     input: Option<&crate::document::WordFieldInput>,
     text_facts: Option<&mut crate::text::WordParagraphTextFacts>,
+    capture: Option<&crate::document::ParseCaptureWork<'_>>,
 ) -> Result<Option<Vec<CT_R>>> {
     let mut reader = Reader::from_reader(raw);
     reader.config_mut().trim_text(false);
     let cursor = input.map(|input| input.cursor(raw)).transpose()?;
     let mut facts = Vec::new();
     let mut runs = Vec::new();
+    let mut run_sources = Vec::new();
     let mut word_prefixes = word_prefixes.to_vec();
     let mut buffer = Vec::new();
     let mut depth = 0usize;
@@ -702,11 +1166,22 @@ fn parse_ruby_content(
                         return Ok(None);
                     }
                     let child = capture_element(&mut reader, &element)?;
+                    let mapped = cursor.as_ref().and_then(|cursor| {
+                        cursor.field_input(
+                            crate::document::CursorReadPosition::from_slice(&reader),
+                            event_start..reader.buffer_position(),
+                            &child,
+                        )
+                    });
                     let mut parsed_texts = Vec::new();
-                    runs.push(parse_run_raw(
+                    runs.push(crate::text::parse_run_raw_with_observation(
                         &child,
                         &prefixes,
                         text_facts.as_ref().map(|_| &mut parsed_texts),
+                        mapped.as_ref(),
+                        None,
+                        capture,
+                        None,
                     )?);
                     if text_facts.is_some() {
                         facts.push(
@@ -714,7 +1189,7 @@ fn parse_ruby_content(
                                 .as_ref()
                                 .and_then(|cursor| {
                                     cursor.captured_map(
-                                        &reader,
+                                        crate::document::CursorReadPosition::from_slice(&reader),
                                         event_start..reader.buffer_position(),
                                         &child,
                                     )
@@ -726,6 +1201,7 @@ fn parse_ruby_content(
                                 }),
                         );
                     }
+                    run_sources.push(Some(child));
                 }
             }
             Event::Empty(element) => {
@@ -740,10 +1216,12 @@ fn parse_ruby_content(
                 {
                     return Ok(None);
                 }
+                let child = capture_empty_element(&element)?;
                 runs.push(CT_R::from_empty_root(&element, &prefixes)?);
                 if text_facts.is_some() {
                     facts.push(None);
                 }
+                run_sources.push(Some(child));
             }
             event if depth == 1 && rejects_direct_characters(&event) => return Ok(None),
             Event::End(_) => depth = depth.saturating_sub(1),
@@ -751,6 +1229,23 @@ fn parse_ruby_content(
             _ => {}
         }
         buffer.clear();
+    }
+    let has_fld_char = run_sources
+        .iter()
+        .flatten()
+        .any(|bytes| bytes.windows(7).any(|w| w == b"fldChar"));
+    if has_fld_char {
+        crate::text::project_ruby_complex_fields(
+            &mut runs,
+            &mut run_sources,
+            &word_prefixes,
+            if text_facts.is_some() {
+                Some(&mut facts)
+            } else {
+                None
+            },
+            capture,
+        )?;
     }
     if let Some(output) = text_facts {
         *output = facts;
@@ -763,14 +1258,14 @@ mod tests {
     use super::*;
     use crate::namespace::W_NS;
 
-    fn parse(inner: &str) -> Option<(CT_Ruby, Vec<CT_R>)> {
+    fn parse(inner: &str) -> Option<CT_Ruby> {
         let source = format!(r#"<w:ruby xmlns:w="{W_NS}">{inner}</w:ruby>"#);
         CT_Ruby::from_raw(source.as_bytes(), &["w".to_owned()]).unwrap()
     }
 
     #[test]
     fn a_full_ruby_parses_its_properties_its_phonetic_runs_and_its_base_runs() {
-        let (ruby, base) = parse(concat!(
+        let ruby = parse(concat!(
             r#"<w:rubyPr><w:rubyAlign w:val="distributeSpace"/><w:hps w:val="10"/>"#,
             r#"<w:hpsRaise w:val="22"/><w:hpsBaseText w:val="21"/><w:lid w:val="ja-JP"/>"#,
             r#"<w:dirty w:val="false"/></w:rubyPr>"#,
@@ -778,17 +1273,70 @@ mod tests {
             r#"<w:rubyBase><w:r><w:t>漢字</w:t></w:r></w:rubyBase>"#,
         ))
         .expect("a well formed ruby is modelled");
-        let properties = ruby.properties.expect("w:rubyPr is modelled");
+        let properties = ruby.properties().expect("w:rubyPr is modelled");
         assert_eq!(properties.align, Some(ST_RubyAlign::DistributeSpace));
         assert_eq!(properties.hps, Some(HalfPoint(10)));
-        assert_eq!(properties.hps_raise, Some(HalfPoint(22)));
+        assert_eq!(properties.hps_raise, Some(22));
         assert_eq!(properties.hps_base_text, Some(HalfPoint(21)));
         assert_eq!(properties.language.as_deref(), Some("ja-JP"));
         assert_eq!(properties.dirty, Some(false));
-        assert_eq!(ruby.ruby_text.len(), 1);
-        assert_eq!(ruby.ruby_text[0].text(), "かんじ");
-        assert_eq!(base.len(), 1);
-        assert_eq!(base[0].text(), "漢字");
+        assert_eq!(ruby.ruby_text().len(), 1);
+        assert_eq!(ruby.ruby_text()[0].text(), "かんじ");
+        assert_eq!(ruby.base_runs().len(), 1);
+        assert_eq!(ruby.base_runs()[0].text(), "漢字");
+        assert!(ruby.is_unchanged_imported());
+    }
+
+    #[test]
+    fn signed_and_legacy_raise_values_parse_into_i64() {
+        let negative = parse(concat!(
+            r#"<w:rubyPr><w:rubyAlign w:val="center"/><w:hps w:val="10"/>"#,
+            r#"<w:hpsRaise w:val="-12"/><w:hpsBaseText w:val="22"/><w:lid w:val="ja-JP"/></w:rubyPr>"#,
+            r#"<w:rt><w:r><w:t>よみ</w:t></w:r></w:rt>"#,
+            r#"<w:rubyBase><w:r><w:t>読</w:t></w:r></w:rubyBase>"#,
+        ))
+        .expect("negative signed raise parses typed");
+        assert_eq!(negative.properties().unwrap().hps_raise, Some(-12));
+        assert!(negative.validate_for_publication().is_ok());
+
+        let legacy = parse(concat!(
+            r#"<w:rubyPr><w:rubyAlign w:val="center"/><w:hps w:val="10"/>"#,
+            r#"<w:hpsRaise w:val="40000"/><w:hpsBaseText w:val="22"/><w:lid w:val="ja-JP"/></w:rubyPr>"#,
+            r#"<w:rt><w:r><w:t>よみ</w:t></w:r></w:rt>"#,
+            r#"<w:rubyBase><w:r><w:t>読</w:t></w:r></w:rubyBase>"#,
+        ))
+        .expect("legacy unsigned raise above i16 max parses typed");
+        assert_eq!(legacy.properties().unwrap().hps_raise, Some(40000));
+        assert!(legacy.is_unchanged_imported());
+        assert!(legacy.validate_for_publication().is_ok());
+
+        let mut edited = legacy.clone();
+        edited.properties_mut().as_mut().unwrap().align = Some(ST_RubyAlign::Left);
+        assert!(!edited.is_unchanged_imported());
+        assert!(edited.validate_for_publication().is_err());
+    }
+
+    #[test]
+    fn cow_detach_and_away_back_restoration_preserve_exact_source_match() {
+        let mut ruby = parse(concat!(
+            r#"<w:rubyPr><w:hps w:val="10"/></w:rubyPr>"#,
+            r#"<w:rt><w:r><w:t>よみ</w:t></w:r></w:rt>"#,
+            r#"<w:rubyBase><w:r><w:t>読</w:t></w:r></w:rubyBase>"#,
+        ))
+        .expect("partial legacy ruby parses typed");
+        let cloned = ruby.clone();
+        assert!(Arc::ptr_eq(&ruby.state, &cloned.state));
+        assert!(ruby.is_unchanged_imported());
+
+        // Detach and mutate away.
+        ruby.properties_mut().as_mut().unwrap().hps = Some(HalfPoint(14));
+        assert!(!Arc::ptr_eq(&ruby.state, &cloned.state));
+        assert!(!ruby.is_unchanged_imported());
+
+        // Restore exact baseline value: matches baseline again without re-sharing Arc.
+        ruby.properties_mut().as_mut().unwrap().hps = Some(HalfPoint(10));
+        assert!(ruby.is_unchanged_imported());
+        assert_eq!(ruby, cloned);
     }
 
     #[test]
@@ -800,11 +1348,11 @@ mod tests {
             ),
             ns = W_NS
         );
-        let (ruby, base) = CT_Ruby::from_raw(source.as_bytes(), &[])
+        let ruby = CT_Ruby::from_raw(source.as_bytes(), &[])
             .unwrap()
             .expect("an aliased ruby is modelled");
-        assert_eq!(ruby.ruby_text[0].text(), "よみ");
-        assert_eq!(base[0].text(), "読");
+        assert_eq!(ruby.ruby_text()[0].text(), "よみ");
+        assert_eq!(ruby.base_runs()[0].text(), "読");
     }
 
     #[test]
@@ -828,13 +1376,13 @@ mod tests {
     /// is kept verbatim rather than normalised into an empty modelled slot.
     #[test]
     fn a_ruby_property_child_without_its_required_value_stays_raw() {
-        let (ruby, _) = parse(concat!(
+        let ruby = parse(concat!(
             r#"<w:rubyPr><w:hps/><w:rubyAlign/></w:rubyPr>"#,
             r#"<w:rt><w:r><w:t>よみ</w:t></w:r></w:rt>"#,
             r#"<w:rubyBase><w:r><w:t>読</w:t></w:r></w:rubyBase>"#,
         ))
         .expect("a valueless property child does not reject the ruby");
-        let properties = ruby.properties.as_ref().expect("w:rubyPr is modelled");
+        let properties = ruby.properties().expect("w:rubyPr is modelled");
         assert_eq!(properties.hps, None);
         assert_eq!(properties.align, None);
         assert_eq!(properties.raw_xml.len(), 2);
@@ -842,13 +1390,13 @@ mod tests {
 
     #[test]
     fn unmodelled_ruby_property_children_are_retained_and_written_back() {
-        let (ruby, _) = parse(concat!(
+        let ruby = parse(concat!(
             r#"<w:rubyPr><w:hps w:val="10"/><w:producerOnly w:val="1"/></w:rubyPr>"#,
             r#"<w:rt><w:r><w:t>よみ</w:t></w:r></w:rt>"#,
             r#"<w:rubyBase><w:r><w:t>読</w:t></w:r></w:rubyBase>"#,
         ))
         .expect("an unmodelled property child does not reject the ruby");
-        let properties = ruby.properties.as_ref().expect("w:rubyPr is modelled");
+        let properties = ruby.properties().expect("w:rubyPr is modelled");
         assert_eq!(properties.raw_xml.len(), 1);
 
         let mut output = Vec::new();
@@ -856,6 +1404,7 @@ mod tests {
             .to_xml(
                 &mut Writer::new(&mut output),
                 crate::text::XmlWriteRole::Publication,
+                None,
                 None,
                 None,
             )
@@ -866,5 +1415,188 @@ mod tests {
             "{output}"
         );
         assert!(output.contains(r#"<w:hps w:val="10"/>"#), "{output}");
+    }
+
+    #[test]
+    fn fx358_cow_sharing_signed_and_legacy_raise_and_validation_contracts() {
+        // 1. Imported ruby shares COW state across clones and ignores source_fact in PartialEq.
+        let imported = parse(concat!(
+            r#"<w:rubyPr><w:rubyAlign w:val="center"/><w:hps w:val="10"/>"#,
+            r#"<w:hpsRaise w:val="-14"/><w:hpsBaseText w:val="22"/><w:lid w:val="ja-JP"/></w:rubyPr>"#,
+            r#"<w:rt><w:r><w:t>とうきょう</w:t></w:r></w:rt>"#,
+            r#"<w:rubyBase><w:r><w:t>東京</w:t></w:r></w:rubyBase>"#,
+        ))
+        .expect("signed negative hpsRaise parses");
+        assert_eq!(imported.properties().unwrap().hps_raise, Some(-14));
+        assert!(imported.is_unchanged_imported());
+        assert!(!imported.needs_property_completion());
+
+        let cloned = imported.clone();
+        assert!(Arc::ptr_eq(&imported.state, &cloned.state));
+        assert_eq!(imported, cloned);
+
+        // Fresh ruby with identical fields compares equal even without source_fact.
+        let fresh = CT_Ruby::from_parts(
+            imported.properties().cloned(),
+            imported.ruby_text().to_vec(),
+            imported.base_runs().to_vec(),
+        );
+        assert_eq!(imported, fresh);
+        assert!(!fresh.is_unchanged_imported());
+        assert!(!fresh.needs_property_completion());
+
+        // Mutating away and back detaches COW but retains source_state_eq.
+        let mut edited = imported.clone();
+        edited.properties_mut().as_mut().unwrap().hps_raise = Some(-10);
+        assert!(!Arc::ptr_eq(&imported.state, &edited.state));
+        assert!(!edited.is_unchanged_imported());
+        edited.properties_mut().as_mut().unwrap().hps_raise = Some(-14);
+        assert!(edited.is_unchanged_imported());
+
+        // 2. Legacy unsigned hpsRaise > 32767 is readable and preserved on no-op,
+        //    but rejected after a material edit until reassigned within i16.
+        let legacy = parse(concat!(
+            r#"<w:rubyPr><w:rubyAlign w:val="center"/><w:hps w:val="10"/>"#,
+            r#"<w:hpsRaise w:val="40000"/><w:hpsBaseText w:val="22"/><w:lid w:val="ja-JP"/></w:rubyPr>"#,
+            r#"<w:rt><w:r><w:t>よみ</w:t></w:r></w:rt>"#,
+            r#"<w:rubyBase><w:r><w:t>読</w:t></w:r></w:rubyBase>"#,
+        ))
+        .expect("legacy unsigned hpsRaise > 32767 parses");
+        assert_eq!(legacy.properties().unwrap().hps_raise, Some(40000));
+        assert!(legacy.validate_for_publication().is_ok());
+
+        let mut legacy_edited = legacy.clone();
+        legacy_edited.properties_mut().as_mut().unwrap().align = Some(ST_RubyAlign::Left);
+        assert!(
+            legacy_edited.validate_for_publication().is_err(),
+            "materially edited ruby with hpsRaise > 32767 must fail validation"
+        );
+        legacy_edited.properties_mut().as_mut().unwrap().hps_raise = Some(32767);
+        assert!(legacy_edited.validate_for_publication().is_ok());
+
+        // 3. Fresh incomplete or out-of-domain ruby fails publication validation.
+        let incomplete = CT_Ruby::from_parts(None, vec![CT_R::new("rt")], vec![CT_R::new("base")]);
+        assert!(incomplete.needs_property_completion());
+        assert!(incomplete.validate_for_publication().is_err());
+
+        let bad_lang = CT_Ruby::from_parts(
+            Some(CT_RubyPr {
+                align: Some(ST_RubyAlign::Center),
+                hps: Some(HalfPoint(10)),
+                hps_raise: Some(20),
+                hps_base_text: Some(HalfPoint(22)),
+                language: Some("x".repeat(85)),
+                dirty: None,
+                raw_xml: Vec::new(),
+            }),
+            vec![CT_R::new("rt")],
+            vec![CT_R::new("base")],
+        );
+        assert!(bad_lang.validate_for_publication().is_err());
+
+        // 4. Authored inner simple field inside rt or rubyBase is refused,
+        //    while a complete complex inner field is accepted.
+        let simple_field = crate::text::Field::from_instruction(
+            crate::text::FieldInstruction::new("PAGE", Vec::new(), Vec::new()).unwrap(),
+            crate::text::FieldForm::Simple,
+            vec![CT_R::new("1")],
+        )
+        .unwrap();
+        let mut simple_run = CT_R::new("");
+        simple_run.content = vec![crate::text::RunContent::Field(simple_field)];
+        let bad_inner_simple = CT_Ruby::from_parts(
+            fresh.properties().cloned(),
+            vec![CT_R::new("rt")],
+            vec![simple_run],
+        );
+        assert!(bad_inner_simple.validate_for_publication().is_err());
+
+        let complex_field = crate::text::Field::from_instruction(
+            crate::text::FieldInstruction::new("PAGE", Vec::new(), Vec::new()).unwrap(),
+            crate::text::FieldForm::Complex,
+            vec![CT_R::new("1")],
+        )
+        .unwrap();
+        let mut complex_run = CT_R::new("");
+        complex_run.content = vec![crate::text::RunContent::Field(complex_field)];
+        let good_inner_complex = CT_Ruby::from_parts(
+            fresh.properties().cloned(),
+            vec![CT_R::new("rt")],
+            vec![complex_run],
+        );
+        assert!(good_inner_complex.validate_for_publication().is_ok());
+
+        // 5. Context-free Field::from_instruction refuses incomplete ruby in cached runs.
+        let mut incomplete_run = CT_R::new("");
+        incomplete_run.content = vec![crate::text::RunContent::Ruby(incomplete)];
+        assert!(
+            crate::text::Field::from_instruction(
+                crate::text::FieldInstruction::new("REF", Vec::new(), Vec::new()).unwrap(),
+                crate::text::FieldForm::Complex,
+                vec![incomplete_run],
+            )
+            .is_err()
+        );
+
+        // 6. Ordered complex field scalar override retires whole RunContent::Ruby
+        //    (base + annotation), and refuses when a locked descendant field lives in rt/rubyBase.
+        let ordered_xml = format!(
+            concat!(
+                r#"<w:p xmlns:w="{W_NS}">"#,
+                r#"<w:r><w:fldChar w:fldCharType="begin"/></w:r>"#,
+                r#"<w:r><w:instrText xml:space="preserve"> REF target </w:instrText></w:r>"#,
+                r#"<w:r><w:fldChar w:fldCharType="separate"/></w:r>"#,
+                r#"<w:r><w:ruby><w:rubyPr><w:rubyAlign w:val="center"/><w:hps w:val="10"/><w:hpsRaise w:val="22"/><w:hpsBaseText w:val="22"/><w:lid w:val="ja-JP"/></w:rubyPr>"#,
+                r#"<w:rt><w:r><w:t>よみ</w:t></w:r></w:rt><w:rubyBase><w:r><w:t>漢字</w:t></w:r></w:rubyBase></w:ruby></w:r>"#,
+                r#"<w:r><w:fldChar w:fldCharType="end"/></w:r>"#,
+                r#"</w:p>"#,
+            ),
+            W_NS = W_NS
+        );
+        let mut ordered_p = crate::text::CT_P::from_xml_fragment(ordered_xml.as_bytes()).unwrap();
+        let crate::text::RunContent::Field(field) = &mut ordered_p.runs[0].content[0] else {
+            panic!("expected complex field");
+        };
+        assert_eq!(field.cached_result, "漢字");
+        field.cached_result = "PLAIN".to_owned();
+        field.normalize_cached_result_owner().unwrap();
+        let mut out = Vec::new();
+        ordered_p
+            .to_xml(&mut quick_xml::Writer::new(&mut out))
+            .unwrap();
+        let out_str = String::from_utf8(out).unwrap();
+        assert!(
+            out_str.contains("PLAIN"),
+            "scalar override written: {out_str}"
+        );
+        assert!(
+            !out_str.contains("<w:ruby") && !out_str.contains("よみ"),
+            "whole ruby including annotation must retire on scalar override: {out_str}"
+        );
+
+        let locked_desc_xml = format!(
+            concat!(
+                r#"<w:p xmlns:w="{W_NS}">"#,
+                r#"<w:r><w:fldChar w:fldCharType="begin"/></w:r>"#,
+                r#"<w:r><w:instrText xml:space="preserve"> REF target </w:instrText></w:r>"#,
+                r#"<w:r><w:fldChar w:fldCharType="separate"/></w:r>"#,
+                r#"<w:r><w:ruby><w:rubyPr><w:rubyAlign w:val="center"/><w:hps w:val="10"/><w:hpsRaise w:val="22"/><w:hpsBaseText w:val="22"/><w:lid w:val="ja-JP"/></w:rubyPr>"#,
+                r#"<w:rt><w:r><w:t>よみ</w:t></w:r></w:rt>"#,
+                r#"<w:rubyBase><w:r><w:fldChar w:fldCharType="begin" w:fldLock="true"/></w:r><w:r><w:instrText xml:space="preserve"> PAGE </w:instrText></w:r><w:r><w:fldChar w:fldCharType="separate"/></w:r><w:r><w:t>7</w:t></w:r><w:r><w:fldChar w:fldCharType="end"/></w:r></w:rubyBase></w:ruby></w:r>"#,
+                r#"<w:r><w:fldChar w:fldCharType="end"/></w:r>"#,
+                r#"</w:p>"#,
+            ),
+            W_NS = W_NS
+        );
+        let mut locked_p =
+            crate::text::CT_P::from_xml_fragment(locked_desc_xml.as_bytes()).unwrap();
+        let crate::text::RunContent::Field(locked_field) = &mut locked_p.runs[0].content[0] else {
+            panic!("expected complex field with locked ruby descendant");
+        };
+        locked_field.cached_result = "OVERRIDE".to_owned();
+        assert!(
+            locked_field.normalize_cached_result_owner().is_err(),
+            "scalar override retiring ruby with locked descendant field must refuse"
+        );
     }
 }

@@ -1,6 +1,6 @@
 # F-X338, Expand template ranges owned by a text box
 
-**Status**: approved
+**Status**: completed
 **Sprint**: S96.2
 **Size**: S
 **Depends on**: F-X331, F-X372
@@ -124,12 +124,12 @@ Shared semantic behavior and grammar: same-input three Native routes/loop-only/P
 ## Implementation checklist
 
 - [x] Claim only after full independent approval, actual doneF331/doneF372 ancestor checks and Source lease, freeze actual current-source/config/cwd/manifest/new exclusive target.
-- [ ] Convert retained observation fixture to existing-file asserting test, actual BaseRED/fixedGREEN and0/1/3items across main/header/footer.
-- [ ] Implement exact raw-source owner-index range mapping and preserve Source/Field authority. no95constant.
-- [ ] Preserve actual bounded B15/X2mixed-public necessity and qualified restoration, retain paired extension, reconcile formal source/caller applicability and refresh only invalidated proof.
-- [ ] Formatter originalTextBoxlocation/order/once-per-occurrence and no-mutation controls, nested/cross-owner/foreign/raw controls.
-- [ ] Current applicable F32970/F331126 assertions, source restoration and meaningful mutants.
-- [ ] HLD10 bounded edit, earned scoped gates and independent contract/code microscope until0D0S0N, final riders pending.
+- [x] Convert retained observation fixture to existing-file asserting test, actual BaseRED/fixedGREEN and0/1/3items across main/header/footer.
+- [x] Implement exact raw-source owner-index range mapping and preserve Source/Field authority. no95constant.
+- [x] Preserve actual bounded B15/X2mixed-public necessity and qualified restoration, retain paired extension, reconcile formal source/caller applicability and refresh only invalidated proof.
+- [x] Formatter originalTextBoxlocation/order/once-per-occurrence and no-mutation controls, nested/cross-owner/foreign/raw controls.
+- [x] Current applicable F32970/F331126 assertions, source restoration and meaningful mutants.
+- [x] HLD10 bounded edit, earned scoped gates and independent contract/code microscope until0D0S0N, final riders pending.
 
 ## Contract closure
 

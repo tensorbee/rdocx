@@ -59,17 +59,50 @@ impl CT_Comments {
 
     /// Parse a complete comments part.
     pub fn from_xml(xml: &[u8]) -> Result<Self> {
+        Self::from_xml_in(xml, None)
+    }
+
+    #[doc(hidden)]
+    pub fn from_xml_with_body_work(
+        xml: &[u8],
+        capture: &crate::document::ParseCaptureWork<'_>,
+    ) -> Result<Self> {
+        Self::from_xml_in(xml, Some(capture))
+    }
+
+    fn from_xml_in(
+        xml: &[u8],
+        inherited: Option<&crate::document::ParseCaptureWork<'_>>,
+    ) -> Result<Self> {
         let admitted = crate::document::admit_reader_source(
             xml,
             crate::document::WordSourceReader::Part(crate::document::PartReaderKind::Comments),
         )?;
-        let mut controls = admitted.controls_for(xml);
-        Self::from_xml_with_read_output(xml, &mut controls, None)
+        let initial = if inherited.is_none() {
+            admitted.body_capture()
+        } else {
+            None
+        };
+        let capture = inherited.or(initial.as_ref()).ok_or_else(|| {
+            crate::OxmlError::InvalidValue("Body raw namespace accounting state unavailable".into())
+        })?;
+        let mut context = crate::document::WordParseContext {
+            body_lexicals: None,
+            namespace_read: None,
+            cursor: Some(admitted.controls_for(xml)),
+            capture: Some(capture),
+        };
+        let parsed = Self::from_xml_with_read_output(xml, &mut context, None)?;
+        capture.admit_namespace(0)?;
+        if let Some(initial) = &initial {
+            initial.finish()?;
+        }
+        Ok(parsed)
     }
 
     pub(crate) fn from_xml_with_read_output(
         xml: &[u8],
-        controls: &mut crate::document::ControlSourceCursor<'_>,
+        context: &mut crate::document::WordParseContext<'_, '_>,
         read_output: Option<&mut CommentsReadFacts>,
     ) -> Result<Self> {
         let mut pending = CommentsReadFacts::default();
@@ -101,7 +134,7 @@ impl CT_Comments {
                             element,
                             &prefixes,
                             &w14_prefixes,
-                            controls,
+                            context,
                             read_output.as_ref().map(|_| &mut child_read),
                         )?;
                         comments.push(comment);
@@ -110,8 +143,11 @@ impl CT_Comments {
                         }
                     } else if saw_root {
                         let (raw, map) = if read_output.is_some() {
-                            let (raw, input) =
-                                controls.capture_element(&mut reader, element, event_start)?;
+                            let (raw, input) = if let Some(cursor) = context.cursor.as_ref() {
+                                cursor.capture_element(&mut reader, element, event_start)?
+                            } else {
+                                (capture_element(&mut reader, element)?, None)
+                            };
                             (raw, input.map(|input| input.projection_parts().0.clone()))
                         } else {
                             (capture_element(&mut reader, element)?, None)
@@ -140,12 +176,18 @@ impl CT_Comments {
                         let raw = capture_empty_element(element)?;
                         if read_output.is_some() {
                             pending.raws.push(
-                                controls
-                                    .field_input(
-                                        &reader,
-                                        event_start..reader.buffer_position(),
-                                        &raw,
-                                    )
+                                context
+                                    .cursor
+                                    .as_ref()
+                                    .and_then(|cursor| {
+                                        cursor.field_input(
+                                            crate::document::CursorReadPosition::from_slice(
+                                                &reader,
+                                            ),
+                                            event_start..reader.buffer_position(),
+                                            &raw,
+                                        )
+                                    })
                                     .map(|input| input.projection_parts().0.clone()),
                             );
                         }
@@ -162,6 +204,9 @@ impl CT_Comments {
         if !saw_root {
             return Err(OxmlError::MissingElement("comments root".to_owned()));
         }
+        if let Some(capture) = context.capture {
+            capture.admit_namespace(0)?;
+        }
         if let Some(output) = read_output {
             *output = pending;
         }
@@ -174,11 +219,33 @@ impl CT_Comments {
 
     /// Serialize with fixed WordprocessingML prefixes and schema child order.
     pub fn to_xml(&self) -> Result<Vec<u8>> {
+        self.to_xml_using(None)
+    }
+
+    #[doc(hidden)]
+    pub fn to_xml_with_body_work(
+        &self,
+        capture: &crate::document::ParseCaptureWork<'_>,
+    ) -> Result<Vec<u8>> {
+        self.to_xml_using(Some(capture))
+    }
+
+    fn to_xml_using(
+        &self,
+        capture: Option<&crate::document::ParseCaptureWork<'_>>,
+    ) -> Result<Vec<u8>> {
         self.validate_writer()?;
         let mut writer = Writer::new(Vec::new());
-        self.write_xml_in(&mut writer, None)?;
+        self.write_xml_in(&mut writer, None, capture)?;
         let mut xml = writer.into_inner();
-        declare_w14_on_part_root(&mut xml)?;
+        if let Some(capture) = capture {
+            crate::text::declare_w14_on_part_root_with_body_work(&mut xml, capture)?;
+        } else {
+            declare_w14_on_part_root(&mut xml)?;
+        }
+        if let Some(capture) = capture {
+            capture.admit_namespace(0)?;
+        }
         Ok(xml)
     }
 
@@ -220,6 +287,7 @@ impl CT_Comments {
         &self,
         writer: &mut Writer<W>,
         mut work: Option<&mut crate::text::WordOperationWork>,
+        capture: Option<&crate::document::ParseCaptureWork<'_>>,
     ) -> Result<()> {
         if let Some(work) = work.as_deref_mut() {
             let mut fields = Vec::new();
@@ -268,7 +336,7 @@ impl CT_Comments {
 
         write_raw_at(writer, &self.extra_xml, 0)?;
         for (index, comment) in self.comments.iter().enumerate() {
-            write_comment(writer, comment, work.as_deref_mut())?;
+            write_comment(writer, comment, work.as_deref_mut(), capture)?;
             write_raw_at(writer, &self.extra_xml, index + 1)?;
         }
         writer.write_event(Event::End(BytesEnd::new("w:comments")))?;
@@ -281,7 +349,7 @@ fn parse_comment(
     start: &BytesStart<'_>,
     prefixes: &[String],
     inherited_w14_prefixes: &[String],
-    controls: &mut crate::document::ControlSourceCursor<'_>,
+    context: &mut crate::document::WordParseContext<'_, '_>,
     mut read_output: Option<&mut CommentReadFacts>,
 ) -> Result<CT_Comment> {
     let (id, author, date, initials, extra_attributes) = comment_attributes(start, prefixes)?;
@@ -310,7 +378,9 @@ fn parse_comment(
                         reader,
                         &child_prefixes,
                         Some(element),
-                        Some(controls),
+                        Some(crate::document::WordParseContext::paragraph_inputs(
+                            &mut *context,
+                        )),
                         crate::text::WordParagraphReadOutput {
                             extra_maps: read_output.as_ref().map(|_| &mut extras),
                             text_facts: read_output.as_ref().map(|_| &mut texts),
@@ -320,15 +390,23 @@ fn parse_comment(
                     )?;
                     if let Some(output) = read_output.as_deref_mut() {
                         maps.paragraph(extras);
-                        maps.word_texts
-                            .push((Vec::new(), controls.paragraph_word_facts(reader, texts)));
+                        maps.word_texts.push((
+                            Vec::new(),
+                            context
+                                .cursor
+                                .as_ref()
+                                .and_then(|cursor| cursor.paragraph_word_facts(reader, texts)),
+                        ));
                         output.paragraphs.push((paragraphs.len(), maps));
                     }
                     paragraphs.push(paragraph);
                 } else {
                     let (raw, map) = if read_output.is_some() {
-                        let (raw, input) =
-                            controls.capture_element(reader, element, event_start)?;
+                        let (raw, input) = if let Some(cursor) = context.cursor.as_ref() {
+                            cursor.capture_element(reader, element, event_start)?
+                        } else {
+                            (capture_element(reader, element)?, None)
+                        };
                         (raw, input.map(|input| input.projection_parts().0.clone()))
                     } else {
                         (capture_element(reader, element)?, None)
@@ -353,8 +431,16 @@ fn parse_comment(
                     let raw = capture_empty_element(element)?;
                     if let Some(output) = read_output.as_deref_mut() {
                         output.raws.push(
-                            controls
-                                .field_input(reader, event_start..reader.buffer_position(), &raw)
+                            context
+                                .cursor
+                                .as_ref()
+                                .and_then(|cursor| {
+                                    cursor.field_input(
+                                        crate::document::CursorReadPosition::from_slice(reader),
+                                        event_start..reader.buffer_position(),
+                                        &raw,
+                                    )
+                                })
                                 .map(|input| input.projection_parts().0.clone()),
                         );
                     }
@@ -487,6 +573,7 @@ fn write_comment<W: Write>(
     writer: &mut Writer<W>,
     comment: &CT_Comment,
     mut work: Option<&mut crate::text::WordOperationWork>,
+    capture: Option<&crate::document::ParseCaptureWork<'_>>,
 ) -> Result<()> {
     let mut start = BytesStart::new("w:comment");
     if let Some(author) = &comment.author {
@@ -511,9 +598,30 @@ fn write_comment<W: Write>(
             paragraph.write_xml_core_in(
                 writer,
                 para_id,
-                crate::text::XmlWriteRole::Publication,
-                None,
+                &crate::text::PropertyReplayContext {
+                    role: crate::text::XmlWriteRole::Publication,
+                    original: None,
+                    foreign_word_namespace: None,
+                    emission: None,
+                    capture,
+                },
                 work,
+                None,
+            )?;
+        } else if let Some(capture) = capture {
+            let mut word =
+                crate::text::WordOperationWork::model_fields(paragraph.writer_field_roots())?;
+            paragraph.write_xml_core_in(
+                writer,
+                para_id,
+                &crate::text::PropertyReplayContext {
+                    role: crate::text::XmlWriteRole::Publication,
+                    original: None,
+                    foreign_word_namespace: None,
+                    emission: None,
+                    capture: Some(capture),
+                },
+                &mut word,
                 None,
             )?;
         } else {
@@ -532,7 +640,7 @@ fn validate_writer_bindings(attributes: &[(String, String)], location: &str) -> 
             "xmlns:w14" => W14_NS,
             _ => continue,
         };
-        if value != required {
+        if !oxml_core::xml::is_same_ooxml_namespace_str(value, required) {
             return Err(OxmlError::InvalidValue(format!(
                 "{location}: fixed writer prefix {} has foreign namespace {value}",
                 name.trim_start_matches("xmlns:")
@@ -568,7 +676,7 @@ fn namespace_prefixes_at(
         prefixes.retain(|candidate| candidate != &prefix);
         let value =
             attribute.decoded_and_normalized_value(XmlVersion::Implicit1_0, start.decoder())?;
-        if value.as_ref() == namespace {
+        if oxml_core::xml::is_same_ooxml_namespace_str(value.as_ref(), namespace) {
             prefixes.push(prefix);
         }
     }
@@ -1069,10 +1177,15 @@ mod tests {
                 .write_xml_core_in(
                     &mut writer,
                     None,
-                    crate::text::XmlWriteRole::Publication,
-                    None,
+                    &crate::text::PropertyReplayContext {
+                        role: crate::text::XmlWriteRole::Publication,
+                        original: None,
+                        foreign_word_namespace: None,
+                        emission: Some(&emission),
+                        capture: None,
+                    },
                     &mut work,
-                    Some(&emission),
+                    None,
                 )
                 .unwrap();
             writer
@@ -1142,15 +1255,22 @@ mod tests {
                 .collect::<Vec<_>>();
             let parsed = super::CT_Comments::from_xml(format!(r#"<w:comments xmlns:w="{}"><w:comment w:id="1" xmlns:r="{R}"><w:p/></w:comment></w:comments>"#, crate::namespace::W_NS).as_bytes()).unwrap();
             let comment = &parsed.comments[0];
-            super::write_comment(&mut quick_xml::Writer::new(Vec::new()), comment, None).unwrap();
+            super::write_comment(&mut quick_xml::Writer::new(Vec::new()), comment, None, None)
+                .unwrap();
             assert!(
-                super::write_comment(&mut quick_xml::Writer::new(RefusingWriter), comment, None)
-                    .is_err()
+                super::write_comment(
+                    &mut quick_xml::Writer::new(RefusingWriter),
+                    comment,
+                    None,
+                    None
+                )
+                .is_err()
             );
             assert!(
                 std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| super::write_comment(
                     &mut quick_xml::Writer::new(UnwindingWriter),
                     comment,
+                    None,
                     None
                 )))
                 .is_err()

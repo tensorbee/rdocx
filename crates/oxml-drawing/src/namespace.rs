@@ -18,7 +18,7 @@ pub(crate) fn reject_conflicting_a_prefix(element: &BytesStart<'_>) -> Result<()
             let value = attribute
                 .decoded_and_normalized_value(XmlVersion::Implicit1_0, element.decoder())
                 .map_err(OxmlError::from)?;
-            if value != A_NS {
+            if !oxml_core::xml::is_same_ooxml_namespace_str(&value, A_NS) {
                 return Err(OxmlError::InvalidValue(
                     "xmlns:a conflicts with the fixed DrawingML writer namespace".to_owned(),
                 ));
@@ -77,19 +77,18 @@ pub(crate) fn property_is_drawing(
     let name = element.name();
     let spelling = std::str::from_utf8(name.as_ref()).map_err(OxmlError::from)?;
     let prefix = spelling.split_once(':').map_or("", |(prefix, _)| prefix);
-    Ok(scope
-        .iter()
-        .any(|(name, uri)| name == prefix && uri == A_NS))
+    Ok(scope.iter().any(|(name, uri)| {
+        name == prefix && oxml_core::xml::is_same_ooxml_namespace_str(uri, A_NS)
+    }))
 }
 
 /// Typed property writers use `a:` tags. Opaque source never calls this check.
 pub(crate) fn property_reject_writer_conflicts(
     scope: &[(String, String)],
 ) -> Result<(), OxmlError> {
-    if scope
-        .iter()
-        .any(|(prefix, uri)| prefix == "a" && uri != A_NS)
-    {
+    if scope.iter().any(|(prefix, uri)| {
+        prefix == "a" && !oxml_core::xml::is_same_ooxml_namespace_str(uri, A_NS)
+    }) {
         return Err(OxmlError::InvalidValue(
             "unsupported typed property binding: in-scope a namespace conflicts with the fixed DrawingML writer".to_owned(),
         ));

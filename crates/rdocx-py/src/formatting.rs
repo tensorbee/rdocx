@@ -406,7 +406,9 @@ impl PyFont {
             .map_err(|error| stale_to_pyerr(py, error))?;
         let location = match &self.related {
             Some(location) => match &self.owner {
-                Some(owner) => ParagraphLocation::Related(document.current_run_owner(owner)?.0),
+                Some(owner) => {
+                    ParagraphLocation::Related(document.current_run_owner(owner, false)?.0)
+                }
                 None => ParagraphLocation::Related(location.clone()),
             },
             None => paragraph_location(&self.path)?,
@@ -457,8 +459,8 @@ pub(crate) fn apply_run_update(
     update: FontUpdate<'_>,
 ) -> PyResult<()> {
     let mut document = document.try_borrow_mut(py)?;
-    location
-        .edit(&mut document.inner, |paragraph| {
+    document
+        .edit_paragraph_properties_aligned(&location, |paragraph| {
             let mut result = Ok(());
             paragraph.edit_run(run_path, |run| result = update.apply(run))?;
             result
@@ -1217,7 +1219,7 @@ impl PyParagraphFormat {
         match &self.related {
             Some(location) => match &self.owner {
                 Some(owner) => document
-                    .current_paragraph_owner(owner)
+                    .current_paragraph_owner(owner, false)
                     .map(ParagraphLocation::Related),
                 None => Ok(ParagraphLocation::Related(location.clone())),
             },
@@ -1276,8 +1278,8 @@ pub(crate) fn apply_paragraph_update(
             crate::document::WordPublication::ParagraphText(native),
         );
     }
-    location
-        .edit(&mut document.inner, |paragraph| update.apply(paragraph))
+    document
+        .edit_paragraph_properties_aligned(&location, |paragraph| update.apply(paragraph))
         .map_err(|error| crate::rdocx_to_pyerr(py, error))
 }
 

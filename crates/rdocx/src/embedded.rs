@@ -2963,7 +2963,7 @@ fn reject_unrelated_signature_incoming(
     Ok(())
 }
 
-fn has_package_signature(package: &OpcPackage) -> Result<bool> {
+pub(crate) fn has_package_signature(package: &OpcPackage) -> Result<bool> {
     package_signature_graph(package).map(|graph| graph.is_some())
 }
 

@@ -1,12 +1,67 @@
 # Changelog
 
-## Unreleased
+## v0.18.0
+
+### Highlights
+
+Word 0.18.0 improves DOCX-to-PDF conversion and review markup, adds native chart controls, and reduces repeated work when editing documents saved by Word and Google Docs. The release covers the Rust crates, `rdocx` CLI and `rdocx` Python distribution.
+
+### Added
+
+- Author charts with logarithmic axes, axis crossings, rounded-corner controls, font and legend settings, per-series styling, markers, and native trendlines. Rust authors can also build rich headers and footers, bookmark boundaries, field-character runs, and left paragraph borders. These additions address the corresponding requests in [#457](https://github.com/tensorbee/rdocx/issues/457).
+- Render tracked changes with change bars and comment balloons, preserve ruby annotations in Word output and Markdown conversion, and expand template ranges in supported text boxes, notes, comments, and fields.
+- For DOCX-to-PDF benchmarks, install the document fonts on the runner and use `rdocx convert input.docx --to pdf --system-fonts --output output.pdf`. Add `--revision-view tracked` for the markup lane. The renderer can still use bundled substitutes for missing fonts, so record the installed fonts and any substitution diagnostics alongside the results for [#456](https://github.com/tensorbee/rdocx/issues/456).
+
+### Fixed
+
+- Read Strict OOXML relationships and document parts, resolve Word main parts declared through a default content type, and handle empty tracked revisions. Improve list and table layout and supported TIFF output. The conversion repairs address the 11 failures reproduced from [#456](https://github.com/tensorbee/rdocx/issues/456).
+- Reuse unchanged body data during selected Python edits, including run text, paragraph XML replacement, row insertion, content removal and footnote creation. These changes address the saved-body performance reported in [#455](https://github.com/tensorbee/rdocx/issues/455), with related owner and cell work from [#407](https://github.com/tensorbee/rdocx/issues/407), [#437](https://github.com/tensorbee/rdocx/issues/437), [#445](https://github.com/tensorbee/rdocx/issues/445), [PR #449](https://github.com/tensorbee/rdocx/pull/449) and [PR #451](https://github.com/tensorbee/rdocx/pull/451).
+- Produce compact whole-word revisions, move comment replies with their root, and accept supported formatted empty cells during span edits. These changes build on [#446](https://github.com/tensorbee/rdocx/issues/446), [PR #448](https://github.com/tensorbee/rdocx/pull/448) and [PR #450](https://github.com/tensorbee/rdocx/pull/450).
+- Preserve comparison boundaries in supported table-cell and hyperlink cases and reconcile renumbered heading bookmarks and shifted footnote IDs. This includes work from [#430](https://github.com/tensorbee/rdocx/issues/430), [PR #452](https://github.com/tensorbee/rdocx/pull/452), [#453](https://github.com/tensorbee/rdocx/issues/453) and [PR #454](https://github.com/tensorbee/rdocx/pull/454).
+- Preserve comparison formatting across Word namespace prefixes and improve author selection when accepting or rejecting revisions. See [#425](https://github.com/tensorbee/rdocx/issues/425) and [#158](https://github.com/tensorbee/rdocx/issues/158).
+- Open and edit story parts that begin with a UTF-8 BOM, including the header reported in [#447](https://github.com/tensorbee/rdocx/issues/447). Improve header-aware body positioning for supported layouts from [#424](https://github.com/tensorbee/rdocx/issues/424) and extend Word validation coverage from [#435](https://github.com/tensorbee/rdocx/issues/435).
 
 ### Compatibility
+
+Rust integrations that construct `CT_Body.content` directly now supply `Vec<Arc<BodyContent>>`. Wrap each body item in `Arc::new`, and use `Arc::make_mut` before editing an item through the shared vector. Convert `Vec<u8>` to `Arc<[u8]>` with `.into()` for shared image and font fields, and replace the buffer when editing. `Paragraph` now implements `Drop`. Finish descendant borrows and end the scope of a named paragraph handle or call `drop` before borrowing its document again. In `ChartData::series`, replace each `(name, values)` tuple with `ChartSeries::new(name, values)`, and account for the added fields in `ChartData` literals. The minimum supported Rust version is 1.93.
 
 `StoryItem::text()` now maps typed page and column breaks inside admitted `w:fldSimple` results to `\u{000c}` and `\u{000b}` rather than `\n`, matching `Paragraph::text()`, and retains cached simple-field result text when runs are wrapped inside `w:hyperlink`, `w:ins`, `w:moveTo` or inline `w:sdt` containers.
 
 Native Rust `Document::reply_to`, `Document::reply_to_with_date`, `Document::reply_to_with_initials` and `Document::staged_reply_with_initials`, the CLI command `rdocx comment reply`, which opens with no up-front validation, and the reply replay inside `Document::compare`, `Document::compare_with_options` and the CLI command `rdocx compare` validate only the parent comment's content. For a reply, header, footer and main document body text box paragraphs outside the parent's range, including a VML `v:textbox` and a text box inside `mc:AlternateContent`, are no longer validated by the typed read. A paragraph there that a complete read would refuse, for any reason, such as a non-integer `w:sz`, an unknown entity or invalid character reference in OfficeMath text, or OfficeMath nested deeper than 128 elements, no longer stops the reply. So `rdocx comment reply` on such a file now publishes its output where it refused. A comparison whose edited document adds a reply replays it through the same relaxed read. With `ignored_stories` naming the story that holds the paragraph, `Header` or `Footer`, or `TextBox` for a text box both documents hold, it succeeds where it refused with "cannot remove part of comment". Otherwise it still refuses, and the first error changes in two cases. A main body text box fault now gives that paragraph's own error instead of the comment graph error, except that a fault only the original document holds keeps the "nested text-box host shells" error with `TextBox` ignored. A header or footer text box fault that only the original document holds now gives that paragraph's own error instead of the "nested text-box host shells" error, under default options and under any ignore option that names neither the holding story nor Main, Comment or TextBox, such as Footnote or Endnote. Ignoring Main or Comment changes no outcome. A header or footer fault both documents hold already gave its own error, and a fault only the edited document holds keeps its outcome. The parent's range is every paragraph from the first to the last paragraph that holds one of its markers, every paragraph that starts between its first and last marker, and every flow nested in those paragraphs, such as a text box and the table cells it holds, read whole. Footnote, endnote and comments parts are always read whole, so a fault in comment content, including a text box inside a comment, refuses the reply as before, and native opening already refuses a typed fault in a main document body paragraph or table cell that it reads. A body paragraph inside a block level content control, `w:customXml`, tracked insertion or `mc:AlternateContent` is read neither at opening nor by a reply, before or now, so such a reply succeeds with the same bytes as before. Three guarantees hold. Everything that refers to the parent or lies inside its range refuses exactly as before, with the same first error when no paragraph outside the range also fails. The reply finds exactly the parent markers a complete read finds, because the reply makes the complete read, which behaves exactly as before, when a story part is not valid UTF-8, on a tokenizer or namespace binding error, a document type or entity declaration, a malformed attribute, including a duplicate key or namespace declaration, an attribute value that does not decode, an unbound attribute prefix, a second attribute with the same expanded name, or a namespace declaration, prefixed or default, whose value holds an entity or character reference or a literal tab, line feed or carriage return, which the complete read's attribute value normalization would rewrite. A UTF-8 check and one tokenizer pass over every story part find all of these except the reference, which a second pass, run only on a part that holds `&`, finds. A successful reply always saves, the saved package reopens natively, and the paragraphs it did not read keep their bytes verbatim. `comment_anchor`, comment thread moves and an edit of the faulty paragraph itself still refuse as before. Python opening validates every story eagerly and refuses these files, so Python `Document.reply_to`, which calls `staged_reply_with_initials`, and Python `Document.compare` are unchanged. No action is required.
+
+### Contributors
+
+- [@arthrod](https://github.com/arthrod) published the Word-backed benchmark that identified the conversion and rendering gaps in [#456](https://github.com/tensorbee/rdocx/issues/456).
+- [@rscarson](https://github.com/rscarson) documented downstream chart and document-authoring requirements in [#457](https://github.com/tensorbee/rdocx/issues/457).
+- [@hadim](https://github.com/hadim) supplied the comparison, layout, validation and editing reports and reference changes linked above, including the saved-body performance measurements in [#455](https://github.com/tensorbee/rdocx/issues/455).
+- [@lawrenceakka](https://github.com/lawrenceakka) reported the footnote comparison failure in [#430](https://github.com/tensorbee/rdocx/issues/430).
+- [@akamick86](https://github.com/akamick86) supplied the header BOM reproduction in [#447](https://github.com/tensorbee/rdocx/issues/447).
+
+## rpptx-v0.16.0
+
+### Highlights
+
+PowerPoint 0.16.0 renders single-axis zero-extent lines and clipped EMF artwork. It also adds typed chart styling and improves chart rendering and stored-presentation validation. The release covers the shared OOXML and PowerPoint Rust crates, `rpptx` CLI and `rpptx` Python distribution.
+
+### Added
+
+- Author logarithmic axes, axis crossings, rounded-corner controls, chart fonts, legend positions, per-series styling, markers, and native trendlines. The shared chart controls incorporate requirements reported in [#457](https://github.com/tensorbee/rdocx/issues/457).
+
+### Fixed
+
+- Render horizontal and vertical custom geometry shapes with one zero-sized dimension as stroked lines. Shapes with two zero dimensions or a negative dimension remain outside that rule. See [PR #458](https://github.com/tensorbee/rdocx/pull/458).
+- Apply EMF path and region clipping to fills, strokes and bitmaps, including clipping state restored with `RESTOREDC`. See [PR #459](https://github.com/tensorbee/rdocx/pull/459).
+- Render supported bar and line combinations and handle the extra axis ID emitted by pptxgenjs. Expand stored XML, chart reference and authoring validation coverage, building on [#435](https://github.com/tensorbee/rdocx/issues/435).
+
+### Compatibility
+
+Rust code constructing shared layout image and font fields from a `Vec<u8>` can convert the buffer with `.into()` where those fields now take `Arc<[u8]>`. Existing callers that mutate those buffers should supply a replacement buffer. In `ChartData::series`, replace each `(name, values)` tuple with `ChartSeries::new(name, values)`, and account for the added fields in `ChartData` literals. The minimum supported Rust version is 1.93.
+
+### Contributors
+
+- [@hameddavodi](https://github.com/hameddavodi) provided the PowerPoint shape and EMF reproductions and reference implementations in [PR #458](https://github.com/tensorbee/rdocx/pull/458) and [PR #459](https://github.com/tensorbee/rdocx/pull/459).
+- [@rscarson](https://github.com/rscarson) documented chart controls that are now shared with PowerPoint in [#457](https://github.com/tensorbee/rdocx/issues/457).
+- [@hadim](https://github.com/hadim) reported stored-presentation validation gaps in [#435](https://github.com/tensorbee/rdocx/issues/435).
 
 ## v0.17.0
 

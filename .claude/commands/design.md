@@ -258,6 +258,10 @@ say so and justify it.
 | local scoped | regression | `name_of_test` | Actual old-source RED and fixed-source GREEN |
 | final sprint | oracle or risk rider | `<exact command/cases>` | ... |
 
+For a case in the `rdocx` `regression_test` binary, name the full libtest
+case or a bounded group and its expected members. The unfiltered binary
+is already in the final workspace gate.
+
 The **test gate** from the backlog, named explicitly. Distinguish local
 regressions from final sprint oracle/risk qualification. An oracle-only test
 gate stays pending until final acceptance, with a real local regression named

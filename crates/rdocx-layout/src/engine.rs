@@ -21,7 +21,7 @@ use rdocx_oxml::header_footer::{HdrFtrType, VmlWatermark};
 use rdocx_oxml::numbering::{ST_LvlSuffix, ST_NumberFormat};
 use rdocx_oxml::properties::{CT_EastAsianLayout, CT_PPr, CT_RPr, CT_Shd, ST_Em};
 use rdocx_oxml::revision::{CT_Revision, RevisionContent, RevisionKind};
-use rdocx_oxml::ruby::{CT_Ruby, ST_RubyAlign};
+use rdocx_oxml::ruby::{CT_Ruby, CT_RubyPr, ST_RubyAlign};
 use rdocx_oxml::shared::ST_HighlightColor;
 use rdocx_oxml::styles::CT_Styles;
 use rdocx_oxml::table::{CT_Row, CT_Tbl, CT_Tc, CellContent, ST_VerticalJc};
@@ -29,6 +29,8 @@ use rdocx_oxml::text::{
     BookmarkMarker, BreakType, CT_P, CT_R, FieldArgument, FieldInstruction, RunContent,
     SpecialCharacter, hyperlink_revision_index,
 };
+use rdocx_oxml::theme::Theme;
+use rdocx_oxml::units::HalfPoint;
 
 use crate::block::{
     self, CellBlockSemantics, FieldPaintOwner, LayoutBlock, LayoutBlockLike, PaintPolicies,
@@ -2570,7 +2572,8 @@ fn accepted_paragraph_is_blank(para: &CT_P) -> bool {
                         | RunContent::FootnoteRef { .. }
                         | RunContent::EndnoteRef { .. }
                         | RunContent::Symbol { .. }
-                        | RunContent::SpecialCharacter(_) => false,
+                        | RunContent::SpecialCharacter(_)
+                        | RunContent::Ruby(_) => false,
                     })
             })
 }
@@ -2938,6 +2941,11 @@ fn projected_content_char_starts(run: &CT_R) -> Vec<usize> {
             | RunContent::EndnoteRef { custom_mark, .. } => {
                 custom_mark.as_ref().map_or(0, |mark| mark.chars().count())
             }
+            RunContent::Ruby(ruby) => ruby
+                .base_runs()
+                .iter()
+                .map(|base| base.text().chars().count())
+                .sum(),
             RunContent::Drawing(_)
             | RunContent::CommentReference { .. }
             | RunContent::Symbol { .. }
@@ -3056,7 +3064,8 @@ fn run_has_visible_content(run: &CT_R) -> bool {
         | RunContent::FootnoteRef { .. }
         | RunContent::EndnoteRef { .. }
         | RunContent::Symbol { .. }
-        | RunContent::SpecialCharacter(_) => true,
+        | RunContent::SpecialCharacter(_)
+        | RunContent::Ruby(_) => true,
     })
 }
 
@@ -3194,6 +3203,13 @@ pub struct Engine {
     /// The last successful operation's complete image-key snapshot and
     /// immutable mapping base, the lowest priority optional cache owner.
     retained_media_registry: Option<RetainedMediaRegistry>,
+    /// Optional document comments and extended thread metadata used for
+    /// Word-style comment margin scaling and balloons in tracked view.
+    comments: Option<Arc<rdocx_oxml::comments::CT_Comments>>,
+    comments_extended: Option<Arc<rdocx_oxml::comments_extended::CT_CommentsEx>>,
+    last_layout_truncated: bool,
+    #[cfg(test)]
+    last_prepared_blocks: usize,
     #[cfg(test)]
     owned_context_builds: usize,
     #[cfg(test)]
@@ -3974,7 +3990,6 @@ fn restart_owner_is_plain(content: &BodyContent) -> bool {
             content_controls,
             revisions,
             equations,
-            rubies,
         } = value;
         properties.is_none()
             && hyperlinks.is_empty()
@@ -3984,7 +3999,6 @@ fn restart_owner_is_plain(content: &BodyContent) -> bool {
             && content_controls.is_empty()
             && revisions.is_empty()
             && equations.is_empty()
-            && rubies.is_empty()
             && runs.iter().all(run)
     }
     fn cell(value: &CT_Tc) -> bool {
@@ -4661,6 +4675,11 @@ impl Engine {
             last_text_box_owner_indices: HashMap::new(),
             last_picture_draw_owners: Vec::new(),
             retained_media_registry: None,
+            comments: None,
+            comments_extended: None,
+            last_layout_truncated: false,
+            #[cfg(test)]
+            last_prepared_blocks: 0,
             #[cfg(test)]
             owned_context_builds: 0,
             #[cfg(test)]
@@ -4698,6 +4717,17 @@ impl Engine {
     #[doc(hidden)]
     pub fn new_with_caller_fonts() -> Self {
         Self::with_font_manager(FontManager::new_with_fonts(Vec::new()))
+    }
+
+    /// Attach optional document comments and extended thread metadata for
+    /// Word-style comment margin scaling and balloons in tracked view.
+    pub fn set_comments(
+        &mut self,
+        comments: Option<Arc<rdocx_oxml::comments::CT_Comments>>,
+        comments_extended: Option<Arc<rdocx_oxml::comments_extended::CT_CommentsEx>>,
+    ) {
+        self.comments = comments;
+        self.comments_extended = comments_extended;
     }
 
     /// Configure Word's finite optional pair permission before reading retained work.
@@ -4805,9 +4835,23 @@ impl Engine {
 
     /// Lay out the entire document.
     pub fn layout(&mut self, input: &LayoutInput) -> Result<LayoutResult> {
-        let result =
-            prepared_semantic_layout_input(input).and_then(|input| self.layout_inner(input, None));
+        self.layout_up_to(input, None)
+    }
+
+    /// Lay out the document, stopping early after `max_pages` pages when
+    /// eligible (no forward-dependent fields, endnotes, or wrapping reflow).
+    pub fn layout_up_to(
+        &mut self,
+        input: &LayoutInput,
+        max_pages: Option<usize>,
+    ) -> Result<LayoutResult> {
+        let result = prepared_semantic_layout_input(input)
+            .and_then(|input| self.layout_inner(input, None, max_pages));
         self.clear_restart_owner_rows_on_error(result)
+    }
+
+    pub(crate) fn last_layout_truncated(&self) -> bool {
+        self.last_layout_truncated
     }
 
     /// Return a public wrapper's bound result unchanged. A refused layout,
@@ -4915,10 +4959,20 @@ impl Engine {
         &mut self,
         input: &LayoutInput,
     ) -> Result<(LayoutResult, Vec<WordSourcePath>)> {
+        self.layout_with_provenance_up_to(input, None)
+    }
+
+    /// Lay out up to `max_pages` pages (when eligible) and retain its
+    /// result-local Word source table.
+    pub(crate) fn layout_with_provenance_up_to(
+        &mut self,
+        input: &LayoutInput,
+        max_pages: Option<usize>,
+    ) -> Result<(LayoutResult, Vec<WordSourcePath>)> {
         let result = (|| {
             let input = prepared_semantic_layout_input(input)?;
             let sources = SourceRegistry::for_input(input.as_ref())?;
-            let result = self.layout_inner(input, Some(&sources))?;
+            let result = self.layout_inner(input, Some(&sources), max_pages)?;
             self.last_field_source_xml = sources.field_source_xml;
             self.last_text_box_owner_indices = sources.text_box_owner_indices;
             Ok((result, sources.nodes))
@@ -4985,8 +5039,15 @@ impl Engine {
         &mut self,
         mut prepared_input: Cow<'_, LayoutInput>,
         sources: Option<&SourceRegistry>,
+        max_pages: Option<usize>,
     ) -> Result<LayoutResult> {
+        self.last_layout_truncated = false;
+        #[cfg(test)]
+        {
+            self.last_prepared_blocks = 0;
+        }
         let input = prepared_input.as_ref();
+        validate_document_section_geometries(&input.document)?;
         self.navigation_by_source.clear();
         self.numbering_by_source.clear();
         self.bookmark_numbering.clear();
@@ -5092,6 +5153,13 @@ impl Engine {
             reset_restart_body_identity_computations();
         }
 
+        let effective_max_pages = max_pages.filter(|&limit| {
+            limit > 0
+                && !needs_ref_projection
+                && !page_note_restart
+                && !has_wrapping_drawing
+                && prefix_pagination_eligible(input)
+        });
         let mut media_stage = MediaRegistryStage::Unprepared;
         let mut reference_seed = None;
         let mut result = match self.layout_transaction(
@@ -5102,6 +5170,7 @@ impl Engine {
             None,
             &line_number_context,
             &mut media_stage,
+            effective_max_pages,
         ) {
             Ok((first, references)) if needs_ref_projection => {
                 self.discard_paragraph_lookup_index();
@@ -5131,6 +5200,7 @@ impl Engine {
                         None,
                         &line_number_context,
                         &mut media_stage,
+                        None,
                     )
                     .map(|(result, _)| result);
                 reference_seed = Some(references);
@@ -5164,6 +5234,7 @@ impl Engine {
                         Some(&pages),
                         &line_number_context,
                         &mut media_stage,
+                        None,
                     )?;
                     let stable = note_reference_pages(&next) == pages;
                     current = next;
@@ -5279,6 +5350,7 @@ impl Engine {
         note_pages: Option<&HashMap<NoteRef, usize>>,
         line_number_context: &(Option<paginator::WordLineNumberStyle>, Vec<Diagnostic>),
         media_stage: &mut MediaRegistryStage,
+        max_pages: Option<usize>,
     ) -> Result<(LayoutResult, NumberingState)> {
         let retained_context_matches = self.retained_context_matches_full;
         let styles = &input.styles;
@@ -5321,491 +5393,307 @@ impl Engine {
             .cloned()
             .unwrap_or_else(CT_SectPr::default_letter);
 
-        // Build sections: each section has blocks + geometry + header/footer
-        let mut sections: Vec<paginator::SharedSection> = Vec::new();
-        let mut current_blocks: Vec<SharedLayoutBlock> = Vec::new();
-        let mut body_heading_sources = Vec::new();
-        let items = body_layout_items(&input.document.body);
-        let item_sections = main_story_item_sections(&items, &final_sect_pr);
+        let (
+            sections,
+            structure,
+            body_heading_sources,
+            mut font_trace,
+            producer_paints,
+            restart_record_eligible,
+            mut restart_identity_memo,
+            first_changed,
+            common_suffix,
+            restart_checkpoint,
+            body_unchanged,
+            mut page_sections,
+            mut pages,
+            mut outlines,
+            mut checkpoints,
+            mut body_fragments,
+            mut page_policies,
+            placed_comment_anchors,
+        ) = if let Some(limit) = max_pages {
+            let prefix = self.paginate_prefix_sections(
+                input,
+                sources,
+                &media,
+                &mut num_state,
+                &mut diagnostics,
+                line_number_context,
+                &final_sect_pr,
+                limit,
+            )?;
+            self.last_layout_truncated = prefix.early_stopped;
+            let font_trace = self.font_manager.current_layout_fonts().to_vec();
+            (
+                prefix.sections,
+                prefix.structure,
+                prefix.body_heading_sources,
+                font_trace,
+                None,
+                false,
+                RestartBodyIdentityMemo::new(0),
+                None,
+                None,
+                None,
+                false,
+                prefix.page_sections,
+                prefix.pages,
+                prefix.outlines,
+                Vec::new(),
+                prefix.body_fragments,
+                prefix.page_policies,
+                prefix.placed_comment_anchors,
+            )
+        } else {
+            // Build sections: each section has blocks + geometry + header/footer
+            let mut sections: Vec<paginator::SharedSection> = Vec::new();
+            let mut current_blocks: Vec<SharedLayoutBlock> = Vec::new();
+            let mut body_heading_sources = Vec::new();
+            let items = body_layout_items(&input.document.body);
+            let item_sections = main_story_item_sections(&items, &final_sect_pr);
 
-        let mut carried = Vec::new();
-        for (content, sect_pr_for_layout) in items.into_iter().zip(item_sections) {
-            match content {
-                // Accepting a deleted or moved-away paragraph mark joins the
-                // paragraph to the next one, so one with no accepted content
-                // leaves no block, spacing or list number behind.
-                MainStoryLayoutItem::Paragraph(para, path)
-                    if input.revision_view == RevisionView::Accepted
-                        && path.len() == 1
-                        && input.document.body.accepted_paragraph_joins_next(path[0])
-                        && para.equations.is_empty()
-                        && para.bookmark_markers.is_empty() =>
-                {
-                    if !accepted_paragraph_is_blank(para) {
-                        carried.push(JoinedParagraphPart {
-                            paragraph: para,
-                            source_node: sources.and_then(|sources| sources.body_id(path[0])),
+            let mut carried = Vec::new();
+            for (content, sect_pr_for_layout) in items.into_iter().zip(item_sections) {
+                let para_sect_pr = match &content {
+                    MainStoryLayoutItem::Paragraph(para, _) => {
+                        para.properties.as_ref().and_then(|p| p.sect_pr.as_ref())
+                    }
+                    MainStoryLayoutItem::Table(_, _) => None,
+                };
+                let is_joined_skip = matches!(
+                    &content,
+                    MainStoryLayoutItem::Paragraph(para, path)
+                        if input.revision_view == RevisionView::Accepted
+                            && path.len() == 1
+                            && input.document.body.accepted_paragraph_joins_next(path[0])
+                            && para.equations.is_empty()
+                            && para.bookmark_markers.is_empty()
+                );
+                if let Some(block) = self.prepare_body_item(
+                    content,
+                    sect_pr_for_layout,
+                    input,
+                    styles,
+                    &media,
+                    &mut num_state,
+                    &mut diagnostics,
+                    sources,
+                    &mut carried,
+                    &mut body_heading_sources,
+                )? {
+                    current_blocks.push(block);
+                }
+                if !is_joined_skip && let Some(sect_pr) = para_sect_pr {
+                    let geometry = section_page_geometry(
+                        sect_pr,
+                        input,
+                        line_number_context.0,
+                        &mut diagnostics,
+                    );
+                    let header_footer = layout_header_footer(
+                        self,
+                        sect_pr,
+                        input,
+                        styles,
+                        &media,
+                        &mut diagnostics,
+                        sources,
+                        &mut num_state,
+                    )?;
+                    let title_pg = sect_pr.title_pg.unwrap_or(false);
+                    let (header_footer, header_footer_semantics) = header_footer
+                        .map_or((None, None), |(content, semantics)| {
+                            (Some(content), Some(semantics))
                         });
+                    block::collapse_shared_border_groups(&mut current_blocks);
+                    sections.push(paginator::SharedSection {
+                        line_number_style: line_number_context.0,
+                        written_tb_rl_band: sect_pr.text_direction.as_deref() == Some("tbRl"),
+                        continuous: sect_pr.section_type
+                            == Some(rdocx_oxml::shared::ST_SectionType::Continuous),
+                        blocks: std::mem::take(&mut current_blocks),
+                        modern_footnote_layout: input.modern_footnote_layout,
+                        footnote_layout_like_word8: input.footnote_layout_like_word8,
+                        geometry,
+                        header_footer,
+                        header_footer_semantics,
+                        title_pg,
+                        page_number_start: section_page_number_start(sect_pr),
+                        endnotes_at_section_end: sect_pr
+                            .endnote_pr
+                            .as_deref()
+                            .and_then(|policy| policy.pos.as_deref())
+                            .or_else(|| {
+                                input.note_defaults[1]
+                                    .as_ref()
+                                    .and_then(|policy| policy.pos.as_deref())
+                            })
+                            == Some("sectEnd"),
+                        footnotes_beneath_text: sect_pr
+                            .footnote_pr
+                            .as_deref()
+                            .and_then(|policy| policy.pos.as_deref())
+                            .or_else(|| {
+                                input.note_defaults[0]
+                                    .as_ref()
+                                    .and_then(|policy| policy.pos.as_deref())
+                            })
+                            == Some("beneathText"),
+                    });
+                    if let Some(numbering) = input.numbering.as_ref() {
+                        num_state.restart_after_section_break(numbering);
                     }
                 }
-                MainStoryLayoutItem::Paragraph(para, path) => {
-                    // Check if this paragraph ends a section (has sect_pr)
-                    let para_sect_pr = para.properties.as_ref().and_then(|p| p.sect_pr.as_ref());
-                    let geometry = sect_pr_to_geometry(sect_pr_for_layout);
+            }
 
-                    let source = sources.and_then(|sources| {
-                        if path.len() == 1 {
-                            sources.body_id(path[0])
-                        } else {
-                            sources.id(&WordStory::Document, &path)
+            // Remaining blocks belong to the final section
+            let final_geometry = section_page_geometry(
+                &final_sect_pr,
+                input,
+                line_number_context.0,
+                &mut diagnostics,
+            );
+            let final_hf = layout_header_footer(
+                self,
+                &final_sect_pr,
+                input,
+                styles,
+                &media,
+                &mut diagnostics,
+                sources,
+                &mut num_state,
+            )?;
+            let final_title_pg = final_sect_pr.title_pg.unwrap_or(false);
+            let (final_hf, final_hf_semantics) = final_hf
+                .map_or((None, None), |(content, semantics)| {
+                    (Some(content), Some(semantics))
+                });
+            block::collapse_shared_border_groups(&mut current_blocks);
+            sections.push(paginator::SharedSection {
+                line_number_style: line_number_context.0,
+                written_tb_rl_band: final_sect_pr.text_direction.as_deref() == Some("tbRl"),
+                continuous: final_sect_pr.section_type
+                    == Some(rdocx_oxml::shared::ST_SectionType::Continuous),
+                blocks: current_blocks,
+                modern_footnote_layout: input.modern_footnote_layout,
+                footnote_layout_like_word8: input.footnote_layout_like_word8,
+                geometry: final_geometry.clone(),
+                header_footer: final_hf,
+                header_footer_semantics: final_hf_semantics,
+                title_pg: final_title_pg,
+                page_number_start: section_page_number_start(&final_sect_pr),
+                endnotes_at_section_end: final_sect_pr
+                    .endnote_pr
+                    .as_deref()
+                    .and_then(|policy| policy.pos.as_deref())
+                    .or_else(|| {
+                        input.note_defaults[1]
+                            .as_ref()
+                            .and_then(|policy| policy.pos.as_deref())
+                    })
+                    == Some("sectEnd"),
+                footnotes_beneath_text: final_sect_pr
+                    .footnote_pr
+                    .as_deref()
+                    .and_then(|policy| policy.pos.as_deref())
+                    .or_else(|| {
+                        input.note_defaults[0]
+                            .as_ref()
+                            .and_then(|policy| policy.pos.as_deref())
+                    })
+                    == Some("beneathText"),
+            });
+            let structure = assign_shared_document_structure(&mut sections);
+            #[cfg(test)]
+            {
+                self.last_shared_block_counts = sections
+                    .iter()
+                    .flat_map(|section| &section.blocks)
+                    .fold((0, 0), |(paragraphs, tables), block| match block {
+                        SharedLayoutBlock::Paragraph { block, .. }
+                            if Arc::strong_count(block) >= 2 =>
+                        {
+                            (paragraphs + 1, tables)
                         }
+                        SharedLayoutBlock::Table { block, .. } if Arc::strong_count(block) >= 2 => {
+                            (paragraphs, tables + 1)
+                        }
+                        SharedLayoutBlock::Owned { .. }
+                        | SharedLayoutBlock::Paragraph { .. }
+                        | SharedLayoutBlock::Table { .. } => (paragraphs, tables),
                     });
-                    let allow_singleton_script = singleton_script_body_paragraph(input)
-                        .is_some_and(|owner| std::ptr::eq(owner, para));
-                    let mut joined = if carried.is_empty() {
-                        None
-                    } else {
-                        carried.push(JoinedParagraphPart {
-                            paragraph: para,
-                            source_node: source,
-                        });
-                        Some(JoinedParagraphLayout {
-                            parts: std::mem::take(&mut carried),
-                            anchor_ranges: Vec::new(),
-                        })
-                    };
-                    let mut block = self.layout_body_paragraph(
-                        joined.as_mut(),
-                        para,
-                        geometry.body_measure(),
-                        styles,
-                        input,
-                        &media,
-                        &mut num_state,
-                        &mut diagnostics,
-                        source,
-                        sect_pr_for_layout.doc_grid.as_deref(),
-                        allow_singleton_script,
-                    )?;
+            }
 
-                    if let Some(registry) = sources
-                        && let SharedLayoutBlock::Owned {
+            // Lay the notes out once per width, before pagination, so the paginator
+            // can reserve exactly the height it will later draw. A note is broken to
+            // the measure of the section carrying its reference, so every section's
+            // width is registered. The endnote pages that follow the last body page
+            // are drawn against `final_geometry`, which belongs to the section
+            // pushed just above and is therefore already in this list.
+            let content_widths: Vec<f64> = sections
+                .iter()
+                .map(|section| section.geometry.content_width())
+                .collect();
+            let notes = NoteRegistry::build(
+                input,
+                styles,
+                &media,
+                &mut self.font_manager,
+                &mut num_state,
+                &content_widths,
+                &mut diagnostics,
+                sources,
+            )?;
+
+            let font_trace = self.font_manager.current_layout_fonts().to_vec();
+            let producer_paints = if sections.len() == 1 {
+                sections[0]
+                    .blocks
+                    .iter()
+                    .map(|block| match block {
+                        SharedLayoutBlock::Paragraph { semantics, .. } => {
+                            Some(RestartPaint::Paragraph(Arc::clone(&semantics.paint)))
+                        }
+                        SharedLayoutBlock::Owned {
                             block,
                             semantics: Some(semantics),
                             ..
-                        } = &mut block
-                        && let LayoutBlock::Paragraph(paragraph) = block.as_mut()
-                    {
-                        if let Some(joined) = &joined {
-                            registry.bind_joined_text_boxes(
-                                paragraph,
-                                Arc::make_mut(&mut semantics.paint),
-                                joined,
-                            )?;
-                        } else {
-                            registry.bind_text_boxes(
-                                paragraph,
-                                Arc::make_mut(&mut semantics.paint),
-                                source,
-                            )?;
+                        } if matches!(block.as_ref(), LayoutBlock::Paragraph(_)) => {
+                            Some(RestartPaint::Paragraph(Arc::clone(&semantics.paint)))
                         }
-                    }
-
-                    if sect_pr_for_layout.text_direction.as_deref() == Some("tbRl") {
-                        let direct = para.properties.as_ref();
-                        let mut effective = style_resolver::resolve_paragraph_properties(
-                            direct.and_then(|p| p.style_id.as_deref()),
-                            styles,
-                        );
-                        let num_id = direct.and_then(|p| p.num_id).or(effective.num_id);
-                        let level = direct
-                            .and_then(|p| p.num_ilvl)
-                            .or(effective.num_ilvl)
-                            .unwrap_or(0);
-                        if let (Some(id), Some(numbering)) = (num_id, input.numbering.as_ref())
-                            && let Some(properties) =
-                                style_resolver::level_paragraph_properties(id, level, numbering)
-                        {
-                            merge_direct_ppr(&mut effective, properties);
+                        SharedLayoutBlock::Table { semantics, .. } => {
+                            Some(RestartPaint::Table(semantics.clone()))
                         }
-                        if let Some(direct) = direct {
-                            merge_direct_ppr(&mut effective, direct);
+                        _ => None,
+                    })
+                    .collect::<Option<Vec<_>>>()
+            } else {
+                None
+            };
+            let restart_record_eligible = sections.len() == 1
+                && producer_paints.is_some()
+                && sections[0].blocks.len() == input.document.body.content.len()
+                && input.document.background_xml.is_none()
+                && !document_wraps
+                && input
+                    .document
+                    .body
+                    .content
+                    .iter()
+                    .zip(&sections[0].blocks)
+                    .all(|(content, block)| match content.as_ref() {
+                        BodyContent::Paragraph(paragraph) if block.paragraph().is_some() => {
+                            paragraph_is_restart_record_source_safe(paragraph, styles)
+                                && restart_record_block_is_safe(block)
                         }
-                        let policy = (effective.line_rule.as_deref() == Some("exact"))
-                            .then_some(effective.line_spacing)
-                            .flatten()
-                            .filter(|height| height.0 > 0)
-                            .and_then(|height| match effective.text_alignment.as_deref() {
-                                None | Some("auto" | "center") => Some((height.to_pt(), true)),
-                                Some("baseline") => Some((height.to_pt(), false)),
-                                _ => None,
-                            });
-                        if let Some(policy) = policy {
-                            block = match block {
-                                SharedLayoutBlock::Paragraph {
-                                    block,
-                                    mut semantics,
-                                    body_index,
-                                } => {
-                                    semantics.tb_rl_exact_baseline = Some(policy);
-                                    SharedLayoutBlock::Paragraph {
-                                        block,
-                                        semantics,
-                                        body_index,
-                                    }
-                                }
-                                SharedLayoutBlock::Owned {
-                                    block,
-                                    border_group_before,
-                                    reflow_direction,
-                                    body_index,
-                                    mut semantics,
-                                } => {
-                                    // Preserve list and anchor ownership. Owned paragraphs
-                                    // already carry the same baseline policy into pagination.
-                                    semantics
-                                        .as_mut()
-                                        .expect("owned Word paragraph retains its paint")
-                                        .tb_rl_exact_baseline = Some(policy);
-                                    SharedLayoutBlock::Owned {
-                                        block,
-                                        border_group_before,
-                                        reflow_direction,
-                                        body_index,
-                                        semantics,
-                                    }
-                                }
-                                SharedLayoutBlock::Table { .. } => unreachable!(),
-                            };
+                        BodyContent::Table(table) if block.table().is_some() => {
+                            table_is_cache_safe(table, styles)
                         }
-                    }
-
-                    if let Some(source) = source {
-                        let paragraph = match &block {
-                            SharedLayoutBlock::Owned { block, .. } => match block.as_ref() {
-                                LayoutBlock::Paragraph(paragraph) => paragraph,
-                                LayoutBlock::Table(_) => unreachable!(),
-                            },
-                            SharedLayoutBlock::Paragraph { block, .. } => block,
-                            SharedLayoutBlock::Table { .. } => unreachable!(),
-                        };
-                        let mut facts = num_state.remove_navigation(source).unwrap_or_else(|| {
-                            crate::ParagraphNavigation {
-                                omitted_by_table: false,
-                                level: None,
-                                suppressed_numbering: false,
-                                accepted_runs: 0,
-                                text: String::new(),
-                                joined_text: None,
-                                style: None,
-                            }
-                        });
-                        facts.level = paragraph.heading_level;
-                        // Cache hits return before layout records this count.
-                        facts.accepted_runs =
-                            project_paragraph_runs(para, input.revision_view).len();
-                        if !excluded_owner_for_source(input, source) {
-                            facts.text = projected_paragraph_text(para, input.revision_view)?;
-                            facts.style = para.properties.as_ref().and_then(|p| p.style_id.clone());
-                        }
-                        facts.joined_text = if let Some(joined) = &joined {
-                            let mut display = String::new();
-                            // The producer appends the real recipient last exactly once.
-                            for part in joined.parts.iter().take(joined.parts.len() - 1) {
-                                let exclusions = part.source_node.and_then(|node| {
-                                    let snapshot = input.sequence_snapshot.as_ref()?;
-                                    snapshot
-                                        .navigation_exclusions
-                                        .get(snapshot.source_node(node)?)
-                                });
-                                if let Some(exclusions) = exclusions {
-                                    for (index, projected) in
-                                        project_paragraph_runs(part.paragraph, input.revision_view)
-                                            .into_iter()
-                                            .enumerate()
-                                    {
-                                        if exclusions.binary_search(&index).is_err() {
-                                            append_projected_navigation_run_text(
-                                                &mut display,
-                                                projected.run,
-                                                input.revision_view,
-                                                true,
-                                            )?;
-                                        }
-                                    }
-                                } else {
-                                    display.push_str(&projected_paragraph_text(
-                                        part.paragraph,
-                                        input.revision_view,
-                                    )?);
-                                }
-                            }
-                            display.push_str(&facts.text);
-                            Some(display)
-                        } else {
-                            None
-                        };
-                        if facts.level.is_some() {
-                            body_heading_sources.push(source);
-                        }
-                        num_state.record_navigation(source, facts);
-                    }
-                    if sources.is_some() {
-                        block.set_body_index(path[0]);
-                    }
-
-                    current_blocks.push(block);
-
-                    // If this paragraph has sect_pr, it ends a section
-                    if let Some(sect_pr) = para_sect_pr {
-                        let geometry = section_page_geometry(
-                            sect_pr,
-                            input,
-                            line_number_context.0,
-                            &mut diagnostics,
-                        );
-                        let header_footer = layout_header_footer(
-                            self,
-                            sect_pr,
-                            input,
-                            styles,
-                            &media,
-                            &mut diagnostics,
-                            sources,
-                            &mut num_state,
-                        )?;
-                        let title_pg = sect_pr.title_pg.unwrap_or(false);
-                        let (header_footer, header_footer_semantics) = header_footer
-                            .map_or((None, None), |(content, semantics)| {
-                                (Some(content), Some(semantics))
-                            });
-                        block::collapse_shared_border_groups(&mut current_blocks);
-                        sections.push(paginator::SharedSection {
-                            line_number_style: line_number_context.0,
-                            written_tb_rl_band: sect_pr.text_direction.as_deref() == Some("tbRl"),
-                            continuous: sect_pr.section_type
-                                == Some(rdocx_oxml::shared::ST_SectionType::Continuous),
-                            blocks: std::mem::take(&mut current_blocks),
-                            modern_footnote_layout: input.modern_footnote_layout,
-                            footnote_layout_like_word8: input.footnote_layout_like_word8,
-                            geometry,
-                            header_footer,
-                            header_footer_semantics,
-                            title_pg,
-                            page_number_start: section_page_number_start(sect_pr),
-                            endnotes_at_section_end: sect_pr
-                                .endnote_pr
-                                .as_deref()
-                                .and_then(|policy| policy.pos.as_deref())
-                                .or_else(|| {
-                                    input.note_defaults[1]
-                                        .as_ref()
-                                        .and_then(|policy| policy.pos.as_deref())
-                                })
-                                == Some("sectEnd"),
-                            footnotes_beneath_text: sect_pr
-                                .footnote_pr
-                                .as_deref()
-                                .and_then(|policy| policy.pos.as_deref())
-                                .or_else(|| {
-                                    input.note_defaults[0]
-                                        .as_ref()
-                                        .and_then(|policy| policy.pos.as_deref())
-                                })
-                                == Some("beneathText"),
-                        });
-                        if let Some(numbering) = input.numbering.as_ref() {
-                            num_state.restart_after_section_break(numbering);
-                        }
-                    }
-                }
-                // Accepting every tracked change removes a table whose rows
-                // are all deleted, so it leaves no block or spacing behind.
-                MainStoryLayoutItem::Table(tbl, path)
-                    if input.revision_view == RevisionView::Accepted
-                        && tbl.accepted_view_removes() =>
-                {
-                    if let Some(registry) = sources.as_ref() {
-                        registry.record_table_omission(&WordStory::Document, &path, &mut num_state);
-                    }
-                }
-                MainStoryLayoutItem::Table(tbl, path) => {
-                    let geometry = sect_pr_to_geometry(sect_pr_for_layout);
-
-                    let mut table_block = self.layout_body_table(
-                        tbl,
-                        geometry.body_measure(),
-                        styles,
-                        input,
-                        &media,
-                        &mut num_state,
-                        &mut diagnostics,
-                        sources,
-                        &WordStory::Document,
-                        &path,
-                        sect_pr_for_layout.doc_grid.as_deref(),
-                    )?;
-                    if let (
-                        Some(registry),
-                        SharedLayoutBlock::Table {
-                            block, semantics, ..
-                        },
-                    ) = (sources, &table_block)
-                    {
-                        record_table_navigation(block, semantics, registry, &mut num_state);
-                    }
-                    if sources.is_some() {
-                        table_block.set_body_index(path[0]);
-                    }
-                    current_blocks.push(table_block);
-                }
-            }
-        }
-
-        // Remaining blocks belong to the final section
-        let final_geometry = section_page_geometry(
-            &final_sect_pr,
-            input,
-            line_number_context.0,
-            &mut diagnostics,
-        );
-        let final_hf = layout_header_footer(
-            self,
-            &final_sect_pr,
-            input,
-            styles,
-            &media,
-            &mut diagnostics,
-            sources,
-            &mut num_state,
-        )?;
-        let final_title_pg = final_sect_pr.title_pg.unwrap_or(false);
-        let (final_hf, final_hf_semantics) = final_hf
-            .map_or((None, None), |(content, semantics)| {
-                (Some(content), Some(semantics))
-            });
-        block::collapse_shared_border_groups(&mut current_blocks);
-        sections.push(paginator::SharedSection {
-            line_number_style: line_number_context.0,
-            written_tb_rl_band: final_sect_pr.text_direction.as_deref() == Some("tbRl"),
-            continuous: final_sect_pr.section_type
-                == Some(rdocx_oxml::shared::ST_SectionType::Continuous),
-            blocks: current_blocks,
-            modern_footnote_layout: input.modern_footnote_layout,
-            footnote_layout_like_word8: input.footnote_layout_like_word8,
-            geometry: final_geometry.clone(),
-            header_footer: final_hf,
-            header_footer_semantics: final_hf_semantics,
-            title_pg: final_title_pg,
-            page_number_start: section_page_number_start(&final_sect_pr),
-            endnotes_at_section_end: final_sect_pr
-                .endnote_pr
-                .as_deref()
-                .and_then(|policy| policy.pos.as_deref())
-                .or_else(|| {
-                    input.note_defaults[1]
-                        .as_ref()
-                        .and_then(|policy| policy.pos.as_deref())
-                })
-                == Some("sectEnd"),
-            footnotes_beneath_text: final_sect_pr
-                .footnote_pr
-                .as_deref()
-                .and_then(|policy| policy.pos.as_deref())
-                .or_else(|| {
-                    input.note_defaults[0]
-                        .as_ref()
-                        .and_then(|policy| policy.pos.as_deref())
-                })
-                == Some("beneathText"),
-        });
-        let structure = assign_shared_document_structure(&mut sections);
-        #[cfg(test)]
-        {
-            self.last_shared_block_counts = sections
-                .iter()
-                .flat_map(|section| &section.blocks)
-                .fold((0, 0), |(paragraphs, tables), block| match block {
-                    SharedLayoutBlock::Paragraph { block, .. } if Arc::strong_count(block) >= 2 => {
-                        (paragraphs + 1, tables)
-                    }
-                    SharedLayoutBlock::Table { block, .. } if Arc::strong_count(block) >= 2 => {
-                        (paragraphs, tables + 1)
-                    }
-                    SharedLayoutBlock::Owned { .. }
-                    | SharedLayoutBlock::Paragraph { .. }
-                    | SharedLayoutBlock::Table { .. } => (paragraphs, tables),
-                });
-        }
-
-        // Lay the notes out once per width, before pagination, so the paginator
-        // can reserve exactly the height it will later draw. A note is broken to
-        // the measure of the section carrying its reference, so every section's
-        // width is registered. The endnote pages that follow the last body page
-        // are drawn against `final_geometry`, which belongs to the section
-        // pushed just above and is therefore already in this list.
-        let content_widths: Vec<f64> = sections
-            .iter()
-            .map(|section| section.geometry.content_width())
-            .collect();
-        let notes = NoteRegistry::build(
-            input,
-            styles,
-            &media,
-            &mut self.font_manager,
-            &mut num_state,
-            &content_widths,
-            &mut diagnostics,
-            sources,
-        )?;
-
-        let mut font_trace = self.font_manager.current_layout_fonts().to_vec();
-        let producer_paints = if sections.len() == 1 {
-            sections[0]
-                .blocks
-                .iter()
-                .map(|block| match block {
-                    SharedLayoutBlock::Paragraph { semantics, .. } => {
-                        Some(RestartPaint::Paragraph(Arc::clone(&semantics.paint)))
-                    }
-                    SharedLayoutBlock::Owned {
-                        block,
-                        semantics: Some(semantics),
-                        ..
-                    } if matches!(block.as_ref(), LayoutBlock::Paragraph(_)) => {
-                        Some(RestartPaint::Paragraph(Arc::clone(&semantics.paint)))
-                    }
-                    SharedLayoutBlock::Table { semantics, .. } => {
-                        Some(RestartPaint::Table(semantics.clone()))
-                    }
-                    _ => None,
-                })
-                .collect::<Option<Vec<_>>>()
-        } else {
-            None
-        };
-        let restart_record_eligible = sections.len() == 1
-            && producer_paints.is_some()
-            && sections[0].blocks.len() == input.document.body.content.len()
-            && input.document.background_xml.is_none()
-            && !document_wraps
-            && input
-                .document
-                .body
-                .content
-                .iter()
-                .zip(&sections[0].blocks)
-                .all(|(content, block)| match content.as_ref() {
-                    BodyContent::Paragraph(paragraph) if block.paragraph().is_some() => {
-                        paragraph_is_restart_record_source_safe(paragraph, styles)
-                            && restart_record_block_is_safe(block)
-                    }
-                    BodyContent::Table(table) if block.table().is_some() => {
-                        table_is_cache_safe(table, styles)
-                    }
-                    _ => false,
-                });
-        let restart_eligible = restart_record_eligible
+                        _ => false,
+                    });
+            let restart_eligible = restart_record_eligible
+            && !(input.revision_view == RevisionView::Tracked && self.comments.is_some())
             && input
                 .document
                 .body
@@ -5816,146 +5704,153 @@ impl Engine {
                     !matches!(content.as_ref(), BodyContent::Paragraph(paragraph) if paragraph_has_field(paragraph))
                         && restart_block_is_safe(block)
                 });
-        let current_body_notes = body_note_references(input)?;
-        let reusable_restart_record = restart_record_eligible
-            && retained_context_matches
-            && self.restart_cache.as_ref().is_some_and(|cache| {
-                cache.paint.len() == cache.body.len()
-                    && cache.font_trace == font_trace
-                    && cache.with_provenance == sources.is_some()
-                    && cache
-                        .body
-                        .iter()
-                        .flat_map(|entry| entry.note_references().iter().copied())
-                        .eq(current_body_notes.iter().copied())
-            });
-        let reusable_restart = restart_eligible && reusable_restart_record;
-        let mut restart_identity_memo =
-            RestartBodyIdentityMemo::new(input.document.body.content.len());
-        let body_unchanged = reusable_restart_record
-            && self.restart_cache.as_ref().is_some_and(|cache| {
-                cache.paint.as_slice() == producer_paints.as_deref().unwrap_or(&[])
-                    && cache.body.len() == input.document.body.content.len()
-                    && input
-                        .document
-                        .body
-                        .content
-                        .iter()
-                        .zip(&cache.body)
-                        .enumerate()
-                        .all(|(index, (content, retained))| {
-                            retained.matches_memoized(
-                                content,
+            let current_body_notes = body_note_references(input)?;
+            let reusable_restart_record = restart_record_eligible
+                && retained_context_matches
+                && self.restart_cache.as_ref().is_some_and(|cache| {
+                    cache.paint.len() == cache.body.len()
+                        && cache.font_trace == font_trace
+                        && cache.with_provenance == sources.is_some()
+                        && cache
+                            .body
+                            .iter()
+                            .flat_map(|entry| entry.note_references().iter().copied())
+                            .eq(current_body_notes.iter().copied())
+                });
+            let reusable_restart = restart_eligible && reusable_restart_record;
+            let mut restart_identity_memo =
+                RestartBodyIdentityMemo::new(input.document.body.content.len());
+            let body_unchanged = reusable_restart_record
+                && self.restart_cache.as_ref().is_some_and(|cache| {
+                    cache.paint.as_slice() == producer_paints.as_deref().unwrap_or(&[])
+                        && cache.body.len() == input.document.body.content.len()
+                        && input
+                            .document
+                            .body
+                            .content
+                            .iter()
+                            .zip(&cache.body)
+                            .enumerate()
+                            .all(|(index, (content, retained))| {
+                                retained.matches_memoized(
+                                    content,
+                                    index,
+                                    &mut restart_identity_memo,
+                                    index,
+                                    self.restart_owner_rows.as_deref(),
+                                )
+                            })
+                });
+            let first_changed = reusable_restart.then(|| {
+                let cache = self.restart_cache.as_ref().expect("restart cache exists");
+                input
+                    .document
+                    .body
+                    .content
+                    .iter()
+                    .zip(&cache.body)
+                    .enumerate()
+                    .position(|(index, (current, previous))| {
+                        cache.paint.get(index)
+                            != producer_paints.as_ref().and_then(|paint| paint.get(index))
+                            || !previous.matches_memoized(
+                                current,
                                 index,
                                 &mut restart_identity_memo,
                                 index,
                                 self.restart_owner_rows.as_deref(),
                             )
-                        })
+                    })
+                    .unwrap_or_else(|| input.document.body.content.len().min(cache.body.len()))
             });
-        let first_changed = reusable_restart.then(|| {
-            let cache = self.restart_cache.as_ref().expect("restart cache exists");
-            input
-                .document
-                .body
-                .content
-                .iter()
-                .zip(&cache.body)
-                .enumerate()
-                .position(|(index, (current, previous))| {
-                    cache.paint.get(index)
-                        != producer_paints.as_ref().and_then(|paint| paint.get(index))
-                        || !previous.matches_memoized(
-                            current,
-                            index,
-                            &mut restart_identity_memo,
-                            index,
-                            self.restart_owner_rows.as_deref(),
-                        )
-                })
-                .unwrap_or_else(|| input.document.body.content.len().min(cache.body.len()))
-        });
-        let common_suffix = reusable_restart.then(|| {
-            let cache = self.restart_cache.as_ref().expect("restart cache exists");
-            input
-                .document
-                .body
-                .content
-                .iter()
-                .enumerate()
-                .rev()
-                .zip(cache.body.iter().enumerate().rev())
-                .take_while(|((index, current), (old_index, previous))| {
-                    cache.paint.get(*old_index)
-                        == producer_paints.as_ref().and_then(|paint| paint.get(*index))
-                        && previous.matches_memoized(
-                            current,
-                            *index,
-                            &mut restart_identity_memo,
-                            *old_index,
-                            self.restart_owner_rows.as_deref(),
-                        )
-                })
-                .count()
-        });
-        // The restart begins strictly before the first changed block. A page
-        // boundary right before it may have been chosen by that block, which
-        // moved there whole or broke the page before itself, and an edit can
-        // undo that choice. The document start is always a safe restart.
-        let restart_checkpoint = first_changed.and_then(|first_changed| {
-            self.restart_cache
-                .as_ref()
-                .expect("restart cache exists")
-                .checkpoints
-                .iter()
-                .rev()
-                .find(|checkpoint| {
-                    checkpoint.next_block_index < first_changed || checkpoint.page_count == 0
-                })
-                .copied()
-        });
-        let tail_reusable = sources.is_none()
-            || self
-                .restart_cache
-                .as_ref()
-                .is_some_and(|cache| cache.body.len() == input.document.body.content.len());
-        let tail_source = restart_checkpoint
-            .filter(|_| tail_reusable)
-            .and_then(|restart| {
+            let common_suffix = reusable_restart.then(|| {
                 let cache = self.restart_cache.as_ref().expect("restart cache exists");
-                let common_suffix = common_suffix.expect("reusable restart has an exact suffix");
-                let new_tail = input.document.body.content.len() - common_suffix;
-                let old_tail = cache.body.len() - common_suffix;
-                let block_delta = new_tail as isize - old_tail as isize;
-                cache
+                input
+                    .document
+                    .body
+                    .content
+                    .iter()
+                    .enumerate()
+                    .rev()
+                    .zip(cache.body.iter().enumerate().rev())
+                    .take_while(|((index, current), (old_index, previous))| {
+                        cache.paint.get(*old_index)
+                            == producer_paints.as_ref().and_then(|paint| paint.get(*index))
+                            && previous.matches_memoized(
+                                current,
+                                *index,
+                                &mut restart_identity_memo,
+                                *old_index,
+                                self.restart_owner_rows.as_deref(),
+                            )
+                    })
+                    .count()
+            });
+            // The restart begins strictly before the first changed block. A page
+            // boundary right before it may have been chosen by that block, which
+            // moved there whole or broke the page before itself, and an edit can
+            // undo that choice. The document start is always a safe restart.
+            let restart_checkpoint = first_changed.and_then(|first_changed| {
+                self.restart_cache
+                    .as_ref()
+                    .expect("restart cache exists")
                     .checkpoints
                     .iter()
+                    .rev()
                     .find(|checkpoint| {
-                        checkpoint.next_block_index >= old_tail
-                            && checkpoint
-                                .next_block_index
-                                .checked_add_signed(block_delta)
-                                .is_some_and(|next| next > restart.next_block_index)
+                        checkpoint.next_block_index < first_changed || checkpoint.page_count == 0
                     })
                     .copied()
-                    .map(|old| {
-                        (
-                            paginator::PaginationCheckpoint {
-                                next_block_index: old
+            });
+            let tail_reusable = sources.is_none()
+                || self
+                    .restart_cache
+                    .as_ref()
+                    .is_some_and(|cache| cache.body.len() == input.document.body.content.len());
+            let tail_source = restart_checkpoint
+                .filter(|_| tail_reusable)
+                .and_then(|restart| {
+                    let cache = self.restart_cache.as_ref().expect("restart cache exists");
+                    let common_suffix =
+                        common_suffix.expect("reusable restart has an exact suffix");
+                    let new_tail = input.document.body.content.len() - common_suffix;
+                    let old_tail = cache.body.len() - common_suffix;
+                    let block_delta = new_tail as isize - old_tail as isize;
+                    cache
+                        .checkpoints
+                        .iter()
+                        .find(|checkpoint| {
+                            checkpoint.next_block_index >= old_tail
+                                && checkpoint
                                     .next_block_index
                                     .checked_add_signed(block_delta)
-                                    .expect("common suffix block index remains in range"),
-                                page_count: old.page_count,
-                                next_header_page_number: old.next_header_page_number,
-                            },
-                            old,
-                        )
-                    })
-            });
+                                    .is_some_and(|next| next > restart.next_block_index)
+                        })
+                        .copied()
+                        .map(|old| {
+                            (
+                                paginator::PaginationCheckpoint {
+                                    next_block_index: old
+                                        .next_block_index
+                                        .checked_add_signed(block_delta)
+                                        .expect("common suffix block index remains in range"),
+                                    page_count: old.page_count,
+                                    next_header_page_number: old.next_header_page_number,
+                                },
+                                old,
+                            )
+                        })
+                });
 
-        let mut page_sections = Vec::new();
-        let (mut pages, mut outlines, mut checkpoints, mut body_fragments, mut page_policies) =
-            if restart_eligible {
+            let mut page_sections = Vec::new();
+            let (
+                pages,
+                outlines,
+                checkpoints,
+                body_fragments,
+                page_policies,
+                placed_comment_anchors,
+            ) = if restart_eligible {
                 let mut recorded = paginator::paginate_shared_single_section_recorded(
                     &sections[0],
                     &self.font_manager,
@@ -6115,7 +6010,14 @@ impl Engine {
                 }
                 checkpoints.sort_unstable_by_key(|checkpoint| checkpoint.next_block_index);
                 checkpoints.dedup();
-                (pages, outlines, checkpoints, body_fragments, policies)
+                (
+                    pages,
+                    outlines,
+                    checkpoints,
+                    body_fragments,
+                    policies,
+                    recorded.comment_anchors,
+                )
             } else {
                 let mut pagination = paginator::paginate_shared_sections(
                     &sections,
@@ -6244,8 +6146,30 @@ impl Engine {
                     Vec::new(),
                     body_fragments,
                     pagination.paint.policies,
+                    pagination.comment_anchors,
                 )
             };
+            (
+                sections,
+                structure,
+                body_heading_sources,
+                font_trace,
+                producer_paints,
+                restart_record_eligible,
+                restart_identity_memo,
+                first_changed,
+                common_suffix,
+                restart_checkpoint,
+                body_unchanged,
+                page_sections,
+                pages,
+                outlines,
+                checkpoints,
+                body_fragments,
+                page_policies,
+                placed_comment_anchors,
+            )
+        };
         if body_unchanged
             && let Some(cache) = self.restart_cache.as_ref()
             && cache.raw_pages.len() == pages.len()
@@ -6579,15 +6503,16 @@ impl Engine {
             if !page_has_substitution_state(page)
                 && !styleref_values.contains_key(&page.page_number)
             {
-                reuse_result_pages[page_index] = self.restart_cache.as_ref().is_some_and(|cache| {
-                    cache.substitution_inputs.get(page_index) == Some(&None)
-                        && cache.raw_policies.get(page_index) == page_policies.get(page_index)
-                        && cache.policies.len() == cache.pages.len()
-                        && cache
-                            .raw_pages
-                            .get(page_index)
-                            .is_some_and(|retained| Arc::ptr_eq(page, retained))
-                });
+                reuse_result_pages[page_index] = max_pages.is_none()
+                    && self.restart_cache.as_ref().is_some_and(|cache| {
+                        cache.substitution_inputs.get(page_index) == Some(&None)
+                            && cache.raw_policies.get(page_index) == page_policies.get(page_index)
+                            && cache.policies.len() == cache.pages.len()
+                            && cache
+                                .raw_pages
+                                .get(page_index)
+                                .is_some_and(|retained| Arc::ptr_eq(page, retained))
+                    });
                 substitution_inputs.push(None);
                 continue;
             }
@@ -6762,6 +6687,21 @@ impl Engine {
             policies.validate(&elements)?;
             (page.elements, page_policies[page_index]) = (elements, policies);
             substitution_inputs.push(Some(inputs));
+        }
+
+        if input.revision_view == RevisionView::Tracked
+            && let Some(comments) = self.comments.clone()
+            && !placed_comment_anchors.is_empty()
+        {
+            apply_word_comment_margin_and_balloons(
+                &mut pages,
+                &sections,
+                &self.last_page_sections,
+                &placed_comment_anchors,
+                comments.as_ref(),
+                self.comments_extended.as_deref(),
+                &mut self.font_manager,
+            )?;
         }
 
         #[cfg(test)]
@@ -6977,7 +6917,7 @@ impl Engine {
             } else {
                 self.restart_cache = None;
             }
-        } else {
+        } else if max_pages.is_none() {
             self.restart_cache = None;
             self.restart_owner_rows = None;
         }
@@ -7076,6 +7016,764 @@ impl Engine {
         self.numbering_by_source.extend(num_state.take_resolved());
         self.last_body_fragments = body_fragments;
         Ok((result, references))
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn prepare_body_item<'a>(
+        &mut self,
+        content: MainStoryLayoutItem<'a>,
+        sect_pr_for_layout: &'a CT_SectPr,
+        input: &'a LayoutInput,
+        styles: &'a CT_Styles,
+        media: &MediaRegistry,
+        num_state: &mut NumberingState,
+        diagnostics: &mut Vec<Diagnostic>,
+        sources: Option<&SourceRegistry>,
+        carried: &mut Vec<JoinedParagraphPart<'a>>,
+        body_heading_sources: &mut Vec<SourceNodeId>,
+    ) -> Result<Option<SharedLayoutBlock>> {
+        match content {
+            // Accepting a deleted or moved-away paragraph mark joins the
+            // paragraph to the next one, so one with no accepted content
+            // leaves no block, spacing or list number behind.
+            MainStoryLayoutItem::Paragraph(para, path)
+                if input.revision_view == RevisionView::Accepted
+                    && path.len() == 1
+                    && input.document.body.accepted_paragraph_joins_next(path[0])
+                    && para.equations.is_empty()
+                    && para.bookmark_markers.is_empty() =>
+            {
+                if !accepted_paragraph_is_blank(para) {
+                    carried.push(JoinedParagraphPart {
+                        paragraph: para,
+                        source_node: sources.and_then(|sources| sources.body_id(path[0])),
+                    });
+                }
+                Ok(None)
+            }
+            MainStoryLayoutItem::Paragraph(para, path) => {
+                let geometry = sect_pr_to_geometry(sect_pr_for_layout);
+
+                let source = sources.and_then(|sources| {
+                    if path.len() == 1 {
+                        sources.body_id(path[0])
+                    } else {
+                        sources.id(&WordStory::Document, &path)
+                    }
+                });
+                let allow_singleton_script = singleton_script_body_paragraph(input)
+                    .is_some_and(|owner| std::ptr::eq(owner, para));
+                let mut joined = if carried.is_empty() {
+                    None
+                } else {
+                    carried.push(JoinedParagraphPart {
+                        paragraph: para,
+                        source_node: source,
+                    });
+                    Some(JoinedParagraphLayout {
+                        parts: std::mem::take(carried),
+                        anchor_ranges: Vec::new(),
+                    })
+                };
+                let mut block = self.layout_body_paragraph(
+                    joined.as_mut(),
+                    para,
+                    geometry.body_measure(),
+                    styles,
+                    input,
+                    media,
+                    num_state,
+                    diagnostics,
+                    source,
+                    sect_pr_for_layout.doc_grid.as_deref(),
+                    allow_singleton_script,
+                )?;
+                #[cfg(test)]
+                {
+                    self.last_prepared_blocks += 1;
+                }
+
+                if let Some(registry) = sources
+                    && let SharedLayoutBlock::Owned {
+                        block,
+                        semantics: Some(semantics),
+                        ..
+                    } = &mut block
+                    && let LayoutBlock::Paragraph(paragraph) = block.as_mut()
+                {
+                    if let Some(joined) = &joined {
+                        registry.bind_joined_text_boxes(
+                            paragraph,
+                            Arc::make_mut(&mut semantics.paint),
+                            joined,
+                        )?;
+                    } else {
+                        registry.bind_text_boxes(
+                            paragraph,
+                            Arc::make_mut(&mut semantics.paint),
+                            source,
+                        )?;
+                    }
+                }
+
+                if sect_pr_for_layout.text_direction.as_deref() == Some("tbRl") {
+                    let direct = para.properties.as_ref();
+                    let mut effective = style_resolver::resolve_paragraph_properties(
+                        direct.and_then(|p| p.style_id.as_deref()),
+                        styles,
+                    );
+                    let num_id = direct.and_then(|p| p.num_id).or(effective.num_id);
+                    let level = direct
+                        .and_then(|p| p.num_ilvl)
+                        .or(effective.num_ilvl)
+                        .unwrap_or(0);
+                    if let (Some(id), Some(numbering)) = (num_id, input.numbering.as_ref())
+                        && let Some(properties) =
+                            style_resolver::level_paragraph_properties(id, level, numbering)
+                    {
+                        merge_direct_ppr(&mut effective, properties);
+                    }
+                    if let Some(direct) = direct {
+                        merge_direct_ppr(&mut effective, direct);
+                    }
+                    let policy = (effective.line_rule.as_deref() == Some("exact"))
+                        .then_some(effective.line_spacing)
+                        .flatten()
+                        .filter(|height| height.0 > 0)
+                        .and_then(|height| match effective.text_alignment.as_deref() {
+                            None | Some("auto" | "center") => Some((height.to_pt(), true)),
+                            Some("baseline") => Some((height.to_pt(), false)),
+                            _ => None,
+                        });
+                    if let Some(policy) = policy {
+                        block = match block {
+                            SharedLayoutBlock::Paragraph {
+                                block,
+                                mut semantics,
+                                body_index,
+                            } => {
+                                semantics.tb_rl_exact_baseline = Some(policy);
+                                SharedLayoutBlock::Paragraph {
+                                    block,
+                                    semantics,
+                                    body_index,
+                                }
+                            }
+                            SharedLayoutBlock::Owned {
+                                block,
+                                border_group_before,
+                                reflow_direction,
+                                body_index,
+                                mut semantics,
+                            } => {
+                                // Preserve list and anchor ownership. Owned paragraphs
+                                // already carry the same baseline policy into pagination.
+                                semantics
+                                    .as_mut()
+                                    .expect("owned Word paragraph retains its paint")
+                                    .tb_rl_exact_baseline = Some(policy);
+                                SharedLayoutBlock::Owned {
+                                    block,
+                                    border_group_before,
+                                    reflow_direction,
+                                    body_index,
+                                    semantics,
+                                }
+                            }
+                            SharedLayoutBlock::Table { .. } => unreachable!(),
+                        };
+                    }
+                }
+
+                if let Some(source) = source {
+                    let paragraph = match &block {
+                        SharedLayoutBlock::Owned { block, .. } => match block.as_ref() {
+                            LayoutBlock::Paragraph(paragraph) => paragraph,
+                            LayoutBlock::Table(_) => unreachable!(),
+                        },
+                        SharedLayoutBlock::Paragraph { block, .. } => block,
+                        SharedLayoutBlock::Table { .. } => unreachable!(),
+                    };
+                    let mut facts = num_state.remove_navigation(source).unwrap_or_else(|| {
+                        crate::ParagraphNavigation {
+                            omitted_by_table: false,
+                            level: None,
+                            suppressed_numbering: false,
+                            accepted_runs: 0,
+                            text: String::new(),
+                            joined_text: None,
+                            style: None,
+                        }
+                    });
+                    facts.level = paragraph.heading_level;
+                    // Cache hits return before layout records this count.
+                    facts.accepted_runs = project_paragraph_runs(para, input.revision_view).len();
+                    if !excluded_owner_for_source(input, source) {
+                        facts.text = projected_paragraph_text(para, input.revision_view)?;
+                        facts.style = para.properties.as_ref().and_then(|p| p.style_id.clone());
+                    }
+                    facts.joined_text = if let Some(joined) = &joined {
+                        let mut display = String::new();
+                        // The producer appends the real recipient last exactly once.
+                        for part in joined.parts.iter().take(joined.parts.len() - 1) {
+                            let exclusions = part.source_node.and_then(|node| {
+                                let snapshot = input.sequence_snapshot.as_ref()?;
+                                snapshot
+                                    .navigation_exclusions
+                                    .get(snapshot.source_node(node)?)
+                            });
+                            if let Some(exclusions) = exclusions {
+                                for (index, projected) in
+                                    project_paragraph_runs(part.paragraph, input.revision_view)
+                                        .into_iter()
+                                        .enumerate()
+                                {
+                                    if exclusions.binary_search(&index).is_err() {
+                                        append_projected_navigation_run_text(
+                                            &mut display,
+                                            projected.run,
+                                            input.revision_view,
+                                            true,
+                                        )?;
+                                    }
+                                }
+                            } else {
+                                display.push_str(&projected_paragraph_text(
+                                    part.paragraph,
+                                    input.revision_view,
+                                )?);
+                            }
+                        }
+                        display.push_str(&facts.text);
+                        Some(display)
+                    } else {
+                        None
+                    };
+                    if facts.level.is_some() {
+                        body_heading_sources.push(source);
+                    }
+                    num_state.record_navigation(source, facts);
+                }
+                if sources.is_some() {
+                    block.set_body_index(path[0]);
+                }
+                Ok(Some(block))
+            }
+            // Accepting every tracked change removes a table whose rows
+            // are all deleted, so it leaves no block or spacing behind.
+            MainStoryLayoutItem::Table(tbl, path)
+                if input.revision_view == RevisionView::Accepted && tbl.accepted_view_removes() =>
+            {
+                if let Some(registry) = sources {
+                    registry.record_table_omission(&WordStory::Document, &path, num_state);
+                }
+                Ok(None)
+            }
+            MainStoryLayoutItem::Table(tbl, path) => {
+                let geometry = sect_pr_to_geometry(sect_pr_for_layout);
+
+                let mut table_block = self.layout_body_table(
+                    tbl,
+                    geometry.body_measure(),
+                    styles,
+                    input,
+                    media,
+                    num_state,
+                    diagnostics,
+                    sources,
+                    &WordStory::Document,
+                    &path,
+                    sect_pr_for_layout.doc_grid.as_deref(),
+                )?;
+                #[cfg(test)]
+                {
+                    self.last_prepared_blocks += 1;
+                }
+                if let (
+                    Some(registry),
+                    SharedLayoutBlock::Table {
+                        block, semantics, ..
+                    },
+                ) = (sources, &table_block)
+                {
+                    record_table_navigation(block, semantics, registry, num_state);
+                }
+                if sources.is_some() {
+                    table_block.set_body_index(path[0]);
+                }
+                Ok(Some(table_block))
+            }
+        }
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn paginate_prefix_sections<'a>(
+        &mut self,
+        input: &'a LayoutInput,
+        sources: Option<&SourceRegistry>,
+        media: &MediaRegistry,
+        num_state: &mut NumberingState,
+        diagnostics: &mut Vec<Diagnostic>,
+        line_number_context: &(Option<paginator::WordLineNumberStyle>, Vec<Diagnostic>),
+        final_sect_pr: &'a CT_SectPr,
+        max_pages: usize,
+    ) -> Result<PrefixPaginationOutput> {
+        let styles = &input.styles;
+        let items = body_layout_items(&input.document.body);
+        let mut raw_sections = split_raw_sections(
+            items,
+            final_sect_pr,
+            input.revision_view,
+            &input.document.body,
+        );
+        let total_raw_sections = raw_sections.len();
+
+        let mut structure_builder = StructureBuilder { nodes: Vec::new() };
+        let structure_root = structure_builder.add(StructureRole::Document, None);
+
+        let mut sections_meta: Vec<paginator::SharedSection> = Vec::new();
+        let mut pages: Vec<PageFrame> = Vec::new();
+        let mut paint = paginator::PagePaintRecords::default();
+        let mut page_sections: Vec<crate::WordPageSection> = Vec::new();
+        let mut outlines: Vec<oxml_layout::OutlineEntry> = Vec::new();
+        let mut raw_body_fragments: Vec<(usize, WordBodyLayoutFragment)> = Vec::new();
+        let mut comment_anchors: Vec<paginator::PlacedCommentAnchor> = Vec::new();
+        let mut body_heading_sources: Vec<SourceNodeId> = Vec::new();
+        let mut carried: Vec<JoinedParagraphPart<'a>> = Vec::new();
+
+        let mut page_offset = 0usize;
+        let mut next_section_page_number = 1usize;
+        let mut section_index = 0usize;
+        let mut early_stopped = false;
+
+        let mut section_geometries: Vec<Option<paginator::PageGeometry>> =
+            vec![None; total_raw_sections];
+
+        while section_index < total_raw_sections {
+            let remaining_pages = max_pages.saturating_sub(pages.len());
+            if remaining_pages == 0 {
+                early_stopped = true;
+                break;
+            }
+
+            if section_geometries[section_index].is_none() {
+                section_geometries[section_index] = Some(section_page_geometry(
+                    raw_sections[section_index].sect_pr,
+                    input,
+                    line_number_context.0,
+                    diagnostics,
+                ));
+            }
+            let first_geom = section_geometries[section_index]
+                .as_ref()
+                .expect("section geometry initialized")
+                .clone();
+            let first_tb_rl = raw_sections[section_index]
+                .sect_pr
+                .text_direction
+                .as_deref()
+                == Some("tbRl");
+
+            let mut group_end = section_index + 1;
+            while group_end < total_raw_sections {
+                let candidate = &raw_sections[group_end];
+                if candidate.sect_pr.section_type
+                    != Some(rdocx_oxml::shared::ST_SectionType::Continuous)
+                {
+                    break;
+                }
+                let candidate_tb_rl = candidate.sect_pr.text_direction.as_deref() == Some("tbRl");
+                if first_tb_rl != candidate_tb_rl {
+                    break;
+                }
+                let prev_endnotes_sect_end = raw_sections[group_end - 1]
+                    .sect_pr
+                    .endnote_pr
+                    .as_deref()
+                    .and_then(|policy| policy.pos.as_deref())
+                    .or_else(|| {
+                        input.note_defaults[1]
+                            .as_ref()
+                            .and_then(|policy| policy.pos.as_deref())
+                    })
+                    == Some("sectEnd");
+                if prev_endnotes_sect_end {
+                    break;
+                }
+                if section_geometries[group_end].is_none() {
+                    section_geometries[group_end] = Some(section_page_geometry(
+                        candidate.sect_pr,
+                        input,
+                        line_number_context.0,
+                        diagnostics,
+                    ));
+                }
+                let candidate_geom = section_geometries[group_end]
+                    .as_ref()
+                    .expect("candidate geometry initialized");
+                if !paginator::continuous_geometry_matches(&first_geom, candidate_geom) {
+                    break;
+                }
+                group_end += 1;
+            }
+
+            let mut group_sections = Vec::with_capacity(group_end - section_index);
+            for idx in section_index..group_end {
+                let sect_pr = raw_sections[idx].sect_pr;
+                let geometry = section_geometries[idx]
+                    .as_ref()
+                    .expect("group section geometry initialized")
+                    .clone();
+                let header_footer = layout_header_footer(
+                    self,
+                    sect_pr,
+                    input,
+                    styles,
+                    media,
+                    diagnostics,
+                    sources,
+                    num_state,
+                )?;
+                let title_pg = sect_pr.title_pg.unwrap_or(false);
+                let (header_footer, header_footer_semantics) = header_footer
+                    .map_or((None, None), |(content, semantics)| {
+                        (Some(content), Some(semantics))
+                    });
+                group_sections.push(paginator::SharedSection {
+                    line_number_style: line_number_context.0,
+                    written_tb_rl_band: sect_pr.text_direction.as_deref() == Some("tbRl"),
+                    continuous: sect_pr.section_type
+                        == Some(rdocx_oxml::shared::ST_SectionType::Continuous),
+                    blocks: Vec::new(),
+                    modern_footnote_layout: input.modern_footnote_layout,
+                    footnote_layout_like_word8: input.footnote_layout_like_word8,
+                    geometry,
+                    header_footer,
+                    header_footer_semantics,
+                    title_pg,
+                    page_number_start: section_page_number_start(sect_pr),
+                    endnotes_at_section_end: sect_pr
+                        .endnote_pr
+                        .as_deref()
+                        .and_then(|policy| policy.pos.as_deref())
+                        .or_else(|| {
+                            input.note_defaults[1]
+                                .as_ref()
+                                .and_then(|policy| policy.pos.as_deref())
+                        })
+                        == Some("sectEnd"),
+                    footnotes_beneath_text: sect_pr
+                        .footnote_pr
+                        .as_deref()
+                        .and_then(|policy| policy.pos.as_deref())
+                        .or_else(|| {
+                            input.note_defaults[0]
+                                .as_ref()
+                                .and_then(|policy| policy.pos.as_deref())
+                        })
+                        == Some("beneathText"),
+                });
+            }
+
+            let notes = if input.footnotes.is_some() {
+                let content_widths: Vec<f64> = group_sections
+                    .iter()
+                    .map(|section| section.geometry.content_width())
+                    .collect();
+                NoteRegistry::build(
+                    input,
+                    styles,
+                    media,
+                    &mut self.font_manager,
+                    num_state,
+                    &content_widths,
+                    diagnostics,
+                    sources,
+                )?
+            } else {
+                NoteRegistry::default()
+            };
+
+            let section_page_number = group_sections[0]
+                .page_number_start
+                .unwrap_or(next_section_page_number);
+
+            let mut pager = paginator::Pager::new_for_lazy_group(
+                &group_sections,
+                media.media(),
+                &notes,
+                &self.font_manager,
+                page_offset + 1,
+                section_page_number,
+                remaining_pages,
+            );
+
+            let mut lazy = LazyGroupBlocks {
+                group_sections: &mut raw_sections[section_index..group_end],
+                group_start: section_index,
+                total_raw_sections,
+                raw_member: 0,
+                blocks: Vec::new(),
+                block_members: Vec::new(),
+                neighbor_keys: Vec::new(),
+                finalized_count: 0,
+                structure_lists: Vec::new(),
+                last_structure_member: None,
+            };
+
+            let mut block_idx = 0usize;
+            while !pager.reached_max_pages() {
+                lazy.ensure_finalized(
+                    self,
+                    block_idx,
+                    input,
+                    styles,
+                    media,
+                    num_state,
+                    diagnostics,
+                    sources,
+                    &mut carried,
+                    &mut body_heading_sources,
+                    &mut structure_builder,
+                    structure_root,
+                )?;
+                if block_idx >= lazy.finalized_count {
+                    break;
+                }
+                if let Some(para) = lazy.blocks[block_idx].paragraph() {
+                    if let Some(frame_pr) = para.frame.as_deref().cloned() {
+                        let mut end_idx = block_idx + 1;
+                        loop {
+                            lazy.ensure_finalized(
+                                self,
+                                end_idx,
+                                input,
+                                styles,
+                                media,
+                                num_state,
+                                diagnostics,
+                                sources,
+                                &mut carried,
+                                &mut body_heading_sources,
+                                &mut structure_builder,
+                                structure_root,
+                            )?;
+                            if end_idx >= lazy.finalized_count {
+                                break;
+                            }
+                            if lazy.blocks[end_idx].page_break_before()
+                                || lazy.blocks[end_idx]
+                                    .paragraph()
+                                    .is_none_or(|next| next.frame.as_deref() != Some(&frame_pr))
+                            {
+                                break;
+                            }
+                            end_idx += 1;
+                        }
+                    } else if para.keep_next && pager.has_content() {
+                        let first_of_chain = !block_idx
+                            .checked_sub(1)
+                            .and_then(|previous| lazy.blocks[previous].paragraph())
+                            .is_some_and(|previous| previous.keep_next);
+                        if first_of_chain {
+                            let content_height = pager.content_height();
+                            let sum_spacing = pager.do_not_use_html_paragraph_auto_spacing();
+                            let mut chain_height = para.content_height();
+                            let mut space_after = para.space_after;
+                            let mut next_idx = block_idx + 1;
+                            loop {
+                                lazy.ensure_finalized(
+                                    self,
+                                    next_idx,
+                                    input,
+                                    styles,
+                                    media,
+                                    num_state,
+                                    diagnostics,
+                                    sources,
+                                    &mut carried,
+                                    &mut body_heading_sources,
+                                    &mut structure_builder,
+                                    structure_root,
+                                )?;
+                                if next_idx >= lazy.finalized_count {
+                                    break;
+                                }
+                                let next = &lazy.blocks[next_idx];
+                                if next.page_break_before() || chain_height > content_height {
+                                    break;
+                                }
+                                let Some(next_para) = next.paragraph() else {
+                                    break;
+                                };
+                                chain_height += if sum_spacing {
+                                    space_after + next_para.space_before
+                                } else {
+                                    space_after.max(next_para.space_before)
+                                };
+                                if next_para.keep_next
+                                    && paginator::forced_page_split(&next_para.lines).is_none()
+                                {
+                                    chain_height += next_para.content_height();
+                                    space_after = next_para.space_after;
+                                    next_idx += 1;
+                                    continue;
+                                }
+                                break;
+                            }
+                        }
+                    }
+                }
+                let member = lazy.block_members[block_idx];
+                let ready = &lazy.blocks[..lazy.finalized_count];
+                let Some(next_idx) = pager.step_block(ready, block_idx, member, &self.font_manager)
+                else {
+                    break;
+                };
+                block_idx = next_idx;
+            }
+
+            let mut group_result = pager.finish_lazy(&self.font_manager);
+            if let Some(mut failure) = group_result.furniture_failure.take() {
+                failure.section += section_index;
+                return Err(LayoutError::Layout(format!(
+                    "section {} page {}: {}",
+                    failure.section + 1,
+                    failure.page,
+                    failure.reason
+                )));
+            }
+
+            if group_end == section_index + 1 {
+                for page in &group_result.pages {
+                    page_sections.push(crate::WordPageSection {
+                        physical_page: page.page_number,
+                        displayed_page: page.displayed_page_number,
+                        section_index,
+                    });
+                }
+            } else {
+                for offset in 0..(group_end - section_index) {
+                    if group_result.reached_max_pages
+                        && !lazy.block_members.contains(&offset)
+                        && offset > 0
+                    {
+                        continue;
+                    }
+                    let body_indices = lazy
+                        .blocks
+                        .iter()
+                        .zip(&lazy.block_members)
+                        .filter(|(_, member)| **member == offset)
+                        .filter_map(|(block, _)| match block {
+                            SharedLayoutBlock::Owned { body_index, .. }
+                            | SharedLayoutBlock::Paragraph { body_index, .. }
+                            | SharedLayoutBlock::Table { body_index, .. } => *body_index,
+                        })
+                        .collect::<std::collections::HashSet<_>>();
+                    let occupied = group_result
+                        .body_fragments
+                        .iter()
+                        .filter(|(index, _)| body_indices.contains(index))
+                        .map(|(_, fragment)| fragment.physical_page)
+                        .collect::<std::collections::HashSet<_>>();
+                    let first = occupied
+                        .iter()
+                        .min()
+                        .copied()
+                        .or_else(|| group_result.pages.first().map(|page| page.page_number));
+                    let last = occupied.iter().max().copied().or(first);
+                    for page in &group_result.pages {
+                        if first
+                            .zip(last)
+                            .is_some_and(|(first, last)| (first..=last).contains(&page.page_number))
+                        {
+                            page_sections.push(crate::WordPageSection {
+                                physical_page: page.page_number,
+                                displayed_page: page.displayed_page_number,
+                                section_index: section_index + offset,
+                            });
+                        }
+                    }
+                }
+            }
+
+            next_section_page_number = group_result
+                .pages
+                .last()
+                .map_or(section_page_number, |page| {
+                    page.displayed_page_number.saturating_add(1)
+                });
+            page_offset += group_result.pages.len();
+            paint.policies.append(&mut group_result.paint.policies);
+            paint.boundaries.append(&mut group_result.paint.boundaries);
+            pages.append(&mut group_result.pages);
+            outlines.append(&mut group_result.outlines);
+            raw_body_fragments.append(&mut group_result.body_fragments);
+            comment_anchors.append(&mut group_result.comment_anchors);
+            sections_meta.extend(group_sections);
+
+            if group_result.reached_max_pages {
+                early_stopped = true;
+                break;
+            }
+            section_index = group_end;
+            if pages.len() >= max_pages && section_index < total_raw_sections {
+                early_stopped = true;
+                break;
+            }
+        }
+
+        if pages.is_empty() {
+            pages.push(PageFrame::new(1, 612.0, 792.0, Vec::new()));
+            paint.policies.push(PaintPolicies::default());
+            paint.boundaries.push(paginator::PagePaintBoundary {
+                behind_end: 0,
+                regular_end: 0,
+                body_front_end: 0,
+                furniture_front_end: 0,
+                elements_len: 0,
+            });
+            page_sections.push(crate::WordPageSection {
+                physical_page: 1,
+                displayed_page: 1,
+                section_index: 0,
+            });
+        }
+        for (index, page) in pages.iter_mut().enumerate() {
+            page.page_number = index + 1;
+        }
+        #[cfg(test)]
+        {
+            self.page_layout_invocations = pages.len();
+        }
+        apply_page_background(&mut pages, &mut paint, input)?;
+        paint.validate(&pages)?;
+        paint.boundaries.clear();
+        for (page, policies) in pages.iter_mut().zip(&mut paint.policies) {
+            mark_remaining_artifacts(&mut page.elements, policies)?;
+        }
+        let mut body_fragments = vec![Vec::new(); input.document.body.content.len()];
+        for (body_index, fragment) in raw_body_fragments {
+            if let Some(fragments) = body_fragments.get_mut(body_index) {
+                fragments.push(fragment);
+            }
+        }
+        Ok(PrefixPaginationOutput {
+            sections: sections_meta,
+            structure: DocumentStructure {
+                root: structure_root,
+                nodes: structure_builder.nodes,
+            },
+            body_heading_sources,
+            page_sections,
+            pages: pages.into_iter().map(Arc::new).collect(),
+            outlines,
+            body_fragments,
+            page_policies: paint.policies,
+            placed_comment_anchors: comment_anchors,
+            early_stopped,
+        })
     }
 
     #[allow(clippy::too_many_arguments)]
@@ -8640,7 +9338,8 @@ fn paragraph_key_retained_bytes(paragraph: &CT_P) -> usize {
                                     | RunContent::FootnoteRef { .. }
                                     | RunContent::EndnoteRef { .. }
                                     | RunContent::CommentReference { .. }
-                                    | RunContent::SpecialCharacter(_) => 0,
+                                    | RunContent::SpecialCharacter(_)
+                                    | RunContent::Ruby(_) => 0,
                                 })
                                 .fold(0usize, usize::saturating_add),
                         )
@@ -10175,6 +10874,24 @@ fn paragraph_cache_entry_bytes(
         })
         .saturating_add(block.heading_text.as_ref().map_or(0, String::capacity))
         .saturating_add(block.borders.as_ref().map_or(0, border_bytes))
+        .saturating_add(block.frame.as_deref().map_or(0, |frame| {
+            std::mem::size_of::<rdocx_oxml::CT_FramePr>()
+                .saturating_add(
+                    [
+                        &frame.drop_cap,
+                        &frame.wrap,
+                        &frame.h_anchor,
+                        &frame.v_anchor,
+                        &frame.x_align,
+                        &frame.y_align,
+                        &frame.h_rule,
+                    ]
+                    .into_iter()
+                    .map(option_string_bytes)
+                    .fold(0usize, usize::saturating_add),
+                )
+                .saturating_add(attribute_pairs_bytes(&frame.extra_attributes))
+        }))
         .saturating_add(font_trace_bytes)
         .saturating_add(diagnostic_bytes)
 }
@@ -10202,67 +10919,96 @@ impl StableFingerprint {
     }
 }
 
+fn fingerprint_run_content(run: &CT_R, fingerprint: &mut StableFingerprint) {
+    fingerprint.write_tag(u8::from(run.properties.is_some()));
+    fingerprint.write_usize(run.content.len());
+    for content in &run.content {
+        match content {
+            RunContent::Text(text) => {
+                fingerprint.write_tag(0);
+                fingerprint.write_bytes(text.text.as_bytes());
+                fingerprint.write_tag(u8::from(text.preserve_space));
+            }
+            RunContent::DeletedText(text) => {
+                fingerprint.write_tag(1);
+                fingerprint.write_bytes(text.text.as_bytes());
+                fingerprint.write_tag(u8::from(text.preserve_space));
+            }
+            RunContent::Tab => fingerprint.write_tag(2),
+            RunContent::Break(kind) => {
+                fingerprint.write_tag(3);
+                fingerprint.write_tag(match kind {
+                    BreakType::Line => 0,
+                    BreakType::Page => 1,
+                    BreakType::Column => 2,
+                });
+            }
+            RunContent::Symbol { font, char_code } => {
+                fingerprint.write_tag(5);
+                fingerprint.write_bytes(font.as_bytes());
+                fingerprint.write_usize(usize::from(*char_code));
+            }
+            RunContent::SpecialCharacter(character) => {
+                fingerprint.write_tag(6);
+                fingerprint.write_tag(match character {
+                    SpecialCharacter::CarriageReturn => 0,
+                    SpecialCharacter::NoBreakHyphen => 1,
+                    SpecialCharacter::SoftHyphen => 2,
+                    SpecialCharacter::PositionalTab { .. } => 3,
+                });
+            }
+            RunContent::Ruby(ruby) => {
+                fingerprint.write_tag(7);
+                if let Some(props) = ruby.properties() {
+                    fingerprint.write_tag(1);
+                    if let Some(align) = &props.align {
+                        fingerprint.write_tag(1);
+                        fingerprint.write_bytes(align.as_str().as_bytes());
+                    } else {
+                        fingerprint.write_tag(0);
+                    }
+                    fingerprint.write_usize(props.hps.map_or(usize::MAX, |v| v.0 as usize));
+                    fingerprint.write_bytes(&props.hps_raise.unwrap_or(i64::MIN).to_le_bytes());
+                    fingerprint
+                        .write_usize(props.hps_base_text.map_or(usize::MAX, |v| v.0 as usize));
+                    if let Some(lang) = &props.language {
+                        fingerprint.write_tag(1);
+                        fingerprint.write_bytes(lang.as_bytes());
+                    } else {
+                        fingerprint.write_tag(0);
+                    }
+                    fingerprint.write_tag(match props.dirty {
+                        None => 0,
+                        Some(false) => 1,
+                        Some(true) => 2,
+                    });
+                } else {
+                    fingerprint.write_tag(0);
+                }
+                fingerprint.write_usize(ruby.ruby_text().len());
+                for child in ruby.ruby_text() {
+                    fingerprint_run_content(child, fingerprint);
+                }
+                fingerprint.write_usize(ruby.base_runs().len());
+                for child in ruby.base_runs() {
+                    fingerprint_run_content(child, fingerprint);
+                }
+            }
+            RunContent::Drawing(_)
+            | RunContent::Field(_)
+            | RunContent::FootnoteRef { .. }
+            | RunContent::EndnoteRef { .. }
+            | RunContent::CommentReference { .. } => fingerprint.write_tag(4),
+        }
+    }
+}
+
 fn paragraph_fingerprint(paragraph: &CT_P) -> u64 {
     let mut fingerprint = StableFingerprint::new();
     fingerprint.write_usize(paragraph.runs.len());
     fingerprint.write_tag(u8::from(paragraph.properties.is_some()));
-    // A ruby annotation changes the painted page without changing any run,
-    // so a paragraph that carries one must not collide with the same runs
-    // unannotated. Nothing is written when there is none, which keeps every
-    // existing fingerprint where it was.
-    for ruby in &paragraph.rubies {
-        fingerprint.write_tag(7);
-        fingerprint.write_usize(ruby.base_start);
-        fingerprint.write_usize(ruby.base_end);
-        for run in &ruby.ruby_text {
-            fingerprint.write_bytes(run.text().as_bytes());
-        }
-    }
     for run in &paragraph.runs {
-        fingerprint.write_tag(u8::from(run.properties.is_some()));
-        fingerprint.write_usize(run.content.len());
-        for content in &run.content {
-            match content {
-                RunContent::Text(text) => {
-                    fingerprint.write_tag(0);
-                    fingerprint.write_bytes(text.text.as_bytes());
-                    fingerprint.write_tag(u8::from(text.preserve_space));
-                }
-                RunContent::DeletedText(text) => {
-                    fingerprint.write_tag(1);
-                    fingerprint.write_bytes(text.text.as_bytes());
-                    fingerprint.write_tag(u8::from(text.preserve_space));
-                }
-                RunContent::Tab => fingerprint.write_tag(2),
-                RunContent::Break(kind) => {
-                    fingerprint.write_tag(3);
-                    fingerprint.write_tag(match kind {
-                        BreakType::Line => 0,
-                        BreakType::Page => 1,
-                        BreakType::Column => 2,
-                    });
-                }
-                RunContent::Symbol { font, char_code } => {
-                    fingerprint.write_tag(5);
-                    fingerprint.write_bytes(font.as_bytes());
-                    fingerprint.write_usize(usize::from(*char_code));
-                }
-                RunContent::SpecialCharacter(character) => {
-                    fingerprint.write_tag(6);
-                    fingerprint.write_tag(match character {
-                        SpecialCharacter::CarriageReturn => 0,
-                        SpecialCharacter::NoBreakHyphen => 1,
-                        SpecialCharacter::SoftHyphen => 2,
-                        SpecialCharacter::PositionalTab { .. } => 3,
-                    });
-                }
-                RunContent::Drawing(_)
-                | RunContent::Field(_)
-                | RunContent::FootnoteRef { .. }
-                | RunContent::EndnoteRef { .. }
-                | RunContent::CommentReference { .. } => fingerprint.write_tag(4),
-            }
-        }
+        fingerprint_run_content(run, &mut fingerprint);
     }
     fingerprint.0
 }
@@ -11676,6 +12422,49 @@ struct ListFrame {
     last_item: Option<StructureId>,
 }
 
+fn assign_shared_block_structure(
+    builder: &mut StructureBuilder,
+    block: &mut SharedLayoutBlock,
+    root: StructureId,
+    lists: &mut Vec<ListFrame>,
+) {
+    match block {
+        SharedLayoutBlock::Paragraph {
+            block, semantics, ..
+        } => {
+            lists.clear();
+            let role = block
+                .heading_level
+                .map(|level| StructureRole::Heading(level.min(6) as u8))
+                .unwrap_or(StructureRole::Paragraph);
+            let paragraph_id = builder.add(role, Some(root));
+            semantics.structure_id = Some(paragraph_id);
+            debug_assert!(block.list.is_none());
+            debug_assert!(block.anchored.is_empty());
+        }
+        SharedLayoutBlock::Table {
+            block, semantics, ..
+        } => {
+            lists.clear();
+            assign_shared_table_structure(builder, block, semantics, root);
+        }
+        SharedLayoutBlock::Owned {
+            block, semantics, ..
+        } => match block.as_mut() {
+            LayoutBlock::Paragraph(paragraph) => {
+                assign_owned_paragraph_structure(builder, paragraph, root, lists);
+                if let Some(semantics) = semantics {
+                    semantics.structure_id = paragraph.structure_id;
+                }
+            }
+            LayoutBlock::Table(table) => {
+                lists.clear();
+                assign_owned_table_structure(builder, table, root);
+            }
+        },
+    }
+}
+
 fn assign_shared_document_structure(
     sections: &mut [paginator::SharedSection],
 ) -> DocumentStructure {
@@ -11685,41 +12474,7 @@ fn assign_shared_document_structure(
     for section in sections {
         let mut lists: Vec<ListFrame> = Vec::new();
         for block in &mut section.blocks {
-            match block {
-                SharedLayoutBlock::Paragraph {
-                    block, semantics, ..
-                } => {
-                    lists.clear();
-                    let role = block
-                        .heading_level
-                        .map(|level| StructureRole::Heading(level.min(6) as u8))
-                        .unwrap_or(StructureRole::Paragraph);
-                    let paragraph_id = builder.add(role, Some(root));
-                    semantics.structure_id = Some(paragraph_id);
-                    debug_assert!(block.list.is_none());
-                    debug_assert!(block.anchored.is_empty());
-                }
-                SharedLayoutBlock::Table {
-                    block, semantics, ..
-                } => {
-                    lists.clear();
-                    assign_shared_table_structure(&mut builder, block, semantics, root);
-                }
-                SharedLayoutBlock::Owned {
-                    block, semantics, ..
-                } => match block.as_mut() {
-                    LayoutBlock::Paragraph(paragraph) => {
-                        assign_owned_paragraph_structure(&mut builder, paragraph, root, &mut lists);
-                        if let Some(semantics) = semantics {
-                            semantics.structure_id = paragraph.structure_id;
-                        }
-                    }
-                    LayoutBlock::Table(table) => {
-                        lists.clear();
-                        assign_owned_table_structure(&mut builder, table, root);
-                    }
-                },
-            }
+            assign_shared_block_structure(&mut builder, block, root, &mut lists);
         }
     }
 
@@ -12090,7 +12845,8 @@ fn detect_heading_level(para: &CT_P, styles: &CT_Styles) -> Option<u32> {
     None
 }
 
-/// Whether `style_id` names a table of contents level, "toc 1" to "toc 9".
+/// Whether `style_id` names a table of contents level, "toc 1" to "toc 9",
+/// either directly or through its `basedOn` chain.
 fn is_toc_paragraph_style(style_id: &str, styles: &CT_Styles) -> bool {
     let id_level = |id: &str| {
         id.get(..3)
@@ -12104,11 +12860,66 @@ fn is_toc_paragraph_style(style_id: &str, styles: &CT_Styles) -> bool {
     // compared to "toc N". A producer name such as "toc 1 " therefore matches.
     let name_level =
         |name: &str| (1..=9).any(|n| name.trim().eq_ignore_ascii_case(&format!("toc {n}")));
-    id_level(style_id)
-        || styles
-            .get_by_id(style_id)
-            .and_then(|style| style.name.as_deref())
-            .is_some_and(name_level)
+    let mut current = Some(style_id);
+    for _ in 0..16 {
+        let Some(id) = current else {
+            break;
+        };
+        if id_level(id) {
+            return true;
+        }
+        let Some(style) = styles.get_by_id(id) else {
+            break;
+        };
+        if style.name.as_deref().is_some_and(name_level) {
+            return true;
+        }
+        current = style.based_on.as_deref();
+    }
+    false
+}
+
+/// Whether a `PAGEREF` inside a cached TOC entry should retain Word's stored
+/// page number instead of being recomputed against current layout pages.
+fn preserve_cached_toc_pageref(
+    field: &rdocx_oxml::text::Field,
+    toc_paragraph: bool,
+    in_toc_hyperlink: bool,
+    in_generated_exclusion: bool,
+) -> bool {
+    let instruction = field.effective_instruction();
+    if instruction.name != "PAGEREF" {
+        return false;
+    }
+    let has_cached_display = !field.effective_display().trim().is_empty();
+    if !has_cached_display {
+        return false;
+    }
+    if in_generated_exclusion {
+        return true;
+    }
+    if toc_paragraph {
+        let is_toc_bookmark = field_text_argument(&instruction, 0)
+            .is_some_and(|bookmark| bookmark.starts_with("_Toc"));
+        if in_toc_hyperlink || is_toc_bookmark {
+            return true;
+        }
+    }
+    false
+}
+
+fn projected_run_in_internal_hyperlink(origin: &CT_P, projected: &ProjectedRun<'_>) -> bool {
+    projected
+        .hyperlink_index
+        .and_then(|index| origin.hyperlinks.get(index))
+        .or_else(|| {
+            let run_index = projected.ordinary_run_index?;
+            origin
+                .hyperlinks
+                .iter()
+                .find(|hyperlink| (hyperlink.run_start..hyperlink.run_end).contains(&run_index))
+        })
+        .is_some_and(|hyperlink| hyperlink.anchor.is_some() && hyperlink.rel_id.is_none())
 }
 
 /// Whether `style_id` is the Hyperlink character style.
@@ -12385,7 +13196,6 @@ fn singleton_script_body_paragraph(input: &LayoutInput) -> Option<&CT_P> {
         content_controls,
         revisions,
         equations,
-        rubies,
     } = paragraph.as_ref();
     if properties.is_some()
         || !hyperlinks.is_empty()
@@ -12395,7 +13205,9 @@ fn singleton_script_body_paragraph(input: &LayoutInput) -> Option<&CT_P> {
         || !content_controls.is_empty()
         || !revisions.is_empty()
         || !equations.is_empty()
-        || !rubies.is_empty()
+        || runs
+            .iter()
+            .any(|run| run.content.iter().any(|c| matches!(c, RunContent::Ruby(_))))
         || !input.headers.is_empty()
         || !input.footers.is_empty()
         || !input.story_bodies.is_empty()
@@ -12686,6 +13498,20 @@ fn layout_paragraph_with_source_and_table(
         merge_direct_ppr(&mut effective_ppr, direct_ppr);
     }
 
+    let frame = if !in_table_cell {
+        effective_ppr
+            .frame
+            .clone()
+            .filter(|f| f.drop_cap.as_deref().is_none_or(|kind| kind == "none"))
+    } else {
+        None
+    };
+    let available_width = frame
+        .as_ref()
+        .and_then(|f| f.w)
+        .filter(|w| w.0 > 0)
+        .map_or(available_width, |w| w.to_pt().max(1.0));
+
     let mut singleton_script_source =
         allow_singleton_script && singleton_script_ppr(&effective_ppr);
     let mut singleton_nominal_halfpoints = None;
@@ -12727,9 +13553,38 @@ fn layout_paragraph_with_source_and_table(
         );
     }
 
-    // Convert paragraph properties to layout values
-    let space_before = effective_ppr.space_before.map(|t| t.to_pt()).unwrap_or(0.0);
-    let space_after = effective_ppr.space_after.map(|t| t.to_pt()).unwrap_or(0.0);
+    // Convert paragraph properties to layout values.
+    // Word HTML paragraph auto-spacing (`beforeAutospacing` / `afterAutospacing`)
+    // resolves to 14 pt (280 twips) in modern mode and 5 pt (100 twips) when
+    // `doNotUseHTMLParagraphAutoSpacing` is enabled, overriding explicit
+    // `w:before` / `w:after` values.
+    const HTML_AUTO_SPACING_PT: f64 = 14.0;
+    const LEGACY_AUTO_SPACING_PT: f64 = 5.0;
+    let before_autospacing = effective_ppr.before_autospacing == Some(true);
+    let after_autospacing = effective_ppr.after_autospacing == Some(true);
+    let auto_spacing_pt = if input.do_not_use_html_paragraph_auto_spacing {
+        LEGACY_AUTO_SPACING_PT
+    } else {
+        HTML_AUTO_SPACING_PT
+    };
+    let space_before = if before_autospacing {
+        auto_spacing_pt
+    } else {
+        effective_ppr.space_before.map(|t| t.to_pt()).unwrap_or(0.0)
+    };
+    let space_after = if after_autospacing {
+        auto_spacing_pt
+    } else {
+        effective_ppr.space_after.map(|t| t.to_pt()).unwrap_or(0.0)
+    };
+    let contextual_spacing = effective_ppr.contextual_spacing == Some(true);
+    let resolved_style_id = para_style_id
+        .or_else(|| {
+            styles
+                .get_default(rdocx_oxml::styles::StyleType::Paragraph)
+                .map(|style| style.style_id.as_str())
+        })
+        .map(str::to_owned);
     let base_direction = match effective_ppr.bidi {
         Some(true) => TextDirection::RightToLeft,
         Some(false) => TextDirection::LeftToRight,
@@ -12803,22 +13658,26 @@ fn layout_paragraph_with_source_and_table(
                     num_state.record_bookmark(name, source_node, &marker);
                 }
             }
-            // Shape the marker text
-            let marker_rpr = marker.marker_rpr;
-            let marker_font_size = marker_rpr.sz.map(|hp| hp.to_pt()).unwrap_or_else(|| {
-                style_resolver::resolve_run_properties(
-                    para_style_id,
-                    None,
-                    styles,
-                    table_run_properties,
-                )
-                .sz
-                .map(|hp| hp.to_pt())
-                .unwrap_or(11.0)
-            });
+            // Shape the marker text. Word cascades numbering marker formatting
+            // from paragraph style + table run defaults, then paragraph-mark
+            // `w:pPr/w:rPr`, then the numbering level's own `w:lvl/w:rPr`.
+            let marker_lvl_vanish = marker.marker_rpr.vanish == Some(true);
+            let mut marker_rpr = style_resolver::resolve_run_properties(
+                para_style_id,
+                None,
+                styles,
+                table_run_properties,
+            );
+            if let Some(ppr_rpr) = para.properties.as_ref().and_then(|ppr| ppr.rpr.as_ref()) {
+                marker_rpr.merge_from(ppr_rpr);
+            }
+            marker_rpr.merge_from(&marker.marker_rpr);
+            let marker_font_size = marker_rpr.sz.map(|hp| hp.to_pt()).unwrap_or(11.0);
             let marker_bold = marker_rpr.bold.unwrap_or(false);
             let marker_italic = marker_rpr.italic.unwrap_or(false);
-            let marker_font_family = marker_rpr.font_ascii.as_deref();
+            let marker_font_family_owned =
+                resolve_font_family(&marker_rpr, input.theme.as_ref(), WordFontSlot::Ascii);
+            let marker_font_family = marker_font_family_owned.as_deref();
 
             // Bullet glyphs are not in every font either, so the marker gets
             // the same coverage check as body text.
@@ -12853,7 +13712,12 @@ fn layout_paragraph_with_source_and_table(
                         .is_some_and(|threshold| threshold.to_pt() <= marker_font_size),
                 )
             {
-                let metrics = fm.metrics(font_id, marker_font_size)?;
+                let mut metrics = fm.metrics(font_id, marker_font_size)?;
+                if marker_font_family.is_some_and(|family| family.eq_ignore_ascii_case("symbol")) {
+                    // Windows Symbol.ttf OS/2 usWinAscent=2059, usWinDescent=450 (upem=2048).
+                    metrics.ascent = marker_font_size * (2059.0 / 2048.0);
+                    metrics.descent = marker_font_size * (450.0 / 2048.0);
+                }
                 for message in fm.unknown_word_symbol_diagnostics(
                     font_id,
                     marker_font_family,
@@ -12872,7 +13736,7 @@ fn layout_paragraph_with_source_and_table(
                 // The level's run properties affect numbering ink, not the
                 // counter or paragraph heading. The suffix keeps its normal
                 // layout policy independently of hidden marker glyphs.
-                if marker_rpr.vanish != Some(true) {
+                if !marker_lvl_vanish {
                     multilingual_styles.insert(
                         inline_items.len(),
                         WordMultilingualStyle {
@@ -13098,8 +13962,11 @@ fn layout_paragraph_with_source_and_table(
         .collect::<Vec<_>>();
     let mut computed_fields = HashMap::new();
     for (part_index, projected) in &projected_runs {
+        let origin = parts[*part_index].paragraph;
         let source_node = parts[*part_index].source_node;
         let field_indices = &part_field_indices[*part_index];
+        let in_toc_hyperlink =
+            toc_paragraph && projected_run_in_internal_hyperlink(origin, projected);
         for content in &projected.run.content {
             if let RunContent::Field(field) = content {
                 let source = source_node
@@ -13108,6 +13975,11 @@ fn layout_paragraph_with_source_and_table(
                 let computed = if matches!(
                     projected.revision,
                     Some(RevisionKind::Deletion | RevisionKind::MoveFrom)
+                ) || preserve_cached_toc_pageref(
+                    field,
+                    toc_paragraph,
+                    in_toc_hyperlink,
+                    exclusions.is_some(),
                 ) {
                     (None, None)
                 } else {
@@ -13233,22 +14105,13 @@ fn layout_paragraph_with_source_and_table(
                     .and_then(|rel_id| input.hyperlink_urls.get(rel_id).cloned())
             });
 
-        // Word writes each entry of a table of contents as a hyperlink to a
-        // `_Toc` bookmark whose runs carry the Hyperlink character style, and
-        // draws the entry in its TOC paragraph style without that style's
-        // colour and underline. LibreOffice does the same.
+        // Word writes each entry of a table of contents as an internal
+        // hyperlink (such as a `_Toc` bookmark) whose runs carry the Hyperlink
+        // character style, and draws the entry in its TOC paragraph style
+        // without that style's colour and underline. LibreOffice does the same.
         let toc_entry = toc_paragraph
-            && projected
-                .hyperlink_index
-                .and_then(|index| origin.paragraph.hyperlinks.get(index))
-                .or_else(|| {
-                    let run_index = projected.ordinary_run_index?;
-                    origin.paragraph.hyperlinks.iter().find(|hyperlink| {
-                        (hyperlink.run_start..hyperlink.run_end).contains(&run_index)
-                    })
-                })
-                .and_then(|hyperlink| hyperlink.anchor.as_deref())
-                .is_some_and(|anchor| anchor.starts_with("_Toc"));
+            && (projected_run_in_internal_hyperlink(origin.paragraph, &projected)
+                || exclusions.is_some());
         let run_style_id = run
             .properties
             .as_ref()
@@ -13289,38 +14152,14 @@ fn layout_paragraph_with_source_and_table(
             )?;
         }
 
-        // A ruby annotation owns its base runs, so the span is laid out once
-        // at its first run and the rest of the span is skipped rather than
-        // painted a second time on the ordinary run path.
-        if let Some(run_index) = projected.ordinary_run_index
-            && let Some(ruby) = origin
-                .paragraph
-                .rubies
-                .iter()
-                .find(|ruby| ruby.base_range().contains(&run_index))
-        {
-            if ruby.base_start == run_index
-                && let Some(base_runs) = origin.paragraph.runs.get(ruby.base_range())
-                && let Some(item) = ruby_inline_item(
-                    ruby,
-                    base_runs,
-                    &AnnotationContext {
-                        styles,
-                        input,
-                        para_style_id,
-                        table_run_properties,
-                        automatic_color,
-                    },
-                    fm,
-                )?
-            {
-                inline_items.push(item);
-            }
-            continue;
-        }
-
-        // Skip hidden text
-        if effective_rpr.vanish == Some(true) {
+        // Skip hidden text unless the run carries a ruby whose base runs may
+        // explicitly override vanish=false.
+        let run_has_ruby = run
+            .content
+            .iter()
+            .any(|content| matches!(content, RunContent::Ruby(_)));
+        let outer_vanished = effective_rpr.vanish == Some(true);
+        if outer_vanished && !run_has_ruby {
             continue;
         }
 
@@ -13490,6 +14329,9 @@ fn layout_paragraph_with_source_and_table(
             let Some(content) = content else {
                 break;
             };
+            if outer_vanished && !matches!(content, RunContent::Ruby(_)) {
+                continue;
+            }
             let content_char_start = projected_run_start + content_char_starts[content_index];
             match content {
                 RunContent::Text(ct_text) | RunContent::DeletedText(ct_text) => {
@@ -13684,48 +14526,18 @@ fn layout_paragraph_with_source_and_table(
                     BreakType::Column => inline_items.push(InlineItem::ColumnBreak),
                 },
                 RunContent::Drawing(drawing) => {
-                    if let Some(ref inline) = drawing.inline {
-                        let width = inline.extent_cx.to_pt();
-                        let height = inline.extent_cy.to_pt();
-                        let item = if let Some(relationship_id) = inline.chart_rel_id.as_deref() {
-                            InlineItem::Group {
-                                width,
-                                height,
-                                baseline: None,
-                                group: render_word_chart(
-                                    relationship_id,
-                                    width,
-                                    height,
-                                    input,
-                                    fm,
-                                    diagnostics,
-                                )?,
-                            }
-                        } else {
-                            media.record_picture_draw_owner(&inline.embed_id);
-                            InlineItem::Image {
-                                width,
-                                height,
-                                media_id: media.id_for_relationship_with_diagnostic(
-                                    &inline.embed_id,
-                                    diagnostics,
-                                ),
-                            }
-                        };
-                        if let Some(alternate_text) = inline
-                            .description
-                            .as_deref()
-                            .map(str::trim)
-                            .filter(|text| !text.is_empty())
-                        {
-                            inline_items.push(InlineItem::Figure {
-                                item: Box::new(item),
-                                alternate_text: alternate_text.to_owned(),
-                                structure_id: None,
-                            });
-                        } else {
-                            inline_items.push(item);
-                        }
+                    if let Some(ref inline) = drawing.inline
+                        && let Some(item) = layout_inline_drawing(
+                            inline,
+                            styles,
+                            input,
+                            media,
+                            fm,
+                            num_state,
+                            diagnostics,
+                        )?
+                    {
+                        inline_items.push(item);
                     }
                 }
                 RunContent::Field(field) => {
@@ -13762,7 +14574,12 @@ fn layout_paragraph_with_source_and_table(
                             .map(|(node, index)| FieldSource { node, index });
                         let segment_field_kind = if std::ptr::eq(display_owner, field) {
                             field_kind
-                        } else if field.cached_display_owner_is_locked(display_owner) {
+                        } else if field.cached_display_owner_is_locked(display_owner)
+                            || (is_generated_field_name(
+                                field.effective_instruction().name.as_str(),
+                            ) && display_owner.instruction.name == "PAGEREF"
+                                && !value.trim().is_empty())
+                        {
                             None
                         } else {
                             match display_owner.instruction.name.as_str() {
@@ -13776,10 +14593,16 @@ fn layout_paragraph_with_source_and_table(
                                 _ => None,
                             }
                         };
+                        let field_is_toc_entry = toc_entry
+                            || (toc_paragraph
+                                && (field.effective_instruction().name == "TOC"
+                                    || (field.effective_instruction().name == "HYPERLINK"
+                                        && field_has_switch(&field.effective_instruction(), "l"))));
                         let segment_style_id = stored_properties
                             .and_then(|properties| properties.style_id.as_deref())
                             .filter(|style_id| {
-                                !(toc_entry && is_hyperlink_character_style(style_id, styles))
+                                !(field_is_toc_entry
+                                    && is_hyperlink_character_style(style_id, styles))
                             });
                         let mut segment_rpr = if stored_properties.is_some() {
                             style_resolver::resolve_run_properties(
@@ -14144,7 +14967,33 @@ fn layout_paragraph_with_source_and_table(
                         inline_items.push(InlineItem::Tab);
                     }
                 },
+                RunContent::Ruby(ruby) => {
+                    let outer_slot = run.properties.as_ref().map(|props| [props]);
+                    let outer_chain = outer_slot.as_ref().map_or(&[][..], |s| s.as_slice());
+                    if let Some(item) = ruby_inline_item(
+                        ruby,
+                        &AnnotationContext {
+                            styles,
+                            theme: input.theme.as_ref(),
+                            para_style_id,
+                            table_run_properties,
+                            outer_run_properties: outer_chain,
+                            automatic_color,
+                        },
+                        fm,
+                    )? {
+                        inline_items.push(item);
+                    }
+                }
                 RunContent::CommentReference { .. } => {}
+            }
+        }
+        for drawing in &run.alt_drawings {
+            if let Some(ref inline) = drawing.inline
+                && let Some(item) =
+                    layout_inline_drawing(inline, styles, input, media, fm, num_state, diagnostics)?
+            {
+                inline_items.push(item);
             }
         }
         for index in run_inline_start..inline_items.len() {
@@ -14532,7 +15381,28 @@ fn layout_paragraph_with_source_and_table(
     result.heading_level = heading_level;
     result.heading_text = heading_level.map(|_| heading_text);
     result.change_bar = change_bar_color(para, input);
+    result.frame = frame;
+    if input.revision_view == RevisionView::Tracked {
+        result.comment_anchors = collect_paragraph_comment_anchors(
+            para,
+            &result.lines,
+            result.indent_left,
+            result.indent_right,
+            result.jc,
+            available_width,
+        );
+    }
     result.list = list_num_id.map(|num_id| (num_id, list_ilvl.min(8) as u8));
+    result.spacing_context = block::ParagraphSpacingContext {
+        before_autospacing,
+        after_autospacing,
+        contextual_spacing,
+        style_id: resolved_style_id,
+        multiple_line_spacing: matches!(
+            line_params.line_spacing,
+            oxml_layout::LineSpacing::Multiple(factor) if factor > 1.0
+        ) && grid_line_pitch_pt.is_none(),
+    };
     let mut ranges = Vec::new();
     let (anchored, anchors) = if joined.is_some() {
         let mut anchored = Vec::new();
@@ -15319,6 +16189,389 @@ fn document_has_page_ref(input: &LayoutInput, name: &str) -> bool {
     page_ref_id(input, name).is_some()
 }
 
+struct PrefixPaginationOutput {
+    sections: Vec<paginator::SharedSection>,
+    structure: DocumentStructure,
+    body_heading_sources: Vec<SourceNodeId>,
+    page_sections: Vec<crate::WordPageSection>,
+    pages: Vec<Arc<PageFrame>>,
+    outlines: Vec<oxml_layout::OutlineEntry>,
+    body_fragments: Vec<Vec<WordBodyLayoutFragment>>,
+    page_policies: Vec<PaintPolicies>,
+    placed_comment_anchors: Vec<paginator::PlacedCommentAnchor>,
+    early_stopped: bool,
+}
+
+struct RawSection<'a> {
+    items: VecDeque<MainStoryLayoutItem<'a>>,
+    sect_pr: &'a CT_SectPr,
+}
+
+fn split_raw_sections<'a>(
+    items: Vec<MainStoryLayoutItem<'a>>,
+    final_sect_pr: &'a CT_SectPr,
+    revision_view: RevisionView,
+    body: &CT_Body,
+) -> Vec<RawSection<'a>> {
+    let mut sections = Vec::new();
+    let mut current = VecDeque::new();
+    for item in items {
+        let is_joined_skip = matches!(
+            &item,
+            MainStoryLayoutItem::Paragraph(para, path)
+                if revision_view == RevisionView::Accepted
+                    && path.len() == 1
+                    && body.accepted_paragraph_joins_next(path[0])
+                    && para.equations.is_empty()
+                    && para.bookmark_markers.is_empty()
+        );
+        let para_sect_pr = if is_joined_skip {
+            None
+        } else {
+            match &item {
+                MainStoryLayoutItem::Paragraph(para, _) => {
+                    para.properties.as_ref().and_then(|p| p.sect_pr.as_ref())
+                }
+                MainStoryLayoutItem::Table(_, _) => None,
+            }
+        };
+        current.push_back(item);
+        if let Some(sect_pr) = para_sect_pr {
+            sections.push(RawSection {
+                items: std::mem::take(&mut current),
+                sect_pr,
+            });
+        }
+    }
+    sections.push(RawSection {
+        items: current,
+        sect_pr: final_sect_pr,
+    });
+    sections
+}
+
+struct LazyGroupBlocks<'a, 'b> {
+    group_sections: &'b mut [RawSection<'a>],
+    group_start: usize,
+    total_raw_sections: usize,
+    raw_member: usize,
+    blocks: Vec<SharedLayoutBlock>,
+    block_members: Vec<usize>,
+    neighbor_keys: Vec<Option<block::ParagraphNeighborKey>>,
+    finalized_count: usize,
+    structure_lists: Vec<ListFrame>,
+    last_structure_member: Option<usize>,
+}
+
+impl<'a, 'b> LazyGroupBlocks<'a, 'b> {
+    #[allow(clippy::too_many_arguments)]
+    fn produce_one_raw(
+        &mut self,
+        engine: &mut Engine,
+        input: &'a LayoutInput,
+        styles: &'a CT_Styles,
+        media: &MediaRegistry,
+        num_state: &mut NumberingState,
+        diagnostics: &mut Vec<Diagnostic>,
+        sources: Option<&SourceRegistry>,
+        carried: &mut Vec<JoinedParagraphPart<'a>>,
+        body_heading_sources: &mut Vec<SourceNodeId>,
+    ) -> Result<bool> {
+        while self.raw_member < self.group_sections.len() {
+            let sect_pr = self.group_sections[self.raw_member].sect_pr;
+            let Some(item) = self.group_sections[self.raw_member].items.pop_front() else {
+                let global_section = self.group_start + self.raw_member;
+                self.raw_member += 1;
+                if global_section + 1 < self.total_raw_sections
+                    && let Some(numbering) = input.numbering.as_ref()
+                {
+                    num_state.restart_after_section_break(numbering);
+                }
+                continue;
+            };
+            if let Some(block) = engine.prepare_body_item(
+                item,
+                sect_pr,
+                input,
+                styles,
+                media,
+                num_state,
+                diagnostics,
+                sources,
+                carried,
+                body_heading_sources,
+            )? {
+                let key = block::ParagraphNeighborKey::from_block(&block);
+                self.blocks.push(block);
+                self.block_members.push(self.raw_member);
+                self.neighbor_keys.push(key);
+                return Ok(true);
+            }
+        }
+        Ok(false)
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn ensure_finalized(
+        &mut self,
+        engine: &mut Engine,
+        target_idx: usize,
+        input: &'a LayoutInput,
+        styles: &'a CT_Styles,
+        media: &MediaRegistry,
+        num_state: &mut NumberingState,
+        diagnostics: &mut Vec<Diagnostic>,
+        sources: Option<&SourceRegistry>,
+        carried: &mut Vec<JoinedParagraphPart<'a>>,
+        body_heading_sources: &mut Vec<SourceNodeId>,
+        structure_builder: &mut StructureBuilder,
+        structure_root: StructureId,
+    ) -> Result<()> {
+        while self.finalized_count <= target_idx {
+            // Prepare up to finalized_count + 1 so 1-neighbor border/contextual
+            // spacing collapse sees the exact next block in the same section.
+            while self.blocks.len() <= self.finalized_count + 1 {
+                if !self.produce_one_raw(
+                    engine,
+                    input,
+                    styles,
+                    media,
+                    num_state,
+                    diagnostics,
+                    sources,
+                    carried,
+                    body_heading_sources,
+                )? {
+                    break;
+                }
+            }
+            if self.finalized_count >= self.blocks.len() {
+                break;
+            }
+            let idx = self.finalized_count;
+            let member = self.block_members[idx];
+            let prev = idx
+                .checked_sub(1)
+                .filter(|&p| self.block_members[p] == member)
+                .and_then(|p| self.neighbor_keys[p].as_ref());
+            let cur = self.neighbor_keys[idx].as_ref();
+            let next = self
+                .block_members
+                .get(idx + 1)
+                .filter(|&&m| m == member)
+                .and_then(|_| self.neighbor_keys.get(idx + 1).and_then(Option::as_ref));
+            block::apply_shared_border_collapse(&mut self.blocks[idx], prev, cur, next);
+
+            if self.last_structure_member != Some(member) {
+                self.structure_lists.clear();
+                self.last_structure_member = Some(member);
+            }
+            assign_shared_block_structure(
+                structure_builder,
+                &mut self.blocks[idx],
+                structure_root,
+                &mut self.structure_lists,
+            );
+            self.finalized_count += 1;
+        }
+        Ok(())
+    }
+}
+
+/// Whether bounded prefix pagination (`1..=max_pages`) can guarantee exact
+/// parity with full-document layout for `input`.
+pub(crate) fn prefix_pagination_eligible(input: &LayoutInput) -> bool {
+    !input_uses_page_note_restart(input)
+        && !document_has_wrapping_drawing(input)
+        && !input_has_normal_endnotes(input)
+        && !input_has_forward_dependent_fields(input)
+        && !related_stories_use_numbering(input)
+}
+
+fn input_has_normal_endnotes(input: &LayoutInput) -> bool {
+    input.endnotes.as_ref().is_some_and(|notes| {
+        notes
+            .footnotes
+            .iter()
+            .any(|note| note.note_type == rdocx_oxml::footnotes::NoteType::Normal)
+    })
+}
+
+fn input_has_forward_dependent_fields(input: &LayoutInput) -> bool {
+    fn body_paragraphs(body: &CT_Body, accepted: bool) -> Vec<&CT_P> {
+        let mut paragraphs = Vec::new();
+        for item in body_layout_items(body) {
+            match item {
+                MainStoryLayoutItem::Paragraph(paragraph, _) => paragraphs.push(paragraph),
+                MainStoryLayoutItem::Table(table, _) => {
+                    visit_table_paragraphs(table, accepted, &mut |p| paragraphs.push(p));
+                }
+            }
+        }
+        paragraphs
+    }
+
+    let accepted = input.revision_view == RevisionView::Accepted;
+    let mut stories = input_story_paragraphs(input);
+    let initial_stories_len = stories.len();
+    let mut owner = 0;
+    while owner < stories.len() {
+        let mut nested_drawings = Vec::new();
+        let expand_anchor = owner >= initial_stories_len;
+        for paragraph in &stories[owner] {
+            for projected in project_paragraph_runs(paragraph, input.revision_view) {
+                for content in &projected.run.content {
+                    if let RunContent::Field(field) = content {
+                        let mut stack = vec![field];
+                        while let Some(current) = stack.pop() {
+                            let instruction = current.effective_instruction();
+                            if matches!(
+                                instruction.name.as_str(),
+                                "NUMPAGES"
+                                    | "SECTIONPAGES"
+                                    | "PAGEREF"
+                                    | "TOC"
+                                    | "INDEX"
+                                    | "TOA"
+                                    | "BIBLIOGRAPHY"
+                                    | "STYLEREF"
+                            ) || (instruction.name == "REF"
+                                && ["n", "r", "w", "p"]
+                                    .into_iter()
+                                    .any(|switch| field_has_switch(&instruction, switch)))
+                            {
+                                return true;
+                            }
+                            stack.extend(
+                                current
+                                    .all_nested_fields_in_source_order()
+                                    .into_iter()
+                                    .rev(),
+                            );
+                        }
+                    }
+                    if let RunContent::Drawing(drawing) = content {
+                        if let Some(shape) = drawing
+                            .inline
+                            .as_ref()
+                            .and_then(|inline| inline.shape.as_ref())
+                        {
+                            nested_drawings.push(shape.text_body.as_ref().map_or_else(
+                                || shape.text.iter().collect(),
+                                |body| body_paragraphs(body, accepted),
+                            ));
+                        }
+                        if expand_anchor
+                            && let Some(shape) = drawing
+                                .anchor
+                                .as_ref()
+                                .and_then(|anchor| anchor.shape.as_ref())
+                        {
+                            nested_drawings.push(shape.text_body.as_ref().map_or_else(
+                                || shape.text.iter().collect(),
+                                |body| body_paragraphs(body, accepted),
+                            ));
+                        }
+                    }
+                }
+                for drawing in &projected.run.alt_drawings {
+                    if let Some(shape) = drawing
+                        .inline
+                        .as_ref()
+                        .and_then(|inline| inline.shape.as_ref())
+                    {
+                        nested_drawings.push(shape.text_body.as_ref().map_or_else(
+                            || shape.text.iter().collect(),
+                            |body| body_paragraphs(body, accepted),
+                        ));
+                    }
+                    if expand_anchor
+                        && let Some(shape) = drawing
+                            .anchor
+                            .as_ref()
+                            .and_then(|anchor| anchor.shape.as_ref())
+                    {
+                        nested_drawings.push(shape.text_body.as_ref().map_or_else(
+                            || shape.text.iter().collect(),
+                            |body| body_paragraphs(body, accepted),
+                        ));
+                    }
+                }
+            }
+        }
+        stories.extend(nested_drawings);
+        owner += 1;
+    }
+    false
+}
+
+fn related_stories_use_numbering(input: &LayoutInput) -> bool {
+    let paragraph_uses_numbering = |paragraph: &CT_P| {
+        let direct = paragraph.properties.as_ref();
+        if direct.and_then(|p| p.num_id).is_some() {
+            return true;
+        }
+        let style_id = direct.and_then(|p| p.style_id.as_deref());
+        style_resolver::resolve_paragraph_properties(style_id, &input.styles)
+            .num_id
+            .is_some()
+    };
+    let accepted = input.revision_view == RevisionView::Accepted;
+    let body_uses_numbering = |body: &CT_Body| {
+        let mut found = false;
+        for item in body_layout_items(body) {
+            match item {
+                MainStoryLayoutItem::Paragraph(p, _) => found |= paragraph_uses_numbering(p),
+                MainStoryLayoutItem::Table(t, _) => {
+                    visit_table_paragraphs(t, accepted, &mut |p| {
+                        found |= paragraph_uses_numbering(p);
+                    });
+                }
+            }
+            if found {
+                return true;
+            }
+        }
+        false
+    };
+    for (header, parts) in [(true, &input.headers), (false, &input.footers)] {
+        for (id, part) in parts {
+            let story = if header {
+                WordStory::Header {
+                    relationship_id: id.clone(),
+                }
+            } else {
+                WordStory::Footer {
+                    relationship_id: id.clone(),
+                }
+            };
+            if let Some(body) = input.story_bodies.get(&story) {
+                if body_uses_numbering(body) {
+                    return true;
+                }
+            } else if part.paragraphs.iter().any(paragraph_uses_numbering) {
+                return true;
+            }
+        }
+    }
+    if let Some(footnotes) = input.footnotes.as_ref() {
+        for note in &footnotes.footnotes {
+            if note.note_type != rdocx_oxml::footnotes::NoteType::Normal {
+                continue;
+            }
+            let story = WordStory::Footnote { id: note.id };
+            if let Some(body) = input.story_bodies.get(&story) {
+                if body_uses_numbering(body) {
+                    return true;
+                }
+            } else if note.paragraphs.iter().any(paragraph_uses_numbering) {
+                return true;
+            }
+        }
+    }
+    false
+}
+
 /// Visit every paragraph of the main story. The accepted view leaves out the
 /// rows that `CT_Row::accepted_view_removes` reports, as accepting does.
 fn visit_document_paragraphs<'a>(input: &'a LayoutInput, visit: &mut impl FnMut(&'a CT_P)) {
@@ -15810,6 +17063,266 @@ fn render_word_chart(
 /// them here is not possible: a paragraph-relative offset needs the laid-out
 /// position of the paragraph, which only the paginator knows.
 ///
+const MAX_INLINE_SHAPE_DEPTH: usize = 4;
+
+thread_local! {
+    static INLINE_SHAPE_DEPTH: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+
+struct InlineShapeDepthGuard;
+
+impl InlineShapeDepthGuard {
+    fn enter() -> Option<Self> {
+        INLINE_SHAPE_DEPTH.with(|depth| {
+            let current = depth.get();
+            if current >= MAX_INLINE_SHAPE_DEPTH {
+                return None;
+            }
+            depth.set(current + 1);
+            Some(Self)
+        })
+    }
+}
+
+impl Drop for InlineShapeDepthGuard {
+    fn drop(&mut self) {
+        INLINE_SHAPE_DEPTH.with(|depth| {
+            depth.set(depth.get().saturating_sub(1));
+        });
+    }
+}
+
+fn clear_positioned_field_markers(elements: &mut [PositionedElement]) {
+    for element in elements {
+        match element {
+            PositionedElement::Text(run) => {
+                run.field_kind = None;
+                run.field_source = None;
+            }
+            PositionedElement::MultilingualText(run) => {
+                run.field_kind = None;
+                run.field_source = None;
+            }
+            PositionedElement::Group(group) => {
+                clear_positioned_field_markers(&mut group.children);
+            }
+            PositionedElement::MarkedContent { children, .. } => {
+                clear_positioned_field_markers(children);
+            }
+            _ => {}
+        }
+    }
+}
+
+#[allow(clippy::too_many_arguments)]
+fn layout_inline_drawing(
+    inline: &rdocx_oxml::drawing::CT_Inline,
+    styles: &CT_Styles,
+    input: &LayoutInput,
+    media: &MediaRegistry,
+    fm: &mut FontManager,
+    num_state: &mut NumberingState,
+    diagnostics: &mut Vec<Diagnostic>,
+) -> Result<Option<InlineItem>> {
+    let width = inline.extent_cx.to_pt();
+    let height = inline.extent_cy.to_pt();
+    let item = if let Some(relationship_id) = inline.chart_rel_id.as_deref() {
+        InlineItem::Group {
+            width,
+            height,
+            baseline: None,
+            group: render_word_chart(relationship_id, width, height, input, fm, diagnostics)?,
+        }
+    } else if !inline.embed_id.is_empty() {
+        media.record_picture_draw_owner(&inline.embed_id);
+        InlineItem::Image {
+            width,
+            height,
+            media_id: media.id_for_relationship_with_diagnostic(&inline.embed_id, diagnostics),
+        }
+    } else if let Some(shape) = inline.shape.as_ref() {
+        let Some(_depth_guard) = InlineShapeDepthGuard::enter() else {
+            return Ok(None);
+        };
+        let mut text = Vec::new();
+        let mut paragraph_paints = Vec::new();
+        let content_width = width.max(1.0);
+        if let Some(body) = shape.text_body.as_ref() {
+            for item in body_layout_items(body) {
+                match item {
+                    MainStoryLayoutItem::Paragraph(paragraph, _) => {
+                        let (block, _, paint) = layout_paragraph_with_source_and_direction(
+                            paragraph,
+                            content_width,
+                            styles,
+                            input,
+                            media,
+                            fm,
+                            num_state,
+                            diagnostics,
+                            None,
+                            None,
+                            None,
+                        )?;
+                        text.push(block);
+                        paragraph_paints.push(paint);
+                    }
+                    MainStoryLayoutItem::Table(table, path) => {
+                        let (table, semantics) = table::layout_table_with_provenance(
+                            table,
+                            content_width,
+                            styles,
+                            input,
+                            media,
+                            fm,
+                            num_state,
+                            diagnostics,
+                            None,
+                            &WordStory::Document,
+                            &path,
+                            None,
+                        )?;
+                        let geometry = PageGeometry {
+                            page_width: content_width,
+                            page_height: height.max(1.0),
+                            ..PageGeometry::default()
+                        };
+                        for (block, paint) in paginator::story_table_rows(
+                            &table,
+                            &semantics,
+                            &geometry,
+                            media.media(),
+                        )? {
+                            text.push(block);
+                            paragraph_paints.push(paint);
+                        }
+                    }
+                }
+            }
+        } else {
+            for p in &shape.text {
+                let (block, _, paint) = layout_paragraph_with_source_and_direction(
+                    p,
+                    content_width,
+                    styles,
+                    input,
+                    media,
+                    fm,
+                    num_state,
+                    diagnostics,
+                    None,
+                    None,
+                    None,
+                )?;
+                text.push(block);
+                paragraph_paints.push(paint);
+            }
+        }
+        let shape_geometry = PageGeometry {
+            page_width: content_width,
+            page_height: height.max(1.0),
+            margin_top: 0.0,
+            margin_bottom: 0.0,
+            margin_left: 0.0,
+            margin_right: 0.0,
+            ..PageGeometry::default()
+        };
+        let rect = Rect {
+            x: 0.0,
+            y: 0.0,
+            width,
+            height,
+        };
+        let mut children = Vec::new();
+        let preset = block::ShapePreset::from_prst(shape.preset.as_deref());
+        if let (block::ShapePreset::Rect, Some(fill_hex)) = (preset, shape.solid_fill.as_deref()) {
+            children.push(PositionedElement::FilledRect {
+                rect,
+                color: Color::from_hex(fill_hex),
+            });
+        }
+        if let (block::ShapePreset::Rect, Some(stroke_hex)) =
+            (preset, shape.stroke_color.as_deref())
+        {
+            let stroke_width = shape
+                .stroke_width_emu
+                .map(|emu| emu as f64 / 12_700.0)
+                .unwrap_or(0.75)
+                .max(0.25);
+            let stroke_color = Color::from_hex(stroke_hex);
+            let x0 = rect.x;
+            let y0 = rect.y;
+            let x1 = rect.x + rect.width;
+            let y1 = rect.y + rect.height;
+            for (start, end) in [
+                (
+                    oxml_layout::Point { x: x0, y: y0 },
+                    oxml_layout::Point { x: x1, y: y0 },
+                ),
+                (
+                    oxml_layout::Point { x: x1, y: y0 },
+                    oxml_layout::Point { x: x1, y: y1 },
+                ),
+                (
+                    oxml_layout::Point { x: x1, y: y1 },
+                    oxml_layout::Point { x: x0, y: y1 },
+                ),
+                (
+                    oxml_layout::Point { x: x0, y: y1 },
+                    oxml_layout::Point { x: x0, y: y0 },
+                ),
+            ] {
+                children.push(PositionedElement::Line {
+                    start,
+                    end,
+                    width: stroke_width,
+                    color: stroke_color,
+                    dash_pattern: None,
+                });
+            }
+        }
+        let painted = paginator::render_shape_text(
+            &text,
+            Some(&paragraph_paints),
+            &shape_geometry,
+            rect,
+            media.media(),
+        )?;
+        let (mut text_elements, _) = painted.into_parts()?;
+        clear_positioned_field_markers(&mut text_elements);
+        children.extend(text_elements);
+        InlineItem::Group {
+            width,
+            height,
+            baseline: None,
+            group: GroupElement {
+                transform: Transform::IDENTITY,
+                clip: None,
+                opacity: 1.0,
+                effects: Vec::new(),
+                children,
+            },
+        }
+    } else {
+        return Ok(None);
+    };
+
+    if let Some(alternate_text) = inline
+        .description
+        .as_deref()
+        .map(str::trim)
+        .filter(|text| !text.is_empty())
+    {
+        Ok(Some(InlineItem::Figure {
+            item: Box::new(item),
+            alternate_text: alternate_text.to_owned(),
+            structure_id: None,
+        }))
+    } else {
+        Ok(Some(item))
+    }
+}
+
 /// A shape's text box is laid out here rather than later, because breaking it
 /// into lines needs the font manager.
 #[allow(clippy::too_many_arguments)]
@@ -15982,9 +17495,18 @@ fn collect_anchored_drawings(
                         content_paint = WordAnchorPaint::Shape {
                             paragraphs: paragraph_paints,
                         };
+                        let stroke = shape.stroke_color.as_deref().map(|hex| {
+                            let width_pt = shape
+                                .stroke_width_emu
+                                .map(|emu| emu as f64 / 12_700.0)
+                                .unwrap_or(0.75)
+                                .max(0.25);
+                            (Color::from_hex(hex), width_pt)
+                        });
                         block::AnchoredContent::Shape {
                             preset: block::ShapePreset::from_prst(shape.preset.as_deref()),
                             fill: shape.solid_fill.as_deref().map(Color::from_hex),
+                            stroke,
                             text,
                         }
                     }
@@ -16078,6 +17600,15 @@ fn merge_direct_ppr(effective: &mut CT_PPr, direct: &CT_PPr) {
     if direct.space_after.is_some() {
         effective.space_after = direct.space_after;
     }
+    if direct.before_autospacing.is_some() {
+        effective.before_autospacing = direct.before_autospacing;
+    }
+    if direct.after_autospacing.is_some() {
+        effective.after_autospacing = direct.after_autospacing;
+    }
+    if direct.contextual_spacing.is_some() {
+        effective.contextual_spacing = direct.contextual_spacing;
+    }
     if direct.line_spacing.is_some() {
         effective.line_spacing = direct.line_spacing;
     }
@@ -16135,6 +17666,9 @@ fn merge_direct_ppr(effective: &mut CT_PPr, direct: &CT_PPr) {
     }
     if direct.num_ilvl.is_some() {
         effective.num_ilvl = direct.num_ilvl;
+    }
+    if direct.frame.is_some() {
+        effective.frame = direct.frame.clone();
     }
 }
 
@@ -16229,6 +17763,120 @@ fn section_child_retained_bytes(section: &CT_SectPr) -> usize {
             .saturating_add(edge_bytes(&borders.right));
     }
     bytes
+}
+
+/// Maximum valid PDF 1.7 MediaBox extent in twips (`14,400 pt`).
+const MAX_SECTION_PAGE_TWIPS: i32 = 288_000;
+
+/// Validate explicit section page dimensions and margins before layout or rendering.
+pub fn validate_section_page_geometry(sect_pr: &CT_SectPr) -> Result<()> {
+    if let Some(w) = sect_pr.page_width {
+        if w.0 <= 0 {
+            return Err(LayoutError::Layout(
+                "invalid page geometry: degenerate page width must be positive".into(),
+            ));
+        }
+        if w.0 > MAX_SECTION_PAGE_TWIPS {
+            return Err(LayoutError::Layout(format!(
+                "invalid page geometry: page width {} twips exceeds limit {MAX_SECTION_PAGE_TWIPS}",
+                w.0
+            )));
+        }
+    }
+    if let Some(h) = sect_pr.page_height {
+        if h.0 <= 0 {
+            return Err(LayoutError::Layout(
+                "invalid page geometry: degenerate page height must be positive".into(),
+            ));
+        }
+        if h.0 > MAX_SECTION_PAGE_TWIPS {
+            return Err(LayoutError::Layout(format!(
+                "invalid page geometry: page height {} twips exceeds limit {MAX_SECTION_PAGE_TWIPS}",
+                h.0
+            )));
+        }
+    }
+    for margin in [
+        sect_pr.margin_top,
+        sect_pr.margin_bottom,
+        sect_pr.margin_left,
+        sect_pr.margin_right,
+        sect_pr.header_distance,
+        sect_pr.footer_distance,
+    ]
+    .into_iter()
+    .flatten()
+    {
+        if margin.0 == i32::MIN || margin.0.abs() > MAX_SECTION_PAGE_TWIPS {
+            return Err(LayoutError::Layout(format!(
+                "invalid page geometry: page margin {} twips exceeds limit {MAX_SECTION_PAGE_TWIPS}",
+                margin.0
+            )));
+        }
+    }
+    let page_width = sect_pr.page_width.map(|t| t.to_pt()).unwrap_or(612.0);
+    let page_height = sect_pr.page_height.map(|t| t.to_pt()).unwrap_or(792.0);
+    let margin_left = sect_pr.margin_left.map(|t| t.to_pt()).unwrap_or(72.0);
+    let margin_right = sect_pr.margin_right.map(|t| t.to_pt()).unwrap_or(72.0);
+    let margin_top = sect_pr.margin_top.map(|t| t.to_pt()).unwrap_or(72.0);
+    let margin_bottom = sect_pr.margin_bottom.map(|t| t.to_pt()).unwrap_or(72.0);
+    let printable_w = page_width - margin_left - margin_right;
+    let printable_h = page_height - margin_top - margin_bottom;
+    if !printable_w.is_finite()
+        || printable_w <= 0.0
+        || !printable_h.is_finite()
+        || printable_h <= 0.0
+    {
+        return Err(LayoutError::Layout(
+            "invalid page geometry: degenerate printable page area must be positive".into(),
+        ));
+    }
+    Ok(())
+}
+
+fn validate_sdt_section_geometries(
+    items: &[rdocx_oxml::content_control::SdtContent],
+) -> Result<()> {
+    for item in items {
+        match item {
+            rdocx_oxml::content_control::SdtContent::Paragraph(p) => {
+                if let Some(sect_pr) = p.properties.as_ref().and_then(|ppr| ppr.sect_pr.as_ref()) {
+                    validate_section_page_geometry(sect_pr)?;
+                }
+            }
+            rdocx_oxml::content_control::SdtContent::ContentControl(sdt) => {
+                validate_sdt_section_geometries(&sdt.content)?;
+            }
+            _ => {}
+        }
+    }
+    Ok(())
+}
+
+fn validate_body_section_geometries(items: &[std::sync::Arc<BodyContent>]) -> Result<()> {
+    for item in items {
+        match item.as_ref() {
+            BodyContent::Paragraph(p) => {
+                if let Some(sect_pr) = p.properties.as_ref().and_then(|ppr| ppr.sect_pr.as_ref()) {
+                    validate_section_page_geometry(sect_pr)?;
+                }
+            }
+            BodyContent::ContentControl(sdt) => {
+                validate_sdt_section_geometries(&sdt.content)?;
+            }
+            _ => {}
+        }
+    }
+    Ok(())
+}
+
+fn validate_document_section_geometries(
+    document: &rdocx_oxml::document::CT_Document,
+) -> Result<()> {
+    if let Some(sect_pr) = &document.body.sect_pr {
+        validate_section_page_geometry(sect_pr)?;
+    }
+    validate_body_section_geometries(&document.body.content)
 }
 
 /// Convert section properties to page geometry.
@@ -17076,7 +18724,19 @@ fn layout_header_footer_variant_uncached(
         })
         .collect::<Vec<_>>();
     let groups = block::paragraph_border_groups(&ordinary);
+    let contextual = block::paragraph_contextual_spacing(&ordinary);
+    for (index, (suppress_before, suppress_after)) in contextual.into_iter().enumerate() {
+        if suppress_before {
+            blocks[index].space_before = 0.0;
+            blocks[index].spacing_context.before_autospacing = false;
+        }
+        if suppress_after {
+            blocks[index].space_after = 0.0;
+            blocks[index].spacing_context.after_autospacing = false;
+        }
+    }
     let mut after: f64 = 0.0;
+    let mut first_flow = true;
     for index in 0..blocks.len() {
         let flow = matches!(
             &directions[index].placement,
@@ -17085,10 +18745,15 @@ fn layout_header_footer_variant_uncached(
         if !flow {
             continue;
         }
-        let gap = if input.do_not_use_html_paragraph_auto_spacing {
-            after + blocks[index].space_before
+        let before = if first_flow && blocks[index].spacing_context.before_autospacing {
+            0.0
         } else {
-            after.max(blocks[index].space_before)
+            blocks[index].space_before
+        };
+        let gap = if input.do_not_use_html_paragraph_auto_spacing {
+            after + before
+        } else {
+            after.max(before)
         };
         directions[index].flow_gap = gap;
         if matches!(
@@ -17099,6 +18764,7 @@ fn layout_header_footer_variant_uncached(
             blocks[index].remove_group_border_edges(groups[index].0, groups[index].1);
         }
         after = blocks[index].space_after;
+        first_flow = false;
     }
     Ok(HeaderFooterVariantContent {
         blocks,
@@ -17113,12 +18779,29 @@ fn price_furniture_paragraphs(
     additive: bool,
 ) {
     let groups = block::paragraph_border_groups(&blocks.iter().map(Some).collect::<Vec<_>>());
+    let contextual =
+        block::paragraph_contextual_spacing(&blocks.iter().map(Some).collect::<Vec<_>>());
+    for (block, (suppress_before, suppress_after)) in blocks.iter_mut().zip(contextual) {
+        if suppress_before {
+            block.space_before = 0.0;
+            block.spacing_context.before_autospacing = false;
+        }
+        if suppress_after {
+            block.space_after = 0.0;
+            block.spacing_context.after_autospacing = false;
+        }
+    }
     let mut after: f64 = 0.0;
     for (index, block) in blocks.iter_mut().enumerate() {
-        let gap = if additive {
-            after + block.space_before
+        let before = if index == 0 && block.spacing_context.before_autospacing {
+            0.0
         } else {
-            after.max(block.space_before)
+            block.space_before
+        };
+        let gap = if additive {
+            after + before
+        } else {
+            after.max(before)
         };
         facts[index].flow_gap = gap;
         facts[index].border_gap = if groups[index].0 { gap } else { 0.0 };
@@ -18236,26 +19919,260 @@ fn push_emphasis_marked_text(
     Ok(true)
 }
 
-/// One measured annotation line, with its glyph runs laid out from x = 0 on
-/// a baseline at y = 0.
+enum AnnotationPiece {
+    Text(GlyphRun),
+    Group {
+        origin: Point,
+        width: f64,
+        baseline: f64,
+        group: GroupElement,
+    },
+}
+
+/// One measured annotation line, with its glyph runs and nested groups laid out
+/// from x = 0 on a baseline at y = 0.
 struct AnnotationLine {
     width: f64,
     ascent: f64,
     descent: f64,
-    /// The size the first painted run resolved to, which is what a ruby
-    /// annotation halves when `w:hps` is absent.
-    primary_font_size: f64,
-    runs: Vec<GlyphRun>,
+    pieces: Vec<AnnotationPiece>,
 }
 
-/// The paragraph context an annotation resolves its runs against.
+/// The paragraph and outer-run context an annotation resolves its runs against.
 struct AnnotationContext<'a> {
     styles: &'a CT_Styles,
-    input: &'a LayoutInput,
+    theme: Option<&'a Theme>,
     para_style_id: Option<&'a str>,
     table_run_properties: Option<&'a CT_RPr>,
+    outer_run_properties: &'a [&'a CT_RPr],
     /// The colour of text in the automatic colour, black or white.
     automatic_color: Color,
+}
+
+fn resolve_annotation_run_rpr(run: Option<&CT_R>, context: &AnnotationContext<'_>) -> CT_RPr {
+    let mut effective = style_resolver::resolve_run_properties(
+        context.para_style_id,
+        None,
+        context.styles,
+        context.table_run_properties,
+    );
+    for outer in context.outer_run_properties {
+        style_resolver::apply_run_properties(&mut effective, outer, context.styles);
+    }
+    if let Some(direct) = run.and_then(|r| r.properties.as_ref()) {
+        style_resolver::apply_run_properties(&mut effective, direct, context.styles);
+    }
+    effective
+}
+
+fn resolve_metrics_only_ascent_descent(
+    effective_rpr: &CT_RPr,
+    sample_text: &str,
+    font_size: f64,
+    theme: Option<&Theme>,
+    fm: &mut FontManager,
+) -> Result<(f64, f64)> {
+    let bold = effective_rpr.bold.unwrap_or(false);
+    let italic = effective_rpr.italic.unwrap_or(false);
+    let probe = if sample_text.is_empty() {
+        " "
+    } else {
+        sample_text
+    };
+    let family = resolve_font_family(
+        effective_rpr,
+        theme,
+        word_font_slot_for_text(probe, effective_rpr.font_hint.as_deref()),
+    );
+    let font_id = fm.resolve_font_for_text(family.as_deref(), bold, italic, probe)?;
+    let metrics = fm.metrics(font_id, font_size)?;
+    Ok((metrics.ascent.max(0.0), metrics.descent.max(0.0)))
+}
+
+fn select_primary_ruby_run_context(
+    runs: &[CT_R],
+    context: &AnnotationContext<'_>,
+) -> (CT_RPr, String) {
+    for run in runs {
+        let effective = resolve_annotation_run_rpr(Some(run), context);
+        if effective.vanish == Some(true) {
+            continue;
+        }
+        let text = run.text();
+        if !text.is_empty() {
+            return (effective, text);
+        }
+    }
+    let fallback = resolve_annotation_run_rpr(runs.first(), context);
+    (fallback, String::new())
+}
+
+fn quantize_positive_half_point(pt: f64, label: &str) -> Result<HalfPoint> {
+    if !pt.is_finite() || pt <= 0.0 {
+        return Err(LayoutError::Layout(format!(
+            "ruby {label} size {pt}pt is not a finite positive size"
+        )));
+    }
+    let truncated = (pt * 2.0).trunc();
+    if !truncated.is_finite() || truncated < 1.0 || truncated > u32::MAX as f64 {
+        return Err(LayoutError::Layout(format!(
+            "ruby {label} size {pt}pt truncates outside 1..={} half-points",
+            u32::MAX
+        )));
+    }
+    Ok(HalfPoint(truncated as u32))
+}
+
+fn quantize_generated_raise(pt: f64) -> Result<i64> {
+    if !pt.is_finite() || pt < 0.0 {
+        return Err(LayoutError::Layout(format!(
+            "generated ruby raise {pt}pt is not finite and nonnegative"
+        )));
+    }
+    let truncated = (pt * 2.0).trunc();
+    if !truncated.is_finite() || !(0.0..=32767.0).contains(&truncated) {
+        return Err(LayoutError::Layout(format!(
+            "generated ruby raise {pt}pt truncates outside 0..=32767 half-points"
+        )));
+    }
+    Ok(truncated as i64)
+}
+
+fn resolve_ruby_language(effective_rpr: &CT_RPr, sample_text: &str) -> Result<String> {
+    let slot = word_font_slot_for_text(sample_text, effective_rpr.font_hint.as_deref());
+    let selected = match slot {
+        WordFontSlot::EastAsia => effective_rpr
+            .language_east_asia
+            .as_deref()
+            .or(effective_rpr.language.as_deref()),
+        WordFontSlot::ComplexScript => effective_rpr
+            .language_bidi
+            .as_deref()
+            .or(effective_rpr.language.as_deref()),
+        WordFontSlot::Ascii | WordFontSlot::HighAnsi => effective_rpr.language.as_deref(),
+    };
+    match selected {
+        Some(lang) if !lang.is_empty() => {
+            let xml_safe = lang.chars().all(|c| {
+                matches!(
+                    c,
+                    '\u{9}'
+                        | '\u{A}'
+                        | '\u{D}'
+                        | '\u{20}'..='\u{D7FF}'
+                        | '\u{E000}'..='\u{FFFD}'
+                        | '\u{10000}'..='\u{10FFFF}'
+                )
+            });
+            if !xml_safe {
+                return Err(LayoutError::Layout(
+                    "resolved ruby language contains illegal XML 1.0 character".into(),
+                ));
+            }
+            if lang.chars().count() > 84 {
+                return Err(LayoutError::Layout(
+                    "resolved ruby language exceeds 84-character schema limit".into(),
+                ));
+            }
+            Ok(lang.to_owned())
+        }
+        _ => Ok("und".to_owned()),
+    }
+}
+
+/// Complete missing required `w:rubyPr` properties from the current style,
+/// theme, table, outer-run, and deterministic font context.
+///
+/// Explicit stored fields are preserved unchanged. Only missing required fields
+/// (`align`, `hpsBaseText`, `hps`, `hpsRaise`, `language`) are computed.
+#[doc(hidden)]
+pub fn complete_ruby_properties(
+    ruby: &CT_Ruby,
+    styles: &CT_Styles,
+    theme: Option<&Theme>,
+    paragraph_style_id: Option<&str>,
+    table_run_properties: Option<&CT_RPr>,
+    outer_run_properties: Option<&CT_RPr>,
+    fonts: &mut FontManager,
+) -> oxml_layout::Result<CT_RubyPr> {
+    let outer_slot = outer_run_properties.map(|props| [props]);
+    let outer_chain = outer_slot.as_ref().map_or(&[][..], |s| s.as_slice());
+    let context = AnnotationContext {
+        styles,
+        theme,
+        para_style_id: paragraph_style_id,
+        table_run_properties,
+        outer_run_properties: outer_chain,
+        automatic_color: Color::BLACK,
+    };
+    complete_ruby_properties_in_context(ruby, &context, fonts)
+}
+
+fn complete_ruby_properties_in_context(
+    ruby: &CT_Ruby,
+    context: &AnnotationContext<'_>,
+    fm: &mut FontManager,
+) -> Result<CT_RubyPr> {
+    let mut properties = ruby.properties().cloned().unwrap_or_default();
+    if properties.align.is_none() {
+        properties.align = Some(ST_RubyAlign::Center);
+    }
+
+    let (base_rpr, base_sample) = select_primary_ruby_run_context(ruby.base_runs(), context);
+
+    if properties.hps_base_text.is_none() {
+        let base_pt = base_rpr.sz.map(|hp| hp.to_pt()).unwrap_or(11.0);
+        properties.hps_base_text = Some(quantize_positive_half_point(base_pt, "base")?);
+    }
+
+    let completed_base_pt = properties
+        .hps_base_text
+        .expect("base size completed")
+        .to_pt();
+    if properties.hps.is_none() {
+        let phonetic_pt = completed_base_pt / 2.0;
+        properties.hps = Some(quantize_positive_half_point(phonetic_pt, "annotation")?);
+    }
+
+    if properties.hps_raise.is_none() {
+        let completed_hps_pt = properties.hps.expect("annotation size completed").to_pt();
+        let base_line =
+            measure_annotation_line(ruby.base_runs(), context, fm, Some(completed_base_pt))?;
+        let base_ascent = if base_line.pieces.is_empty() {
+            resolve_metrics_only_ascent_descent(
+                &base_rpr,
+                &base_sample,
+                completed_base_pt,
+                context.theme,
+                fm,
+            )?
+            .0
+        } else {
+            base_line.ascent
+        };
+        let phonetic_line =
+            measure_annotation_line(ruby.ruby_text(), context, fm, Some(completed_hps_pt))?;
+        let phonetic_descent = if phonetic_line.pieces.is_empty() {
+            let (rt_rpr, rt_sample) = select_primary_ruby_run_context(ruby.ruby_text(), context);
+            resolve_metrics_only_ascent_descent(
+                &rt_rpr,
+                &rt_sample,
+                completed_hps_pt,
+                context.theme,
+                fm,
+            )?
+            .1
+        } else {
+            phonetic_line.descent
+        };
+        properties.hps_raise = Some(quantize_generated_raise(base_ascent + phonetic_descent)?);
+    }
+
+    if properties.language.is_none() {
+        properties.language = Some(resolve_ruby_language(&base_rpr, &base_sample)?);
+    }
+
+    Ok(properties)
 }
 
 /// Shape a sequence of runs onto one baseline.
@@ -18272,77 +20189,154 @@ fn measure_annotation_line(
         width: 0.0,
         ascent: 0.0,
         descent: 0.0,
-        primary_font_size: size_override.unwrap_or(0.0),
-        runs: Vec::new(),
+        pieces: Vec::new(),
     };
     for run in runs {
-        let run_style_id = run.properties.as_ref().and_then(|p| p.style_id.as_deref());
-        let mut effective_rpr = style_resolver::resolve_run_properties(
-            context.para_style_id,
-            run_style_id,
-            context.styles,
-            context.table_run_properties,
-        );
-        if let Some(ref direct_rpr) = run.properties {
-            effective_rpr.merge_from(direct_rpr);
-        }
-        if effective_rpr.vanish == Some(true) {
+        let effective_rpr = resolve_annotation_run_rpr(Some(run), context);
+        let run_has_ruby = run
+            .content
+            .iter()
+            .any(|content| matches!(content, RunContent::Ruby(_)));
+        let run_vanished = effective_rpr.vanish == Some(true);
+        if run_vanished && !run_has_ruby {
             continue;
         }
-        let text = run.text();
-        if text.is_empty() {
-            continue;
-        }
-        let font_size =
-            size_override.unwrap_or_else(|| effective_rpr.sz.map(|hp| hp.to_pt()).unwrap_or(11.0));
-        let bold = effective_rpr.bold.unwrap_or(false);
-        let italic = effective_rpr.italic.unwrap_or(false);
-        let family = resolve_font_family(
-            &effective_rpr,
-            context.input.theme.as_ref(),
-            word_font_slot_for_text(&text, effective_rpr.font_hint.as_deref()),
-        );
-        let font_id = fm.resolve_font_for_text(family.as_deref(), bold, italic, &text)?;
-        let shaped = fm.shape_text_with_kerning(
-            font_id,
-            &text,
-            font_size,
-            style_resolver::word_kerning_enabled(&effective_rpr),
-        )?;
-        let metrics = fm.metrics(font_id, font_size)?;
-        fm.record_font_contribution(font_id, family.as_deref(), &text)?;
-        if line.runs.is_empty() {
-            line.primary_font_size = font_size;
-        }
-        line.ascent = line.ascent.max(metrics.ascent.max(0.0));
-        line.descent = line.descent.max(metrics.descent.max(0.0));
-        line.runs.push(GlyphRun {
-            origin: Point {
-                x: line.width,
-                y: 0.0,
-            },
-            font_id,
-            font_size,
-            glyph_ids: shaped.glyph_ids,
-            advances: shaped.advances,
-            text,
-            source: None,
-            color: resolve_run_color(
+        if !run_has_ruby {
+            let text = run.text();
+            if text.is_empty() {
+                continue;
+            }
+            push_annotation_text_piece(
+                &mut line,
+                text,
                 &effective_rpr,
-                context.input.theme.as_ref(),
-                context.automatic_color,
-            ),
-            bold,
-            italic,
-            field_kind: None,
-            field_source: None,
-            note: None,
-            note_reference_source: None,
-            tab_aligned: None,
-        });
-        line.width += shaped.width;
+                context,
+                fm,
+                size_override,
+            )?;
+            continue;
+        }
+        let mut pending_text = String::new();
+        for content in &run.content {
+            match content {
+                RunContent::Ruby(nested) => {
+                    if !pending_text.is_empty() {
+                        push_annotation_text_piece(
+                            &mut line,
+                            std::mem::take(&mut pending_text),
+                            &effective_rpr,
+                            context,
+                            fm,
+                            size_override,
+                        )?;
+                    }
+                    let mut nested_outer = context.outer_run_properties.to_vec();
+                    if let Some(direct) = run.properties.as_ref() {
+                        nested_outer.push(direct);
+                    }
+                    let nested_ctx = AnnotationContext {
+                        styles: context.styles,
+                        theme: context.theme,
+                        para_style_id: context.para_style_id,
+                        table_run_properties: context.table_run_properties,
+                        outer_run_properties: &nested_outer,
+                        automatic_color: context.automatic_color,
+                    };
+                    if let Some(InlineItem::Group {
+                        width,
+                        height,
+                        baseline,
+                        group,
+                    }) = ruby_inline_item(nested, &nested_ctx, fm)?
+                    {
+                        let base = baseline.unwrap_or(height);
+                        let descent = (height - base).max(0.0);
+                        line.ascent = line.ascent.max(base.max(0.0));
+                        line.descent = line.descent.max(descent);
+                        line.pieces.push(AnnotationPiece::Group {
+                            origin: Point {
+                                x: line.width,
+                                y: 0.0,
+                            },
+                            width,
+                            baseline: base,
+                            group,
+                        });
+                        line.width += width;
+                    }
+                }
+                _ if !run_vanished => {
+                    let mut single = CT_R::new("");
+                    single.content = vec![content.clone()];
+                    pending_text.push_str(&single.text());
+                }
+                _ => {}
+            }
+        }
+        if !pending_text.is_empty() {
+            push_annotation_text_piece(
+                &mut line,
+                pending_text,
+                &effective_rpr,
+                context,
+                fm,
+                size_override,
+            )?;
+        }
     }
     Ok(line)
+}
+
+fn push_annotation_text_piece(
+    line: &mut AnnotationLine,
+    text: String,
+    effective_rpr: &CT_RPr,
+    context: &AnnotationContext<'_>,
+    fm: &mut FontManager,
+    size_override: Option<f64>,
+) -> Result<()> {
+    let font_size =
+        size_override.unwrap_or_else(|| effective_rpr.sz.map(|hp| hp.to_pt()).unwrap_or(11.0));
+    let bold = effective_rpr.bold.unwrap_or(false);
+    let italic = effective_rpr.italic.unwrap_or(false);
+    let family = resolve_font_family(
+        effective_rpr,
+        context.theme,
+        word_font_slot_for_text(&text, effective_rpr.font_hint.as_deref()),
+    );
+    let font_id = fm.resolve_font_for_text(family.as_deref(), bold, italic, &text)?;
+    let shaped = fm.shape_text_with_kerning(
+        font_id,
+        &text,
+        font_size,
+        style_resolver::word_kerning_enabled(effective_rpr),
+    )?;
+    let metrics = fm.metrics(font_id, font_size)?;
+    fm.record_font_contribution(font_id, family.as_deref(), &text)?;
+    line.ascent = line.ascent.max(metrics.ascent.max(0.0));
+    line.descent = line.descent.max(metrics.descent.max(0.0));
+    line.pieces.push(AnnotationPiece::Text(GlyphRun {
+        origin: Point {
+            x: line.width,
+            y: 0.0,
+        },
+        font_id,
+        font_size,
+        glyph_ids: shaped.glyph_ids,
+        advances: shaped.advances,
+        text,
+        source: None,
+        color: resolve_run_color(effective_rpr, context.theme, context.automatic_color),
+        bold,
+        italic,
+        field_kind: None,
+        field_source: None,
+        note: None,
+        note_reference_source: None,
+        tab_aligned: None,
+    }));
+    line.width += shaped.width;
+    Ok(())
 }
 
 /// Distribute a phonetic line over the base width per `w:rubyAlign`.
@@ -18356,9 +20350,12 @@ fn distribute_ruby_line(line: &mut AnnotationLine, align: Option<&ST_RubyAlign>,
         return;
     }
     let glyphs = line
-        .runs
+        .pieces
         .iter()
-        .map(|run| run.advances.len())
+        .map(|piece| match piece {
+            AnnotationPiece::Text(run) => run.advances.len(),
+            AnnotationPiece::Group { .. } => 1,
+        })
         .sum::<usize>();
     let (start, gap) = match align.unwrap_or(&ST_RubyAlign::Center) {
         ST_RubyAlign::Left => (0.0, 0.0),
@@ -18374,14 +20371,26 @@ fn distribute_ruby_line(line: &mut AnnotationLine, align: Option<&ST_RubyAlign>,
     };
     let mut x = start;
     let mut remaining = glyphs;
-    for run in &mut line.runs {
-        run.origin.x = x;
-        for advance in &mut run.advances {
-            remaining -= 1;
-            if remaining > 0 {
-                *advance += gap;
+    for piece in &mut line.pieces {
+        match piece {
+            AnnotationPiece::Text(run) => {
+                run.origin.x = x;
+                for advance in &mut run.advances {
+                    remaining -= 1;
+                    if remaining > 0 {
+                        *advance += gap;
+                    }
+                    x += *advance;
+                }
             }
-            x += *advance;
+            AnnotationPiece::Group { origin, width, .. } => {
+                origin.x = x;
+                remaining -= 1;
+                x += *width;
+                if remaining > 0 {
+                    x += gap;
+                }
+            }
         }
     }
     line.width = width;
@@ -18389,59 +20398,104 @@ fn distribute_ruby_line(line: &mut AnnotationLine, align: Option<&ST_RubyAlign>,
 
 /// Project one ruby annotation into an inline item.
 ///
-/// The base line and the phonetic line are measured independently, the
-/// phonetic line is placed above the base at `w:hpsRaise` in the `w:hps`
-/// size, and the annotation's ascent carries both, which is what makes a
-/// ruby-bearing line taller for the paginator.
+/// Missing required geometry properties are completed from the current style
+/// and font context so fresh layout matches saved/reopened deterministic
+/// layout. Signed `w:hpsRaise` values place the phonetic line above or below
+/// the base baseline and expand top/bottom extents accordingly.
 fn ruby_inline_item(
     ruby: &CT_Ruby,
-    base_runs: &[CT_R],
     context: &AnnotationContext<'_>,
     fm: &mut FontManager,
 ) -> Result<Option<InlineItem>> {
-    let properties = ruby.properties.as_ref();
-    let base_override = properties
-        .and_then(|properties| properties.hps_base_text)
-        .map(|size| size.to_pt());
-    let mut base = measure_annotation_line(base_runs, context, fm, base_override)?;
-    if base.runs.is_empty() {
+    let completed;
+    let properties = match ruby.properties() {
+        Some(props)
+            if props.align.is_some()
+                && props.hps.is_some()
+                && props.hps_raise.is_some()
+                && props.hps_base_text.is_some() =>
+        {
+            props
+        }
+        _ => {
+            completed = complete_ruby_properties_in_context(ruby, context, fm)?;
+            &completed
+        }
+    };
+    let base_override = properties.hps_base_text.map(|size| size.to_pt());
+    let mut base = measure_annotation_line(ruby.base_runs(), context, fm, base_override)?;
+    if base.pieces.is_empty() {
         return Ok(None);
     }
-    let phonetic_size = properties
-        .and_then(|properties| properties.hps)
-        .map(|size| size.to_pt())
-        .unwrap_or(base.primary_font_size / 2.0);
-    let mut phonetic = measure_annotation_line(&ruby.ruby_text, context, fm, Some(phonetic_size))?;
+    let phonetic_size = properties.hps.map(|size| size.to_pt());
+    let mut phonetic = measure_annotation_line(ruby.ruby_text(), context, fm, phonetic_size)?;
 
     let width = base.width.max(phonetic.width);
     let raise = properties
-        .and_then(|properties| properties.hps_raise)
-        .map(|size| size.to_pt())
+        .hps_raise
+        .map(|hp| hp as f64 / 2.0)
         .unwrap_or(base.ascent + phonetic.descent);
-    let group_ascent = base.ascent.max(raise + phonetic.ascent);
-    let group_descent = base.descent;
+    let top = base.ascent.max(raise + phonetic.ascent).max(0.0);
+    let bottom = base.descent.max(phonetic.descent - raise).max(0.0);
+    let height = top + bottom;
 
     distribute_ruby_line(&mut base, Some(&ST_RubyAlign::Center), width);
-    distribute_ruby_line(
-        &mut phonetic,
-        properties.and_then(|properties| properties.align.as_ref()),
-        width,
-    );
+    distribute_ruby_line(&mut phonetic, properties.align.as_ref(), width);
 
     let mut children = Vec::new();
-    for mut run in base.runs {
-        run.origin.y = group_ascent;
-        children.push(PositionedElement::Text(run));
+    for piece in base.pieces {
+        match piece {
+            AnnotationPiece::Text(mut run) => {
+                run.origin.y = top;
+                children.push(PositionedElement::Text(run));
+            }
+            AnnotationPiece::Group {
+                origin,
+                baseline,
+                mut group,
+                ..
+            } => {
+                group.transform = Transform {
+                    a: 1.0,
+                    b: 0.0,
+                    c: 0.0,
+                    d: 1.0,
+                    e: origin.x,
+                    f: top - baseline,
+                };
+                children.push(PositionedElement::Group(group));
+            }
+        }
     }
-    for mut run in phonetic.runs {
-        run.origin.y = group_ascent - raise;
-        children.push(PositionedElement::Text(run));
+    for piece in phonetic.pieces {
+        match piece {
+            AnnotationPiece::Text(mut run) => {
+                run.origin.y = top - raise;
+                children.push(PositionedElement::Text(run));
+            }
+            AnnotationPiece::Group {
+                origin,
+                baseline,
+                mut group,
+                ..
+            } => {
+                group.transform = Transform {
+                    a: 1.0,
+                    b: 0.0,
+                    c: 0.0,
+                    d: 1.0,
+                    e: origin.x,
+                    f: (top - raise) - baseline,
+                };
+                children.push(PositionedElement::Group(group));
+            }
+        }
     }
 
     Ok(Some(InlineItem::Group {
         width,
-        height: group_ascent + group_descent,
-        baseline: Some(group_ascent),
+        height,
+        baseline: Some(top),
         group: GroupElement {
             transform: Transform::IDENTITY,
             clip: None,
@@ -19009,6 +21063,768 @@ fn highlight_to_color(h: ST_HighlightColor) -> Option<Color> {
             a: 1.0,
         }),
     }
+}
+
+fn collect_paragraph_comment_anchors(
+    para: &CT_P,
+    lines: &[oxml_layout::LayoutLine],
+    indent_left: f64,
+    indent_right: f64,
+    jc: Option<oxml_layout::Align>,
+    available_width: f64,
+) -> Vec<block::CommentAnchor> {
+    let has_run_ref = para.runs.iter().any(|run| {
+        run.content
+            .iter()
+            .any(|c| matches!(c, RunContent::CommentReference { .. }))
+    }) || !para.revisions.is_empty()
+        || !para.content_controls.is_empty();
+    if para.comment_ranges.is_empty() && !has_run_ref {
+        return Vec::new();
+    }
+
+    // Build visible character offsets at each top-level run boundary in tracked view.
+    let mut run_char_offsets = Vec::with_capacity(para.runs.len() + 1);
+    let mut char_pos = 0usize;
+    let mut range_starts: HashMap<i32, usize> = HashMap::new();
+    let mut range_ends: HashMap<i32, usize> = HashMap::new();
+    let mut ref_offsets: HashMap<i32, usize> = HashMap::new();
+    let mut ordered_ids: Vec<i32> = Vec::new();
+    let mut record_id = |id: i32| {
+        if !ordered_ids.contains(&id) {
+            ordered_ids.push(id);
+        }
+    };
+
+    let run_visible_chars = |run: &CT_R| -> usize {
+        run.content
+            .iter()
+            .map(|content| match content {
+                RunContent::Text(t) | RunContent::DeletedText(t) => t.text.chars().count(),
+                RunContent::Tab => 1,
+                _ => 0,
+            })
+            .sum()
+    };
+
+    for run in &para.runs {
+        run_char_offsets.push(char_pos);
+        for content in &run.content {
+            if let RunContent::CommentReference { id, .. } = content {
+                record_id(*id);
+                ref_offsets.entry(*id).or_insert(char_pos);
+            }
+        }
+        char_pos += run_visible_chars(run);
+    }
+    run_char_offsets.push(char_pos);
+
+    // Also inspect projected runs inside revisions and content controls for CommentReference.
+    let projected = project_paragraph_runs(para, RevisionView::Tracked);
+    let mut proj_pos = 0usize;
+    for pr in &projected {
+        for content in &pr.run.content {
+            if let RunContent::CommentReference { id, .. } = content {
+                record_id(*id);
+                ref_offsets.entry(*id).or_insert(proj_pos);
+            }
+        }
+        proj_pos += run_visible_chars(pr.run);
+    }
+
+    for marker in &para.comment_ranges {
+        match marker {
+            rdocx_oxml::text::CommentRangeMarker::Start { id, run_index, .. } => {
+                record_id(*id);
+                let offset = run_char_offsets
+                    .get(*run_index)
+                    .copied()
+                    .unwrap_or(char_pos);
+                range_starts.entry(*id).or_insert(offset);
+            }
+            rdocx_oxml::text::CommentRangeMarker::End { id, run_index, .. } => {
+                record_id(*id);
+                let offset = run_char_offsets
+                    .get(*run_index)
+                    .copied()
+                    .unwrap_or(char_pos);
+                range_ends.insert(*id, offset);
+            }
+        }
+    }
+
+    if ordered_ids.is_empty() {
+        return Vec::new();
+    }
+
+    // Map a character offset into (line_index, x_pt relative to paragraph origin).
+    let total_chars = char_pos.max(proj_pos);
+    let locate_char = |target_char: usize| -> (usize, f64) {
+        if lines.is_empty() {
+            return (0, indent_left);
+        }
+        let mut seen = 0usize;
+        for (line_idx, line) in lines.iter().enumerate() {
+            let line_base_x = {
+                let effective_w = (available_width - line.indent_left - indent_right).max(0.0);
+                let slack = (effective_w - line.width).max(0.0);
+                let align_offset = match jc {
+                    Some(oxml_layout::Align::Center) => slack / 2.0,
+                    Some(oxml_layout::Align::End) => slack,
+                    _ => 0.0,
+                };
+                line.indent_left + align_offset
+            };
+            let mut x = line_base_x;
+            for item in &line.items {
+                let (item_chars, item_w) = match item {
+                    oxml_layout::LineItem::Text(seg) => {
+                        let w: f64 = seg.advances.iter().sum();
+                        (seg.text.chars().count(), w)
+                    }
+                    oxml_layout::LineItem::MultilingualText(seg) => {
+                        (seg.text().chars().count(), seg.width())
+                    }
+                    oxml_layout::LineItem::Tab { width, .. } => (1, *width),
+                    oxml_layout::LineItem::Image { width, .. }
+                    | oxml_layout::LineItem::Group { width, .. } => (0, *width),
+                    oxml_layout::LineItem::Marker(_) => (0, 0.0),
+                    oxml_layout::LineItem::Figure { item, .. } => match item.as_ref() {
+                        oxml_layout::LineItem::Image { width, .. }
+                        | oxml_layout::LineItem::Group { width, .. } => (0, *width),
+                        _ => (0, 0.0),
+                    },
+                    _ => (0, 0.0),
+                };
+                if target_char <= seen + item_chars {
+                    let frac = if item_chars > 0 {
+                        (target_char.saturating_sub(seen)) as f64 / item_chars as f64
+                    } else {
+                        0.0
+                    };
+                    return (line_idx, x + item_w * frac);
+                }
+                seen += item_chars;
+                x += item_w;
+            }
+        }
+        let last_idx = lines.len().saturating_sub(1);
+        let last = &lines[last_idx];
+        (last_idx, last.indent_left + last.width)
+    };
+
+    let mut anchors = Vec::with_capacity(ordered_ids.len());
+    for id in ordered_ids {
+        let start_c = range_starts
+            .get(&id)
+            .copied()
+            .or_else(|| ref_offsets.get(&id).copied())
+            .unwrap_or(0);
+        let end_c = range_ends
+            .get(&id)
+            .copied()
+            .or_else(|| {
+                if range_starts.contains_key(&id) {
+                    Some(total_chars)
+                } else {
+                    ref_offsets.get(&id).copied()
+                }
+            })
+            .unwrap_or(start_c);
+        let (line_index, start_x) = locate_char(start_c);
+        let (end_line, raw_end_x) = locate_char(end_c.max(start_c));
+        let end_x = if end_line == line_index {
+            raw_end_x.max(start_x)
+        } else if let Some(line) = lines.get(line_index) {
+            (line.indent_left + line.width).max(start_x)
+        } else {
+            start_x
+        };
+        anchors.push(block::CommentAnchor {
+            id,
+            line_index,
+            start_x,
+            end_x,
+        });
+    }
+    anchors
+}
+
+/// Word 16.115 right-hand comment markup geometry and stacked balloons.
+///
+/// Mirrors Word's PDF export: when tracked view has active referenced comments,
+/// every page's content is scaled uniformly to reserve a 257.2 pt unscaled right
+/// markup area starting 9 pt past the right text margin, centered vertically,
+/// with a `#F2F2F2` markup band, author-tinted bordered cards, dashed connectors
+/// and thin anchor brackets.
+fn apply_word_comment_margin_and_balloons(
+    pages: &mut [Arc<PageFrame>],
+    sections: &[paginator::SharedSection],
+    page_sections: &[crate::WordPageSection],
+    placed_anchors: &[paginator::PlacedCommentAnchor],
+    comments: &rdocx_oxml::comments::CT_Comments,
+    comments_extended: Option<&rdocx_oxml::comments_extended::CT_CommentsEx>,
+    fm: &mut FontManager,
+) -> Result<()> {
+    // Word author palette: (accent border/connector, light card fill, anchor highlight).
+    const PALETTE: &[(&str, &str, &str)] = &[
+        ("5C2E91", "EADFF4", "F3ECFA"), // Purple
+        ("498205", "ECFDDA", "F2FDE6"), // Green
+        ("D13438", "FDF2F2", "FDE8E8"), // Crimson
+        ("0078D4", "E6F2FB", "EBF5FC"), // Blue
+        ("038387", "E6F4F4", "EBF7F7"), // Teal
+        ("CC3595", "FDF0F8", "FCE8F4"), // Magenta
+    ];
+    const MARKUP_BAND_START_PAST_TEXT_PT: f64 = 9.0;
+    const MARKUP_BAND_UNSCALED_WIDTH_PT: f64 = 257.2;
+    const MARKUP_ORIGIN_X_PT: f64 = 1.0;
+    const MARKUP_RIGHT_PAD_PT: f64 = 9.0;
+
+    let comment_by_id: HashMap<i32, &rdocx_oxml::comments::CT_Comment> =
+        comments.comments.iter().map(|c| (c.id, c)).collect();
+
+    // Filter to anchors referencing actual comments in word/comments.xml.
+    let valid_anchors: Vec<&paginator::PlacedCommentAnchor> = placed_anchors
+        .iter()
+        .filter(|a| a.page_index < pages.len() && comment_by_id.contains_key(&a.id))
+        .collect();
+    if valid_anchors.is_empty() {
+        return Ok(());
+    }
+
+    // Build thread parent/resolved maps from commentsExtended.xml.
+    let mut para_to_comment_id: HashMap<String, i32> = HashMap::new();
+    let mut comment_para_key: HashMap<i32, String> = HashMap::new();
+    for c in &comments.comments {
+        if let Some(pid) = c
+            .paragraph_ids
+            .iter()
+            .rev()
+            .chain(c.paragraph_ids.iter())
+            .flatten()
+            .find(|s| !s.is_empty())
+        {
+            let key = pid.to_ascii_uppercase();
+            para_to_comment_id.insert(key.clone(), c.id);
+            comment_para_key.insert(c.id, key);
+        }
+    }
+    let mut parent_comment_by_id: HashMap<i32, i32> = HashMap::new();
+    let mut resolved_ids: std::collections::HashSet<i32> = std::collections::HashSet::new();
+    let mut replies_by_parent: HashMap<i32, Vec<i32>> = HashMap::new();
+    if let Some(ext) = comments_extended {
+        for entry in &ext.comments {
+            let key = entry.para_id.to_ascii_uppercase();
+            if let Some(&cid) = para_to_comment_id.get(&key) {
+                if entry.done == Some(true) {
+                    resolved_ids.insert(cid);
+                }
+                if let Some(parent_para) = entry.para_id_parent.as_deref()
+                    && let Some(&parent_cid) =
+                        para_to_comment_id.get(&parent_para.to_ascii_uppercase())
+                    && parent_cid != cid
+                {
+                    parent_comment_by_id.insert(cid, parent_cid);
+                    replies_by_parent.entry(parent_cid).or_default().push(cid);
+                }
+            }
+        }
+    }
+
+    // Deduplicate primary anchor per comment_id (earliest page, then top-most y).
+    let mut primary_anchor: HashMap<i32, paginator::PlacedCommentAnchor> = HashMap::new();
+    for &anchor in &valid_anchors {
+        primary_anchor
+            .entry(anchor.id)
+            .and_modify(|existing| {
+                if (anchor.page_index, anchor.y0.to_bits())
+                    < (existing.page_index, existing.y0.to_bits())
+                {
+                    *existing = *anchor;
+                }
+            })
+            .or_insert(*anchor);
+    }
+
+    // Build ordered list of (comment_id, anchor) per page, grouping replies under their parent.
+    let mut top_level_ids: Vec<i32> = primary_anchor
+        .keys()
+        .copied()
+        .filter(|id| !parent_comment_by_id.contains_key(id))
+        .collect();
+    top_level_ids.sort_by(|a, b| {
+        let aa = primary_anchor[a];
+        let bb = primary_anchor[b];
+        aa.page_index
+            .cmp(&bb.page_index)
+            .then_with(|| aa.y0.total_cmp(&bb.y0))
+            .then_with(|| aa.x0.total_cmp(&bb.x0))
+            .then_with(|| a.cmp(b))
+    });
+
+    // Assign author palette index and thread label (`Initials1`, `Initials1R2`, etc.).
+    let mut author_palette: HashMap<String, usize> = HashMap::new();
+    let mut label_by_id: HashMap<i32, String> = HashMap::new();
+    let mut page_cards: Vec<Vec<(i32, paginator::PlacedCommentAnchor)>> =
+        vec![Vec::new(); pages.len()];
+    let mut seen_placed: std::collections::HashSet<i32> = std::collections::HashSet::new();
+
+    let comment_initials = |c: &rdocx_oxml::comments::CT_Comment| -> String {
+        if let Some(init) = c
+            .initials
+            .as_deref()
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+        {
+            return init.to_owned();
+        }
+        if let Some(author) = c.author.as_deref().map(str::trim).filter(|s| !s.is_empty()) {
+            let derived: String = author
+                .split_whitespace()
+                .filter_map(|w| w.chars().next())
+                .map(|ch| ch.to_ascii_uppercase())
+                .take(4)
+                .collect();
+            if !derived.is_empty() {
+                return derived;
+            }
+        }
+        "C".to_owned()
+    };
+
+    for (top_idx, &top_id) in top_level_ids.iter().enumerate() {
+        let top_num = top_idx + 1;
+        let anchor = primary_anchor[&top_id];
+        if let Some(c) = comment_by_id.get(&top_id) {
+            let author_key = c.author.clone().unwrap_or_default();
+            let next_idx = author_palette.len();
+            author_palette.entry(author_key).or_insert(next_idx);
+            let initials = comment_initials(c);
+            label_by_id.insert(top_id, format!("Commented [{initials}{top_num}]: "));
+            page_cards[anchor.page_index].push((top_id, anchor));
+            seen_placed.insert(top_id);
+
+            if let Some(reply_ids) = replies_by_parent.get(&top_id) {
+                for (r_idx, &reply_id) in reply_ids.iter().enumerate() {
+                    if let Some(rc) = comment_by_id.get(&reply_id) {
+                        let r_author = rc.author.clone().unwrap_or_default();
+                        let r_next = author_palette.len();
+                        author_palette.entry(r_author).or_insert(r_next);
+                        let r_initials = comment_initials(rc);
+                        label_by_id.insert(
+                            reply_id,
+                            format!("Commented [{r_initials}{top_num}R{}]: ", r_idx + 2),
+                        );
+                        let reply_anchor = primary_anchor.get(&reply_id).copied().unwrap_or(anchor);
+                        page_cards[anchor.page_index].push((reply_id, reply_anchor));
+                        seen_placed.insert(reply_id);
+                    }
+                }
+            }
+        }
+    }
+    // Include any orphan reply whose parent wasn't placed.
+    for (&cid, &anchor) in &primary_anchor {
+        if !seen_placed.contains(&cid)
+            && let Some(c) = comment_by_id.get(&cid)
+        {
+            let author_key = c.author.clone().unwrap_or_default();
+            let next_idx = author_palette.len();
+            author_palette.entry(author_key).or_insert(next_idx);
+            let initials = comment_initials(c);
+            let num = label_by_id.len() + 1;
+            label_by_id.insert(cid, format!("Commented [{initials}{num}]: "));
+            page_cards[anchor.page_index].push((cid, anchor));
+        }
+    }
+
+    let regular_font = fm.resolve_font(Some("Carlito"), false, false)?;
+    let bold_font = fm.resolve_font(Some("Carlito"), true, false)?;
+
+    let extract_comment_text = |c: &rdocx_oxml::comments::CT_Comment| -> String {
+        let mut parts = Vec::new();
+        for p in &c.paragraphs {
+            let mut text = String::new();
+            for run in &p.runs {
+                for content in &run.content {
+                    if let RunContent::Text(t) | RunContent::DeletedText(t) = content {
+                        text.push_str(&t.text);
+                    }
+                }
+            }
+            let trimmed = text.trim();
+            if !trimmed.is_empty() {
+                parts.push(trimmed.to_owned());
+            }
+        }
+        parts.join(" ")
+    };
+
+    for (page_idx, page_arc) in pages.iter_mut().enumerate() {
+        let page = Arc::make_mut(page_arc);
+        let section_idx = page_sections.get(page_idx).map_or(0, |ps| ps.section_index);
+        let margin_right = sections
+            .get(section_idx)
+            .map_or(72.0, |s| s.geometry.margin_right);
+        let unscaled_band_x =
+            (page.width - margin_right).max(page.width * 0.5) + MARKUP_BAND_START_PAST_TEXT_PT;
+        let total_unscaled_w = unscaled_band_x + MARKUP_BAND_UNSCALED_WIDTH_PT;
+        let scale = ((page.width - MARKUP_ORIGIN_X_PT - MARKUP_RIGHT_PAD_PT) / total_unscaled_w)
+            .clamp(0.5, 1.0);
+        let origin_x = MARKUP_ORIGIN_X_PT;
+        let origin_y = (page.height - page.height * scale) / 2.0;
+        let band_x0 = origin_x + unscaled_band_x * scale;
+        let band_x1 = (page.width - MARKUP_RIGHT_PAD_PT).max(band_x0 + 40.0);
+        let band_y0 = origin_y;
+        let band_y1 = origin_y + page.height * scale;
+
+        let original_elements = std::mem::take(&mut page.elements);
+        // Right-hand Word `#F2F2F2` markup band painted behind scaled body content
+        // so wide tables or right-aligned runs stay visible on top of the margin band.
+        page.elements.push(PositionedElement::FilledRect {
+            rect: Rect {
+                x: band_x0,
+                y: band_y0,
+                width: (band_x1 - band_x0).max(0.0),
+                height: (band_y1 - band_y0).max(0.0),
+            },
+            color: Color::from_hex("F2F2F2"),
+        });
+        page.elements.push(PositionedElement::Group(GroupElement {
+            transform: Transform {
+                a: scale,
+                b: 0.0,
+                c: 0.0,
+                d: scale,
+                e: origin_x,
+                f: origin_y,
+            },
+            clip: None,
+            opacity: 1.0,
+            effects: Vec::new(),
+            children: original_elements,
+        }));
+
+        let cards_on_page = &page_cards[page_idx];
+        if cards_on_page.is_empty() {
+            continue;
+        }
+
+        let font_size = (9.0 * scale).clamp(5.5, 8.0);
+        let line_h = font_size * 1.24;
+        let ascent = font_size * 0.82;
+        let card_x0 = band_x0 + 16.6 * (scale / 0.7467).clamp(0.85, 1.15);
+        let card_x1 = (band_x1 - 3.4).max(card_x0 + 36.0);
+        let card_w = card_x1 - card_x0;
+        let pad_x = 3.4;
+        let pad_y = 2.0;
+        let inner_w = (card_w - 2.0 * pad_x).max(20.0);
+
+        struct CardSegment {
+            font_id: FontId,
+            bold: bool,
+            x_off: f64,
+            text: String,
+            shaped: oxml_layout::ShapedText,
+        }
+
+        // Pre-measure every card on this page into wrapped lines of styled segments.
+        struct MeasuredCard {
+            accent: Color,
+            fill: Color,
+            text_color: Color,
+            sx0: f64,
+            sy0: f64,
+            sx1: f64,
+            sy1: f64,
+            desired_y: f64,
+            card_y: f64,
+            card_h: f64,
+            lines: Vec<Vec<CardSegment>>,
+        }
+
+        let mut measured: Vec<MeasuredCard> = Vec::with_capacity(cards_on_page.len());
+        for &(cid, anchor) in cards_on_page {
+            let Some(comment) = comment_by_id.get(&cid) else {
+                continue;
+            };
+            let is_resolved = resolved_ids.contains(&cid)
+                || parent_comment_by_id
+                    .get(&cid)
+                    .is_some_and(|pid| resolved_ids.contains(pid));
+            let pal_idx = author_palette
+                .get(comment.author.as_deref().unwrap_or(""))
+                .copied()
+                .unwrap_or(0)
+                % PALETTE.len();
+            let (accent_hex, fill_hex, _) = PALETTE[pal_idx];
+            let accent = if is_resolved {
+                Color::from_hex("C8C8C8")
+            } else {
+                Color::from_hex(accent_hex)
+            };
+            let fill = if is_resolved {
+                Color::from_hex("F7F7F7")
+            } else {
+                Color::from_hex(fill_hex)
+            };
+            let text_color = if is_resolved {
+                Color::from_hex("BFBFBF")
+            } else {
+                Color::BLACK
+            };
+
+            let prefix = label_by_id
+                .get(&cid)
+                .cloned()
+                .unwrap_or_else(|| "Commented: ".to_owned());
+            let body = extract_comment_text(comment);
+
+            let prefix_shaped = fm.shape_text(bold_font, &prefix, font_size)?;
+            let prefix_w = prefix_shaped.width;
+            let mut wrapped_lines: Vec<Vec<CardSegment>> = Vec::new();
+            let mut first_line = vec![CardSegment {
+                font_id: bold_font,
+                bold: true,
+                x_off: 0.0,
+                text: prefix,
+                shaped: prefix_shaped,
+            }];
+            let mut cur_x = prefix_w;
+            let mut cur_text = String::new();
+            let mut cur_start_x = cur_x;
+
+            let flush_regular = |wrapped: &mut Vec<Vec<CardSegment>>,
+                                 first: &mut Option<Vec<CardSegment>>,
+                                 buf: &mut String,
+                                 start_x: f64,
+                                 fm: &mut FontManager|
+             -> Result<()> {
+                let mut line = first.take().unwrap_or_default();
+                if !buf.is_empty() {
+                    let s = fm.shape_text(regular_font, buf, font_size)?;
+                    line.push(CardSegment {
+                        font_id: regular_font,
+                        bold: false,
+                        x_off: start_x,
+                        text: std::mem::take(buf),
+                        shaped: s,
+                    });
+                }
+                if !line.is_empty() {
+                    wrapped.push(line);
+                }
+                Ok(())
+            };
+
+            let mut pending_first = Some(std::mem::take(&mut first_line));
+            let space_w = fm.shape_text(regular_font, " ", font_size)?.width;
+            for word in body.split_whitespace() {
+                let word_w = fm.shape_text(regular_font, word, font_size)?.width;
+                let sep = if cur_text.is_empty() { 0.0 } else { space_w };
+                if cur_x + sep + word_w <= inner_w || (cur_text.is_empty() && cur_x <= 0.1) {
+                    if !cur_text.is_empty() {
+                        cur_text.push(' ');
+                    }
+                    cur_text.push_str(word);
+                    cur_x += sep + word_w;
+                } else {
+                    flush_regular(
+                        &mut wrapped_lines,
+                        &mut pending_first,
+                        &mut cur_text,
+                        cur_start_x,
+                        fm,
+                    )?;
+                    cur_text.push_str(word);
+                    cur_start_x = 0.0;
+                    cur_x = word_w;
+                }
+            }
+            flush_regular(
+                &mut wrapped_lines,
+                &mut pending_first,
+                &mut cur_text,
+                cur_start_x,
+                fm,
+            )?;
+            if wrapped_lines.is_empty() {
+                let fallback = fm.shape_text(bold_font, "Comment", font_size)?;
+                wrapped_lines.push(vec![CardSegment {
+                    font_id: bold_font,
+                    bold: true,
+                    x_off: 0.0,
+                    text: "Comment".to_owned(),
+                    shaped: fallback,
+                }]);
+            }
+
+            let x_max = (band_x0 - 2.0).max(origin_x);
+            let y_min = band_y0 + 2.0;
+            let y0_max = (band_y1 - 8.0).max(y_min);
+            let y1_max = (band_y1 - 2.0).max(y_min);
+            let raw_sx0 = origin_x + anchor.x0 * scale;
+            let raw_sx1 = origin_x + anchor.x1 * scale;
+            let raw_sy0 = origin_y + anchor.y0 * scale;
+            let raw_sy1 = origin_y + anchor.y1 * scale;
+            let sx0 = if raw_sx0.is_finite() {
+                raw_sx0.clamp(origin_x, x_max)
+            } else {
+                origin_x
+            };
+            let sx1 = if raw_sx1.is_finite() {
+                raw_sx1.clamp(sx0, x_max)
+            } else {
+                sx0
+            };
+            let sy0 = if raw_sy0.is_finite() {
+                raw_sy0.clamp(y_min, y0_max)
+            } else {
+                y_min
+            };
+            let sy1_min = (sy0 + 4.0).min(y1_max);
+            let sy1 = if raw_sy1.is_finite() {
+                raw_sy1.clamp(sy1_min, y1_max)
+            } else {
+                sy1_min
+            };
+            let card_h = (2.0 * pad_y + wrapped_lines.len() as f64 * line_h).max(line_h + 3.0);
+            let desired_min = band_y0 + 3.0;
+            let desired_max = (band_y1 - card_h - 3.0).max(desired_min);
+            let desired_y = (sy0 - 1.5).clamp(desired_min, desired_max);
+            measured.push(MeasuredCard {
+                accent,
+                fill,
+                text_color,
+                sx0,
+                sy0,
+                sx1,
+                sy1,
+                desired_y,
+                card_y: desired_y,
+                card_h,
+                lines: wrapped_lines,
+            });
+        }
+
+        // Stack cards vertically without overlap, pushing up if the bottom overflows band_y1.
+        const CARD_GAP: f64 = 0.8;
+        let mut cursor_y = band_y0 + 3.0;
+        for card in &mut measured {
+            card.card_y = card.desired_y.max(cursor_y);
+            cursor_y = card.card_y + card.card_h + CARD_GAP;
+        }
+        if let Some(last) = measured.last()
+            && last.card_y + last.card_h > band_y1 - 3.0
+        {
+            let mut next_bottom = band_y1 - 3.0;
+            for card in measured.iter_mut().rev() {
+                let max_y = (next_bottom - card.card_h).max(band_y0 + 3.0);
+                if card.card_y > max_y {
+                    card.card_y = max_y;
+                }
+                next_bottom = (card.card_y - CARD_GAP).max(band_y0 + 3.0);
+            }
+        }
+
+        // Emit anchor brackets, dashed connectors, card fills/borders and wrapped text.
+        let elbow_x = (band_x0 - 3.5).max(origin_x + 4.0);
+        for card in measured {
+            // Anchor vertical brackets on body text.
+            for bx in [card.sx0, card.sx1] {
+                page.elements.push(PositionedElement::Line {
+                    start: Point { x: bx, y: card.sy0 },
+                    end: Point { x: bx, y: card.sy1 },
+                    width: 0.18,
+                    color: card.accent,
+                    dash_pattern: None,
+                });
+            }
+            // Dashed connector from anchor bottom-right to card left midpoint.
+            let card_mid_y = card.card_y + card.card_h * 0.5;
+            let dash = Some((0.54, 0.54));
+            page.elements.push(PositionedElement::Line {
+                start: Point {
+                    x: card.sx1,
+                    y: card.sy1,
+                },
+                end: Point {
+                    x: elbow_x,
+                    y: card.sy1,
+                },
+                width: 0.18,
+                color: card.accent,
+                dash_pattern: dash,
+            });
+            page.elements.push(PositionedElement::Line {
+                start: Point {
+                    x: elbow_x,
+                    y: card.sy1,
+                },
+                end: Point {
+                    x: card_x0,
+                    y: card_mid_y,
+                },
+                width: 0.18,
+                color: card.accent,
+                dash_pattern: dash,
+            });
+            // Card background fill + 0.36 pt author-accent border.
+            let rect = Rect {
+                x: card_x0,
+                y: card.card_y,
+                width: card_w,
+                height: card.card_h,
+            };
+            page.elements.push(PositionedElement::FilledRect {
+                rect,
+                color: card.fill,
+            });
+            let (x0, y0, x1, y1) = (rect.x, rect.y, rect.x + rect.width, rect.y + rect.height);
+            for (start, end) in [
+                (Point { x: x0, y: y0 }, Point { x: x1, y: y0 }),
+                (Point { x: x1, y: y0 }, Point { x: x1, y: y1 }),
+                (Point { x: x1, y: y1 }, Point { x: x0, y: y1 }),
+                (Point { x: x0, y: y1 }, Point { x: x0, y: y0 }),
+            ] {
+                page.elements.push(PositionedElement::Line {
+                    start,
+                    end,
+                    width: 0.36,
+                    color: card.accent,
+                    dash_pattern: None,
+                });
+            }
+            // Card text lines.
+            for (li, segs) in card.lines.into_iter().enumerate() {
+                let baseline_y = card.card_y + pad_y + li as f64 * line_h + ascent;
+                for seg in segs {
+                    page.elements.push(PositionedElement::Text(GlyphRun {
+                        origin: Point {
+                            x: card_x0 + pad_x + seg.x_off,
+                            y: baseline_y,
+                        },
+                        font_id: seg.font_id,
+                        font_size,
+                        glyph_ids: seg.shaped.glyph_ids,
+                        advances: seg.shaped.advances,
+                        text: seg.text,
+                        source: None,
+                        color: card.text_color,
+                        bold: seg.bold,
+                        italic: false,
+                        field_kind: None,
+                        field_source: None,
+                        note: None,
+                        note_reference_source: None,
+                        tab_aligned: None,
+                    }));
+                }
+            }
+        }
+    }
+
+    Ok(())
 }
 
 #[cfg(test)]
@@ -22285,11 +25101,10 @@ mod tests {
                         width,
                         dash_pattern,
                         ..
-                    } if (*width - 1.5).abs() < f64::EPSILON
+                    } if (*width - 0.72).abs() < 1e-6
                         && dash_pattern.is_none()
                         && start.x == end.x
-                        && (start.x < geometry.margin_left
-                            || start.x > geometry.page_width - geometry.margin_right) =>
+                        && start.x < geometry.margin_left =>
                     {
                         Some((*start, *end))
                     }
@@ -22300,11 +25115,7 @@ mod tests {
             let (start, end) = bars[0];
             assert!(start.x.is_finite() && start.y.is_finite() && end.y.is_finite());
             assert!(end.y > start.y);
-            if page.page_number.is_multiple_of(2) {
-                assert!(start.x < geometry.margin_left);
-            } else {
-                assert!(start.x > geometry.page_width - geometry.margin_right);
-            }
+            assert!(start.x < geometry.margin_left);
         }
     }
 
@@ -22314,10 +25125,9 @@ mod tests {
             .into_iter()
             .filter(|element| {
                 matches!(element, PositionedElement::Line { start, end, width, .. }
-                    if (*width - 1.5).abs() < f64::EPSILON
+                    if (*width - 0.72).abs() < 1e-6
                         && start.x == end.x
-                        && (start.x < geometry.margin_left
-                            || start.x > geometry.page_width - geometry.margin_right))
+                        && start.x < geometry.margin_left)
             })
             .count()
     }
@@ -28780,7 +31590,7 @@ mod tests {
                     };
                     let bars = compatibility_page_elements(page).into_iter().filter(|element| matches!(element,
                         PositionedElement::Line { start, end, width, color, .. }
-                            if start.x==end.x && start.y>=separator_y && end.y>start.y && (*width-1.5).abs()<1e-9 && *color==expected
+                            if start.x==end.x && start.y>=separator_y && end.y>start.y && (*width-0.72).abs()<1e-6 && *color==expected
                     )).count();
                     assert!(
                         bars > 0,
@@ -32318,12 +35128,19 @@ mod tests {
     #[test]
     fn fx195_cache_trace_final_symbol_marker_field_and_ruby_requests() {
         let mut input = make_input_with_text("");
-        input.document = CT_Document::from_xml(br#"<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body><w:p><w:pPr><w:numPr><w:ilvl w:val="0"/><w:numId w:val="1"/></w:numPr></w:pPr><w:r><w:rPr><w:rFonts w:ascii="Body Requested" w:hAnsi="Body Requested"/></w:rPr><w:t>item</w:t></w:r><w:r><w:sym w:font="Symbol Requested" w:char="0041"/></w:r><w:fldSimple w:instr="FOO"><w:r><w:rPr><w:rFonts w:ascii="Field Requested" w:hAnsi="Field Requested"/></w:rPr><w:t>field</w:t></w:r></w:fldSimple><w:ruby><w:rubyPr/><w:rt><w:r><w:rPr><w:rFonts w:ascii="Ruby Requested" w:hAnsi="Ruby Requested"/></w:rPr><w:t>ruby</w:t></w:r></w:rt><w:rubyBase><w:r><w:rPr><w:rFonts w:ascii="Base Requested" w:hAnsi="Base Requested"/></w:rPr><w:t>base</w:t></w:r></w:rubyBase></w:ruby></w:p></w:body></w:document>"#).unwrap();
+        input.document = CT_Document::from_xml(br#"<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body><w:p><w:pPr><w:numPr><w:ilvl w:val="0"/><w:numId w:val="1"/></w:numPr></w:pPr><w:r><w:rPr><w:rFonts w:ascii="Body Requested" w:hAnsi="Body Requested"/></w:rPr><w:t>item</w:t></w:r><w:r><w:sym w:font="Symbol Requested" w:char="0041"/></w:r><w:fldSimple w:instr="FOO"><w:r><w:rPr><w:rFonts w:ascii="Field Requested" w:hAnsi="Field Requested"/></w:rPr><w:t>field</w:t></w:r></w:fldSimple><w:r><w:ruby><w:rubyPr/><w:rt><w:r><w:rPr><w:rFonts w:ascii="Ruby Requested" w:hAnsi="Ruby Requested"/></w:rPr><w:t>ruby</w:t></w:r></w:rt><w:rubyBase><w:r><w:rPr><w:rFonts w:ascii="Base Requested" w:hAnsi="Base Requested"/></w:rPr><w:t>base</w:t></w:r></w:rubyBase></w:ruby></w:r></w:p></w:body></w:document>"#).unwrap();
         input.numbering = Some(rdocx_oxml::numbering::CT_Numbering::from_xml(br#"<w:numbering xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:abstractNum w:abstractNumId="1"><w:lvl w:ilvl="0"><w:start w:val="1"/><w:numFmt w:val="decimal"/><w:lvlText w:val="%1."/><w:rPr><w:rFonts w:ascii="Marker Requested" w:hAnsi="Marker Requested"/></w:rPr></w:lvl></w:abstractNum><w:num w:numId="1"><w:abstractNumId w:val="1"/></w:num></w:numbering>"#).unwrap());
         let BodyContent::Paragraph(paragraph) = input.document.body.content[0].as_ref() else {
             unreachable!()
         };
-        assert_eq!(paragraph.rubies.len(), 1, "genuine typed ruby owner");
+        assert!(
+            paragraph
+                .runs
+                .iter()
+                .flat_map(|run| &run.content)
+                .any(|content| matches!(content, RunContent::Ruby(_))),
+            "genuine typed ruby owner"
+        );
         assert!(
             paragraph
                 .runs
@@ -41739,6 +44556,763 @@ mod tests {
         assert_eq!(input.document.to_xml().unwrap(), bytes);
         eprintln!(
             "F395_JOINED_DRAWING actualA/B/C/textboxorigins/receiverNavigation/fragments/wrap/warmFresh/noMutation qualified"
+        );
+    }
+
+    #[test]
+    fn fx413c_clean_word_layout_regressions() {
+        use rdocx_oxml::document::{BodyContent, CT_Document};
+        use rdocx_oxml::properties::{CT_PPr, CT_RPr};
+        use rdocx_oxml::text::{CT_P, CT_R};
+        use rdocx_oxml::units::{HalfPoint, Twips};
+
+        let make_input = |document: CT_Document| -> LayoutInput {
+            let mut input = make_input_with_text("");
+            input.document = document;
+            input
+        };
+        let find_y = |elements: &[PositionedElement], needle: &str| -> f64 {
+            let mut found = None;
+            oxml_layout::walk(elements, &mut |el, tf| match el {
+                PositionedElement::Text(t) if t.text.contains(needle) => {
+                    found.get_or_insert(tf.apply(t.origin).y);
+                }
+                PositionedElement::MultilingualText(t) if t.logical_text.contains(needle) => {
+                    found.get_or_insert(tf.apply(t.origin).y);
+                }
+                _ => {}
+            });
+            found.unwrap_or_else(|| panic!("missing text {needle:?}"))
+        };
+
+        // 1. Page 1 preserves explicit space_before, while HTML beforeAutospacing is suppressed at page top.
+        let mut doc = CT_Document::new();
+        let mut p1 = CT_P::new();
+        p1.properties = Some(CT_PPr {
+            space_before: Some(Twips(480)), // 24pt
+            ..CT_PPr::default()
+        });
+        p1.runs.push(CT_R::new("ExplicitBefore"));
+        doc.body
+            .content
+            .push(std::sync::Arc::new(BodyContent::Paragraph(Box::new(p1))));
+        let input = make_input(doc);
+        let layout = crate::layout_document_deterministic(&input).unwrap();
+        let explicit_y = find_y(&layout.pages[0].elements, "ExplicitBefore");
+        assert!(
+            explicit_y > 96.0,
+            "Page 1 explicit space_before must apply: y={explicit_y}"
+        );
+
+        let mut auto_doc = CT_Document::new();
+        let mut p_auto = CT_P::new();
+        p_auto.properties = Some(CT_PPr {
+            before_autospacing: Some(true),
+            after_autospacing: Some(true),
+            ..CT_PPr::default()
+        });
+        p_auto.runs.push(CT_R::new("AutoTop"));
+        let mut p_next = CT_P::new();
+        p_next.properties = Some(CT_PPr {
+            before_autospacing: Some(true),
+            ..CT_PPr::default()
+        });
+        p_next.runs.push(CT_R::new("AutoSecond"));
+        auto_doc
+            .body
+            .content
+            .push(std::sync::Arc::new(BodyContent::Paragraph(Box::new(
+                p_auto,
+            ))));
+        auto_doc
+            .body
+            .content
+            .push(std::sync::Arc::new(BodyContent::Paragraph(Box::new(
+                p_next,
+            ))));
+        let auto_layout = crate::layout_document_deterministic(&make_input(auto_doc)).unwrap();
+        let y0 = find_y(&auto_layout.pages[0].elements, "AutoTop");
+        let y1 = find_y(&auto_layout.pages[0].elements, "AutoSecond");
+        assert!(
+            y0 < 90.0,
+            "beforeAutospacing suppressed at page top: y0={y0}"
+        );
+        assert!(
+            y1 - y0 > 24.0,
+            "HTML autospacing applies between paragraphs: dy={}",
+            y1 - y0
+        );
+
+        // 2. Pure superscript paragraphs retain unscaled paragraph-mark line height.
+        let mut sup_doc = CT_Document::new();
+        for text in ["SupOne", "SupTwo"] {
+            let mut p = CT_P::new();
+            p.properties = Some(CT_PPr {
+                rpr: Some(CT_RPr {
+                    sz: Some(HalfPoint(24)), // 12pt mark
+                    ..CT_RPr::default()
+                }),
+                ..CT_PPr::default()
+            });
+            let mut r = CT_R::new(text);
+            r.properties = Some(CT_RPr {
+                sz: Some(HalfPoint(24)),
+                vert_align: Some("superscript".to_owned()),
+                ..CT_RPr::default()
+            });
+            p.runs.push(r);
+            sup_doc
+                .body
+                .content
+                .push(std::sync::Arc::new(BodyContent::Paragraph(Box::new(p))));
+        }
+        let sup_layout = crate::layout_document_deterministic(&make_input(sup_doc)).unwrap();
+        let sy0 = find_y(&sup_layout.pages[0].elements, "SupOne");
+        let sy1 = find_y(&sup_layout.pages[0].elements, "SupTwo");
+        assert!(
+            sy1 - sy0 > 13.5,
+            "pure superscript lines must keep unscaled 12pt mark advance: dy={}",
+            sy1 - sy0
+        );
+
+        // 3. Inline wps:wsp textbox with stroke renders its text and 4 border lines.
+        let inline_txbx = CT_P::from_xml_fragment(
+            br#"<w:p xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:wps="http://schemas.microsoft.com/office/word/2010/wordprocessingShape"><w:r><w:drawing><wp:inline><wp:extent cx="1828800" cy="914400"/><wp:docPr id="1" name="Box 1"/><a:graphic><a:graphicData uri="http://schemas.microsoft.com/office/word/2010/wordprocessingShape"><wps:wsp><wps:spPr><a:prstGeom prst="rect"><a:avLst/></a:prstGeom><a:ln w="12700"><a:solidFill><a:srgbClr val="112233"/></a:solidFill></a:ln></wps:spPr><wps:txbx><w:txbxContent><w:p><w:r><w:t>InlineBoxText</w:t></w:r></w:p></w:txbxContent></wps:txbx></wps:wsp></a:graphicData></a:graphic></wp:inline></w:drawing></w:r></w:p>"#,
+        )
+        .unwrap();
+        let mut box_doc = CT_Document::new();
+        box_doc
+            .body
+            .content
+            .push(std::sync::Arc::new(BodyContent::Paragraph(Box::new(
+                inline_txbx,
+            ))));
+        let box_layout = crate::layout_document_deterministic(&make_input(box_doc)).unwrap();
+        let mut saw_text = false;
+        let mut line_count = 0usize;
+        oxml_layout::walk(&box_layout.pages[0].elements, &mut |el, _| match el {
+            PositionedElement::Text(t) if t.text.contains("InlineBoxText") => saw_text = true,
+            PositionedElement::MultilingualText(t) if t.logical_text.contains("InlineBoxText") => {
+                saw_text = true
+            }
+            PositionedElement::Line { .. } => line_count += 1,
+            _ => {}
+        });
+        assert!(saw_text, "inline wps:wsp textbox text must render");
+        assert!(
+            line_count >= 4,
+            "inline textbox stroke must emit 4 lines, got {line_count}"
+        );
+
+        // 4. Inline wps:wsp textbox containing a PAGE field renders cleanly without field paint-ownership failure.
+        let inline_field_txbx = CT_P::from_xml_fragment(
+            br#"<w:p xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:wps="http://schemas.microsoft.com/office/word/2010/wordprocessingShape"><w:r><w:drawing><wp:inline><wp:extent cx="914400" cy="457200"/><wp:docPr id="2" name="PageBox"/><a:graphic><a:graphicData uri="http://schemas.microsoft.com/office/word/2010/wordprocessingShape"><wps:wsp><wps:spPr><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></wps:spPr><wps:txbx><w:txbxContent><w:p><w:r><w:fldChar w:fldCharType="begin"/></w:r><w:r><w:instrText xml:space="preserve"> PAGE </w:instrText></w:r><w:r><w:fldChar w:fldCharType="separate"/></w:r><w:r><w:t>1</w:t></w:r><w:r><w:fldChar w:fldCharType="end"/></w:r></w:p></w:txbxContent></wps:txbx></wps:wsp></a:graphicData></a:graphic></wp:inline></w:drawing></w:r></w:p>"#,
+        )
+        .unwrap();
+        let mut field_box_doc = CT_Document::new();
+        field_box_doc
+            .body
+            .content
+            .push(std::sync::Arc::new(BodyContent::Paragraph(Box::new(
+                inline_field_txbx,
+            ))));
+        let field_box_layout =
+            crate::layout_document_deterministic(&make_input(field_box_doc)).unwrap();
+        assert_eq!(field_box_layout.pages.len(), 1);
+
+        // 5. Deeply nested inline wps:wsp textboxes terminate cleanly under the depth bound.
+        let mut nested_xml = String::from("<w:p><w:r><w:t>Leaf</w:t></w:r></w:p>");
+        for depth in 0..8 {
+            nested_xml = format!(
+                r#"<w:p xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:wps="http://schemas.microsoft.com/office/word/2010/wordprocessingShape"><w:r><w:drawing><wp:inline><wp:extent cx="914400" cy="457200"/><wp:docPr id="{depth}" name="Nest{depth}"/><a:graphic><a:graphicData uri="http://schemas.microsoft.com/office/word/2010/wordprocessingShape"><wps:wsp><wps:spPr><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></wps:spPr><wps:txbx><w:txbxContent>{nested_xml}</w:txbxContent></wps:txbx></wps:wsp></a:graphicData></a:graphic></wp:inline></w:drawing></w:r></w:p>"#
+            );
+        }
+        let nested_p = CT_P::from_xml_fragment(nested_xml.as_bytes()).unwrap();
+        let mut nested_doc = CT_Document::new();
+        nested_doc
+            .body
+            .content
+            .push(std::sync::Arc::new(BodyContent::Paragraph(Box::new(
+                nested_p,
+            ))));
+        let nested_layout = crate::layout_document_deterministic(&make_input(nested_doc)).unwrap();
+        assert_eq!(nested_layout.pages.len(), 1);
+    }
+
+    #[test]
+    fn fx358_ruby_property_completion_signed_geometry_and_fingerprint() {
+        use rdocx_oxml::document::{BodyContent, CT_Document};
+        use rdocx_oxml::properties::CT_RPr;
+        use rdocx_oxml::ruby::{CT_Ruby, CT_RubyPr, ST_RubyAlign};
+        use rdocx_oxml::styles::CT_Styles;
+        use rdocx_oxml::text::{CT_P, CT_R, RunContent};
+        use rdocx_oxml::units::HalfPoint;
+
+        let make_input = |document: CT_Document| -> LayoutInput {
+            let mut input = make_input_with_text("");
+            input.document = document;
+            input
+        };
+
+        let styles = CT_Styles::default();
+        let mut fonts = FontManager::new_deterministic().expect("bundled fonts load");
+
+        // 1. Exact HalfPoint truncation at 11pt, 13.5pt (27 -> half 6.75pt -> 13 = 6.5pt, NOT 7pt), and 24pt.
+        for (base_hp, expected_base_hp, expected_rt_hp) in
+            [(22, 22, 11), (27, 27, 13), (48, 48, 24)]
+        {
+            let mut base_run = CT_R::new("漢字");
+            base_run.properties = Some(CT_RPr {
+                sz: Some(HalfPoint(base_hp)),
+                font_east_asia: Some("Noto Sans JP".to_owned()),
+                language_east_asia: Some("ja-JP".to_owned()),
+                ..Default::default()
+            });
+            let mut rt_run = CT_R::new("かんじ");
+            rt_run.properties = Some(CT_RPr {
+                font_east_asia: Some("Noto Sans JP".to_owned()),
+                language_east_asia: Some("ja-JP".to_owned()),
+                ..Default::default()
+            });
+            let ruby = CT_Ruby::from_parts(None, vec![rt_run], vec![base_run]);
+            let completed =
+                complete_ruby_properties(&ruby, &styles, None, None, None, None, &mut fonts)
+                    .expect("ruby properties complete");
+            assert_eq!(completed.align, Some(ST_RubyAlign::Center));
+            assert_eq!(completed.hps_base_text, Some(HalfPoint(expected_base_hp)));
+            assert_eq!(completed.hps, Some(HalfPoint(expected_rt_hp)));
+            assert_eq!(completed.language.as_deref(), Some("ja-JP"));
+            assert!(
+                completed
+                    .hps_raise
+                    .is_some_and(|raise| (0..=32767).contains(&raise))
+            );
+        }
+
+        // 2. Explicit empty language on base shadows outer language and yields "und".
+        let outer = CT_RPr {
+            language: Some("en-US".to_owned()),
+            sz: Some(HalfPoint(24)),
+            ..Default::default()
+        };
+        let mut base_empty_lang = CT_R::new("word");
+        base_empty_lang.properties = Some(CT_RPr {
+            language: Some(String::new()),
+            ..Default::default()
+        });
+        let ruby_empty = CT_Ruby::from_parts(None, vec![CT_R::new("ann")], vec![base_empty_lang]);
+        let completed_empty = complete_ruby_properties(
+            &ruby_empty,
+            &styles,
+            None,
+            None,
+            None,
+            Some(&outer),
+            &mut fonts,
+        )
+        .expect("empty language shadows to und");
+        assert_eq!(completed_empty.language.as_deref(), Some("und"));
+        assert_eq!(
+            completed_empty.hps_base_text,
+            Some(HalfPoint(24)),
+            "outer run size inherits into base"
+        );
+
+        // 3. Signed negative hps_raise places annotation below base and expands line height.
+        let make_para = |raise_hp: i64| {
+            let mut base_run = CT_R::new("漢字");
+            base_run.properties = Some(CT_RPr {
+                font_east_asia: Some("Noto Sans JP".to_owned()),
+                language_east_asia: Some("ja-JP".to_owned()),
+                ..Default::default()
+            });
+            let mut rt_run = CT_R::new("かんじ");
+            rt_run.properties = Some(CT_RPr {
+                font_east_asia: Some("Noto Sans JP".to_owned()),
+                language_east_asia: Some("ja-JP".to_owned()),
+                ..Default::default()
+            });
+            let ruby = CT_Ruby::from_parts(
+                Some(CT_RubyPr {
+                    align: Some(ST_RubyAlign::Center),
+                    hps: Some(HalfPoint(12)),
+                    hps_raise: Some(raise_hp),
+                    hps_base_text: Some(HalfPoint(22)),
+                    language: Some("ja-JP".to_owned()),
+                    dirty: None,
+                    raw_xml: Vec::new(),
+                }),
+                vec![rt_run],
+                vec![base_run],
+            );
+            let mut run = CT_R::new("");
+            run.content = vec![RunContent::Ruby(ruby)];
+            let mut p = CT_P::new();
+            p.runs.push(run);
+            p
+        };
+        let pos_para = make_para(24);
+        let neg_para = make_para(-30);
+        let mut doc_pos = CT_Document::new();
+        doc_pos
+            .body
+            .content
+            .push(std::sync::Arc::new(BodyContent::Paragraph(Box::new(
+                pos_para.clone(),
+            ))));
+        let mut doc_neg = CT_Document::new();
+        doc_neg
+            .body
+            .content
+            .push(std::sync::Arc::new(BodyContent::Paragraph(Box::new(
+                neg_para.clone(),
+            ))));
+
+        let pos_layout = crate::layout_document_deterministic(&make_input(doc_pos)).unwrap();
+        let neg_layout = crate::layout_document_deterministic(&make_input(doc_neg)).unwrap();
+
+        let text_ys = |layout: &oxml_layout::LayoutResult| {
+            let mut base_y = None;
+            let mut rt_y = None;
+            oxml_layout::walk(&layout.pages[0].elements, &mut |el, t| {
+                let (txt, y) = match el {
+                    PositionedElement::Text(r) => (r.text.as_str(), t.apply(r.origin).y),
+                    PositionedElement::MultilingualText(r) => {
+                        (r.logical_text.as_str(), t.apply(r.origin).y)
+                    }
+                    _ => return,
+                };
+                if txt == "漢字" {
+                    base_y = Some(y);
+                } else if txt == "かんじ" {
+                    rt_y = Some(y);
+                }
+            });
+            (base_y.expect("base painted"), rt_y.expect("rt painted"))
+        };
+        let (pos_base_y, pos_rt_y) = text_ys(&pos_layout);
+        let (neg_base_y, neg_rt_y) = text_ys(&neg_layout);
+        assert!(
+            pos_rt_y < pos_base_y,
+            "positive raise places annotation above base ({pos_rt_y} < {pos_base_y})"
+        );
+        assert!(
+            neg_rt_y > neg_base_y,
+            "negative raise places annotation below base ({neg_rt_y} > {neg_base_y})"
+        );
+
+        // 4. Paragraph fingerprint changes on property, base, or annotation edit.
+        let fp_pos = paragraph_fingerprint(&pos_para);
+        let fp_neg = paragraph_fingerprint(&neg_para);
+        assert_ne!(fp_pos, fp_neg, "property edit must invalidate fingerprint");
+
+        let mut edited_rt = pos_para.clone();
+        if let RunContent::Ruby(ruby) = &mut edited_rt.runs[0].content[0] {
+            ruby.ruby_text_mut()[0] = CT_R::new("よみ");
+        }
+        assert_ne!(
+            fp_pos,
+            paragraph_fingerprint(&edited_rt),
+            "annotation edit must invalidate fingerprint"
+        );
+
+        let mut edited_base = pos_para.clone();
+        if let RunContent::Ruby(ruby) = &mut edited_base.runs[0].content[0] {
+            ruby.base_runs_mut()[0] = CT_R::new("東京");
+        }
+        assert_ne!(
+            fp_pos,
+            paragraph_fingerprint(&edited_base),
+            "base edit must invalidate fingerprint"
+        );
+    }
+
+    #[test]
+    fn fx420_prefix_pagination_prepares_only_needed_blocks_and_matches_full_layout() {
+        let mut doc = CT_Document::new();
+        for idx in 0..60 {
+            let mut p = CT_P::new();
+            if idx > 0 {
+                p.properties = Some(rdocx_oxml::properties::CT_PPr {
+                    page_break_before: Some(true),
+                    ..Default::default()
+                });
+            }
+            p.runs.push(CT_R::new(&format!(
+                "FX420 body page {} paragraph text.",
+                idx + 1
+            )));
+            doc.body
+                .content
+                .push(std::sync::Arc::new(BodyContent::Paragraph(Box::new(p))));
+        }
+        let input = LayoutInput {
+            sequence_snapshot: None,
+            document: doc,
+            automatic_hyphenation: false,
+            default_tab_stop: None,
+            clamp_tabs_past_margin: false,
+            legacy_table_positioning: false,
+            modern_footnote_layout: false,
+            footnote_layout_like_word8: false,
+            mirror_margins: false,
+            gutter_at_top: false,
+            do_not_use_html_paragraph_auto_spacing: false,
+            math_properties: None,
+            note_defaults: [None, None],
+            revision_view: RevisionView::Accepted,
+            revision_style: RevisionStyle::Plain,
+            styles: CT_Styles::default(),
+            numbering: None,
+            story_part_names: HashMap::new(),
+            story_bodies: HashMap::new(),
+            headers: HashMap::new(),
+            footers: HashMap::new(),
+            images: HashMap::new(),
+            charts: HashMap::new(),
+            chart_theme: oxml_drawing::theme::CT_OfficeStyleSheet::office_default(),
+            chart_color_map: oxml_drawing::color::ColorMap::default(),
+            core_properties: None,
+            hyperlink_urls: HashMap::new(),
+            footnotes: None,
+            endnotes: None,
+            theme: None,
+            fonts: Vec::new(),
+            embedded_fonts: Vec::new(),
+        };
+
+        assert!(prefix_pagination_eligible(&input));
+
+        let mut full_engine = Engine::new_deterministic().unwrap();
+        let full = full_engine.layout(&input).unwrap();
+        let full_prepared = full_engine.last_prepared_blocks;
+        assert_eq!(full.pages.len(), 60);
+        assert_eq!(full_prepared, 60);
+        assert!(!full_engine.last_layout_truncated());
+
+        let mut prefix1_engine = Engine::new_deterministic().unwrap();
+        let prefix1 = prefix1_engine.layout_up_to(&input, Some(1)).unwrap();
+        assert_eq!(prefix1.pages.len(), 1);
+        assert!(prefix1_engine.last_layout_truncated());
+        assert!(
+            prefix1_engine.last_prepared_blocks <= 4,
+            "page-1 early stop must prepare only a tiny prefix of blocks, got {}",
+            prefix1_engine.last_prepared_blocks
+        );
+        assert_eq!(
+            format!("{:?}", prefix1.pages[0]),
+            format!("{:?}", full.pages[0])
+        );
+
+        let mut prefix3_engine = Engine::new_deterministic().unwrap();
+        let prefix3 = prefix3_engine.layout_up_to(&input, Some(3)).unwrap();
+        assert_eq!(prefix3.pages.len(), 3);
+        assert!(prefix3_engine.last_layout_truncated());
+        assert!(
+            prefix3_engine.last_prepared_blocks <= 6,
+            "page-3 early stop must prepare only a tiny prefix of blocks, got {}",
+            prefix3_engine.last_prepared_blocks
+        );
+        for i in 0..3 {
+            assert_eq!(
+                format!("{:?}", prefix3.pages[i]),
+                format!("{:?}", full.pages[i])
+            );
+        }
+
+        // Requesting beyond document length finishes normally without truncation.
+        let mut beyond_engine = Engine::new_deterministic().unwrap();
+        let beyond = beyond_engine.layout_up_to(&input, Some(200)).unwrap();
+        assert_eq!(beyond.pages.len(), 60);
+        assert!(!beyond_engine.last_layout_truncated());
+    }
+
+    #[test]
+    fn fx420_prefix_pagination_eligibility_and_fallback_rules() {
+        let make_input = |footer_field: Option<&str>,
+                          body_field: Option<&str>,
+                          with_endnote: bool| {
+            let mut doc = CT_Document::new();
+            for idx in 0..5 {
+                let mut p = CT_P::new();
+                if idx > 0 {
+                    p.properties = Some(rdocx_oxml::properties::CT_PPr {
+                        page_break_before: Some(true),
+                        ..Default::default()
+                    });
+                }
+                p.runs.push(CT_R::new(&format!("Page {} body", idx + 1)));
+                if idx == 0
+                    && let Some(instr) = body_field
+                {
+                    p.runs.push(CT_R {
+                        properties: None,
+                        content: vec![RunContent::Field(rdocx_oxml::text::Field::new(instr, "0"))],
+                        extra_xml: Vec::new(),
+                        extra_xml_positions: Vec::new(),
+                        alt_drawings: Vec::new(),
+                    });
+                }
+                doc.body
+                    .content
+                    .push(std::sync::Arc::new(BodyContent::Paragraph(Box::new(p))));
+            }
+            let mut sect_pr = CT_SectPr::default_letter();
+            let mut footers = HashMap::new();
+            if let Some(instr) = footer_field {
+                sect_pr
+                    .footer_refs
+                    .push(rdocx_oxml::header_footer::HdrFtrRef {
+                        hdr_ftr_type: rdocx_oxml::header_footer::HdrFtrType::Default,
+                        rel_id: "rIdFtr1".to_owned(),
+                    });
+                let mut fp = CT_P::new();
+                fp.runs.push(CT_R {
+                    properties: None,
+                    content: vec![RunContent::Field(rdocx_oxml::text::Field::new(instr, "0"))],
+                    extra_xml: Vec::new(),
+                    extra_xml_positions: Vec::new(),
+                    alt_drawings: Vec::new(),
+                });
+                let mut ftr = rdocx_oxml::header_footer::CT_HdrFtr::new();
+                ftr.paragraphs.push(fp);
+                footers.insert("rIdFtr1".to_owned(), ftr);
+            }
+            doc.body.sect_pr = Some(sect_pr);
+            let endnotes = with_endnote.then(|| rdocx_oxml::footnotes::CT_Footnotes {
+                footnotes: vec![rdocx_oxml::footnotes::CT_Footnote {
+                    id: 1,
+                    note_type: rdocx_oxml::footnotes::NoteType::Normal,
+                    paragraphs: vec![CT_P {
+                        runs: vec![CT_R::new("Endnote text")],
+                        ..CT_P::new()
+                    }],
+                }],
+            });
+            LayoutInput {
+                sequence_snapshot: None,
+                document: doc,
+                automatic_hyphenation: false,
+                default_tab_stop: None,
+                clamp_tabs_past_margin: false,
+                legacy_table_positioning: false,
+                modern_footnote_layout: false,
+                footnote_layout_like_word8: false,
+                mirror_margins: false,
+                gutter_at_top: false,
+                do_not_use_html_paragraph_auto_spacing: false,
+                math_properties: None,
+                note_defaults: [None, None],
+                revision_view: RevisionView::Accepted,
+                revision_style: RevisionStyle::Plain,
+                styles: CT_Styles::default(),
+                numbering: None,
+                story_part_names: HashMap::new(),
+                story_bodies: HashMap::new(),
+                headers: HashMap::new(),
+                footers,
+                images: HashMap::new(),
+                charts: HashMap::new(),
+                chart_theme: oxml_drawing::theme::CT_OfficeStyleSheet::office_default(),
+                chart_color_map: oxml_drawing::color::ColorMap::default(),
+                core_properties: None,
+                hyperlink_urls: HashMap::new(),
+                footnotes: None,
+                endnotes,
+                theme: None,
+                fonts: Vec::new(),
+                embedded_fonts: Vec::new(),
+            }
+        };
+
+        // Plain PAGE / SECTION fields stay eligible for early stop (C3).
+        let page_only = make_input(Some("PAGE"), Some("SECTION"), false);
+        assert!(prefix_pagination_eligible(&page_only));
+        let mut engine = Engine::new_deterministic().unwrap();
+        let page1 = engine.layout_up_to(&page_only, Some(1)).unwrap();
+        assert_eq!(page1.pages.len(), 1);
+        assert!(engine.last_layout_truncated());
+
+        // Forward-dependent fields and endnotes trigger automatic fallback.
+        for (label, input) in [
+            ("NUMPAGES", make_input(Some("NUMPAGES"), None, false)),
+            (
+                "SECTIONPAGES",
+                make_input(Some("SECTIONPAGES"), None, false),
+            ),
+            ("PAGEREF", make_input(None, Some("PAGEREF bm1"), false)),
+            ("TOC", make_input(None, Some("TOC \\o \"1-3\""), false)),
+            (
+                "STYLEREF",
+                make_input(Some("STYLEREF Heading1"), None, false),
+            ),
+            ("REF \\p", make_input(None, Some("REF bm1 \\p"), false)),
+            ("endnote", make_input(None, None, true)),
+        ] {
+            assert!(
+                !prefix_pagination_eligible(&input),
+                "{label} must disable bounded prefix early-stop"
+            );
+        }
+
+        // NUMPAGES fallback produces all 5 pages and renders "5" on page 1.
+        let numpages_input = make_input(Some("NUMPAGES"), None, false);
+        let mut fallback_engine = Engine::new_deterministic().unwrap();
+        let res = fallback_engine
+            .layout_up_to(&numpages_input, Some(1))
+            .unwrap();
+        assert_eq!(res.pages.len(), 5);
+        assert!(!fallback_engine.last_layout_truncated());
+        let mut page1_text = String::new();
+        oxml_layout::walk(&res.pages[0].elements, &mut |el, _| {
+            if let PositionedElement::Text(r) = el {
+                page1_text.push_str(&r.text);
+            }
+        });
+        assert!(
+            page1_text.contains('5'),
+            "NUMPAGES fallback must render exact total page count 5, got {page1_text:?}"
+        );
+
+        // D1: Nested anchored shape inside an inline textbox containing NUMPAGES disables early stop.
+        let nested_xml = br#"<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:wps="http://schemas.microsoft.com/office/word/2010/wordprocessingShape"><w:body><w:p><w:r><w:drawing><wp:inline><wp:extent cx="914400" cy="457200"/><wp:docPr id="1" name="OuterInline"/><a:graphic><a:graphicData uri="http://schemas.microsoft.com/office/word/2010/wordprocessingShape"><wps:wsp><wps:spPr><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></wps:spPr><wps:txbx><w:txbxContent><w:p><w:r><w:drawing><wp:anchor distT="0" distB="0" distL="0" distR="0" simplePos="0" relativeHeight="0" behindDoc="0" locked="0" layoutInCell="1" allowOverlap="1"><wp:simplePos x="0" y="0"/><wp:positionH relativeFrom="margin"><wp:posOffset>0</wp:posOffset></wp:positionH><wp:positionV relativeFrom="paragraph"><wp:posOffset>0</wp:posOffset></wp:positionV><wp:extent cx="457200" cy="228600"/><wp:wrapNone/><wp:docPr id="2" name="InnerAnchor"/><a:graphic><a:graphicData uri="http://schemas.microsoft.com/office/word/2010/wordprocessingShape"><wps:wsp><wps:spPr><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></wps:spPr><wps:txbx><w:txbxContent><w:p><w:fldSimple w:instr="NUMPAGES"><w:r><w:t>0</w:t></w:r></w:fldSimple></w:p></w:txbxContent></wps:txbx></wps:wsp></a:graphicData></a:graphic></wp:anchor></w:drawing></w:r></w:p></w:txbxContent></wps:txbx></wps:wsp></a:graphicData></a:graphic></wp:inline></w:drawing></w:r></w:p></w:body></w:document>"#;
+        let nested_doc = CT_Document::from_xml(nested_xml).unwrap();
+        let mut nested_input = make_input(None, None, false);
+        nested_input.document = nested_doc;
+        assert!(
+            !prefix_pagination_eligible(&nested_input),
+            "NUMPAGES inside anchored shape nested in inline textbox must disable early stop"
+        );
+
+        // D2: Continuous multi-section group stopping early on page 1 must not attribute
+        // unreached trailing continuous sections to page 1 in page_sections.
+        let mut cont_doc = CT_Document::new();
+        for idx in 0..4 {
+            let mut p = CT_P::new();
+            let mut ppr = rdocx_oxml::properties::CT_PPr::default();
+            if idx > 0 {
+                ppr.page_break_before = Some(true);
+            }
+            if idx == 2 {
+                ppr.sect_pr = Some(CT_SectPr::default_letter());
+            }
+            p.properties = Some(ppr);
+            p.runs
+                .push(CT_R::new(&format!("Continuous section page {}", idx + 1)));
+            cont_doc
+                .body
+                .content
+                .push(std::sync::Arc::new(BodyContent::Paragraph(Box::new(p))));
+        }
+        let mut final_cont = CT_SectPr::default_letter();
+        final_cont.section_type = Some(rdocx_oxml::shared::ST_SectionType::Continuous);
+        cont_doc.body.sect_pr = Some(final_cont);
+        let mut cont_input = make_input(None, None, false);
+        cont_input.document = cont_doc;
+        let mut cont_engine = Engine::new_deterministic().unwrap();
+        let cont_res = crate::layout_document_with_reusable_engine_up_to(
+            &mut cont_engine,
+            &cont_input,
+            Some(1),
+        )
+        .unwrap();
+        assert!(cont_res.is_truncated());
+        assert_eq!(cont_res.layout.pages.len(), 1);
+        assert_eq!(
+            cont_res.page_sections().len(),
+            1,
+            "unreached trailing continuous section must not be attributed to page 1: {:?}",
+            cont_res.page_sections()
+        );
+        assert_eq!(cont_res.page_sections()[0].section_index, 0);
+    }
+
+    #[test]
+    fn fx420_prefix_pagination_border_collapse_and_keep_next_at_page_boundary() {
+        let border_edge = rdocx_oxml::borders::CT_BorderEdge {
+            val: rdocx_oxml::shared::ST_Border::Single,
+            sz: Some(8),
+            space: Some(4),
+            color: Some("224466".to_owned()),
+            extra_attributes: Vec::new(),
+            source_xml: None,
+        };
+        let borders = rdocx_oxml::borders::CT_PBdr {
+            top: Some(border_edge.clone()),
+            bottom: Some(border_edge.clone()),
+            left: Some(border_edge.clone()),
+            right: Some(border_edge),
+            between: None,
+            bar: None,
+        };
+        let mut doc = CT_Document::new();
+        for idx in 0..80 {
+            let mut p = CT_P::new();
+            p.properties = Some(rdocx_oxml::properties::CT_PPr {
+                borders: Some(Box::new(borders.clone())),
+                keep_next: Some(idx % 7 == 0),
+                contextual_spacing: Some(true),
+                space_before: Some(rdocx_oxml::units::Twips(120)),
+                space_after: Some(rdocx_oxml::units::Twips(120)),
+                ..Default::default()
+            });
+            p.runs.push(CT_R::new(&format!(
+                "Bordered paragraph {idx} with enough text to wrap across multiple lines and cross page boundaries cleanly."
+            )));
+            doc.body
+                .content
+                .push(std::sync::Arc::new(BodyContent::Paragraph(Box::new(p))));
+        }
+        let input = LayoutInput {
+            sequence_snapshot: None,
+            document: doc,
+            automatic_hyphenation: false,
+            default_tab_stop: None,
+            clamp_tabs_past_margin: false,
+            legacy_table_positioning: false,
+            modern_footnote_layout: false,
+            footnote_layout_like_word8: false,
+            mirror_margins: false,
+            gutter_at_top: false,
+            do_not_use_html_paragraph_auto_spacing: false,
+            math_properties: None,
+            note_defaults: [None, None],
+            revision_view: RevisionView::Accepted,
+            revision_style: RevisionStyle::Plain,
+            styles: CT_Styles::default(),
+            numbering: None,
+            story_part_names: HashMap::new(),
+            story_bodies: HashMap::new(),
+            headers: HashMap::new(),
+            footers: HashMap::new(),
+            images: HashMap::new(),
+            charts: HashMap::new(),
+            chart_theme: oxml_drawing::theme::CT_OfficeStyleSheet::office_default(),
+            chart_color_map: oxml_drawing::color::ColorMap::default(),
+            core_properties: None,
+            hyperlink_urls: HashMap::new(),
+            footnotes: None,
+            endnotes: None,
+            theme: None,
+            fonts: Vec::new(),
+            embedded_fonts: Vec::new(),
+        };
+
+        let mut full_engine = Engine::new_deterministic().unwrap();
+        let full = full_engine.layout(&input).unwrap();
+        assert!(full.pages.len() >= 3);
+
+        let mut prefix_engine = Engine::new_deterministic().unwrap();
+        let prefix = prefix_engine.layout_up_to(&input, Some(2)).unwrap();
+        assert_eq!(prefix.pages.len(), 2);
+        assert!(prefix_engine.last_layout_truncated());
+        assert_eq!(
+            format!("{:?}", prefix.pages[0]),
+            format!("{:?}", full.pages[0])
+        );
+        assert_eq!(
+            format!("{:?}", prefix.pages[1]),
+            format!("{:?}", full.pages[1])
         );
     }
 }

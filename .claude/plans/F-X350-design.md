@@ -1,38 +1,49 @@
 # F-X350, Render templates that hold argument-free complex and simple fields
 
-**Status**: draft
+**Status**: completed
 **Sprint**: S96.2
 **Size**: S
-**Depends on**: F-X346
+**Depends on**: F-X346, F-X336
 **Test gate**: regression
 
-Normal design by Codex agent /root/contract_337. The INT adopts this canonical draft after reading the full candidate and HANDOVER. The private phase wrote no product, Cargo, probe, target, canonical status or commit. B1/B2 remain hard approval blockers. A different actual agent must independently review this contract.
+The original contract came from the design handoff. The current
+source checkpoint adds direct observations and prototype evidence for
+B1 and B2. A separate reviewer approves the design before claim.
 
 ## Problem
 
-Authenticated current-product controls show complex PAGE, NUMPAGES, DATE and SECTION refusing template rendering in main body/ranges, plus simple PAGE refusing on all three body routes, with normalized result exceeds its preflight source work. Corrected outside-header/footer complex controls render. The shared defect is duplicate materialization during inventory consuming finite actual Field-copy work. It is not a mandate to enlarge allowances for argument-free syntax or exempt a parser/writer.
+Authentic controls show complex PAGE, NUMPAGES, DATE and SECTION
+refusing in Main ranges and simple PAGE refusing on all three Main
+routes when the actual copy reaches its prepared work limit. The
+F-X336 provider already handles local PAGE in Header and Footer.
+The remaining refusals occur when real copies lack exact proof for
+their copied Fields. Reusing the drawing inventory output only moves
+those refusals to later producers.
 
 F362 owns qualified borrowed inventory and F346 consumes that actual provider for legacy-form acceptance. F350 follows the actual F346 checkpoint and owns separate complex/simple argument-free-field acceptance. If those providers already repair the entire invariant, retain tests and causal evidence instead of inventing a new product edit or false Base RED.
 
 ## Spec reference
 
-- docs/hld/14-development-backlog.md:9759-9771, expanded F350 title/scope, S size, F346 dependency, regression gate and Q-S961-INT-86. CURRENT_SPRINT's F350 wrapper coverage paragraph records the same adoption. Simple counterparts are existing-owner scope, not new findings.
+- docs/hld/14-development-backlog.md:9803-9815, expanded F350 title/scope, S size, F-X346 and F-X336 dependencies, regression gate and Q-S961-INT-86. CURRENT_SPRINT's F350 wrapper coverage paragraph records the same adoption. Simple counterparts are existing-owner scope, not new findings.
 - docs/hld/10-bindings-spec.md:2912-2948, Native legacy/versioned/formatter template entrypoints, checked owner boundaries, range grammar, callbacks and atomic publication. Existing copied-header refusals remain their own contract, not silently broadened by this story.
 - docs/hld/04-opc-and-packaging.md:2940-2978, scoped Source identity, generated/current/original correspondence, finite work and actual production. Lines2506-2508 describe current-model/source qualification and complete fallback, not a source-by-name shortcut.
-- Canonical F346 draft SHA-256e5d945bb4523f5363f30c69efcf38dd4d8d3d5837a6e967271e658b77a16ac89, adopted direction with B1/B2 hard approval blockers. Its own first-copy form-name decisions do not evaluate or rename these argument-free fields.
-- Current source clauses: Native document.rs:19334-19368 copy/retain inventory, :19458-19459 duplicate Program storage, :30633 current Field preparation, :53204 scoped root inventory. Lower text.rs:2445 initial field work, :2557 current normalization work, :4152 copied publication reservation, :11683 simple-field parsing. Native field.rs:15992-16037 preflight/current-cache normalization.
+- Integrated F-X346 product `69cff0f51` and checkpoint `46c36ca97`. Its actual direct Body legacy-Form receipts do not admit bare argument-free fields.
+- Approved F-X336 Approach at `54855c31a` specifies checked physical Header/Footer authority and per-copy proof. F-X336 is integrated at 42d63a0ae and its local prerequisite is recorded at 08451b60c.
 
 No external application parity, new field-evaluation semantics or XML schema capability is proposed. Current HLD and pinned actual source define the existing operation being repaired.
 
 ## Dependency readiness
 
-The sole formal edge is F346. Its actual prerequisites F331/F362 must be consumed through its completed reviewed source, not by using a private target or lower prototype. F331 is locally complete. F346 remains draft with adopted policy direction and hard B1 actual-F362-interface/B2 source-aware-anchor blockers. F362 is an in-progress private provider with no settled approved interface assumed by this plan. This candidate cannot be approved by treating either provider as ready.
-
-Design closure needs actual approved provider contracts and representative qualified composition, including both wrapper forms. Claim additionally requires F346 actually done through its required genuine LOCAL gate, an integrated source ancestor, policy and a writer lease. Re-pin all helper/caller/lower operation sources at claim. No source slot or target dependency is held by this drafting phase.
-
-F336 separately owns the historical uncopied related local-range scalar-beside-Field refusal. A4 remains binding and must include that actual witness, not dismiss it as an unsupported copied-header mixture. If the actual F362/F346 composition does not close it, reconcile an explicit F336 and transitive provider dependency centrally before approval/claim. That additional edge is not adopted speculatively here. No pending sibling gap authorizes dropping related local ranges or treating the test as final-only debt.
+The formal prerequisites are F-X346 and F-X336. Both are integrated
+at sprint checkpoint `08451b60c`, with the F-X362 qualified inventory.
+Re-pin the current callers and Lower sources at claim Base. The
+prototype and fallback controls described below establish the
+representative Main and related mechanism. Complete acceptance still
+requires an approved worker and the asserting test matrix.
 
 ## Actual observations and provenance
+
+The observations in this section predate the integrated providers. See the current-source baseline below.
 
 No per-story custody HANDOVER exists at the expected s961-f350-design-1 path. The source evidence is the F346 custody HANDOVER plus /private/tmp/s961-f346-codex-design/FEASIBILITY.md, original/corrected sources, logs and receipts. Its current producer was retained F356 Native82c4a19da4cf8d33fc51a06ecc62c54794d50123a30d57d5161b2836d314114c, linked read-only with its actual dependency directory. That dependency was explicitly released. No executable or target is reused here.
 
@@ -72,15 +83,74 @@ No signature or XML admission change is intended. Refusal-to-success on admitted
 
 ## Approach and concrete resource boundary
 
-Use actual provider code, not a second quota or parser branch. The existing call graph is render_grammar at template.rs:2689/2692 and subsequent canonical_root_base refreshes, then document.template_programs_scoped:53204, flush/preparation/current Field normalization and prepare_template_source_programs_in:19368. copy_template_source_range:19334 composes and finishes a buffer, while retain_template_source_range:19350 composes the same owner separately. Current Program construction at19458-19459 invokes both. F362 owns removing duplicate inventory materialization through a qualified actual parent/range, including its current model/package/source proofs.
+The shared call path at `54855c31a` is
+`crates/rdocx/src/template.rs:4274` and the current-root refresh at
+`:3815`, then `crates/rdocx/src/document.rs:66133` and qualified
+borrowed program construction at `:26070`. Current model preparation
+at `:39655` uses the Native cache and source checks in
+`crates/rdocx/src/field.rs:24651` and `:24675`. The Lower simple and
+complex entry points are `parse_simple_field` and
+`project_complex_fields` at `crates/rdocx-oxml/src/text.rs:18950` and
+`:23237`. Keep both actual parser paths and their complete Field
+coverage.
 
-For fields, lower initial_field_work_bytes:2445 starts from real raw/name/cache/scope work and adds actual argument/switch work only when present. NormalizationInputWork:2557 combines actual retained/current/scope/payload work. Bare instructions have no argument slots, but there is no contractual entitlement to arbitrary additional copies. reserve_source_publication_copy:4152 unions reached Original input once and charges every actual copied Field byte, leaving refusal sticky. compose_sources:7348 and repeat_source:8410 preserve the same operation anchor and reservations. None of these constraints is an F350 exemption or planned lower edit.
+Bare instructions have no argument slots. The real raw, name, cache
+and inherited scope still participate in `initial_field_work_bytes`
+and `NormalizationInputWork` at `text.rs:3631` and `:3758`.
+The charged publication reservation at `:7955` keeps the same
+operation, charges real copied ranges and retains sticky refusal.
+The direct Body first-copy condition at `template.rs:2960` and
+`crates/rdocx-oxml/src/document.rs:17464` is the implemented legacy
+Form route. The ordinary fallback remains the route for this
+argument-free baseline.
 
-Native preflight_current_field:15992 and prepared_current_field:16008 validate and normalize cached ownership, not evaluate DATE/PAGE. prepare_current_field_models:30633 selects actual reader/frozen/current lineage and installs only changed Fields. Simple parsing at lower text.rs:11683 keeps the mapped Source behavior. Do not bypass either wrapper's actual parser/normalization or suppress its Field coverage so inventory can appear cheap.
+The Main simple historical frontier maps to the current childless
+item selection at `template.rs:2493` and the actual Lower
+`compose_childless_template_item_classified` at
+`crates/rdocx-oxml/src/document.rs:15342`. The Main complex historical
+frontier maps to import at `template.rs:3093` and the generated
+Body envelope in `crates/rdocx/src/document.rs:66530`. Both are actual
+materializations. Confirm the first refusal in the claim build before
+choosing a correction. Keep preparation read-only where provided, and
+keep namespace, aggregate, repeat, import, writer and final output
+copies charged. Matching bytes alone supply no exact Source or owning
+Field evidence.
 
-After actual F346/provider completion, bind the declared public inputs to qualified owner/item ranges and borrow read-only inventory through its settled concrete interface. All actual output/import/namespace closure, cached source publication and repeated output still use checked charged producers. Do not clone Source, recreate ingress by a part name, enlarge budget based on desired output or reset work during refresh. No foreign/generated or stale model/package source may gain authority from equal bytes. A retained full parent does not make its unrelated ranges selected input.
+For the related local ranges, the first actual selected item uses
+the ordinary debit under the approved F-X336 Approach. Qualify
+exact original intervals from the checked physical Header/Footer
+owner. Install proof on the actual new output only after that
+copy completes. Later namespace, aggregate, repeat, packaging,
+Body envelope, nested replay, formatter and final output copies
+can use only their own complete installed images under the
+provider contract. The internal Body envelope keeps its actual
+parsing and generated-coordinate roles. A Main or note path has
+no related owner authority.
 
-If an accepted F350 scenario still refuses, record the actual callee, selected Field ranges, current provider Source/input roles and finite charged work. Choose a smallest existing-file consumer correction only after that causal trace. This draft selects no speculative shipping function, lower budget edit or new private/public API before that observation. B1 actual-provider closure and B2 representative complex/simple composition remain approval blockers. Actual claim cannot start from an unresolved algorithm.
+The F-X336 related census reads the existing
+`is_template_related_field` predicate in
+`crates/rdocx-oxml/src/text.rs:3809` and its actual grammar
+observation at `:5747`. It admits REF, PAGE, GOTOBUTTON and HYPERLINK.
+PAGE is the only overlap with this story's PAGE, NUMPAGES, DATE and
+SECTION group. On the integrated provider, simple and complex PAGE
+pass in actual related owners. Local NUMPAGES, DATE and SECTION
+refuse at the per-item copy until the prototype observes their own
+qualified images. Apply that observation only to selected local
+copies. Keep the existing fresh-part predicate, full acceptance
+obligations and exact passing controls.
+
+For admitted nested and SDT controls reuse existing physical inventory
+and grammar. The existing nested Body/cell/Header and opaque/inline
+control tests at `document.rs:122444` and `template.rs:7261` are the
+closest owner controls. Qualify the simple and complex Field in the
+same actual owned ranges and compare any unsupported control against
+the exact claim Base. Note placements stay predecessor controls where
+they use the preexisting note loader, with no request here for new
+note-template ownership.
+
+The actual refusal sites, selected Field ranges and charged work below
+determine the correction. The worker rechecks unqualified owners and
+preserves the existing work limit and parser admission.
 
 If providers already pass every criterion, the F350 deliverable is asserting regression/acceptance evidence, HLD intent reconciliation where earned, independent review and its own labelled workflow commit. Old failing observations remain historical. Passing current Base rows are controls, not fabricated RED. Do not manufacture product churn merely to give this story a code patch.
 
@@ -109,7 +179,10 @@ If providers already pass every criterion, the F350 deliverable is asserting reg
 
 ## Acceptance criteria
 
-| ID | Concrete input/consumer | Required observation | Local evidence | Final/pending |
+The last two columns preserve the initial evidence inventory. The
+current diagnostic observations and worker obligations follow below.
+
+| ID | Concrete input/consumer | Required observation | Initial local evidence | Initial open work |
 |---|---|---|---|---|
 | A1 | Complex PAGE/NUMPAGES/DATE/SECTION in main mixed/own paragraphs, all three routes | Successful ordinary template substitution, outside field once, same instruction and prepared cache | Existing24body/range rows converted to asserting scenarios with A3 | Actual provider composition unperformed |
 | A2 | Simple versions of all four fields, same main contexts/routes | Same accepted render and cache/instruction preservation, real Field remains present | Simple PAGE3historical errors, other names pending | No extrapolated simpleGREEN |
@@ -124,7 +197,10 @@ If providers already pass every criterion, the F350 deliverable is asserting reg
 | A11 | Unbalanced field structure, unknown field or malformed metadata/owner plus valid neighbor | Preserve actual preexisting parser/fallback/refusal policy, no new typed admission or disappearance to evade work | Characterize current Base, retain exact expected outcome/source/error | Unperformed, approval cannot invent a success/refusal |
 | A12 | Save/reopen and repeated render, current F346/F329/F331 affected controls | Same valid cache/instruction/owner and callbacks, only intended refusal-to-success deltas | Actual current source-bound controls, no unexplained repins | Whole Native/binding/source/risk final union |
 
-A11 does not authorize relaxing invalid XML or refusing previously preserved opaque source. Its actual baseline policy must be established before declaring that case's expected class. Registered admitted-field acceptance A1-A5 remains binding while this characterization is pending.
+The current A11 observations below establish the baseline for the
+tested unknown and unbalanced inputs. The worker verifies additional
+malformed combinations against the exact Base while retaining the
+admitted-field requirements A1-A5.
 
 ## Test matrix
 
@@ -145,7 +221,7 @@ The four names and two wrappers are mandatory primary axes because instruction/c
 
 Test gate regression. Add tests inside existing crates/rdocx/tests/regression_test.rs, with helpers in its existing structure, and focused existing document.rs/field.rs test modules only where a private consumer needs direct assertion. No new test file, binary or module.
 
-Name the actual public regression `fx350_argument_free_fields_keep_prepared_caches_across_template_routes` in the existing regression entrypoint, and the private current-operation control `fx350_argument_free_field_source_work_is_qualified_and_paid` in the existing document.rs test module. Both use the actual shipping consumers, not extracted helper replacements. The focused commands are `cargo test --locked --offline --jobs 2 -p rdocx --test regression_test fx350_ -- --test-threads=1` and `cargo test --locked --offline --jobs 2 -p rdocx --lib fx350_ -- --test-threads=1`, with explicit actual worker manifest/cwd/unique target and pinned toolchain/stack at execution. These are proposed future commands, not runs in this phase.
+Name the actual public regression `fx350_argument_free_fields_keep_prepared_caches_across_template_routes` in the existing regression entrypoint, and the private current-operation control `fx350_argument_free_field_source_work_is_qualified_and_paid` in the existing document.rs test module. Both use the actual shipping consumers. The focused commands are `cargo test --locked --offline --jobs 2 -p rdocx --test regression_test fx350_ -- --test-threads=1` and `cargo test --locked --offline --jobs 2 -p rdocx --lib fx350_ -- --test-threads=1`. Use the actual worker manifest and working directory, shared sprint Cargo target, pinned toolchain and requested stack. These commands run after claim.
 
 A genuine LOCAL checkpoint, if INT explicitly uses the workflow dependency-prefix exception, requires those actual source-bound assertions and earned controls, meaningful negative/restored outcomes, independent zero-defect/zero-smell/zero-nitpick microscope, exact integrated-source correspondence and required status-policy checks. Approval or this plan alone does not qualify. Full Native/Python/Word/hash/source/risk/three-host riders remain final integrated debt, and final plan/ledger completion waits for that actual acceptance.
 
@@ -213,28 +289,339 @@ Standing user rulings allow INT to adopt recommendations without another questio
 
 | ID | Affected acceptance | Recommendation | State |
 |---|---|---|---|
-| Q-F350-1 | All, B1 | Consume actual approved F346/F362 qualified inventory and paid Source producer contract, no invented interface or quota | Hard approval blocker until provider contract closure |
-| Q-F350-2 | A1-A5/A8-A11, B2 | Require actual representative simple+complex composition and baseline owner/fallback characterization before approval | Unperformed, not resolved by existing51observations |
+| Q-F350-1 | All, B1 | Consume the F346/F362 inventory and F336 paid Source producer contract | Current Main and related provider composition demonstrated. Preserve mixed Form and retained roles in production |
+| Q-F350-2 | A1-A5/A8-A11, B2 | Require actual representative simple and complex composition and baseline owner and fallback characterization before approval | Current prototype and malformed and unknown controls qualify the design. The complete asserting matrix remains due |
 | Q-F350-3 | Scope | Keep simple PAGE/NUMPAGES/DATE/SECTION in this existing story, no duplicate findings | Adopted centrally asQ-S961-INT-86, actual tests pending |
 | Q-F350-4 | A6/A7 | Preserve caches and existing callback/publication semantics, disclose late callback without new rollback guarantee | Recommendation follows current methods/spec, no new evaluation policy |
-| Q-F350-5 | Actual claim | If integrated providers already pass all criteria, deliver tests/acceptance and earned HLD reconciliation with truthful causal attribution | Recommendation, actual current Base unknown |
+| Q-F350-5 | Actual claim | If integrated providers already pass all criteria, deliver tests/acceptance and earned HLD reconciliation with truthful causal attribution | Keep passing controls and attribute measured Main refusals to their first actual writer |
 | Q-F350-6 | All | Retain registeredS while provider owns inventory mechanism, escalate a demonstrated larger consumer repair before scope changes | Recommendation only, no metadata edit |
 
 ## Implementation checklist
 
-- [ ] Obtain actual approved provider contracts, settle B1 interface/authority and B2 representative composition/baseline policy before plan approval.
-- [ ] Independent contract review by another actual agent and INT approval. This designer cannot independently review its own F350 design.
-- [ ] Claim only after F346 actually completed through required LOCAL provider/source/policy gates, with exclusive tree/target and source lease.
-- [ ] Re-pin actual source/config/artifacts and execute asserting Base/control scenarios before product edits.
-- [ ] Implement only causally earned existing-file correction, or preserve tests-only provider attribution if all criteria already pass.
-- [ ] Actual focused GREEN/negative/restored controls, listed HLD reconciliation and scoped checks.
-- [ ] Independent code microscope until0defects0smells0nitpicks, then normal prepare/integrate workflow.
+- [x] Obtain actual approved provider contracts, settle B1 interface/authority and B2 representative composition/baseline policy before plan approval.
+- [x] Independent contract review by another actual agent and INT approval. This designer cannot independently review its own F350 design.
+- [x] Claim only after the F-X346 and F-X336 local checkpoints are integrated, with an exclusive worker worktree and the declared source and target configuration.
+- [x] Re-pin actual source/config/artifacts and execute asserting Base/control scenarios before product edits.
+- [x] Implement only causally earned existing-file correction, or preserve tests-only provider attribution if all criteria already pass.
+- [x] Actual focused GREEN/negative/restored controls, listed HLD reconciliation and scoped checks.
+- [x] Independent code microscope until0defects0smells0nitpicks, then normal prepare/integrate workflow.
 - [ ] Final whole Native/Python/source/Word/hash49/risk/compatibility acceptance and delivery ledgers, no push/baseline shortcut.
 
 ## Contract closure
 
-The updated original scope is preserved: four names, both complex/simple wrappers, three routes and loop-only, main/related/outside/local ranges, zero/one/many copies, prepared caches and malformed/positive controls with unchanged Source roles/work. Concrete existing APIs and resource callees are named. The unresolved actual provider interface, representative composition and baseline fallback cases remain hard blockers to approval. Current lower/Native source is inspected, not rebuilt. No fresh product GREEN, mutant, public application, independent approval, scoped gate or final acceptance is claimed. This normal phase ends at its private HANDOVER.
+The contract retains all four names, both wrappers, all three routes,
+scalar-free loops, Main and related ranges, outside controls, zero or
+many copies, prepared caches and malformed and positive controls.
+The source-bound design observations precede the scoped implementation
+qualification recorded below. The integrated final sprint checks and
+delivery ledgers remain due.
 
 ## INT draft adoption
 
-The INT adopts the no-evaluation, real-work and provider-causality recommendations under the standing user ruling. Q86 already owns the simple counterpart. Provider-GREEN cases need honest acceptance tests rather than invented product edits. Actual related local-range F336 composition, approved providers, baseline classes and representative proof remain blockers. This adoption changes documentation only and grants no source lease or approval.
+The initial adoption assigned the simple counterpart to Q86 and
+required actual provider controls before approval. The current
+source evidence and selected proof below supersede that initial
+dependency checkpoint. The design review precedes the worker lease.
+
+### F-X353 prefix preflight
+
+A disposable Native preflight used the corrected integrated F-X353
+prefix with the F-X346 diagnostic switches inactive. It revisited all
+four bare built-ins in both wrappers and all three public render routes,
+using the same short cached value. The 33 outside-range observations
+per item count rendered. All 24 range rows rendered on zero items and
+removed the in-range Fields. With one item, six rows rendered, which
+were simple NUMPAGES and SECTION on all three routes. The remaining 18
+refused. On three items all 24 range rows refused. The preflight exercised the existing copy sequence. The F-X346 provider
+dependency, the related-owner and paired wrapper matrix, and the F-X350
+approval and implementation gates remain due.
+
+### Related PAGE observations before the provider
+
+The full original F4c archive and six minimal or regenerated
+controls now have complete-input results on the authenticated
+ordinary `4426a7e52` Python wheel. The original holds a separate
+two-item Body range. The related range succeeds at zero items
+and refuses at one and three on the original, both minimal
+simple inputs and both in-range complex inputs. All refusals
+preserve the exact pre-render package. The regenerated outside
+range complex header and footer render at all three counts and
+retain the related part byte for byte. Legacy and grammar 1
+agree on all 21 pairs. The fixture manifest and observation log
+digests start `c8b63444` and `9d8adb7c`.
+
+The same seven inputs also ran across 63 Native calls on the
+disposable F-X346 prototype. The formatter returns the same
+counts, reaches zero callbacks on the related refusals and
+visits the expected Body locations on success. Outside ranges
+keep the exact related bytes and one complete PAGE field. The
+Native observation SHA-256 is
+`0d2fc0ec6fe469ebfa1cae97f578778c04afd12e129c6e76bf757c376226fb92`.
+The integrated F-X346 source at 69cff0f51 reproduced all 63 related
+and 171 Main results from the earlier ordinary probe byte for byte.
+All 30 nonempty related refusals preserve the complete package and
+invoke no formatter callbacks. The other 33 related renders retain
+their previously observed output. The exact observation receipt
+SHA-256 is `b93135d8ec196afd20c74fce72192a15634471d999af572038707f23879e903b`.
+
+F-X336 is now an explicit dependency for the related local ranges
+in A4. Its checked related reader must land before F-X350 expands
+those ranges. The Main fixture work can continue in this same
+draft while the provider is pending. The complete story still
+includes the original simple and complex related cases.
+
+Independent inspection bounds this observation to a refusal before
+formatter execution on the nonempty uncopied Header or Footer ranges.
+The diagnostic only records zero legacy-form observations. Trace the
+actual selected item, namespace close, aggregate, repeat and any later
+pre-formatter boundary to identify the first refusing reservation before
+attributing a fix. F-X336 supplies the checked related owner and its
+existing materialization boundary. F-X346 supplies the selected Body
+legacy-form proof. Qualify the simple and complex argument-free Field
+readers on the actual related owner and compare the exact instruction,
+wrapper and cached value after save and reopen. Preserve the original's
+two separate Body scalars when the related range is removed, and keep
+the outside-range related bytes exact while its independent Body loop changes.
+
+A trace-only build of the clean sprint product identifies that first
+refusal on all 30 nonempty failing cases. The full 63 public outcomes
+match the untraced and earlier runs byte for byte. The simple form
+spends 67 ordinary units at its first covered reservation and the
+complex form spends 224. The next original checked composition in
+`package_body_source_items` demands the same complete Field after
+the authoritative import and before any formatter callback. No
+original Field credit or installed row is present. The traced case
+index SHA-256 is
+`e1d6bf27696c1f9b673be220c932e2ef273a5e7fd07e51dfcf91f7ecf4967204`.
+Reconfirm the actual sequence once the related-owner provider lands.
+
+### Cumulative template preflight and scalar-free range
+
+The current cumulative F346 prototype reproduces all 234 prior public
+observations from the authentic related and historical Main banks.
+The output files match the earlier observations byte for byte. Both
+PAGE forms pass outside ranges and at zero items within a range.
+With existing scalar tags, both PAGE forms still refuse at one and
+three items. The 26-file receipt SHA-256 is
+`4dd21d026caa739d8ba9eb546ff1fbde434bb0642a6ccfc89094d2735090dd05`.
+
+The separate new scalar-free matrix reuses the existing PAGE XML
+and actual loop markers, removes the title and item substitutions,
+and runs each public render route at zero, one and three items. Both
+forms render at zero and remove the field. Simple PAGE also renders
+at one item as a typed Simple field, with cache 31 and exact lexical
+instruction in the saved part. Complex at one and both forms at
+three refuse and reopen the exact original ZIP. All 18 cases use
+zero callbacks. Every successful route returns zero replacements.
+The 74-file receipt SHA-256 is
+`901dc93b22b588622ca5f65d3f328f962a43d9e1c477823027a32d6a555c9a1a`.
+
+Unchanged sprint commit `260001ec6` reproduces all 234 public output
+rows byte for byte and the complete 18-case scalar-free comparison,
+including all before and saved DOCX hashes. The related rows contain
+33 renders and 30 exact rollbacks. The Main rows contain 129 renders
+and 42 exact rollbacks. The scalar-free rows contain nine of each.
+This establishes the current baseline before the Form provider lands.
+The 68-file receipt SHA-256 is
+`2b796a9bd9320ee98200b4c25dd647bec47db3e32ec4adb834d63d45caf57910`.
+
+The exact current trace identifies distinct first reservations.
+Simple PAGE at three reaches the ordinary childless paragraph writer
+and refuses 68 unclassified units. Complex PAGE at one and three
+first refuses 225 unclassified units at the existing imported Body
+wrapper. The diagnostic runs reproduce all 18 public results and all
+38 archives byte for byte. The 95-file receipt SHA-256 is
+`3894af8b92a6ed4ce630b290f3a1559c2faf73c00ab8b07ae647c199856ff8d8`.
+The provider-complete claim and remaining range fixes are still due.
+
+
+### Integrated Form checkpoint baseline for current review
+
+The retained integrated Form public comparison is
+`/private/tmp/s962-f350-integrated-scalar.xkiVg8XC/comparison.json`.
+It records the 18 scalar-free Main PAGE calls. For each Native route,
+simple at zero and one and complex at zero render with zero
+substitutions and zero callbacks. Simple at three and complex at one
+and three refuse with exact original packages. The one surviving
+simple field reopens as Simple PAGE with cache 31 and saved
+`w:instr=" PAGE "`. This is nine renders and nine atomic refusals.
+The comparison SHA-256 is
+`25f89f64c2d31e4f3b7eef52f86e6e74efe289014f44480b6d0ac898c35b2cad`.
+
+The pair uses `archives/simple-input.docx` and
+`archives/complex-input.docx` under the same receipt. Their SHA-256
+values are `7b4a417cffc30bbe0483a730ce2250d5c5703b4dedaef31b89a7317d5bd053c0`
+and `041896c051c16536041d4ba2f58edb4c671b34182ec7604ae585d5c424bb52fe`.
+Use the empty paragraph carriers, explicit loop markers, field
+paragraph and `sectPr` as recorded. The first asserting Main
+discriminator is simple at zero, one and three. On a fixed source
+it must reopen exactly that many typed fields with the lexical saved
+instruction and cache, then the paired complex case must do the same.
+The existing three-route receipts remain baseline controls.
+
+The 68-unit simple and 225-unit complex first-writer traces above
+predate the current sprint checkpoint. Their source call sites are
+mapped here for a fresh exact-Base comparison. The integrated
+comparison above confirms the public outcomes, while production
+diffs since F-X346 touch the mapped writers. Keep the F-X336
+related 67-unit predecessor trace and the separate original-owner
+control in that story's approved plan. No combined qualification,
+new test execution or passing fixed-source claim is made here.
+
+
+## Current source evidence and selected proof for qualification
+
+The controlled source is 08451b60c, after F-X336 integration.
+The observations retain the same Main PAGE input, actual typed
+Field representations and independent save/reopen controls.
+All six zero-item calls and the three simple one-item calls
+succeed. The three simple three-item calls refuse at the reached
+imported childless materialization. That copy requests 68 ordinary
+bytes after 1,360 of 1,376. All six nonempty complex calls refuse
+at the generated Body envelope. That copy requests 225 ordinary
+bytes after 1,575 of 1,690. None has installed evidence for the
+actual copied Field. Each refused call leaves the saved package
+unchanged.
+
+The Header and Footer observations cover both Field forms and
+unchanged, one-item and three-item related programs. Every PAGE
+case and every outside control passes. Every nonempty local
+NUMPAGES, DATE and SECTION case still refuses. The actual first
+failure reaches per-item packaging. These observations preserve
+the established four-name fresh-companion scope and establish
+the separate local need. The CUSTOM control keeps its typed
+simple Field and literal cache. The unbalanced complex control
+keeps its raw begin and instruction while the independent
+qualified PAGE and title scalar render in both controls.
+
+A prototype shared the already materialized Main package bytes
+for the drawing inventory. It left all nine Main refusals and
+moved each to the next genuine materialization. This is evidence
+about the copy frontier. Normalization budget and input admission
+remain unchanged.
+
+A second prototype observes the original bare Field at the
+existing Main paragraph read and offers that exact image to
+the first selected copy. With subsequent copies using their
+installed images, all 18 Main PAGE and all 48 Header/Footer
+observations render and reopen with the expected caches. This
+includes every prior nonempty refusal. The related outside
+observations here are no-op controls. An independent title
+render alongside each outside Field remains in the test plan.
+The prototype did not exercise styled, retained or mixed Form
+owners. The executable and log receipt are in
+`/private/tmp/s962-f350-current-trace.QiKyyHdS/bare-proof-prototype.sha256`.
+
+Use the existing selected original item and immutable-copy
+receipts established by F-X336. Observe the exact complete
+unchanged argument-free PAGE, NUMPAGES, DATE and SECTION images
+during the reached original Main paragraph read alongside its
+existing Form observation. Keep the accepted Form receipts and
+all earlier producer errors. Apply the retained Form reader's
+existing current-identity and original interval projection to
+the separate bare candidates on that same read. Bind the bare
+roster to that installation and require the current identity
+again when a retained original selection offers a candidate.
+Use the existing exact cache property span admission on the
+bare complex candidate while retaining the legacy Form reader's
+own evidence. Only a successfully materialized original
+selection installs proof. Source or byte equality alone yields
+no new read or budget.
+
+Keep the existing fresh Header/Footer observation and whole-part
+selection separate from the local-only bare fields and their
+metadata failures. Separate the rosters and their pending
+dispositions during the same reached read. Use only the existing
+fresh eligibility and fresh pending failures for the whole-part
+gate and copy. A local-only row or failure cannot trigger a
+whole-part materialization or suppress an eligible fresh row.
+The first selected local copy still pays
+ordinary work. Later copies activate only complete installed
+rows that reach the real materialization. Proof remains tied to
+the four bare instructions, with empty arguments and switches
+for newly covered images. Existing related PAGE behavior keeps
+its current eligibility.
+
+The Native replay carries checked Main or related physical
+ownership explicitly through actual compilation, import and
+publication. Installed Main evidence uses the same producer
+accounting and preserves the existing Main refusal message.
+Only the checked related route names a physical part. Existing
+legacy Form work keeps its selected roles, including when an
+independently qualified bare Field shares the materialization.
+The existing original Form selection offers proved bare images
+through its single actual assembly and preserves the offered live
+Form receipts on the materialized Source. A later mixed copy preserves the Form producer's
+returned receipt type, role and completeness checks. Partition
+only the exact complete, disjoint installed bare ranges within
+the reached extent. Stage the Form roster separately and merge
+only when its existing completeness checks hold for the remaining
+bytes. Compare Form activation, initial ordinary demand, retained
+prior balances and held roles only for those Form rows. An otherwise
+matching clipped output occurrence stays ordinary even when a
+complete occurrence of the same Field activates its root. If the
+optional Form roster declines, retain valid bare rows and their
+own debit and charge the Form bytes ordinarily. Preserve independent
+bare allocation and size failures. Choose the fallback before the
+sole budget check. Reserve both kinds of work through the same
+producer and extend its active roots only for the same actual
+Main owner. Preserve the existing childless admission, reservation,
+lease restoration, materialization and fallible map rebind in that
+order. Exercise one and two
+Forms beside a bare Field, cached run properties, retained and
+held copies, and an exact boundary. A refused first or later
+reservation keeps every existing balance and installs no new
+evidence or grant. Test the first ordinary refusal separately
+from a refused later reservation.
+Namespace insertion reserves against its unshifted input and
+keeps the actual shifted Field image. Fieldless, foreign,
+generated-equal and clipped inputs retain normal admission,
+and callbacks and existing old failures keep their order.
+
+This candidate uses existing Source and public template
+signatures. Both prototype representatives pass on the exact
+source. The independent contract review assesses the selected
+mechanism. The worker qualifies the retained, held and mixed
+routes and the full acceptance matrix during implementation.
+
+## Scoped implementation qualification
+
+The claimed Base is `993c0b2fffdf86356232e68c06fabaa9080e12d0`.
+The exact assertions on that Base reached ordinary work refusals at
+the mixed Main Form, scalar-free Main PAGE and local Header NUMPAGES
+consumers. Their separate sealed RED receipt is
+`claimed-semantic-red.sha256` in the private public assertions bundle.
+
+The scoped gate covers the four field names and both physical forms
+in Main ranges, outside paragraphs, checked cells and related part
+ranges. It verifies zero, one and multiple items, unchanged no-op
+package bytes, saved instructions and caches, reopened relationship
+owners, original formatter locations, mixed Form identities and the
+reported invalid-version, generated, foreign and sticky routes.
+The aliased complex Header case retires the actual dependency writer
+refusal while preserving the saved dirty and locked values. The
+independent Header and Footer controls also qualify the selected
+alias, BOM, flag and callback combinations. Three malformed neighbor
+fixtures keep their established outcomes on all public routes.
+
+The sealed ordinary debug artifacts, exact commands and log digests
+are recorded in the scoped receipt `9466125f8f40069cb223057d562a88adfa14a90d861089184be41189450472e6`.
+The standalone saved-package and callback receipts are pinned by
+`8fa4cb5f1e66f511598623b8a8e50d3c70a64f754074bb5cb3924f40b6b4f4bb`. The primary workspace regression target,
+the Lower receipt cases and the Native ownership tests all passed.
+Formatting, strict affected Clippy, prose and skill sync passed.
+
+Private M1 through M9 and the D1 opaque case passed their default-off
+controls and reached the expected failures with each reversal.
+The exact library and regression receipts are
+`c8895fb44b5ac96f6410372cec8c620e1ec2f82efdf7735c0b5a74ac95bed4a4`
+and `c25cc538c0ae17d06b037475b84ad3e21a5ecb7bdf48a6199130611ee554f978`.
+They apply to the unchanged copy proof, allowance and output rules.
+The later alias dependency path has separate source-bound RED and
+GREEN receipts and no private switch in the worktree.
+
+Independent code review in `.claude/reviews/F-X350-implementation-microscope-pass-2.md` reports zero
+defects, smells and nitpicks. The selected HLD04 and HLD10 clauses
+are implemented. Installed Python and Word checks, workspace,
+compatibility, sprint review and the 49-entry hash gate remain due
+on the integrated sprint result. Expected hash result is unchanged.

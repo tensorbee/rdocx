@@ -129,6 +129,37 @@ pub mod rel_types {
         "http://schemas.microsoft.com/office/2018/10/relationships/comments";
     pub const POWERPOINT_AUTHORS: &str =
         "http://schemas.microsoft.com/office/2018/10/relationships/authors";
+
+    const TRANSITIONAL_OFFICE_REL_PREFIX: &str =
+        "http://schemas.openxmlformats.org/officeDocument/2006/relationships/";
+    const STRICT_OFFICE_REL_PREFIX: &str =
+        "http://purl.oclc.org/ooxml/officeDocument/relationships/";
+
+    fn canonical_office_rel_suffix(rel_type: &str) -> Option<&str> {
+        let suffix = rel_type
+            .strip_prefix(TRANSITIONAL_OFFICE_REL_PREFIX)
+            .or_else(|| rel_type.strip_prefix(STRICT_OFFICE_REL_PREFIX))?;
+        Some(match suffix {
+            "extendedProperties" => "extended-properties",
+            "customProperties" => "custom-properties",
+            other => other,
+        })
+    }
+
+    /// Return whether `actual` matches `expected`, treating ISO/IEC 29500-1 Strict
+    /// `officeDocument` relationship URIs as equivalent to their Transitional URIs.
+    pub fn is_same_relationship_type(actual: &str, expected: &str) -> bool {
+        if actual == expected {
+            return true;
+        }
+        matches!(
+            (
+                canonical_office_rel_suffix(actual),
+                canonical_office_rel_suffix(expected),
+            ),
+            (Some(a), Some(b)) if a == b
+        )
+    }
 }
 
 /// A single relationship entry.
@@ -138,6 +169,16 @@ pub struct Relationship {
     pub rel_type: String,
     pub target: String,
     pub target_mode: Option<String>,
+}
+
+impl Relationship {
+    /// Returns whether `TargetMode` is omitted or one of the two ECMA-376
+    /// Part 2 `ST_TargetMode` values (`"Internal"` or `"External"`).
+    pub fn has_valid_target_mode(&self) -> bool {
+        self.target_mode
+            .as_deref()
+            .is_none_or(|mode| matches!(mode, "Internal" | "External"))
+    }
 }
 
 /// A collection of relationships parsed from a `.rels` file.
@@ -702,14 +743,16 @@ impl Relationships {
 
     /// Find the first relationship matching a given type.
     pub fn get_by_type(&self, rel_type: &str) -> Option<&Relationship> {
-        self.items.iter().find(|r| r.rel_type == rel_type)
+        self.items
+            .iter()
+            .find(|r| rel_types::is_same_relationship_type(&r.rel_type, rel_type))
     }
 
     /// Find all relationships matching a given type.
     pub fn get_all_by_type(&self, rel_type: &str) -> Vec<&Relationship> {
         self.items
             .iter()
-            .filter(|r| r.rel_type == rel_type)
+            .filter(|r| rel_types::is_same_relationship_type(&r.rel_type, rel_type))
             .collect()
     }
 
@@ -895,6 +938,12 @@ impl Relationships {
         } else {
             Err(OpcError::InvalidRelationship)
         }
+    }
+
+    /// Returns relationships whose `TargetMode` is neither omitted nor one of
+    /// the ECMA-376 Part 2 `ST_TargetMode` values (`"Internal"` or `"External"`).
+    pub fn invalid_target_modes(&self) -> impl Iterator<Item = &Relationship> {
+        self.items.iter().filter(|rel| !rel.has_valid_target_mode())
     }
 }
 
@@ -2284,5 +2333,93 @@ mod tests {
         assert_eq!(fast.add("next", "new.xml"), declined_id);
         assert!(relationships.same_as(&fast));
         assert_eq!(relationships.to_xml().unwrap(), fast.to_xml().unwrap());
+    }
+
+    #[test]
+    fn strict_relationship_type_matching_covers_ooxml_strict_uris() {
+        assert!(rel_types::is_same_relationship_type(
+            "http://purl.oclc.org/ooxml/officeDocument/relationships/officeDocument",
+            rel_types::DOCUMENT,
+        ));
+        assert!(rel_types::is_same_relationship_type(
+            rel_types::STYLES,
+            "http://purl.oclc.org/ooxml/officeDocument/relationships/styles",
+        ));
+        assert!(rel_types::is_same_relationship_type(
+            "http://purl.oclc.org/ooxml/officeDocument/relationships/extendedProperties",
+            rel_types::EXTENDED_PROPERTIES,
+        ));
+        assert!(rel_types::is_same_relationship_type(
+            "http://purl.oclc.org/ooxml/officeDocument/relationships/customProperties",
+            rel_types::CUSTOM_PROPERTIES,
+        ));
+        assert!(!rel_types::is_same_relationship_type(
+            "http://purl.oclc.org/ooxml/officeDocument/relationships/styles",
+            rel_types::SETTINGS,
+        ));
+        assert!(!rel_types::is_same_relationship_type(
+            "urn:custom/officeDocument",
+            rel_types::DOCUMENT,
+        ));
+
+        let mut rels = Relationships::new();
+        rels.add(
+            "http://purl.oclc.org/ooxml/officeDocument/relationships/officeDocument",
+            "word/document.xml",
+        );
+        rels.add(
+            "http://purl.oclc.org/ooxml/officeDocument/relationships/styles",
+            "styles.xml",
+        );
+        rels.add(
+            "http://purl.oclc.org/ooxml/officeDocument/relationships/header",
+            "header1.xml",
+        );
+        rels.add(rel_types::HEADER, "header2.xml");
+
+        let main = rels.get_by_type(rel_types::DOCUMENT).unwrap();
+        assert_eq!(main.target, "word/document.xml");
+        assert_eq!(
+            main.rel_type,
+            "http://purl.oclc.org/ooxml/officeDocument/relationships/officeDocument"
+        );
+        assert_eq!(
+            rels.get_by_type(rel_types::STYLES).unwrap().target,
+            "styles.xml"
+        );
+        let headers = rels.get_all_by_type(rel_types::HEADER);
+        assert_eq!(headers.len(), 2);
+    }
+
+    #[test]
+    fn fx417_relationship_target_mode_validation_accepts_only_internal_external_or_omitted() {
+        let mut rels = Relationships::new();
+        for (index, mode) in [
+            None,
+            Some("Internal"),
+            Some("External"),
+            Some("Sideways"),
+            Some("internal"),
+            Some("external"),
+            Some(""),
+        ]
+        .into_iter()
+        .enumerate()
+        {
+            rels.items.push(Relationship {
+                id: format!("rId{}", index + 1),
+                rel_type: "urn:test".to_owned(),
+                target: format!("target{index}.xml"),
+                target_mode: mode.map(str::to_owned),
+            });
+        }
+        assert!(rels.items[0].has_valid_target_mode());
+        assert!(rels.items[1].has_valid_target_mode());
+        assert!(rels.items[2].has_valid_target_mode());
+        let invalid: Vec<&str> = rels
+            .invalid_target_modes()
+            .map(|rel| rel.id.as_str())
+            .collect();
+        assert_eq!(invalid, vec!["rId4", "rId5", "rId6", "rId7"]);
     }
 }

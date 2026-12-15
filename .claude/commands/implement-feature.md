@@ -87,8 +87,10 @@ against the design plan as the contract.
 
 7. **When the implementation checklist is done**, consume existing applicable
    local observations and run only missing `/verify --scoped F-XXX` checks.
-   Obtain `/microscope F-XXX --working`. Do not run a whole suite or external
-   oracle here. Record the final sprint checks still due. Source changes after
+   Obtain `/microscope F-XXX --working`. Use named affected cases for
+   routine verification. Follow `/verify` for an early diagnostic when a
+   cross-cutting failure needs the full regression suite. Record the final
+   sprint checks still due. Source changes after
    review require affected checks and a review of the new material.
 
 ## Remediation discipline
