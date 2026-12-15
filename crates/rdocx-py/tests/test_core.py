@@ -12999,6 +12999,9 @@ def test_issue389_paragraph_xml_refuses_section_introduction_on_every_path(path,
 @pytest.mark.parametrize("section", ["<{p}:sectPr/>", "<{p}:sectPr></{p}:sectPr>", '<{p}:sectPr><{p}:pgSz {p}:w="12345"/></{p}:sectPr>', '<{p}:sectPr xmlns:x="urn:x" x:flag="keep"/>'])
 def test_issue389_paragraph_xml_preserves_imported_section_and_refuses_removal(prefix, section):
     import rdocx
+    import xml.etree.ElementTree as ET
+
+    word_ns = "http://schemas.openxmlformats.org/wordprocessingml/2006/main"
     section = section.format(p=prefix)
     if prefix != "w":
         section = section.replace(f'<{prefix}:sectPr', f'<{prefix}:sectPr xmlns:{prefix}="http://schemas.openxmlformats.org/wordprocessingml/2006/main"', 1)
@@ -13008,7 +13011,26 @@ def test_issue389_paragraph_xml_preserves_imported_section_and_refuses_removal(p
     paragraph = doc.paragraphs[0]
     original = paragraph.xml
     paragraph.replace_xml(original.replace('>old<', '>new<'))
-    assert paragraph.xml == original.replace('>old<', '>new<')
+    # The getter can expose a source section shell before publication and a
+    # canonical shell afterward. Its retained leaves and other children stay exact.
+    def stable_xml(xml):
+        opening, end, children = xml.partition('>')
+        declarations = r' xmlns(?::[\w.-]+)?="[^"]*"'
+        children = re.sub(
+            r'(</?)[wq]:(sectPr\b[^>]*>)',
+            lambda tag: tag[1] + 'w:' + tag[2].replace(f' xmlns:q="{word_ns}"', ''),
+            children,
+        )
+        return (
+            re.sub(declarations, '', opening),
+            sorted(re.findall(declarations, opening)),
+            end,
+            children,
+        )
+
+    expected = original.replace('>old<', '>new<')
+    assert stable_xml(paragraph.xml) == stable_xml(expected)
+    assert ET.tostring(ET.fromstring(paragraph.xml)) == ET.tostring(ET.fromstring(expected))
     assert paragraph.text == 'new'
     assert rdocx.Document.from_bytes(doc.to_bytes()).paragraphs[0].text == 'new'
     if 'x:flag="keep"' in paragraph.xml:

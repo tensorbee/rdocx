@@ -105,3 +105,13 @@ Expected unchanged (`49/49` hashes identical).
 ## Open questions
 
 None.
+
+## Hosted Word owner fingerprint correction
+
+Hosted S96.2 run `49523837537` exposed a cell fingerprint mismatch before the
+F-X376 merge fixture reached its edit. The standalone cell writer added a
+generated Word namespace declaration to a retained paragraph-mark revision.
+The plain-table qualification now declines paragraph-mark revision children,
+changes and opaque XML. These cells use the existing document-scoped owner
+writer. Keep the exact piece and whole-source fingerprint check and verify
+the existing merge fixture and clean direct-read controls.

@@ -3216,7 +3216,8 @@ fn document_namespace_scopes(xml: &[u8]) -> Result<DocumentNamespaceScopes> {
                 if scopes.is_empty() {
                     root_declarations = declarations.clone();
                 }
-                if matches!(namespace, ResolveResult::Bound(Namespace(uri)) if uri == WORD_NAMESPACE.as_bytes())
+                if scopes.len() == 1
+                    && matches!(namespace, ResolveResult::Bound(Namespace(uri)) if uri == WORD_NAMESPACE.as_bytes())
                     && matches_local_name(element.name().as_ref(), b"body")
                 {
                     return Ok(DocumentNamespaceScopes {
@@ -3234,7 +3235,8 @@ fn document_namespace_scopes(xml: &[u8]) -> Result<DocumentNamespaceScopes> {
                 if scopes.is_empty() {
                     root_declarations = declarations.clone();
                 }
-                if matches!(namespace, ResolveResult::Bound(Namespace(uri)) if uri == WORD_NAMESPACE.as_bytes())
+                if scopes.len() == 1
+                    && matches!(namespace, ResolveResult::Bound(Namespace(uri)) if uri == WORD_NAMESPACE.as_bytes())
                     && matches_local_name(element.name().as_ref(), b"body")
                 {
                     return Ok(DocumentNamespaceScopes {
@@ -15993,6 +15995,11 @@ fn paragraph_has_plain_binding_properties(paragraph: &CT_P, retain_borders: bool
                 || (retain_borders && properties.has_only_modeled_border_sources()))
             && properties.numbering_revision.is_none()
             && properties.numbering_revision_xml.is_empty()
+            && properties.rpr.as_ref().is_none_or(|mark| {
+                mark.revision_markers.is_empty()
+                    && mark.change.is_none()
+                    && mark.revision_xml.is_empty()
+            })
     })
 }
 
@@ -48154,12 +48161,23 @@ impl Document {
                     &owners[shell.owner_index].declarations,
                 );
             }
-            let released_protection = phase1_protected
+            let released_declarations = phase1_protected
                 .iter()
-                .any(|prefix| !remaining_protected.iter().any(|kept| kept == prefix));
-            if released_protection {
+                .filter(|prefix| !remaining_protected.contains(prefix))
+                .map(|prefix| format!("xmlns:{prefix}"))
+                .collect::<Vec<_>>();
+            if !released_declarations.is_empty() {
                 for (index, block) in record.blocks.iter().enumerate() {
-                    if block.declares_namespace {
+                    // Releasing a protection can only remove a declaration
+                    // for that prefix that was emitted in the first phase.
+                    if block.declares_namespace
+                        && released_declarations.iter().any(|declaration| {
+                            block
+                                .bytes
+                                .windows(declaration.len())
+                                .any(|bytes| bytes == declaration.as_bytes())
+                        })
+                    {
                         plans.refresh.insert(index);
                     }
                 }
@@ -54668,38 +54686,9 @@ impl Document {
         };
         // Borrow only this installed direct paragraph's original opening.
         // Another story or sibling control has no authority over this edit.
-        let original = direct_body_index.and_then(|index| {
-            let item = self.document.body.content.get(index)?;
-            let roots = self.document.namespace_roots.as_ref()?;
-            let source = self.document.namespace_part.as_ref()?.upgrade()?;
-            let held = self.package.get_part_shared(&self.doc_part_name)?;
-            if !Arc::ptr_eq(&source, held) || location.index_path().len() != 1 {
-                return None;
-            }
-            let group = roots
-                .1
-                .binary_search_by_key(&index, |(body, _)| *body)
-                .ok()?;
-            roots.0[roots.1[group].1.clone()].iter().find_map(|row| {
-                let (birth, range, target) = row.locate(item)?;
-                if birth.as_ptr() != Arc::as_ptr(item) {
-                    return None;
-                }
-                matches!(
-                    target,
-                    rdocx_oxml::document::ParagraphPublicationTarget::Direct(_)
-                )
-                .then(|| {
-                    NamespaceReadLayout::source_range(
-                        self.document.namespace_layout.as_deref(),
-                        index,
-                        range,
-                    )
-                    .map(|range| (held, range))
-                })
-                .flatten()
-            })
-        });
+        let original = direct_body_index
+            .filter(|_| location.index_path().len() == 1)
+            .and_then(|index| self.original_direct_paragraph_source(index));
         let mut own = Vec::new();
         if let Some((part, range)) = original {
             let fragment = &part[range.clone()];
@@ -54719,6 +54708,40 @@ impl Document {
             },
             own,
         ))
+    }
+
+    fn original_direct_paragraph_source(
+        &self,
+        slot: usize,
+    ) -> Option<(&Arc<Vec<u8>>, Range<usize>)> {
+        let item = self.document.body.content.get(slot)?;
+        let roots = self.document.namespace_roots.as_ref()?;
+        let source = self.document.namespace_part.as_ref()?.upgrade()?;
+        let held = self.package.get_part_shared(&self.doc_part_name)?;
+        if !Arc::ptr_eq(&source, held) {
+            return None;
+        }
+        let group = roots
+            .1
+            .binary_search_by_key(&slot, |(body, _)| *body)
+            .ok()?;
+        roots.0[roots.1[group].1.clone()].iter().find_map(|row| {
+            let (birth, range, target) = row.locate(item)?;
+            if birth.as_ptr() != Arc::as_ptr(item)
+                || !matches!(
+                    target,
+                    rdocx_oxml::document::ParagraphPublicationTarget::Direct(_)
+                )
+            {
+                return None;
+            }
+            let range = NamespaceReadLayout::source_range(
+                self.document.namespace_layout.as_deref(),
+                slot,
+                range,
+            )?;
+            Some((held, range))
+        })
     }
 
     // Guard the unique newly placed pair against the actual main source after
@@ -57893,10 +57916,10 @@ impl Document {
     /// The XML is [`Self::paragraph_element_xml`] for that paragraph up to
     /// the `w14` declaration, which [`Self::close_direct_fragment`] decides
     /// from the root and the paragraph alone. `None` when the child is not a
-    /// paragraph.
+    /// paragraph or its retained XML needs the complete story writer.
     #[doc(hidden)]
     pub fn direct_body_paragraph_xml(&self, slot: usize) -> Result<Option<Vec<u8>>> {
-        let Some(item @ BodyContent::Paragraph(_)) = self
+        let Some(item @ BodyContent::Paragraph(paragraph)) = self
             .document
             .body
             .content
@@ -57905,6 +57928,33 @@ impl Document {
         else {
             return Ok(None);
         };
+        if let Some((part, range)) = self.original_direct_paragraph_source(slot) {
+            let fragment = &part[range];
+            let own = root_namespace_declarations(fragment)?;
+            if !own.is_empty() {
+                // The source proof identifies a direct body child. Its only
+                // ancestors are the document and body starts, not its siblings.
+                let mut scope: BTreeMap<_, _> = document_namespace_scopes(part)?
+                    .body_bindings
+                    .into_iter()
+                    .chain(own)
+                    .map(|(name, uri)| (namespace_prefix(&name), uri))
+                    .collect();
+                scope.retain(|_, uri| !uri.is_empty());
+                let xml = close_content_fragment_namespaces(fragment, &scope)?;
+                CT_P::from_xml_fragment(&xml)?;
+                note_direct_fragment_bytes(xml.len());
+                return Ok(Some(xml));
+            }
+        }
+        if !paragraph.equations.is_empty()
+            || paragraph
+                .properties
+                .as_ref()
+                .is_some_and(|p| p.sect_pr.is_some())
+        {
+            return Ok(None);
+        }
         let (_, xml) = self.standalone_body_item(item)?;
         CT_P::from_xml_fragment(&xml)?;
         Ok(Some(xml))
@@ -139549,6 +139599,43 @@ mod tests {
             empty.paragraph_count_before_content(empty.content_count()),
             empty.document.body.paragraphs().count()
         );
+    }
+
+    #[test]
+    fn direct_paragraph_with_local_namespaces_does_not_scan_preceding_siblings() {
+        for count in [100, 400] {
+            let body = (0..count)
+                .map(|id| {
+                    format!(
+                        r#"<w:p xmlns:w14="{W14_NAMESPACE}" w14:paraId="{id:08X}"><w:r><w:t>text</w:t></w:r></w:p>"#
+                    )
+                })
+                .collect::<String>();
+            let mut package =
+                OpcPackage::from_reader(Cursor::new(Document::new().to_bytes().unwrap())).unwrap();
+            let xml = std::str::from_utf8(package.get_part("/word/document.xml").unwrap())
+                .unwrap()
+                .replacen("<w:document", r#"<w:document xmlns="urn:outer""#, 1)
+                .replacen(
+                    "<w:body>",
+                    &format!(r#"<x:opaque xmlns:x="urn:outer"><w:body xmlns:x="urn:wrong"/></x:opaque><w:body xmlns="">{body}"#),
+                    1,
+                );
+            package.set_part("/word/document.xml", xml.into_bytes());
+            let mut bytes = Cursor::new(Vec::new());
+            package.write_to(&mut bytes).unwrap();
+            let document = Document::from_bytes(bytes.get_ref()).unwrap();
+            let slot = count - 1;
+            let location = document.paragraph_story_location(slot).unwrap().unwrap();
+            assert!(document.original_direct_paragraph_source(slot).is_some());
+            FX237_PREFIX_NAMESPACE_BYTES.set(0);
+            let direct = document.direct_body_paragraph_xml(slot).unwrap().unwrap();
+            assert_eq!(FX237_PREFIX_NAMESPACE_BYTES.get(), 0);
+            assert_eq!(direct, document.paragraph_element_xml(&location).unwrap());
+            let direct = std::str::from_utf8(&direct).unwrap();
+            assert!(!direct.contains(r#"xmlns="""#));
+            assert!(!direct.contains("urn:wrong"));
+        }
     }
 
     #[test]

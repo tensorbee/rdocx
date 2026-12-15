@@ -5761,3 +5761,25 @@ Use the local provider checkpoint after the actual gate passes. It records
 the implementation dependency and preserves the pending final checks
 in the existing records. The workspace verification, final oracle and
 risk union and sprint review remain due after the remaining stories land.
+
+## Hosted Word binding composition correction
+
+S96.2 hosted run `49523837537` exposed incompatible direct and whole-story
+paragraph XML after reopen. Use the existing current-part, live-owner and
+direct-target checks to share source-opening selection between the native
+snapshot and direct paragraph XML readers. A direct read returns the original
+namespace-bearing opening when those checks qualify it. Only the part root,
+body start and selected direct paragraph supply bindings. Assert that a late
+paragraph with local declarations does not scan preceding siblings at either
+100 or 400 paragraphs. Without the source proof, an equation or paragraph-owned
+section uses the complete story writer.
+
+The same hosted run exposed five F-X268 A10 staging work failures. A local
+Cell.text reproduction isolated the extra child writes to phase two after
+releasing protection of `w15`. Unchanged picture children have other namespace
+declarations and were unnecessarily refreshed. Test the phase-one child bytes
+for each released declaration name before adding that child to the existing
+refresh plan. The lower omission filter only treats an actual matching
+namespace declaration as protected. Literal matches outside an attribute can
+only add a conservative refresh. Existing writer and complete replay checks
+still decide all emitted scopes, output bytes and failures.

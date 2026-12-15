@@ -5621,9 +5621,14 @@ Document.remove_footnote(id) and remove_endnote(id) use current checked native
 removal, independent of retired note handles. Non-bool signed32 ids are admitted
 before publication. Missing or reserved ids retain native refusal behavior.
 Public Word signatures are unchanged. Direct body XML and plain body splices
-are hidden native providers. `None` from a direct reader means the slot is
-absent or the child has the wrong kind. An invalid run or cell path inside a
-present table or paragraph is an error and does not fall back to success.
+are hidden native providers. A direct paragraph read uses an authenticated
+original opening when the paragraph bears source namespace declarations.
+Equations and paragraph-owned section properties use the complete story
+writer when there is no such opening. A reordered root namespace declaration
+does not change the retained child XML. `None` from a direct reader means the
+slot is absent, the child has the wrong kind, or the paragraph requires the
+complete story writer. An invalid run or cell path inside a present table or
+paragraph is an error and does not fall back to success.
 Debug-only `_word_whole_body_work`, `_word_splice_work` and `_word_piece_work` reset on read and
 are not stable or release exports. Debug-only `_staging_work` returns parsed bytes, scanned bytes, canonicalized bytes, ZIP bytes written, serialized children and children read. Debug-only `_reopen_work` returns ZIP writes, main parses and identifier input bytes. Both reset on read and are not stable or release exports. Python `body_locations` resolves checked body slots for `pop_content`, `insert_content`, `clone_content`, `move_content` and `insert_document`. The body arm of `TableLocation::native` is the other consumer. An end index resolves the body story and then refuses before an edit when the caller cannot remove that boundary. Debug-only `_main_body_block_scans` is cumulative and does not reset on read. It counts actual address-scan attempts and whole-fallback children, including failed attempts. It is not a stable or release export. Frame scans, whole serialization, hashes, copies and other validation remain separate costs. The counter is not a constant-time claim for the public call. Python has no `PackageReadLimits` parameter. Native read limits stay on the Rust reopen. `Document.set_story_text` is the existing Python path that reopens a changed story part. `_word_piece_work` counts actual piece read attempts. Metadata traversal, native index preparation and serialization are separate work. The splice visit count includes each ordinary owner,
 plan, prepare, commit, index and projection record on the qualified path.
