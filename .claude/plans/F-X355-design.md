@@ -5771,8 +5771,12 @@ snapshot and direct paragraph XML readers. A direct read returns the original
 namespace-bearing opening when those checks qualify it. Only the part root,
 body start and selected direct paragraph supply bindings. Assert that a late
 paragraph with local declarations does not scan preceding siblings at either
-100 or 400 paragraphs. Without the source proof, an equation or paragraph-owned
-section uses the complete story writer.
+100 or 400 paragraphs. Without the source proof, an equation uses the complete
+story writer and a section break can still use the standalone paragraph writer.
+On `e9187e950` the section-wide fallback added one whole-source read on each
+of the existing 20- and 80-paragraph owner-splice controls. Require both to
+return to zero while the imported section tests still preserve the retained
+leaves and reject removal atomically.
 
 The same hosted run exposed five F-X268 A10 staging work failures. A local
 Cell.text reproduction isolated the extra child writes to phase two after

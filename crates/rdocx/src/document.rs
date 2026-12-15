@@ -57947,12 +57947,7 @@ impl Document {
                 return Ok(Some(xml));
             }
         }
-        if !paragraph.equations.is_empty()
-            || paragraph
-                .properties
-                .as_ref()
-                .is_some_and(|p| p.sect_pr.is_some())
-        {
+        if !paragraph.equations.is_empty() {
             return Ok(None);
         }
         let (_, xml) = self.standalone_body_item(item)?;
