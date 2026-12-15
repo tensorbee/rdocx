@@ -57,9 +57,11 @@ use rdocx::{Document, Length};
 let mut document = Document::new();
 document.add_paragraph("Quarterly report");
 
-let mut summary = document.add_paragraph("");
-summary.add_run("Status: ").bold(true);
-summary.add_run("approved");
+{
+    let mut summary = document.add_paragraph("");
+    summary.add_run("Status: ").bold(true);
+    summary.add_run("approved");
+}
 
 let mut table = document.add_table(1, 2);
 assert!(table.set_column_width(0, Length::inches(2.0)));
