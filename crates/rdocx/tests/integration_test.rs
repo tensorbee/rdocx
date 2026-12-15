@@ -2579,6 +2579,19 @@ mod theme_and_embedded_font_tests {
             oracle.render_page_to_png_deterministic(0, 150.0).unwrap()
         );
 
+        // The pinned Linux LibreOffice exporter keeps the embedded part that
+        // its macOS build drops. Set up the absent-family input explicitly.
+        assert!(
+            authored
+                .remove_embedded_font("Corpus Sans", EmbeddedFontKind::Regular)
+                .unwrap()
+                .is_some()
+        );
+        let mut absent_font = corpus_font();
+        absent_font.alternate_name = None;
+        authored.set_font(absent_font).unwrap();
+        authored.set_embed_true_type_fonts(Some(false)).unwrap();
+
         struct OracleDirectory(std::path::PathBuf);
         impl Drop for OracleDirectory {
             fn drop(&mut self) {
@@ -2651,8 +2664,10 @@ mod theme_and_embedded_font_tests {
             .size(18.)
             .set_kern_value(Some(0.0));
         let normalized = Document::from_bytes(&round_trip).unwrap();
+        let absent_render = absent.render_page_to_png_deterministic(0, 150.0).unwrap();
+        assert_ne!(authored_render, absent_render);
         assert_eq!(
-            absent.render_page_to_png_deterministic(0, 150.0).unwrap(),
+            absent_render,
             normalized
                 .render_page_to_png_deterministic(0, 150.0)
                 .unwrap()

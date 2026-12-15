@@ -665,3 +665,18 @@ registered as Arial, the explicit request qualifies for the embedded
 face's split. The omitted request keeps the Windows split. Exercise both
 request orders and ceiling reuse. Preserve existing explicit-family aliases
 and caller-byte rules. No public API change is needed for either boundary.
+
+## Hosted oracle fixture correction
+
+S96.2 run `49523837537`, Rust 1.93 job `152470860451`, reached the pinned
+LibreOffice 26.2.5.2 round trip and retained `word/fonts/font1.odttf` on
+Linux. The same test with the same LibreOffice version passed the original
+absence assertions on macOS. Q-F322-7's observed macOS export behavior is
+therefore platform-specific. For the A9 absent-family row, remove the embedded
+regular face and the alternate name from the authored input and disable font
+embedding before converting it. Require the package and direct font-table
+assertions after conversion and compare its deterministic PNG with the explicit
+absent-family reference. Keep the embedded input comparison against a Carlito
+request and require the two
+reference images to differ. This preserves the renderer acceptance criteria
+without making the absent-family fixture depend on exporter font retention.
