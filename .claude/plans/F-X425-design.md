@@ -40,8 +40,8 @@ F-X292 done. The retained S96.2 producer used Word 16.115.3 build 26112915 and S
 | ID | Input | Expected | Consumers | Local evidence | Final evidence |
 |---|---|---|---|---|---|
 | A425-1 | Reporter two-comment move and remove-old-source | rdocx preserves both IDs and metadata. Word save preserves both logical comments, their parent edge and anchors, with all physical marker IDs resolving to the correct comment. | Native, Python, CLI, Word | `comments::tests::fx292_issue446_thread_move_then_delete_old_source`, `test_issue446_move_root_thread_then_remove_old_source` | Word and SDK |
-| A425-2 | Grandchild and siblings, moved and untouched | Retain supported graph and anchors. If flattening recurs, record exact changed edge and compare untouched baseline | Native graph, Word | `comments::tests::fx292_direct_story_move_selects_transitive_sparse_graph_only` | Word/SDK and conditional Q-S97-07 |
-| A425-3 | Imported full-range reply, moved and untouched | Retain complete supported range/reference and parent. If parent removal recurs, prove exact same rewrite in control | Native graph, Word | `comments::tests::fx292_full_child_wholly_before_root_keeps_boundary_group_order` | Word/SDK and conditional Q-S97-07 |
+| A425-2 | Grandchild and siblings, moved and untouched | Retain supported graph and anchors. The approved exception is Cy's parent changing from A to R in both copies, with each copy preserving its anchors and other parent edges. | Native graph, Word | `comments::tests::fx292_direct_story_move_selects_transitive_sparse_graph_only` | Word/SDK and exact matched control under Q-S97-07 |
+| A425-3 | Imported full-range reply, moved and untouched | Retain complete supported range/reference and parent. The approved exception is Ben losing Ada as parent in both copies, with each copy preserving its anchors and physical marker resolution. | Native graph, Word | `comments::tests::fx292_full_child_wholly_before_root_keeps_boundary_group_order` | Word/SDK and exact matched control under Q-S97-07 |
 | A425-4 | Word-edited and untouched outputs for all rows | All SDK errors retained, any move-specific loss fails | SDK, Word, Native | Validate marker inventories | Separate Office2019/2021 SDK and Word receipts |
 
 ## Test matrix
@@ -89,4 +89,4 @@ The contract covers the named operations, imported states and public routes abov
 | ID | Affected F-IDs and A-IDs | Decision and recommendation | Status and answer |
 |---|---|---|---|
 | Q-S97-01 | All seven stories, all A-IDs | Keep all seven stories in S97 and allow extra time for native and reporter qualification. | Answered by the user on 2026-12-16, option A |
-| Q-S97-07 | F-X425 A425-2 and A425-3 | Recommend requiring the exact before/after edge and anchor diffs on moved and untouched files before deciding whether to accept Word's own normalization. Any move-specific difference remains blocking. | Pending exact evidence, no blanket exception |
+| Q-S97-07 | F-X425 A425-2 and A425-3 | Accept only Cy changing parent from A to R and Ben losing Ada as parent when the same change occurs in the untouched controls and each copy retains its own expected anchors. All other edge and marker checks still apply. | Answered by the user on 2026-12-16, conditional on matching S97 evidence |
