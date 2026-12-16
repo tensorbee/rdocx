@@ -85,7 +85,10 @@ Ordinary deterministic outputs are expected to stay byte-identical on this draft
 
 ## Implementation checklist
 
-- [ ] Trace each used owner through the paginated painter, including split/repeated/nested owners. Confirm typed lower property readers and supported defaults. Add the named provider regressions and HLD, then obtain the genuine local provider checkpoint.
+- [x] Trace each used owner through the paginated painter, including split, repeated and nested owners. Confirm typed property readers and supported defaults.
+- [x] Add the named provider regressions and update the two HLD files. The twelve focused layout cases and the existing repeated annotation control passed. Independent microscope pass 2 cleared the reviewed source.
+- [ ] Integrate the genuine local provider checkpoint before F-X243 starts.
+- [ ] Pass the integrated qpdf geometry and PDF form structure, veraPDF profiles, Acrobat Reader and Preview edit and reopen, deterministic hash and golden controls, workspace Clippy, packaging and WASM checks.
 
 The contract covers the named operations, imported states and public routes above. Pending tools and evidence remain due at the stated gate. A source diagnosis outside this contract requires a design revision before repair.
 

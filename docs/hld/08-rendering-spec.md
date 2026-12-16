@@ -296,6 +296,17 @@ logo 200 times.
 
 ## The PDF backend
 
+Word provenance layouts expose immutable form fields alongside the ordinary
+page paint. Each field retains its current value and source identity data. A
+fragment records a zero-based physical page, an axis-aligned rectangle in
+top-left points, the resolved font and the final leaf indices that paint the
+value or its placeholder. Actual placed line bands and advances determine
+the rectangles. Transforming a frame, cell or page transforms those bounds.
+A placed empty control uses its caret and a width of at most one em of the
+available line, without adding static paint. A repeated section or table heading has its own occurrence, even when
+a table repeats in two columns on the same page. Split fragments of one
+body occurrence stay together for fillable-export refusal. The ordinary PDF writer is unchanged.
+
 Each owned font ID identifies exact source bytes, a selected collection face,
 variation coordinates and synthesis policy. Matching static style faces take
 priority. Variable bold selects weight700 within the declared limits. Regular

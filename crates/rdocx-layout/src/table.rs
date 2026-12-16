@@ -1819,7 +1819,7 @@ fn layout_cell_content(
                         doc_grid,
                     )?;
                 if let Some(registry) = sources {
-                    registry.bind_text_boxes(&mut block, &mut paint, source)?;
+                    registry.bind_paragraph_sources(&mut block, &mut paint, source)?;
                 }
                 blocks.push(CellBlock::Paragraph(block));
                 semantics.push(CellBlockSemantics::Paragraph(ParagraphSemantics {
@@ -1985,7 +1985,7 @@ fn layout_control_cell_content(
                         doc_grid,
                     )?;
                 if let Some(registry) = sources {
-                    registry.bind_text_boxes(&mut block, &mut paint, source)?;
+                    registry.bind_paragraph_sources(&mut block, &mut paint, source)?;
                 }
                 blocks.push(CellBlock::Paragraph(block));
                 semantics.push(CellBlockSemantics::Paragraph(ParagraphSemantics {

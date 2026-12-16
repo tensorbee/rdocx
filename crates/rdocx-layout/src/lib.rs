@@ -338,6 +338,52 @@ pub(crate) struct ParagraphNavigation {
     pub accepted_runs: usize,
 }
 
+/// Current value of one placed Word form field.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum FormValue {
+    /// A plain, rich, date or legacy text field.
+    Text {
+        value: String,
+        multiline: bool,
+        date_format: Option<String>,
+    },
+    /// A modern or legacy checkbox.
+    CheckBox { checked: bool },
+    /// An ordered drop-down list or editable combo box.
+    Choice {
+        editable: bool,
+        /// Each option contains its export value and visible label.
+        options: Vec<(String, String)>,
+        /// Selected export value, or free text for an editable combo.
+        selected: Option<String>,
+    },
+}
+
+/// One page fragment of an actual layout occurrence.
+#[derive(Debug, Clone, PartialEq)]
+pub struct FormWidget {
+    /// Zero-based physical page index.
+    pub page_index: usize,
+    /// Page-local rectangle in points relative to the top-left origin.
+    pub rect: Rect,
+    /// A font resolved by this layout, when present.
+    pub font_id: Option<FontId>,
+    /// Zero-based value and placeholder leaf indices in this page's final walk.
+    pub value_leaf_indices: Vec<usize>,
+}
+
+/// A form field and its physical occurrences in this layout snapshot.
+#[derive(Debug, Clone, PartialEq)]
+pub struct PlacedFormField {
+    pub name: String,
+    pub tooltip: Option<String>,
+    pub value: FormValue,
+    pub source_tag: Option<String>,
+    pub source_control_type: Option<rdocx_oxml::content_control::SdtType>,
+    /// Each complete occurrence contains one or more physical page fragments.
+    pub occurrences: Vec<Vec<FormWidget>>,
+}
+
 /// Complete layout output plus its result-local Word source map.
 #[derive(Debug)]
 pub struct WordLayoutResult {
@@ -354,6 +400,7 @@ pub struct WordLayoutResult {
     page_reference_names: Vec<String>,
     page_sections: Vec<WordPageSection>,
     field_placements: Vec<WordFieldPlacement>,
+    form_fields: Vec<PlacedFormField>,
     bookmark_pages: std::collections::BTreeMap<usize, WordPageSection>,
     field_source_xml: std::collections::BTreeMap<oxml_layout::FieldSource, Vec<u8>>,
     text_box_owner_indices: std::collections::BTreeMap<WordStory, usize>,
@@ -403,6 +450,11 @@ impl WordLayoutResult {
                 .filter(|other| other.story == path.story)
                 .count(),
         )
+    }
+
+    /// Form fields physically placed by this immutable layout.
+    pub fn form_fields(&self) -> &[PlacedFormField] {
+        &self.form_fields
     }
 
     /// Every placed field occurrence, including shared story repetitions.
@@ -645,6 +697,7 @@ fn finish_word_layout_result(
         body_fragments,
         page_sections,
         field_placements,
+        form_fields: engine.take_form_fields(),
         bookmark_pages: ordered(bookmark_pages),
         field_source_xml: ordered(engine.take_field_source_xml()),
         text_box_owner_indices: ordered(engine.take_text_box_owner_indices()),

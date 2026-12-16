@@ -92,6 +92,7 @@ const WORD_EXACT_LINE_BASELINE_EM: f64 = 0.8;
 #[derive(Clone, Copy)]
 struct ProjectedRun<'a> {
     run: &'a CT_R,
+    form_control: Option<&'a CT_Sdt>,
     boundary: usize,
     raw_order: RawOrder,
     ordinary_run_index: Option<usize>,
@@ -242,6 +243,7 @@ pub(crate) struct SourceRegistry {
     story_owner_children: HashMap<WordStory, Vec<usize>>,
     revision_view: RevisionView,
     text_box_sources: HashMap<SourceNodeId, Vec<TextBoxSourceBinding>>,
+    block_forms: HashMap<SourceNodeId, Arc<crate::block::WordFormPaintOwner>>,
     preparation_error: Option<String>,
 }
 
@@ -263,6 +265,7 @@ impl SourceRegistry {
             story_owner_children: HashMap::new(),
             revision_view: input.revision_view,
             text_box_sources: HashMap::new(),
+            block_forms: HashMap::new(),
             preparation_error: None,
         };
         registry.collect_story_body(body, &WordStory::Document);
@@ -430,6 +433,14 @@ impl SourceRegistry {
                 )
             })
             .collect();
+        self.block_forms = std::mem::take(&mut self.block_forms)
+            .into_iter()
+            .map(|(node, mut owner)| {
+                let source = forward[&owner.node];
+                Arc::make_mut(&mut owner).node = source;
+                (forward[&node], owner)
+            })
+            .collect();
         self.text_box_sources = std::mem::take(&mut self.text_box_sources)
             .into_iter()
             .map(|(owner, mut bindings)| {
@@ -465,6 +476,7 @@ impl SourceRegistry {
             story_owner_children: HashMap::new(),
             revision_view: input.revision_view,
             text_box_sources: HashMap::new(),
+            block_forms: HashMap::new(),
             preparation_error: None,
         };
 
@@ -484,24 +496,7 @@ impl SourceRegistry {
                 }
                 BodyContent::ContentControl(control) => {
                     registry.body_ids.push(None);
-                    let mut items = Vec::new();
-                    collect_body_control_layout_items(control, &[body_index], &mut items);
-                    for item in items {
-                        match item {
-                            MainStoryLayoutItem::Paragraph(paragraph, children) => {
-                                registry.insert(
-                                    WordSourcePath {
-                                        story: WordStory::Document,
-                                        children,
-                                    },
-                                    paragraph,
-                                );
-                            }
-                            MainStoryLayoutItem::Table(table, children) => {
-                                registry.collect_table(table, &WordStory::Document, &children)
-                            }
-                        }
-                    }
+                    registry.collect_cell_control(control, &WordStory::Document, &[body_index]);
                 }
                 BodyContent::RawXml(_) => {
                     registry.body_ids.push(None);
@@ -592,33 +587,81 @@ impl SourceRegistry {
     }
 
     fn collect_story_body(&mut self, body: &CT_Body, story: &WordStory) {
-        for item in body_layout_items(body) {
-            match item {
-                MainStoryLayoutItem::Paragraph(paragraph, children) => {
-                    self.insert(
-                        WordSourcePath {
-                            story: story.clone(),
-                            children,
-                        },
-                        paragraph,
-                    );
+        for (index, content) in body.content.iter().enumerate() {
+            let children = vec![index];
+            match content.as_ref() {
+                BodyContent::Paragraph(paragraph) => self.insert(
+                    WordSourcePath {
+                        story: story.clone(),
+                        children,
+                    },
+                    paragraph,
+                ),
+                BodyContent::Table(table) => self.collect_table(table, story, &children),
+                BodyContent::ContentControl(control) => {
+                    self.collect_cell_control(control, story, &children)
                 }
-                MainStoryLayoutItem::Table(table, children) => {
-                    self.collect_table(table, story, &children)
-                }
+                BodyContent::RawXml(_) => {}
             }
         }
     }
 
     fn collect_table(&mut self, table: &CT_Tbl, story: &WordStory, prefix: &[usize]) {
+        fn form_owner<'a>(mut control: &'a CT_Sdt, children: &[usize]) -> Option<&'a CT_Sdt> {
+            let mut owner = None;
+            for child in children {
+                if control
+                    .properties
+                    .as_ref()
+                    .and_then(|properties| properties.control_type)
+                    .is_some_and(is_form_control_kind)
+                {
+                    owner = Some(control);
+                }
+                match control.content.get(*child) {
+                    Some(SdtContent::ContentControl(nested)) => control = nested,
+                    _ => break,
+                }
+            }
+            owner
+        }
+
+        let mut row_forms = HashMap::<*const CT_Sdt, (&CT_Sdt, Vec<std::ops::Range<usize>>)>::new();
+        let mut cell_forms =
+            HashMap::<*const CT_Sdt, (&CT_Sdt, Vec<std::ops::Range<usize>>)>::new();
         for (row, row_path) in table::layout_table_rows(table, prefix) {
+            let first_row_node = self.nodes.len();
             for (cell, cell_path) in table::layout_row_cells(row, &row_path) {
+                let first_cell_node = self.nodes.len();
                 for (content_index, content) in cell.content.iter().enumerate() {
                     let mut content_path = cell_path.clone();
                     content_path.push(content_index);
                     self.collect_cell_content(content, story, &content_path);
                 }
+                if let [usize::MAX, _, ordinal, children @ ..] = &cell_path[row_path.len()..]
+                    && let Some((_, _, control)) = row.content_controls.get(*ordinal)
+                    && let Some(owner) = form_owner(control, children)
+                {
+                    cell_forms
+                        .entry(std::ptr::from_ref(owner))
+                        .or_insert_with(|| (owner, Vec::new()))
+                        .1
+                        .push(first_cell_node..self.nodes.len());
+                }
             }
+            if let [usize::MAX, _, ordinal, children @ ..] = &row_path[prefix.len()..]
+                && let Some((_, _, control)) = table.content_controls.get(*ordinal)
+                && let Some(owner) = form_owner(control, children)
+            {
+                row_forms
+                    .entry(std::ptr::from_ref(owner))
+                    .or_insert_with(|| (owner, Vec::new()))
+                    .1
+                    .push(first_row_node..self.nodes.len());
+            }
+        }
+        for (owner, node_ranges) in cell_forms.into_values().chain(row_forms.into_values()) {
+            self.record_block_form(node_ranges.into_iter().flatten(), owner);
         }
     }
 
@@ -637,6 +680,7 @@ impl SourceRegistry {
     }
 
     fn collect_cell_control(&mut self, control: &CT_Sdt, story: &WordStory, path: &[usize]) {
+        let first_node_index = self.nodes.len();
         for (content_index, content) in control.content.iter().enumerate() {
             let mut content_path = path.to_vec();
             content_path.push(content_index);
@@ -657,6 +701,59 @@ impl SourceRegistry {
                 | SdtContent::Run(_)
                 | SdtContent::RawXml(_) => {}
             }
+        }
+        self.record_block_form(first_node_index..self.nodes.len(), control);
+    }
+
+    fn record_block_form(&mut self, node_indices: impl Iterator<Item = usize>, control: &CT_Sdt) {
+        let Some(properties) = control.properties.as_ref() else {
+            return;
+        };
+        let Some(kind) = properties.control_type else {
+            return;
+        };
+        if !is_form_control_kind(kind) {
+            return;
+        }
+        let mut display = String::new();
+        let mut ids = Vec::new();
+        for index in node_indices {
+            let Some(node) = u32::try_from(index + 1).ok().and_then(SourceNodeId::new) else {
+                continue;
+            };
+            if self.block_forms.contains_key(&node) {
+                continue;
+            }
+            if let Some(facts) = self.navigation_sources.get(&node) {
+                if !ids.is_empty() {
+                    display.push('\n');
+                }
+                display.push_str(&facts.text);
+                ids.push(node);
+            }
+        }
+        let Some(node) = ids.first().copied() else {
+            return;
+        };
+        let Some(value) = inline_form_value(control, display) else {
+            return;
+        };
+        let owner = Arc::new(crate::block::WordFormPaintOwner {
+            node,
+            value,
+            first_run: 0,
+            order_within_run: 0,
+            tag: properties.tag.clone(),
+            alias: properties.alias.clone(),
+            kind: Some(kind),
+            legacy_source: None,
+            legacy_name: None,
+            help: None,
+            spans: Vec::new(),
+            caret: None,
+        });
+        for node in ids {
+            self.block_forms.insert(node, Arc::clone(&owner));
         }
     }
 
@@ -798,12 +895,17 @@ impl SourceRegistry {
         self.register_text_boxes(node, paragraph);
     }
 
-    pub(crate) fn bind_text_boxes(
+    pub(crate) fn bind_paragraph_sources(
         &self,
         block: &mut ParagraphBlock,
         paint: &mut WordParagraphPaint,
         owner: Option<SourceNodeId>,
     ) -> Result<()> {
+        if let Some(owner) = owner
+            && let Some(form) = self.block_forms.get(&owner)
+        {
+            paint.block_forms.push((owner, Arc::clone(form)));
+        }
         let Some(children) = owner.and_then(|owner| self.text_box_sources.get(&owner)) else {
             return Ok(());
         };
@@ -815,7 +917,7 @@ impl SourceRegistry {
         self.bind_text_box_anchors(&mut block.anchored, &mut paint.anchors, children)
     }
 
-    fn bind_joined_text_boxes(
+    fn bind_joined_paragraph_sources(
         &self,
         block: &mut ParagraphBlock,
         paint: &mut WordParagraphPaint,
@@ -835,6 +937,11 @@ impl SourceRegistry {
                 ));
             }
             cursor = range.end;
+            if let Some(owner) = owner
+                && let Some(form) = self.block_forms.get(owner)
+            {
+                paint.block_forms.push((*owner, Arc::clone(form)));
+            }
             let Some(children) = owner.and_then(|owner| self.text_box_sources.get(&owner)) else {
                 continue;
             };
@@ -881,7 +988,7 @@ impl SourceRegistry {
                         {
                             rebind_paragraph_source(paragraph, Some(*node))?;
                             paint.rebind_source(Some(*node))?;
-                            self.bind_text_boxes(paragraph, paint, Some(*node))?;
+                            self.bind_paragraph_sources(paragraph, paint, Some(*node))?;
                         }
                     }
                     TextBoxSourceBinding::Body(nodes) => {
@@ -2536,6 +2643,7 @@ fn project_paragraph_runs(para: &CT_P, view: RevisionView) -> Vec<ProjectedRun<'
                 run,
                 boundary,
                 raw_order: RawOrder::AfterRaw,
+                form_control: None,
                 ordinary_run_index: Some(boundary),
                 hyperlink_index: None,
                 force_underline: false,
@@ -2614,6 +2722,7 @@ fn project_control_runs<'a>(
     raw_order: RawOrder,
     projected: &mut Vec<ProjectedRun<'a>>,
 ) {
+    let first_run = projected.len();
     for content_boundary in 0..=control.content.len() {
         for (_, revision) in control
             .revisions()
@@ -2630,6 +2739,7 @@ fn project_control_runs<'a>(
                     run,
                     boundary,
                     raw_order,
+                    form_control: None,
                     ordinary_run_index: None,
                     hyperlink_index: None,
                     force_underline: false,
@@ -2654,6 +2764,226 @@ fn project_control_runs<'a>(
                 SdtContent::RawXml(_) => {}
             }
         }
+    }
+    if control
+        .properties
+        .as_ref()
+        .and_then(|properties| properties.control_type)
+        .is_some_and(is_form_control_kind)
+    {
+        for run in &mut projected[first_run..] {
+            if run.form_control.is_none() {
+                run.form_control = Some(control);
+            }
+        }
+    }
+}
+
+fn collect_inline_form_fields(
+    pages: &[Arc<oxml_layout::PageFrame>],
+    policies: &[PaintPolicies],
+    nodes: &[WordSourcePath],
+) -> Vec<crate::PlacedFormField> {
+    use crate::{FormWidget, PlacedFormField};
+    use std::collections::HashSet;
+
+    let mut placed = BTreeMap::new();
+    let mut decorations = BTreeMap::<_, Vec<_>>::new();
+    for (page_index, (page, policies)) in pages.iter().zip(policies).enumerate() {
+        policies.walk_form_lines(&page.elements, &mut |leaf, owner, scope, geometry| {
+            let key = (
+                owner.node.get(),
+                owner.first_run,
+                owner.legacy_source.map(|source| source.index),
+                owner.order_within_run,
+            );
+            let occurrence = scope.map(|scope| (page_index, scope));
+            let Some((rect, font)) = geometry else {
+                decorations
+                    .entry((key, occurrence))
+                    .or_default()
+                    .extend(leaf.map(|leaf| (page_index, leaf)));
+                return;
+            };
+            let (_, occurrences) = placed
+                .entry(key)
+                .or_insert_with(|| (owner, BTreeMap::new()));
+            let fragments = occurrences
+                .entry(occurrence)
+                .or_insert_with(Vec::<FormWidget>::new);
+            if let Some(widget) = fragments
+                .last_mut()
+                .filter(|item| item.page_index == page_index)
+            {
+                let right = (widget.rect.x + widget.rect.width).max(rect.x + rect.width);
+                let bottom = (widget.rect.y + widget.rect.height).max(rect.y + rect.height);
+                widget.rect.x = widget.rect.x.min(rect.x);
+                widget.rect.y = widget.rect.y.min(rect.y);
+                widget.rect.width = right - widget.rect.x;
+                widget.rect.height = bottom - widget.rect.y;
+                widget.value_leaf_indices.extend(leaf);
+            } else {
+                fragments.push(FormWidget {
+                    page_index,
+                    rect,
+                    font_id: Some(font),
+                    value_leaf_indices: leaf.into_iter().collect(),
+                });
+            }
+        });
+    }
+    for (key, (_, occurrences)) in &mut placed {
+        for (occurrence, fragments) in occurrences {
+            if let Some(leaves) = decorations.remove(&(*key, *occurrence)) {
+                for (page, leaf) in leaves {
+                    if let Ok(index) =
+                        fragments.binary_search_by_key(&page, |widget| widget.page_index)
+                    {
+                        fragments[index].value_leaf_indices.push(leaf);
+                    }
+                }
+                for fragment in fragments {
+                    fragment.value_leaf_indices.sort_unstable();
+                    fragment.value_leaf_indices.dedup();
+                }
+            }
+        }
+    }
+    let authored: HashSet<&str> = placed
+        .values()
+        .filter_map(|(owner, _)| {
+            owner
+                .tag
+                .as_deref()
+                .filter(|tag| !tag.trim().is_empty())
+                .or(owner
+                    .alias
+                    .as_deref()
+                    .filter(|alias| !alias.trim().is_empty()))
+                .or(owner
+                    .legacy_name
+                    .as_deref()
+                    .filter(|name| !name.trim().is_empty()))
+        })
+        .collect();
+    let mut used = HashSet::new();
+    placed
+        .into_values()
+        .enumerate()
+        .map(|(index, (owner, occurrences))| {
+            let tag = owner.tag.as_ref().filter(|tag| !tag.trim().is_empty());
+            let alias = owner
+                .alias
+                .as_ref()
+                .filter(|alias| !alias.trim().is_empty());
+            let preferred = tag.or(alias).or(owner
+                .legacy_name
+                .as_ref()
+                .filter(|name| !name.trim().is_empty()));
+            let stem = preferred
+                .cloned()
+                .unwrap_or_else(|| format!("field-{}", index + 1));
+            let mut name = stem.clone();
+            let mut suffix = 2;
+            while used.contains(&name)
+                || (authored.contains(name.as_str()) && (preferred.is_none() || name != stem))
+            {
+                name = format!("{stem}~{suffix}");
+                suffix += 1;
+            }
+            used.insert(name.clone());
+            let repeated = nodes
+                .get((owner.node.get() - 1) as usize)
+                .is_some_and(|path| {
+                    matches!(
+                        path.story,
+                        WordStory::Header { .. } | WordStory::Footer { .. }
+                    )
+                });
+            PlacedFormField {
+                name,
+                tooltip: alias.cloned().or_else(|| owner.help.clone()),
+                value: owner.value.clone(),
+                source_tag: owner.tag.clone(),
+                source_control_type: owner.kind,
+                occurrences: occurrences
+                    .into_iter()
+                    .flat_map(|(scope, fragments)| {
+                        if repeated && scope.is_none() {
+                            fragments
+                                .into_iter()
+                                .map(|fragment| vec![fragment])
+                                .collect::<Vec<_>>()
+                        } else {
+                            vec![fragments]
+                        }
+                    })
+                    .collect(),
+            }
+        })
+        .collect()
+}
+
+fn is_form_control_kind(kind: rdocx_oxml::content_control::SdtType) -> bool {
+    use rdocx_oxml::content_control::SdtType;
+    matches!(
+        kind,
+        SdtType::PlainText
+            | SdtType::RichText
+            | SdtType::Date
+            | SdtType::CheckBox
+            | SdtType::DropDownList
+            | SdtType::ComboBox
+    )
+}
+
+fn inline_form_value(control: &CT_Sdt, mut display: String) -> Option<crate::FormValue> {
+    use crate::FormValue;
+    use rdocx_oxml::content_control::SdtType;
+
+    let properties = control.properties.as_ref()?;
+    let kind = properties.control_type?;
+    let placeholder = properties.form_showing_placeholder().ok()?;
+    if placeholder {
+        display.clear();
+    }
+    match kind {
+        SdtType::PlainText | SdtType::RichText | SdtType::Date => Some(FormValue::Text {
+            value: display,
+            multiline: kind == SdtType::RichText || properties.form_plain_multiline(),
+            date_format: if kind == SdtType::Date {
+                properties.form_date_format().ok()?
+            } else {
+                None
+            },
+        }),
+        SdtType::CheckBox => Some(FormValue::CheckBox {
+            checked: properties.form_checkbox_checked().ok()?,
+        }),
+        SdtType::DropDownList | SdtType::ComboBox => {
+            let options = properties.form_choices().ok()?;
+            let editable = kind == SdtType::ComboBox;
+            let selected = if placeholder {
+                None
+            } else {
+                let mut matches = options
+                    .iter()
+                    .filter(|(value, label)| *value == display || *label == display);
+                match matches.next() {
+                    Some((value, _)) if matches.all(|(next, _)| next == value) => {
+                        Some(value.clone())
+                    }
+                    _ if editable => Some(display),
+                    _ => None,
+                }
+            };
+            Some(FormValue::Choice {
+                editable,
+                options,
+                selected,
+            })
+        }
+        _ => None,
     }
 }
 
@@ -2819,6 +3149,7 @@ fn project_revision_runs<'a>(
                 run,
                 boundary,
                 raw_order,
+                form_control: None,
                 ordinary_run_index: None,
                 hyperlink_index,
                 force_underline,
@@ -3196,6 +3527,7 @@ pub struct Engine {
     last_body_fragments: Vec<Vec<WordBodyLayoutFragment>>,
     last_page_sections: Vec<crate::WordPageSection>,
     last_field_placements: Vec<crate::WordFieldPlacement>,
+    last_form_fields: Vec<crate::PlacedFormField>,
     last_bookmark_pages: HashMap<usize, crate::WordPageSection>,
     last_field_source_xml: HashMap<FieldSource, Vec<u8>>,
     last_text_box_owner_indices: HashMap<WordStory, usize>,
@@ -4287,6 +4619,7 @@ fn stored_note_cache_runs(
                 run,
                 boundary,
                 raw_order: RawOrder::BeforeRaw,
+                form_control: None,
                 ordinary_run_index: Some(boundary),
                 hyperlink_index: None,
                 force_underline: false,
@@ -4670,6 +5003,7 @@ impl Engine {
             last_body_fragments: Vec::new(),
             last_page_sections: Vec::new(),
             last_field_placements: Vec::new(),
+            last_form_fields: Vec::new(),
             last_bookmark_pages: HashMap::new(),
             last_field_source_xml: HashMap::new(),
             last_text_box_owner_indices: HashMap::new(),
@@ -4765,6 +5099,7 @@ impl Engine {
         self.last_body_fragments.clear();
         self.last_page_sections.clear();
         self.last_field_placements.clear();
+        self.last_form_fields.clear();
         self.last_bookmark_pages.clear();
         self.last_field_source_xml.clear();
         self.last_text_box_owner_indices.clear();
@@ -4978,6 +5313,10 @@ impl Engine {
             Ok((result, sources.nodes))
         })();
         self.clear_restart_owner_rows_on_error(result)
+    }
+
+    pub(crate) fn take_form_fields(&mut self) -> Vec<crate::PlacedFormField> {
+        std::mem::take(&mut self.last_form_fields)
     }
 
     pub(crate) fn take_field_snapshot(
@@ -6695,6 +7034,7 @@ impl Engine {
         {
             apply_word_comment_margin_and_balloons(
                 &mut pages,
+                &mut page_policies,
                 &sections,
                 &self.last_page_sections,
                 &placed_comment_anchors,
@@ -6703,6 +7043,10 @@ impl Engine {
                 &mut self.font_manager,
             )?;
         }
+
+        self.last_form_fields = sources.map_or_else(Vec::new, |sources| {
+            collect_inline_form_fields(&pages, &page_policies, &sources.nodes)
+        });
 
         #[cfg(test)]
         {
@@ -7093,26 +7437,38 @@ impl Engine {
                     self.last_prepared_blocks += 1;
                 }
 
-                if let Some(registry) = sources
-                    && let SharedLayoutBlock::Owned {
-                        block,
-                        semantics: Some(semantics),
-                        ..
-                    } = &mut block
-                    && let LayoutBlock::Paragraph(paragraph) = block.as_mut()
-                {
-                    if let Some(joined) = &joined {
-                        registry.bind_joined_text_boxes(
-                            paragraph,
-                            Arc::make_mut(&mut semantics.paint),
-                            joined,
-                        )?;
-                    } else {
-                        registry.bind_text_boxes(
-                            paragraph,
-                            Arc::make_mut(&mut semantics.paint),
-                            source,
-                        )?;
+                if let Some(registry) = sources {
+                    match &mut block {
+                        SharedLayoutBlock::Owned {
+                            block,
+                            semantics: Some(semantics),
+                            ..
+                        } => {
+                            if let LayoutBlock::Paragraph(paragraph) = block.as_mut() {
+                                if let Some(joined) = &joined {
+                                    registry.bind_joined_paragraph_sources(
+                                        paragraph,
+                                        Arc::make_mut(&mut semantics.paint),
+                                        joined,
+                                    )?;
+                                } else {
+                                    registry.bind_paragraph_sources(
+                                        paragraph,
+                                        Arc::make_mut(&mut semantics.paint),
+                                        source,
+                                    )?;
+                                }
+                            }
+                        }
+                        SharedLayoutBlock::Paragraph { semantics, .. }
+                            if let Some(source) = source
+                                && let Some(form) = registry.block_forms.get(&source) =>
+                        {
+                            Arc::make_mut(&mut semantics.paint)
+                                .block_forms
+                                .push((source, Arc::clone(form)));
+                        }
+                        _ => {}
                     }
                 }
 
@@ -10355,7 +10711,7 @@ fn rebind_header_footer_sources(
         let paint = Arc::make_mut(&mut facts.paint);
         paint.rebind_source(source)?;
         if let Some(registry) = sources {
-            registry.bind_text_boxes(block, paint, source)?;
+            registry.bind_paragraph_sources(block, paint, source)?;
         }
     }
     Ok(())
@@ -13627,6 +13983,7 @@ fn layout_paragraph_with_source_and_table(
 
     // Convert runs to inline items
     let mut inline_items = Vec::new();
+    let mut form_inputs = HashMap::new();
     let mut multilingual_styles = HashMap::<usize, WordMultilingualStyle>::new();
     let mut requested_context_bytes = 0usize;
     let mut requested_context_entries = 0usize;
@@ -14033,6 +14390,191 @@ fn layout_paragraph_with_source_and_table(
             None
         };
         stored_caches.push(cache);
+    }
+    // Use the same source intervals as the shaper. Empty direct controls
+    // have no projected run, so their authored boundary supplies a caret.
+    let mut inline_forms = Vec::new();
+    if projected_runs
+        .iter()
+        .any(|(_, run)| run.form_control.is_some())
+        || parts
+            .iter()
+            .any(|part| !part.paragraph.content_controls.is_empty())
+    {
+        struct FormInput<'a> {
+            control: &'a CT_Sdt,
+            node: SourceNodeId,
+            part_index: usize,
+            raw_order: RawOrder,
+            boundary: usize,
+            run_index: usize,
+            caret: u32,
+            spans: Vec<std::ops::Range<u32>>,
+            display: String,
+        }
+        let mut offsets = vec![0u32; parts.len()];
+        let mut run_starts = Vec::with_capacity(projected_runs.len());
+        let mut owner_indices = HashMap::new();
+        let mut owners: Vec<FormInput<'_>> = Vec::new();
+        for (run_index, ((part_index, projected), length)) in
+            projected_runs.iter().zip(&stored_char_lengths).enumerate()
+        {
+            let start = offsets[*part_index];
+            let end = start.saturating_add(u32::try_from(*length).unwrap_or(u32::MAX));
+            offsets[*part_index] = end;
+            run_starts.push(start);
+            let (Some(control), Some(node)) =
+                (projected.form_control, parts[*part_index].source_node)
+            else {
+                continue;
+            };
+            let index = *owner_indices
+                .entry((node, std::ptr::from_ref(control)))
+                .or_insert_with(|| {
+                    let first = owners.len();
+                    owners.push(FormInput {
+                        control,
+                        node,
+                        part_index: *part_index,
+                        raw_order: projected.raw_order,
+                        boundary: projected.boundary,
+                        run_index,
+                        caret: start,
+                        spans: Vec::new(),
+                        display: String::new(),
+                    });
+                    first
+                });
+            let owner = &mut owners[index];
+            if start < end {
+                if let Some(prior) = owner.spans.last_mut().filter(|prior| prior.end == start) {
+                    prior.end = end;
+                } else {
+                    owner.spans.push(start..end);
+                }
+            }
+            owner.display.push_str(&projected.run.text());
+        }
+        for (part_index, part) in parts.iter().enumerate() {
+            let Some(node) = part.source_node else {
+                continue;
+            };
+            for (boundary, raw_before, _, control) in &part.paragraph.content_controls {
+                let raw_order = RawOrder::Raw(*raw_before);
+                if !control
+                    .properties
+                    .as_ref()
+                    .and_then(|properties| properties.control_type)
+                    .is_some_and(is_form_control_kind)
+                    || owner_indices.contains_key(&(node, std::ptr::from_ref(control)))
+                {
+                    continue;
+                }
+                let (run_index, caret) = projected_runs
+                    .iter()
+                    .zip(&run_starts)
+                    .enumerate()
+                    .find_map(|(index, ((origin, run), start))| {
+                        (*origin == part_index
+                            && (run.boundary, run.raw_order) > (*boundary, raw_order))
+                            .then_some((index, *start))
+                    })
+                    .unwrap_or((projected_runs.len(), offsets[part_index]));
+                owners.push(FormInput {
+                    control,
+                    node,
+                    part_index,
+                    raw_order,
+                    boundary: *boundary,
+                    run_index,
+                    caret,
+                    spans: Vec::new(),
+                    display: String::new(),
+                });
+            }
+        }
+        owners.sort_by_key(|owner| (owner.part_index, owner.boundary, owner.raw_order));
+        inline_forms.extend(
+            owners
+                .into_iter()
+                .enumerate()
+                .filter_map(|(ordinal, owner)| {
+                    let properties = owner.control.properties.as_ref()?;
+                    let caret = owner
+                        .spans
+                        .is_empty()
+                        .then_some((owner.caret, owner.caret < offsets[owner.part_index]));
+                    Some(Arc::new(crate::block::WordFormPaintOwner {
+                        node: owner.node,
+                        first_run: owner.run_index + 1,
+                        order_within_run: ordinal,
+                        spans: owner.spans,
+                        caret,
+                        tag: properties.tag.clone(),
+                        alias: properties.alias.clone(),
+                        kind: Some(properties.control_type?),
+                        legacy_source: None,
+                        legacy_name: None,
+                        help: None,
+                        value: inline_form_value(owner.control, owner.display)?,
+                    }))
+                }),
+        );
+    }
+    for (run_index, (part_index, projected)) in projected_runs.iter().enumerate() {
+        for content in &projected.run.content {
+            let RunContent::Field(field) = content else {
+                continue;
+            };
+            let Some(form) = field.legacy_form.as_ref() else {
+                continue;
+            };
+            let Some(node) = parts[*part_index].source_node else {
+                continue;
+            };
+            let Some(index) = part_field_indices[*part_index].get(&std::ptr::from_ref(field))
+            else {
+                continue;
+            };
+            let Ok(Some(value)) = field.legacy_form_value() else {
+                continue;
+            };
+            use rdocx_oxml::text::LegacyFormFieldValue;
+            let value = match value {
+                LegacyFormFieldValue::Text(value) => crate::FormValue::Text {
+                    multiline: value.contains('\n'),
+                    value,
+                    date_format: None,
+                },
+                LegacyFormFieldValue::Checked(checked) => crate::FormValue::CheckBox { checked },
+                LegacyFormFieldValue::SelectedIndex(selected) => crate::FormValue::Choice {
+                    editable: false,
+                    options: form
+                        .choices
+                        .iter()
+                        .map(|value| (value.clone(), value.clone()))
+                        .collect(),
+                    selected: form.choices.get(selected).cloned(),
+                },
+            };
+            inline_forms.push(Arc::new(crate::block::WordFormPaintOwner {
+                node,
+                first_run: run_index + 1,
+                order_within_run: 0,
+                tag: None,
+                alias: None,
+                kind: None,
+                legacy_source: Some(FieldSource {
+                    node,
+                    index: *index,
+                }),
+                legacy_name: form.name.clone(),
+                help: field.legacy_form_literal_help().ok().flatten(),
+                value,
+                spans: Vec::new(),
+                caret: None,
+            }));
+        }
     }
     let mut expanded = Vec::new();
     for (index, ((part_index, projected), cache)) in
@@ -14479,6 +15021,22 @@ fn layout_paragraph_with_source_and_table(
                         note_reference_source: None,
                     };
                     let item_index = inline_items.len();
+                    if source.is_none()
+                        && let (Some(node), Ok(start), Ok(end)) = (
+                            source_node,
+                            u32::try_from(content_char_start),
+                            u32::try_from(content_char_start + ct_text.text.chars().count()),
+                        )
+                        && let Some(owner) = inline_forms.iter().find(|owner| {
+                            owner.node == node
+                                && owner
+                                    .spans
+                                    .iter()
+                                    .any(|span| span.start <= start && end <= span.end)
+                        })
+                    {
+                        form_inputs.insert(item_index, Arc::clone(owner));
+                    }
                     multilingual_styles.insert(
                         item_index,
                         WordMultilingualStyle {
@@ -15300,6 +15858,7 @@ fn layout_paragraph_with_source_and_table(
     }
     let mut paint = WordParagraphPaint {
         rich_layout: uses_multilingual_layout,
+        inline_forms,
         plain_field_policy: Some((false, true)),
         structural_count,
         legacy_cache: (!uses_multilingual_layout && uniform_language_bytes).then_some(
@@ -15314,6 +15873,7 @@ fn layout_paragraph_with_source_and_table(
         fm,
         inline_items,
         &multilingual_styles,
+        &form_inputs,
         layout_direction,
         !line_params.wrap,
         uses_exact_word_baseline,
@@ -15322,6 +15882,7 @@ fn layout_paragraph_with_source_and_table(
     inline_items = shaped.items;
     paint.input_annotations = shaped.annotations;
     paint.field_occurrences = shaped.occurrences;
+    paint.logical_forms = shaped.form_occurrences;
     let (mut lines, origins) = oxml_layout::line::break_into_lines_with_opaque_origins(
         &inline_items,
         &line_params,
@@ -17427,8 +17988,9 @@ fn collect_anchored_drawings(
                                                 None,
                                             )?;
                                         if let Some(sources) = &local_sources {
-                                            sources
-                                                .bind_text_boxes(&mut block, &mut paint, node)?;
+                                            sources.bind_paragraph_sources(
+                                                &mut block, &mut paint, node,
+                                            )?;
                                         }
                                         text.push(block);
                                         paragraph_paints.push(paint);
@@ -18638,7 +19200,7 @@ fn layout_header_footer_variant_uncached(
                     None,
                 )?;
                 if !cache_source && let Some(registry) = sources {
-                    registry.bind_text_boxes(&mut block, &mut paint, source)?;
+                    registry.bind_paragraph_sources(&mut block, &mut paint, source)?;
                 }
                 blocks.push(block);
                 directions.push(paginator::HeaderFooterBlockSemantics {
@@ -20799,12 +21361,14 @@ struct WordShapedItems {
     items: Vec<InlineItem>,
     annotations: Vec<WordInputAnnotation>,
     occurrences: Vec<(usize, WordFieldOccurrence)>,
+    form_occurrences: Vec<(usize, Arc<crate::block::WordFormPaintOwner>)>,
 }
 
 fn shape_word_multilingual_items(
     font_manager: &mut FontManager,
     legacy_items: Vec<InlineItem>,
     styles: &HashMap<usize, WordMultilingualStyle>,
+    form_inputs: &HashMap<usize, Arc<crate::block::WordFormPaintOwner>>,
     base_direction: TextDirection,
     no_wrap: bool,
     exact_word_baseline: bool,
@@ -20848,6 +21412,7 @@ fn shape_word_multilingual_items(
     let mut items = Vec::with_capacity(legacy_items.len());
     let mut annotations = Vec::new();
     let mut occurrences = Vec::new();
+    let mut form_occurrences = Vec::new();
     let mut logical_index = 0usize;
     for (index, mut item) in legacy_items.into_iter().enumerate() {
         let style = styles.get(&index);
@@ -20939,6 +21504,9 @@ fn shape_word_multilingual_items(
             if let Some(occurrence) = style.and_then(|style| style.occurrence) {
                 occurrences.push((span.logical_index(), occurrence));
             }
+            if let Some(owner) = form_inputs.get(&index) {
+                form_occurrences.push((span.logical_index(), Arc::clone(owner)));
+            }
             items.push(InlineItem::MultilingualText(span));
             if consumed_bytes == target_bytes {
                 break;
@@ -20959,6 +21527,7 @@ fn shape_word_multilingual_items(
         items,
         annotations,
         occurrences,
+        form_occurrences,
     })
 }
 
@@ -21259,6 +21828,7 @@ fn collect_paragraph_comment_anchors(
 /// and thin anchor brackets.
 fn apply_word_comment_margin_and_balloons(
     pages: &mut [Arc<PageFrame>],
+    page_policies: &mut [PaintPolicies],
     sections: &[paginator::SharedSection],
     page_sections: &[crate::WordPageSection],
     placed_anchors: &[paginator::PlacedCommentAnchor],
@@ -21479,6 +22049,9 @@ fn apply_word_comment_margin_and_balloons(
         let band_y1 = origin_y + page.height * scale;
 
         let original_elements = std::mem::take(&mut page.elements);
+        // The markup band is the first leaf and the original page becomes
+        // the second root. Do not attribute the margin paint to Word fields.
+        page_policies[page_idx].nest_form_lines(1)?;
         // Right-hand Word `#F2F2F2` markup band painted behind scaled body content
         // so wide tables or right-aligned runs stay visible on top of the margin band.
         page.elements.push(PositionedElement::FilledRect {
@@ -40760,6 +41333,581 @@ mod tests {
                 assert_eq!(format!("{input:?}"), before);
             }
         }
+    }
+
+    #[test]
+    fn fx242_form_rects_follow_placed_owners() {
+        let mut input = issue424_furniture_input(
+            r#"<w:p><w:sdt><w:sdtPr><w:tag w:val="header"/><w:text/></w:sdtPr>
+                 <w:sdtContent><w:r><w:t>HEADER</w:t></w:r></w:sdtContent></w:sdt></w:p>"#,
+            "",
+        );
+        let section = input.document.body.sect_pr.take();
+        input.document = CT_Document::from_xml(
+            br#"<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">
+             <w:body><w:p><w:r><w:t>first page</w:t></w:r></w:p>
+             <w:p><w:pPr><w:pageBreakBefore/></w:pPr><w:r><w:t>before </w:t></w:r>
+              <w:sdt><w:sdtPr><w:tag w:val="form"/><w:text/></w:sdtPr>
+                <w:sdtContent><w:r><w:t>TARGET</w:t></w:r></w:sdtContent></w:sdt>
+              <w:r><w:t> after</w:t></w:r>
+             </w:p></w:body></w:document>"#,
+        )
+        .unwrap();
+        input.document.body.sect_pr = section;
+        let result = crate::layout_document_deterministic_with_provenance(&input).unwrap();
+        assert_eq!(result.layout.pages.len(), 2);
+        let form = result
+            .form_fields()
+            .iter()
+            .find(|form| form.name == "form")
+            .unwrap();
+        assert_eq!(form.occurrences.len(), 1);
+        assert_eq!(form.occurrences[0].len(), 1);
+        let widget = &form.occurrences[0][0];
+        assert_eq!(widget.page_index, 1);
+        let mut positions = Vec::new();
+        oxml_layout::walk(
+            &result.layout.pages[1].elements,
+            &mut |element, transform| {
+                if let PositionedElement::Text(run) = element
+                    && ["before ", "TARGET", " after"].contains(&run.text.as_str())
+                {
+                    positions.push((
+                        run.text.clone(),
+                        transform.apply(run.origin),
+                        run.advances.iter().sum::<f64>(),
+                    ));
+                }
+            },
+        );
+        let target = positions.iter().find(|row| row.0 == "TARGET").unwrap();
+        assert!((widget.rect.x - target.1.x).abs() < 1e-6);
+        assert!((widget.rect.width - target.2).abs() < 1e-6);
+        assert!(widget.rect.y < target.1.y && widget.rect.y + widget.rect.height >= target.1.y);
+        let header = result
+            .form_fields()
+            .iter()
+            .find(|form| form.name == "header")
+            .unwrap();
+        assert_eq!(header.occurrences.len(), 2);
+        assert_eq!(header.occurrences[0][0].page_index, 0);
+        assert_eq!(header.occurrences[1][0].page_index, 1);
+    }
+
+    #[test]
+    fn fx242_table_header_copies_are_distinct_from_split_body_form() {
+        let header = r#"<w:tr><w:trPr><w:tblHeader/><w:trHeight w:val="480" w:hRule="atLeast"/></w:trPr><w:tc><w:p>
+          <w:sdt><w:sdtPr><w:tag w:val="repeated"/><w:text/></w:sdtPr><w:sdtContent><w:r><w:t>HEADER</w:t></w:r></w:sdtContent></w:sdt>
+          </w:p></w:tc></w:tr>"#;
+        let rows = (0..18).map(|index| format!(
+            r#"<w:tr><w:trPr><w:trHeight w:val="600" w:hRule="exact"/></w:trPr><w:tc><w:p><w:r><w:t>row{index}</w:t></w:r></w:p></w:tc></w:tr>"#
+        )).collect::<String>();
+        let xml = format!(
+            r#"<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>
+          <w:tbl><w:tblPr><w:tblW w:w="2500" w:type="dxa"/></w:tblPr><w:tblGrid><w:gridCol w:w="2500"/></w:tblGrid>{header}{rows}</w:tbl>
+          <w:sdt><w:sdtPr><w:tag w:val="split"/><w:richText/></w:sdtPr><w:sdtContent>
+           <w:p><w:pPr><w:pageBreakBefore/></w:pPr><w:r><w:t>FIRST</w:t></w:r></w:p>
+           <w:p><w:pPr><w:pageBreakBefore/></w:pPr><w:r><w:t>SECOND</w:t></w:r></w:p>
+          </w:sdtContent></w:sdt>
+          <w:sectPr><w:pgSz w:w="6000" w:h="4000"/><w:pgMar w:top="200" w:bottom="200" w:left="200" w:right="200"/><w:cols w:num="2" w:space="240"/></w:sectPr>
+         </w:body></w:document>"#
+        );
+        let mut input = make_input_with_text("");
+        input.document = CT_Document::from_xml(xml.as_bytes()).unwrap();
+        let layout = crate::layout_document_deterministic_with_provenance(&input).unwrap();
+        let repeated = layout
+            .form_fields()
+            .iter()
+            .find(|field| field.name == "repeated")
+            .unwrap();
+        let split = layout
+            .form_fields()
+            .iter()
+            .find(|field| field.name == "split")
+            .unwrap();
+        assert_eq!(split.occurrences.len(), 1);
+        assert_eq!(split.occurrences[0].len(), 2);
+        assert!(
+            repeated
+                .occurrences
+                .iter()
+                .all(|occurrence| occurrence.len() == 1)
+        );
+        assert!(
+            repeated
+                .occurrences
+                .iter()
+                .any(|occurrence| occurrence[0].page_index == 1)
+        );
+        let first_page: Vec<_> = repeated
+            .occurrences
+            .iter()
+            .filter(|occurrence| occurrence[0].page_index == 0)
+            .collect();
+        assert_eq!(first_page.len(), 2);
+        assert!(first_page[0][0].rect.x < first_page[1][0].rect.x);
+        assert_ne!(
+            first_page[0][0].value_leaf_indices,
+            first_page[1][0].value_leaf_indices
+        );
+    }
+
+    #[test]
+    fn fx242_editable_combo_and_placeholder_snapshots_survive_edit_and_reopen() {
+        let mut input = make_input_with_text("");
+        input.document = CT_Document::from_xml(
+            br#"<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">
+             <w:body><w:p>
+              <w:sdt><w:sdtPr><w:tag w:val="edit"/><w:text/><w:showingPlcHdr/></w:sdtPr>
+                <w:sdtContent><w:r><w:t>PROMPT</w:t></w:r></w:sdtContent></w:sdt>
+              <w:sdt><w:sdtPr><w:tag w:val="combo"/><w:comboBox>
+                 <w:listItem w:value="b" w:displayText="Blue"/>
+                </w:comboBox></w:sdtPr><w:sdtContent><w:r><w:t>Custom</w:t></w:r></w:sdtContent></w:sdt>
+             </w:p></w:body></w:document>"#,
+        ).unwrap();
+        let mut engine = Engine::new_deterministic().unwrap();
+        let held = crate::layout_document_with_reusable_engine(&mut engine, &input).unwrap();
+        assert_eq!(
+            held.form_fields()[1].value,
+            crate::FormValue::Choice {
+                editable: true,
+                options: vec![("b".into(), "Blue".into())],
+                selected: Some("Custom".into()),
+            }
+        );
+        let BodyContent::Paragraph(paragraph) = Arc::make_mut(&mut input.document.body.content[0])
+        else {
+            unreachable!()
+        };
+        let control = &mut paragraph.content_controls[0].3;
+        control
+            .properties
+            .as_mut()
+            .unwrap()
+            .set_value_metadata(None)
+            .unwrap();
+        // Keep the displayed words equal. Only the widget's value changes.
+        let warm = crate::layout_document_with_reusable_engine(&mut engine, &input).unwrap();
+        let fresh = crate::layout_document_deterministic_with_provenance(&input).unwrap();
+        input.document = CT_Document::from_xml(&input.document.to_xml().unwrap()).unwrap();
+        let reopened = crate::layout_document_deterministic_with_provenance(&input).unwrap();
+        assert_eq!(
+            held.form_fields()[0].value,
+            crate::FormValue::Text {
+                value: String::new(),
+                multiline: false,
+                date_format: None,
+            }
+        );
+        assert_eq!(
+            warm.form_fields()[0].value,
+            crate::FormValue::Text {
+                value: "PROMPT".into(),
+                multiline: false,
+                date_format: None,
+            }
+        );
+        assert_eq!(warm.form_fields()[0].name, held.form_fields()[0].name);
+        assert_eq!(
+            warm.form_fields()[0].occurrences,
+            held.form_fields()[0].occurrences
+        );
+        assert_eq!(warm.form_fields(), fresh.form_fields());
+        assert_eq!(fresh.form_fields(), reopened.form_fields());
+    }
+
+    #[test]
+    fn fx242_block_form_preserves_one_split_occurrence() {
+        let mut input = make_input_with_text("");
+        input.document = CT_Document::from_xml(
+            br#"<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">
+             <w:body><w:sdt><w:sdtPr><w:tag w:val="split"/><w:richText/></w:sdtPr>
+              <w:sdtContent>
+                <w:p><w:r><w:t>FIRST</w:t></w:r></w:p>
+                <w:p><w:pPr><w:pageBreakBefore/></w:pPr><w:r><w:t>SECOND</w:t></w:r></w:p>
+              </w:sdtContent></w:sdt></w:body></w:document>"#,
+        )
+        .unwrap();
+        let result = crate::layout_document_deterministic_with_provenance(&input).unwrap();
+        let fields = result.form_fields();
+        assert_eq!(fields.len(), 1);
+        let field = &fields[0];
+        assert_eq!(field.name, "split");
+        assert_eq!(
+            field.value,
+            crate::FormValue::Text {
+                value: "FIRST\nSECOND".into(),
+                multiline: true,
+                date_format: None,
+            }
+        );
+        assert_eq!(field.occurrences.len(), 1);
+        assert_eq!(
+            field.occurrences[0]
+                .iter()
+                .map(|widget| widget.page_index)
+                .collect::<Vec<_>>(),
+            [0, 1],
+        );
+    }
+
+    #[test]
+    fn fx242_empty_control_uses_caret_without_new_paint() {
+        let mut input = make_input_with_text("");
+        let xml = r#"<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">
+          <w:body>
+           <w:p><w:sdt><w:sdtPr><w:tag w:val="rdocx:signature:review"/><w:text/></w:sdtPr>
+             <w:sdtContent><w:r><w:t/></w:r></w:sdtContent></w:sdt></w:p>
+           <w:p><w:r><w:t>FIRST</w:t></w:r>
+            <w:sdt><w:sdtPr><w:tag w:val="inside"/><w:text/></w:sdtPr><w:sdtContent/></w:sdt>
+            <w:r><w:t>LAST</w:t></w:r></w:p>
+          </w:body></w:document>"#;
+        input.document = CT_Document::from_xml(xml.as_bytes()).unwrap();
+        let actual = crate::layout_document_deterministic_with_provenance(&input).unwrap();
+        assert_eq!(actual.form_fields().len(), 2);
+        for field in actual.form_fields() {
+            let widget = &field.occurrences[0][0];
+            assert!(widget.rect.width > 0.0 && widget.rect.height > 0.0);
+            assert!(widget.value_leaf_indices.is_empty());
+        }
+        let body_without_controls = r#"<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">
+          <w:body><w:p/><w:p><w:r><w:t>FIRST</w:t></w:r><w:r><w:t>LAST</w:t></w:r></w:p>
+          </w:body></w:document>"#;
+        input.document = CT_Document::from_xml(body_without_controls.as_bytes()).unwrap();
+        let control = crate::layout_document_deterministic_with_provenance(&input).unwrap();
+        assert_eq!(
+            actual.layout.pages[0].elements,
+            control.layout.pages[0].elements
+        );
+        let inner = &actual.form_fields()[1].occurrences[0][0];
+        let mut last_x = None;
+        oxml_layout::walk(
+            &actual.layout.pages[0].elements,
+            &mut |element, transform| {
+                if let PositionedElement::Text(run) = element
+                    && run.text == "LAST"
+                {
+                    last_x = Some(transform.apply(run.origin).x);
+                }
+            },
+        );
+        assert_eq!(Some(inner.rect.x), last_x);
+    }
+
+    #[test]
+    fn fx242_table_row_and_cell_form_owners_exclude_other_cells() {
+        let mut input = make_input_with_text("");
+        input.document = CT_Document::from_xml(
+            br#"<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">
+             <w:body><w:tbl><w:tblPr/><w:tblGrid><w:gridCol w:w="2500"/><w:gridCol w:w="2500"/></w:tblGrid>
+              <w:sdt><w:sdtPr><w:tag w:val="row"/><w:richText/></w:sdtPr><w:sdtContent>
+               <w:tr><w:tc><w:p><w:r><w:t>FIRST</w:t></w:r></w:p></w:tc>
+                <w:tc><w:p><w:r><w:t>SECOND</w:t></w:r></w:p></w:tc></w:tr>
+              </w:sdtContent></w:sdt>
+              <w:tr>
+               <w:sdt><w:sdtPr><w:tag w:val="cell"/><w:richText/></w:sdtPr><w:sdtContent>
+                <w:tc><w:p><w:r><w:t>THIRD</w:t></w:r></w:p></w:tc>
+               </w:sdtContent></w:sdt>
+               <w:tc><w:p><w:r><w:t>STATIC</w:t></w:r></w:p></w:tc>
+              </w:tr>
+             </w:tbl></w:body></w:document>"#,
+        ).unwrap();
+        let result = crate::layout_document_deterministic_with_provenance(&input).unwrap();
+        let fields = result.form_fields();
+        assert_eq!(
+            fields
+                .iter()
+                .map(|field| field.name.as_str())
+                .collect::<Vec<_>>(),
+            ["row", "cell"]
+        );
+        assert_eq!(
+            fields[0].value,
+            crate::FormValue::Text {
+                value: "FIRST\nSECOND".into(),
+                multiline: true,
+                date_format: None,
+            }
+        );
+        assert_eq!(
+            fields[1].value,
+            crate::FormValue::Text {
+                value: "THIRD".into(),
+                multiline: true,
+                date_format: None,
+            }
+        );
+        assert_eq!(fields[0].occurrences[0][0].value_leaf_indices.len(), 2);
+        assert_eq!(fields[1].occurrences[0][0].value_leaf_indices.len(), 1);
+    }
+
+    #[test]
+    fn fx242_legacy_form_values_follow_reopened_source() {
+        use rdocx_oxml::text::{
+            LegacyCheckBoxSize, LegacyFormFieldDefinition as Definition, LegacyFormFieldOptions,
+            LegacyFormInfoText, LegacyTextInputType,
+        };
+        let mut input = make_input_with_text("");
+        let BodyContent::Paragraph(paragraph) = Arc::make_mut(&mut input.document.body.content[0])
+        else {
+            unreachable!()
+        };
+        for (name, definition) in [
+            (
+                "legacy-text",
+                Definition::TextInput {
+                    input_type: LegacyTextInputType::Regular,
+                    default: Some("RESET".into()),
+                    value: "CURRENT".into(),
+                    max_length: None,
+                    format: None,
+                },
+            ),
+            (
+                "legacy-check",
+                Definition::CheckBox {
+                    size: LegacyCheckBoxSize::Auto,
+                    default: false,
+                    checked: true,
+                },
+            ),
+            (
+                "legacy-choice",
+                Definition::DropDownList {
+                    choices: vec!["Blue".into(), "Red".into()],
+                    default_index: 0,
+                    selected_index: 1,
+                },
+            ),
+        ] {
+            let field = Field::from_legacy_form(
+                LegacyFormFieldOptions {
+                    name: Some(name.into()),
+                    help_text: Some(LegacyFormInfoText::Text(format!("Help {name}"))),
+                    ..LegacyFormFieldOptions::default()
+                },
+                definition,
+            )
+            .unwrap();
+            paragraph.runs.push(CT_R {
+                content: vec![RunContent::Field(field)],
+                ..CT_R::new("")
+            });
+        }
+        input.document = CT_Document::from_xml(&input.document.to_xml().unwrap()).unwrap();
+        let result = crate::layout_document_deterministic_with_provenance(&input).unwrap();
+        let fields = result.form_fields();
+        assert_eq!(
+            fields
+                .iter()
+                .map(|field| field.name.as_str())
+                .collect::<Vec<_>>(),
+            ["legacy-text", "legacy-check", "legacy-choice"],
+        );
+        assert_eq!(fields[0].tooltip.as_deref(), Some("Help legacy-text"));
+        assert_eq!(
+            fields[0].value,
+            crate::FormValue::Text {
+                value: "CURRENT".into(),
+                multiline: false,
+                date_format: None,
+            }
+        );
+        assert_eq!(
+            fields[1].value,
+            crate::FormValue::CheckBox { checked: true }
+        );
+        assert_eq!(
+            fields[2].value,
+            crate::FormValue::Choice {
+                editable: false,
+                options: vec![("Blue".into(), "Blue".into()), ("Red".into(), "Red".into())],
+                selected: Some("Red".into()),
+            }
+        );
+    }
+
+    #[test]
+    fn fx242_form_names_and_placeholders() {
+        let mut input = make_input_with_text("");
+        input.document = CT_Document::from_xml(
+            br#"<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">
+             <w:body><w:p>
+              <w:sdt><w:sdtPr><w:tag w:val="same"/><w:alias w:val="Tooltip"/><w:text/><w:showingPlcHdr/></w:sdtPr>
+                <w:sdtContent><w:r><w:t>PROMPT</w:t></w:r></w:sdtContent></w:sdt>
+              <w:sdt><w:sdtPr><w:tag w:val="same"/><w:text/></w:sdtPr>
+                <w:sdtContent><w:r><w:t>PROMPT</w:t></w:r></w:sdtContent></w:sdt>
+              <w:sdt><w:sdtPr><w:tag w:val="same~2"/><w:text/></w:sdtPr>
+                <w:sdtContent><w:r><w:t>RESERVED</w:t></w:r></w:sdtContent></w:sdt>
+              <w:sdt><w:sdtPr><w:tag w:val=" "/><w:alias w:val="Fallback"/><w:text/></w:sdtPr>
+                <w:sdtContent><w:r><w:t>ALIAS</w:t></w:r></w:sdtContent></w:sdt>
+             </w:p></w:body></w:document>"#,
+        ).unwrap();
+        let result = crate::layout_document_deterministic_with_provenance(&input).unwrap();
+        let fields = result.form_fields();
+        assert_eq!(
+            fields
+                .iter()
+                .map(|field| field.name.as_str())
+                .collect::<Vec<_>>(),
+            ["same", "same~3", "same~2", "Fallback"],
+        );
+        assert_eq!(fields[0].tooltip.as_deref(), Some("Tooltip"));
+        assert_eq!(
+            fields[0].value,
+            crate::FormValue::Text {
+                value: String::new(),
+                multiline: false,
+                date_format: None,
+            }
+        );
+        assert_eq!(
+            fields[1].value,
+            crate::FormValue::Text {
+                value: "PROMPT".into(),
+                multiline: false,
+                date_format: None,
+            }
+        );
+    }
+
+    #[test]
+    fn fx242_transformed_text_keeps_form_decoration_ownership() {
+        let mut input = make_input_with_text("");
+        input.document = CT_Document::from_xml(
+            br#"<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">
+             <w:body><w:p><w:r><w:t>CAPS</w:t></w:r>
+              <w:sdt><w:sdtPr><w:tag w:val="styled"/><w:text/></w:sdtPr>
+                <w:sdtContent><w:r><w:rPr><w:caps/><w:u w:val="single"/><w:highlight w:val="yellow"/></w:rPr>
+                   <w:t>caps</w:t></w:r></w:sdtContent></w:sdt>
+              <w:r><w:t>CAPS</w:t></w:r>
+             </w:p></w:body></w:document>"#,
+        ).unwrap();
+        let result = crate::layout_document_deterministic_with_provenance(&input).unwrap();
+        let widget = &result.form_fields()[0].occurrences[0][0];
+        let mut selected = Vec::new();
+        let mut index = 0;
+        oxml_layout::walk(&result.layout.pages[0].elements, &mut |leaf, _| {
+            if widget.value_leaf_indices.contains(&index) {
+                selected.push(match leaf {
+                    PositionedElement::FilledRect { .. } => 0,
+                    PositionedElement::Text(run) if run.text == "CAPS" && run.source.is_none() => 1,
+                    PositionedElement::Line { .. } => 2,
+                    _ => 3,
+                });
+            }
+            index += 1;
+        });
+        assert_eq!(selected, [0, 1, 2]);
+    }
+
+    #[test]
+    fn fx242_form_value_leaves_exclude_static_paint() {
+        let mut input = make_input_with_text("");
+        input.document = CT_Document::from_xml(
+            br#"<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">
+             <w:body><w:p><w:r><w:t>IDENTICAL</w:t></w:r>
+              <w:sdt><w:sdtPr><w:tag w:val="interactive"/><w:text/><w:showingPlcHdr/></w:sdtPr>
+                <w:sdtContent><w:r><w:t>IDENTICAL</w:t></w:r></w:sdtContent></w:sdt>
+              <w:r><w:t>IDENTICAL</w:t></w:r>
+             </w:p></w:body></w:document>"#,
+        )
+        .unwrap();
+        let result = crate::layout_document_deterministic_with_provenance(&input).unwrap();
+        let widget = &result.form_fields()[0].occurrences[0][0];
+        let mut matching = Vec::new();
+        let mut index = 0;
+        oxml_layout::walk(&result.layout.pages[0].elements, &mut |element, _| {
+            if let PositionedElement::Text(run) = element
+                && run.text == "IDENTICAL"
+            {
+                matching.push(index);
+            }
+            index += 1;
+        });
+        assert_eq!(matching.len(), 3);
+        assert_eq!(widget.value_leaf_indices, [matching[1]]);
+
+        let mut section = CT_SectPr::default_letter();
+        section.text_direction = Some("tbRl".into());
+        input.document.body.sect_pr = Some(section);
+        let transformed = crate::layout_document_deterministic_with_provenance(&input).unwrap();
+        let widget = &transformed.form_fields()[0].occurrences[0][0];
+        let mut leaves = Vec::new();
+        let mut index = 0;
+        oxml_layout::walk(
+            &transformed.layout.pages[0].elements,
+            &mut |element, transform| {
+                if let PositionedElement::Text(run) = element
+                    && run.text == "IDENTICAL"
+                {
+                    leaves.push((index, *transform));
+                }
+                index += 1;
+            },
+        );
+        assert_eq!(leaves.len(), 3);
+        assert_ne!(leaves[1].1, Transform::IDENTITY);
+        assert_eq!(widget.value_leaf_indices, [leaves[1].0]);
+    }
+
+    #[test]
+    fn fx242_form_values_follow_source_kind() {
+        use crate::FormValue;
+
+        let mut input = make_input_with_text("");
+        input.document = CT_Document::from_xml(
+            br#"<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"
+                         xmlns:w14="http://schemas.microsoft.com/office/word/2010/wordml">
+              <w:body><w:p>
+                <w:sdt><w:sdtPr><w:tag w:val="text"/><w:text w:multiLine="1"/></w:sdtPr>
+                  <w:sdtContent><w:r><w:t>one</w:t><w:br/><w:t>two</w:t></w:r></w:sdtContent></w:sdt>
+                <w:sdt><w:sdtPr><w:tag w:val="checkbox"/><w14:checkbox><w14:checked w14:val="1"/></w14:checkbox></w:sdtPr>
+                  <w:sdtContent><w:r><w:t>X</w:t></w:r></w:sdtContent></w:sdt>
+                <w:sdt><w:sdtPr><w:tag w:val="choice"/><w:dropDownList>
+                    <w:listItem w:value="b" w:displayText="Blue"/>
+                    <w:listItem w:value="r" w:displayText="Red"/>
+                  </w:dropDownList></w:sdtPr><w:sdtContent><w:r><w:t>Red</w:t></w:r></w:sdtContent></w:sdt>
+                <w:sdt><w:sdtPr><w:tag w:val="date"/><w:date><w:dateFormat w:val="d MMM yyyy"/></w:date></w:sdtPr>
+                  <w:sdtContent><w:r><w:t>6 Jul 2026</w:t></w:r></w:sdtContent></w:sdt>
+              </w:p></w:body></w:document>"#,
+        )
+        .unwrap();
+
+        let layout = crate::layout_document_deterministic_with_provenance(&input).unwrap();
+        let fields = layout.form_fields();
+        assert_eq!(
+            fields
+                .iter()
+                .map(|field| field.name.as_str())
+                .collect::<Vec<_>>(),
+            ["text", "checkbox", "choice", "date"],
+        );
+        assert_eq!(
+            fields[0].value,
+            FormValue::Text {
+                value: "one\ntwo".into(),
+                multiline: true,
+                date_format: None,
+            },
+        );
+        assert_eq!(fields[1].value, FormValue::CheckBox { checked: true });
+        assert_eq!(
+            fields[2].value,
+            FormValue::Choice {
+                editable: false,
+                options: vec![("b".into(), "Blue".into()), ("r".into(), "Red".into())],
+                selected: Some("r".into()),
+            },
+        );
+        assert_eq!(
+            fields[3].value,
+            FormValue::Text {
+                value: "6 Jul 2026".into(),
+                multiline: false,
+                date_format: Some("d MMM yyyy".into()),
+            },
+        );
     }
 
     #[test]
