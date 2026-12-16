@@ -28,12 +28,12 @@ Recover the same original case, nested grandchild with siblings and full-range i
 
 | Surface | Expected behavior | Reference | Evidence |
 |---|---|---|---|
-| Original case | After moving to `bearing positions` and deleting old source, root and reply each preserve anchor, edge and metadata after Word save/reopen | Reporter case 2 and F-X292 | A425-1 |
+| Original case | After moving to `bearing positions` and deleting the old source, the rdocx-emitted document preserves the anchor, edge and metadata. Word save and reopen must preserve the anchors and edge. Record Word's lexical metadata normalization as an observation. | Reporter case 2, F-X292 and HLD14 F-X425 | A425-1 |
 | Imported/nested | Baseline rdocx output retains supported exact anchors and transitive edges. Any Word normalization needs observed equality with untouched control for the specific edge or marker and explicit acceptance. | HLD10 and Issue #446 follow-up | A425-2 through A425-4 |
 
 ## Dependency readiness
 
-F-X292 done. The retained S96.2 producer used Word 16.115.3 build 26112915 and SDK 3.0.1. The ten file digests in `/tmp/rdocx-s962-moved-thread.doiUFS/native-comments.jsonl` match the files. Its receipt digest is `f931a718cbb18182ea78c7e8f3e519ff25bdd109258dd07d2ce296a146bb38bc`. Both moved and untouched nested documents change Cy's parent from A to R, and both imported copies change Ben's parent from Ada to no parent. The published observations are historical. The final acceptance needs the exact comparable outcome on S97 or an applicable evidence adoption under the approved contract.
+F-X292 done. The retained S96.2 producer used Word 16.115.3 build 26112915 and SDK 3.0.1. The ten file digests in `/tmp/rdocx-s962-moved-thread.doiUFS/native-comments.jsonl` match the files. Its receipt digest is `f931a718cbb18182ea78c7e8f3e519ff25bdd109258dd07d2ce296a146bb38bc`. Both moved and untouched nested documents change Cy's parent from A to R, and both imported copies change Ben's parent from Ada to no parent. Word writes empty initials where the reporter and nested inputs omitted them. Word renumbers the untouched imported pair differently from the moved pair. Match fixture comments across each save by their unique author and text and check that all range and reference IDs resolve to the matching comment after renumbering. The published observations are historical. The final acceptance needs the exact comparable outcome on S97 or an applicable evidence adoption under the approved contract.
 
 ## Acceptance criteria
 
