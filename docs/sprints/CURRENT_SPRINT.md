@@ -29,7 +29,7 @@ inputs.
 | F-X244 | Signature field, bindings and CLI option | M | pending | - |
 | F-X423 | Qualify seven header and footer frame cases in Word | M | pending | - |
 | F-X424 | Qualify shared footnote references across a Word save | M | pending | - |
-| F-X425 | Resolve Word round-trip preservation for moved comment threads | M | pending | - |
+| F-X425 | Resolve Word round-trip preservation for moved comment threads | M | in-progress | codex |
 | F-X426 | Verify comparison on the original reported document pair | S | pending | - |
 
 ## Sequencing note

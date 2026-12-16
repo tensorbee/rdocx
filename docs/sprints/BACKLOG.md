@@ -40,8 +40,8 @@ regenerated, never hand-edited.
 | M22, Word depth | 12 | 12 | 0 | 0 |
 | M23, From-scratch business documents | 24 | 24 | 0 | 0 |
 | M24, Modern DOCX authoring completeness | 54 | 32 | 0 | 22 |
-| X, Cross-cutting | 456 | 441 | 1 | 10 |
-| **Total** | 787 | 723 | 1 | 59 |
+| X, Cross-cutting | 456 | 441 | 2 | 9 |
+| **Total** | 787 | 723 | 2 | 58 |
 <!-- AUTOGEN:backlog-summary END -->
 
 ## All F-IDs
@@ -1034,7 +1034,7 @@ HLD14 contract before adopting contributor changes.
 | F-X422 | Consolidate duplicated Python chart option parsers from rdocx-py and rpptx-py into oxml-py-support | - | S | pending |
 | F-X423 | Qualify seven header and footer frame cases in Word | S97 | M | pending |
 | F-X424 | Qualify shared footnote references across a Word save | S97 | M | pending |
-| F-X425 | Resolve Word round-trip preservation for moved comment threads | S97 | M | pending |
+| F-X425 | Resolve Word round-trip preservation for moved comment threads | S97 | M | in-progress |
 | F-X426 | Verify comparison on the original reported document pair | S97 | S | pending |
 
 <!-- AUTOGEN:backlog-MX END -->
