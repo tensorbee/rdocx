@@ -40,8 +40,8 @@ regenerated, never hand-edited.
 | M22, Word depth | 12 | 12 | 0 | 0 |
 | M23, From-scratch business documents | 24 | 24 | 0 | 0 |
 | M24, Modern DOCX authoring completeness | 54 | 32 | 0 | 22 |
-| X, Cross-cutting | 456 | 441 | 0 | 11 |
-| **Total** | 787 | 723 | 0 | 60 |
+| X, Cross-cutting | 456 | 441 | 1 | 10 |
+| **Total** | 787 | 723 | 1 | 59 |
 <!-- AUTOGEN:backlog-summary END -->
 
 ## All F-IDs
@@ -810,7 +810,7 @@ HLD14 contract before adopting contributor changes.
 | F-X239 | python-pptx notes names and refusal of silent zero values | S94 | M | done |
 | F-X240 | Python and CLI signing and signature verification | S94 | M | done |
 | F-X241 | Python and CLI form reading and filling | S94 | M | done |
-| F-X242 | Form control geometry and AcroForm field model | S97 | L | pending |
+| F-X242 | Form control geometry and AcroForm field model | S97 | L | in-progress |
 | F-X243 | Field appearance streams, full-font resources and conformance | S97 | L | pending |
 | F-X244 | Signature field, bindings and CLI option | S97 | M | pending |
 | F-X245 | Preserve chart data changes in Word comparison | S93 | L | done |
