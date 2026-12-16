@@ -3891,16 +3891,20 @@ Retained S96.1 features still receive their applicable acceptance on its actual1
 
 After S96.2 final verification and review, publication requires separate approval at the exact reviewed main merge SHA. S97 and later planned work remain unchanged.
 
-#### Sprint S97, Fillable PDF forms
+#### Sprint S97, Fillable PDF forms and Word issue follow-ups
 
 
-**Goal**: complete the existing Issue 381 feature before closing that issue. This is the three-story feature subset formerly scheduled in S96, not a new completed repair. Provisionally 10 to 13 developer-days plus final viewer/conformance qualification. It may exceed a normal sprint and requires design/capacity confirmation before claim.
+**Goal**: complete fillable PDF forms for Issue 381 and resolve the four Word acceptance gaps carried from S96.2. The three form stories retain their provisional 10 to 13 developer-day estimate plus viewer and conformance qualification. Confirm capacity during design, including the four follow-ups and any time needed to obtain native or reporter inputs.
 
 | F-ID | Title | Size |
 |------|-------|------|
 | F-X242 | Form control geometry and AcroForm field model | L |
 | F-X243 | Field appearance streams, full-font resources and conformance | L |
 | F-X244 | Signature field, bindings and CLI option | M |
+| F-X423 | Qualify seven header and footer frame cases in Word | M |
+| F-X424 | Qualify shared footnote references across a Word save | M |
+| F-X425 | Resolve Word round-trip preservation for moved comment threads | M |
+| F-X426 | Verify comparison on the original reported document pair | S |
 
 Run F-X242, then F-X243, then F-X244. All dependencies and all Issue 381 rows must pass. S95.4 form creation/filling provides source inputs, not evidence that PDF widgets already exist.
 
@@ -3915,6 +3919,17 @@ Run F-X242, then F-X243, then F-X244. All dependencies and all Issue 381 rows mu
 | Automated and native acceptance | qpdf JSON or pypdf lists all names/types/current values/rectangles. Actual Acrobat Reader and Preview fill, save and reopen succeed. Reader offers the signature slot. Retain application/tool/version and input/output identity | F-X242, F-X243, F-X244 |
 
 No PR currently covers these rows. Keep Issue 381 open throughout partial story completion.
+
+Request the shared-footnote fixture and the reporter's document pair at intake. Run each follow-up on its own inputs and record the closure evidence in the corresponding issue.
+
+| Issue | Evidence required before closure | Owner |
+|---|---|---|
+| [#424](https://github.com/tensorbee/rdocx/issues/424) | Compare all seven retained F-X288 cases against Microsoft Word. Six frame edges must meet the 0.5 pt bound. Verify page containment and following text flow for the explicit-text footer. | F-X423 |
+| [#430](https://github.com/tensorbee/rdocx/issues/430) | Find a Word-admitted fixture with two physical references to one normal footnote. Verify its graph after Word saves it, then qualify pending and resolved comparison outputs under Q-A430-28. | F-X424 |
+| [#446](https://github.com/tensorbee/rdocx/issues/446) | Check nested and imported reply graphs and anchors after Word saves edited and untouched copies. Preserve the graph or obtain explicit acceptance for the exact normalization also observed in the untouched control. | F-X425 |
+| [#453](https://github.com/tensorbee/rdocx/issues/453) | Obtain the original pair, a sanitized equivalent with the same trigger, or an equivalent reporter run. Verify compare opens in Word and accept and reject recover the edited and original stories. | F-X426 |
+
+[Issue #456](https://github.com/tensorbee/rdocx/issues/456) remains outside the S97 wave. Revisit the README badge under Q-S962-10 after the benchmark maintainer publishes the 0.18.0 rerun and it shows an improvement over the comparable 0.17.0 results.
 
 #### Sprint S98, Deferred native and bibliography recovery
 

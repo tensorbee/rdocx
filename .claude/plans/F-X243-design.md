@@ -1,0 +1,101 @@
+# F-X243, Field appearance streams, full-font resources and conformance
+
+**Status**: approved
+**Sprint**: S97
+**Size**: L
+**Depends on**: F-X242
+
+## Problem
+
+`crates/oxml-pdf/src/lib.rs` prepares page fonts and routes to `writer::write_pdf_impl`. `PdfOptions` currently selects an archival profile. `crates/oxml-pdf/src/writer.rs` and `structure.rs` have link annotations and tagged structure, with no AcroForm publisher.
+
+## Spec reference
+
+HLD08, The PDF backend. HLD12, conformance evidence. HLD14, F-X243. Issue #381 pin in F-X242. [ISO 32000-1:2008](https://opensource.adobe.com/dc-acrobat-sdk-docs/standards/pdfstandards/pdf/PDF32000_2008.pdf), §§12.5.5, 12.5.6.19, 12.7 and 14.7 to 14.8. [veraPDF CLI validation](https://docs.verapdf.org/cli/validation/).
+
+## Approach
+
+Add `oxml_pdf::render_to_pdf_with_form_fields(layout: &LayoutResult, fields: &[PdfFormField], profile: Option<PdfConformance>) -> Result<Vec<u8>, PdfError>`. `PdfFormField` contains `name: String`, `tooltip: Option<String>`, `value: PdfFormValue` and `occurrences: Vec<Vec<PdfFormWidget>>`. `PdfFormWidget` takes the same `page_index`, `rect` and `font_id` types as the F-X242 fragment. `PdfFormValue` has the three payloads specified in F-X242 without Word types. F-X244 adds `Signature` with no value. The Word facade translates the provider result and gives the lower writer the actual occurrence boundaries. Validate the entire option before writing bytes. An empty field slice uses the existing ordinary or archival route.
+
+Reuse the page writer and its indirect-object allocator. Add a root AcroForm entry, a field tree, and page annotations that point to actual widget objects. Use a separate fully embedded font resource with deterministic widths and an encoding that addresses the documented character coverage when viewers edit text. Reuse the existing page font parsing and licensing facts, with distinct field font resources even when the underlying face is identical. Add a passive named extension key for date metadata with a conformance-tested spelling. Allocate widget keys in the existing tagged structure writer after current page parent keys. Preserve ordinary output allocation order when the option is off.
+
+## Consumer map
+
+| Rule | Entry points and outputs | Shared policy | Lifecycle |
+|---|---|---|---|
+| Widgets | Catalog `/AcroForm`, page `/Annots`, parent fields and widget `/P` | The page and field trees share the same indirect widget object | Plain, tagged, archival, qpdf and viewers |
+| Appearances | Full field font in `/DR` and matching `/DA`, individual `/AP` streams | Field resources and visible page subset have distinct lifetimes | Initial render, typed text, save and reopen |
+| Tagging | Existing structure tree, `/Form`, `/OBJR` and annotation `/StructParent` | Preserve annotation and MCID parent lookup without key collisions | PDF/UA validator plus human check |
+
+## Behavior contracts and evidence
+
+| Surface | Expected behavior | Reference | Evidence |
+|---|---|---|---|
+| Placement | Convert `[x,y,w,h]` with page height H to `[x,H-y-h,x+w,H-y]`. Example H=792, x=72, y=100, w=80, h=20 gives `[72,672,152,692]`. Validate finite geometry and page references before writing. No page-one fallback. | ISO 32000-1 §§8.3, 12.5 | A243-1 |
+| Field dictionary | Text/checkbox/choice mappings, applicable multiline and combo/edit flags, Unicode text strings, ordered options and distinguish present empty from absent choice. Checkboxes use compatible `/V`, `/AS`, `/AP /N` on and `/Off` names. `/AP` exists on every widget, and `/NeedAppearances` is absent. Export dates as ordinary editable text with the current displayed value and retained authored format metadata. Preserve absence when the source omits the format. Use no field action for validation or reformatting. | ISO 32000-1 §§12.5.5 and 12.7.4 and existing conformance preflight | A243-1, A243-2, Q-S97-04 |
+| Licensing and coverage | Use an embeddable full field font with documented character coverage. Prefer the source face when qualified. Preflight existing displayed values and choice labels against the selected field font and refuse an unrepresentable value before writing bytes. Test a typed character absent from initial paint but inside the documented coverage. | Existing font preparation, font license and embedding bits, ISO 32000-1 §§9 and 12.7.3.3 | A243-3, Q-S97-05 |
+| Tagged output | One reachable `/Form` structure association per widget and correct object reference/parent-tree linkage. Preserve existing marked content and links. | ISO 32000-1 §§14.7 to 14.8, ISO 14289-1 conformance via veraPDF `ua1` | A243-4 |
+
+## Dependency readiness
+
+F-X242 pending. Require its approved contract, passed local regression gate, clean microscope and integrated ancestor before claiming F-X243. Under Q-S97-06, the passed integrated local provider gate and clean microscope unblock F-X244. F-X243's qpdf, veraPDF and viewer evidence remains due at the final integrated gate.
+
+## Acceptance criteria
+
+| ID | Input | Expected | Consumers | Local evidence | Final evidence |
+|---|---|---|---|---|---|
+| A243-1 | All field kinds, two page sizes, two physical pages, existing link, and an attempted field split | Exact field/page graph, types, values, flags and rectangles on admitted input. Refuse a split control occurrence before emitting bytes. | Writer, qpdf, F-X244 | `writer::tests::fx243_form_widgets_bind_fields_and_pages` | `qpdf --json <artifact>` and public split refusal |
+| A243-2 | Empty text, checked and unchecked widgets, selected/unselected and editable choice, dates with and without authored formats | Every widget has `/AP`, correct checkbox states and no `/NeedAppearances`. Date fields retain the displayed value and exact authored format or its absence. Viewers save free text without format enforcement. | PDF and viewers | `writer::tests::fx243_form_appearances_match_values` | A244-5 and the approved date behavior |
+| A243-3 | Type a supported character absent from all initial page subsets, and export a separate fixture with existing text outside the qualified coverage | Appearance resources include a usable full compatible font and edited content reopens. The unsupported existing text causes a field-specific preflight error. | Writer, Acrobat Reader and Preview | Appearance case inspects full font data and checks refusal before output | Native fill, save and reopen |
+| A243-4 | Tagged form with an existing link and archival output | Valid `/Form` links, PDF/A-2b and PDF/A-3b and PDF/UA-1 pass in their requested modes | Writer, validators | `writer::tests::fx243_form_structure_owns_widget_references` | `verapdf -f 2b`, `-f 3b`, `-f ua1` on exact produced artifacts |
+| A243-5 | Empty field slice with default and archival profiles | Ordinary bytes equal the pre-feature bytes | Native writer and all off routes | Existing `ordinary_pdf_api_remains_byte_identical` and new writer cases | Hash and golden gate |
+
+## Test matrix
+
+| Case | Modes | Expected | Discriminates against |
+|---|---|---|---|
+| C1 | Existing link and two widgets on one page, another widget on page two | Annotation IDs resolve through independent parent structures | Lost links, dangling widget, parent key collision |
+| C2 | Checked and unchecked with non-ASCII text outside page subset | Native save shows changed values and correct appearances | Page font reused as an inadequate field font |
+| C3 | Invalid geometry/font beside a valid field and a zero-field document | Whole export fails before publication for invalid form, identical bytes for empty form | Partial document or incidental catalog churn |
+
+## Rejected alternatives
+
+Viewer-generated appearances cannot satisfy PDF/A requirements. Bitwise PDF snapshots alone do not test annotation ownership, typed glyph coverage or native editing.
+
+## Test plan
+
+| Timing | Category | Test | Assertions |
+|---|---|---|---|
+| Scoped | regression | `cargo test -p oxml-pdf --lib -- writer::tests::fx243_` | Approved local provider gate. Require all three named widget, appearance and structure cases to pass against the integrated provider. |
+| Final | differential | `qpdf --json`, veraPDF `2b`, `3b`, `ua1`, and A244-5 native matrix | Retain exact binaries, version and artifact hashes. qpdf and veraPDF are absent from current PATH. |
+
+**Test gate**: differential.
+
+## HLD impact
+
+- `docs/hld/08-rendering-spec.md`
+- `docs/hld/12-testing-strategy.md`
+
+## Risk routing
+
+Serializer, font embedding and licensing, public API, cross-crate source transfer, external oracles and shared defaults. Run structure and font discriminators, qpdf/veraPDF/viewers, deterministic hash and pixel, WASM, workspace Clippy and packaging/archive checks.
+
+## Hash harness
+
+Ordinary deterministic outputs are expected to stay byte-identical on this draft route. Any identified behavior repair requiring a baseline delta must be explicitly declared and reviewed before updating the baseline.
+
+## Implementation checklist
+
+- [ ] Close repertoire, dates and split policy. Verify actual font embedding license and representation. Close A243-1 through A243-5 discriminator contracts, and approve an actual LOCAL provider gate if F-X244 will start before final differential acceptance.
+
+The contract covers the named operations, imported states and public routes above. Pending tools and evidence remain due at the stated gate. A source diagnosis outside this contract requires a design revision before repair.
+
+## Open questions
+
+| ID | Affected F-IDs and A-IDs | Decision and recommendation | Status and answer |
+|---|---|---|---|
+| Q-S97-01 | All seven stories, all A-IDs | Keep all seven stories in S97 and allow extra time for native and reporter qualification. | Answered by the user on 2026-12-16, option A |
+| Q-S97-02 | F-X242 A242-4, F-X243 A243-1, F-X244 A244-1 and A244-4 | Apply the split-control refusal approved in F-X242. The layout-to-PDF handoff must preserve occurrence boundaries and physical page indices so the writer can distinguish a split from repeated complete widgets. | Answered by the user on 2026-12-16, option B |
+| Q-S97-04 | F-X243 A243-2 and A243-4 | Use ordinary editable text with the current displayed date and the authored format retained as metadata. Avoid viewer enforcement and keep PDF/A qualification mandatory. | Answered by the user on 2026-12-16, option A |
+| Q-S97-05 | F-X243 A243-3, F-X244 A244-4 and A244-5 | Guarantee the documented coverage of each qualified licensed embedded field font. Fail fillable export with a field-specific error if the font cannot represent existing field text. | Answered by the user on 2026-12-16, option A |
+| Q-S97-06 | F-X243 A243-1 to A243-5, F-X244 A244-1 to A244-5 | Start F-X244 after the integrated writer passes the three named widget, appearance and structure cases and clears independent review. qpdf, veraPDF, Acrobat Reader and Preview remain final acceptance gates. | Answered by the user on 2026-12-16, option A |
