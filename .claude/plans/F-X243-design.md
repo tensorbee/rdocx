@@ -36,7 +36,7 @@ When the option is on, the widget appearance owns the interactive value. Suppres
 | Placement | Convert `[x,y,w,h]` with page height H to `[x,H-y-h,x+w,H-y]`. Example H=792, x=72, y=100, w=80, h=20 gives `[72,672,152,692]`. Validate finite geometry and page references before writing. No page-one fallback. | ISO 32000-1 §§8.3, 12.5 | A243-1 |
 | Field dictionary | Text/checkbox/choice mappings, applicable multiline and combo/edit flags, Unicode text strings, ordered options and distinguish present empty from absent choice. Checkboxes use compatible `/V`, `/AS`, `/AP /N` on and `/Off` names. `/AP` exists on every widget, and `/NeedAppearances` is absent. Export dates as ordinary editable text with the current displayed value and retained authored format metadata. Preserve absence when the source omits the format. Use no field action for validation or reformatting. | ISO 32000-1 §§12.5.5 and 12.7.4 and existing conformance preflight | A243-1, A243-2, Q-S97-04 |
 | Licensing and coverage | Use an embeddable full field font with documented character coverage. Prefer the source face when qualified. Preflight existing displayed values and choice labels against the selected field font and refuse an unrepresentable value before writing bytes. Test a typed character absent from initial paint but inside the documented coverage. | Existing font preparation, font license and embedding bits, ISO 32000-1 §§9 and 12.7.3.3 | A243-3, Q-S97-05 |
-| Tagged output | One reachable `/Form` structure association per widget and correct object reference/parent-tree linkage. Preserve existing marked content and links. | ISO 32000-1 §§14.7 to 14.8, ISO 14289-1 conformance via veraPDF `ua1` | A243-4 |
+| Tagged output | One reachable `/Form` structure element per widget with one object-reference child and correct parent-tree linkage. Use structure tab order for pages with widgets. Preserve existing marked content and links. Use the authored tooltip for `/TU` if present. If no usable tooltip exists, put the stable field name in the Form element's `/Alt` and leave the authored tooltip absent. Place the Form association in position among the existing page content so reading and tab order correspond to layout. | ISO 32000-1 §§14.7 to 14.8 and [PDF/UA-1 rules 7.18.1 and 7.18.4](https://github.com/veraPDF/veraPDF-validation-profiles/wiki/PDFUA-Part-1-rules) | A243-4 |
 
 ## Dependency readiness
 
@@ -46,10 +46,10 @@ F-X242 pending. Require its approved contract, passed local regression gate, cle
 
 | ID | Input | Expected | Consumers | Local evidence | Final evidence |
 |---|---|---|---|---|---|
-| A243-1 | All field kinds, two page sizes, two physical pages, existing link, and an attempted field split | Exact field/page graph, types, values, flags and rectangles on admitted input. Refuse a split control occurrence before emitting bytes. | Writer, qpdf, F-X244 | `writer::tests::fx243_form_widgets_bind_fields_and_pages` | `qpdf --json <artifact>` and public split refusal |
+| A243-1 | All field kinds, two page sizes, two physical pages, existing link, and an attempted field split | Exact field/page graph, types, values, flags and rectangles on admitted input. Refuse a split control occurrence before emitting bytes. | Writer, pypdf, F-X244 | `writer::tests::fx243_form_widgets_bind_fields_and_pages` | pypdf field and page inventory and public split refusal |
 | A243-2 | Empty text, checked and unchecked widgets, selected/unselected and editable choice, dates with and without authored formats, and existing neighbor text beside an interactive value | Every widget has `/AP`, correct checkbox states and no `/NeedAppearances`. Date fields retain the displayed value and exact authored format or its absence. The interactive value appears through its widget and surrounding static paint remains on the page. | PDF and viewers | `writer::tests::fx243_form_appearances_match_values` | A244-5 and the approved date behavior |
 | A243-3 | Type a supported character absent from all initial page subsets, and export a separate fixture with existing text outside the qualified coverage | Appearance resources include a usable full compatible font and edited content reopens. The unsupported existing text causes a field-specific preflight error. | Writer, Acrobat Reader and Preview | Appearance case inspects full font data and checks refusal before output | Native fill, save and reopen |
-| A243-4 | Tagged form with an existing link and archival output | Valid `/Form` links, PDF/A-2b and PDF/A-3b and PDF/UA-1 pass in their requested modes | Writer, validators | `writer::tests::fx243_form_structure_owns_widget_references` | `verapdf -f 2b`, `-f 3b`, `-f ua1` on exact produced artifacts |
+| A243-4 | Tagged form with an existing link, one authored tooltip and one field without a tooltip, plus archival output | Valid `/Form` links, structure tab order, fallback accessible name and intended missing tooltip. PDF/A-2b and PDF/A-3b and PDF/UA-1 pass in their requested modes. | Writer, validators | `writer::tests::fx243_form_structure_owns_widget_references` | veraPDF 1.30.2 `-f 2b`, `-f 3b`, `-f ua1` on exact produced artifacts |
 | A243-5 | Empty field slice with default and archival profiles | Ordinary bytes equal the pre-feature bytes | Native writer and all off routes | Existing `ordinary_pdf_api_remains_byte_identical` and new writer cases | Hash and golden gate |
 
 ## Test matrix
@@ -69,7 +69,7 @@ Viewer-generated appearances cannot satisfy PDF/A requirements. Bitwise PDF snap
 | Timing | Category | Test | Assertions |
 |---|---|---|---|
 | Scoped | regression | `cargo test -p oxml-pdf --lib -- writer::tests::fx243_` | Approved local provider gate. Require all three named widget, appearance and structure cases to pass against the integrated provider. |
-| Final | differential | `qpdf --json`, veraPDF `2b`, `3b`, `ua1`, and A244-5 native matrix | Retain exact binaries, version and artifact hashes. qpdf and veraPDF are absent from current PATH. |
+| Final | differential | pypdf 7.2.0 AcroForm and page-annotation inspection, veraPDF 1.30.2 profiles `2b`, `3b`, `ua1`, and A244-5 native matrix | Use the pinned tools and hashes in `/private/tmp/rdocx-s97-pdf-oracles.cgGDsb/PROVENANCE.md`. pypdf is the explicit Issue #381 alternative to qpdf. Retain each input and output digest with its result. |
 
 **Test gate**: differential.
 
@@ -80,7 +80,7 @@ Viewer-generated appearances cannot satisfy PDF/A requirements. Bitwise PDF snap
 
 ## Risk routing
 
-Serializer, font embedding and licensing, public API, cross-crate source transfer, external oracles and shared defaults. Run structure and font discriminators, qpdf/veraPDF/viewers, deterministic hash and pixel, WASM, workspace Clippy and packaging/archive checks.
+Serializer, font embedding and licensing, public API, cross-crate source transfer, external oracles and shared defaults. Run structure and font discriminators, pypdf, veraPDF and viewers, deterministic hash and pixel, WASM, workspace Clippy and packaging/archive checks.
 
 ## Hash harness
 
