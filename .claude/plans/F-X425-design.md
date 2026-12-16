@@ -39,7 +39,7 @@ F-X292 done. The retained S96.2 producer used Word 16.115.3 build 26112915 and S
 
 | ID | Input | Expected | Consumers | Local evidence | Final evidence |
 |---|---|---|---|---|---|
-| A425-1 | Reporter two-comment move and remove-old-source | Both IDs, parent edge and anchors preserved through Word save | Native, Python, CLI, Word | `comments::tests::fx292_issue446_thread_move_then_delete_old_source`, `test_issue446_move_root_thread_then_remove_old_source` | Word and SDK |
+| A425-1 | Reporter two-comment move and remove-old-source | rdocx preserves both IDs and metadata. Word save preserves both logical comments, their parent edge and anchors, with all physical marker IDs resolving to the correct comment. | Native, Python, CLI, Word | `comments::tests::fx292_issue446_thread_move_then_delete_old_source`, `test_issue446_move_root_thread_then_remove_old_source` | Word and SDK |
 | A425-2 | Grandchild and siblings, moved and untouched | Retain supported graph and anchors. If flattening recurs, record exact changed edge and compare untouched baseline | Native graph, Word | `comments::tests::fx292_direct_story_move_selects_transitive_sparse_graph_only` | Word/SDK and conditional Q-S97-07 |
 | A425-3 | Imported full-range reply, moved and untouched | Retain complete supported range/reference and parent. If parent removal recurs, prove exact same rewrite in control | Native graph, Word | `comments::tests::fx292_full_child_wholly_before_root_keeps_boundary_group_order` | Word/SDK and conditional Q-S97-07 |
 | A425-4 | Word-edited and untouched outputs for all rows | All SDK errors retained, any move-specific loss fails | SDK, Word, Native | Validate marker inventories | Separate Office2019/2021 SDK and Word receipts |
