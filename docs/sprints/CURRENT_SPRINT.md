@@ -25,7 +25,7 @@ inputs.
 | F-ID | Title | Size | Status | Owner |
 |------|-------|------|--------|-------|
 | F-X242 | Form control geometry and AcroForm field model | L | done | - |
-| F-X243 | Field appearance streams, full-font resources and conformance | L | pending | - |
+| F-X243 | Field appearance streams, full-font resources and conformance | L | in-progress | codex |
 | F-X244 | Signature field, bindings and CLI option | M | pending | - |
 | F-X423 | Qualify seven header and footer frame cases in Word | M | pending | - |
 | F-X424 | Qualify shared footnote references across a Word save | M | pending | - |
