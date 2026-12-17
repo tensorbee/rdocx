@@ -2710,6 +2710,13 @@ Native Rust callers can request `PdfA2b` or `PdfA3b` through
 typed conformance error through the facade error enum. These methods are
 additive on the native pre-1.0 facades. `rdocx` re-exports `PdfConformance`, so
 a caller can name the profile without depending on `oxml-pdf`. Python
+Word's additive Native fillable PDF methods keep the existing render options
+and caller-font policy. Python exposes a keyword-only boolean fillable option
+on Document.to_pdf and Document.to_pdfa_deterministic. It defaults to false
+and preserves ordinary output. The deterministic archival route uses bundled
+fonts and the selected profile. The CLI accepts --fillable for Word input and
+--to pdf, with normal staged publication after successful export.
+
 `Document.to_pdfa_deterministic(profile="pdfa-2b")` accepts `pdfa-2b` or
 `pdfa-3b`, raises `ValueError` for any other name, releases the GIL, and maps a
 conformance failure to `LayoutError`. WASM and CLI method names and dependency

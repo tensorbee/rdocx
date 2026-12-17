@@ -4221,6 +4221,11 @@ required, and no binary fixture enters the repository.
   each `TH` to its paragraph child, checks parent-tree ownership on every page,
   and requires one MCR for every emitted semantic MCID. Source-compatibility
   tests construct the unchanged image and group variants directly.
+- Fillable Word PDF tests cover the Native, installed Python and CLI export
+  paths, caller-font handling, omission byte equality and refusal before output
+  replacement. A tagged empty inline widget uses the logical caret boundary.
+  An unsigned signature widget requires a normal appearance and Acrobat
+  Reader's signing offer in the final native qualification.
 - AcroForm local tests follow fields, page widget references and their back
   references. They check physical rectangles, flags, split refusal, separate
   checkbox appearances, absent and empty choice values, and filtered page

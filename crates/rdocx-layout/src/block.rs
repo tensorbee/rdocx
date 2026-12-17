@@ -553,7 +553,7 @@ struct FormPaintLine {
     top_from_baseline: u64,
     height: u64,
     owner: Arc<WordFormPaintOwner>,
-    caret: Option<(u64, u64)>,
+    caret: Option<(u64, u64, bool)>,
     decoration: bool,
     repeat_scope: Option<u64>,
 }
@@ -703,7 +703,7 @@ impl PaintPolicies {
         top_from_baseline: f64,
         height: f64,
         owner: Arc<WordFormPaintOwner>,
-        caret: Option<(f64, f64)>,
+        caret: Option<(f64, f64, bool)>,
     ) -> oxml_layout::Result<()> {
         if !top_from_baseline.is_finite() || !height.is_finite() || height <= 0.0 {
             return Err(paint_error());
@@ -714,7 +714,7 @@ impl PaintPolicies {
             top_from_baseline: top_from_baseline.to_bits(),
             height: height.to_bits(),
             owner,
-            caret: caret.map(|(offset, width)| (offset.to_bits(), width.to_bits())),
+            caret: caret.map(|(offset, width, after)| (offset.to_bits(), width.to_bits(), after)),
             decoration: false,
             repeat_scope: None,
         });
@@ -764,6 +764,7 @@ impl PaintPolicies {
         elements: &[PositionedElement],
         visit: &mut impl FnMut(
             Option<usize>,
+            Option<(usize, bool)>,
             &'a WordFormPaintOwner,
             Option<u64>,
             Option<(crate::Rect, oxml_layout::FontId)>,
@@ -777,6 +778,7 @@ impl PaintPolicies {
             leaf_index: &mut usize,
             visit: &mut impl FnMut(
                 Option<usize>,
+                Option<(usize, bool)>,
                 &'a WordFormPaintOwner,
                 Option<u64>,
                 Option<(crate::Rect, oxml_layout::FontId)>,
@@ -803,7 +805,13 @@ impl PaintPolicies {
                         *leaf_index += 1;
                         for line in policies.form_lines(path) {
                             if line.decoration {
-                                visit(Some(current), line.owner.as_ref(), line.repeat_scope, None);
+                                visit(
+                                    Some(current),
+                                    None,
+                                    line.owner.as_ref(),
+                                    line.repeat_scope,
+                                    None,
+                                );
                                 continue;
                             }
                             let (origin, advances, font) = match leaf {
@@ -817,9 +825,10 @@ impl PaintPolicies {
                             };
                             let glyph_advance: f64 = advances.iter().sum();
                             let (offset, advance) =
-                                line.caret.map_or((0.0, glyph_advance), |(offset, width)| {
-                                    (f64::from_bits(offset), f64::from_bits(width))
-                                });
+                                line.caret
+                                    .map_or((0.0, glyph_advance), |(offset, width, _)| {
+                                        (f64::from_bits(offset), f64::from_bits(width))
+                                    });
                             let origin = Point {
                                 x: origin.x + offset,
                                 ..origin
@@ -861,6 +870,7 @@ impl PaintPolicies {
                             {
                                 visit(
                                     line.caret.is_none().then_some(current),
+                                    line.caret.map(|(_, _, after)| (current, after)),
                                     line.owner.as_ref(),
                                     line.repeat_scope,
                                     Some((

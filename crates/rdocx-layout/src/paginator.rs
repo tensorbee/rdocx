@@ -7242,7 +7242,15 @@ fn render_paragraph_lines(
                             .find_map(|(owner, form)| (*owner == node).then_some(form))
                     });
                 if let Some(owner) = owner {
-                    let caret = (advance == 0.0).then(|| caret_geometry(0.0)).flatten();
+                    let caret = (advance == 0.0).then(|| caret_geometry(0.0)).flatten().map(
+                        |(offset, width)| {
+                            (
+                                offset,
+                                width,
+                                owner.caret.is_some_and(|(_, before)| !before),
+                            )
+                        },
+                    );
                     if advance != 0.0 || caret.is_some() {
                         policies.attach_form_line(
                             provenance.element_position,
@@ -7286,7 +7294,7 @@ fn render_paragraph_lines(
                                     top,
                                     line.height,
                                     Arc::clone(owner),
-                                    Some(caret),
+                                    Some((caret.0, caret.1, !before)),
                                 )?;
                             }
                         }

@@ -307,6 +307,15 @@ available line, without adding static paint. A repeated section or table heading
 a table repeats in two columns on the same page. Split fragments of one
 body occurrence stay together for fillable-export refusal. The ordinary PDF writer is unchanged.
 
+A case-sensitive signature marker on a supported empty text control uses the
+nonblank suffix as its field name and produces one unsigned signature widget
+with a normal appearance. The field carries no signature value. An empty
+inline widget uses the original logical layout caret and its associated
+page leaf for reading order. That association leaves ordinary paint intact.
+Marker checks use the selected and placed Word source, including flowing
+notes and text boxes. Unreferenced definitions and hidden revision content
+are outside that selection.
+
 Opt-in AcroForm rendering converts each complete placed occurrence to a page
 widget. Split occurrences refuse with their one-based physical page numbers.
 Widget endpoints must be finite. The derived appearance width and height
@@ -318,8 +327,10 @@ installable embedding permission. Its Unicode cmap, CID-to-glyph map and
 widths describe the encoded character coverage. Text field values and choice
 strings retain their Unicode PDF text representation independently of the
 appearance font codes. The initial appearance uses the layout engine’s
-multilingual shaping and visual line order with the selected field face. The
-field value retains logical character order. Date formats remain passive catalog XMP data keyed by
+multilingual shaping and visual line order with the selected field face. A
+multiline-capable field with one current source line fits that text horizontally
+when soft wrapping would put a second line outside its widget. The field
+value retains logical character order. Date formats remain passive catalog XMP data keyed by
 the corresponding PDF field name. Archival output declares the extension
 schema and emits explicit widget appearances. Tagged output associates each
 widget with its own Form element and its annotation parent-tree key. Static

@@ -152,6 +152,8 @@ def exercise_rdocx_types(path: Path) -> None:
     maybe_page: bytes | None = opened.render_page_to_png(0)
     font_pdf: bytes = opened.to_pdf(fonts=[("Carlito", b"font")], font_dir=path)
     archival_pdf: bytes = opened.to_pdfa_deterministic("pdfa-3b")
+    assert_type(opened.to_pdf(fillable=True), bytes)
+    assert_type(opened.to_pdfa_deterministic("pdfa-3b", fillable=True), bytes)
     svg_page: SvgRenderResult | None = opened.render_page_to_svg(0)
     if svg_page is not None:
         assert_type(svg_page.svg, str)

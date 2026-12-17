@@ -604,12 +604,28 @@ impl PreparedFieldFont {
                 .into_iter()
                 .map(InlineItem::MultilingualText)
                 .collect();
-            let lines =
+            let mut lines =
                 break_multilingual_into_lines(&items, &params, manager, TextDirection::Auto)
                     .ok()?;
+            // The editable field can allow multiple lines even when its current
+            // value was placed on a single Word line. A substitute field face
+            // can wrap that value into a second line outside the widget.
+            let fit_on_one_line = multiline
+                && !text.contains('\n')
+                && matches!(lines.as_slice(), [first, second, ..]
+                    if first.height + second.baseline_offset() + second.descent > height);
+            if fit_on_one_line {
+                let one_line = LineBreakParams {
+                    wrap: false,
+                    ..params.clone()
+                };
+                lines =
+                    break_multilingual_into_lines(&items, &one_line, manager, TextDirection::Auto)
+                        .ok()?;
+            }
             for line in lines {
                 let baseline = top - line.baseline_offset();
-                let scale = if !multiline && line.width > width {
+                let scale = if (!multiline || fit_on_one_line) && line.width > width {
                     width / line.width
                 } else {
                     1.0
@@ -688,6 +704,11 @@ impl<'a> PreparedForm<'a> {
             if field.occurrences.is_empty() {
                 return Err(error("no placed occurrence"));
             }
+            if matches!(field.value, PdfFormValue::Signature) && field.occurrences.len() != 1 {
+                return Err(error(
+                    "a signature field requires exactly one placed widget",
+                ));
+            }
             let mut widgets = Vec::new();
             for (index, occurrence) in field.occurrences.iter().enumerate() {
                 let [widget] = occurrence.as_slice() else {
@@ -755,7 +776,7 @@ impl<'a> PreparedForm<'a> {
                 });
             }
             let (appearance_text, font) = match &field.value {
-                PdfFormValue::CheckBox { .. } => ("", None),
+                PdfFormValue::CheckBox { .. } | PdfFormValue::Signature => ("", None),
                 value => {
                     let source = field.occurrences[0][0].font_id;
                     let prepared = *source_fonts.entry(source).or_insert_with(|| {
@@ -834,8 +855,8 @@ impl<'a> PreparedForm<'a> {
                                 None => "",
                             }
                         }
-                        PdfFormValue::CheckBox { .. } => {
-                            unreachable!("checkbox uses a vector appearance")
+                        PdfFormValue::CheckBox { .. } | PdfFormValue::Signature => {
+                            unreachable!("this field has no shaped text appearance")
                         }
                     };
                     verify(text)?;
@@ -1002,6 +1023,10 @@ impl<'a> PreparedForm<'a> {
                 dictionary.vartext_default_appearance(Str(appearance.as_bytes()));
             }
             let state = match &field.source.value {
+                PdfFormValue::Signature => {
+                    dictionary.field_type(FieldType::Signature);
+                    None
+                }
                 PdfFormValue::Text {
                     value, multiline, ..
                 } => {
@@ -3748,6 +3773,101 @@ mod tests {
         let mut bad_index = fields;
         bad_index[0].occurrences[0][0].value_leaf_indices = vec![0];
         assert!(crate::render_to_pdf_with_form_fields(&layout, &bad_index, None).is_err());
+    }
+
+    #[test]
+    fn fx244_form_initial_line_fits_its_widget() {
+        let layout = LayoutResult::new(vec![Arc::new(page_with(vec![]))], vec![], None, vec![]);
+        let text = |value: &str, multiline| PdfFormValue::Text {
+            value: value.into(),
+            multiline,
+            date_format: None,
+        };
+        let mut fields = Vec::new();
+        for (name, value, height, lines, glyphs) in [
+            ("rich", text("Rich value", true), 14.49, 1, 10),
+            ("single", text("Rich value", false), 14.49, 1, 10),
+            (
+                "choice",
+                PdfFormValue::Choice {
+                    editable: false,
+                    options: vec![("picked".into(), "Rich value".into())],
+                    selected: Some("picked".into()),
+                },
+                14.49,
+                1,
+                10,
+            ),
+            ("soft", text("Rich value", true), 36.0, 2, 10),
+            ("explicit", text("Top\nBottom", true), 36.0, 2, 9),
+        ] {
+            let mut widget = fx243_widget(0);
+            widget.rect.width = 45.43;
+            widget.rect.height = height;
+            let mut field = fx243_text(name, widget);
+            field.value = value;
+            fields.push((field, lines, glyphs));
+        }
+        let inputs: Vec<_> = fields.iter().map(|(field, _, _)| field.clone()).collect();
+        let pdf = crate::render_to_pdf_with_form_fields(&layout, &inputs, None).unwrap();
+        let refs = fx243_array_refs(fx243_dictionary(&pdf, 1), "/Fields");
+        for ((field, expected_lines, expected_glyphs), reference) in fields.iter().zip(refs) {
+            let field_object = fx243_dictionary(&pdf, reference);
+            if matches!(
+                field.value,
+                PdfFormValue::Text {
+                    multiline: true,
+                    ..
+                }
+            ) {
+                assert!(field_object.contains("/Ff 4096"), "{field_object}");
+            }
+            let widget = fx243_array_refs(field_object, "/Kids")[0];
+            let normal = fx243_reference(fx243_dictionary(&pdf, widget), "/N");
+            let appearance = fx243_dictionary(&pdf, normal);
+            let bbox: Vec<f32> = appearance
+                .split_once("/BBox [")
+                .unwrap()
+                .1
+                .split(']')
+                .next()
+                .unwrap()
+                .split_whitespace()
+                .map(|value| value.parse().unwrap())
+                .collect();
+            let stream = fx243_stream(&pdf, normal);
+            let stream = String::from_utf8_lossy(&stream);
+            let matrices: Vec<[f32; 6]> = stream
+                .lines()
+                .filter_map(|line| {
+                    let operands = line.strip_suffix(" Tm")?;
+                    let values: Vec<f32> = operands
+                        .split_ascii_whitespace()
+                        .map(|value| value.parse().unwrap())
+                        .collect();
+                    Some(values.try_into().unwrap())
+                })
+                .collect();
+            assert_eq!(matrices.len(), *expected_glyphs, "{}", field.name);
+            assert!(
+                matrices.iter().all(|[_, _, _, _, x, y]| *x >= bbox[0]
+                    && *x < bbox[2]
+                    && *y > bbox[1]
+                    && *y < bbox[3]),
+                "{}: glyph positions {matrices:?} outside {bbox:?}",
+                field.name,
+            );
+            let baselines: std::collections::BTreeSet<_> =
+                matrices.iter().map(|matrix| matrix[5].to_bits()).collect();
+            assert_eq!(baselines.len(), *expected_lines, "{}", field.name);
+            if *expected_lines == 1 {
+                assert!(
+                    matrices
+                        .iter()
+                        .all(|matrix| matrix[0] > 0.0 && matrix[0] < 1.0)
+                );
+            }
+        }
     }
 
     #[test]

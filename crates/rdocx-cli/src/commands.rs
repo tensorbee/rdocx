@@ -687,6 +687,7 @@ pub fn convert_input(
     file: &Path,
     to: Option<&str>,
     template: Option<&Path>,
+    fillable: bool,
     rendering_options: bool,
     output: Option<&Path>,
     force: bool,
@@ -702,13 +703,18 @@ pub fn convert_input(
         .and_then(|v| v.to_str())
         .unwrap_or("")
         .to_ascii_lowercase();
-    if !matches!(extension.as_str(), "html" | "htm" | "md" | "markdown") {
+    let text_input = matches!(extension.as_str(), "html" | "htm" | "md" | "markdown");
+    if fillable && (text_input || to != Some("pdf")) {
+        return Err("--fillable requires Word input and --to pdf".into());
+    }
+    if !text_input {
         if template.is_some() {
             return Err("--template requires HTML or Markdown input".into());
         }
         return convert(
             file,
             to.ok_or("--to is required for DOCX input")?,
+            fillable,
             output,
             force,
             dpi,
@@ -765,6 +771,7 @@ pub fn convert_input(
 pub fn convert(
     file: &Path,
     to: &str,
+    fillable: bool,
     output: Option<&Path>,
     force: bool,
     dpi: u32,
@@ -824,6 +831,10 @@ pub fn convert(
 
     let mut stdout = io::stdout().lock();
     match to {
+        "pdf" if fillable => {
+            let bytes = doc.to_fillable_pdf_with_fonts(&font_refs, render_options, None)?;
+            stage_and_publish(&[(output_path.clone(), bytes)], force)?;
+        }
         "pdf" => {
             let layout = if font_refs.is_empty() {
                 if system_fonts {
@@ -4027,6 +4038,7 @@ mod tests {
         convert(
             &input,
             "md",
+            false,
             None,
             false,
             96,

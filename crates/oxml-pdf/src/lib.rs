@@ -23,6 +23,8 @@ pub enum PdfFormValue {
     },
     /// A two-state button.
     CheckBox { checked: bool },
+    /// An unsigned signature field.
+    Signature,
     /// A drop-down field with pairs of export values and visible labels.
     Choice {
         editable: bool,

@@ -1170,9 +1170,11 @@ class Document:
         system_fonts: bool = False,
         revision_view: _RevisionView = "accepted",
         revision_style: _RevisionStyle = "plain",
+        fillable: bool = False,
     ) -> bytes:
         """Render PDF with bundled fallback by default and ordered caller fonts first.
         Set system_fonts=True to opt into system fallback.
+        Set fillable=True to export interactive widgets for supported Word form controls.
 
         Directory faces load in sequence order and explicit fonts win last.
         Singular font_dir and ordered font_dirs are mutually exclusive.
@@ -1183,7 +1185,7 @@ class Document:
         Unknown values or legal styling with accepted view raise ValueError.
         """
     def to_pdfa_deterministic(
-        self, profile: _Literal["pdfa-2b", "pdfa-3b"] = "pdfa-2b"
+        self, profile: _Literal["pdfa-2b", "pdfa-3b"] = "pdfa-2b", *, fillable: bool = False
     ) -> bytes: ...
     def render_page_to_png_with_diagnostics(self, page_index: int, dpi: float = 150.0, *, fonts: _Sequence[tuple[str, bytes]] | None = None, font_dir: _Path | None = None, font_dirs: _Sequence[_Path] | None = None, system_fonts: bool = False, revision_view: _RevisionView = "accepted", revision_style: _RevisionStyle = "plain") -> tuple[bytes | None, tuple[str, ...]]: ...
     def render_page_to_png(self, page_index: int, dpi: float = 150.0, *, fonts: _Sequence[tuple[str, bytes]] | None = None, font_dir: _Path | None = None, font_dirs: _Sequence[_Path] | None = None, system_fonts: bool = False, revision_view: _RevisionView = "accepted", revision_style: _RevisionStyle = "plain") -> bytes | None: ...

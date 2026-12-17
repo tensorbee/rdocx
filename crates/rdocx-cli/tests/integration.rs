@@ -11889,3 +11889,119 @@ fn fx418_word_thumbnail_grid_generates_contact_sheet() {
     ]);
     assert!(!bad_format.status.success());
 }
+
+#[test]
+fn convert_fillable_pdf_validates_output_format() {
+    let temp = TempWorkspace::new("convert-fillable");
+    let input = temp.path.join("source.docx");
+    write_document(&input, &["MARKER"]);
+    rewrite_run(&input, "MARKER", |_| {
+        "<w:sdt><w:sdtPr><w:tag w:val=\"rdocx:signature:review\"/><w:text/></w:sdtPr><w:sdtContent/></w:sdt>".to_owned()
+    });
+    let output_path = temp.path.join("fillable.pdf");
+    let result = cli(&[
+        "convert",
+        path_text(&input),
+        "--to",
+        "pdf",
+        "--fillable",
+        "--output",
+        path_text(&output_path),
+    ]);
+    assert_success(&result, "convert fillable PDF");
+    let pdf = fs::read(&output_path).unwrap();
+    let document = Document::open(&input).unwrap();
+    assert_eq!(
+        document.to_fillable_pdf(RenderOptions::default()).unwrap(),
+        pdf
+    );
+    let contains =
+        |bytes: &[u8], pattern: &[u8]| bytes.windows(pattern.len()).any(|part| part == pattern);
+    assert!(contains(&pdf, b"/FT /Sig"));
+    assert!(contains(&pdf, b"/AcroForm"));
+
+    let ordinary = temp.path.join("ordinary.pdf");
+    assert_success(
+        &cli(&[
+            "convert",
+            path_text(&input),
+            "--to",
+            "pdf",
+            "-o",
+            path_text(&ordinary),
+        ]),
+        "ordinary PDF",
+    );
+    assert!(!contains(&fs::read(&ordinary).unwrap(), b"/AcroForm"));
+
+    let font_dir = temp.path.join("fonts");
+    fs::create_dir(&font_dir).unwrap();
+    fs::write(
+        font_dir.join("LiberationSans-Regular.ttf"),
+        include_bytes!("../../oxml-layout/fonts/LiberationSans-Regular.ttf"),
+    )
+    .unwrap();
+    let caller = temp.path.join("caller.pdf");
+    assert_success(
+        &cli(&[
+            "convert",
+            path_text(&input),
+            "--to",
+            "pdf",
+            "--fillable",
+            "--font-dir",
+            path_text(&font_dir),
+            "-o",
+            path_text(&caller),
+        ]),
+        "caller-font fillable PDF",
+    );
+    let caller_bytes = fs::read(caller).unwrap();
+    assert!(contains(&caller_bytes, b"/FT /Sig"));
+    let fonts = oxml_layout::FontFile::from_dir(&font_dir).unwrap();
+    let refs = fonts
+        .iter()
+        .map(|font| (font.family.as_str(), &*font.data))
+        .collect::<Vec<_>>();
+    assert_eq!(
+        document
+            .to_fillable_pdf_with_fonts(&refs, RenderOptions::default(), None)
+            .unwrap(),
+        caller_bytes
+    );
+
+    let occupied = temp.path.join("occupied");
+    fs::write(&occupied, b"keep existing bytes").unwrap();
+    let html = temp.path.join("source.html");
+    fs::write(&html, "<p>Source</p>").unwrap();
+    for (source, format) in [(&input, "png"), (&html, "docx"), (&html, "pdf")] {
+        let result = cli(&[
+            "convert",
+            path_text(source),
+            "--to",
+            format,
+            "--fillable",
+            "--force",
+            "--output",
+            path_text(&occupied),
+        ]);
+        assert!(!result.status.success());
+        assert!(String::from_utf8_lossy(&result.stderr).contains("--fillable"));
+        assert_eq!(fs::read(&occupied).unwrap(), b"keep existing bytes");
+    }
+    let missing = temp.path.join("missing-fonts");
+    let result = cli(&[
+        "convert",
+        path_text(&input),
+        "--to",
+        "pdf",
+        "--fillable",
+        "--force",
+        "--font-dir",
+        path_text(&missing),
+        "--output",
+        path_text(&occupied),
+    ]);
+    assert!(!result.status.success());
+    assert_eq!(fs::read(occupied).unwrap(), b"keep existing bytes");
+}

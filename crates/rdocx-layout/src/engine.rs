@@ -244,6 +244,7 @@ pub(crate) struct SourceRegistry {
     revision_view: RevisionView,
     text_box_sources: HashMap<SourceNodeId, Vec<TextBoxSourceBinding>>,
     block_forms: HashMap<SourceNodeId, Arc<crate::block::WordFormPaintOwner>>,
+    pdf_signature_errors: HashMap<SourceNodeId, (String, &'static str)>,
     preparation_error: Option<String>,
 }
 
@@ -266,6 +267,7 @@ impl SourceRegistry {
             revision_view: input.revision_view,
             text_box_sources: HashMap::new(),
             block_forms: HashMap::new(),
+            pdf_signature_errors: HashMap::new(),
             preparation_error: None,
         };
         registry.collect_story_body(body, &WordStory::Document);
@@ -441,6 +443,10 @@ impl SourceRegistry {
                 (forward[&node], owner)
             })
             .collect();
+        self.pdf_signature_errors = std::mem::take(&mut self.pdf_signature_errors)
+            .into_iter()
+            .map(|(node, error)| (forward[&node], error))
+            .collect();
         self.text_box_sources = std::mem::take(&mut self.text_box_sources)
             .into_iter()
             .map(|(owner, mut bindings)| {
@@ -477,6 +483,7 @@ impl SourceRegistry {
             revision_view: input.revision_view,
             text_box_sources: HashMap::new(),
             block_forms: HashMap::new(),
+            pdf_signature_errors: HashMap::new(),
             preparation_error: None,
         };
 
@@ -607,9 +614,14 @@ impl SourceRegistry {
     }
 
     fn collect_table(&mut self, table: &CT_Tbl, story: &WordStory, prefix: &[usize]) {
-        fn form_owner<'a>(mut control: &'a CT_Sdt, children: &[usize]) -> Option<&'a CT_Sdt> {
+        fn form_owner<'a>(
+            mut control: &'a CT_Sdt,
+            children: &[usize],
+            mut observe: impl FnMut(&CT_Sdt),
+        ) -> Option<&'a CT_Sdt> {
             let mut owner = None;
             for child in children {
+                observe(control);
                 if control
                     .properties
                     .as_ref()
@@ -640,7 +652,12 @@ impl SourceRegistry {
                 }
                 if let [usize::MAX, _, ordinal, children @ ..] = &cell_path[row_path.len()..]
                     && let Some((_, _, control)) = row.content_controls.get(*ordinal)
-                    && let Some(owner) = form_owner(control, children)
+                    && let Some(owner) = {
+                        let end = self.nodes.len();
+                        form_owner(control, children, |control| {
+                            self.record_signature_marker(first_cell_node..end, control);
+                        })
+                    }
                 {
                     cell_forms
                         .entry(std::ptr::from_ref(owner))
@@ -651,7 +668,12 @@ impl SourceRegistry {
             }
             if let [usize::MAX, _, ordinal, children @ ..] = &row_path[prefix.len()..]
                 && let Some((_, _, control)) = table.content_controls.get(*ordinal)
-                && let Some(owner) = form_owner(control, children)
+                && let Some(owner) = {
+                    let end = self.nodes.len();
+                    form_owner(control, children, |control| {
+                        self.record_signature_marker(first_row_node..end, control);
+                    })
+                }
             {
                 row_forms
                     .entry(std::ptr::from_ref(owner))
@@ -705,7 +727,24 @@ impl SourceRegistry {
         self.record_block_form(first_node_index..self.nodes.len(), control);
     }
 
-    fn record_block_form(&mut self, node_indices: impl Iterator<Item = usize>, control: &CT_Sdt) {
+    fn record_signature_marker(&mut self, nodes: impl Iterator<Item = usize>, control: &CT_Sdt) {
+        if let Some((tag, reason)) = invalid_signature_marker(control) {
+            for index in nodes {
+                if let Some(node) = u32::try_from(index + 1).ok().and_then(SourceNodeId::new) {
+                    self.pdf_signature_errors
+                        .entry(node)
+                        .or_insert_with(|| (tag.to_owned(), reason));
+                }
+            }
+        }
+    }
+
+    fn record_block_form(
+        &mut self,
+        node_indices: impl Iterator<Item = usize> + Clone,
+        control: &CT_Sdt,
+    ) {
+        self.record_signature_marker(node_indices.clone(), control);
         let Some(properties) = control.properties.as_ref() else {
             return;
         };
@@ -780,6 +819,12 @@ impl SourceRegistry {
     }
 
     fn register_fields(&mut self, node: SourceNodeId, paragraph: &CT_P) {
+        if let Some((tag, reason)) = invalid_inline_signature_marker(paragraph, self.revision_view)
+        {
+            self.pdf_signature_errors
+                .entry(node)
+                .or_insert_with(|| (tag.to_owned(), reason));
+        }
         let text = match projected_paragraph_text(paragraph, self.revision_view) {
             Ok(text) => text,
             Err(error) => {
@@ -2790,47 +2835,52 @@ fn collect_inline_form_fields(
     let mut placed = BTreeMap::new();
     let mut decorations = BTreeMap::<_, Vec<_>>::new();
     for (page_index, (page, policies)) in pages.iter().zip(policies).enumerate() {
-        policies.walk_form_lines(&page.elements, &mut |leaf, owner, scope, geometry| {
-            let key = (
-                owner.node.get(),
-                owner.first_run,
-                owner.legacy_source.map(|source| source.index),
-                owner.order_within_run,
-            );
-            let occurrence = scope.map(|scope| (page_index, scope));
-            let Some((rect, font)) = geometry else {
-                decorations
-                    .entry((key, occurrence))
-                    .or_default()
-                    .extend(leaf.map(|leaf| (page_index, leaf)));
-                return;
-            };
-            let (_, occurrences) = placed
-                .entry(key)
-                .or_insert_with(|| (owner, BTreeMap::new()));
-            let fragments = occurrences
-                .entry(occurrence)
-                .or_insert_with(Vec::<FormWidget>::new);
-            if let Some(widget) = fragments
-                .last_mut()
-                .filter(|item| item.page_index == page_index)
-            {
-                let right = (widget.rect.x + widget.rect.width).max(rect.x + rect.width);
-                let bottom = (widget.rect.y + widget.rect.height).max(rect.y + rect.height);
-                widget.rect.x = widget.rect.x.min(rect.x);
-                widget.rect.y = widget.rect.y.min(rect.y);
-                widget.rect.width = right - widget.rect.x;
-                widget.rect.height = bottom - widget.rect.y;
-                widget.value_leaf_indices.extend(leaf);
-            } else {
-                fragments.push(FormWidget {
-                    page_index,
-                    rect,
-                    font_id: Some(font),
-                    value_leaf_indices: leaf.into_iter().collect(),
-                });
-            }
-        });
+        policies.walk_form_lines(
+            &page.elements,
+            &mut |leaf, anchor, owner, scope, geometry| {
+                let key = (
+                    owner.node.get(),
+                    owner.first_run,
+                    owner.legacy_source.map(|source| source.index),
+                    owner.order_within_run,
+                );
+                let occurrence = scope.map(|scope| (page_index, scope));
+                let Some((rect, font)) = geometry else {
+                    decorations
+                        .entry((key, occurrence))
+                        .or_default()
+                        .extend(leaf.map(|leaf| (page_index, leaf)));
+                    return;
+                };
+                let (_, occurrences) = placed
+                    .entry(key)
+                    .or_insert_with(|| (owner, BTreeMap::new()));
+                let fragments = occurrences
+                    .entry(occurrence)
+                    .or_insert_with(Vec::<FormWidget>::new);
+                if let Some(widget) = fragments
+                    .last_mut()
+                    .filter(|item| item.page_index == page_index)
+                {
+                    let right = (widget.rect.x + widget.rect.width).max(rect.x + rect.width);
+                    let bottom = (widget.rect.y + widget.rect.height).max(rect.y + rect.height);
+                    widget.rect.x = widget.rect.x.min(rect.x);
+                    widget.rect.y = widget.rect.y.min(rect.y);
+                    widget.rect.width = right - widget.rect.x;
+                    widget.rect.height = bottom - widget.rect.y;
+                    widget.value_leaf_indices.extend(leaf);
+                    widget.reading_order_anchor = widget.reading_order_anchor.or(anchor);
+                } else {
+                    fragments.push(FormWidget {
+                        page_index,
+                        rect,
+                        font_id: Some(font),
+                        value_leaf_indices: leaf.into_iter().collect(),
+                        reading_order_anchor: anchor,
+                    });
+                }
+            },
+        );
     }
     for (key, (_, occurrences)) in &mut placed {
         for (occurrence, fragments) in occurrences {
@@ -2842,9 +2892,14 @@ fn collect_inline_form_fields(
                         fragments[index].value_leaf_indices.push(leaf);
                     }
                 }
-                for fragment in fragments {
+                for fragment in fragments.iter_mut() {
                     fragment.value_leaf_indices.sort_unstable();
                     fragment.value_leaf_indices.dedup();
+                }
+            }
+            for fragment in fragments {
+                if !fragment.value_leaf_indices.is_empty() {
+                    fragment.reading_order_anchor = None;
                 }
             }
         }
@@ -2922,6 +2977,52 @@ fn collect_inline_form_fields(
             }
         })
         .collect()
+}
+
+fn invalid_signature_marker(control: &CT_Sdt) -> Option<(&str, &'static str)> {
+    let properties = control.properties.as_ref()?;
+    let tag = properties.tag.as_deref()?;
+    crate::pdf_signature_field_name(Some(tag), properties.control_type)
+        .err()
+        .map(|reason| (tag, reason))
+}
+
+fn invalid_inline_signature_marker(
+    paragraph: &CT_P,
+    view: RevisionView,
+) -> Option<(&str, &'static str)> {
+    fn control_marker(control: &CT_Sdt) -> Option<(&str, &'static str)> {
+        invalid_signature_marker(control).or_else(|| {
+            control.content.iter().find_map(|child| match child {
+                SdtContent::ContentControl(nested) => control_marker(nested),
+                _ => None,
+            })
+        })
+    }
+
+    fn revision_marker(revision: &CT_Revision, view: RevisionView) -> Option<(&str, &'static str)> {
+        if !revision_renders(revision.kind(), view) {
+            return None;
+        }
+        if let Some(paragraph) = revision.content_paragraph() {
+            return invalid_inline_signature_marker(paragraph, view);
+        }
+        revision
+            .nested_revisions()
+            .iter()
+            .find_map(|(_, nested)| revision_marker(nested, view))
+    }
+
+    paragraph
+        .content_controls
+        .iter()
+        .find_map(|(_, _, _, control)| control_marker(control))
+        .or_else(|| {
+            paragraph
+                .revisions
+                .iter()
+                .find_map(|(_, _, revision)| revision_marker(revision, view))
+        })
 }
 
 fn is_form_control_kind(kind: rdocx_oxml::content_control::SdtType) -> bool {
@@ -3069,6 +3170,10 @@ fn project_control_cell_runs<'a>(
     }
 }
 
+fn revision_renders(kind: RevisionKind, view: RevisionView) -> bool {
+    view == RevisionView::Tracked || matches!(kind, RevisionKind::Insertion | RevisionKind::MoveTo)
+}
+
 fn project_revision_runs<'a>(
     revision: &'a CT_Revision,
     view: RevisionView,
@@ -3079,14 +3184,7 @@ fn project_revision_runs<'a>(
     inherited_strike: bool,
     projected: &mut Vec<ProjectedRun<'a>>,
 ) {
-    let included = match view {
-        RevisionView::Tracked => true,
-        RevisionView::Accepted => matches!(
-            revision.kind(),
-            RevisionKind::Insertion | RevisionKind::MoveTo
-        ),
-    };
-    if !included {
+    if !revision_renders(revision.kind(), view) {
         return;
     }
 
@@ -3528,6 +3626,7 @@ pub struct Engine {
     last_page_sections: Vec<crate::WordPageSection>,
     last_field_placements: Vec<crate::WordFieldPlacement>,
     last_form_fields: Vec<crate::PlacedFormField>,
+    last_invalid_pdf_signature_marker: Option<(String, &'static str)>,
     last_bookmark_pages: HashMap<usize, crate::WordPageSection>,
     last_field_source_xml: HashMap<FieldSource, Vec<u8>>,
     last_text_box_owner_indices: HashMap<WordStory, usize>,
@@ -5004,6 +5103,7 @@ impl Engine {
             last_page_sections: Vec::new(),
             last_field_placements: Vec::new(),
             last_form_fields: Vec::new(),
+            last_invalid_pdf_signature_marker: None,
             last_bookmark_pages: HashMap::new(),
             last_field_source_xml: HashMap::new(),
             last_text_box_owner_indices: HashMap::new(),
@@ -5100,6 +5200,7 @@ impl Engine {
         self.last_page_sections.clear();
         self.last_field_placements.clear();
         self.last_form_fields.clear();
+        self.last_invalid_pdf_signature_marker = None;
         self.last_bookmark_pages.clear();
         self.last_field_source_xml.clear();
         self.last_text_box_owner_indices.clear();
@@ -5308,11 +5409,48 @@ impl Engine {
             let input = prepared_semantic_layout_input(input)?;
             let sources = SourceRegistry::for_input(input.as_ref())?;
             let result = self.layout_inner(input, Some(&sources), max_pages)?;
+            let mut marker = None;
+            if !sources.pdf_signature_errors.is_empty() {
+                for page in &result.pages {
+                    oxml_layout::walk(&page.elements, &mut |element, _| {
+                        if marker.is_some() {
+                            return;
+                        }
+                        let source = match element {
+                            PositionedElement::Text(run) => run.source,
+                            PositionedElement::MultilingualText(run) => run.source,
+                            _ => None,
+                        };
+                        marker =
+                            source.and_then(|span| sources.pdf_signature_errors.get(&span.node));
+                    });
+                    if marker.is_some() {
+                        break;
+                    }
+                }
+                marker = marker.or_else(|| {
+                    sources
+                        .body_ids
+                        .iter()
+                        .zip(&self.last_body_fragments)
+                        .find_map(|(node, fragments)| {
+                            if fragments.is_empty() {
+                                return None;
+                            }
+                            node.and_then(|node| sources.pdf_signature_errors.get(&node))
+                        })
+                });
+            }
+            self.last_invalid_pdf_signature_marker = marker.cloned();
             self.last_field_source_xml = sources.field_source_xml;
             self.last_text_box_owner_indices = sources.text_box_owner_indices;
             Ok((result, sources.nodes))
         })();
         self.clear_restart_owner_rows_on_error(result)
+    }
+
+    pub(crate) fn take_invalid_pdf_signature_marker(&mut self) -> Option<(String, &'static str)> {
+        self.last_invalid_pdf_signature_marker.take()
     }
 
     pub(crate) fn take_form_fields(&mut self) -> Vec<crate::PlacedFormField> {
