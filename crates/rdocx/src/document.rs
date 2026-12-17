@@ -77764,7 +77764,7 @@ impl Document {
     /// Render a fillable PDF with the selected fonts, revision view and optional profile.
     ///
     /// Empty caller fonts use the same policy as the options-only method.
-    /// A supported empty text control tagged rdocx:signature:<name> becomes
+    /// A supported empty text control tagged `rdocx:signature:<name>` becomes
     /// one unsigned signature field.
     #[cfg(feature = "render")]
     pub fn to_fillable_pdf_with_fonts(
